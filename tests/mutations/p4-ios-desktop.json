@@ -1,0 +1,69 @@
+{
+ "about": "P4 iOS port item 1: the desktop's api-origin port and its callers. Each mutation must turn its test red.",
+ "mutations": [
+  {
+   "id": "http-fetch-adds-credentials",
+   "file": "apps/desktop/app/core/api-origin.js",
+   "from": "if (kind !== \"in-process\") return window.fetch(input, init);",
+   "to": "if (kind !== \"in-process\") return window.fetch(input, { ...init, credentials: \"include\" });",
+   "test": "node tests/features/api-origin.test.mjs",
+   "expect": "NO  api-origin: on the desktop the port's fetch is window.fetch"
+  },
+  {
+   "id": "remote-loses-credentials",
+   "file": "apps/desktop/app/core/api-origin.js",
+   "from": "credentials: kind === \"remote\" ? \"include\" : \"same-origin\",",
+   "to": "credentials: \"same-origin\",",
+   "test": "node tests/features/api-origin.test.mjs",
+   "expect": "NO  api-origin: the remote adapter"
+  },
+  {
+   "id": "provider-bypasses-port",
+   "file": "apps/desktop/app/core/service-providers.js",
+   "from": "      return window.AISystem6ApiOrigin.fetch(url, init);\n",
+   "to": "      return fetch(url, init);\n",
+   "test": "node tests/features/api-origin-callers.test.mjs",
+   "expect": "NO  api-origin-callers: service providers send"
+  },
+  {
+   "id": "storage-op-bypasses-port",
+   "file": "apps/desktop/app/core/storage-port.js",
+   "from": "await window.AISystem6ApiOrigin.fetch(`${endpoint}/op`",
+   "to": "await fetch(`${endpoint}/op`",
+   "test": "node tests/features/api-origin-callers.test.mjs",
+   "expect": "NO  api-origin-callers: the variable-URL callers"
+  },
+  {
+   "id": "literal-api-fetch-added",
+   "file": "apps/desktop/app/core/agent-cloud-providers.js",
+   "from": "return window.AISystem6ApiOrigin.fetch(\"/api/agent-cloud/status\"",
+   "to": "return fetch(\"/api/agent-cloud/status\"",
+   "test": "node tests/features/api-origin-callers.test.mjs",
+   "expect": "agent-cloud-providers.js"
+  },
+  {
+   "id": "in-process-falls-back-to-http",
+   "file": "apps/desktop/app/core/api-origin.js",
+   "from": "    return new Response('{\"error\":\"no-in-process-route\"}'",
+   "to": "    return window.fetch(input, init); new Response('{\"error\":\"no-in-process-route\"}'",
+   "test": "node tests/features/api-origin.test.mjs",
+   "expect": "NO  api-origin: without the injected server"
+  },
+  {
+   "id": "in-process-ignores-injected-server",
+   "file": "apps/desktop/app/core/api-origin.js",
+   "from": "if (routes) return routes.fetch(input, init);",
+   "to": "if (routes) return window.fetch(input, init);",
+   "test": "node tests/features/api-origin.test.mjs",
+   "expect": "NO  api-origin: on iOS the port hands"
+  },
+  {
+   "id": "in-process-request-gets-credentials",
+   "file": "apps/desktop/app/core/api-origin.js",
+   "from": "kind === \"in-process\" ? options : {",
+   "to": "false ? options : {",
+   "test": "node tests/features/api-origin.test.mjs",
+   "expect": "NO  api-origin: in-process request() decodes"
+  }
+ ]
+}

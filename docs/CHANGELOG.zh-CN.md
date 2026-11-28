@@ -1,5 +1,5 @@
 <!-- canonical-source: docs/CHANGELOG.md -->
-<!-- source-sha256: fc72301c4a219f566e6d18f43882caddfcf783a3dbb80421e0d4b763cb4f1916 -->
+<!-- source-sha256: ea7b4527818ccf7789e72098b8a2b9c52895193e338543c5883a94bbdc18a990 -->
 
 # AI System 6 中文更新日志
 
@@ -12,6 +12,14 @@
 仓库目前只有两个历史 tag：`pre-refactor-baseline` 和 `src-pilot`。因此下文
 按日期阶段和可确认版本组织，不虚构不存在的 release tag，也不把内部提交逐条
 搬进公开文档。
+
+## 公开测试版 2.0.0-beta.4 — 2026-11-29
+
+- **统一存储端口与干净切换。** 桌面代码统一通过 `storage-port.js` 读写，网页端使用全新的 `ai-system-6-store`，Apple 壳以原生文件存储为主；旧的 `ai-system-6-db` 正式退役。
+- **独立应用套件与 CMF Studio v1.4.0。** CMF Studio（`v1.4.0`）、Typecycle（`v1.0.2`）与北京浮生记（`v1.0.1`）以独立的 TypeScript + Vite 套件形态通过 app-kit 桥接运行。
+- **桌面 TypeScript + Preact 改造与严格 `checkJs`。** 44 个 Preact 视图窗口与 314 个桌面文件通过严格类型检查，集中修复了一批状态不同步、缺漏处理器与边界错误。
+- **输入法（IME）组字保护。** 写作路线窗口、ClioWrite、ClioTalk、FatBits、词典与重建流程在输入法组字期间暂停重绘，避免打断中文输入。
+- **开机载荷、软盘余量与手机端修复。** 七个小窗口改为延迟加载并空闲预载（软盘预算恢复约 20 KB 余量），开机窗口不再抢跑 embedding 下载，修复了手机端 CLS 抖动与 ClioChart 越界问题。
 
 ## 公开测试版 2.0.0-beta.3 — 2026-11-09
 

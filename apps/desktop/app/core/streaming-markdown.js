@@ -1,6 +1,8 @@
+// @ts-check
 // Core module: temporary streaming Markdown preview rendering.
 
 let streamMarkdownLoadPromise = null;
+/** @type {any} */
 let streamMarkdownInstance = null;
 let streamMarkdownLastSourceLength = 0;
 let streamMarkdownRenderId = 0;
@@ -14,7 +16,7 @@ async function ensureStreamMarkdownParser() {
       }
       return window.StreamMarkdownParser;
     })
-    .catch((error) => {
+    .catch((/** @type {any} */ error) => {
       streamMarkdownLoadPromise = null;
       throw error;
     });
@@ -27,22 +29,25 @@ function resetStreamingMarkdownRenderer() {
   streamMarkdownRenderId += 1;
 }
 
+/** @param {any} [source] */
 function streamingMarkdownParserInstance(source) {
   const api = window.StreamMarkdownParser;
   if (!api?.getMarkdown) return null;
   if (!streamMarkdownInstance || String(source || "").length < streamMarkdownLastSourceLength) {
     streamMarkdownInstance = api.getMarkdown(`ai-system-6-stream-${Date.now()}`, {
-      i18n: { "common.copy": t("copy") || "Copy" },
+      i18n: { "common.copy": tr("copy") || "Copy" },
     });
   }
   streamMarkdownLastSourceLength = String(source || "").length;
   return streamMarkdownInstance;
 }
 
+/** @param {any} [children] */
 function renderStreamingMarkdownChildren(children) {
   return (children || []).map(renderStreamingMarkdownNode).join("");
 }
 
+/** @param {any} [node] @returns {string} */
 function renderStreamingMarkdownNode(node) {
   if (!node || typeof node !== "object") return "";
   const type = String(node.type || "");
@@ -99,6 +104,7 @@ function renderStreamingMarkdownNode(node) {
   return escapeHtml(node.content ?? node.raw ?? "");
 }
 
+/** @param {any} [markdown] @param {any} [options] */
 function renderStreamingMarkdownHtml(markdown, options = {}) {
   const source = normalizeMarkdownText(markdown);
   try {
@@ -125,6 +131,7 @@ async function prepareStreamingMarkdownPreview() {
   resetStreamingMarkdownRenderer();
 }
 
+/** @param {any} [element] @param {any} [markdown] @param {any} [options] */
 function renderStreamingMarkdownPreview(element, markdown, options = {}) {
   if (!element) return;
   const renderId = ++streamMarkdownRenderId;
@@ -132,6 +139,7 @@ function renderStreamingMarkdownPreview(element, markdown, options = {}) {
   if (renderId === streamMarkdownRenderId) element.innerHTML = html;
 }
 
+/** @param {any} [surface] @param {any} [markdown] @param {any} [options] */
 function showStreamingSurfacePreview(surface, markdown, options = {}) {
   const config = typeof getTeachTextSurface === "function" ? getTeachTextSurface(surface) : null;
   if (!config?.preview) return;
@@ -143,6 +151,7 @@ function showStreamingSurfacePreview(surface, markdown, options = {}) {
   if (typeof syncTeachTextSurfacePreviewToggle === "function") syncTeachTextSurfacePreviewToggle(surface);
 }
 
+/** @param {any} [markdown] @param {any} [options] */
 function showStreamingTeachTextPreview(markdown, options = {}) {
   if (!teachTextPreviewEl || !teachTextBodyInput) return;
   renderStreamingMarkdownPreview(teachTextPreviewEl, markdown, options);

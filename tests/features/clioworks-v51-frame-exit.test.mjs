@@ -8,6 +8,7 @@
 // during the saving window cannot overwrite the run. Drives the REAL
 // vendored FrameSession and ui-model.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clioworks-v51-frame-exit");
@@ -21,7 +22,8 @@ const context = {
   crypto: { randomUUID: () => `op-${Math.random().toString(36).slice(2, 10)}` },
 };
 context.globalThis = context; context.window = context;
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 vm.runInContext(frameSession, context, { filename: "frame-session.vm.js" });
 vm.runInContext(portSource, context, { filename: "chart-frame-port.vm.js" });
 vm.runInContext(uiModel, context, { filename: "ui-model.vm.js" });

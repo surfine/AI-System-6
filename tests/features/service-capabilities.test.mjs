@@ -1,4 +1,5 @@
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("service-capabilities");
@@ -7,7 +8,8 @@ const source = read("app/core/service-capabilities.js");
 function createContext() {
   const context = vm.createContext({
     window: {},
-  });
+  })
+installTrBridge(context);;
   vm.runInContext(source, context);
   return context.window.AISystem6Capabilities;
 }

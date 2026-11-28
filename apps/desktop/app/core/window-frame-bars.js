@@ -1,3 +1,4 @@
+// @ts-check
 // System 6 scroll bars for framed document windows.
 //
 // The engine's own scroll bar buttons can't be placed the System 6 way — Chrome
@@ -24,6 +25,7 @@ const finderContinuationWindowNames = new Set([
   "trash",
 ]);
 
+/** @param {any} [direction] */
 function createFrameArrow(direction) {
   const arrow = document.createElement("button");
   arrow.type = "button";
@@ -33,6 +35,7 @@ function createFrameArrow(direction) {
   return arrow;
 }
 
+/** @param {any} [axis] */
 function createFrameBar(axis) {
   const bar = document.createElement("div");
   bar.className = `window-frame-bar is-${axis}`;
@@ -47,19 +50,21 @@ function createFrameBar(axis) {
 
 // Pointer events are the primary path; some environments deliver only the
 // legacy mouse event, so both are wired and deduped by timestamp.
+/** @param {any} [target] @param {any} [handler] */
 function onFramePress(target, handler) {
   let lastPointerAt = -Infinity;
-  target.addEventListener("pointerdown", (event) => {
+  target.addEventListener("pointerdown", (/** @type {any} */ event) => {
     lastPointerAt = event.timeStamp;
     handler(event);
   });
-  target.addEventListener("mousedown", (event) => {
+  target.addEventListener("mousedown", (/** @type {any} */ event) => {
     if (event.timeStamp - lastPointerAt < 500) return;
     handler(event);
   });
 }
 
 // Press-and-hold repeats, the way a System 6 arrow or track click does.
+/** @param {any} [target] @param {any} [event] @param {any} [step] */
 function repeatWhileHeld(target, event, step) {
   step();
   let timer = 0;
@@ -95,6 +100,7 @@ function repeatWhileHeld(target, event, step) {
   }
 }
 
+/** @param {any} [el] */
 function isFrameScrollable(el) {
   const style = getComputedStyle(el);
   return /auto|scroll/.test(style.overflowY + style.overflowX);
@@ -103,6 +109,7 @@ function isFrameScrollable(el) {
 // A split window's marked region can hold more than one surface — TeachText
 // swaps an editor for a preview in the same box — so the bars follow whichever
 // one is on screen rather than a fixed element.
+/** @param {any} [host] */
 function resolveFrameScroller(host) {
   if (isFrameScrollable(host)) return host;
   const visible = [...host.querySelectorAll("*")]
@@ -110,6 +117,7 @@ function resolveFrameScroller(host) {
   return visible || host;
 }
 
+/** @param {any} [win] @param {any} [selector] @param {any} [axis] */
 function installFrameBar(win, selector, axis) {
   const vertical = axis === "vertical";
   const { bar, track, thumb } = createFrameBar(axis);
@@ -124,6 +132,7 @@ function installFrameBar(win, selector, axis) {
     ? { offset: scroller.scrollTop, view: scroller.clientHeight, total: scroller.scrollHeight }
     : { offset: scroller.scrollLeft, view: scroller.clientWidth, total: scroller.scrollWidth });
 
+  /** @param {any} [delta] */
   const scrollBy = (delta) => {
     if (vertical) scroller.scrollTop += delta;
     else scroller.scrollLeft += delta;
@@ -198,17 +207,17 @@ function installFrameBar(win, selector, axis) {
     thumb.style.setProperty("--frame-thumb-position", `${position}px`);
   }
 
-  onFramePress(bar.querySelector(".is-up, .is-left"), (event) => {
+  onFramePress(bar.querySelector(".is-up, .is-left"), (/** @type {any} */ event) => {
     event.preventDefault();
     repeatWhileHeld(event.currentTarget, event, () => scrollBy(-(getCurrentTheme() === "nextstep" && event.altKey ? metrics().view * 0.9 : frameBarLineStep)));
   });
 
-  onFramePress(bar.querySelector(".is-down, .is-right"), (event) => {
+  onFramePress(bar.querySelector(".is-down, .is-right"), (/** @type {any} */ event) => {
     event.preventDefault();
     repeatWhileHeld(event.currentTarget, event, () => scrollBy(getCurrentTheme() === "nextstep" && event.altKey ? metrics().view * 0.9 : frameBarLineStep));
   });
 
-  onFramePress(track, (event) => {
+  onFramePress(track, (/** @type {any} */ event) => {
     if (event.target === thumb) return;
     event.preventDefault();
     if (window.AISystem6NextstepShell?.frameTrack({ event, vertical, scroller, track, thumb })) return;
@@ -221,7 +230,7 @@ function installFrameBar(win, selector, axis) {
     repeatWhileHeld(track, event, page);
   });
 
-  onFramePress(thumb, (event) => {
+  onFramePress(thumb, (/** @type {any} */ event) => {
     event.preventDefault();
     event.stopPropagation();
     const startPointer = vertical ? event.clientY : event.clientX;
@@ -229,6 +238,7 @@ function installFrameBar(win, selector, axis) {
     const trackLength = vertical ? track.clientHeight : track.clientWidth;
     const size = vertical ? thumb.offsetHeight : thumb.offsetWidth;
     const travel = Math.max(1, trackLength - size);
+    /** @param {any} [moveEvent] */
     const drag = (moveEvent) => {
       const moved = (vertical ? moveEvent.clientY : moveEvent.clientX) - startPointer;
       const next = startOffset + (moved / travel) * (total - view) * (getCurrentTheme() === "nextstep" && moveEvent.altKey ? 0.1 : 1);
@@ -264,6 +274,7 @@ function installFrameBar(win, selector, axis) {
   return sync;
 }
 
+/** @param {any} [win] @param {any} [host] */
 function frameContentRegion(win, host) {
   return [...win.children]
     .filter((el) => !el.matches(".grow-box, .window-frame-bar, .finder-continuation"))
@@ -273,6 +284,7 @@ function frameContentRegion(win, host) {
 // Where the vertical lane begins: the bottom edge of the title or details strip
 // above the content, so the lane's line joins that strip's line instead of
 // starting somewhere inside the content's padding.
+/** @param {any} [win] @param {any} [host] */
 function frameBarTop(win, host) {
   const strips = [...win.children]
     .filter((el) => !el.matches(".grow-box, .window-frame-bar, .finder-continuation, .nextstep-resize-strip"));
@@ -288,6 +300,7 @@ function frameBarTop(win, host) {
 // The lanes belong to the window, not to one scroller: everything from the
 // content area down has to leave room for them, or a composer or action row
 // below the content would run under the vertical lane.
+/** @param {any} [scroller] @param {any} [win] */
 function markFrameReserve(scroller, win) {
   const content = [...win.children]
     .filter((el) => !el.matches(".title-bar, .details-bar, .grow-box, .window-frame-bar, .finder-continuation, .nextstep-resize-strip"));
@@ -300,6 +313,7 @@ function markFrameReserve(scroller, win) {
   content[content.length - 1].classList.add("is-frame-tail");
 }
 
+/** @param {any} [position] */
 function createFinderContinuation(position) {
   const button = document.createElement("button");
   button.type = "button";
@@ -315,6 +329,7 @@ function createFinderContinuation(position) {
   return button;
 }
 
+/** @param {any} [win] @param {any} [selector] */
 function installFinderContinuation(win, selector) {
   if (!finderContinuationWindowNames.has(win.dataset.window)) return null;
 
@@ -325,8 +340,9 @@ function installFinderContinuation(win, selector) {
   let scroller = host ? resolveFrameScroller(host) : null;
   let frame = 0;
 
+  /** @param {any} [button] @param {any} [visible] @param {any} [labelKey] */
   const syncButton = (button, visible, labelKey) => {
-    const label = typeof t === "function" ? t(labelKey) : labelKey;
+    const label = typeof tr === "function" ? tr(labelKey) : labelKey;
     const painted = getComputedStyle(button).display !== "none";
     // Guard against no-op writes: they still fire class mutations and can
     // feed the same observer loop as the frame bars above.
@@ -386,6 +402,7 @@ function installFinderContinuation(win, selector) {
 
 // Surfaces the app rebuilds at runtime cannot carry the class in index.html —
 // the rebuild would drop it — so their frame region is named here instead.
+/** @type {any} */
 const frameHostSelectors = {
   teachText: ".teachtext-editor-container",
   reader: "#reader-content",
@@ -400,7 +417,9 @@ const frameHostSelectors = {
 // Every sync installed so far, across every call. Windows arrive in two waves
 // now -- the ones in index.html at boot, and the ones a module builds when it
 // is first opened -- so this cannot be a local that the second wave replaces.
+/** @type {any} */
 const installedFrameSyncs = [];
+/** @type {any} */
 let frameThemeObserver = null;
 
 // Safe to call again for a window that arrived after boot. Windows already
@@ -411,7 +430,7 @@ function installWindowFrameBars() {
   // them by token, and a theme switched at runtime must not need a reload to
   // get them back.
   const allSyncs = installedFrameSyncs;
-  document.querySelectorAll(".window").forEach((win) => {
+  document.querySelectorAll(".window").forEach((/** @type {any} */ win) => {
     if (win.dataset.frameBars === "true") return;
     const selector = frameHostSelectors[win.dataset.window] || ".window-frame-scroller";
     if (!win.querySelector(selector)) return;
@@ -426,10 +445,10 @@ function installWindowFrameBars() {
 
   // Switching themes changes the lane width and whether the bars show at all.
   if (!frameThemeObserver) {
-    frameThemeObserver = new MutationObserver(() => installedFrameSyncs.forEach((sync) => sync()));
+    frameThemeObserver = new MutationObserver(() => installedFrameSyncs.forEach((/** @type {any} */ sync) => sync()));
     frameThemeObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
   }
-  window.refreshFinderContinuationIndicators = () => installedFrameSyncs.forEach((sync) => sync());
+  window.refreshFinderContinuationIndicators = () => installedFrameSyncs.forEach((/** @type {any} */ sync) => sync());
 }
 
 // The bar structure on its own, for a specimen that shows the material rather

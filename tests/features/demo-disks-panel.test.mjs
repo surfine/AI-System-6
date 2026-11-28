@@ -24,6 +24,9 @@ const test = createFeatureTest("demo-disks-panel");
 const menus = read("app/data/menus.js");
 const actions = read("app/core/actions.js");
 const panel = read("app/content/shared-disks-panel.js");
+// Disk Peek is TypeScript since stack plan P3. Behaviour runs on a booted desk
+// below; features/disk-peek.js is only the installer.
+const diskPeekInstaller = read("app/features/disk-peek.js");
 const index = read("app/content/shared-project-disks-index.js");
 const diskFiles = SHARED_DISKS.map(({ route }) => read(`app/content/shared-disks/${route}.js`));
 const help = read("app/data/writing-flow-help.js");
@@ -63,7 +66,7 @@ test.assertIncludes(read("app/core/window-manager.js"), "AISystem6Admissions?.co
 // 2. The command is lazy, and it loads the LIST rather than the backups: the
 //    folder has to be listable without fetching every manuscript in the set.
 test.assertIncludes(actions, "registerOpeners", "the boot hands the openers to the shared admission table");
-test.assertIncludes(read("app/core/app-admissions.js"), "load: ensureSharedProjectDisksIndexModule", "the disks command loads the index module, not the backups");
+test.assertMatches(read("app/core/app-admissions.js"), /load: (?:window\.AISystem6LazyLoader\.)?ensureSharedProjectDisksIndexModule/, "the disks command loads the index module, not the backups");
 test.assertIncludes(read("app/core/config.js"), '"app/content/shared-project-disks-index.js"', "the index has its own lazy loader");
 test.assertIncludes(read("app/core/config.js"), '["styles.project-disks.css"]', "the folder's own size ships with the list that needs it");
 
@@ -104,7 +107,7 @@ test.assertIncludes(panel, "window.AISystem6SharedProjectDisksIndex", "and that 
 // copy is a second, deliberate step taken from inside that window, through the
 // same command a /go/<route> link runs.
 test.assertMatches(panel, /action: `look-shared-disk-\$\{route\}`/, "a row opens the disk by looking inside it");
-test.assertIncludes(read("app/features/disk-peek.js"), "handleAction(`open-shared-disk-${route}`)", "and the copy is made by the route's own command");
+test.assertIncludes(diskPeekInstaller, "installDiskPeekWindow", "and the loaded module installs the TypeScript window");
 {
   const mapper = panel.slice(panel.indexOf("function finderItems()"), panel.indexOf("window.AISystem6DemonstrationDiskItems"));
   test.assert(
@@ -148,7 +151,7 @@ for (const route of ["dtk", "ipad1"]) {
 //    only owns what the Finder cannot: the command, and the Import Utility's
 //    copy of the rows. Both doors dispatch the same id.
 test.assertIncludes(panel, 'registerCommand?.("open-demo-disks"', "the module answers the File and Startup Disk rows");
-test.assertIncludes(panel, 'openWindow(WINDOW_NAME)', "and its answer is opening the Finder folder");
+test.assertIncludes(panel, 'window.AISystem6WindowManager.openWindow(WINDOW_NAME)', "and its answer is opening the Finder folder");
 test.assertIncludes(panel, "inlineSectionSelector", "the module also renders into the Import Utility");
 // The row is .import-row's own shape: icon | flexible label | trailing control.
 // .backup-preview-row re-cuts those columns for a preview with no button, so a
@@ -184,7 +187,7 @@ test.assertIncludes(readmeZh, "tests/features/launch-intent.test.mjs", "中文 R
 //    instruments read the interface registry, so this row is one decision
 //    recorded twice. A Finder folder is a Finder surface there too.
 test.assertIncludes(registry, "projectDisks: {", "窗口在运行时注册表里有记录");
-test.assertIncludes(registry, "ensureSharedProjectDisksIndexModule()", "注册表的懒加载指向清单模块");
+test.assertMatches(registry, /ensureSharedProjectDisksIndexModule\(\)/, "注册表的懒加载指向清单模块");
 test.assertIncludes(registry, 'onOpen: () => renderStaticFinderWindow("projectDisks")', "开窗时用 Finder 自己的画笔");
 test.assertIncludes(read("app.js"), '["shared_readme", "open-demo-disks-readme", "projectDisk"]', "说明文件夹列出这一篇");
 test.assertIncludes(actions, '"open-demo-disks-readme":"shared"', "说明文件夹的行打开同一篇文档");
@@ -209,14 +212,14 @@ test.assert(
   "the File row answers for its own availability instead of staying black by omission",
 );
 test.assert(
-  vmw.run('menuSetForApp("finder").some((menu) => menu.items.some((item) => item.action === "open-demo-disks"))'),
+  vmw.run('AISystem6MenuInternals.menuSetForApp("finder").some((menu) => menu.items.some((item) => item.action === "open-demo-disks"))'),
   "the Finder's own menu set carries the row, read from the shipped menu module",
 );
 
 // The command it deliberately did not take over: the desk icon, the Finder row
 // and the writing route's first stop all dispatch "open-project-disks", and
 // that one still opens the mounted Project Hard Disk.
-await vmw.context.handleAction("open-project-disks");
+await vmw.context.AISystem6Actions.handleAction("open-project-disks");
 const projectsWindow = vmw.windowElement("projects");
 test.assert(
   await vmw.waitFor(() => projectsWindow.classList.contains("is-active")),
@@ -230,7 +233,7 @@ test.assert(
 // 10. Then open the folder the way a person does, through its own command. This
 //     is the acceptance list run instead of walked: the rows, the count, the
 //     two views, the location, and the same rows inside the Import Utility.
-await vmw.context.handleAction("open-demo-disks");
+await vmw.context.AISystem6Actions.handleAction("open-demo-disks");
 const itemCount = () => vmw.run('document.querySelectorAll(\'.window[data-window="projectDisks"] .finder-item\').length');
 const windowElement = vmw.windowElement("projectDisks");
 test.assert(
@@ -295,7 +298,7 @@ test.assert(
 // the article, its length and its month; every other folder keeps the Finder's.
 const listHeads = JSON.parse(vmw.run('JSON.stringify([...document.querySelectorAll(\'.window[data-window="projectDisks"] .finder-list-header span\')].map((cell) => cell.textContent))'));
 test.assert(
-  listHeads.length === 4 && listHeads[1] === vmw.run('t("demo_disk_column_title")') && listHeads[3] === vmw.run('t("demo_disk_column_released")'),
+  listHeads.length === 4 && listHeads[1] === vmw.run('tr("demo_disk_column_title")') && listHeads[3] === vmw.run('tr("demo_disk_column_released")'),
   `the list names its own columns (${listHeads.join(" | ")})`,
 );
 const unreleasedCell = vmw.run('[...document.querySelectorAll(\'.window[data-window="projectDisks"] .finder-list-row\')].find((row) => row.dataset.staticFinderAction === "look-shared-disk-glass")?.lastElementChild.textContent');
@@ -344,7 +347,7 @@ test.assert(
 //     the folder behind follows; Escape puts it away; and nothing is written,
 //     because a look is not a copy.
 const projectCount = vmw.run("projects.length");
-await vmw.context.handleAction("look-shared-disk-pm12");
+await vmw.context.AISystem6Actions.handleAction("look-shared-disk-pm12");
 const peek = () => vmw.windowElement("diskPeek");
 test.assert(
   await vmw.waitFor(() => peek() && !peek().classList.contains("is-hidden")
@@ -382,7 +385,24 @@ test.assert(
 vmw.fireKeydown(vmw.run('document.querySelector("#disk-peek-reader")'), { key: "Escape" });
 test.assert(await vmw.waitFor(() => peek().classList.contains("is-hidden")), "Escape puts it away");
 test.assert(vmw.run("projects.length") === projectCount, "looking wrote nothing: no project was made");
-await vmw.context.handleAction("open-demo-disks-latest");
+// Open a Copy uses the same command a /go/<route> link runs.
+await vmw.context.AISystem6Actions.handleAction("look-shared-disk-pm12");
+await vmw.waitFor(() => peek() && !peek().classList.contains("is-hidden"));
+vmw.run(`
+  window.__diskPeekActions = [];
+  // The window asks for the command through the Actions namespace.
+  const __realActions = window.AISystem6Actions;
+  window.AISystem6Actions = Object.freeze({
+    ...__realActions,
+    handleAction: async (action, ...rest) => { window.__diskPeekActions.push(String(action || "")); return __realActions.handleAction(action, ...rest); },
+  });
+`);
+vmw.run('document.querySelector(".window[data-window=diskPeek]").dispatchEvent({ type: "click", target: document.querySelector("[data-disk-peek-open]") })');
+test.assert(
+  await vmw.waitFor(() => vmw.run('window.__diskPeekActions.some((a) => a === "open-shared-disk-pm12")')),
+  "and the copy is made by the route's own command",
+);
+await vmw.context.AISystem6Actions.handleAction("open-demo-disks-latest");
 test.assert(
   await vmw.waitFor(() => !peek().classList.contains("is-hidden") && vmw.run('document.querySelector("#disk-peek-title").textContent') === "iPad Pro 9.7"),
   "/go/disks opens the folder reading its newest disk",

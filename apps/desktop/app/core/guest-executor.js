@@ -1,3 +1,4 @@
+// @ts-check
 // Guest executor client — the page's end of the MCP guest bridge.
 //
 // The server (apps/server/server/agent-executor.js) cannot read the Project
@@ -18,6 +19,7 @@
 
 window.AISystem6GuestExecutor = (() => {
   const listeners = new Set();
+  /** @type {any} */
   const state = { connected: false, executorId: "", guests: [], activity: [] };
   /** @type {Record<string, { purpose: string, privilege: string, status: string, approvedAt: string }>} */
   let approvals = {};
@@ -28,7 +30,9 @@ window.AISystem6GuestExecutor = (() => {
   // invitation ever handed out stops working, which is exactly how the writer
   // revokes them.
   let deskId = "";
+  /** @type {any} */
   let source = null;
+  /** @type {any} */
   let socket = null;
   let publicExecutorTransport = "sse";
   let stopped = false;
@@ -41,7 +45,7 @@ window.AISystem6GuestExecutor = (() => {
   }
 
   function emit() {
-    listeners.forEach((listener) => {
+    listeners.forEach((/** @type {any} */ listener) => {
       try {
         listener(state);
       } catch (error) {
@@ -55,6 +59,10 @@ window.AISystem6GuestExecutor = (() => {
     window.AISystem6McpServers?.syncSearchProviderOptions?.();
   }
 
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function parseEvent(event) {
     try {
       return JSON.parse(event?.data || "{}") || {};
@@ -63,6 +71,11 @@ window.AISystem6GuestExecutor = (() => {
     }
   }
 
+  /**
+   * @param {any} [callId]
+   * @param {any} [payload]
+   * @returns {Promise<any>}
+   */
   async function reply(callId, payload) {
     if (socket?.readyState === 1) {
       try {
@@ -89,11 +102,15 @@ window.AISystem6GuestExecutor = (() => {
     }
   }
 
+  /**
+   * @param {any} [detail]
+   * @returns {Promise<any>}
+   */
   async function handleCall(detail) {
     const callId = String(detail?.callId || "");
     if (!callId) return;
     try {
-      if (typeof ensureGuestToolsModule === "function") await ensureGuestToolsModule();
+      if (typeof window.AISystem6LazyLoader.ensureGuestToolsModule === "function") await window.AISystem6LazyLoader.ensureGuestToolsModule();
       const tools = window.AISystem6GuestTools;
       if (!tools || typeof tools.handleExecutorCall !== "function") {
         throw new Error("Guest tools did not load.");
@@ -105,7 +122,7 @@ window.AISystem6GuestExecutor = (() => {
         ? tools.writeUrisFor(String(detail.params.tool), result) : [];
       await reply(callId, { ok: true, result, ...(uris.length ? { changedUris: uris } : {}) });
     } catch (error) {
-      await reply(callId, { ok: false, error: String(error?.message || error) });
+      await reply(callId, { ok: false, error: String(/** @type {any} */ (error)?.message || error) });
     }
   }
 
@@ -151,10 +168,10 @@ window.AISystem6GuestExecutor = (() => {
       scheduleReconnect();
       return;
     }
-    source.addEventListener("hello", (event) => handleExecutorEvent("hello", parseEvent(event)));
-    source.addEventListener("guests", (event) => handleExecutorEvent("guests", parseEvent(event)));
-    source.addEventListener("guest.activity", (event) => handleExecutorEvent("guest.activity", parseEvent(event)));
-    source.addEventListener("call", (event) => handleExecutorEvent("call", parseEvent(event)));
+    source.addEventListener("hello", (/** @type {any} */ event) => handleExecutorEvent("hello", parseEvent(event)));
+    source.addEventListener("guests", (/** @type {any} */ event) => handleExecutorEvent("guests", parseEvent(event)));
+    source.addEventListener("guest.activity", (/** @type {any} */ event) => handleExecutorEvent("guest.activity", parseEvent(event)));
+    source.addEventListener("call", (/** @type {any} */ event) => handleExecutorEvent("call", parseEvent(event)));
     // Another page took the executor role; this one steps back for good so
     // two tabs never race to answer the same guest.
     source.addEventListener("replaced", () => handleExecutorEvent("replaced"));
@@ -164,6 +181,11 @@ window.AISystem6GuestExecutor = (() => {
     };
   }
 
+  /**
+   * @param {any} [event]
+   * @param {any} [detail]
+   * @returns {any}
+   */
   function handleExecutorEvent(event, detail = {}) {
     if (event === "hello") {
       state.connected = true;
@@ -197,7 +219,7 @@ window.AISystem6GuestExecutor = (() => {
       return;
     }
     socket = activeSocket;
-    activeSocket.onmessage = (event) => {
+    activeSocket.onmessage = (/** @type {any} */ event) => {
       const packet = parseEvent(event);
       handleExecutorEvent(packet.event, packet.payload || {});
     };
@@ -219,6 +241,10 @@ window.AISystem6GuestExecutor = (() => {
     else connectEventSource();
   }
 
+  /**
+   * @param {any} [resume]
+   * @returns {any}
+   */
   function start(resume = false) {
     if (resume) stopped = false;
     if (stopped || source || socket) return;
@@ -229,7 +255,7 @@ window.AISystem6GuestExecutor = (() => {
       return;
     }
     window.AISystem6PublicAccess?.getCapabilities?.()
-      .then((capabilities) => {
+      .then((/** @type {any} */ capabilities) => {
         if (capabilities?.features?.guest_bridge === true) {
           publicExecutorTransport = capabilities?.mcp?.executor_transport === "websocket" ? "websocket" : "sse";
           connect();
@@ -242,6 +268,10 @@ window.AISystem6GuestExecutor = (() => {
     return deskId;
   }
 
+  /**
+   * @param {any} [value]
+   * @returns {any}
+   */
   function setDeskId(value) {
     const next = String(value || "").trim();
     if (!next || next === deskId) return;
@@ -257,6 +287,10 @@ window.AISystem6GuestExecutor = (() => {
   // The one primitive the lazy module needs to rename this desk: give it a
   // new name and reopen the stream under it, which is how every invitation
   // ever handed out stops routing.
+  /**
+   * @param {any} [nextDeskId]
+   * @returns {any}
+   */
   function reconnectAs(nextDeskId) {
     deskId = String(nextDeskId || "").trim() || deskId;
     if (typeof scheduleSettingsSave === "function") scheduleSettingsSave();
@@ -275,6 +309,10 @@ window.AISystem6GuestExecutor = (() => {
     closeStream();
   }
 
+  /**
+   * @param {any} [listener]
+   * @returns {any}
+   */
   function subscribe(listener) {
     if (typeof listener !== "function") return () => {};
     listeners.add(listener);
@@ -282,9 +320,13 @@ window.AISystem6GuestExecutor = (() => {
   }
 
   function activeGuests() {
-    return state.guests.filter((guest) => guest.status === "approved");
+    return state.guests.filter((/** @type {any} */ guest) => guest.status === "approved");
   }
 
+  /**
+   * @param {any} [entry]
+   * @returns {any}
+   */
   function normalizeApprovalRecord(entry = {}) {
     const privilege = ["read", "propose", "change"].includes(entry.privilege) ? entry.privilege : "propose";
     const status = ["approved", "denied"].includes(entry.status) ? entry.status : "approved";
@@ -302,6 +344,10 @@ window.AISystem6GuestExecutor = (() => {
     return approvals;
   }
 
+  /**
+   * @param {any} [next]
+   * @returns {any}
+   */
   function setApprovals(next) {
     approvals = {};
     if (next && typeof next === "object") {
@@ -313,10 +359,19 @@ window.AISystem6GuestExecutor = (() => {
     emit();
   }
 
+  /**
+   * @param {any} [name]
+   * @returns {any}
+   */
   function approvalFor(name) {
     return approvals[String(name || "").trim()] || null;
   }
 
+  /**
+   * @param {any} [name]
+   * @param {any} [entry]
+   * @returns {any}
+   */
   function recordApproval(name, entry) {
     const key = String(name || "").trim();
     if (!key) return null;
@@ -326,7 +381,12 @@ window.AISystem6GuestExecutor = (() => {
     return approvals[key];
   }
 
+  /**
+   * @param {any} [input]
+   * @returns {any}
+   */
   function normalizeClioTools(input) {
+    /** @type {Record<string, any>} */
     const out = {};
     if (input && typeof input === "object") {
       Object.entries(input).slice(0, 200).forEach(([tool, rule]) => {
@@ -336,12 +396,16 @@ window.AISystem6GuestExecutor = (() => {
     return out;
   }
 
+  /**
+   * @param {any} [entry]
+   * @returns {any}
+   */
   function normalizeServerRecord(entry = {}) {
     return {
       url: String(entry.url || "").slice(0, 2048),
       enabled: entry.enabled !== false,
       searchTool: String(entry.searchTool || "").slice(0, 120),
-      tools: Array.isArray(entry.tools) ? entry.tools.map((tool) => String(tool)).slice(0, 100) : [],
+      tools: Array.isArray(entry.tools) ? entry.tools.map((/** @type {any} */ tool) => String(tool)).slice(0, 100) : [],
       // Each tool's declared argument shape, so a search call names the
       // field the server actually asks for instead of guessing "query".
       toolShapes: entry.toolShapes && typeof entry.toolShapes === "object" ? entry.toolShapes : {},
@@ -357,6 +421,10 @@ window.AISystem6GuestExecutor = (() => {
     return servers;
   }
 
+  /**
+   * @param {any} [next]
+   * @returns {any}
+   */
   function setServers(next) {
     servers = {};
     if (next && typeof next === "object") {
@@ -368,6 +436,11 @@ window.AISystem6GuestExecutor = (() => {
     emit();
   }
 
+  /**
+   * @param {any} [name]
+   * @param {any} [entry]
+   * @returns {any}
+   */
   function upsertServer(name, entry) {
     const key = String(name || "").trim();
     if (!key) return null;
@@ -377,6 +450,10 @@ window.AISystem6GuestExecutor = (() => {
     return servers[key];
   }
 
+  /**
+   * @param {any} [name]
+   * @returns {any}
+   */
   function removeServer(name) {
     const key = String(name || "").trim();
     if (!(key in servers)) return false;
@@ -386,6 +463,10 @@ window.AISystem6GuestExecutor = (() => {
     return true;
   }
 
+  /**
+   * @param {any} [name]
+   * @returns {any}
+   */
   function forgetApproval(name) {
     const key = String(name || "").trim();
     if (!(key in approvals)) return false;

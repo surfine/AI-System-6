@@ -1,4 +1,5 @@
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
@@ -15,7 +16,8 @@ const context = vm.createContext({
   Event,
   Promise,
   window: {},
-});
+})
+installTrBridge(context);;
 vm.runInContext(storageSource, context);
 const transactions = context.window.AISystem6StorageTransactions;
 
@@ -54,29 +56,6 @@ test.assert(
   "a transaction abort after request success is still reported as a failed save"
 );
 
-const runTransactionAbort = new MockTransaction();
-const fakeDb = {
-  transaction() {
-    return runTransactionAbort;
-  },
-};
-let runRejected = false;
-try {
-  const running = transactions.runTransaction(
-    fakeDb,
-    "settings",
-    "readonly",
-    async () => {
-      queueMicrotask(() => runTransactionAbort.abort());
-      return "request-success";
-    }
-  );
-  await running;
-} catch {
-  runRejected = true;
-}
-test.assert(runRejected, "runTransaction does not confuse request success with transaction commit");
-
 const storageModuleIndex = manifest.indexOf('"app/core/storage-transactions.js"');
 const projectDiskIndex = manifest.indexOf('"app/features/project-disk.js"');
 test.assert(
@@ -88,7 +67,7 @@ const persistStart = persistenceSource.indexOf("async function persistDeskState(
 const persistEnd = persistenceSource.indexOf("async function loadDeskState()", persistStart);
 const persistBlock = persistenceSource.slice(persistStart, persistEnd);
 test.assert(
-  persistBlock.indexOf("await window.AISystem6StorageTransactions.runTransaction")
+  persistBlock.indexOf("await commitDeskPlansWhereverTheConnectionIs(")
     < persistBlock.indexOf("storageRecordFingerprintCache.set"),
   "record fingerprints advance only after transaction completion"
 );
@@ -129,13 +108,18 @@ test.assertNotIncludes(
 test.assertIncludes(bootSource, "timeout: true", "desk load has an explicit timeout race that degrades to in-memory");
 test.assertIncludes(
   workingSessionSource,
-  "AISystem6StorageTransactions.runTransaction",
+  "AISystem6StoragePort.putKeyed",
   "Working Session saves also wait for transaction completion"
 );
 test.assertIncludes(
   projectDiskSource,
+  "AISystem6StoragePort.put",
+  "reference writes go through the port, which awaits its transaction's completion"
+);
+test.assertNotIncludes(
+  projectDiskSource,
   "AISystem6StorageTransactions.runTransaction",
-  "reference writes also wait for transaction completion"
+  "project-disk no longer opens raw transactions of its own"
 );
 
 test.finish();

@@ -3,13 +3,16 @@
 // producing a "valid but incomplete" backup with a clean SHA-256.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
+import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
 import { webcrypto } from "node:crypto";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
 
 const test = createFeatureTest("backup-fail-closed");
 const backupSource = read("app/core/project-disk-backup.js");
 const assemblerSource = read("app/core/project-backup-assembler.js");
-const exportImportSource = read("app/features/export-import.js") + "\n" + read("app/features/project-backup-export-data.js");
+const exportImportSource = unwrapSeamModule(read("app/features/export-import.js")) + "\n" + read("app/features/project-backup-export-data.js");
 
 function makeContext({ readRevisionsFails = false } = {}) {
   const keyval = new Map();
@@ -65,7 +68,21 @@ function makeContext({ readRevisionsFails = false } = {}) {
     t: (key, ...args) => `${key}:${args.join(",")}`,
     sanitizeFilename: (name) => name,
     countMarkdownWords: (text) => String(text || "").length,
-  });
+  })
+installTrBridge(context);;
+context.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof context[key] === "function" ? context[key] : async () => undefined) });
+context.window.AISystem6LazyLoader = context.AISystem6LazyLoader;
+  context.window.AISystem6StoragePort = {
+    schemaVersion: 1,
+    get: async (_store, key) => keyval.get(key),
+    putKeyed: async (_store, value, key) => { keyval.set(key, value); },
+    keys: async () => {
+      if (readRevisionsFails) throw new Error("forced IndexedDB read failure");
+      return [...keyval.keys()];
+    },
+    readBatch: async (ops) => ops.map((op) => ({ op, ok: true, value: keyval.get(op.key) })),
+  };
+  installDeskStateBridge(context);
   vm.runInContext(backupSource, context);
   vm.runInContext(assemblerSource, context);
   vm.runInContext(exportImportSource, context);

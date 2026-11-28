@@ -67,7 +67,7 @@ async function pinImportedProject(page, projectId) {
     if (typeof activeProjectId !== "undefined") activeProjectId = id;
     if (typeof selectedProjectId !== "undefined") selectedProjectId = id;
     if (typeof isProjectMounted !== "undefined") isProjectMounted = true;
-    if (typeof renderPipeline === "function") renderPipeline();
+    if (typeof window.AISystem6WritingFlow?.renderPipeline === "function") window.AISystem6WritingFlow.renderPipeline();
     if (typeof renderProjectDisks === "function") renderProjectDisks();
     if (typeof renderProjectCd === "function") renderProjectCd();
     if (typeof renderStyleCheckSections === "function") renderStyleCheckSections();
@@ -78,7 +78,7 @@ async function pinImportedProject(page, projectId) {
 async function openRouteWindow(page, id, projectId) {
   await page.evaluate(async (name) => {
     if (typeof loadLazyWindowModule === "function") await loadLazyWindowModule(name).catch(() => {});
-    if (typeof openWindow === "function") await openWindow(name);
+    if (typeof window.AISystem6WindowManager?.openWindow === "function") await window.AISystem6WindowManager.openWindow(name);
   }, id);
   await pinImportedProject(page, projectId);
   await page.waitForFunction((name) => {
@@ -237,13 +237,13 @@ async function sweepTheme(browser, serverUrl, theme, outRoot) {
     await openRouteWindow(page, "calculator");
     await shootWindow(page, dir, "15-calculator", "calculator");
     record("calculator", await runChecks(page));
-    await page.evaluate(() => { if (typeof closeWindow === "function") closeWindow("calculator"); });
+    await page.evaluate(() => { if (typeof window.AISystem6WindowManager?.closeWindow === "function") window.AISystem6WindowManager.closeWindow("calculator"); });
 
     // ---- 16. Notification Center -------------------------------------------
     await openRouteWindow(page, "notificationCenter");
     await shootWindow(page, dir, "16-notification-center", "notificationCenter");
     record("notification-center", await runChecks(page));
-    await page.evaluate(() => { if (typeof closeWindow === "function") closeWindow("notificationCenter"); });
+    await page.evaluate(() => { if (typeof window.AISystem6WindowManager?.closeWindow === "function") window.AISystem6WindowManager.closeWindow("notificationCenter"); });
 
     // ---- 17. Modal dialog (Empty Trash) -------------------------------------
     await page.evaluate(() => {

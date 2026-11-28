@@ -451,6 +451,10 @@ self.addEventListener("fetch", (event) => {
   // people most likely to have this worker installed -- landed on a plain
   // desk. Measured 2026-09-05. Short links go to the network.
   if (url.pathname === "/go" || url.pathname.startsWith("/go/")) return;
+  // CMF Studio's short links (/s/<id>, Pages Functions) are the same kind of
+  // link: a preview page that moves on to /?launch=cmf-studio&outfit=…, so a
+  // returning visitor must reach the network for them too.
+  if (url.pathname.startsWith("/s/")) return;
   // A partial response cannot be reassembled from a cache entry.
   if (request.headers.has("range")) return;
 
@@ -463,7 +467,7 @@ self.addEventListener("fetch", (event) => {
   // folding phone on the deployed site failed with "not on this device, and
   // could not be fetched" and the model never appeared; with the worker
   // blocked, the same page loaded the scene and reached its interactive state.
-  if (url.pathname.startsWith("/assets/cmf/")) return;
+  if (url.pathname.startsWith("/apps/cmf-studio/assets/") || url.pathname.startsWith("/assets/cmf/")) return;
 
   // A navigation is not only the address bar. An <iframe> load is also
   // `mode: "navigate"`, and answering one with the app shell handed the two

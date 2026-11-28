@@ -1,3 +1,4 @@
+// @ts-check
 // Lazy, read-only help documents. Editorial cards are internal comprehension
 // checks: they keep each document aimed at one real beginner question without
 // leaking an agent checklist into the user-facing prose.
@@ -372,17 +373,29 @@ A disk that arrives as a file from another computer goes in through the Project 
     }),
   });
 
+  /**
+   * @param {string} [language]
+   * @returns {"zh" | "en"}
+   */
   function languageKey(language = "zh") {
     return String(language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
   }
 
+  /**
+   * @param {string} [documentKey]
+   * @param {string} [language]
+   * @returns {string}
+   */
   function render(documentKey = "readMe", language = "zh") {
-    const document = documents[documentKey] || documents.readMe;
+    const key = /** @type {keyof typeof documents} */ (documentKey);
+    const document = documents[key] || documents.readMe;
     return document[languageKey(language)];
   }
 
+  /** @type {{ render: typeof render, editorialCards: typeof editorialCards } & Record<string, unknown>} */
   const api = { render, editorialCards };
-  for (const key of Object.keys(documents)) {
+  const documentKeys = /** @type {(keyof typeof documents)[]} */ (Object.keys(documents));
+  for (const key of documentKeys) {
     api[key] = Object.freeze({
       get zh() { return documents[key].zh; },
       get en() { return documents[key].en; },

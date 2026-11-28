@@ -125,22 +125,28 @@ test.assertIncludes(iconCss, ".sys-icon-classic-reverse {\n  display: inline;", 
 test.assertIncludes(iconCss, ".sys-icon-classic .classic-paper", "Classic paper owns its fill recipe");
 test.assertIncludes(iconCss, "stroke: none", "one-pixel mask runs are not expanded into silhouettes");
 
-const themeLab = read("app/features/theme-lab.js");
 const themeRegistry = read("app/features/theme-authoring.js");
 const app = read("app.js");
 const labCss = read("styles/66-theme-lab.css");
 // One object lab now serves all six eras, so the Classic contract asserts the
 // shared structure plus the Classic-owned art tiers and evidence statement.
 const labStrings = read("app/data/translations-en.js");
-test.assertIncludes(themeLab, "data-theme-lab-object-grid", "the lab has an object-by-object core grid");
-test.assertIncludes(themeLab, "const OBJECTS", "the lab uses the explicit 16-object priority list");
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  await vmw.run('window.AISystem6WindowManager.openWindow("themeLab")');
+  for (let turn = 0; turn < 400; turn += 1) await Promise.resolve();
+  test.assert(vmw.run('!!document.querySelector("[data-theme-lab-object-grid], [data-theme-lab-object-lab]")'), "the lab has an object-by-object core grid");
+  test.assert(vmw.run('document.querySelectorAll("[data-theme-lab-inspect]").length >= 16'), "the lab uses the explicit 16-object priority list");
+  test.assert(!vmw.run('!!document.querySelector("[data-classic-icon-lab], [data-platinum-icon-lab], [data-raster-icon-lab]")'), "no era owns a private lab section any more");
+}
 test.assertIncludes(themeRegistry, 'dir: "classic", ext: "svg", tiers: [32, 16]', "Classic declares its authored 32 and 16 px SVG tiers in the Theme Lab authoring table");
 test.assertIncludes(themeRegistry, "zoom: [[32, 32], [32, 64], [32, 128], [32, 256]]", "the Theme Lab authoring table exposes 1x, 2x, 4x, and 8x inspection scales");
 test.assertIncludes(labStrings, "theme_lab_state_selected", "the lab exercises a selected state at both authored tiers");
 test.assertIncludes(labStrings, "theme_lab_context_list_view", "the lab includes a true small-icon Finder context");
 test.assertIncludes(labStrings, "Retina SVG family", "Theme Lab states the product-specific Retina SVG exception");
 test.assertIncludes(labStrings, "separate exact one-bit evidence layer", "Theme Lab keeps native anatomy owned by an exact evidence layer");
-test.assertNotIncludes(themeLab, "Classic Priority Lineage Lab", "no era owns a private lab section any more");
 test.assertIncludes(app, "window.AISystem6ThemeLab?.sync?.(theme)", "appearance changes resync an already-open lazy Theme Lab");
 test.assertIncludes(read("app/core/window-registry.js"), "themeLab: {", "opening Theme Lab loads its inspection code on demand");
 test.assertIncludes(read("tooling/runtime-manifest.mjs"), '"app/features/theme-lab.js"', "Theme Lab stays outside the two-floppy startup budget");

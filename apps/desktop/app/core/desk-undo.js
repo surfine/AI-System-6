@@ -1,3 +1,4 @@
+// @ts-check
 // Desk-level Undo. Edit > Undo takes back what the front window's own history
 // cannot: deleting, moving, renaming, accepting a reply. Steps are labelled
 // inverses; the Finder's operation log joins as a provider, so one Undo walks
@@ -7,27 +8,38 @@
 // its labels and the dispatcher already know that shape.
 (function () {
   const LIMIT = 50;
+  /** @type {any[]} */
   const past = [];
+  /** @type {any[]} */
   const future = [];
+  /** @type {any[]} */
   const providers = [];
   let quiet = 0;
+  /** @type {any} */
   let batch = null;
 
   const here = () => (typeof activeProjectId !== "undefined" ? activeProjectId : "");
+  /** @param {any} entry @returns {boolean} */
   const mine = (entry) => !entry.projectId || entry.projectId === here();
+  /** @param {any[]} list @returns {any} */
   const lastOf = (list) => list.findLast(mine) || null;
   const refresh = () => { if (typeof updateMenuState === "function") updateMenuState(); };
-  const say = (key, ...args) => { if (typeof setStatus === "function") setStatus(t(key, ...args)); };
+  /** @param {string} key @param {...any} args */
+  const say = (key, ...args) => { if (typeof setStatus === "function") setStatus(tr(key, ...args)); };
 
   // The step an Undo would take: the newest of the desk's own and a provider's.
   function next() {
     const own = lastOf(past);
-    return providers.reduce((best, provider) => {
+    return providers.reduce((/** @type {any} */ best, /** @type {any} */ provider) => {
       const step = provider.next();
       return step && (!best || step.at > best.at) ? { ...step, provider } : best;
     }, own ? { at: own.at, label: own.label, own } : null);
   }
 
+  /**
+   * @param {any} entry
+   * @returns {any}
+   */
   function push(entry) {
     if (quiet || typeof entry?.undo !== "function") return false;
     past.push({ ...entry, at: Date.now(), projectId: here() });
@@ -38,23 +50,36 @@
   }
 
   // Run fn without registering: the Finder logs its own Trash drops.
+  /**
+   * @param {any} fn
+   * @returns {any}
+   */
   function silently(fn) {
     quiet += 1;
     try { return fn(); } finally { quiet -= 1; }
   }
 
   // Put records that went to the Trash back; only what is still in it returns.
+  /**
+   * @param {any} records
+   * @param {any} label
+   * @returns {any}
+   */
   function trashed(records, label = "undo_label_trash") {
     const list = records.filter(Boolean);
     if (!list.length) return false;
     if (batch) return !!batch.push(...list);
     return push({
       label,
-      undo: () => list.map((item) => trashItems.includes(item) && restoreTrashItem(item) && (finishTrashPutAway(item, true), true)).includes(true),
+      undo: () => list.map((/** @type {any} */ item) => trashItems.includes(item) && restoreTrashItem(item) && (finishTrashPutAway(item, true), true)).includes(true),
     });
   }
 
   // Everything trashed while fn runs is one step: a selection is one Undo.
+  /**
+   * @param {any} fn
+   * @returns {any}
+   */
   function together(fn) {
     if (batch) return fn();
     batch = [];
@@ -68,6 +93,11 @@
   // Put accepted text into a field as one native edit, so the field's own Undo
   // takes the whole acceptance back in one step. Assigning .value would wipe
   // that stack, so only the changed middle is typed over.
+  /**
+   * @param {any} control
+   * @param {any} next
+   * @returns {any}
+   */
   function replaceText(control, next) {
     const old = control.value;
     let head = 0;
@@ -85,6 +115,12 @@
     return true;
   }
 
+  /**
+   * @param {any} from
+   * @param {any} to
+   * @param {any} kind
+   * @returns {any}
+   */
   function run(from, to, kind) {
     const step = kind === "undo" ? next() : null;
     const entry = step ? step.own : lastOf(from);
@@ -108,7 +144,7 @@
     silently,
     together,
     replaceText,
-    provide: (provider) => { providers.push(provider); },
+    provide: (/** @type {any} */ provider) => { providers.push(provider); },
     canUndo: () => !!next(),
     canRedo: () => !!lastOf(future),
     undoLabel: () => next()?.label || "",

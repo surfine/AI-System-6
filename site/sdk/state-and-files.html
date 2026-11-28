@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>State and files · AI System 6 App SDK</title>
+<link rel="canonical" href="https://aisystem6.aaronlau.me/sdk/state-and-files">
+<link rel="alternate" type="text/markdown" href="state-and-files.md">
+<link rel="alternate" hreflang="zh-CN" href="state-and-files.zh-CN.html">
+<link rel="icon" href="../img/app-icon-192.png">
+<link rel="stylesheet" href="sdk.css">
+</head>
+<body>
+<header class="sdk-bar"><a class="sdk-home" href="index.html">AI System 6 App SDK</a><span class="sdk-links"><a href="state-and-files.md">Markdown</a> · <a href="llms.txt">llms.txt</a> · <a href="state-and-files.zh-CN.html">中文</a></span></header>
+<div class="sdk-layout">
+<nav class="sdk-nav" aria-label="SDK pages"><ul><li><a href="index.html">Overview</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="manifest.html">Manifest</a></li><li><a href="bridge.html">Bridge</a></li><li><a href="capabilities.html">Capabilities and methods</a></li><li><a href="services.html">Services and context</a></li><li><a href="state-and-files.html" aria-current="page">State and files</a></li><li><a href="styling.html">Appearance and styling</a></li><li><a href="publishing.html">Publishing and checks</a></li></ul></nav>
+<main class="sdk-page">
+<h1 id="state-and-files">State and files</h1>
+<p>An app keeps its own data as app state and the writer's work as project files. Choose by what the thing <strong>is</strong>, not by its size.</p>
+<h2 id="app-state-capability-state">App state (capability <code>state</code>)</h2>
+<p>Saves, preferences, caches: anything the writer never sees as a file.</p>
+<div class="table"><table><thead><tr><th>Method</th><th>Params → result</th></tr></thead><tbody><tr><td><code>state.get</code></td><td><code>{ key }</code> → <code>{ value | null }</code></td></tr><tr><td><code>state.set</code></td><td><code>{ key, value }</code> → <code>{}</code>; <code>read-only</code> while the desk cannot write</td></tr><tr><td><code>state.remove</code></td><td><code>{ key }</code> → <code>{}</code></td></tr><tr><td><code>state.keys</code></td><td><code>{ prefix? }</code> → <code>{ keys }</code></td></tr><tr><td><code>state.changed</code> (event)</td><td><code>{ key }</code>: another window of the same app wrote it</td></tr></tbody></table></div>
+<p>Values are structured-cloneable, up to 8 MB each. Keys belong to the app: the desk stamps the app's id, so a key can never reach another app's data. On the app's own page outside a desk the same calls are kept in <code>localStorage</code>. Inside a desk an installed app has no storage of its own: its frame is sandboxed with an opaque origin, so <code>localStorage</code>, <code>sessionStorage</code>, <code>IndexedDB</code> and cookies throw or are unavailable. <code>state.*</code> through the bridge is the only place app data lives; do not add a storage fallback.</p>
+<h3 id="several-windows-one-state">Several windows, one state</h3>
+<p>Windows of one app share its state, and the state has no compare-and-set. Two windows that read a list, change it and write it back in the same instant keep only one change. Store <strong>one key per record</strong> (for example <code>letter:&lt;box&gt;:&lt;id&gt;</code>), list them with <code>state.keys</code>, and let each window write only its own records. Read before you write; never keep a long-lived copy that you write back whole.</p>
+<h3 id="bringing-old-data-along">Bringing old data along</h3>
+<p>When an app moves into the desk from somewhere that kept data (its own <code>localStorage</code> or database), the desk can copy that data once, read-only, into the app's state keys on first open. The mapping lives in the desk; ask for it with the app, and list every old key.</p>
+<h2 id="project-files-capability-files">Project files (capability <code>files</code>)</h2>
+<p>Anything that appears on the writer's Project Hard Disk.</p>
+<div class="table"><table><thead><tr><th>Method</th><th>Params → result</th></tr></thead><tbody><tr><td><code>files.pick</code></td><td><code>{ kinds, multiple? }</code> → <code>{ items }</code>; the desk shows its own picker</td></tr><tr><td><code>files.read</code></td><td><code>{ id }</code> → <code>{ item }</code>; only ids the desk handed over (pick, launch, intent) or the app created</td></tr><tr><td><code>files.create</code></td><td><code>{ name, kind, body | bytes, folder?, artifactKind? }</code> → <code>{ id, hash }</code></td></tr><tr><td><code>files.save</code></td><td><code>{ id, body | bytes, baseHash }</code> → <code>{ hash }</code>, or <code>conflict</code> if the file changed since <code>baseHash</code></td></tr><tr><td><code>files.export</code></td><td><code>{ name, mime, body | bytes }</code> → <code>{}</code>; a download, not a project file</td></tr></tbody></table></div>
+<p>An item is <code>{ id, name, kind, artifactKind, body?, bytes?, format?, hash, updatedAt, projectId }</code>. Rules the desk enforces:</p>
+<ul><li>An app overwrites only a file it created or one delivered to it to edit, and never a document the writing route owns. An app may <strong>create</strong> an artifact; moving it into a manuscript is the writer's step.</li><li><code>baseHash</code> is required on every save.</li><li>Writes honour the desk's write lease; under a read-only lease they are refused <code>read-only</code>.</li></ul>
+</main>
+</div>
+</body>
+</html>

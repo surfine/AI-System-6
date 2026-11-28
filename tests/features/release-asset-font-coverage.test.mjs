@@ -16,6 +16,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
 import { fontCoverageReport, packagedAssetSet } from "../../tooling/lib/font-asset-coverage.mjs";
+import { bootLiquidCoverDesk } from "../helpers/liquid-cover-desk.mjs";
 import { stampCssAssetUrls } from "../../tooling/lib/css-asset-stamp.mjs";
 
 const test = createFeatureTest("release-asset-font-coverage");
@@ -74,9 +75,17 @@ test.assert(
     .includes("Asap-Variable.woff2?v=20260101.1"),
   "an already stamped asset URL is left alone rather than stamped twice"
 );
-test.assert(
-  read("app/features/liquid-cover.js").includes('"Macintosh Skeletal Filled", sans-serif'),
-  "Cover Glass still offers the typeface the manifest now ships"
-);
+{
+  // The booted Cover Glass offers the typeface the manifest ships: a bundled option in the Font
+  // menu whose value is the family the stylesheet's @font-face declares, and choosing it sets the layer's font.
+  const desk = await bootLiquidCoverDesk();
+  const options = [];
+  const collect = (node) => { for (const child of node.children || []) { if (child.tagName === "OPTION") options.push(child); else collect(child); } };
+  collect(desk.$("lc-font"));
+  const face = options.find((option) => option.textContent === "Macintosh Skeletal Filled");
+  test.assert(!!face && face.value === '"Macintosh Skeletal Filled", sans-serif' && face.dataset.fontBundled === "true", "Cover Glass still offers the typeface the manifest now ships");
+  const family = read("styles/85-liquid-cover.css").match(/@font-face\s*\{\s*font-family:\s*"([^"]*Skeletal[^"]*)"/)?.[1];
+  test.assert(family === "Macintosh Skeletal Filled", `and that is the family the shipped stylesheet declares (${family})`);
+}
 
 test.finish();

@@ -95,7 +95,14 @@ function readRequestBody(request) {
   });
 }
 
-export function createFakeModelServer() {
+// Options: `contextLength` is the context the model reports (the default 8192
+// is too small for a darkroom layer prompt); `answer(body)` returns the text to
+// answer a chat request with, or a nullish value for the default text.
+export function createFakeModelServer({ contextLength = 8192, answer = null } = {}) {
+  const answerFor = (body, fallback) => {
+    const text = typeof answer === "function" ? answer(body) : null;
+    return typeof text === "string" ? text : fallback;
+  };
   const state = {
     scenario: "stream",
     chatCalls: 0,
@@ -138,10 +145,10 @@ export function createFakeModelServer() {
             display_name: "Fake Model 7B",
             object: "model",
             type: "llm",
-            max_context_length: 8192,
+            max_context_length: contextLength,
             owned_by: "ai-system-6-e2e",
             loaded_instances: [
-              { id: "instance-1", config: { context_length: 8192 } },
+              { id: "instance-1", config: { context_length: contextLength } },
             ],
           },
           {
@@ -180,10 +187,11 @@ export function createFakeModelServer() {
       state.nativeChatCalls += 1;
       const body = await readRequestBody(request);
       state.lastNativeBody = body;
+      const nativeText = answerFor(body, defaultChatText);
       const responseId = `resp_fake_${state.nativeChatCalls}`;
       const result = {
         model_instance_id: FAKE_MODEL_ID,
-        output: [{ type: "message", content: defaultChatText }],
+        output: [{ type: "message", content: nativeText }],
         stats: {
           input_tokens: 24,
           total_output_tokens: 42,
@@ -231,9 +239,9 @@ export function createFakeModelServer() {
           Connection: "keep-alive",
         });
         response.write(`event: chat.start\ndata: ${JSON.stringify({ type: "chat.start", model_instance_id: FAKE_MODEL_ID })}\n\n`);
-        const step = Math.max(1, Math.ceil(defaultChatText.length / 5));
-        for (let index = 0; index < defaultChatText.length; index += step) {
-          response.write(`event: message.delta\ndata: ${JSON.stringify({ type: "message.delta", content: defaultChatText.slice(index, index + step) })}\n\n`);
+        const step = Math.max(1, Math.ceil(nativeText.length / 5));
+        for (let index = 0; index < nativeText.length; index += step) {
+          response.write(`event: message.delta\ndata: ${JSON.stringify({ type: "message.delta", content: nativeText.slice(index, index + step) })}\n\n`);
         }
         response.write(`event: chat.end\ndata: ${JSON.stringify({ type: "chat.end", result })}\n\n`);
         response.end();
@@ -271,7 +279,7 @@ export function createFakeModelServer() {
           type: "message",
           role: "assistant",
           status: "completed",
-          content: [{ type: "output_text", text: defaultChatText, annotations: [] }],
+          content: [{ type: "output_text", text: answerFor(body, defaultChatText), annotations: [] }],
         }],
         usage: { input_tokens: 24, output_tokens: 42, total_tokens: 66 },
       };
@@ -307,7 +315,7 @@ export function createFakeModelServer() {
       // markers distinguish the task: section drafts carry a CURRENT SECTION
       // block; outline generation carries EXISTING OUTLINE / USER QUESTIONS.
       const isSectionDraft = /CURRENT SECTION|SECTION OUTLINE|章节草稿/i.test(userText);
-      const responseText = isSectionDraft ? draftProse : outlineText;
+      const responseText = answerFor(body, isSectionDraft ? draftProse : outlineText);
 
       if (scenario === "rate-limit") {
         sendJson(response, 429, {

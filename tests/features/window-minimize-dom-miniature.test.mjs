@@ -117,7 +117,7 @@ await vmw.waitFor(() => vmw.run('document.querySelectorAll(".desk-dock").length 
 
 // The shim's windows have a zero box; a capture needs a real one, and so does
 // the schematic stand-in.
-const giveWindowABox = (name) => vmw.run(`getWindow(${JSON.stringify(name)}).getBoundingClientRect = () => ({ top: 40, left: 60, right: 400, bottom: 486, width: 340, height: 446 });`);
+const giveWindowABox = (name) => vmw.run(`window.AISystem6WindowManager.getWindow(${JSON.stringify(name)}).getBoundingClientRect = () => ({ top: 40, left: 60, right: 400, bottom: 486, width: 340, height: 446 });`);
 
 const tileSrc = (name) => vmw.run(`(() => {
   const photo = document.querySelector('.desk-dock-items [data-miniwindow="' + ${JSON.stringify(name)} + '"] .desk-dock-miniature-photo');
@@ -128,10 +128,10 @@ const tileSrc = (name) => vmw.run(`(() => {
 //    stored synchronously, then upgrades to the DOM bitmap when it decodes.
 //    This is the ordering that used to lose the real picture -- the Dock's
 //    redraw signature saw nothing new and kept the schematic tile.
-await vmw.context.openWindow("notePad");
+await vmw.context.AISystem6WindowManager.openWindow("notePad");
 giveWindowABox("notePad");
 vmw.run("window.__miniatureHarness.setDecode('pending')");
-vmw.run('focusWindow(getWindow("notePad")); minimizeWindow(getWindow("notePad"));');
+vmw.run('window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("notePad")); minimizeWindow(window.AISystem6WindowManager.getWindow("notePad"));');
 // No DOM capture has settled, so the tile is built from the schematic stand-in.
 vmw.run("window.AISystem6DeskDock.sync()");
 await vmw.waitFor(() => vmw.run('!!document.querySelector(\'.desk-dock-items [data-miniwindow="notePad"]\')'));
@@ -147,7 +147,7 @@ const domTile = vmw.run(`(() => {
   return {
     isPhoto: !!figure?.classList.contains("is-photo"),
     schematic: !!figure?.querySelector(".desk-dock-miniature-bar"),
-    stored: window.AISystem6WindowMinimize.getMiniatureDataUrl(getWindow("notePad")) || "",
+    stored: window.AISystem6WindowMinimize.getMiniatureDataUrl(window.AISystem6WindowManager.getWindow("notePad")) || "",
     domUrl: window.__miniatureHarness.DOM_URL,
     schematicUrl: window.__miniatureHarness.SCHEMATIC_URL,
   };
@@ -160,11 +160,11 @@ test.assert(tileSrc("notePad") !== domTile.schematicUrl && !domTile.schematic, "
 // 2. The DOM path fails: the tile honestly shows the schematic stand-in, and it
 //    is a DIFFERENT picture from the DOM bitmap -- a fallback, not a photo the
 //    capture never produced.
-vmw.run("window.AISystem6WindowMinimize.restore(getWindow('notePad'))");
-await vmw.waitFor(() => vmw.run('!getWindow("notePad").classList.contains("is-minimized")'));
-test.assert(vmw.run('window.AISystem6WindowMinimize.getMiniatureDataUrl(getWindow("notePad")) === null'), "restoring forgets the stored bitmap, so the next minimize captures afresh");
+vmw.run("window.AISystem6WindowMinimize.restore(window.AISystem6WindowManager.getWindow('notePad'))");
+await vmw.waitFor(() => vmw.run('!window.AISystem6WindowManager.getWindow("notePad").classList.contains("is-minimized")'));
+test.assert(vmw.run('window.AISystem6WindowMinimize.getMiniatureDataUrl(window.AISystem6WindowManager.getWindow("notePad")) === null'), "restoring forgets the stored bitmap, so the next minimize captures afresh");
 vmw.run("window.__miniatureHarness.setDecode('error')");
-vmw.run('focusWindow(getWindow("notePad")); minimizeWindow(getWindow("notePad"));');
+vmw.run('window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("notePad")); minimizeWindow(window.AISystem6WindowManager.getWindow("notePad"));');
 await vmw.waitFor(() => vmw.run('!!document.querySelector(\'.desk-dock-items [data-miniwindow="notePad"]\')'));
 await vmw.waitFor(() => tileSrc("notePad") === vmw.run("window.__miniatureHarness.SCHEMATIC_URL"));
 test.assert(tileSrc("notePad") === vmw.run("window.__miniatureHarness.SCHEMATIC_URL"), "when the DOM capture cannot decode, the tile falls back to the schematic stand-in");

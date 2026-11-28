@@ -31,6 +31,15 @@ const claimed = runtime.claimNextDerivedJob(firstSync.state, {
   now: "2026-07-30T00:00:01.000Z",
 });
 test.assert(claimed.job?.kind === "chunks", "derived jobs preserve the deterministic product order");
+test.assert(
+  runtime.nextClaimableDerivedJobKind(claimed.state) === "gist",
+  "the claimable peek reads the next job without claiming it"
+);
+test.assert(
+  runtime.nextClaimableDerivedJobKind(firstSync.state) === "chunks"
+    && firstSync.state.jobs.filter((job) => job.status === "pending").length === 4,
+  "peeking never mutates the queue the claim would read"
+);
 const completed = runtime.completeDerivedJob(claimed.state, claimed.job, [{
   content: "Derived chunk",
   chunkHash: "chunk-a",
@@ -65,6 +74,41 @@ const removed = runtime.synchronizeDerivedSources(failed, [], {
   now: "2026-07-30T00:00:06.000Z",
 });
 test.assert(!removed.state.sources[key], "deleted committed sources are pruned from the derived index");
+
+// A short source indexed while chunkText dropped every chunk under 80
+// characters holds a ready, empty chunk product; the next sync derives it again
+// even though its content is unchanged. A long source with chunks is left alone.
+{
+  const retrieval = require("../../apps/desktop/app/shared/retrieval-runtime.js");
+  const shortSource = { ...source, sourceId: "short-note", content: "A short walk note." };
+  const shortKey = runtime.sourceKey(shortSource);
+  let state = runtime.synchronizeDerivedSources(null, [shortSource], { now: "2026-07-30T00:01:00.000Z" }).state;
+  for (let turn = 0; turn < 4; turn += 1) {
+    const claim = runtime.claimNextDerivedJob(state, { now: "2026-07-30T00:01:01.000Z" });
+    if (!claim.job) break;
+    state = runtime.completeDerivedJob(claim.state, claim.job, claim.job.kind === "chunks" ? [] : {}, { now: "2026-07-30T00:01:02.000Z" });
+  }
+  test.assert(state.sources[shortKey].products.chunks.data.length === 0, "the fixture holds an old empty chunk product");
+  const resync = runtime.synchronizeDerivedSources(state, [shortSource], { now: "2026-07-30T00:01:03.000Z" });
+  test.assert(resync.changedSourceKeys.includes(shortKey), "an unchanged short source with an empty chunk product is derived again");
+  const reclaim = runtime.claimNextDerivedJob(resync.state, { now: "2026-07-30T00:01:04.000Z" });
+  test.assert(reclaim.job?.kind === "chunks" && reclaim.job.sourceKey === shortKey, "its chunk job is queued and claimable");
+  const rederived = runtime.buildDerivedProduct("chunks", shortSource, { chunkText: retrieval.chunkText });
+  const done = runtime.completeDerivedJob(reclaim.state, reclaim.job, rederived, { now: "2026-07-30T00:01:05.000Z" });
+  test.assert(done.sources[shortKey].products.chunks.data.length === 1, "the short source now holds its one chunk");
+  const settled = runtime.synchronizeDerivedSources(done, [shortSource], { now: "2026-07-30T00:01:06.000Z" });
+  test.assert(!settled.changedSourceKeys.includes(shortKey), "once it holds a chunk it is not derived again");
+  const longSync = runtime.synchronizeDerivedSources(completed, [source], { now: "2026-07-30T00:01:07.000Z" });
+  test.assert(!longSync.changedSourceKeys.includes(key), "a source with chunks keeps its products while its content is unchanged");
+  const blank = { ...source, sourceId: "blank", content: "   " };
+  let blankState = runtime.synchronizeDerivedSources(null, [blank], { now: "2026-07-30T00:01:08.000Z" }).state;
+  const blankClaim = runtime.claimNextDerivedJob(blankState, { now: "2026-07-30T00:01:09.000Z" });
+  blankState = runtime.completeDerivedJob(blankClaim.state, blankClaim.job, [], { now: "2026-07-30T00:01:10.000Z" });
+  test.assert(
+    !runtime.synchronizeDerivedSources(blankState, [blank], { now: "2026-07-30T00:01:11.000Z" }).changedSourceKeys.includes(runtime.sourceKey(blank)),
+    "a whitespace-only source is not derived again on every sync",
+  );
+}
 
 const gist = runtime.buildDerivedProduct("gist", source);
 const docMap = runtime.buildDerivedProduct("docmap", source);
@@ -135,7 +179,7 @@ test.assertMatches(
 );
 test.assertIncludes(
   queueSource,
-  "derivedIndexNotificationId = pushSystemNotification(t(messageKey, ...messageArgs), {\n    messageKey,\n    messageArgs,",
+  "derivedIndexNotificationId = pushSystemNotification(tr(messageKey, ...messageArgs), {\n    messageKey,\n    messageArgs,",
   "the push carries its own key + args alongside the current-language render"
 );
 test.assertNotMatches(
@@ -150,11 +194,6 @@ test.assertIncludes(
 );
 test.assertMatches(
   persistenceSource,
-  /message\.textContent = renderSystemNotificationText\(item\);/,
-  "the rendered list draws through that function rather than reading the stored snapshot directly"
-);
-test.assertMatches(
-  persistenceSource,
   /messageKey: item\.messageKey \|\| "",\s*\n\s*messageArgs: item\.messageKey \? \(item\.messageArgs \|\| \[\]\) : \[\],/,
   "the durable record carries the key + args, not only the rendered snapshot"
 );
@@ -163,6 +202,33 @@ test.assertMatches(
   /messageKey: String\(item\?\.messageKey \|\| ""\),\s*\n\s*messageArgs: Array\.isArray\(item\?\.messageArgs\) \? item\.messageArgs : \[\],/,
   "restoring a notification is tolerant of an older record with no key (it keeps its frozen rendered text)"
 );
+
+{
+  // The Notification Center window draws a keyed notification from its key, in the language current
+  // when the list is drawn: pushed in English, read after a switch to Chinese, the message and the
+  // button beside it are both Chinese, not the English snapshots stored at push time.
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const desk = createAppBootVm();
+  await desk.settleBoot();
+  desk.run(`pushSystemNotification(tr("first_work_backup_reminder"), { messageKey: "first_work_backup_reminder", state: "saved", actionId: "export-project-backup", actionLabelKey: "export_project_backup" })`);
+  // The window rides the lazy small-windows bundle; opening it loads and draws it.
+  await desk.run('window.AISystem6WindowManager.openWindow("notificationCenter")');
+  const drawn = () => JSON.parse(desk.run(`(() => {
+    renderNotificationCenter();
+    const row = [...document.querySelectorAll("#notification-center-list .notification-item")].find((item) => item.querySelector("b")?.textContent === tr("first_work_backup_reminder"));
+    return JSON.stringify({ message: row?.querySelector("b")?.textContent ?? null, button: row?.querySelector("button")?.textContent ?? null, expectedButton: tr("export_project_backup") });
+  })()`));
+  const english = drawn();
+  test.assert(english.message !== null && english.button === english.expectedButton, `the list shows the message and its button (${JSON.stringify(english)})`);
+  await desk.run('(async () => { currentLanguage = "zh"; await ensureLanguageFor("zh"); })()');
+  const chinese = JSON.parse(desk.run(`(() => {
+    renderNotificationCenter();
+    const row = [...document.querySelectorAll("#notification-center-list .notification-item")].find((item) => item.querySelector("b")?.textContent === tr("first_work_backup_reminder"));
+    return JSON.stringify({ message: row?.querySelector("b")?.textContent ?? null, button: row?.querySelector("button")?.textContent ?? null, expectedMessage: tr("first_work_backup_reminder"), expectedButton: tr("export_project_backup") });
+  })()`));
+  test.assert(chinese.message === chinese.expectedMessage && chinese.message !== english.message, `the rendered list draws through the key rather than reading the stored snapshot directly (${JSON.stringify(chinese)})`);
+  test.assert(chinese.button === chinese.expectedButton && chinese.button !== english.button, "the rendered list labels the button through its key rather than reading the stored snapshot directly");
+}
 
 // --- The button beside the message froze the same way ------------------------
 //
@@ -179,12 +245,7 @@ test.assertIncludes(
 );
 test.assertMatches(
   persistenceSource,
-  /button\.textContent = renderSystemNotificationActionLabel\(item\);/,
-  "the rendered list labels the button through that function rather than reading the stored snapshot directly"
-);
-test.assertMatches(
-  persistenceSource,
-  /if \(item\?\.actionLabelKey && typeof t === "function"\) \{\s*\n\s*return t\(item\.actionLabelKey, \.\.\.\(item\.actionLabelArgs \|\| \[\]\)\);/,
+  /if \(item\?\.actionLabelKey && typeof tr === "function"\) \{\s*\n\s*return tr\(item\.actionLabelKey, \.\.\.\(item\.actionLabelArgs \|\| \[\]\)\);/,
   "a label with a key is rendered in the language current at draw time"
 );
 test.assertMatches(
@@ -201,6 +262,36 @@ test.assertNotMatches(
   persistenceSource,
   /actionLabel: t\(/,
   "no call site inside the Notification Center pre-renders a button label"
+);
+
+// The in-browser model download (runtime plus ONNX weights) is hundreds of
+// KB: starting it at boot fought the first paint for bandwidth on slow links.
+// The boot VM deliberately has no persistence, so the queue's full run is not
+// observable here; the behavioural pin lives in tests/e2e/boot-no-embed-
+// download.spec.mjs (a real browser records no /vendor/embed/ request during
+// boot). These source assertions pin the mechanics the e2e cannot name: the
+// warm-up is gated on real queue work, deferred to idle time, and scheduled
+// once.
+const queueModuleSource = read("app/core/derived-index-queue.js");
+test.assertNotMatches(
+  queueModuleSource,
+  /async function processDerivedIndexQueue\(\) \{\s*\n\s*(?:\/\/[^\n]*\n\s*)*if \(typeof preloadBrowserEmbeddingFallback === "function"\) \{\s*\n\s*preloadBrowserEmbeddingFallback\(\);/,
+  "a queue run does not start the model download unconditionally at its top"
+);
+test.assertMatches(
+  queueModuleSource,
+  /candidate\.status === "pending"\)\s*\n?\s*&& typeof preloadBrowserEmbeddingFallback === "function"/,
+  "the warm-up is gated on pending queue work"
+);
+test.assertMatches(
+  queueModuleSource,
+  /requestIdleCallback\(\(\) => run\(\), \{ timeout: \d+ \}\)/,
+  "the warm-up waits for the desk's idle time with a bounded timeout"
+);
+test.assertMatches(
+  queueModuleSource,
+  /let browserEmbeddingPreloadScheduled = false;\s*\n(function [\s\S]*)?function scheduleBrowserEmbeddingPreload\(\) \{\s*\n\s*if \(browserEmbeddingPreloadScheduled\) return;/,
+  "the warm-up schedules itself once, not per queue run"
 );
 
 test.finish();

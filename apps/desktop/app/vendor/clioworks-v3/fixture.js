@@ -126,14 +126,14 @@
     for (let i = 0; i < 150 && document.body.dataset.appReady !== 'ready'; i += 1) {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    if (typeof openWindow !== 'function') { log('fixture: openWindow missing'); return; }
+    if (typeof window.AISystem6WindowManager.openWindow !== 'function') { log('fixture: window.AISystem6WindowManager.openWindow missing'); return; }
 
     const adapterKind = new URLSearchParams(location.search).get('adapter') || 'plaintext';
     if (adapterKind === 'stage') {
       // V3-E-3 (DeckCraft): real ClioStage engine adapter in the real window.
       await loadScript('app/vendor/clioworks-v3/more-menu.js');
       await loadScript('app/vendor/clioworks-v3/stage-adapter.js');
-      openWindow('clioStage');
+      window.AISystem6WindowManager.openWindow('clioStage');
       let stageWin = null;
       for (let i = 0; i < 80 && !stageWin; i += 1) {
         stageWin = document.querySelector('[data-window="clioStage"]:not(.is-hidden):not(.is-app-hidden)');
@@ -204,7 +204,7 @@
       const response = await fetch('app/vendor/clioworks-v3/fixture-files/' + fileName + '.xlsx');
       if (!response.ok) { log('fixture: workbook file not found ' + fileName); return; }
       const bytes = new Uint8Array(await response.arrayBuffer());
-      openWindow('clioChart');
+      window.AISystem6WindowManager.openWindow('clioChart');
       let chartWin = null;
       for (let i = 0; i < 80 && !chartWin; i += 1) {
         chartWin = document.querySelector('[data-window="clioChart"]:not(.is-hidden):not(.is-app-hidden)');
@@ -278,7 +278,7 @@
       // editor's engine. Without these, 编辑副本 has no target.
       await loadScript('app/vendor/clioworks-v3/frame-session.js');
       await loadScript('app/vendor/clioworks-v3/chart-frame-port.js');
-      openWindow('clioChart');
+      window.AISystem6WindowManager.openWindow('clioChart');
       let chartWin = null;
       for (let i = 0; i < 80 && !chartWin; i += 1) {
         chartWin = document.querySelector('[data-window="clioChart"]:not(.is-hidden):not(.is-app-hidden)');
@@ -366,7 +366,7 @@
       const bytes = new Uint8Array(await response.arrayBuffer());
       const quire = await window.ClioWorksQuireAdapter.open(bytes, { name: 'quire-s11.docx' });
       const L = await window.ClioWorksQuireAdapter.loadEditor();
-      openWindow('teachText');
+      window.AISystem6WindowManager.openWindow('teachText');
       let ttWin = null;
       for (let i = 0; i < 50 && !ttWin; i += 1) {
         ttWin = document.querySelector('[data-window="teachText"]:not(.is-hidden):not(.is-app-hidden)');
@@ -436,10 +436,10 @@
       // is present before the adapter builds on it. Same for the real Word DOCX
       // pipeline (V3-E-2).
       if (!window.AISystem6EditHistory) await loadScript('app/core/edit-history.js');
-      if (!window.AISystem6WordExport && typeof ensureWordExportModule === 'function') {
-        try { await ensureWordExportModule(); } catch (e) { log('fixture: word-export load failed'); }
+      if (!window.AISystem6WordExport && typeof window.AISystem6LazyLoader.ensureWordExportModule === 'function') {
+        try { await window.AISystem6LazyLoader.ensureWordExportModule(); } catch (e) { log('fixture: word-export load failed'); }
       }
-      openWindow('teachText');
+      window.AISystem6WindowManager.openWindow('teachText');
       let ttWin = null;
       for (let i = 0; i < 50 && !ttWin; i += 1) {
         ttWin = document.querySelector('[data-window="teachText"]:not(.is-hidden):not(.is-app-hidden)');
@@ -493,7 +493,7 @@
     }
 
     // Plaintext fixture (V3-A) into the projects window.
-    openWindow('projects');
+    window.AISystem6WindowManager.openWindow('projects');
     let win = null;
     for (let i = 0; i < 50 && !win; i += 1) {
       win = document.querySelector('[data-window="projects"]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)');

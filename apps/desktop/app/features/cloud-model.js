@@ -1,3 +1,4 @@
+// @ts-check
 // Cloud model integration — DeepSeek is the first-class cloud provider.
 // The server routes stay OpenAI-compatible internally; Anthropic's Messages
 // API is the one other paid vendor, local-only, adapted on the server
@@ -7,7 +8,7 @@
   "use strict";
 
   const cloudProviderEl = document.querySelector("#cloud-provider");
-  const cloudApiKeyEl = document.querySelector("#cloud-api-key");
+  const cloudApiKeyEl = /** @type {any} */ (document.querySelector("#cloud-api-key"));
   const cloudApiKeyLabelEl = document.querySelector("#cloud-api-key-label");
   const cloudModelEl = document.querySelector("#cloud-model");
   const cloudModelSelectEl = document.querySelector("#cloud-model-select");
@@ -25,10 +26,15 @@
   const simpleAiStatus = document.querySelector("#simple-ai-status");
   const ownKeyDetails = document.querySelector("#cloud-own-key-details");
 
+  /**
+   * @param {any} [key]
+   * @param {any} [fallback]
+   * @returns {any}
+   */
   function setSimpleAiStatus(key, fallback = "") {
     if (!simpleAiStatus) return;
-    simpleAiStatus.dataset.i18n = key;
-    simpleAiStatus.textContent = typeof t === "function" ? t(key) : fallback;
+    /** @type {any} */ (simpleAiStatus).dataset.i18n = key;
+    simpleAiStatus.textContent = typeof tr === "function" ? tr(key) : fallback;
   }
   const DEEPSEEK_BASE_URL = "https:" + String.fromCharCode(47, 47) + "api.deepseek.com";
 
@@ -60,8 +66,8 @@
   window.addEventListener?.("ai-system6:capabilities", function (event) {
     const features = /** @type {CustomEvent} */ (event).detail?.features || {};
     cloudProviderEl?.querySelectorAll?.("option[data-requires-capability]").forEach(function (option) {
-      option.hidden = features[option.dataset.requiresCapability] !== true;
-      if (option.hidden && option.value === cloudConfig?.provider && cloudConfig.active) {
+      /** @type {any} */ (option).hidden = features[/** @type {any} */ (option).dataset.requiresCapability] !== true;
+      if (/** @type {any} */ (option).hidden && /** @type {any} */ (option).value === cloudConfig?.provider && cloudConfig.active) {
         cloudConfig.active = false;
         saveCloudConfig();
         applyCloudActiveState();
@@ -69,19 +75,21 @@
     });
   });
 
+  /** @type {any[]} */
   let cloudModels = [];
+  /** @type {any} */
   let cloudBalanceAtActivation = null;
 
   window.syncCloudCredentialUi = function () {
     // A subscription CLI signs in on its own, so there is no key to ask for.
     const keyField = cloudApiKeyEl?.closest?.(".control-field");
-    if (keyField) keyField.hidden = isSubscriptionCloudProvider(cloudConfig?.provider) || isKeychainCloudProvider(cloudConfig?.provider);
+    if (keyField) /** @type {any} */ (keyField).hidden = isSubscriptionCloudProvider(cloudConfig?.provider) || isKeychainCloudProvider(cloudConfig?.provider);
     const sharedAvailable = isPublicCloudCredentialMode() && publicSharedCloudAvailable;
     const mode = typeof cloudCredentialMode === "function" ? cloudCredentialMode() : "none";
     if (cloudApiKeyLabelEl) {
       const labelKey = sharedAvailable ? "cloud_api_key_optional" : "cloud_api_key";
-      cloudApiKeyLabelEl.dataset.i18n = labelKey;
-      cloudApiKeyLabelEl.textContent = typeof t === "function" ? t(labelKey) : "API Key";
+      /** @type {any} */ (cloudApiKeyLabelEl).dataset.i18n = labelKey;
+      cloudApiKeyLabelEl.textContent = typeof tr === "function" ? tr(labelKey) : "API Key";
     }
     if (!cloudStatusHint || cloudConfig?.active) return;
     const hintKey = mode === "keychain"
@@ -91,54 +99,63 @@
       : sharedAvailable
         ? "cloud_shared_hint"
         : "cloud_status_hint";
-    cloudStatusHint.textContent = typeof t === "function" ? t(hintKey) : "";
+    cloudStatusHint.textContent = typeof tr === "function" ? tr(hintKey) : "";
   };
 
   function isManualModelMode() {
-    return !!manualModelFieldsEl?.checked || cloudConfig?.modelInputMode === "manual";
+    return !!/** @type {any} */ (manualModelFieldsEl)?.checked || cloudConfig?.modelInputMode === "manual";
   }
 
+  /**
+   * @param {any} [value]
+   * @returns {any}
+   */
   function setCloudModelControlValue(value) {
     const saved = String(value || "");
     // A Control Panel saved before the rename shows the id DeepSeek publishes.
     const nextValue = /^(?:deepseek-)?v4-flash(?:-vision-exp)?$/i.test(saved) ? "deepseek-flash" : saved;
     if (cloudConfig && nextValue && cloudConfig.model !== nextValue) cloudConfig.model = nextValue;
-    if (cloudModelEl) cloudModelEl.value = nextValue;
+    if (cloudModelEl) /** @type {any} */ (cloudModelEl).value = nextValue;
     if (cloudModelSelectEl) {
-      if (nextValue && ![...cloudModelSelectEl.options].some((option) => option.value === nextValue)) {
+      if (nextValue && ![.../** @type {any} */ (cloudModelSelectEl).options].some((/** @type {any} */ option) => option.value === nextValue)) {
         const option = document.createElement("option");
         option.value = nextValue;
         option.textContent = nextValue;
         cloudModelSelectEl.append(option);
       }
-      cloudModelSelectEl.value = nextValue;
+      /** @type {any} */ (cloudModelSelectEl).value = nextValue;
     }
   }
 
   function selectedCloudModelValue() {
     return isManualModelMode()
-      ? (cloudModelEl?.value || "").trim()
-      : (cloudModelSelectEl?.value || "").trim();
+      ? (/** @type {any} */ (cloudModelEl)?.value || "").trim()
+      : (/** @type {any} */ (cloudModelSelectEl)?.value || "").trim();
   }
 
   window.syncCloudModelControls = function () {
     const manual = isManualModelMode();
-    const hasProvider = !!cloudProviderEl.value;
+    const hasProvider = !!/** @type {any} */ (cloudProviderEl).value;
     if (manualModelFieldsEl && cloudConfig?.modelInputMode === "manual") {
-      manualModelFieldsEl.checked = true;
+      /** @type {any} */ (manualModelFieldsEl).checked = true;
     }
     if (cloudModelSelectEl) {
-      cloudModelSelectEl.hidden = manual;
-      cloudModelSelectEl.disabled = manual || !hasProvider;
+      /** @type {any} */ (cloudModelSelectEl).hidden = manual;
+      /** @type {any} */ (cloudModelSelectEl).disabled = manual || !hasProvider;
     }
     if (cloudModelEl) {
-      cloudModelEl.hidden = !manual;
-      cloudModelEl.disabled = !manual || !hasProvider;
+      /** @type {any} */ (cloudModelEl).hidden = !manual;
+      /** @type {any} */ (cloudModelEl).disabled = !manual || !hasProvider;
     }
     setCloudModelControlValue(cloudConfig?.model || "");
     if (typeof refreshSystemSelectControls === "function") refreshSystemSelectControls();
   };
 
+  /**
+   * @param {any} [action]
+   * @param {any} [payload]
+   * @returns {Promise<any>}
+   */
   async function changeLocalCredential(action, payload = {}) {
     if (isPublicCloudCredentialMode()) return null;
     const response = await window.AISystem6Capabilities.requestService("cloud.credentials", {
@@ -153,7 +170,7 @@
   }
 
   async function stageCloudCredentialIfNeeded() {
-    const apiKey = cloudApiKeyEl.value.trim() || cloudRuntimeApiKey;
+    const apiKey = /** @type {any} */ (cloudApiKeyEl).value.trim() || cloudRuntimeApiKey;
     if (isPublicCloudCredentialMode()) {
       if (apiKey) setCloudRuntimeApiKey(apiKey);
       return { credentialId: "", staged: false };
@@ -161,7 +178,7 @@
     if (!apiKey) {
       return { credentialId: cloudConfig?.credentialId || "", staged: false };
     }
-    const baseUrl = PROVIDER_BASE_URLS[cloudConfig?.provider] || DEEPSEEK_BASE_URL;
+    const baseUrl = /** @type {Record<string, string>} */ (PROVIDER_BASE_URLS)[cloudConfig?.provider] || DEEPSEEK_BASE_URL;
     const data = await changeLocalCredential("stage", {
       provider: cloudConfig?.provider || "deepseek",
       base_url: baseUrl,
@@ -182,10 +199,10 @@
       credential_id: cloudConfig.credentialId,
     });
     if (window.tiny?.api) {
-      if (data.persistence !== "keychain") throw new Error(t("native_key_failed"));
+      if (data.persistence !== "keychain") throw new Error(tr("native_key_failed"));
       const check = await changeLocalCredential("available", { credential_id: cloudConfig.credentialId,
-        provider: cloudConfig.provider || "deepseek", base_url: PROVIDER_BASE_URLS[cloudConfig.provider] || DEEPSEEK_BASE_URL });
-      if (!check.available) throw new Error(t("native_key_failed"));
+        provider: cloudConfig.provider || "deepseek", base_url: /** @type {Record<string, string>} */ (PROVIDER_BASE_URLS)[cloudConfig.provider] || DEEPSEEK_BASE_URL });
+      if (!check.available) throw new Error(tr("native_key_failed"));
     }
     cloudConfig.credentialPersistence = String(data?.persistence || "service-session");
     saveCloudConfig();
@@ -198,19 +215,23 @@
   document.querySelector("#claude-code-token-save")?.addEventListener("click", async function () {
     // A token copied from a wrapped terminal line carries the wrap as
     // whitespace inside it; a token never contains any, so all of it goes.
-    const token = (claudeCodeTokenEl?.value || "").replace(/\s+/g, "");
+    const token = (/** @type {any} */ (claudeCodeTokenEl)?.value || "").replace(/\s+/g, "");
     if (!token || !claudeCodeStatusEl) return;
     try {
       const staged = await changeLocalCredential("stage", { provider: "claude-code", base_url: PROVIDER_BASE_URLS.anthropic, api_key: token });
       const saved = await changeLocalCredential("persist", { credential_id: staged?.credential_id });
-      if (saved?.persistence !== "keychain") throw new Error(t("native_key_failed"));
-      claudeCodeTokenEl.value = "";
-      claudeCodeStatusEl.textContent = t("claude_code_token_saved");
+      if (saved?.persistence !== "keychain") throw new Error(tr("native_key_failed"));
+      /** @type {any} */ (claudeCodeTokenEl).value = "";
+      claudeCodeStatusEl.textContent = tr("claude_code_token_saved");
     } catch (error) {
-      claudeCodeStatusEl.textContent = String(error?.message || error).slice(0, 200);
+      claudeCodeStatusEl.textContent = String(/** @type {any} */ (error)?.message || error).slice(0, 200);
     }
   });
 
+  /**
+   * @param {any} [credentialId]
+   * @returns {Promise<any>}
+   */
   async function discardStagedCloudCredential(credentialId) {
     if (isPublicCloudCredentialMode() || !credentialId) return;
     try {
@@ -255,7 +276,7 @@
         const current = document.body.dataset.appReady;
         if (current === "ready" || current === "error") {
           observer.disconnect();
-          resolve();
+          /** @type {any} */ (resolve)();
         }
       });
       observer.observe(document.body, { attributes: true, attributeFilter: ["data-app-ready"] });
@@ -268,17 +289,17 @@
   // this is the one-time notice for the change itself, so a working key
   // never just disappears with nothing said about it.
   function notifyCloudKeyLeftBrowserStorage() {
-    if (typeof pushSystemNotification !== "function" || typeof t !== "function") return;
+    if (typeof pushSystemNotification !== "function" || typeof tr !== "function") return;
     waitForBootReady().then(function () {
       // This can still land before the language table has loaded (t() falls
       // back to the raw key then, same as the Reset Usage button label
       // above). messageKey makes the Notification Center redraw this in the
       // right language once translations are ready, instead of freezing the
       // id string into the record.
-      pushSystemNotification(t("cloud_key_left_browser_storage"), {
+      pushSystemNotification(tr("cloud_key_left_browser_storage"), {
         messageKey: "cloud_key_left_browser_storage",
         actionId: "open-cloud-ai-settings",
-        actionLabel: t("ai_action_reconnect"),
+        actionLabel: tr("ai_action_reconnect"),
         state: "error",
       });
     });
@@ -290,7 +311,7 @@
     if (isKeychainCloudProvider(cloudConfig.provider)) return null;
     if (cloudCredentialMode() === "shared") return null;
     try {
-      const baseUrl = PROVIDER_BASE_URLS[cloudConfig.provider] || DEEPSEEK_BASE_URL;
+      const baseUrl = /** @type {Record<string, string>} */ (PROVIDER_BASE_URLS)[cloudConfig.provider] || DEEPSEEK_BASE_URL;
       const res = await window.AISystem6Capabilities.requestService("cloud.status", {
         init: {
           method: "POST",
@@ -316,6 +337,10 @@
 
   window.fetchCloudBalanceSilent = function () { return fetchBalanceOnly(); };
 
+  /**
+   * @param {any} [provider]
+   * @returns {Promise<any>}
+   */
   async function fetchCloudModels(provider) {
     try {
       const response = await window.AISystem6Capabilities.requestService("cloud.models", {});
@@ -329,32 +354,32 @@
   function syncCloudModelContextLength() {
     if (!cloudConfig || !cloudConfig.model) return;
     const knownMap = typeof CLOUD_MODEL_CONTEXT_LENGTHS !== "undefined" ? CLOUD_MODEL_CONTEXT_LENGTHS : {};
-    cloudConfig.modelContextLength = knownMap[cloudConfig.model] || 0;
+    cloudConfig.modelContextLength = /** @type {Record<string, number>} */ (knownMap)[cloudConfig.model] || 0;
   }
 
   // A subscription CLI has no endpoint to probe: ask the server whether the
   // CLI is installed and signed in, without running a model.
   async function checkSubscriptionCliStatus() {
-    cloudStatusEl.hidden = false;
-    cloudStatusDot.className = "cloud-status-dot";
-    cloudStatusText.textContent = typeof t === "function" ? t("cloud_checking") : "Checking...";
-    cloudBalanceEl.textContent = "";
+    /** @type {any} */ (cloudStatusEl).hidden = false;
+    /** @type {any} */ (cloudStatusDot).className = "cloud-status-dot";
+    /** @type {any} */ (cloudStatusText).textContent = typeof tr === "function" ? tr("cloud_checking") : "Checking...";
+    /** @type {any} */ (cloudBalanceEl).textContent = "";
     try {
       const response = await window.AISystem6Capabilities.requestService("cloud.subscriptionStatus", {
         init: { headers: { Accept: "application/json" } },
       });
       const data = response.ok ? await response.json() : {};
-      const entry = (Array.isArray(data.providers) ? data.providers : []).find((item) => item?.id === cloudConfig.provider);
+      const entry = (Array.isArray(data.providers) ? data.providers : []).find((/** @type {any} */ item) => item?.id === cloudConfig.provider);
       if (entry?.available && entry.signedIn) {
-        cloudStatusDot.classList.add("is-connected");
-        cloudStatusText.textContent = `${t("subscription_cli_ready")} ${entry.host}${entry.version ? ` · ${entry.version}` : ""}`;
+        /** @type {any} */ (cloudStatusDot).classList.add("is-connected");
+        /** @type {any} */ (cloudStatusText).textContent = `${tr("subscription_cli_ready")} ${entry.host}${entry.version ? ` · ${entry.version}` : ""}`;
       } else {
-        cloudStatusDot.classList.add("is-error");
-        cloudStatusText.textContent = t(entry?.available ? "subscription_cli_signed_out" : "subscription_cli_missing");
+        /** @type {any} */ (cloudStatusDot).classList.add("is-error");
+        /** @type {any} */ (cloudStatusText).textContent = tr(entry?.available ? "subscription_cli_signed_out" : "subscription_cli_missing");
       }
     } catch (err) {
-      cloudStatusDot.classList.add("is-error");
-      cloudStatusText.textContent = t("subscription_cli_missing");
+      /** @type {any} */ (cloudStatusDot).classList.add("is-error");
+      /** @type {any} */ (cloudStatusText).textContent = tr("subscription_cli_missing");
     }
   }
 
@@ -364,11 +389,11 @@
       await checkSubscriptionCliStatus();
       return;
     }
-    const baseUrl = PROVIDER_BASE_URLS[cloudConfig.provider] || DEEPSEEK_BASE_URL;
-    cloudStatusEl.hidden = false;
-    cloudStatusDot.className = "cloud-status-dot";
-    cloudStatusText.textContent = typeof t === "function" ? t("cloud_checking") : "Checking...";
-    cloudBalanceEl.textContent = "";
+    const baseUrl = /** @type {Record<string, string>} */ (PROVIDER_BASE_URLS)[cloudConfig.provider] || DEEPSEEK_BASE_URL;
+    /** @type {any} */ (cloudStatusEl).hidden = false;
+    /** @type {any} */ (cloudStatusDot).className = "cloud-status-dot";
+    /** @type {any} */ (cloudStatusText).textContent = typeof tr === "function" ? tr("cloud_checking") : "Checking...";
+    /** @type {any} */ (cloudBalanceEl).textContent = "";
     try {
       const response = await window.AISystem6Capabilities.requestService("cloud.status", {
         init: {
@@ -383,24 +408,24 @@
       });
       if (!response.ok) {
         const error = new Error("HTTP " + response.status);
-        error.status = response.status;
+        /** @type {any} */ (error).status = response.status;
         throw error;
       }
       const data = await response.json();
       if (data.connected) {
         cloudConfig.credentialMode = data.credential_mode || cloudCredentialMode();
-        cloudStatusDot.classList.add("is-connected");
+        /** @type {any} */ (cloudStatusDot).classList.add("is-connected");
         const connectedKey = data.credential_mode === "shared"
           ? "cloud_connected_shared"
           : data.credential_mode === "byok"
             ? "cloud_connected_byok"
             : "cloud_connected";
-        cloudStatusText.textContent = typeof t === "function" ? t(connectedKey) : "Connected";
+        /** @type {any} */ (cloudStatusText).textContent = typeof tr === "function" ? tr(connectedKey) : "Connected";
         if (data.balance) {
-          cloudBalanceEl.textContent = data.balance.currency + " " + Number(data.balance.total).toFixed(2);
+          /** @type {any} */ (cloudBalanceEl).textContent = data.balance.currency + " " + Number(data.balance.total).toFixed(2);
         }
       } else {
-        cloudStatusDot.classList.add("is-error");
+        /** @type {any} */ (cloudStatusDot).classList.add("is-error");
         // lane-errors: data.model_error is the provider's own raw string
         // (an HTTP status word, an upstream error code) and used to be shown
         // as-is; friendlyErrorDetail replaces a known technical shape with
@@ -408,35 +433,39 @@
         // instead of leaking a diagnostic into Control Panel's status line.
         const errorMsg = data.model_error
           ? (typeof friendlyErrorDetail === "function" ? friendlyErrorDetail(data.model_error) : data.model_error)
-          : (typeof t === "function" ? t("cloud_disconnected") : "Disconnected");
-        cloudStatusText.textContent = errorMsg;
+          : (typeof tr === "function" ? tr("cloud_disconnected") : "Disconnected");
+        /** @type {any} */ (cloudStatusText).textContent = errorMsg;
       }
     } catch (err) {
-      cloudStatusDot.classList.add("is-error");
-      cloudStatusText.textContent = typeof friendlyErrorDetail === "function"
+      /** @type {any} */ (cloudStatusDot).classList.add("is-error");
+      /** @type {any} */ (cloudStatusText).textContent = typeof friendlyErrorDetail === "function"
         ? friendlyErrorDetail(err)
-        : (err.message || (typeof t === "function" ? t("cloud_error") : "Error"));
+        : (/** @type {any} */ (err).message || (typeof tr === "function" ? tr("cloud_error") : "Error"));
     }
   }
 
+  /**
+   * @param {any} [models]
+   * @returns {any}
+   */
   function populateCloudModelDropdown(models) {
     cloudModels = Array.isArray(models) ? models : [];
     cloudModelSelectEl?.replaceChildren();
     // Only DeepSeek has the two tiers the server routes between, so the
     // automatic entry appears only when they are on offer.
-    const supportsAuto = cloudModels.some((m) => String(m?.id || "").includes("deepseek-v4"));
+    const supportsAuto = cloudModels.some((/** @type {any} */ m) => String(m?.id || "").includes("deepseek-v4"));
     if (supportsAuto) {
       const option = document.createElement("option");
       option.value = AUTO_CLOUD_MODEL_ID;
       option.dataset.i18n = "cloud_model_auto";
-      option.textContent = typeof t === "function" ? t("cloud_model_auto") : "Automatic";
+      option.textContent = typeof tr === "function" ? tr("cloud_model_auto") : "Automatic";
       cloudModelSelectEl?.append(option);
     }
     cloudModels.forEach(function (m) {
       const option = document.createElement("option");
       option.value = m.id;
       if (m.i18n) option.dataset.i18n = m.i18n;
-      option.textContent = m.i18n && typeof t === "function" ? t(m.i18n) : (m.name || m.id);
+      option.textContent = m.i18n && typeof tr === "function" ? tr(m.i18n) : (m.name || m.id);
       cloudModelSelectEl?.append(option);
     });
     if (!cloudConfig) cloudConfig = {};
@@ -469,7 +498,7 @@
         : cloudCredentialMode() === "byok"
           ? "cloud_byok_active_hint"
           : "cloud_active_hint";
-      cloudStatusHint.textContent = typeof t === "function" ? t(activeHintKey) : "Cloud model active.";
+      /** @type {any} */ (cloudStatusHint).textContent = typeof tr === "function" ? tr(activeHintKey) : "Cloud model active.";
       fetchBalanceOnly().then(function (bal) {
         if (bal && cloudBalanceAtActivation === null) cloudBalanceAtActivation = bal.total;
       });
@@ -502,12 +531,18 @@
     if (cloudConfig.active) window.AISystem6ClioImages?.invalidateCredentials?.();
     cloudConfig.active = !cloudConfig.active;
     if (cloudConfig.active) {
-      cloudConfig.baseUrl = PROVIDER_BASE_URLS[cloudConfig.provider] || DEEPSEEK_BASE_URL;
+      cloudConfig.baseUrl = /** @type {Record<string, string>} */ (PROVIDER_BASE_URLS)[cloudConfig.provider] || DEEPSEEK_BASE_URL;
     }
     saveCloudConfig();
     applyCloudActiveState();
   }
 
+  /**
+   * @param {any} [tag]
+   * @param {any} [className]
+   * @param {any} [text]
+   * @returns {any}
+   */
   function cloudPopoverElement(tag, className = "", text = "") {
     const element = document.createElement(tag);
     if (className) element.className = className;
@@ -515,6 +550,13 @@
     return element;
   }
 
+  /**
+   * @param {any} [action]
+   * @param {any} [mark]
+   * @param {any} [label]
+   * @param {any} [sublabel]
+   * @returns {any}
+   */
   function cloudPopoverButton(action, mark, label, sublabel = "") {
     const button = document.createElement("button");
     button.type = "button";
@@ -528,6 +570,12 @@
     return button;
   }
 
+  /**
+   * @param {any} [label]
+   * @param {any} [value]
+   * @param {any} [supplementary]
+   * @returns {any}
+   */
   function cloudPopoverRow(label, value, supplementary = "") {
     const row = cloudPopoverElement("div", "cl-row");
     const labelElement = cloudPopoverElement("span", "", `${label}:`);
@@ -541,6 +589,12 @@
     return row;
   }
 
+  /**
+   * @param {any} [mark]
+   * @param {any} [label]
+   * @param {any} [sublabel]
+   * @returns {any}
+   */
   function cloudPopoverStaticRow(mark, label, sublabel = "") {
     const row = cloudPopoverElement("div", "cl-static-row");
     const markElement = cloudPopoverElement("span", "cl-mrk", mark);
@@ -552,9 +606,13 @@
     return row;
   }
 
+  /**
+   * @param {any} [popover]
+   * @returns {any}
+   */
   function wireCloudPopoverButtons(popover) {
-    popover.querySelectorAll("button").forEach(function (button) {
-      button.addEventListener("click", function (event) {
+    popover.querySelectorAll("button").forEach(function (/** @type {any} */ button) {
+      button.addEventListener("click", function (/** @type {any} */ event) {
         event.stopPropagation();
         if (typeof closeMenus === "function") closeMenus();
         const action = button.dataset.action;
@@ -565,13 +623,13 @@
         } else if (action === "refresh-balance") {
           checkCloudStatus();
         } else if (action === "open-model-settings" || action === "open-cloud-settings") {
-          if (typeof openWindow === "function") {
-            openWindow("control");
+          if (typeof window.AISystem6WindowManager.openWindow === "function") {
+            window.AISystem6WindowManager.openWindow("control");
             if (action === "open-cloud-settings") {
               const keyElement = document.querySelector("#cloud-api-key");
               if (keyElement) {
-                keyElement.focus();
-                keyElement.select();
+                /** @type {any} */ (keyElement).focus();
+                /** @type {any} */ (keyElement).select();
               }
             }
           }
@@ -587,19 +645,19 @@
       && isLocalModelIndicatorReady();
     const cloudReady = !!(cloudConfig?.active && cloudConfig?.provider && cloudCredentialReady());
     if (!cloudReady && !localReady) {
-      const disconnectedText = typeof t === "function" ? t("model_not_connected") : "Model not connected";
+      const disconnectedText = typeof tr === "function" ? tr("model_not_connected") : "Model not connected";
       const nodes = [cloudPopoverElement("div", "cl-hdr", disconnectedText)];
       if (cloudConfig?.provider && cloudCredentialReady()) {
         nodes.push(cloudPopoverButton(
           "toggle-cloud",
           "",
-          typeof t === "function" ? t("cl_act_cld") : "Use Cloud Model"
+          typeof tr === "function" ? tr("cl_act_cld") : "Use Cloud Model"
         ));
       }
       nodes.push(cloudPopoverButton(
           "open-model-settings",
           "",
-          typeof t === "function" ? t("control_panel") : "Control Panel"
+          typeof tr === "function" ? tr("control_panel") : "Control Panel"
       ));
       popover.replaceChildren(...nodes);
       wireCloudPopoverButtons(popover);
@@ -609,20 +667,20 @@
     if (!cloudConfig) {
       const localName = typeof getLocalModelDisplayName === "function"
         ? getLocalModelDisplayName()
-        : (document.querySelector("#model")?.value || "").trim();
+        : (/** @type {any} */ (document.querySelector("#model"))?.value || "").trim();
       const contextText = typeof currentContextWindowText === "function"
         ? currentContextWindowText()
-        : (document.querySelector("#context-length")?.value || "-");
+        : (/** @type {any} */ (document.querySelector("#context-length"))?.value || "-");
       const localStateText = typeof modelStateCurrentStep === "function" ? modelStateCurrentStep() : "-";
       popover.replaceChildren(
         cloudPopoverElement("div", "cl-hdr", localName),
-        cloudPopoverRow(t("context_length"), contextText),
-        cloudPopoverRow(t("model_state"), localStateText),
+        cloudPopoverRow(tr("context_length"), contextText),
+        cloudPopoverRow(tr("model_state"), localStateText),
         document.createElement("hr"),
         cloudPopoverButton(
           "open-model-settings",
           "",
-          typeof t === "function" ? t("control_panel") : "Control Panel"
+          typeof tr === "function" ? tr("control_panel") : "Control Panel"
         )
       );
       wireCloudPopoverButtons(popover);
@@ -648,44 +706,44 @@
       : currentLanguage === "zh" ? "DeepSeek（云端）" : "DeepSeek (Cloud)";
     const cloudRouteText = typeof cloudModelRouteLabel === "function" ? cloudModelRouteLabel(cloudConfig) : cloudModeText;
     const localModeText = currentLanguage === "zh" ? "LM Studio（本地）" : "LM Studio (Local)";
-    const localModelText = (document.querySelector("#model")?.value || "").trim();
+    const localModelText = (/** @type {any} */ (document.querySelector("#model"))?.value || "").trim();
     const localProviderEl = document.getElementById("local-provider");
-    const localProviderText = localProviderEl ? localProviderEl.options[localProviderEl.selectedIndex]?.text : "";
-    const localSummary = localModelText || localProviderText || (typeof t === "function" ? t("local_lm_studio") : "LM Studio");
-    const contextText = typeof currentContextWindowText === "function" ? currentContextWindowText(cloudConfig) : (document.querySelector("#context-length")?.value || "-");
+    const localProviderText = localProviderEl ? /** @type {any} */ (localProviderEl).options[/** @type {any} */ (localProviderEl).selectedIndex]?.text : "";
+    const localSummary = localModelText || localProviderText || (typeof tr === "function" ? tr("local_lm_studio") : "LM Studio");
+    const contextText = typeof currentContextWindowText === "function" ? currentContextWindowText(/** @type {any} */ (cloudConfig)) : (/** @type {any} */ (document.querySelector("#context-length"))?.value || "-");
     const localStateText = typeof modelStateCurrentStep === "function" ? modelStateCurrentStep() : "-";
     const divider = () => document.createElement("hr");
     const nodes = cloudConfig.active
       ? [
-          cloudPopoverElement("div", "cl-hdr", t("cloud_model")),
+          cloudPopoverElement("div", "cl-hdr", tr("cloud_model")),
           cloudPopoverElement("div", "cl-model-name", cloudRouteText),
-          cloudPopoverRow(t("context_length"), contextText),
-          cloudPopoverRow(t("cl_lat"), latestText),
-          cloudPopoverRow(t("cl_ses"), sessionText),
-          cloudPopoverRow(t("cl_bal"), balText, balanceSpentText),
+          cloudPopoverRow(tr("context_length"), contextText),
+          cloudPopoverRow(tr("cl_lat"), latestText),
+          cloudPopoverRow(tr("cl_ses"), sessionText),
+          cloudPopoverRow(tr("cl_bal"), balText, balanceSpentText),
           cloudPopoverElement(
             "div",
             "cl-est-note",
-            typeof t === "function"
-              ? t("cl_est_note")
+            typeof tr === "function"
+              ? tr("cl_est_note")
               : "Costs estimated from published prices. See provider dashboard for actual billing."
           ),
           divider(),
           cloudPopoverButton("toggle-cloud", activeText, cloudModeText, cloudRouteText),
           cloudPopoverButton("toggle-local", localText, localModeText, localModelText),
           divider(),
-          cloudPopoverButton("refresh-balance", "", t("cl_act_ref")),
-          cloudPopoverButton("open-cloud-settings", "", t("cl_act_set")),
+          cloudPopoverButton("refresh-balance", "", tr("cl_act_ref")),
+          cloudPopoverButton("open-cloud-settings", "", tr("cl_act_set")),
         ]
       : [
           cloudPopoverStaticRow(localText, localModeText, localSummary),
-          cloudPopoverRow(t("context_length"), contextText),
-          cloudPopoverRow(t("model_state"), localStateText),
+          cloudPopoverRow(tr("context_length"), contextText),
+          cloudPopoverRow(tr("model_state"), localStateText),
           divider(),
           cloudPopoverButton(
             "toggle-cloud",
             activeText,
-            typeof t === "function" ? t("cl_act_cld") : cloudModeText
+            typeof tr === "function" ? tr("cl_act_cld") : cloudModeText
           ),
         ];
 
@@ -694,8 +752,8 @@
   };
 
   function updateCheckButtonState() {
-    const hasKey = !!cloudApiKeyEl.value.trim() || cloudCredentialReady();
-    const hasProvider = !!cloudProviderEl.value;
+    const hasKey = !!/** @type {any} */ (cloudApiKeyEl).value.trim() || cloudCredentialReady();
+    const hasProvider = !!/** @type {any} */ (cloudProviderEl).value;
     // A grey Check now says which half is missing instead of failing quietly.
     const reasonKey = hasProvider
       ? (hasKey ? "" : "balloon_cloud_needs_key")
@@ -704,16 +762,16 @@
     if (typeof markGrayAffordance === "function") {
       markGrayAffordance(cloudCheckBtn, blocked, reasonKey);
     } else {
-      cloudCheckBtn.disabled = blocked;
-      if (blocked && reasonKey) cloudCheckBtn.dataset.balloonHelpDisabled = reasonKey;
-      else delete cloudCheckBtn.dataset.balloonHelpDisabled;
+      /** @type {any} */ (cloudCheckBtn).disabled = blocked;
+      if (blocked && reasonKey) /** @type {any} */ (cloudCheckBtn).dataset.balloonHelpDisabled = reasonKey;
+      else delete /** @type {any} */ (cloudCheckBtn).dataset.balloonHelpDisabled;
     }
   }
 
   // Provider change
-  cloudProviderEl.addEventListener("change", async function () {
+  /** @type {any} */ (cloudProviderEl).addEventListener("change", async function () {
     await ensureClioProviderResolver().catch(() => {});
-    const provider = cloudProviderEl.value;
+    const provider = /** @type {any} */ (cloudProviderEl).value;
     if (provider !== cloudConfig?.provider) window.AISystem6ClioImages?.invalidateCredentials?.();
     if (provider) window.AISystem6ClioProvider?.setPreference?.("byok");
     if (!provider) {
@@ -725,10 +783,10 @@
         changeLocalCredential("delete", { credential_id: credentialId }).catch(function () {});
       }
       cloudModelSelectEl?.replaceChildren();
-      cloudModelEl.value = "";
+      /** @type {any} */ (cloudModelEl).value = "";
       window.syncCloudModelControls();
       cloudApiKeyEl.value = "";
-      cloudStatusEl.hidden = true;
+      /** @type {any} */ (cloudStatusEl).hidden = true;
       updateCheckButtonState();
       applyCloudActiveState();
       return;
@@ -739,10 +797,10 @@
     saveCloudConfig();
     window.syncCloudCredentialUi();
     updateCheckButtonState();
-    cloudStatusEl.hidden = true;
+    /** @type {any} */ (cloudStatusEl).hidden = true;
     if (isSubscriptionCloudProvider(provider)) cloudConfig.model = "default";
     if (isKeychainCloudProvider(provider) && !/^claude-/.test(String(cloudConfig.model || ""))) cloudConfig.model = "claude-opus-5-5";
-    populateCloudModelDropdown(BUILTIN_PROVIDER_MODELS[provider] || []);
+    populateCloudModelDropdown(/** @type {Record<string, any>} */ (BUILTIN_PROVIDER_MODELS)[provider] || []);
     const models = isSubscriptionCloudProvider(provider) ? [] : await fetchCloudModels(provider);
     if (models.length) populateCloudModelDropdown(models);
     if (cloudConfig.model) setCloudModelControlValue(cloudConfig.model);
@@ -756,31 +814,31 @@
     cloudConfig.active = false;
     syncCloudModelContextLength();
     saveCloudConfig();
-    cloudStatusEl.hidden = true;
+    /** @type {any} */ (cloudStatusEl).hidden = true;
     applyCloudActiveState();
     window.syncCloudModelControls();
   }
   cloudModelSelectEl?.addEventListener("change", handleCloudModelChanged);
-  cloudModelEl.addEventListener("input", handleCloudModelChanged);
-  cloudModelEl.addEventListener("change", handleCloudModelChanged);
+  /** @type {any} */ (cloudModelEl).addEventListener("input", handleCloudModelChanged);
+  /** @type {any} */ (cloudModelEl).addEventListener("change", handleCloudModelChanged);
   manualModelFieldsEl?.addEventListener("change", function () {
     if (!cloudConfig) cloudConfig = {};
-    cloudConfig.modelInputMode = manualModelFieldsEl.checked ? "manual" : "select";
+    cloudConfig.modelInputMode = /** @type {any} */ (manualModelFieldsEl).checked ? "manual" : "select";
     cloudConfig.model = selectedCloudModelValue() || cloudConfig.model || "";
     cloudConfig.active = false;
     syncCloudModelContextLength();
     saveCloudConfig();
-    cloudStatusEl.hidden = true;
+    /** @type {any} */ (cloudStatusEl).hidden = true;
     window.syncCloudModelControls();
     if (typeof syncLocalModelControls === "function") syncLocalModelControls();
     applyCloudActiveState();
   });
 
   // API key change
-  cloudApiKeyEl.addEventListener("input", async function () {
+  /** @type {any} */ (cloudApiKeyEl).addEventListener("input", async function () {
     if (!cloudConfig) cloudConfig = {};
     window.AISystem6ClioImages?.invalidateCredentials?.();
-    setCloudRuntimeApiKey(cloudApiKeyEl.value.trim());
+    setCloudRuntimeApiKey(/** @type {any} */ (cloudApiKeyEl).value.trim());
     cloudConfig.credentialMode = cloudRuntimeApiKey
       ? "byok"
       : publicSharedCloudAvailable
@@ -791,7 +849,7 @@
     if (cloudRuntimeApiKey) window.AISystem6ClioProvider?.setPreference?.("byok");
     saveCloudConfig();
     updateCheckButtonState();
-    cloudStatusEl.hidden = true;
+    /** @type {any} */ (cloudStatusEl).hidden = true;
     applyCloudActiveState();
     window.syncCloudCredentialUi();
   });
@@ -800,13 +858,13 @@
   // Start Here, above all — can await the settled result instead of clicking
   // the control and guessing when the check is done.
   async function runCloudStatusCheck() {
-    setControlLoading(cloudCheckBtn, true, typeof t === "function" ? t("cloud_checking") : "Checking…");
+    setControlLoading(cloudCheckBtn, true, typeof tr === "function" ? tr("cloud_checking") : "Checking…");
     let stagedCredentialId = "";
     try {
       const staged = await stageCloudCredentialIfNeeded();
       stagedCredentialId = staged.staged ? staged.credentialId : "";
       await checkCloudStatus();
-      if (cloudStatusDot.classList.contains("is-connected")) {
+      if (/** @type {any} */ (cloudStatusDot).classList.contains("is-connected")) {
         await persistVerifiedCloudCredential();
         if (window.tiny?.api && tinyShellLegacyKeyPending) {
           tinyShellLegacyKeyPending = "";
@@ -814,7 +872,7 @@
         }
         cloudConfig.active = true;
         cloudConfig.credentialMode = cloudCredentialMode();
-        cloudConfig.baseUrl = PROVIDER_BASE_URLS[cloudConfig.provider] || DEEPSEEK_BASE_URL;
+        cloudConfig.baseUrl = /** @type {Record<string, string>} */ (PROVIDER_BASE_URLS)[cloudConfig.provider] || DEEPSEEK_BASE_URL;
         saveCloudConfig();
         applyCloudActiveState();
       } else {
@@ -836,16 +894,16 @@
       }
       if (cloudConfig) cloudConfig.active = false;
       saveCloudConfig();
-      cloudStatusEl.hidden = false;
-      cloudStatusDot.className = "cloud-status-dot is-error";
+      /** @type {any} */ (cloudStatusEl).hidden = false;
+      /** @type {any} */ (cloudStatusDot).className = "cloud-status-dot is-error";
       const recovery = window.AISystem6ModelUserErrors?.failure?.(error, {
         provider: cloudConfig?.provider || "deepseek",
         kind: "cloud",
       });
-      cloudStatusText.textContent = recovery
-        ? `${t(recovery.messageKey)} ${t(recovery.actionKey)}`
+      /** @type {any} */ (cloudStatusText).textContent = recovery
+        ? `${tr(recovery.messageKey)} ${tr(recovery.actionKey)}`
         : (window.AISystem6UserRecoveryMessages?.text?.("cloudConnection")
-          || (typeof t === "function" ? t("cloud_connection_failed_message") : "Website AI is unavailable."));
+          || (typeof tr === "function" ? tr("cloud_connection_failed_message") : "Website AI is unavailable."));
       if (recovery?.actionId) {
         window.AISystem6ModelUserErrors?.notify?.(error, {
           provider: cloudConfig?.provider || "deepseek",
@@ -860,7 +918,7 @@
     return !!cloudConfig?.active;
   }
 
-  cloudCheckBtn.addEventListener("click", runCloudStatusCheck);
+  /** @type {any} */ (cloudCheckBtn).addEventListener("click", runCloudStatusCheck);
 
   async function connectWebsiteAi() {
     if (!publicSharedCloudAvailable) {
@@ -869,7 +927,7 @@
       // case that still has a next step rather than a dead end.
       if (await connectSharedWebsiteFallback()) return true;
       setSimpleAiStatus("website_ai_unavailable", "Website AI is unavailable.");
-      if (ownKeyDetails) ownKeyDetails.open = true;
+      if (ownKeyDetails) /** @type {any} */ (ownKeyDetails).open = true;
       return false;
     }
     // On a public deployment, verification happens before Website AI is
@@ -888,11 +946,11 @@
     cloudConfig = {
       ...(cloudConfig || {}),
       provider: "deepseek",
-      model: cloudConfig?.model || BUILTIN_PROVIDER_MODELS.deepseek[0].id,
+      model: cloudConfig?.model || /** @type {any} */ (BUILTIN_PROVIDER_MODELS.deepseek)[0].id,
       credentialMode: "shared",
       active: false,
     };
-    cloudProviderEl.value = "deepseek";
+    /** @type {any} */ (cloudProviderEl).value = "deepseek";
     populateCloudModelDropdown(BUILTIN_PROVIDER_MODELS.deepseek);
     setCloudModelControlValue(cloudConfig.model);
     saveCloudConfig();
@@ -923,7 +981,7 @@
       await window.AISystem6PublicAccess?.verifyExternalSession?.({
         sitekey,
         action,
-        exchange: async (turnstileToken) => {
+        exchange: async (/** @type {any} */ turnstileToken) => {
           const response = await window.AISystem6Capabilities.requestService("macShared.session", {
             init: {
               method: "POST",
@@ -934,7 +992,7 @@
           const data = await response.json().catch(() => ({}));
           if (!response.ok || data.connected !== true) {
             const error = new Error(data.error || "Website AI verification failed.");
-            error.code = data.code || "mac_shared_session_failed";
+            /** @type {any} */ (error).code = data.code || "mac_shared_session_failed";
             throw error;
           }
         },
@@ -946,13 +1004,13 @@
     cloudConfig = {
       ...(cloudConfig || {}),
       provider: "deepseek",
-      model: cloudConfig?.model || BUILTIN_PROVIDER_MODELS.deepseek[0].id,
+      model: cloudConfig?.model || /** @type {any} */ (BUILTIN_PROVIDER_MODELS.deepseek)[0].id,
       baseUrl: DEEPSEEK_BASE_URL,
       credentialMode: "shared-remote",
       active: true,
     };
     saveCloudConfig();
-    if (cloudProviderEl) cloudProviderEl.value = "deepseek";
+    if (cloudProviderEl) /** @type {any} */ (cloudProviderEl).value = "deepseek";
     populateCloudModelDropdown(BUILTIN_PROVIDER_MODELS.deepseek);
     setCloudModelControlValue(cloudConfig.model);
     applyCloudActiveState();
@@ -985,10 +1043,14 @@
   window.syncAiSourceChoice = function () {
     const current = typeof clioProviderPreference === "string" ? clioProviderPreference : "auto";
     aiSourceRadios.forEach(function (radio) {
-      radio.checked = radio.value === current;
+      /** @type {any} */ (radio).checked = /** @type {any} */ (radio).value === current;
     });
   };
 
+  /**
+   * @param {any} [value]
+   * @returns {Promise<any>}
+   */
   async function chooseAiSource(value) {
     await ensureClioProviderResolver().catch(() => {});
     window.AISystem6ClioProvider?.setPreference?.(value);
@@ -1013,7 +1075,7 @@
 
   advancedAiButton?.addEventListener("change", async function () {
     await chooseAiSource("byok");
-    if (ownKeyDetails) ownKeyDetails.open = true;
+    if (ownKeyDetails) /** @type {any} */ (ownKeyDetails).open = true;
     ownKeyDetails?.querySelector("summary")?.focus();
   });
 
@@ -1031,6 +1093,10 @@
   // must wait for the real profile — routing it on the pre-response guess
   // would send a public deployment's migrated key down the local Keychain
   // path (which does not exist there), and it would be lost outright.
+  /**
+   * @param {any} [legacyCloudKeyMigrated]
+   * @returns {any}
+   */
   function restoreCloudCredentialAfterBoot(legacyCloudKeyMigrated) {
     if (window.tiny?.api && tinyShellLegacyKeyPending) return;
     const profileKnown = legacyCloudKeyMigrated && cloudRuntimeApiKey && window.AISystem6PublicAccess?.getCapabilities
@@ -1067,13 +1133,13 @@
     try {
       const staged = await stageCloudCredentialIfNeeded();
       await checkCloudStatus();
-      if (!cloudStatusDot.classList.contains("is-connected")) throw new Error(t("native_key_failed"));
+      if (!/** @type {any} */ (cloudStatusDot).classList.contains("is-connected")) throw new Error(tr("native_key_failed"));
       await persistVerifiedCloudCredential();
       const available = await changeLocalCredential("available", {
         credential_id: staged.credentialId, provider: cloudConfig.provider,
-        base_url: PROVIDER_BASE_URLS[cloudConfig.provider] || DEEPSEEK_BASE_URL,
+        base_url: /** @type {Record<string, string>} */ (PROVIDER_BASE_URLS)[cloudConfig.provider] || DEEPSEEK_BASE_URL,
       });
-      if (!available.available || cloudConfig.credentialPersistence !== "keychain") throw new Error(t("native_key_failed"));
+      if (!available.available || cloudConfig.credentialPersistence !== "keychain") throw new Error(tr("native_key_failed"));
       tinyShellLegacyKeyPending = "";
       setCloudRuntimeApiKey(""); cloudApiKeyEl.value = "";
       saveCloudConfig(); updateCheckButtonState();
@@ -1089,9 +1155,9 @@
   const legacyCloudKeyMigrated = typeof consumeCloudLegacyKeyMigration === "function"
     && consumeCloudLegacyKeyMigration();
   if (cloudConfig && cloudConfig.provider) {
-    cloudProviderEl.value = cloudConfig.provider;
+    /** @type {any} */ (cloudProviderEl).value = cloudConfig.provider;
     cloudApiKeyEl.value = "";
-    populateCloudModelDropdown(BUILTIN_PROVIDER_MODELS[cloudConfig.provider] || []);
+    populateCloudModelDropdown(/** @type {Record<string, any>} */ (BUILTIN_PROVIDER_MODELS)[cloudConfig.provider] || []);
     fetchCloudModels(cloudConfig.provider).then(function (models) {
       if (models.length) populateCloudModelDropdown(models);
       if (cloudConfig.model) setCloudModelControlValue(cloudConfig.model);
@@ -1116,13 +1182,13 @@
     cloudConfig = {
       ...(cloudConfig || {}),
       provider: "deepseek",
-      model: cloudConfig?.model || BUILTIN_PROVIDER_MODELS.deepseek[0].id,
+      model: cloudConfig?.model || /** @type {any} */ (BUILTIN_PROVIDER_MODELS.deepseek)[0].id,
       baseUrl: DEEPSEEK_BASE_URL,
       credentialMode: "shared",
       active: true,
     };
     saveCloudConfig();
-    if (cloudProviderEl) cloudProviderEl.value = "deepseek";
+    if (cloudProviderEl) /** @type {any} */ (cloudProviderEl).value = "deepseek";
     populateCloudModelDropdown(BUILTIN_PROVIDER_MODELS.deepseek);
     setCloudModelControlValue(cloudConfig.model);
     applyCloudActiveState();
@@ -1138,6 +1204,10 @@
   // connected" on its first screen. Anything the writer chose wins over this.
   let sharedDefaultAttempted = false;
 
+  /**
+   * @param {any} [capabilities]
+   * @returns {any}
+   */
   function connectSharedAiOnFirstRun(capabilities) {
     const target = String(capabilities?.deployment_target || document.documentElement.dataset.deploymentTarget || "static");
     // Only the macOS shell: /api/mac-shared/session belongs to it, and asking
@@ -1155,7 +1225,7 @@
     return true;
   }
 
-  window.AISystem6PublicAccess?.getCapabilities?.().then(function (capabilities) {
+  window.AISystem6PublicAccess?.getCapabilities?.().then(function (/** @type {any} */ capabilities) {
     setPublicSharedCloudAvailable(capabilities?.features?.cloud_shared === true);
     const connected = enableWebsiteAiByDefault();
     updateCheckButtonState();
@@ -1169,8 +1239,8 @@
     enableWebsiteAiByDefault,
     websiteAiAvailable: () => publicSharedCloudAvailable,
     revealOwnKeyFields() {
-      if (ownKeyDetails) ownKeyDetails.open = true;
-      cloudApiKeyEl?.focus();
+      if (ownKeyDetails) /** @type {any} */ (ownKeyDetails).open = true;
+      /** @type {any} */ (cloudApiKeyEl)?.focus();
     },
   });
   updateCheckButtonState();
@@ -1181,7 +1251,7 @@
 (function () {
   const bootEl = document.querySelector("#boot-local-model");
   if (bootEl && cloudConfig && cloudConfig.active && cloudConfig.model) {
-    bootEl.textContent = (typeof t === "function" ? t("boot_model_pending") : "LLM") + ": " + cloudConfig.model;
+    bootEl.textContent = (typeof tr === "function" ? tr("boot_model_pending") : "LLM") + ": " + cloudConfig.model;
   }
 })();
 

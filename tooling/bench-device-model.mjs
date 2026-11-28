@@ -3,7 +3,7 @@
 //
 //   node tooling/bench-device-model.mjs [--runs 5] [--targets route,helper,lmstudio]
 //        [--task three-questions] [--cold] [--label name] [--out file.json]
-//        [--model qwen3.5-4b-4bit] [--lms-model qwen3.5-4b-mlx] [--lms-url http://127.0.0.1:1234]
+//        [--model bonsai-2-4b-ternary] [--lms-model qwen3.5-4b-mlx] [--lms-url http://127.0.0.1:1234]
 //        [--max-load 160] [--helper path] [--oneshot-helper path] [--prefill]
 //
 // Targets (interleaved run by run: route, helper, lmstudio, route, ...):
@@ -46,7 +46,7 @@ function arg(name, fallback) {
 const runs = Number(arg("runs", 5));
 const targets = String(arg("targets", "route,helper,lmstudio")).split(",").filter(Boolean);
 const task = String(arg("task", "three-questions"));
-const model = String(arg("model", "qwen3.5-4b-4bit"));
+const model = String(arg("model", "bonsai-2-4b-ternary"));
 const lmsModel = String(arg("lms-model", "qwen3.5-4b-mlx"));
 const lmsUrl = String(arg("lms-url", "http://127.0.0.1:1234"));
 const maxLoad = Number(arg("max-load", 160));

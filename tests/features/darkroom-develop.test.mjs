@@ -3,6 +3,7 @@
 // a preset carries to another one, how a layer's prompt file becomes the text a
 // layer sends, what a layer changed, and which lines a selection means.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("darkroom-develop");
@@ -14,7 +15,8 @@ test.assertNotIncludes(source, "localStorage", "the develop model never touches 
 test.assertNotIncludes(source, "fetch(", "the develop model never calls a model");
 test.assertNotIncludes(source, "t(\"", "the develop model never touches translations");
 
-const context = vm.createContext({ window: {}, structuredClone });
+const context = vm.createContext({ window: {}, structuredClone })
+installTrBridge(context);;
 vm.runInContext(read("app/core/word-diff.js"), context);
 vm.runInContext(source, context);
 const D = context.window.AISystem6DarkroomDevelop;

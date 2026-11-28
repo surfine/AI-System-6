@@ -1,12 +1,19 @@
+// @ts-check
 // Only admission lives on the boot disk. The arrangement engine loads on use.
 (() => {
   let ticket = 0;
+  /** @returns {any} */
   const active = () => document.querySelector(".window[data-window].is-active:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)");
+  /** @param {any} [node] */
   const editable = (node) => node?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox']");
+  /** @param {any} [node] */
   const barFor = (node) => !node?.closest?.("button, a, input, select, textarea, [contenteditable]:not([contenteditable='false']), [role='button'], [role='tab']")
     && node?.closest?.(".window[data-window] > .title-bar");
+  /** @param {any} [node] */
   const controlsFor = (node) => node?.closest?.("button, a, input, select, textarea, [contenteditable]:not([contenteditable='false']), [role='button'], [role='tab'], [role='menuitem']");
+  /** @param {any} [node] */
   const peekSurface = (node) => node?.closest?.(".window[data-window].is-collapsed.is-shade-peeking");
+  /** @param {any} [win] */
   const allowed = (win) => !!win && !isNarrowViewport() && !writerMode
     && !(typeof modalScrim !== "undefined" && modalScrim && !modalScrim.classList.contains("is-hidden") && modalScrim.getClientRects().length)
     && (!window.AISystem6WindowShade || window.AISystem6WindowShade.eligible(win));
@@ -21,8 +28,11 @@
   // pointer intent into that module and forwards every cancel; the same-DOM
   // peek itself stays in window-manager's beginPeek/endPeek/commitPeek.
   const loadPeek = () => ensureLazySystemModule("app/core/window-peek.js", "AISystem6WindowPeekLoaded");
+  /** @returns {any} */
   const peekApi = () => window.AISystem6WindowPeek || null;
+  /** @type {any} */
   let lastPointerSample = null;
+  /** @param {any} [event] */
   function peekSample(event) {
     const target = event?.target;
     if (peekSurface(target)) return { strip: null, overGlance: true, overControls: false };
@@ -41,6 +51,7 @@
     }
     return { strip: null, overGlance: false, overControls: false };
   }
+  /** @param {any} [event] */
   function peekMove(event) {
     if (isNarrowViewport() || writerMode) return;
     const sample = peekSample(event);
@@ -57,6 +68,7 @@
     peekApi()?.cancel?.({ blockUntilLeave });
     if (typeof cancelAllWindowPeeks === "function") cancelAllWindowPeeks();
   }
+  /** @param {any} [win] @param {any} [action] @param {any} [point] */
   async function request(win, action, point) {
     if (!allowed(win)) return { ok: false, reason: "unavailable" };
     const ownTicket = ++ticket;
@@ -69,6 +81,7 @@
       // during a cold load must not replay an intent into a different state.
       if (ownTicket !== ticket || !win.isConnected || active() !== priorActive
         || win.getAttribute("style") !== priorFrame || win.className !== priorClass) return { ok: false, reason: "cancelled" };
+      /** @type {any} */
       const api = window.AISystem6WindowShade;
       if (action === "menu") return api.openMenu(win, point);
       else if (["left", "right", "up", "down"].includes(action)) return api.direction(win, action);
@@ -121,7 +134,7 @@
     if (!api || (!api.hasPendingDeadline() && !api.activeID())) return;
     peekMove(event);
   }, true);
-  document.addEventListener("pointerdown", (event) => {
+  document.addEventListener("pointerdown", (/** @type {any} */ event) => {
     // A primary press on any title bar starts a real interaction (drag, focus,
     // double-click shade); the glance must not survive it. Right-click is left
     // alone so the arrange menu keeps its handoff.
@@ -232,6 +245,7 @@
   });
   window.AISystem6Runtime?.registerCommand?.("window-peek", {
     handler: async () => {
+      /** @type {any} */
       const win = active(); const focused = document.activeElement;
       const returnFocus = focused?.closest?.(".menu")?.querySelector(":scope > button") || focused;
       if (!win?.classList.contains("is-collapsed")) return;
@@ -239,7 +253,7 @@
       if (peekApi()?.canPreview(win) && !isNarrowViewport()) peekApi().show(win, returnFocus);
       else {
         await ensureLazySystemModule("app/features/window-browse.js", "AISystem6WindowBrowseLoaded");
-        if (win.isConnected && win.classList.contains("is-collapsed")) window.AISystem6WindowBrowse?.open({ filterEntries: (entry) => entry.name === win.dataset.window, returnFocus });
+        if (win.isConnected && win.classList.contains("is-collapsed")) window.AISystem6WindowBrowse?.open({ filterEntries: (/** @type {any} */ entry) => entry.name === win.dataset.window, returnFocus });
       }
     },
     isAvailable: () => !!active()?.classList.contains("is-collapsed"),
@@ -264,11 +278,13 @@
   // Registered EAGERLY: a menu row must resolve in the one runtime registry,
   // and its availability is cheap DOM (the strip of the key window), so the
   // row can grey with a reason before the lazy module ever loads.
+  /** @param {any} [verb] */
   const windowTabsCommand = (verb) => ({
     handler: async () => { await windowTabs(); return window.AISystem6WindowTabs?.[verb]?.(); },
     isAvailable: () => {
       // The rail writes its tabCount on every render, so the count is read
       // from the strip itself.
+      /** @type {any} */
       const strip = document.querySelector(".window.is-active[data-window] .tdi-tabs");
       return !!strip && (verb === "toggleTabBar" || +strip.dataset.tabCount > 1);
     },
@@ -282,7 +298,7 @@
   // runtime registry — and their availability is cheap DOM plus the registry's
   // own declaration of who may open a second window, so a row greys with a
   // reason before anything loads.
-  const keyWindowKind = () => document.querySelector(".window.is-active[data-window]")?.dataset?.window || "";
+  const keyWindowKind = () => /** @type {HTMLElement | null} */ (document.querySelector(".window.is-active[data-window]"))?.dataset?.window || "";
   window.AISystem6Runtime?.registerCommand?.("merge-all-windows", {
     handler: async () => { await windowTabs(); return window.AISystem6WindowTabs?.mergeAllWindows?.(); },
     isAvailable: () => !!document.querySelector(`.window[data-window="${keyWindowKind()}"][data-window-instance]`),
@@ -295,12 +311,13 @@
     // to move. Reading the tab, not the drawn rail — a rail that has not been
     // rendered yet is not a reason to refuse the verb.
     isAvailable: () => {
+      /** @type {any} */
       const win = document.querySelector(".window.is-active[data-window]");
       const kind = win?.dataset?.window || "";
-      if (!getWindowRecord(kind)?.instances) return false;
+      if (!window.AISystem6WindowRegistry.getWindowRecord(kind)?.instances) return false;
       return !!getActiveDocumentTab(kind, getActiveProject(), win.dataset.windowInstance || "main");
     },
-    unavailableReason: () => (getWindowRecord(keyWindowKind())?.instances
+    unavailableReason: () => (window.AISystem6WindowRegistry.getWindowRecord(keyWindowKind())?.instances
       ? "balloon_disabled_tabs_empty"
       : "balloon_disabled_no_second_window_kind"),
   });
@@ -312,7 +329,7 @@
   // window-manager.js's availability map, not these rows.
   const nextstepVerbs = () => ensureLazySystemModule("app/core/nextstep-menus.js", "AISystem6NextstepMenus");
   window.AISystem6Runtime?.registerCommand?.("nextstep-arrange-in-front", {
-    handler: async (context = {}) => {
+    handler: async (/** @type {any} */ context = {}) => {
       await nextstepVerbs();
       return window.AISystem6NextstepMenus?.arrangeInFront?.(context.appId);
     },

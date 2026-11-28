@@ -1,3 +1,4 @@
+// @ts-check
 // Cover Glass cut-out: take the background away from a picture, locally.
 //
 // A background-removal model runs in the browser through the vendored
@@ -39,6 +40,7 @@ window.AISystem6CoverCutout = (() => {
   const MODEL_PAGE = "https://huggingface.co/Xenova/modnet/tree/main";
   // What a model tree must hold, relative to the model folder.
   const REQUIRED = ["config.json", "preprocessor_config.json"];
+  /** @type {any} */
   const DTYPE_BY_FILE = {
     "model_quantized.onnx": "q8",
     "model_int8.onnx": "int8",
@@ -49,9 +51,11 @@ window.AISystem6CoverCutout = (() => {
   const DTYPE_ORDER = ["model_quantized.onnx", "model_int8.onnx", "model_uint8.onnx", "model_fp16.onnx", "model.onnx"];
   const MAX_EDGE = 1536;
 
+  /** @type {any} */
   let pipelinePromise = null;
   const memory = new Map(); // relative path -> Blob, when Cache Storage is unavailable
 
+  /** @param {any} [relative] */
   const importedUrl = (relative) => new URL(IMPORT_ROOT + relative, location.origin).href;
 
   async function openCache() {
@@ -68,6 +72,7 @@ window.AISystem6CoverCutout = (() => {
     return found;
   }
 
+  /** @param {any} [paths] */
   function chooseDtype(paths) {
     const onnx = DTYPE_ORDER.find((name) => paths.has(`onnx/${name}`));
     return onnx ? { file: `onnx/${onnx}`, dtype: DTYPE_BY_FILE[onnx] } : null;
@@ -90,6 +95,7 @@ window.AISystem6CoverCutout = (() => {
     if (await stagedAvailable()) return { ready: true, source: "staged", dtype: "q8" };
     const paths = await importedPaths();
     const missing = REQUIRED.filter((name) => !paths.has(name));
+    /** @type {any} */
     const weights = chooseDtype(paths);
     if (!weights) missing.push("onnx/model_quantized.onnx");
     if (!missing.length) return { ready: true, source: "imported", dtype: weights.dtype };
@@ -132,6 +138,7 @@ window.AISystem6CoverCutout = (() => {
   // transformers.js asks its cache before the network. This one answers from
   // the imported files and never stores anything itself.
   function importedCache() {
+    /** @param {any} [request] */
     const find = async (request) => {
       const url = typeof request === "string" ? request : request.url;
       const cache = await openCache().catch(() => null);
@@ -183,7 +190,7 @@ window.AISystem6CoverCutout = (() => {
   /**
    * The subject mask of a picture: a greyscale canvas, white where the subject
    * is. The picture is not changed and not stored here.
-   * @param {CanvasImageSource & { naturalWidth?: number, width?: number }} image
+   * @param {CanvasImageSource & { naturalWidth?: number, naturalHeight?: number, videoWidth?: number, videoHeight?: number, width?: number, height?: number }} image
    * @param {{ onStage?: (stage: "model"|"run") => void }} [options]
    * @returns {Promise<HTMLCanvasElement>}
    */
@@ -199,6 +206,7 @@ window.AISystem6CoverCutout = (() => {
     const h = Math.max(1, Math.round(sh * scale));
     const source = document.createElement("canvas");
     source.width = w; source.height = h;
+    /** @type {any} */
     const context = source.getContext("2d", { willReadFrequently: true });
     context.drawImage(image, 0, 0, w, h);
     const rgba = context.getImageData(0, 0, w, h);
@@ -210,6 +218,7 @@ window.AISystem6CoverCutout = (() => {
     if (channels < 4) throw new Error("cutout_no_alpha");
     const mask = document.createElement("canvas");
     mask.width = w; mask.height = h;
+    /** @type {any} */
     const target = mask.getContext("2d");
     const pixels = target.createImageData(w, h);
     for (let i = 0, n = w * h; i < n; i++) {

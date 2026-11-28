@@ -1,3 +1,4 @@
+// @ts-check
 // The local model monitor.
 //
 // Owns: the readiness poll for the writer's local model server - when it runs,
@@ -47,8 +48,8 @@ async function refreshLocalModelReadiness() {
 
 function shouldMonitorLocalModelState() {
   return !!modelInput.value.trim()
-    || !getWindow("control")?.classList.contains("is-hidden")
-    || !getWindow("systemStatus")?.classList.contains("is-hidden");
+    || !AISystem6WindowManager.getWindow("control")?.classList.contains("is-hidden")
+    || !AISystem6WindowManager.getWindow("systemStatus")?.classList.contains("is-hidden");
 }
 
 // Local model readiness polling.
@@ -85,6 +86,7 @@ function requestLocalModelReadiness() {
   return localModelReadinessInFlight;
 }
 
+/** @param {any} [delayMs] */
 function scheduleLocalModelMonitor(delayMs) {
   clearTimeout(localModelMonitorTimer);
   localModelMonitorTimer = setTimeout(runLocalModelMonitorTick, Math.max(0, delayMs));

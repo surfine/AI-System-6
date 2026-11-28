@@ -28,6 +28,8 @@ const test = createFeatureTest("takeover-handshake");
   await b.lease.acquire();
   const flushed = [];
   a.context.flushPendingQuickDraftCommit = async () => { flushed.push("draft"); return true; };
+  a.context.AISystem6DraftDesk = { flushPendingQuickDraftCommit: a.context.flushPendingQuickDraftCommit };
+  if (a.context.window && a.context.window !== a.context) a.context.window.AISystem6DraftDesk = a.context.AISystem6DraftDesk;
   a.context.flushWorkingSessionCommit = async () => { flushed.push("session"); };
   a.context.saveDeskState = async () => { flushed.push("desk"); return true; };
   const request = b.lease.requestTakeover();
@@ -71,6 +73,8 @@ const test = createFeatureTest("takeover-handshake");
   await c.lease.acquire();
   let flushedBody = "";
   a.context.flushPendingQuickDraftCommit = async () => {
+  a.context.AISystem6DraftDesk = { flushPendingQuickDraftCommit: a.context.flushPendingQuickDraftCommit };
+  if (a.context.window && a.context.window !== a.context) a.context.window.AISystem6DraftDesk = a.context.AISystem6DraftDesk;
     // While the flush is in flight the UI must already be frozen.
     test.assert(controls.every((control) => (control.tagName === "TEXTAREA"
       ? control.readOnly === true && control.disabled === false
@@ -113,6 +117,8 @@ const test = createFeatureTest("takeover-handshake");
   await a.lease.acquire();
   await c.lease.acquire();
   a.context.flushPendingQuickDraftCommit = async () => {
+  a.context.AISystem6DraftDesk = { flushPendingQuickDraftCommit: a.context.flushPendingQuickDraftCommit };
+  if (a.context.window && a.context.window !== a.context) a.context.window.AISystem6DraftDesk = a.context.AISystem6DraftDesk;
     // A rival claims the lease while A is flushing.
     storage.set("ai-system6-write-lease", JSON.stringify({ instanceId: "rival", claimedAt: Date.now(), heartbeatAt: Date.now() }));
     return true;
@@ -197,8 +203,12 @@ const test = createFeatureTest("takeover-handshake");
   let bFlushed = 0;
   const bReplies = [];
   a.context.flushPendingQuickDraftCommit = async () => { aFlushed += 1; return true; };
+  a.context.AISystem6DraftDesk = { flushPendingQuickDraftCommit: a.context.flushPendingQuickDraftCommit };
+  if (a.context.window && a.context.window !== a.context) a.context.window.AISystem6DraftDesk = a.context.AISystem6DraftDesk;
   a.context.saveDeskState = async () => true;
   b.context.flushPendingQuickDraftCommit = async () => { bFlushed += 1; return true; };
+  b.context.AISystem6DraftDesk = { flushPendingQuickDraftCommit: b.context.flushPendingQuickDraftCommit };
+  if (b.context.window && b.context.window !== b.context) b.context.window.AISystem6DraftDesk = b.context.AISystem6DraftDesk;
   b.context.saveDeskState = async () => true;
   b.channels.forEach((channel) => {
     const original = channel.postMessage.bind(channel);
@@ -259,6 +269,25 @@ const test = createFeatureTest("takeover-handshake");
   test.assertIncludes(bootBody, 'document.visibilityState === "hidden"', "boot keeps the same guard: a hidden window never takes the pen");
   test.assertIncludes(leaseSource, 'document.visibilityState === "hidden"', "a hidden window never takes the pen; that is the whole guard");
   test.assertIncludes(leaseSource, "showWriteLeaseDialog({ denied: true })", "the surviving dialog is the refusal, which names unsaved work");
+}
+
+// TS-1 (2026-11-14): a refusal that names no request while this window asks
+// for nothing must be ignored. `takeoverInFlight?.requestId === message.requestId`
+// is true when both are undefined, and the branch then read `.resolve` off null:
+// the channel handler threw instead of ignoring a reply that was not for it.
+{
+  const storage = new Map();
+  const a = createWriteLeaseInstance(storage);
+  await a.lease.acquire();
+  let threw = null;
+  try {
+    a.channels[0]._listener?.({ data: { type: "takeover-denied", fromInstanceId: "elsewhere", reason: "unsaved-work" } });
+  } catch (error) {
+    threw = error;
+  }
+  test.assert(threw === null && a.lease.isOwner() === true,
+    "a takeover refusal with no request id is ignored when no takeover is in flight");
+  await a.lease.release();
 }
 
 test.finish();

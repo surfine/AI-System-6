@@ -1,5 +1,5 @@
 <!-- canonical-source: docs/design/standalone-launch-links.md -->
-<!-- source-sha256: 16f65b5d69a146d80ac4b286fac86af6ea2790c60c655e8a29ec8da173b6a500 -->
+<!-- source-sha256: e9c1043e142b388d89a6b6c22d0ecfe993a5929b982eb3fea45ae82c5f260af8 -->
 <!-- 英文版为准，本文件仅供人类参考 -->
 
 # 独立直达链接 —— 一个链接，直接进某个功能
@@ -40,7 +40,7 @@
 | 缩放状态 | 同模块 + `apps/desktop/app/core/working-session.js` — 窗口持久化 `dataset.zoomed`，标题栏缩放框可切换 | 全屏可复用现有 zoom，且像普通窗口状态一样可恢复 |
 | 惰性加载 | `window.AISystem6Runtime.registerLazyCommand(...)` | 冷启动链接不用为未打开的游戏付加载成本 |
 | 启动参数解析 | `apps/desktop/app.js` 启动时已读 `window.location.search`（如 `debugTheme`） | `launch=` 启动参数符合既有模式 |
-| 独立功能页 | `apps/desktop/endfield-terminal.html` 已是单独发布的页面 | 已有 Web 兜底/落地选项 |
+| 独立功能页 | 拆出的 app 各有 `/apps/<id>/` 下的页面（Endfield Terminal：`/apps/endfield-terminal/terminal/`） | 已有 Web 兜底/落地选项 |
 | macOS 壳 | `platform/macos/shell/macos-webview/Sources/AISystem6Shell/main.swift`（目前只支持命令行参数） | 需要注册 URL scheme 才能成为链接目标 |
 | 移动端沉浸态 | `apps/desktop/styles/60-responsive.css`（`is-mobile-fullscreen`、`mobile-immersive-landscape`） | 手机链接可把整屏交给应用 |
 

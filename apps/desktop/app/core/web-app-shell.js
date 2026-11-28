@@ -1,3 +1,4 @@
+// @ts-check
 // The web app shell: what the device keeps, and the chrome around it.
 //
 // Not to be confused with app/core/application-shell.js, which builds the
@@ -75,16 +76,18 @@ function watchLanguageForShell() {
 // after `load`, by which time a startup miss has already happened.
 
 const partsAnnounced = new Set();
+/** @type {any} */
 let partsPending = [];
+/** @type {any} */
 let partsNoticeTimer = null;
 let partsNoticeId = "";
 
 function announceMissingParts() {
   partsNoticeTimer = null;
-  const fresh = partsPending.filter((path) => !partsAnnounced.has(path));
+  const fresh = partsPending.filter((/** @type {any} */ path) => !partsAnnounced.has(path));
   partsPending = [];
   if (!fresh.length) return;
-  fresh.forEach((path) => partsAnnounced.add(path));
+  fresh.forEach((/** @type {any} */ path) => partsAnnounced.add(path));
   // The console keeps the file names for whoever is debugging; the desk gets
   // the fact, not a list of paths nobody chose to open.
   console.warn("AI System 6: not on this device, and could not be fetched.", fresh);
@@ -103,6 +106,7 @@ function announceMissingParts() {
   }) || partsNoticeId;
 }
 
+/** @param {any} [paths] */
 function noteMissingParts(paths) {
   if (!Array.isArray(paths) || !paths.length) return;
   partsPending = paths.slice();
@@ -145,6 +149,7 @@ function applicationShellScriptUrl() {
 // still come from the old worker's cache, and the next load brings the new
 // page, which adopts the new worker then. Either way nothing is lost and
 // nobody is asked.
+/** @param {any} [worker] */
 function waitingWorkerBuild(worker) {
   try {
     return new URL(worker.scriptURL).searchParams.get("v") || "";
@@ -153,6 +158,7 @@ function waitingWorkerBuild(worker) {
   }
 }
 
+/** @param {any} [registration] */
 function adoptApplicationShellUpdate(registration) {
   const waiting = registration?.waiting;
   if (!waiting) return;
@@ -161,6 +167,7 @@ function adoptApplicationShellUpdate(registration) {
   waiting.postMessage({ type: "skip-waiting" });
 }
 
+/** @param {any} [registration] */
 function watchApplicationShellUpdate(registration) {
   if (registration.waiting) adoptApplicationShellUpdate(registration);
   registration.addEventListener("updatefound", () => {
@@ -238,19 +245,22 @@ async function keepApplicationShell() {
  * `getComputedStyle` hands back, and a browser always serializes a computed
  * colour that way, whatever the sheet wrote. The hex branch that stood here
  * first could never run — and the boot budget is counted in bytes.
+ * @param {any} [value]
  */
 function parseCssColor(value) {
+  /** @type {any} */
   const match = /^rgba?\(([^)]+)\)$/i.exec(String(value || "").trim());
   if (!match) return null;
   const parts = match[1].split(/[,\/\s]+/).filter(Boolean);
-  const [r, g, b] = parts.slice(0, 3).map((part) => Number.parseFloat(part));
+  const [r, g, b] = parts.slice(0, 3).map((/** @type {any} */ part) => Number.parseFloat(part));
   const alpha = parts.length < 4 ? 1 : Number.parseFloat(parts[3]);
   if (![r, g, b, alpha].every(Number.isFinite)) return null;
   return { r, g, b, a: Math.max(0, Math.min(1, alpha)) };
 }
 
-/** The bar's fill as it reads on screen: its own colour over what is beneath. */
+/** The bar's fill as it reads on screen: its own colour over what is beneath.  @param {any} [color] @param {any} [background] */
 function opaqueOver(color, background) {
+  /** @param {any} [front] @param {any} [back] */
   const mix = (front, back) => Math.round(front * color.a + back * (1 - color.a));
   return `rgb(${mix(color.r, background.r)}, ${mix(color.g, background.g)}, ${mix(color.b, background.b)})`;
 }

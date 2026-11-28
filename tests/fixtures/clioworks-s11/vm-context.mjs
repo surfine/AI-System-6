@@ -6,9 +6,18 @@ import vm from "node:vm";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { installDeskStateBridge } from "../../helpers/desk-state-bridge.mjs";
+import { installTrBridge } from "../../helpers/i18n-bridge.mjs";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "apps", "desktop");
 export const readApp = (path) => readFileSync(join(desktop, path), "utf8");
+
+const REAL_LAZY_LOADERS = (() => {
+  const config = readApp("app/core/config.js");
+  const at = config.indexOf("window.AISystem6LazyLoader = Object.freeze({");
+  const body = config.slice(at, config.indexOf("});", at));
+  return [...body.matchAll(/\b(ensure\w+)\b/g)].map((match) => match[1]).filter((name, index, all) => all.indexOf(name) === index);
+})();
 
 export function makeContext() {
   const context = {
@@ -23,6 +32,11 @@ export function makeContext() {
   };
   context.globalThis = context;
   context.window = context;
+  // The lazy loaders moved to a namespace (P4 pre-B). The fixture answers only
+  // the names the real namespace (app/core/config.js) offers, each with the
+  // world's own stub, so a script asking for a loader the page does not have
+  // fails here as it would on the desk.
+  context.window.AISystem6LazyLoader = Object.freeze(Object.fromEntries(REAL_LAZY_LOADERS.map((key) => [key, (...args) => (typeof context[key] === "function" ? context[key](...args) : Promise.resolve(undefined))])));
   context.Node = function Node() {};
   const stub = (tag) => ({ tagName: tag, style: {}, setAttribute() {}, appendChild() {}, addEventListener() {}, children: [], dataset: {} });
   context.document = {
@@ -46,9 +60,34 @@ export function makeContext() {
     },
   };
   vm.createContext(context);
+  installDeskStateBridge(context);
+  installTrBridge(context);
   return context;
 }
 
+// The windows that moved to TypeScript (stack plan P3) install from their own
+// lazy bundle (packages/desk-islands/bundles.mjs); a world that loads one loads
+// its bundle first, the way the desk's loader does. The Preact runtime rides the
+// boot bundle on the page, so it is here too.
+const INSTALLERS = new Map([
+  ["app/features/clio-write.js", "app/islands/desk-clio-write.js"],
+  ["app/features/clio-project-window.js", "app/islands/desk-clio-project.js"],
+  ["app/features/cliotalk-agent.js", "app/islands/desk-cliotalk-agent.js"],
+  ["app/features/cliotalk-shell.js", "app/islands/desk-cliotalk-shell.js"],
+  ["app/features/cliotalk-agent-cloud.js", "app/islands/desk-cliotalk-cloud.js"],
+]);
+
 export function loadScripts(context, paths) {
-  for (const path of paths) vm.runInContext(readApp(path), context, { filename: path });
+  context.__loadedDeskBundles ||= new Set();
+  for (const path of paths) {
+    const bundle = INSTALLERS.get(path);
+    if (bundle) {
+      if (!context.AISystem6Preact) vm.runInContext(readApp("app/islands/desk-runtime.js"), context, { filename: "app/islands/desk-runtime.js" });
+      if (!context.__loadedDeskBundles.has(bundle)) {
+        vm.runInContext(readApp(bundle), context, { filename: bundle });
+        context.__loadedDeskBundles.add(bundle);
+      }
+    }
+    vm.runInContext(readApp(path), context, { filename: path });
+  }
 }

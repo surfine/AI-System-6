@@ -408,7 +408,7 @@ const PROBE = `async (options) => {
   // verdict depend on registry order rather than on the window under test.
   for (const other of document.querySelectorAll('.window[data-window]:not(.is-hidden)')) {
     const otherName = other.dataset.window;
-    if (otherName && otherName !== name) { try { closeWindow(otherName); } catch { /* it will be reported on its own turn */ } }
+    if (otherName && otherName !== name) { try { window.AISystem6WindowManager.closeWindow(otherName); } catch { /* it will be reported on its own turn */ } }
   }
   await sleep(150);
   // A studio surface is deliberately unavailable on the desktop profile, and
@@ -424,7 +424,7 @@ const PROBE = `async (options) => {
       setWorkspaceProfile("writing", { persist: false });
     }
   }
-  try { openWindow(name); } catch (error) { detail.openError = String(error).slice(0, 160); }
+  try { window.AISystem6WindowManager.openWindow(name); } catch (error) { detail.openError = String(error).slice(0, 160); }
   // Poll, never sleep a fixed time. A window whose module arrives lazily can
   // take a second to exist, and one that exists can still be mid-layout; a
   // fixed wait turns both into a flaky verdict, and a flaky gate is worse than
@@ -1058,7 +1058,7 @@ async function sweepCell({ server, browser, viewport, baseline }) {
       if (result.failed.length) observed[name] = result.failed.sort();
       raw[name] = result;
       await page.evaluate((windowName) => {
-        try { closeWindow(windowName); } catch { /* a window that refuses to close is its own finding */ }
+        try { window.AISystem6WindowManager.closeWindow(windowName); } catch { /* a window that refuses to close is its own finding */ }
         document.querySelectorAll(".system-modal button").forEach((button) => {
           if (/^(OK|好|取消|Cancel)$/.test(button.textContent.trim())) button.click();
         });
@@ -1128,8 +1128,11 @@ async function run() {
           hasTouch: viewport.touch,
         });
         if (viewport.pocket) {
+          // Safari's Viewport Segments, faked: two stacked 626 x 445 segments.
+          // Without segments the module draws no machine at all.
           await context.addInitScript(() => {
-            try { localStorage.setItem("ais6-pocket-desk", "on"); } catch {}
+            const rect = (top) => ({ left: 0, top, width: innerWidth, height: innerHeight / 2, right: innerWidth, bottom: top + innerHeight / 2 });
+            Object.defineProperty(window, "viewport", { configurable: true, get: () => ({ segments: [rect(0), rect(innerHeight / 2)] }) });
           });
         }
         try {
@@ -1150,7 +1153,7 @@ async function run() {
           document.documentElement.style.setProperty("--duo-page-w", "${Math.round(viewport.width / 2)}px");
           document.body.classList.add("duo-book-desk");
           ` : ""}
-          try { openWindow("reader"); } catch {}
+          try { window.AISystem6WindowManager.openWindow("reader"); } catch {}
           await new Promise((done) => setTimeout(done, 1000));
           const win = document.querySelector('.window[data-window="reader"]');
           const rail = document.querySelector(".icon-column");

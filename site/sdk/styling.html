@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appearance and styling · AI System 6 App SDK</title>
+<link rel="canonical" href="https://aisystem6.aaronlau.me/sdk/styling">
+<link rel="alternate" type="text/markdown" href="styling.md">
+<link rel="alternate" hreflang="zh-CN" href="styling.zh-CN.html">
+<link rel="icon" href="../img/app-icon-192.png">
+<link rel="stylesheet" href="sdk.css">
+</head>
+<body>
+<header class="sdk-bar"><a class="sdk-home" href="index.html">AI System 6 App SDK</a><span class="sdk-links"><a href="styling.md">Markdown</a> · <a href="llms.txt">llms.txt</a> · <a href="styling.zh-CN.html">中文</a></span></header>
+<div class="sdk-layout">
+<nav class="sdk-nav" aria-label="SDK pages"><ul><li><a href="index.html">Overview</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="manifest.html">Manifest</a></li><li><a href="bridge.html">Bridge</a></li><li><a href="capabilities.html">Capabilities and methods</a></li><li><a href="services.html">Services and context</a></li><li><a href="state-and-files.html">State and files</a></li><li><a href="styling.html" aria-current="page">Appearance and styling</a></li><li><a href="publishing.html">Publishing and checks</a></li></ul></nav>
+<main class="sdk-page">
+<h1 id="appearance-and-styling">Appearance and styling</h1>
+<p>The desk has twelve appearances, from System 6's one-bit Classic to Liquid Glass, in light and dark. An app should look like it belongs in every one of them without knowing which one it is in.</p>
+<h2 id="the-kit-stylesheet">The kit stylesheet</h2>
+<p>Load <code>kit.css</code> (copied from the kit into your app) before your own styles. It is <strong>token-only</strong>: about a hundred <code>--kit-*</code> custom properties (ink, paper, window background, fonts, control sizes, focus ring, button colours…) and a few component classes that use them: <code>.kit-pane</code>, <code>.kit-button</code>, <code>.kit-link-button</code>, <code>.kit-field</code>, <code>.kit-select-wrap</code>, <code>.kit-list</code>, <code>.kit-list-row</code>, <code>.kit-tabs</code>, <code>.kit-tab</code>, <code>.kit-scroll</code>, <code>.kit-sheet</code>, <code>.kit-hint</code>, <code>.kit-status-bar</code>.</p>
+<p>Inside the desk, the client writes the desk's resolved token values onto your page's root on connect and on every <code>appearance.changed</code>; the fallbacks in <code>kit.css</code> are what your page looks like on its own. A sandboxed installed app also loads the desk's kit stylesheet and its era fonts by URL; the desk serves those, and your own files, with the CORS headers an opaque origin needs. Style your own parts with the same tokens (<code>color: var(--kit-ink)</code>, <code>font: var(--kit-control-size) var(--kit-ui-font)</code>) and never with an appearance selector.</p>
+<p>The client also sets these on <code>&lt;html&gt;</code>:</p>
+<div class="table"><table><thead><tr><th>Attribute</th><th>Value</th></tr></thead><tbody><tr><td><code>data-appearance</code></td><td>The appearance id (for the rare case a picture must change)</td></tr><tr><td><code>data-color-mode</code></td><td><code>light</code> or <code>dark</code></td></tr><tr><td><code>data-touch</code></td><td><code>true</code> on touch screens: keep hit targets at <code>--kit-hit-target</code></td></tr><tr><td><code>data-reduced-motion</code></td><td><code>true</code>: no motion that is not essential</td></tr></tbody></table></div>
+<p><code>welcome.appearance.oneBit</code> is true in the one-bit appearances (Classic): draw without grey or colour if your app can.</p>
+<h2 id="the-window-frame-is-the-desk-s">The window frame is the desk's</h2>
+<p>The title bar, the menu bar, alerts, the file picker and the window's details bar are drawn by the desk, not by your page. The desk gives every app window the classes <code>extracted-app-window</code>, <code>extracted-app-pane</code>, <code>extracted-app-frame</code> and, with a <code>statusClass</code>, <code>extracted-app-status</code>, and sizes the frame to fill the pane. Your manifest's <code>windowClass</code> and <code>paneClass</code> are added beside them; you do not need to copy any other app's class names.</p>
+<h2 id="visiting-an-appearance">Visiting an appearance</h2>
+<p>An app that previews appearances (Theme Lab does) can ask the desk to show one for a moment: <code>appearance.visit { theme }</code> → <code>{ theme }</code>, and <code>appearance.visit { theme: null }</code> to end the visit.</p>
+<h2 id="snapshots">Snapshots</h2>
+<p>Window peek and the minimize effect show a picture of each window. The desk cannot look inside your frame, so your app hands it one:</p>
+<pre><code class="language-ts">client.enableSnapshots({ producer: &quot;canvas&quot;, target: document.querySelector(&quot;#stage&quot;) });</code></pre>
+<p><code>producer: &quot;canvas&quot;</code> composites the canvases under <code>target</code> (cheap; use it for games and drawings); <code>&quot;dom&quot;</code> (the default) rasterises the DOM, which is slower: do not use it for a page that changes every frame. The client sends a picture after first paint, on suspend, and at most once a second after a visible change, and answers the desk's <code>window.snapshotRequest</code>. A picture never leaves the page and is dropped when the window closes. The sandbox does not change this: the desk cannot look inside the frame, but your own images are served with CORS, so the picture can still include them.</p>
+</main>
+</div>
+</body>
+</html>

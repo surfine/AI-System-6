@@ -1,3 +1,4 @@
+// @ts-check
 const {
   contextBudgetConfig,
   defaultWindowViewModes,
@@ -62,7 +63,7 @@ const {
 // The name a fresh disk is born with follows the interface language; the frozen
 // config value is the pre-translation fallback.
 function getDefaultProjectName() {
-  const localized = typeof t === "function" ? String(t("default_project_name") || "").trim() : "";
+  const localized = typeof tr === "function" ? String(tr("default_project_name") || "").trim() : "";
   // Before the language table lands, t() answers with the key itself. That key
   // used to be stored as the first project's name and then shown on the menu
   // bar and the desk disk for good (seen 2026-10-08 on a slow Liquid Glass and
@@ -349,7 +350,6 @@ const {
   outlinePreviewEl,
   outlineStatusEl,
   outlinePipelineLabelSelect,
-  draftListEl,
   draftSectionSelectEl,
   draftCountEl,
   draftPipelineLabelSelect,
@@ -481,12 +481,13 @@ document.body.dataset.appReady = "booting";
 window.AISystem6Theme?.syncBody();
 const bootThemeId = window.AISystem6Theme?.getCommittedTheme?.()
   || (typeof getCurrentTheme === "function" ? getCurrentTheme() : "classic");
-document.addEventListener("ai-system6-appearanceerror", ({ detail }) => {
-  const message = t("lazy_load_failed", window.AISystem6Theme.getTheme(detail.themeId).label, detail.error.message);
+document.addEventListener("ai-system6-appearanceerror", (event) => {
+  const { detail } = /** @type {any} */ (event);
+  const message = tr("lazy_load_failed", /** @type {any} */ (window.AISystem6Theme).getTheme(detail.themeId).label, detail.error.message);
   if (typeof pushSystemNotification === "function") pushSystemNotification(message, { state: "failed" });
   setStatus(message);
 });
-window.AISystem6Theme?.registerPreparation((theme) => {
+window.AISystem6Theme?.registerPreparation((/** @type {any} */ theme) => {
   const modules = [];
   if (theme.id === "nextstep" && (!window.AISystem6NextstepShellLoaded || !window.AISystem6NextstepDock || !window.AISystem6NextstepMenus || !window.AISystem6FinderColumns)) {
     modules.push(
@@ -529,7 +530,7 @@ function isDevelopmentSurface() {
 
 const bootSearch = String(window.location?.search || "");
 const bootDebugMatch = bootSearch.match(/[?&]debugTheme=([a-z0-9-]+)/i);
-const bootDebugId = bootDebugMatch ? bootDebugMatch[1].toLowerCase() : "";
+const bootDebugId = bootDebugMatch ? String(bootDebugMatch[1] || "").toLowerCase() : "";
 const bootDebugTheme = bootDebugId ? window.AISystem6Theme?.getTheme?.(bootDebugId) : null;
 // Research appearances preview only through ?debugTheme= on a development
 // surface (explicit development capability or loopback). Public hosted
@@ -541,12 +542,12 @@ const developmentPreviewAllowed = isDevelopmentSurface();
 appearanceThemeInput?.append(...window.AISystem6Theme.getReleaseReadyThemes().map(({ id, label, labelKey, polishPending }) => {
   const option = document.createElement("option");
   option.value = id;
-  option.textContent = label;
+  option.textContent = String(label || "");
   option.dataset.i18n = labelKey;
   if (polishPending) {
     option.dataset.polishPending = "true";
     option.dataset.i18nTitle = "appearance_polish_pending";
-    if (typeof t === "function") option.title = t("appearance_polish_pending");
+    if (typeof tr === "function") option.title = tr("appearance_polish_pending");
   }
   return option;
 }));
@@ -568,19 +569,25 @@ if (bootDebugTheme && developmentPreviewAllowed) {
 let appVersionInfo = { ...getAppBuildInfo() };
 if (rememberInput) rememberInput.checked = true;
 
+/** @type {any[]} */
 const conversation = [];
+/** @type {string | null} */
 let activeChatFileId = null;
+/** @type {any} */
 let compressedConversationMemory = {
   text: "",
   sourceMessages: 0,
   updatedAt: "",
 }
+/** @type {SystemNotification[]} */
 const systemNotifications = [];
 let unreadSystemNotifications = 0;
+/** @type {Map<string, LongTaskDetails>} */
 const activeLongTaskDetails = new Map();
 
 // File Info elements
 
+/** @type {any} */
 let fileInfoItem = null;
 
 // View Modes state
@@ -633,22 +640,27 @@ const applicationDescriptionKeys = Object.freeze({
   ...window.AISystem6Admissions?.appDescriptionKeys?.(),
 });
 
+/**
+ * @param {any} items
+ * @param {any} location
+ * @returns {any}
+ */
 function withStaticFinderMetadata(items, location) {
   const buildDate = staticFinderBuildDate();
-  return items.map((item) => {
+  return items.map((/** @type {any} */ item) => {
     const descriptionKey = item.descriptionKey || applicationDescriptionKeys[item.action] || "";
     return {
       virtual: true,
       canDuplicate: false,
       canTrash: false,
       canOpen: item.canOpen !== false,
-      sizeLabel: item.sizeLabel || t("built_in"),
+      sizeLabel: item.sizeLabel || tr("built_in"),
       createdAt: item.createdAt || buildDate,
       updatedAt: item.updatedAt || buildDate,
       version: item.version || appVersionInfo.version,
       location,
       descriptionKey,
-      description: descriptionKey ? t(descriptionKey) : "",
+      description: descriptionKey ? tr(descriptionKey) : "",
       ...item,
     };
   });
@@ -656,17 +668,17 @@ function withStaticFinderMetadata(items, location) {
 
 function getSystemFolderItems() {
   return withStaticFinderMetadata([
-    { name: t("ai_prompts_folder"), iconId: "folder", icon: "folder-icon", action: "open-system-folder-path:ai-prompts", kind: t("folder_kind") },
-    { name: "System", iconId: "systemFile", icon: "doc-icon", action: "open-system-file-system", kind: t("system_component"), canOpen: false },
-    { name: "Finder", iconId: "finderApp", icon: "app-icon", action: "open-system-file-finder", kind: t("application"), canOpen: false },
-    { name: "MultiFinder", iconId: "multiFinderApp", icon: "app-icon", action: "open-system-file-multifinder", kind: t("application"), canOpen: false },
-    { name: "DA Handler", iconId: "daHandler", icon: "doc-icon", action: "open-system-file-da-handler", kind: t("system_component"), canOpen: false },
-    { name: t("chooser"), iconId: "chooser", icon: "panel-icon", action: "open-chooser", kind: t("system_component") },
-    { name: t("control_panel"), iconId: "controlPanel", icon: "panel-icon", action: "open-control", kind: t("system_component") },
-    { name: t("system_status"), iconId: "systemStatus", icon: "panel-icon", action: "open-system-status", kind: t("system_component") },
-    { name: t("theme_lab"), iconId: "controlPanel", icon: "panel-icon", action: "open-theme-lab", kind: t("system_component") },
-    { name: t("context_panel"), iconId: "contextPanel", icon: "panel-icon", action: "open-context-panel", kind: t("system_component") },
-  ], t("system_folder"));
+    { name: tr("ai_prompts_folder"), iconId: "folder", icon: "folder-icon", action: "open-system-folder-path:ai-prompts", kind: tr("folder_kind") },
+    { name: "System", iconId: "systemFile", icon: "doc-icon", action: "open-system-file-system", kind: tr("system_component"), canOpen: false },
+    { name: "Finder", iconId: "finderApp", icon: "app-icon", action: "open-system-file-finder", kind: tr("application"), canOpen: false },
+    { name: "MultiFinder", iconId: "multiFinderApp", icon: "app-icon", action: "open-system-file-multifinder", kind: tr("application"), canOpen: false },
+    { name: "DA Handler", iconId: "daHandler", icon: "doc-icon", action: "open-system-file-da-handler", kind: tr("system_component"), canOpen: false },
+    { name: tr("chooser"), iconId: "chooser", icon: "panel-icon", action: "open-chooser", kind: tr("system_component") },
+    { name: tr("control_panel"), iconId: "controlPanel", icon: "panel-icon", action: "open-control", kind: tr("system_component") },
+    { name: tr("system_status"), iconId: "systemStatus", icon: "panel-icon", action: "open-system-status", kind: tr("system_component") },
+    { name: tr("theme_lab"), iconId: "controlPanel", icon: "panel-icon", action: "open-theme-lab", kind: tr("system_component") },
+    { name: tr("context_panel"), iconId: "contextPanel", icon: "panel-icon", action: "open-context-panel", kind: tr("system_component") },
+  ], tr("system_folder"));
 }
 
 // The System Folder is a real directory tree, not a flat list behind a hidden
@@ -707,14 +719,25 @@ const applicationsFolderPathDefinitions = new Map([
   ["", { labelKey: "applications" }],
   ["create", { labelKey: "applications_create", parentPath: "" }],
   ["afterHours", { labelKey: "applications_after_hours", parentPath: "" }],
+  // Get More (plan step 6): the installed/available store view, drawn inside
+  // this same Applications window. Lazy: its module and sheet load here.
+  ["getMore", { labelKey: "applications_get_more", parentPath: "" }],
 ]);
 const applicationsFolderPathAliases = { extras: "afterHours", games: "afterHours" };
 
+/**
+ * @param {any} [path]
+ * @returns {any}
+ */
 function applicationsFolderPathLabel(path = applicationsFinderPath) {
   const definition = applicationsFolderPathDefinitions.get(path);
-  return definition ? (definition.labelKey ? t(definition.labelKey) : definition.label || t("applications")) : t("applications");
+  return definition ? (definition.labelKey ? tr(definition.labelKey) : /** @type {any} */ (definition).label || tr("applications")) : tr("applications");
 }
 
+/**
+ * @param {any} [path]
+ * @returns {any}
+ */
 function applicationsFolderLocationPath(path = applicationsFinderPath) {
   const trail = [];
   const seen = new Set();
@@ -722,15 +745,23 @@ function applicationsFolderLocationPath(path = applicationsFinderPath) {
   while (current && applicationsFolderPathDefinitions.has(current) && !seen.has(current)) {
     seen.add(current);
     trail.unshift(applicationsFolderPathLabel(current));
-    current = applicationsFolderPathDefinitions.get(current).parentPath;
+    current = /** @type {any} */ (applicationsFolderPathDefinitions.get(current)).parentPath;
   }
-  return [t("applications"), ...trail].join("/");
+  return [tr("applications"), ...trail].join("/");
 }
 
+/**
+ * @param {any} [path]
+ * @returns {any}
+ */
 function getApplicationsFolderPathDefinition(path = applicationsFinderPath) {
   return applicationsFolderPathDefinitions.get(path) || null;
 }
 
+/**
+ * @param {any} [path]
+ * @returns {any}
+ */
 function applicationsFolderPathTrail(path = applicationsFinderPath) {
   const trail = [];
   const seen = new Set();
@@ -738,33 +769,42 @@ function applicationsFolderPathTrail(path = applicationsFinderPath) {
   while (current && applicationsFolderPathDefinitions.has(current) && !seen.has(current)) {
     seen.add(current);
     trail.unshift({ path: current, label: applicationsFolderPathLabel(current) });
-    current = applicationsFolderPathDefinitions.get(current).parentPath;
+    current = /** @type {any} */ (applicationsFolderPathDefinitions.get(current)).parentPath;
   }
   return trail;
 }
 
+/**
+ * @param {any} [path]
+ * @returns {any}
+ */
 function applicationsFolderCurrentLabel(path = applicationsFinderPath) {
-  return applicationsFolderPathLabel(path) || t("applications");
+  return applicationsFolderPathLabel(path) || tr("applications");
 }
 
-function navigateApplicationsFolderPath(path = "") {
-  path = applicationsFolderPathAliases[path] || path;
-  applicationsFinderPath = applicationsFolderPathDefinitions.has(path) ? path : "";
-  selectedStaticFinderAction = "";
-  renderStaticFinderWindow("applications");
-  if (typeof renderFinderNavigationBar === "function") renderFinderNavigationBar("applications");
-}
 
+/**
+ * @param {any} [path]
+ * @returns {any}
+ */
 function getSystemFolderPathDefinition(path = systemFinderPath) {
   return systemFolderPathDefinitions.get(path) || null;
 }
 
+/**
+ * @param {any} path
+ * @returns {any}
+ */
 function systemFolderPathLabel(path) {
   const definition = systemFolderPathDefinitions.get(path);
   if (!definition) return "";
-  return definition.labelKey ? t(definition.labelKey) : definition.label;
+  return definition.labelKey ? tr(definition.labelKey) : definition.label;
 }
 
+/**
+ * @param {any} [path]
+ * @returns {any}
+ */
 function systemFolderPathTrail(path = systemFinderPath) {
   const trail = [];
   const seen = new Set();
@@ -772,28 +812,30 @@ function systemFolderPathTrail(path = systemFinderPath) {
   while (current && systemFolderPathDefinitions.has(current) && !seen.has(current)) {
     seen.add(current);
     trail.unshift({ path: current, label: systemFolderPathLabel(current) });
-    current = systemFolderPathDefinitions.get(current).parentPath;
+    current = /** @type {any} */ (systemFolderPathDefinitions.get(current)).parentPath;
   }
   return trail;
 }
 
+/**
+ * @param {any} [path]
+ * @returns {any}
+ */
 function systemFolderCurrentLabel(path = systemFinderPath) {
-  return systemFolderPathLabel(path) || t("system_folder");
+  return systemFolderPathLabel(path) || tr("system_folder");
 }
 
+/**
+ * @param {any} [path]
+ * @returns {any}
+ */
 function systemFolderLocationPath(path = systemFinderPath) {
-  return ["System Folder", ...systemFolderPathTrail(path).map((entry) => entry.label)].join("/");
+  return ["System Folder", ...systemFolderPathTrail(path).map((/** @type {any} */ entry) => entry.label)].join("/");
 }
 
 // One entry point for every System Folder directory change, so the contents,
 // the window title, and the shared path bar can never disagree about where the
 // user is.
-function navigateSystemFolderPath(path = "") {
-  systemFinderPath = systemFolderPathDefinitions.has(path) ? path : "";
-  selectedStaticFinderAction = "";
-  renderStaticFinderWindow("finder");
-  if (typeof renderFinderNavigationBar === "function") renderFinderNavigationBar("finder");
-}
 
 function getSystemPromptFinderItems() {
   const definition = getSystemFolderPathDefinition();
@@ -801,25 +843,25 @@ function getSystemPromptFinderItems() {
   const location = systemFolderLocationPath();
 
   if (definition.folders) {
-    return withStaticFinderMetadata(definition.folders.map((folder) => ({
+    return withStaticFinderMetadata(definition.folders.map((/** @type {any} */ folder) => ({
       name: folder.name,
       iconId: "folder",
       icon: "folder-icon",
       action: `open-system-folder-path:${folder.path}`,
-      kind: t("folder_kind"),
+      kind: tr("folder_kind"),
     })), location);
   }
 
   return withStaticFinderMetadata(
     (window.AISystem6PromptFiles || [])
       .filter((prompt) => prompt.category === definition.promptCategory)
-      .map((prompt) => ({
+      .map((/** @type {any} */ prompt) => ({
         name: window.AISystem6PromptFilesRuntime?.promptDisplayName?.(prompt, currentLanguage) || prompt.name,
         iconId: "document",
         icon: "doc-icon",
         action: `open-system-prompt-file:${prompt.id}`,
         kind: prompt.editable === "project"
-          ? t("system_component")
+          ? tr("system_component")
           : (currentLanguage === "zh" ? "系统只读" : "System read-only"),
       })),
     location
@@ -839,14 +881,17 @@ const helpFolderDocuments = [
 
 function getHelpFolderItems() {
   return withStaticFinderMetadata([
-    ...helpFolderDocuments.map(([labelKey, action, iconId]) => ({ name: t(labelKey), iconId, icon: "doc-icon", action, kind: t("system_component") })),
-    { name: t("concepts_docmap"), iconId: "docMap", icon: "doc-icon", action: "open-system-concepts-docmap", kind: t("system_component") },
-    { name: t("concepts_clio_stage"), iconId: "clioStage", icon: "doc-icon", action: "open-system-concepts-clio-stage", kind: t("system_component") },
-  ], t("help_folder"));
+    ...helpFolderDocuments.map(([labelKey, action, iconId]) => ({ name: tr(String(labelKey || "")), iconId, icon: "doc-icon", action, kind: tr("system_component") })),
+    { name: tr("concepts_docmap"), iconId: "docMap", icon: "doc-icon", action: "open-system-concepts-docmap", kind: tr("system_component") },
+    { name: tr("concepts_clio_stage"), iconId: "clioStage", icon: "doc-icon", action: "open-system-concepts-clio-stage", kind: tr("system_component") },
+  ], tr("help_folder"));
 }
 
 function getApplicationsItems() {
   const location = applicationsFolderLocationPath();
+  // Get More draws itself (app/features/get-more.js): it is a view of this
+  // window, not a folder of application rows.
+  if (applicationsFinderPath === "getMore") return [];
   if (applicationsFinderPath === "create") {
     return withStaticFinderMetadata([
       ...window.AISystem6Admissions?.applicationItems?.("create"),
@@ -855,13 +900,13 @@ function getApplicationsItems() {
   if (applicationsFinderPath === "afterHours") {
     return withStaticFinderMetadata([
       ...window.AISystem6Admissions?.applicationItems?.("extras"),
-      { name: t("rebuild_article"), iconId: "rebuildArticle", icon: "tools-icon", action: "open-rebuild-flow", type: "application", kind: t("application"), workspaceCapability: workspaceCapabilityStudio },
-      { name: t("guide_play_demo"), iconId: "writingDemo", icon: "teachtext-icon", action: "play-writing-demo", type: "application", kind: t("application"), workspaceCapability: workspaceCapabilityStudio },
-      { name: t("guide_play_teaser_demo"), iconId: "writingDemo", icon: "teachtext-icon", action: "play-teaser-demo", type: "application", kind: t("application") },
+      { name: tr("rebuild_article"), iconId: "rebuildArticle", icon: "tools-icon", action: "open-rebuild-flow", type: "application", kind: tr("application"), workspaceCapability: workspaceCapabilityStudio },
+      { name: tr("guide_play_demo"), iconId: "writingDemo", icon: "teachtext-icon", action: "play-writing-demo", type: "application", kind: tr("application"), workspaceCapability: workspaceCapabilityStudio },
+      { name: tr("guide_play_teaser_demo"), iconId: "writingDemo", icon: "teachtext-icon", action: "play-teaser-demo", type: "application", kind: tr("application") },
       ...window.AISystem6Admissions?.applicationItems?.("games"),
       // The two small games that used to sit in the Apple menu.
-      { name: t("puzzle"), icon: "tools-icon", action: "open-puzzle", type: "application", kind: t("application") },
-      { name: t("memory_cards"), icon: "tools-icon", action: "open-memory-cards", type: "application", kind: t("application") },
+      { name: tr("puzzle"), icon: "tools-icon", action: "open-puzzle", type: "application", kind: tr("application") },
+      { name: tr("memory_cards"), icon: "tools-icon", action: "open-memory-cards", type: "application", kind: tr("application") },
     ], location);
   }
   // Root: the seven writing-route apps. Alias, Clipping,
@@ -869,14 +914,16 @@ function getApplicationsItems() {
   // are not listed as top-level applications.
   return withStaticFinderMetadata([
     ...window.AISystem6Admissions?.applicationItems?.("root"),
-    { name: t("writing_studio"), iconId: "writingStudio", icon: "writing-studio-icon", action: "open-writing-studio", type: "application", kind: t("application"), workspaceProfiles: [workspaceProfileDesktop] },
-    { name: t("assistant_label"), iconId: "assistant", icon: "app-icon", action: "open-assistant", type: "application", kind: t("application") },
-    { name: t("reader_label"), iconId: "reader", icon: "reader-desk-icon", action: "open-reader", type: "application", kind: t("application") },
-    { name: t("teachtext_label"), iconId: "teachText", icon: "teachtext-icon", action: "open-teachtext", type: "application", kind: t("application") },
-    { name: t("scrapbook_label"), iconId: "scrapbook", icon: "folder-icon", action: "open-scrapbook", type: "application", kind: t("application") },
-    { name: t("docmap_label"), iconId: "docMap", icon: "folder-icon", action: "open-docmap", type: "application", kind: t("application") },
-    { name: t("applications_create"), iconId: "folder", icon: "folder-icon", action: "open-applications-folder-path:create", type: "folder", kind: t("folder_kind") },
-    { name: t("applications_after_hours"), iconId: "folder", icon: "folder-icon", action: "open-applications-folder-path:afterHours", type: "folder", kind: t("folder_kind") },
+    { name: tr("writing_studio"), iconId: "writingStudio", icon: "writing-studio-icon", action: "open-writing-studio", type: "application", kind: tr("application"), workspaceProfiles: [workspaceProfileDesktop] },
+    { name: tr("assistant_label"), iconId: "assistant", icon: "app-icon", action: "open-assistant", type: "application", kind: tr("application") },
+    { name: tr("reader_label"), iconId: "reader", icon: "reader-desk-icon", action: "open-reader", type: "application", kind: tr("application") },
+    { name: tr("teachtext_label"), iconId: "teachText", icon: "teachtext-icon", action: "open-teachtext", type: "application", kind: tr("application") },
+    { name: tr("scrapbook_label"), iconId: "scrapbook", icon: "folder-icon", action: "open-scrapbook", type: "application", kind: tr("application") },
+    { name: tr("docmap_label"), iconId: "docMap", icon: "folder-icon", action: "open-docmap", type: "application", kind: tr("application") },
+    { name: tr("applications_create"), iconId: "folder", icon: "folder-icon", action: "open-applications-folder-path:create", type: "folder", kind: tr("folder_kind") },
+    { name: tr("applications_after_hours"), iconId: "folder", icon: "folder-icon", action: "open-applications-folder-path:afterHours", type: "folder", kind: tr("folder_kind") },
+    // Get More is a view of Applications, not a new window or a new object.
+    { name: tr("applications_get_more"), iconId: "applications", icon: "applications-icon", action: "open-applications-folder-path:getMore", type: "folder", kind: tr("folder_kind") },
   ], location);
 }
 
@@ -884,30 +931,34 @@ function getStartupDiskItems() {
   const fileFloppyMounted = typeof getMountedTextDiskChunks === "function"
     && getMountedTextDiskChunks().length > 0;
   return withStaticFinderMetadata([
-    { name: t("system_folder"), iconId: "systemFolder", icon: "system-icon", action: "open-finder", kind: t("folder_kind") },
-    { name: t("help_folder"), iconId: "helpFolder", icon: "folder-icon", action: "open-help-folder", kind: t("folder_kind") },
-    { name: t("applications"), iconId: "applications", icon: "applications-icon", action: "open-applications", kind: t("folder_kind") },
-    { name: t("project_disk"), iconId: "projectDisk", icon: "project-disk-icon", action: "open-project-disks", type: "volume", kind: t("project_disk"), virtual: false },
+    { name: tr("system_folder"), iconId: "systemFolder", icon: "system-icon", action: "open-finder", kind: tr("folder_kind") },
+    { name: tr("help_folder"), iconId: "helpFolder", icon: "folder-icon", action: "open-help-folder", kind: tr("folder_kind") },
+    { name: tr("applications"), iconId: "applications", icon: "applications-icon", action: "open-applications", kind: tr("folder_kind") },
+    { name: tr("project_disk"), iconId: "projectDisk", icon: "project-disk-icon", action: "open-project-disks", type: "volume", kind: tr("project_disk"), virtual: false },
     // The disks that ship with the application, in the place a person looks
     // first. They are not a volume — nothing is mounted until one is opened and
     // becomes an ordinary project — so the row carries no type, only the
     // project-disk family's art and the same command the File menu row uses.
-    { name: t("demo_disks_title"), iconId: "projectDisk", icon: "project-disk-icon", action: "open-demo-disks" },
-    { name: t("project_cd"), iconId: "projectDisc", icon: "hard-disk-icon", action: "open-project-cd", type: "volume", kind: t("project_cd"), virtual: false, workspaceCapability: workspaceCapabilityStudio },
+    { name: tr("demo_disks_title"), iconId: "projectDisk", icon: "project-disk-icon", action: "open-demo-disks" },
+    { name: tr("project_cd"), iconId: "projectDisc", icon: "hard-disk-icon", action: "open-project-cd", type: "volume", kind: tr("project_cd"), virtual: false, workspaceCapability: workspaceCapabilityStudio },
     {
-      name: t("mounted_text_disk"),
+      name: tr("mounted_text_disk"),
       iconId: "fileFloppy",
       icon: "text-disk-icon",
       action: "open-text-disk",
       type: "volume",
-      kind: t("mounted_text_disk"),
+      kind: tr("mounted_text_disk"),
       virtual: !fileFloppyMounted,
       workspaceCapability: workspaceCapabilityStudio,
     },
-    { name: t("trash"), iconId: "trash", icon: "trash-icon", action: "open-trash", kind: t("folder_kind") },
-  ], t("startup_disk"));
+    { name: tr("trash"), iconId: "trash", icon: "trash-icon", action: "open-trash", kind: tr("folder_kind") },
+  ], tr("startup_disk"));
 }
 
+/**
+ * @param {any} winName
+ * @returns {any}
+ */
 function getStaticFinderItems(winName) {
   if (winName === "helpFolder") return filterWorkspaceItems(getHelpFolderItems());
   if (winName === "applications") return filterWorkspaceItems(getApplicationsItems());
@@ -916,50 +967,26 @@ function getStaticFinderItems(winName) {
   return filterWorkspaceItems(getSystemPromptFinderItems());
 }
 
-function renderFinderItemIcon(item, mode) {
-  // The view mode chooses the tier, and the tier is what Platinum sizes its
-  // inline artwork by. `mini` for every non-application item was a legacy hint
-  // that made icon view paint the compact 16 px asset, so the era read as
-  // "small icons" in both modes; small-icon view and the list rows are the
-  // compact tier, and icon view is the Finder tier.
-  const compact = isFinderListMode(mode) || normalizeFinderViewMode(mode) === "small-icon";
-  return renderSystemIcon(item.iconId || item.icon, {
-    size: compact ? "mini" : (item.iconBase === "icon" ? "desktop" : "finder"),
-    displaySize: compact ? 22 : 44,
-  });
-}
 
-function controlStripModuleDragAttributes(item) {
-  return item.moduleId
-    ? ` draggable="true" data-drag-type="control-strip-module" data-module-id="${escapeHtml(item.moduleId)}"`
-    : "";
-}
 
-function dropletDropAttributes(item) {
-  return item.dropletAction
-    ? ` data-drop-target="droplet" data-droplet-action="${escapeHtml(item.dropletAction)}" data-balloon-help="balloon_droplet"`
-    : "";
-}
 
-function splitApplicationsSections(items = []) {
-  const apps = [];
-  const droplets = [];
-  items.forEach((item) => (item.dropletAction ? droplets : apps).push(item));
-  return droplets.length ? { apps, droplets } : null;
-}
 
-function getSelectedStaticFinderItem(winName = selectedStaticFinderWindowName) {
-  if (!winName || winName !== selectedStaticFinderWindowName || !selectedStaticFinderAction) return null;
-  return getStaticFinderItems(winName).find((item) => item.action === selectedStaticFinderAction) || null;
-}
 
+/**
+ * @param {any} item
+ * @returns {any}
+ */
 function isStartupApplicationItem(item) {
   return item?.type === "application";
 }
 
+/**
+ * @param {any} action
+ * @returns {any}
+ */
 function getApplicationItemByAction(action) {
   if (!action) return null;
-  return getApplicationsItems().find((item) => item.action === action && isStartupApplicationItem(item)) || null;
+  return getApplicationsItems().find((/** @type {any} */ item) => item.action === action && isStartupApplicationItem(item)) || null;
 }
 
 function getSelectedDesktopApplicationItem() {
@@ -967,6 +994,10 @@ function getSelectedDesktopApplicationItem() {
   return getApplicationItemByAction(action);
 }
 
+/**
+ * @param {any} item
+ * @returns {any}
+ */
 function setStartupSelectedApplication(item) {
   if (!isStartupApplicationItem(item)) return;
   startupSelectedApplicationAction = item.action;
@@ -974,6 +1005,10 @@ function setStartupSelectedApplication(item) {
   syncStartupSelectedItemsLabel();
 }
 
+/**
+ * @param {any} icon
+ * @returns {any}
+ */
 function selectDesktopIcon(icon) {
   if (!icon) return;
   if (selectedDesktopIconEl && selectedDesktopIconEl !== icon) {
@@ -984,18 +1019,26 @@ function selectDesktopIcon(icon) {
   selectedDesktopIconEl.focus({ preventScroll: true });
 }
 
+/**
+ * @param {any} icon
+ * @returns {any}
+ */
 function openDesktopIcon(icon) {
   if (!icon || icon.disabled || icon.classList.contains("is-disabled")) return;
   selectDesktopIcon(icon);
   if (icon.dataset.open) {
-    openWindow(icon.dataset.open);
+    window.AISystem6WindowManager.openWindow(icon.dataset.open);
     return;
   }
   if (icon.dataset.action) {
-    handleAction(icon.dataset.action);
+    window.AISystem6Actions.handleAction(icon.dataset.action);
   }
 }
 
+/**
+ * @param {any} event
+ * @returns {any}
+ */
 function finderMarqueeContext(event) {
   // A finger drag means scroll, not select: the marquee calls preventDefault on
   // pointerdown, which on a phone freezes the pane you were trying to scroll.
@@ -1005,19 +1048,24 @@ function finderMarqueeContext(event) {
   const pane = event.target.closest(".window-pane");
   if (pane?.querySelector(".finder-item")) return {
     win: pane.closest(".window")?.dataset.window || "",
-    items: [...pane.querySelectorAll(".finder-item")].filter((item) => item.offsetParent),
+    items: [...pane.querySelectorAll(".finder-item")].filter((/** @type {any} */ item) => item.offsetParent),
   };
   if (event.target.closest(".window")) return null;
   return event.target.closest(".desktop")
-    ? { win: "desktop", items: [...document.querySelectorAll(".icon-column .desktop-icon:not(.is-hidden)")].filter((item) => item.offsetParent) }
+    ? { win: "desktop", items: [...document.querySelectorAll(".icon-column .desktop-icon:not(.is-hidden)")].filter((/** @type {any} */ item) => item.offsetParent) }
     : null;
 }
 
+/**
+ * @param {any} context
+ * @param {any} hits
+ * @returns {any}
+ */
 function commitFinderMarqueeSelection(context, hits) {
-  context.items.forEach((item) => item.classList.remove("is-selected"));
+  context.items.forEach((/** @type {any} */ item) => item.classList.remove("is-selected"));
   const primary = hits[0] || null;
   if (context.win === "desktop") {
-    hits.forEach((item) => item.classList.add("is-selected"));
+    hits.forEach((/** @type {any} */ item) => item.classList.add("is-selected"));
     selectedDesktopIconEl = primary;
     updateMenuState();
     return;
@@ -1043,14 +1091,14 @@ function commitFinderMarqueeSelection(context, hits) {
   const data = primary.dataset;
   if (context.win === "projectCd" && data.projectCdItemId) {
     selectedProjectCdItemIds.clear();
-    hits.forEach((item) => {
+    hits.forEach((/** @type {any} */ item) => {
       if (item.dataset.projectCdItemId) selectedProjectCdItemIds.add(item.dataset.projectCdItemId);
     });
     selectedProjectCdItemId = data.projectCdItemId;
   } else if ((context.win === "projectDisk" || context.win === "documents") && data.documentItemId) {
     selectedProjectRootItemId = null;
     selectedDocumentItemKeys.clear();
-    hits.forEach((item) => {
+    hits.forEach((/** @type {any} */ item) => {
       if (item.dataset.documentItemType && item.dataset.documentItemId) {
         selectedDocumentItemKeys.add(documentSelectionKey(item.dataset.documentItemType, item.dataset.documentItemId));
       }
@@ -1067,7 +1115,7 @@ function commitFinderMarqueeSelection(context, hits) {
     }
   } else if (context.win === "textDisk" && data.mountedFile) {
     selectedMountedFileNames.clear();
-    hits.forEach((item) => {
+    hits.forEach((/** @type {any} */ item) => {
       if (item.dataset.mountedFile) selectedMountedFileNames.add(item.dataset.mountedFile);
     });
     selectedMountedFile = data.mountedFile;
@@ -1089,10 +1137,14 @@ function commitFinderMarqueeSelection(context, hits) {
     selectedStaticFinderWindowName = context.win;
     selectedStaticFinderAction = data.staticFinderAction || data.action || "";
   }
-  hits.forEach((item) => item.classList.add("is-selected"));
+  hits.forEach((/** @type {any} */ item) => item.classList.add("is-selected"));
   updateMenuState();
 }
 
+/**
+ * @param {any} event
+ * @returns {any}
+ */
 function startFinderMarquee(event) {
   const context = finderMarqueeContext(event);
   if (!context?.items.length) return;
@@ -1103,8 +1155,9 @@ function startFinderMarquee(event) {
   document.body.append(box);
   const startX = event.clientX;
   const startY = event.clientY;
+  /** @type {any[]} */
   let hits = [];
-  const move = (moveEvent) => {
+  const move = (/** @type {any} */ moveEvent) => {
     const x = moveEvent.clientX;
     const y = moveEvent.clientY;
     const left = Math.min(startX, x);
@@ -1113,11 +1166,11 @@ function startFinderMarquee(event) {
     const bottom = Math.max(startY, y);
     box.hidden = Math.abs(x - startX) + Math.abs(y - startY) <= 4;
     Object.assign(box.style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` });
-    hits = box.hidden ? [] : context.items.filter((item) => {
+    hits = box.hidden ? [] : context.items.filter((/** @type {any} */ item) => {
       const rect = item.getBoundingClientRect();
       return left <= rect.right && right >= rect.left && top <= rect.bottom && bottom >= rect.top;
     });
-    context.items.forEach((item) => item.classList.toggle("is-selected", hits.includes(item)));
+    context.items.forEach((/** @type {any} */ item) => item.classList.toggle("is-selected", hits.includes(item)));
   };
   const up = () => {
     window.removeEventListener("pointermove", move);
@@ -1129,102 +1182,9 @@ function startFinderMarquee(event) {
   window.addEventListener("pointerup", up, { once: true });
 }
 
-function selectStaticFinderItem(winName, action) {
-  const item = getStaticFinderItems(winName).find((entry) => entry.action === action);
-  if (!item) return;
-  const alreadySelected = selectedStaticFinderWindowName === winName && selectedStaticFinderAction === action;
-  selectedStaticFinderWindowName = winName;
-  selectedStaticFinderAction = action;
-  if (isStartupApplicationItem(item)) {
-    setStartupSelectedApplication(item);
-    saveDeskState();
-  }
-  if (!alreadySelected) renderStaticFinderWindow(winName);
-  updateMenuState();
-}
 
-function syncStartupSelectedItemsLabel() {
-  if (!startupSelectedItemsLabelEl) return;
-  const item = getStartupSelectedApplicationItem();
-  startupSelectedItemsLabelEl.textContent = item?.name || startupSelectedApplicationName || t("startup_selected_items");
-}
 
-function getStartupSelectedApplicationItem() {
-  return [...getApplicationsItems(), ...getStartupDiskItems()]
-    .find((item) => item.type === "application" && item.action === startupSelectedApplicationAction) || null;
-}
 
-function renderStaticFinderWindow(winName) {
-  const win = getWindow(winName);
-  if (!win) return;
-
-  const grid = win.querySelector(".window-pane");
-  const mode = normalizeFinderViewMode(windowViewModes[winName]);
-  windowViewModes[winName] = mode;
-  const items = sortFinderItemsForView(getStaticFinderItems(winName), mode);
-  const selected = getSelectedStaticFinderItem(winName);
-  const count = win.querySelector(".details-bar > span:first-child");
-  if (count) count.textContent = t("items_count", items.length);
-  if (winName === "finder") {
-    // Browsing into a folder renames the window it reuses, the way a System 6
-    // Finder window does; the root name comes back from the translation table.
-    const title = win.querySelector(":scope > .title-bar h2");
-    if (title) title.textContent = systemFolderCurrentLabel();
-  }
-  if (winName === "applications") {
-    const title = win.querySelector(":scope > .title-bar h2");
-    if (title) title.textContent = applicationsFolderCurrentLabel();
-  }
-
-  updateFinderViewButtons(win, mode);
-
-  setFinderViewClasses(grid, mode);
-  const sectioned = winName === "applications" ? splitApplicationsSections(items) : null;
-  const apps = sectioned ? sectioned.apps : items;
-  const droplets = sectioned ? sectioned.droplets : [];
-  const dropletSectionLabel = sectioned
-    ? `<div class="finder-section-label">${escapeHtml(t("droplets_section"))}</div>`
-    : "";
-  const dropletListLabel = sectioned
-    ? `<div class="finder-list-group">${escapeHtml(t("droplets_section"))}</div>`
-    : "";
-  if (isFinderListMode(mode)) {
-    const renderListRow = (item) => `
-      <button class="finder-list-row${selected?.action === item.action ? " is-selected" : ""}" data-static-finder-window="${escapeHtml(winName)}" data-static-finder-action="${escapeHtml(item.action)}"${controlStripModuleDragAttributes(item)}${dropletDropAttributes(item)}>
-        <span class="finder-list-name-cell">${renderFinderItemIcon(item, mode)}<span class="finder-item-label">${escapeHtml(item.name)}</span></span>
-        ${(item.listCells || [item.kind, item.sizeLabel || "--", item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : "--"]).map((cell) => `<span>${escapeHtml(cell)}</span>`).join("")}
-      </button>
-    `;
-    // A folder whose rows all share a kind and a size may name its own columns
-    // (the demonstration disks do); every other folder keeps the Finder's.
-    const heads = window.AISystem6FinderListHeads?.[winName]?.() || [t("kind"), t("size"), t("modified")];
-    grid.innerHTML = `
-      <div class="finder-list-header">
-        ${[t("file_name"), ...heads].map((head) => `<span>${escapeHtml(head)}</span>`).join("")}
-      </div>
-      ${apps.map(renderListRow).join("")}
-      ${dropletListLabel}
-      ${droplets.map(renderListRow).join("")}
-    `;
-    syncWritingDemoFinderToggles();
-    guardFinderRows(grid);
-    return;
-  }
-
-  const renderIconItem = (item) => `
-    <button class="finder-item${selected?.action === item.action ? " is-selected" : ""}" data-static-finder-window="${escapeHtml(winName)}" data-static-finder-action="${escapeHtml(item.action)}"${controlStripModuleDragAttributes(item)}${dropletDropAttributes(item)}>
-      ${renderFinderItemIcon(item, mode)}
-      <span class="finder-item-label">${escapeHtml(item.name)}</span>
-    </button>
-  `;
-  grid.innerHTML = [
-    ...apps.map(renderIconItem),
-    dropletSectionLabel,
-    ...droplets.map(renderIconItem),
-  ].filter(Boolean).join("");
-  syncWritingDemoFinderToggles();
-  guardFinderRows(grid);
-}
 
 // A row that silently loses its icon is a bug the person sees and we do not:
 // the Finder rebuilds these rows from data on every open, view change and
@@ -1233,33 +1193,21 @@ function renderStaticFinderWindow(winName) {
 // that, and the browser suite that used to sweep this could not see it either —
 // it had no spec for those rows. The render itself can, in microseconds, and it
 // names the row rather than leaving a screenshot to be interpreted.
-function guardFinderRows(grid) {
-  if (!grid) return;
-  grid.querySelectorAll(".finder-item, .finder-list-row").forEach((row) => {
-    const icons = row.querySelectorAll(".sys-icon").length;
-    const name = (row.querySelector(".finder-item-label")?.textContent || "").trim();
-    if (icons === 1 && name) return;
-    console.warn(
-      `AI System 6: Finder row "${row.dataset.staticFinderAction || "(no action)"}" `
-      + `rendered with ${icons} icon(s) and ${name ? "a name" : "no name"}.`
-    );
-  });
-}
 
 // Rows in the Applications folder are rebuilt from data, so a demo that is
 // still running has to paint its Stop state — and its pause glyph — onto the
 // fresh markup. The demo module is lazy, so this stays a guarded no-op until
 // someone actually plays it.
-function syncWritingDemoFinderToggles() {
-  if (typeof window.AISystem6WritingDemo?.syncToggleState === "function") {
-    window.AISystem6WritingDemo.syncToggleState();
-  }
-}
 
+/**
+ * @param {any} winName
+ * @param {any} mode
+ * @returns {any}
+ */
 function toggleViewMode(winName, mode) {
   windowViewModes[winName] = normalizeFinderViewMode(mode);
 
-  const win = getWindow(winName === "projects" ? "projects" : winName);
+  const win = window.AISystem6WindowManager.getWindow(winName === "projects" ? "projects" : winName);
   updateFinderViewButtons(win, windowViewModes[winName]);
 
   if (winName === "documents") renderDocuments();
@@ -1271,8 +1219,8 @@ function toggleViewMode(winName, mode) {
 }
 
 function writingToolsAreViewTarget() {
-  const active = document.querySelector(".window.is-active:not(.is-hidden)");
-  if (viewWindowNames.includes(active?.dataset.window)) return false;
+  const active = /** @type {HTMLElement | null} */ (document.querySelector(".window.is-active:not(.is-hidden)"));
+  if (viewWindowNames.includes(String(active?.dataset.window || ""))) return false;
   const panel = document.querySelector(".writing-spine-panel");
   return !!panel && !panel.classList.contains("is-hidden");
 }
@@ -1284,6 +1232,10 @@ function applyWritingToolsViewMode() {
   panel.classList.toggle("is-icon-view", writingToolsViewMode !== "small-icon");
 }
 
+/**
+ * @param {any} mode
+ * @returns {any}
+ */
 function applyDesktopViewMode(mode) {
   const desktop = document.querySelector(".desktop");
   if (!desktop) return;
@@ -1292,57 +1244,59 @@ function applyDesktopViewMode(mode) {
   desktop.classList.toggle("is-icon-view", !small);
 }
 
+/**
+ * @param {any} mode
+ * @returns {any}
+ */
 function setActiveViewMode(mode) {
-  const active = document.querySelector(".window.is-active:not(.is-hidden)");
-  let targetName = viewWindowNames.includes(active?.dataset.window) ? active.dataset.window : null;
+  const active = /** @type {HTMLElement | null} */ (document.querySelector(".window.is-active:not(.is-hidden)"));
+  let targetName = viewWindowNames.includes(String(active?.dataset.window || "")) ? active?.dataset.window : null;
 
   if (!targetName && writingToolsAreViewTarget()) {
     const normalized = normalizeFinderViewMode(mode);
     if (!["small-icon", "icon"].includes(normalized)) {
-      setStatus(t("fixed_order_view"));
+      setStatus(tr("fixed_order_view"));
       updateMenuState();
       return;
     }
     writingToolsViewMode = normalized;
     applyWritingToolsViewMode();
-    scheduleWorkingSessionSave();
+    window.AISystem6WorkingSession.scheduleWorkingSessionSave();
     updateMenuState();
-    setStatus(t("view_mode_active", t(getFinderViewModeLabelKey(normalized))));
+    setStatus(tr("view_mode_active", tr(getFinderViewModeLabelKey(normalized))));
     return;
   }
 
   if (!targetName) {
     const visible = viewWindowNames
-      .map((name) => getWindow(name))
-      .find((win) => win && !win.classList.contains("is-hidden"));
+      .map((/** @type {any} */ name) => window.AISystem6WindowManager.getWindow(name))
+      .find((/** @type {any} */ win) => win && !win.classList.contains("is-hidden"));
     targetName = visible?.dataset.window || "finder";
   }
 
-  if (getWindow(targetName)?.classList.contains("is-hidden")) {
-    openWindow(targetName);
+  if (window.AISystem6WindowManager.getWindow(targetName)?.classList.contains("is-hidden")) {
+    window.AISystem6WindowManager.openWindow(targetName);
   }
 
   if (finderContainerWindowNames.includes(targetName)) {
-    finderContainerWindowNames.forEach((name) => toggleViewMode(name, mode));
+    finderContainerWindowNames.forEach((/** @type {any} */ name) => toggleViewMode(name, mode));
     // On the desktop profile the icons on the desk ARE the Finder surface;
     // the View menu must resize them too, not only the finder windows.
     if (targetName === "finder") {
       applyDesktopViewMode(mode);
     }
-    setStatus(t("view_mode_active", t(getFinderViewModeLabelKey(mode))));
+    setStatus(tr("view_mode_active", tr(getFinderViewModeLabelKey(mode))));
     return;
   }
 
   toggleViewMode(targetName, mode);
-  setStatus(t("view_mode_active", t(getFinderViewModeLabelKey(mode))));
+  setStatus(tr("view_mode_active", tr(getFinderViewModeLabelKey(mode))));
 }
 
-function renderFinder() {
-  applyDesktopViewMode(normalizeFinderViewMode(windowViewModes.finder));
-  renderStaticFinderWindow("finder");
-}
 const attachedClipIds = new Set();
+/** @type {any[]} */
 const ragChunks = [];
+/** @type {{ files: string[], fileBodies: Record<string, string>, fileDiagnostics: Record<string, unknown>, fileSources: Record<string, any>, chunks: number, projectId: string | null }} */
 const mountedTextDisk = {
   files: [],
   fileBodies: {},
@@ -1351,44 +1305,75 @@ const mountedTextDisk = {
   chunks: 0,
   projectId: null,
 }
+/** @type {any} */
 let fileDiskImportController = null;
+/** @type {any[]} */
 const projects = [];
+/** @type {any[]} */
 const projectReferences = [];
+/** @type {any[]} */
 const scraps = [];
+/** @type {DeskRecord[]} */
 const imageAttachments = [];
+/** @type {any[]} */
 let lastRetrievedContextItems = [];
+/** @type {any} */
 let lastContextBudget = null;
 const excludedContextKeys = new Set();
+/** @type {any[]} */
 const trashItems = [];
+/** @type {any[]} */
 const chatFolders = [];
+/** @type {any[]} */
 const chatFiles = [];
 const temporaryVideoDocMaps = new Map();
+/** @type {any[]} */
 const findPathResults = [];
+/** @type {any[]} */
 const findFileResults = [];
+/** @type {any[]} */
 const projectCdItems = [];
+/** @type {any[]} */
 const importCandidates = [];
+/** @type {any} */
 let selectedImportFiles = [];
+/** @type {any} */
 let previewedProjectBackup = null;
+/** @type {any} */
 let selectedProjectBackupFile = null;
 const importableFileAccept = ".txt,.text,.srt,.rtf,.md,.mdx,.markdown,.mdown,.mkd,.mkdn,.csv,.tsv,.json,.js,.ts,.htm,.html,.xhtml,.webarchive,.mht,.mhtml,.css,.xml,.log,.pdf,.docx,.doc,.pages,.numbers,.key,.epub,.pptx,.xlsx,.odt,.ods,.odp,.ipynb,.zip,.gz,.eml,.mbox,.svg,.bmp,.jpg,.jpeg,.png,.webp,.heic,.heif,.gif,.tif,.tiff,.aac,.aif,.aiff,.amr,.caf,.flac,.m4a,.mp3,.oga,.ogg,.opus,.wav,.webm,audio/*";
 let lastAssistantText = "";
 let lastSourceAnswer = "";
+/** @type {string | null} */
 let selectedScrapId = null;
 const selectedScrapIds = new Set();
 let selectedFolderId = "all";
+/** @type {string | null} */
+/** @type {string | null} */
 let selectedChatFileId = null;
+/** @type {string | null} */
+/** @type {string | null} */
 let selectedDocumentFolderId = null;
+/** @type {Set<string>} */
 const selectedDocumentItemKeys = new Set();
 let selectedDocumentAnchorKey = "";
+/** @type {string | null} */
 let selectedMountedFile = null;
 const selectedMountedFileNames = new Set();
+/** @type {number | null} */
 let selectedFindPathIndex = null;
+/** @type {number | null} */
 let selectedFindFileIndex = null;
+/** @type {any} */
 let selectedProjectCdItemId = null;
 const selectedProjectCdItemIds = new Set();
+/** @type {string | null} */
 let activeProjectId = null;
+/** @type {string | null} */
 let selectedProjectId = null;
+/** @type {string | null} */
 let selectedProjectRootItemId = null;
+/** @type {string | null} */
 let startupProjectId = null;
 // Whether the writer chose that Startup Project Hard Disk or the desk adopted
 // it for itself. The switch above the Finder marks either one the same way, but
@@ -1405,38 +1390,52 @@ let startupEnvironment = "finder";
 let startupOpenMode = "cliotalk";
 let startupSelectedApplicationAction = "open-assistant";
 let startupSelectedApplicationName = "";
+/** @type {any[]} */
 let startupOpenedWindowNames = [];
 let runtimeEnvironment = "multifinder";
 let sideAskEnabled = false;
 let sideAskAnchorAppId = "teachText";
 let sideAskAnchorOwnerAppId = "teachText";
+/** @type {any} */
 let selectedDesktopIconEl = null;
 let selectedStaticFinderWindowName = "";
 let selectedStaticFinderAction = "";
+/** @type {string | null} */
 let selectedProjectReferenceId = null;
 let isPreparingProjectDisk = false;
 let isProjectMounted = true;
+/** @type {string | null} */
 let activeTextFileId = null;
 let teachTextFileLabel = "";
 let teachTextWorkflowState = "";
 let teachTextDocumentRole = "manuscript";
 let saveDialogMode = "chat";
+/** @type {any} */
 let pendingTeachTextSaveOptions = null;
+/** @type {any} */
 let lastClipScrapId = null;
 let showingScrapTranslation = false;
 let scrapTranslationViewMode = "original";
 let selectedScrapStack = "all";
 let topZ = 10;
 let cascadeOffset = 0;
+/** @type {any} */
 let waitTimer = null;
 // The app follows the host system language: a Chinese system defaults to
 // Simplified Chinese, any other system defaults to English (international
 // first-run). Saved settings override this later; the Apple menu can switch.
+// A short handle on the File Floppy namespace (floppy budget).
+const fd = window.AISystem6Floppy;
+// A local handle on the desk-state save (floppy budget).
+const saveApp = window.AISystem6DeskState.saveDeskState;
 var currentLanguage = String(navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
 let writerMode = false;
+/** @type {AbortController | null} */
 let activeAbortController = null;
 let lastUserText = "";
+/** @type {any[]} */
 let claimCitationContextItems = [];
+/** @type {any} */
 let currentReaderPage = null;
 let currentReaderClipCount = 0;
 // `guideSeen` remains a one-release read-only migration source. New builds
@@ -1445,29 +1444,41 @@ let guideSeen = false;
 let clioOnboardingCompleted = false;
 // About's "Show this window at startup": show is null until the writer (or a
 // finished door) decides; shows counts startup appearances before that.
+/** @type {{ show: boolean | null, shows: number, [field: string]: any }} */
 let aboutStartup = { show: null, shows: 0 };
 let clioProviderPreference = "auto";
 let multiFinderSwitcherHintSeen = false;
-let calculatorExpression = "0";
 let writingBellMode = "work";
+/** @type {any} */
 let writingBellDurations = { work: 25 * 60, break: 5 * 60 };
+/** @type {number} */
 let writingBellRemaining = writingBellDurations.work;
 let writingBellRunning = false;
 let writingBellEndsAt = 0;
+/** @type {any} */
 let writingBellTimer = null;
+/** @type {any} */
 let puzzleTiles = [];
 let puzzleMoves = 0;
 let pageSetupSettings = { paper: "a4", orientation: "portrait", density: "manuscript" };
+/** @type {Promise<unknown>} */
 let saveDeskStatePromise = Promise.resolve();
+/** @type {ReturnType<typeof setTimeout> | null} */
 let settingsSaveTimer = null;
+/** @type {any} */
 let teachTextTabSaveTimer = null;
+/** @type {Record<string, unknown> | null} */
 let lastModelMetrics = null;
 let activeChatModelIdentifier = "";
 let lastMigrationNote = "";
+/** @type {any[]} */
 let modelCatalog = [];
 let embeddingModelCatalog = [];
+/** @type {Record<string, { max: number, source?: string }>} */
 let contextMaxByModel = {};
+/** @type {Record<string, unknown>} */
 let contextLengthByModel = {};
+/** @type {Record<string, unknown>} */
 let contextLengthUserOverrides = {};
 let localLmStudioConnectionEnabled = false;
 let localModelState = {
@@ -1481,6 +1492,8 @@ let localModelState = {
   next: "model_next_start_lm",
 }
 
+/** @type {CloudConfig | null} */
+/** @type {any} */
 let cloudConfig = null;
 let cloudRuntimeApiKey = "";
 let publicSharedCloudAvailable = false;
@@ -1500,6 +1513,10 @@ function isPublicCloudCredentialMode() {
 
 // Claude / Codex subscription CLIs sign in on their own, on this Mac only
 // (docs/SUBSCRIPTION-CLI.md); they need no key and never appear publicly.
+/**
+ * @param {any} [provider]
+ * @returns {any}
+ */
 function isSubscriptionCloudProvider(provider = cloudConfig?.provider) {
   return provider === "claude-subscription" || provider === "codex-subscription";
 }
@@ -1507,10 +1524,18 @@ function isSubscriptionCloudProvider(provider = cloudConfig?.provider) {
 // Anthropic's key goes into this Mac's Keychain from a terminal
 // (`node tooling/anthropic-key.mjs`); the server finds it there, so the page never
 // holds the key or an id for it, and the provider never appears publicly.
+/**
+ * @param {any} [provider]
+ * @returns {any}
+ */
 function isKeychainCloudProvider(provider = cloudConfig?.provider) {
   return provider === "anthropic";
 }
 
+/**
+ * @param {any} [config]
+ * @returns {any}
+ */
 function cloudCredentialReady(config = cloudConfig) {
   if (isSubscriptionCloudProvider(config?.provider) || isKeychainCloudProvider(config?.provider)) return !isPublicCloudCredentialMode();
   return !!(config?.credentialMode === "shared-remote" || config?.credentialId || cloudRuntimeApiKey || (
@@ -1520,6 +1545,10 @@ function cloudCredentialReady(config = cloudConfig) {
   ));
 }
 
+/**
+ * @param {any} [config]
+ * @returns {any}
+ */
 function cloudCredentialMode(config = cloudConfig) {
   if (isSubscriptionCloudProvider(config?.provider)) return "subscription";
   if (isKeychainCloudProvider(config?.provider)) return "keychain";
@@ -1531,6 +1560,10 @@ function cloudCredentialMode(config = cloudConfig) {
   return config?.credentialId ? "stored" : "none";
 }
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function setPublicSharedCloudAvailable(value = false) {
   publicSharedCloudAvailable = value === true;
   if (!publicSharedCloudAvailable && cloudConfig?.credentialMode === "shared") {
@@ -1540,15 +1573,23 @@ function setPublicSharedCloudAvailable(value = false) {
   if (typeof applyCloudActiveState === "function") applyCloudActiveState();
 }
 
-window.addEventListener?.("ai-system6:capabilities", (event) => {
+window.addEventListener?.("ai-system6:capabilities", (/** @type {any} */ event) => {
   const capabilities = /** @type {CustomEvent} */ (event).detail;
   setPublicSharedCloudAvailable(capabilities?.features?.cloud_shared === true);
 });
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function setCloudRuntimeApiKey(value = "") {
   cloudRuntimeApiKey = String(value || "").trim();
 }
 
+/**
+ * @param {any} [style]
+ * @returns {any}
+ */
 function cloudCredentialTransportFields(style = "model") {
   if (cloudConfig?.credentialId && !isPublicCloudCredentialMode()) {
     return style === "status"
@@ -1671,12 +1712,15 @@ function getLocalModelDisplayName() {
     return cloudConfig.model;
   }
 
-  return window.AISystem6BuiltInLocal?.label || modelInput.value.trim() || t("local_lm_studio");
+  return window.AISystem6BuiltInLocal?.label || modelInput.value.trim() || tr("local_lm_studio");
 }
 
 let dictationIntentDestination = "assistant";
+/** @type {HTMLElement | null} */
 let dictationInputTarget = null;
+/** @type {any} */
 let lastEditableRange = null;
+/** @type {any} */
 let teachTextPreviewState = {
   scrollTop: 0,
   selectionStart: 0,
@@ -1687,6 +1731,7 @@ let teachTextLastExportAt = "";
 let teachTextLastExportSnapshot = "";
 let reviewDeskDirty = false;
 let reviewDeskScrollSyncing = false;
+/** @type {Set<string>} */
 const activeLongTasks = new Set();
 // A slip holds the words and where the writer was: { text, from }.
 let notePadPages = [{ text: "", from: null }];
@@ -1694,6 +1739,7 @@ let notePadPageIndex = 0;
 let notePadDestination = "teachtext";
 // Cross-project next actions for the To Do 待办 accessory:
 // { id, text, done, doneAt, createdAt, projectId, projectName }.
+/** @type {{ id?: string, text?: string, done?: boolean, doneAt?: string | null, createdAt?: string, projectId?: string, projectName?: string }[]} */
 let todoDaItems = [];
 let clipboardText = "";
 let clipboardSource = "";
@@ -1703,21 +1749,30 @@ let clipboardTranslationSourceText = "";
 let clipboardTranslationLanguage = "";
 let clipboardTranslationCreatedAt = "";
 let clipboardTranslationModel = "";
-// The Translation Pad's own transient state lives in the pad
-// (app/features/translation-pad.js), beside the behaviour that owns it, so the
-// component can run under another host — the development preview — without the
-// desk's globals. The pad is a lazy classic script and every reader runs after
-// it loads, which is the same arrangement dictation already uses.
+// The Translation Pad's own transient state lives in the pad now
+// (packages/desk-islands/src/windows/translation-pad/window.ts, in the lazy
+// islands bundle), beside the behaviour that owns it, so the component can run
+// under another host — the development preview — without the desk's globals.
+// The pad is a lazy window and every reader runs after it loads, which is the
+// same arrangement dictation already uses.
+/** @type {Record<string, unknown> | null} */
+/** @type {any} */
 let currentDocMap = null;
+/** @type {any} */
 let selectedDocMapNodeId = null;
-let currentDictionaryResult = null;
-let dictionaryRecentResults = [];
+/** @type {any} */
 let selectedSystemHelpEntryId = null;
 let selectedSystemHelpGroup = "all";
+/** @type {any} */
 let lastTextTarget = null;
+/** @type {any[]} */
 let styleSheetFindings = [];
 const translationCache = new Map();
 let styleSheetSourceOffset = 0;
+/**
+ * @param {any} projectOrName
+ * @returns {any}
+ */
 function projectDisplayName(projectOrName) {
   const value = typeof projectOrName === "string" ? projectOrName : projectOrName?.name;
   const stored = String(value || "");
@@ -1725,8 +1780,8 @@ function projectDisplayName(projectOrName) {
   // on screen when the desk first opened. Read it through the current language
   // instead of showing a name the writer never typed. Anything they did type
   // falls straight through.
-  if (appAuthoredDefaultProjectNames.includes(stored)) return t("default_project_name");
-  return displayNameRewrites.reduce((name, rule) => name.replace(rule.pattern, rule.replacement), stored);
+  if (appAuthoredDefaultProjectNames.includes(stored)) return tr("default_project_name");
+  return displayNameRewrites.reduce((/** @type {any} */ name, /** @type {any} */ rule) => name.replace(rule.pattern, rule.replacement), stored);
 }
 
 var translations = window.AISystem6Data?.translations || {};
@@ -1742,7 +1797,7 @@ async function ensureSystemDictionaryData() {
   if (window.AISystem6DictionaryData?.systemDictionaryEntries) return syncSystemDictionaryData();
   systemDictionaryLoadPromise ||= loadClassicScriptOnce("app/data/system-dictionary.js")
     .then(syncSystemDictionaryData)
-    .catch((error) => {
+    .catch((/** @type {any} */ error) => {
       systemDictionaryLoadPromise = null;
       throw error;
     });
@@ -1755,7 +1810,7 @@ async function ensureProductHelpRuntime() {
   if (window.AISystem6ProductContext && window.AISystem6ProductHelpRuntime) return true;
   productHelpRuntimeLoadPromise ||= loadClassicScriptOnce("app/core/product-context.js")
     .then(() => loadClassicScriptOnce("app/core/product-help-runtime.js"))
-    .catch((error) => {
+    .catch((/** @type {any} */ error) => {
       productHelpRuntimeLoadPromise = null;
       throw error;
     });
@@ -1767,7 +1822,7 @@ let clioProviderResolverLoadPromise = null;
 async function ensureClioProviderResolver() {
   if (window.AISystem6ClioProvider) return true;
   clioProviderResolverLoadPromise ||= loadClassicScriptOnce("app/core/clio-provider-resolver.js")
-    .catch((error) => {
+    .catch((/** @type {any} */ error) => {
       clioProviderResolverLoadPromise = null;
       throw error;
     });
@@ -1779,7 +1834,7 @@ let modelUserErrorsLoadPromise = null;
 async function ensureModelUserErrors() {
   if (window.AISystem6ModelUserErrors) return true;
   modelUserErrorsLoadPromise ||= loadClassicScriptOnce("app/core/model-user-errors.js")
-    .catch((error) => {
+    .catch((/** @type {any} */ error) => {
       modelUserErrorsLoadPromise = null;
       throw error;
     });
@@ -1793,10 +1848,10 @@ let projectBackupAssemblerLoadPromise = null;
 // the durable collections. Neither is needed to read, write or save, so both
 // travel with the export itself instead of costing every boot their bytes.
 async function ensureProjectBackupAssembler() {
-  if (typeof ensureProjectDiskBackupModule === "function") await ensureProjectDiskBackupModule();
+  if (typeof window.AISystem6LazyLoader.ensureProjectDiskBackupModule === "function") await window.AISystem6LazyLoader.ensureProjectDiskBackupModule();
   if (window.AISystem6ProjectBackupAssembler) return true;
   projectBackupAssemblerLoadPromise ||= loadClassicScriptOnce("app/core/project-backup-assembler.js")
-    .catch((error) => {
+    .catch((/** @type {any} */ error) => {
       projectBackupAssemblerLoadPromise = null;
       throw error;
     });
@@ -1809,7 +1864,7 @@ async function ensureRecoveryStorage() {
   if (window.AISystem6RecoveryStorage) return true;
   recoveryStorageLoadPromise ||= ensureProjectBackupAssembler()
     .then(() => loadClassicScriptOnce("app/core/recovery-storage.js"))
-    .catch((error) => {
+    .catch((/** @type {any} */ error) => {
       recoveryStorageLoadPromise = null;
       throw error;
     });
@@ -1821,20 +1876,14 @@ let applicationShellLoadPromise = null;
 async function ensureApplicationShell() {
   if (window.AISystem6ApplicationShell) return true;
   applicationShellLoadPromise ||= loadClassicScriptOnce("app/core/application-shell.js")
-    .catch((error) => {
+    .catch((/** @type {any} */ error) => {
       applicationShellLoadPromise = null;
       throw error;
     });
   return applicationShellLoadPromise;
 }
 
-function t(key, ...args) {
-  const tables = translations || window.AISystem6Data?.translations || {};
-  const table = tables[currentLanguage || "en"] || tables.zh || tables.en || {};
-  const value = table[key] ?? tables.en?.[key] ?? key;
-  return typeof value === "function" ? value(...args) : value;
-}
-
+/** @param {string} key @param {...any} args @returns {string} */
 // ---- When the writer's language is actually on the page --------------------
 //
 // Both translation tables are lazy, so at the moment this bundle evaluates,
@@ -1850,24 +1899,34 @@ function t(key, ...args) {
 // English sentence in front of a Chinese desk.
 let languageIsReady = false;
 let announceLanguageReady = () => {};
-const languageReadyPromise = new Promise((resolve) => { announceLanguageReady = resolve; });
+const languageReadyPromise = new Promise((/** @type {any} */ resolve) => { announceLanguageReady = resolve; });
 
 function whenLanguageReady() {
   return languageIsReady ? Promise.resolve() : languageReadyPromise;
 }
 
+/**
+ * @param {any} files
+ * @param {any} labelEl
+ * @returns {any}
+ */
 function updateFilePickerSelectionLabel(files, labelEl) {
   if (!labelEl) return;
   const selectedFiles = Array.from(files || []);
   const emptyKey = labelEl.dataset.filePickerEmpty || "no_files_selected";
   labelEl.textContent = selectedFiles.length === 0
-    ? t(emptyKey)
+    ? tr(emptyKey)
     : selectedFiles.length === 1
-      ? t("selected_file", selectedFiles[0].name)
-      : t("selected_files_count", selectedFiles.length);
-  labelEl.title = selectedFiles.map((file) => file.name).join("\n");
+      ? tr("selected_file", selectedFiles[0].name)
+      : tr("selected_files_count", selectedFiles.length);
+  labelEl.title = selectedFiles.map((/** @type {any} */ file) => file.name).join("\n");
 }
 
+/**
+ * @param {any} input
+ * @param {any} labelEl
+ * @returns {any}
+ */
 function updateFilePickerLabel(input, labelEl) {
   if (!input || !labelEl) return;
   updateFilePickerSelectionLabel(input.files, labelEl);
@@ -1879,6 +1938,9 @@ function updateFilePickerLabels() {
   updateFilePickerSelectionLabel(selectedProjectBackupFile ? [selectedProjectBackupFile] : [], projectBackupSelectionEl);
 }
 
+/**
+ * @param {{ accept?: string, multiple?: boolean, onSelect?: (files: File[]) => void }} [options]
+ */
 function openTransientFilePicker({ accept = "", multiple = false, onSelect } = {}) {
   const input = document.createElement("input");
   input.type = "file";
@@ -1897,17 +1959,25 @@ function openTransientFilePicker({ accept = "", multiple = false, onSelect } = {
   // DOM trace of its own -- a command that reaches this point and stops here
   // (the writer cancels, or picks nothing) otherwise left no sign it ever
   // ran. One shared receipt covers every caller of this picker.
-  setStatus(t("file_picker_opened"), { notify: false });
+  setStatus(tr("file_picker_opened"), { notify: false });
 }
 
-function syncDocMapDropZoneLabel(message = t("docmap_drop_files")) {
+/**
+ * @param {any} [message]
+ * @returns {any}
+ */
+function syncDocMapDropZoneLabel(message = tr("docmap_drop_files")) {
   if (docMapDropZoneEl) docMapDropZoneEl.dataset.dropLabel = message;
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function applyModernFonts(options = {}) {
   const useModern = modernFontsInput.checked;
   window.AISystem6Theme?.syncFontStrategy(useModern);
-  if (options.persist !== false) saveDeskState();
+  if (options.persist !== false) saveApp();
 }
 
 function getCurrentTheme() {
@@ -1923,6 +1993,10 @@ function getCommittedTheme() {
   return window.AISystem6Theme?.getCommittedTheme?.() || getCurrentTheme();
 }
 
+/**
+ * @param {any} capability
+ * @returns {any}
+ */
 function themeHasCapability(capability) {
   return window.AISystem6Theme?.hasCapability?.(capability) === true;
 }
@@ -1933,10 +2007,19 @@ function fluidMotion() {
   return themeHasCapability("fluid-motion") && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
 
+/**
+ * @param {any} theme
+ * @returns {any}
+ */
 function syncThemeLabEvidence(theme) {
   window.AISystem6ThemeLab?.sync?.(theme);
 }
 
+/**
+ * @param {any} themeId
+ * @param {any} [options]
+ * @returns {any}
+ */
 function applyTheme(themeId, options = {}) {
   const experimental = options.experimental === true;
   const persist = options.persist !== false;
@@ -1951,10 +2034,15 @@ function applyTheme(themeId, options = {}) {
     saveDesk: options.saveDesk !== false,
     source: options.source || "application",
   });
-  if (theme?.then) return theme.then((ready) => syncAppliedTheme(ready, options));
+  if (theme?.then) return theme.then((/** @type {any} */ ready) => syncAppliedTheme(ready, options));
   return syncAppliedTheme(theme, options);
 }
 
+/**
+ * @param {any} theme
+ * @param {any} [options]
+ * @returns {any}
+ */
 function syncAppliedTheme(theme, options = {}) {
   window.AISystem6NextstepShell?.sync();
   window.AISystem6NextstepMenus?.sync();
@@ -1971,7 +2059,7 @@ function syncAppliedTheme(theme, options = {}) {
   if (liquidOverlayEnabled) {
     ensureLazySystemModule("app/core/liquid-glass-overlay.js", "AISystem6LiquidGlassOverlayLoaded")
       .then(() => window.AISystem6LiquidGlassOverlay?.setEnabled(true))
-      .catch((error) => console.warn("Liquid Glass overlay unavailable.", error));
+      .catch((/** @type {any} */ error) => console.warn("Liquid Glass overlay unavailable.", error));
   } else {
     window.AISystem6LiquidGlassOverlay?.setEnabled(false);
   }
@@ -1982,7 +2070,7 @@ function syncAppliedTheme(theme, options = {}) {
   // after the new CSS wins, otherwise a live appearance switch can clip the
   // icon labels until the next reload.
   window.requestAnimationFrame(() => {
-    document.querySelectorAll(".window.is-finder-content-fit:not(.is-hidden)").forEach((win) => {
+    document.querySelectorAll(".window.is-finder-content-fit:not(.is-hidden)").forEach((/** @type {any} */ win) => {
       if (typeof fitFinderWindowToContents === "function") fitFinderWindowToContents(win);
     });
   });
@@ -2004,20 +2092,28 @@ function syncAppliedTheme(theme, options = {}) {
   return resolvedTheme;
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function applyMenuClock(options = {}) {
   renderSystemClock();
-  if (options.persist !== false) saveDeskState();
+  if (options.persist !== false) saveApp();
 }
 
 // The Finder's own setting: the desk redraws its disks and saves the choice.
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function applyShowUnmountedDisks(options = {}) {
   if (typeof renderProjectDiskDesktopIcons === "function") renderProjectDiskDesktopIcons();
   if (typeof setStatus === "function") {
-    setStatus(t(showUnmountedDisksInput?.checked
+    setStatus(tr(showUnmountedDisksInput?.checked
       ? "unmounted_disks_shown"
       : "unmounted_disks_hidden"));
   }
-  if (options.persist !== false) saveDeskState();
+  if (options.persist !== false) saveApp();
 }
 
 // The declarative half of applyLanguage(), scoped to one subtree.
@@ -2034,10 +2130,14 @@ function applyShowUnmountedDisks(options = {}) {
 // lazy module's renderShortcutGrid), which emits i18n attributes of its own, so
 // the sweeps there cannot be reordered into one call without leaving that
 // output untranslated.
+/**
+ * @param {any} root
+ * @returns {any}
+ */
 function translateWithin(root) {
   if (!root || typeof root.querySelectorAll !== "function") return;
-  root.querySelectorAll("[data-i18n]").forEach((el) => {
-    const value = t(el.dataset.i18n);
+  root.querySelectorAll("[data-i18n]").forEach((/** @type {any} */ el) => {
+    const value = tr(el.dataset.i18n);
     if (el.dataset.shortcut && typeof writeShortcutRowLabel === "function") writeShortcutRowLabel(el, value);
     else if (value.includes("<")) el.innerHTML = value;
     // A busy control's label must stay wrapped, or it prints under the
@@ -2045,23 +2145,23 @@ function translateWithin(root) {
     else if (el.dataset.loading === "true") setControlIdleLabel(el, value);
     else el.textContent = value;
   });
-  root.querySelectorAll("[data-i18n-count]").forEach((el) => {
-    el.textContent = t(el.dataset.i18nCount, Number(el.dataset.i18nCountValue || 0));
+  root.querySelectorAll("[data-i18n-count]").forEach((/** @type {any} */ el) => {
+    el.textContent = tr(el.dataset.i18nCount, Number(el.dataset.i18nCountValue || 0));
   });
-  root.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
-    el.placeholder = t(el.dataset.i18nPlaceholder);
+  root.querySelectorAll("[data-i18n-placeholder]").forEach((/** @type {any} */ el) => {
+    el.placeholder = tr(el.dataset.i18nPlaceholder);
   });
-  root.querySelectorAll("[data-i18n-aria-label]").forEach((el) => {
-    el.setAttribute("aria-label", t(el.dataset.i18nAriaLabel));
+  root.querySelectorAll("[data-i18n-aria-label]").forEach((/** @type {any} */ el) => {
+    el.setAttribute("aria-label", tr(el.dataset.i18nAriaLabel));
   });
-  root.querySelectorAll("[data-i18n-title]").forEach((el) => {
-    el.title = t(el.dataset.i18nTitle);
+  root.querySelectorAll("[data-i18n-title]").forEach((/** @type {any} */ el) => {
+    el.title = tr(el.dataset.i18nTitle);
   });
-  root.querySelectorAll("[data-i18n-drop-label]").forEach((el) => {
-    el.dataset.dropLabel = t(el.dataset.i18nDropLabel);
+  root.querySelectorAll("[data-i18n-drop-label]").forEach((/** @type {any} */ el) => {
+    el.dataset.dropLabel = tr(el.dataset.i18nDropLabel);
   });
-  root.querySelectorAll("[data-status-key]").forEach((el) => {
-    el.textContent = t(el.dataset.statusKey);
+  root.querySelectorAll("[data-status-key]").forEach((/** @type {any} */ el) => {
+    el.textContent = tr(el.dataset.statusKey);
   });
 }
 window.AISystem6TranslateWithin = translateWithin;
@@ -2078,9 +2178,10 @@ function applyLanguage() {
   }
   if (typeof syncKeyboardShortcutLabels === "function") syncKeyboardShortcutLabels();
   window.refreshFinderContinuationIndicators?.();
+  window.AISystem6ClioChartContext?.applyLabels?.();
 
-  document.querySelectorAll("[data-i18n]").forEach((el) => {
-    const value = t(el.dataset.i18n);
+  document.querySelectorAll("[data-i18n]").forEach((/** @type {any} */ el) => {
+    const value = tr(el.dataset.i18n);
     const shortcut = el.dataset.shortcut;
 
     if (shortcut && typeof writeShortcutRowLabel === "function") {
@@ -2100,38 +2201,42 @@ function applyLanguage() {
   // open re-renders it; if the module never loaded, the grid is not on screen
   // to relabel.
   window.AISystem6CommandSheet?.renderShortcutGrid?.();
-  document.querySelectorAll("[data-i18n-count]").forEach((el) => {
+  document.querySelectorAll("[data-i18n-count]").forEach((/** @type {any} */ el) => {
     const count = Number(el.dataset.i18nCountValue || 0);
-    el.textContent = t(el.dataset.i18nCount, count);
+    el.textContent = tr(el.dataset.i18nCount, count);
   });
 
-  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
-    el.placeholder = t(el.dataset.i18nPlaceholder);
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((/** @type {any} */ el) => {
+    el.placeholder = tr(el.dataset.i18nPlaceholder);
   });
   syncPromptPlaceholder();
 
-  document.querySelectorAll("[data-i18n-aria-label]").forEach((el) => {
-    el.setAttribute("aria-label", t(el.dataset.i18nAriaLabel));
+  document.querySelectorAll("[data-i18n-aria-label]").forEach((/** @type {any} */ el) => {
+    el.setAttribute("aria-label", tr(el.dataset.i18nAriaLabel));
   });
 
-  document.querySelectorAll("[data-i18n-title]").forEach((el) => {
-    el.title = t(el.dataset.i18nTitle);
+  document.querySelectorAll("[data-i18n-title]").forEach((/** @type {any} */ el) => {
+    el.title = tr(el.dataset.i18nTitle);
   });
 
-  document.querySelectorAll("[data-i18n-drop-label]").forEach((el) => {
-    el.dataset.dropLabel = t(el.dataset.i18nDropLabel);
+  document.querySelectorAll("[data-i18n-drop-label]").forEach((/** @type {any} */ el) => {
+    el.dataset.dropLabel = tr(el.dataset.i18nDropLabel);
   });
 
   if (typeof syncBalloonHelpLanguage === "function") syncBalloonHelpLanguage();
-  document.querySelectorAll("[data-status-key]").forEach((el) => {
-    el.textContent = t(el.dataset.statusKey);
+  document.querySelectorAll("[data-status-key]").forEach((/** @type {any} */ el) => {
+    el.textContent = tr(el.dataset.statusKey);
   });
 
   setDictationDestination(dictationIntentDestination);
   // The ask-bar scope rows are rendered from live state, not data-i18n.
   refreshAskBars();
-  syncCurrentNotePadPage();
-  renderNotePadPage();
+  // The seven small windows are a lazy bundle (desk-small-windows.js): until it
+  // loads none of them is on screen, and each paints itself when it opens.
+  if (typeof renderNotePadPage === "function") {
+    syncCurrentNotePadPage();
+    renderNotePadPage();
+  }
   updateTeachTextBoundaries();
   updateTeachTextTranslateButton();
   updateTeachTextBilingualExportButton();
@@ -2144,12 +2249,12 @@ function applyLanguage() {
   // refresh it for the new language; otherwise its first open renders it.
   window.renderSystemHelp?.();
   updateReaderTranslationClipButton();
-  updateScrapTranslationControls(scraps.find((item) => item.id === selectedScrapId && isInActiveProject(item)));
+  updateScrapTranslationControls(scraps.find((/** @type {any} */ item) => item.id === selectedScrapId && isInActiveProject(item)));
   refreshMessageTranslationButtons();
   renderLocalModelState();
   if (typeof refreshCloudUsageDisplay === "function") refreshCloudUsageDisplay();
   if (typeof window.syncCloudCredentialUi === "function") window.syncCloudCredentialUi();
-  renderWritingBell();
+  if (typeof renderWritingBell === "function") renderWritingBell();
   // typeof: alarm-clock.js is lazy, and a language refresh can run long before
   // it loads -- a bare call threw right through applyLanguage and killed
   // whatever asked for it (a module-built window building its own chrome, for
@@ -2159,28 +2264,29 @@ function applyLanguage() {
   // switch left the old word on screen. typeof: draft-desk.js is lazy.
   if (typeof renderLightroomSubject === "function") renderLightroomSubject();
   if (typeof refreshBureaucracyMemeLanguage === "function") refreshBureaucracyMemeLanguage();
-  window.AISystem6Doom?.refreshLanguage?.();
   window.AISystem6ThemeLab?.refreshLanguage?.();
-  refreshWritingBellStatusLanguage();
-  renderPuzzle();
+  if (typeof renderPuzzle === "function") {
+    refreshWritingBellStatusLanguage();
+    renderPuzzle();
+  }
   syncStartupSelectedItemsLabel();
-  updateSearchProviderLabels();
-  if (!getWindow("notificationCenter")?.classList.contains("is-hidden")) renderNotificationCenter();
+  window.AISystem6SelectionServices.updateSearchProviderLabels();
+  if (typeof renderNotificationCenter === "function" && !window.AISystem6WindowManager.getWindow("notificationCenter")?.classList.contains("is-hidden")) renderNotificationCenter();
   updateNotificationIndicator();
   updateMenuStatus();
   renderAboutMacintosh();
   updateMenuState();
 
-  document.querySelectorAll("[data-mode-label]").forEach((el) => {
-    const value = writerMode ? t("desk_mode") : t("writer_mode");
+  document.querySelectorAll("[data-mode-label]").forEach((/** @type {any} */ el) => {
+    const value = writerMode ? tr("desk_mode") : tr("writer_mode");
     if (typeof writeShortcutRowLabel !== "function" || !writeShortcutRowLabel(el, value)) {
       el.textContent = value;
     }
   });
 
-  [teachTextFolderInput, chatFolderNameInput].forEach((input) => {
+  [teachTextFolderInput, chatFolderNameInput].forEach((/** @type {any} */ input) => {
     if (input.value === "General" || input.value === "通用") {
-      input.value = t("default_folder");
+      input.value = tr("default_folder");
     }
   });
 
@@ -2188,7 +2294,7 @@ function applyLanguage() {
   renderProjectCd();
   // Re-render after the [data-i18n] sweep: it resets the Finder window title to
   // the root folder name, which is wrong while the user is inside a subfolder.
-  finderContainerWindowNames.forEach((name) => renderStaticFinderWindow(name));
+  finderContainerWindowNames.forEach((/** @type {any} */ name) => renderStaticFinderWindow(name));
   if (typeof renderAllFinderNavigationBars === "function") renderAllFinderNavigationBars();
   updateFilePickerLabels();
   updateReviewDeskStats?.();
@@ -2198,30 +2304,34 @@ function applyLanguage() {
   // Quick Draft owns live receipts, layer descriptions, and generated object
   // labels that do not participate in the static [data-i18n] sweep.
   window.AISystem6QuickDraft?.render?.();
-  // Micropolis paints its palette, HUD, and ticker from live state.
-  window.AISystem6Micropolis?.render?.();
   if (typeof refreshSystemSelectControls === "function") refreshSystemSelectControls();
   renderClioTalkRunAssembly();
 }
 
 function syncPromptPlaceholder() {
   if (!promptInput) return;
+  // Written only when it changes: a same-value write is still an attribute
+  // mutation on the composer, and this runs mid-composition (IME contract).
+  const place = (/** @type {string} */ key) => {
+    const text = tr(key);
+    if (promptInput.placeholder !== text) promptInput.placeholder = text;
+  };
   // Agent mode (代理) speaks to the engine host, not to ClioTalk's own model.
   if (window.AISystem6ClioTalkAgent?.isActive()) {
-    promptInput.placeholder = t(window.AISystem6ClioTalkAgent.placeholderKey());
+    place(window.AISystem6ClioTalkAgent.placeholderKey());
     return;
   }
   // Boot may have restored 代理 while the agent module is still lazy.
   if (clioTalkAgentModeActive()) {
-    promptInput.placeholder = t("agent_prompt_placeholder");
+    place("agent_prompt_placeholder");
     return;
   }
   if (typeof clioTalkModelReady === "function" && !clioTalkModelReady()) {
-    promptInput.placeholder = t("clio_model_required_placeholder");
+    place("clio_model_required_placeholder");
     return;
   }
   if (typeof sideAskEnabled !== "undefined" && sideAskEnabled && typeof isMultiFinderMode === "function" && !isMultiFinderMode()) {
-    promptInput.placeholder = t(
+    place(
       sideAskAnchorAppId === "quickDraft"
         ? "quick_draft_cliotalk_placeholder"
         : "sideask_prompt_placeholder"
@@ -2230,7 +2340,7 @@ function syncPromptPlaceholder() {
   }
   const isCloudActive = typeof cloudConfig !== "undefined" && cloudConfig && cloudConfig.active && cloudConfig.provider
     && typeof cloudCredentialReady === "function" && cloudCredentialReady();
-  promptInput.placeholder = isCloudActive ? t("prompt_placeholder_cloud") : t("prompt_placeholder");
+  place(isCloudActive ? "prompt_placeholder_cloud" : "prompt_placeholder");
 }
 
 let selectedDraftIndex = 0;
@@ -2246,8 +2356,13 @@ window.parseMarkdownDocument = parseMarkdownDocument;
 const TRANSLATION_CHUNK_THRESHOLD = 5200;
 const TRANSLATION_CHUNK_MAX_LENGTH = 3600;
 
+/**
+ * @param {any} [except]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function closeSystemSelectMenus(except = null, options = {}) {
-  document.querySelectorAll(".select-wrap.is-system-select-open").forEach((wrap) => {
+  document.querySelectorAll(".select-wrap.is-system-select-open").forEach((/** @type {any} */ wrap) => {
     if (wrap === except) return;
     wrap.classList.remove("is-system-select-open");
     const button = wrap.querySelector(":scope > .system-select-button");
@@ -2256,17 +2371,25 @@ function closeSystemSelectMenus(except = null, options = {}) {
   });
 }
 
+/**
+ * @param {any} select
+ * @returns {any}
+ */
 function systemSelectOptionText(select) {
   return select?.selectedOptions?.[0]?.textContent?.trim()
     || select?.options?.[select.selectedIndex]?.textContent?.trim()
     || "";
 }
 
+/**
+ * @param {any} select
+ * @returns {any}
+ */
 function systemSelectAccessibleName(select) {
   const labelledBy = (select?.getAttribute("aria-labelledby") || "")
     .split(/\s+/)
     .filter(Boolean)
-    .map((id) => document.getElementById(id)?.textContent?.trim())
+    .map((/** @type {any} */ id) => document.getElementById(id)?.textContent?.trim())
     .filter(Boolean)
     .join(" ");
   return select?.getAttribute("aria-label")
@@ -2277,6 +2400,10 @@ function systemSelectAccessibleName(select) {
     || systemSelectOptionText(select);
 }
 
+/**
+ * @param {any} select
+ * @returns {any}
+ */
 function refreshSystemSelectControl(select) {
   const wrap = select?.closest(".select-wrap");
   const button = wrap?.querySelector(":scope > .system-select-button");
@@ -2315,12 +2442,16 @@ function refreshSystemSelectControl(select) {
   if (hidden || select.disabled) wrap.classList.remove("is-system-select-open");
 }
 
+/**
+ * @param {any} select
+ * @returns {any}
+ */
 function renderSystemSelectMenu(select) {
   const wrap = select?.closest(".select-wrap");
   const menu = wrap?.querySelector(":scope > .system-select-menu");
   if (!select || !menu) return;
   menu.replaceChildren();
-  [...select.options].forEach((option, optionIndex) => {
+  [...select.options].forEach((/** @type {any} */ option, /** @type {any} */ optionIndex) => {
     if (option.hidden || option.disabled) return;
     const item = document.createElement("button");
     item.type = "button";
@@ -2346,18 +2477,32 @@ function renderSystemSelectMenu(select) {
   });
 }
 
+/**
+ * @param {any} menu
+ * @returns {any}
+ */
 function systemSelectEnabledOptions(menu) {
   return [...menu.querySelectorAll(".system-select-option:not(:disabled)")];
 }
 
+/**
+ * @param {any} menu
+ * @param {any} index
+ * @returns {any}
+ */
 function focusSystemSelectOption(menu, index) {
   const options = systemSelectEnabledOptions(menu);
   if (!options.length) return;
   const next = options[(index + options.length) % options.length];
-  options.forEach((item) => { item.tabIndex = item === next ? 0 : -1; });
+  options.forEach((/** @type {any} */ item) => { item.tabIndex = item === next ? 0 : -1; });
   next.focus();
 }
 
+/**
+ * @param {any} select
+ * @param {any} [direction]
+ * @returns {any}
+ */
 function openSystemSelect(select, direction = 0) {
   const wrap = select?.closest(".select-wrap");
   const button = wrap?.querySelector(":scope > .system-select-button");
@@ -2368,11 +2513,16 @@ function openSystemSelect(select, direction = 0) {
   wrap.classList.add("is-system-select-open");
   button.setAttribute("aria-expanded", "true");
   const options = systemSelectEnabledOptions(menu);
-  const selectedIndex = Math.max(0, options.findIndex((item) => item.classList.contains("is-selected")));
+  const selectedIndex = Math.max(0, options.findIndex((/** @type {any} */ item) => item.classList.contains("is-selected")));
   const targetIndex = direction < 0 ? options.length - 1 : direction > 0 ? 0 : selectedIndex;
   queueMicrotask(() => focusSystemSelectOption(menu, targetIndex));
 }
 
+/**
+ * @param {any} menu
+ * @param {any} key
+ * @returns {any}
+ */
 function handleSystemSelectTypeahead(menu, key) {
   if (key.length !== 1 || /\s/.test(key)) return false;
   const previous = systemSelectTypeaheadState.get(menu);
@@ -2382,15 +2532,15 @@ function handleSystemSelectTypeahead(menu, key) {
   const options = systemSelectEnabledOptions(menu);
   const activeIndex = Math.max(-1, options.indexOf(document.activeElement));
   const ordered = [...options.slice(activeIndex + 1), ...options.slice(0, activeIndex + 1)];
-  const match = ordered.find((item) => item.textContent.trim().toLocaleLowerCase().startsWith(query));
+  const match = ordered.find((/** @type {any} */ item) => item.textContent.trim().toLocaleLowerCase().startsWith(query));
   if (!match) return true;
-  options.forEach((item) => { item.tabIndex = item === match ? 0 : -1; });
+  options.forEach((/** @type {any} */ item) => { item.tabIndex = item === match ? 0 : -1; });
   match.focus();
   return true;
 }
 
 function initSystemSelectControls() {
-  document.querySelectorAll(".select-wrap > select").forEach((select) => {
+  document.querySelectorAll(".select-wrap > select").forEach((/** @type {any} */ select) => {
     const wrap = select.closest(".select-wrap");
     if (!wrap || wrap.classList.contains("has-system-select")) return;
     wrap.classList.add("has-system-select");
@@ -2418,7 +2568,7 @@ function initSystemSelectControls() {
     select.insertAdjacentElement("afterend", button);
     button.insertAdjacentElement("afterend", menu);
 
-    button.addEventListener("click", (event) => {
+    button.addEventListener("click", (/** @type {any} */ event) => {
       event.preventDefault();
       event.stopPropagation();
       if (select.disabled || select.hidden) return;
@@ -2429,7 +2579,7 @@ function initSystemSelectControls() {
         button.focus();
       }
     });
-    button.addEventListener("keydown", (event) => {
+    button.addEventListener("keydown", (/** @type {any} */ event) => {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
         openSystemSelect(select, event.key === "ArrowUp" ? -1 : 1);
@@ -2438,7 +2588,7 @@ function initSystemSelectControls() {
         openSystemSelect(select, event.key === "End" ? -1 : 1);
       }
     });
-    menu.addEventListener("keydown", (event) => {
+    menu.addEventListener("keydown", (/** @type {any} */ event) => {
       const options = systemSelectEnabledOptions(menu);
       const current = Math.max(0, options.indexOf(document.activeElement));
       if (event.key === "ArrowDown") {
@@ -2455,7 +2605,7 @@ function initSystemSelectControls() {
         focusSystemSelectOption(menu, options.length - 1);
       } else if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
-        document.activeElement?.click();
+        /** @type {HTMLElement | null} */ (document.activeElement)?.click();
       } else if (event.key === "Escape") {
         event.preventDefault();
         closeSystemSelectMenus(null, { focusButton: true, wrap });
@@ -2489,8 +2639,12 @@ function refreshSystemSelectControls() {
    element child with visibility, which no colour rule can undo. */
 const CONTROL_IDLE_LABEL_CLASS = "control-idle-label";
 
+/**
+ * @param {any} control
+ * @returns {any}
+ */
 function wrapControlIdleLabel(control) {
-  [...control.childNodes].forEach((node) => {
+  [...control.childNodes].forEach((/** @type {any} */ node) => {
     if (node.nodeType !== Node.TEXT_NODE || !node.nodeValue.trim()) return;
     const wrapper = document.createElement("span");
     wrapper.className = CONTROL_IDLE_LABEL_CLASS;
@@ -2499,13 +2653,23 @@ function wrapControlIdleLabel(control) {
   });
 }
 
+/**
+ * @param {any} control
+ * @returns {any}
+ */
 function unwrapControlIdleLabel(control) {
-  control.querySelectorAll(`:scope > .${CONTROL_IDLE_LABEL_CLASS}`).forEach((wrapper) => {
+  control.querySelectorAll(`:scope > .${CONTROL_IDLE_LABEL_CLASS}`).forEach((/** @type {any} */ wrapper) => {
     wrapper.replaceWith(...wrapper.childNodes);
   });
   control.normalize();
 }
 
+/**
+ * @param {any} control
+ * @param {any} loading
+ * @param {any} [loadingLabel]
+ * @returns {any}
+ */
 function setControlLoading(control, loading, loadingLabel = "") {
   if (!control) return;
   if (loading) {
@@ -2532,6 +2696,7 @@ function setControlLoading(control, loading, loadingLabel = "") {
    that writes .disabled re-arms a button mid-run and breaks the restore.
    Relabel and re-enable through these instead — they park the change where
    setControlLoading() will honour it. */
+/** @param {any} control @param {any} text */
 function setControlIdleLabel(control, text) {
   if (!control) return;
   if (control.dataset.loading === "true") {
@@ -2544,6 +2709,11 @@ function setControlIdleLabel(control, text) {
   control.textContent = text;
 }
 
+/**
+ * @param {any} control
+ * @param {any} disabled
+ * @returns {any}
+ */
 function setControlIdleDisabled(control, disabled) {
   if (!control) return;
   if (control.dataset.loading === "true") {
@@ -2553,23 +2723,27 @@ function setControlIdleDisabled(control, disabled) {
   control.disabled = disabled === true;
 }
 
+/**
+ * @param {any} tablist
+ * @returns {any}
+ */
 function syncRovingTabStops(tablist) {
   const tabs = [...tablist.querySelectorAll(':scope > [role="tab"]:not(:disabled):not([hidden])')];
   if (!tabs.length) return;
-  const selected = tabs.find((tab) => tab.getAttribute("aria-selected") === "true") || tabs[0];
-  tabs.forEach((tab) => { tab.tabIndex = tab === selected ? 0 : -1; });
+  const selected = tabs.find((/** @type {any} */ tab) => tab.getAttribute("aria-selected") === "true") || tabs[0];
+  tabs.forEach((/** @type {any} */ tab) => { tab.tabIndex = tab === selected ? 0 : -1; });
 }
 
 function initSharedControlBehaviors() {
   document.querySelectorAll('[role="tablist"]').forEach(syncRovingTabStops);
   if (sharedControlBehaviorsInstalled) return;
   sharedControlBehaviorsInstalled = true;
-  document.addEventListener("click", (event) => {
+  document.addEventListener("click", (/** @type {any} */ event) => {
     const tab = event.target.closest('[role="tab"]');
     const tablist = tab?.closest('[role="tablist"]');
     if (tablist) queueMicrotask(() => syncRovingTabStops(tablist));
   });
-  document.addEventListener("keydown", (event) => {
+  document.addEventListener("keydown", (/** @type {any} */ event) => {
     const tab = event.target.closest('[role="tab"]');
     const tablist = tab?.closest('[role="tablist"]');
     if (!tablist) return;
@@ -2588,14 +2762,22 @@ function initSharedControlBehaviors() {
   });
 }
 
+/**
+ * @param {any} item
+ * @returns {any}
+ */
 function toggleMenuSubItem(item) {
   const isOpen = item.classList.contains("is-open");
-  item.parentElement?.querySelectorAll(".menu-item-with-sub.is-open").forEach((sibling) => {
+  item.parentElement?.querySelectorAll(".menu-item-with-sub.is-open").forEach((/** @type {any} */ sibling) => {
     if (sibling !== item) sibling.classList.remove("is-open");
   });
   item.classList.toggle("is-open", !isOpen);
 }
 
+/**
+ * @param {any} menu
+ * @returns {any}
+ */
 function positionOpenMenu(menu) {
   const popover = menu.querySelector(":scope > .menu-popover");
   if (!popover) return;
@@ -2616,6 +2798,10 @@ function positionOpenMenu(menu) {
 // commands, and resting the pointer on the arrow scrolls, the way a Mac menu
 // does. The Apple menu ran past the bottom in System 7 and Liquid Glass with
 // nothing to say there was more (2026-10-08 survey).
+/**
+ * @param {any} popover
+ * @returns {any}
+ */
 function syncMenuScrollCue(popover) {
   const more = popover.scrollHeight - popover.clientHeight > 1;
   popover.toggleAttribute("data-scroll-up", more && popover.scrollTop > 1);
@@ -2623,13 +2809,17 @@ function syncMenuScrollCue(popover) {
 }
 
 let menuScrollCueTimer = 0;
+/**
+ * @param {any} popover
+ * @returns {any}
+ */
 function wireMenuScrollCue(popover) {
   if (popover.dataset.scrollCueWired) return;
   popover.dataset.scrollCueWired = "true";
   const stop = () => { clearInterval(menuScrollCueTimer); menuScrollCueTimer = 0; };
   popover.addEventListener("scroll", () => syncMenuScrollCue(popover), { passive: true });
   popover.addEventListener("pointerleave", stop);
-  popover.addEventListener("pointermove", (event) => {
+  popover.addEventListener("pointermove", (/** @type {any} */ event) => {
     const rect = popover.getBoundingClientRect();
     const step = popover.hasAttribute("data-scroll-down") && event.clientY > rect.bottom - 18 ? 6
       : popover.hasAttribute("data-scroll-up") && event.clientY < rect.top + 18 ? -6 : 0;
@@ -2648,6 +2838,10 @@ function wireMenuScrollCue(popover) {
 // button near a window's right edge is cut by the window while still sitting
 // inside the viewport. Collect every clipping ancestor and keep the narrowest
 // box: that is the region the menu has to land in.
+/**
+ * @param {any} element
+ * @returns {any}
+ */
 function popoverClipBounds(element) {
   const bounds = {
     left: 0,
@@ -2668,6 +2862,10 @@ function popoverClipBounds(element) {
   return bounds;
 }
 
+/**
+ * @param {any} details
+ * @returns {any}
+ */
 function commandPopoverFor(details) {
   // The document stack's switcher is a <details> in the same status bar and
   // anchors its own popover the same way, so it takes the same nudging: with
@@ -2682,6 +2880,10 @@ function commandPopoverFor(details) {
 // anchored box back inside the clip region, so the pointer never has to chase a
 // menu whose commands are off the edge. A shift, not a re-anchor: the popover
 // keeps pointing at the button that opened it.
+/**
+ * @param {any} details
+ * @returns {any}
+ */
 function positionCommandPopover(details) {
   const popover = commandPopoverFor(details);
   if (!popover) return;
@@ -2699,10 +2901,19 @@ function positionCommandPopover(details) {
   if (shiftX || shiftY) popover.style.translate = `${Math.round(shiftX)}px ${Math.round(shiftY)}px`;
 }
 
+/**
+ * @param {any} details
+ * @returns {any}
+ */
 function clearCommandPopoverPlacement(details) {
   commandPopoverFor(details)?.style.removeProperty("translate");
 }
 
+/**
+ * @param {any} files
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function importFilesToMountedTextDisk(files, options = {}) {
   const controller = options.controller;
   const statusEl = options.statusEl || ragStatusEl;
@@ -2710,6 +2921,10 @@ async function importFilesToMountedTextDisk(files, options = {}) {
   const importProjectId = activeProjectId;
   const embeddingBatchTimeoutMs = 25000;
 
+  /**
+   * @param {any} message
+   * @returns {any}
+   */
   function setImportStatus(message) {
     if (statusEl) statusEl.textContent = message;
   }
@@ -2721,15 +2936,20 @@ async function importFilesToMountedTextDisk(files, options = {}) {
     }
   }
 
+  /**
+   * @param {any} name
+   * @param {any} usedNames
+   * @returns {any}
+   */
   function uniqueMountedFileName(name, usedNames) {
-    const raw = String(name || t("untitled")).trim() || t("untitled");
+    const raw = String(name || tr("untitled")).trim() || tr("untitled");
     if (!usedNames.has(raw.toLowerCase())) {
       usedNames.add(raw.toLowerCase());
       return raw;
     }
 
     const match = raw.match(/^(.*?)(\.[^.]+)?$/);
-    const stem = (match?.[1] || raw).trim() || t("untitled");
+    const stem = (match?.[1] || raw).trim() || tr("untitled");
     const ext = match?.[2] || "";
     let index = 2;
     let candidate = `${stem} ${index}${ext}`;
@@ -2745,24 +2965,28 @@ async function importFilesToMountedTextDisk(files, options = {}) {
   const mountedFileNames = [];
   const mountedFileTexts = [];
   const nextFileBodies = {};
+  /** @type {Record<string, any>} */
   const nextFileDiagnostics = {};
+  /** @type {Record<string, any>} */
   const nextFileSources = {};
+  /** @type {any[]} */
   const failures = [];
   if (mountedTextDisk.projectId && mountedTextDisk.projectId !== importProjectId) {
-    ejectTextDisk({ silent: true });
+    fd.ejectTextDisk({ silent: true });
   }
-  const usedMountedNames = new Set(mountedTextDisk.files.map((name) => name.toLowerCase()));
+  const usedMountedNames = new Set(mountedTextDisk.files.map((/** @type {any} */ name) => name.toLowerCase()));
 
   // N15b (旧版 .doc/.xls/.ppt 明确说明): the whole batch gate lives in the lazy
   // import module (features/legacy-formats.js, riding the ODF import loader) —
   // ONE alert names every old-format file with what to do instead, the entries
   // land in `failures`, and the flagged files leave this very array.
-  await ensureOdf().then(m=>m.gate(files,failures));
+  // @ts-expect-error the ODF gate line is pinned by the import contract
+  await ensureOdf().then(m=>m.gate(files,tr,failures));
 
   for (let fileIndex = 0; fileIndex < files.length; fileIndex += 1) {
     const file = files[fileIndex];
     assertImportProjectActive();
-    setImportStatus(t("file_disk_reading_file", fileIndex + 1, files.length, file.name));
+    setImportStatus(tr("file_disk_reading_file", fileIndex + 1, files.length, file.name));
 
     try {
       // OpenDocument → editable Office copy (2026-10-24 「ODF 导入成副本」):
@@ -2781,14 +3005,14 @@ async function importFilesToMountedTextDisk(files, options = {}) {
       if (/\.(pages|numbers|key)$/i.test(file.name || "")) readerIworkSources.set(`${importProjectId}::${mountedName}`, file);
       const fileChunks = chunkText(text, mountedName);
       if (!fileChunks.length) {
-        failures.push({ name: file.name, message: t("file_disk_warn_no_chunks") });
+        failures.push({ name: file.name, message: tr("file_disk_warn_no_chunks") });
         continue;
       }
 
       mountedFileNames.push(mountedName);
       mountedFileTexts.push({ name: mountedName, text });
-      nextFileBodies[mountedName] = text;
-      nextFileDiagnostics[mountedName] = buildMountedFileDiagnostic(
+      /** @type {Record<string, string>} */ (nextFileBodies)[mountedName] = text;
+      nextFileDiagnostics[mountedName] = fd.buildMountedFileDiagnostic(
         { name: mountedName, size: file.size },
         text,
         fileChunks
@@ -2815,13 +3039,13 @@ async function importFilesToMountedTextDisk(files, options = {}) {
         try {
           await ensureNativeBinariesModule();
         } catch (nativeError) {
-          failures.push({ name: file.name, message: t("clioworks_native_register_failed", nativeError?.message || String(nativeError)) });
+          failures.push({ name: file.name, message: tr("clioworks_native_register_failed", /** @type {any} */ (nativeError)?.message || String(nativeError)) });
         }
       }
       if (window.AISystem6NativeBinaries && /\.(xlsx|docx|pptx)$/i.test(file.name || "")) {
         try {
           const bytes = new Uint8Array(await file.arrayBuffer());
-          if (!mountedTextDisk.nativeFiles) mountedTextDisk.nativeFiles = {};
+          if (!/** @type {any} */ (mountedTextDisk).nativeFiles) /** @type {any} */ (mountedTextDisk).nativeFiles = {};
           const record = window.AISystem6NativeBinaries.register({
             mountedName,
             fileName: file.name,
@@ -2829,33 +3053,34 @@ async function importFilesToMountedTextDisk(files, options = {}) {
             bytes,
             projectId: importProjectId,
           });
-          mountedTextDisk.nativeFiles[mountedName] = record;
+          /** @type {any} */ (mountedTextDisk).nativeFiles[mountedName] = record;
         } catch (nativeError) {
           // A package whose bytes cannot be read stays a plain text mount —
           // the failure is recorded, never a silent fallback to text editing.
-          failures.push({ name: file.name, message: t("clioworks_native_register_failed", nativeError?.message || String(nativeError)) });
+          failures.push({ name: file.name, message: tr("clioworks_native_register_failed", /** @type {any} */ (nativeError)?.message || String(nativeError)) });
         }
       }
     } catch (error) {
       if (isAbortError(error)) throw error;
-      failures.push({ name: file.name, message: error.message || String(error) });
+      failures.push({ name: file.name, message: /** @type {any} */ (error).message || String(error) });
     }
   }
 
-  setImportStatus(t("file_disk_extraction_done", mountedFileNames.length, chunks.length, failures.length));
-  if (statusEl && failures.length) statusEl.title = formatFileDiskFailureTitle(failures);
+  setImportStatus(tr("file_disk_extraction_done", mountedFileNames.length, chunks.length, failures.length));
+  if (statusEl && failures.length) statusEl.title = fd.formatFileDiskFailureTitle(failures);
 
   if (!chunks.length) {
-    setImportStatus(t("file_disk_mount_failed_all", failures.length || files.length));
+    setImportStatus(tr("file_disk_mount_failed_all", failures.length || files.length));
     if (failures.length) {
-      const summary = formatFileDiskFailureSummary(failures);
+      const summary = fd.formatFileDiskFailureSummary(failures);
       if (summary) setImportStatus(`${statusEl?.textContent || ""} ${summary.replace(/\n/g, " ")}`.trim());
     }
     return { source, mountedFileNames, mountedFileTexts, embeddedChunks: [], failures, embeddingFailed: true };
   }
 
-  setImportStatus(t("embedding_chunks", chunks.length));
+  setImportStatus(tr("embedding_chunks", chunks.length));
   const batchSize = 16;
+  /** @type {any[]} */
   const embeddedChunks = [];
   const isCloud = typeof cloudConfig !== "undefined" && cloudConfig?.active
     && typeof cloudCredentialReady === "function" && cloudCredentialReady();
@@ -2863,16 +3088,17 @@ async function importFilesToMountedTextDisk(files, options = {}) {
   const hasEmbeddingModel = isCloud || !!selectedEmbeddingModel;
   let embeddingFailed = !hasEmbeddingModel;
   if (!isCloud && selectedEmbeddingModel) {
-    setImportStatus(t("embedding_model_loading", selectedEmbeddingModel));
+    setImportStatus(tr("embedding_model_loading", selectedEmbeddingModel));
     try {
-      if (!localLmStudioConnectionEnabled) throw new Error(t("local_connection_waiting"));
+      if (!localLmStudioConnectionEnabled) throw new Error(tr("local_connection_waiting"));
+      if (!window.AISystem6LocalLMStudio) await window.AISystem6LazyLoader.ensureLocalLmStudioModule();
       await window.AISystem6LocalLMStudio.loadModel(selectedEmbeddingModel, {
         signal: controller?.signal,
       });
     } catch (error) {
       if (isAbortError(error)) throw error;
       embeddingFailed = true;
-      setImportStatus(t("keyword_indexed_chunks", chunks.length, mountedFileNames.length));
+      setImportStatus(tr("keyword_indexed_chunks", chunks.length, mountedFileNames.length));
     }
   }
 
@@ -2897,7 +3123,7 @@ async function importFilesToMountedTextDisk(files, options = {}) {
           else controller.signal.addEventListener("abort", cancelEmbedding, { once: true });
         }
         try {
-          embeddings = await embedTexts(batch.map((chunk) => chunkRagEmbeddingText(chunk)), embeddingController.signal);
+          embeddings = await embedTexts(batch.map((/** @type {any} */ chunk) => chunkRagEmbeddingText(chunk)), embeddingController.signal);
         } catch (error) {
           if (controller?.signal?.aborted) throw error;
           if (!embeddingTimedOut && !isAbortError(error)) throw error;
@@ -2908,7 +3134,7 @@ async function importFilesToMountedTextDisk(files, options = {}) {
         }
       }
       assertImportProjectActive();
-      batch.forEach((chunk, batchIndex) => {
+      batch.forEach((/** @type {any} */ chunk, /** @type {any} */ batchIndex) => {
         embeddedChunks.push({
           ...chunk,
           projectId: importProjectId,
@@ -2918,7 +3144,7 @@ async function importFilesToMountedTextDisk(files, options = {}) {
     } catch (error) {
       if (isAbortError(error) && controller?.signal?.aborted) throw error;
       embeddingFailed = true;
-      batch.forEach((chunk) => {
+      batch.forEach((/** @type {any} */ chunk) => {
         embeddedChunks.push({
           ...chunk,
           projectId: importProjectId,
@@ -2927,53 +3153,54 @@ async function importFilesToMountedTextDisk(files, options = {}) {
       });
     }
 
-    setImportStatus(t("embedding_progress", Math.min(index + batchSize, chunks.length), chunks.length));
+    setImportStatus(tr("embedding_progress", Math.min(index + batchSize, chunks.length), chunks.length));
   }
 
   assertImportProjectActive();
-  removeMountedFileChunks(mountedFileNames, importProjectId);
+  fd.removeMountedFileChunks(mountedFileNames, importProjectId);
   mountedTextDisk.projectId = importProjectId;
   Object.assign(mountedTextDisk.fileBodies, nextFileBodies);
   Object.assign(mountedTextDisk.fileDiagnostics, nextFileDiagnostics);
   Object.assign(mountedTextDisk.fileSources, nextFileSources);
   ragChunks.push(...embeddedChunks);
   const existingNames = new Set(mountedTextDisk.files);
-  mountedFileNames.forEach((name) => {
+  mountedFileNames.forEach((/** @type {any} */ name) => {
     existingNames.add(name);
   });
   mountedTextDisk.files = [...existingNames];
   mountedTextDisk.chunks = getMountedTextDiskChunks().length;
   selectedMountedFile = selectedMountedFile || mountedFileNames[0] || null;
   renderMountedTextDisk();
-  saveDeskState();
+  saveApp();
 
   return { source, mountedFileNames, mountedFileTexts, embeddedChunks, failures, embeddingFailed };
 }
 
+/** @param {any} files @param {{ source?: string, openAfter?: string }} [options] @returns {Promise<any>} */
 async function insertFilesIntoFileFloppy(files, { source = "fileFloppy", openAfter = "textDisk" } = {}) {
   if (fileDiskImportController) {
     fileDiskImportController.abort();
-    ragStatusEl.textContent = t("file_disk_canceling");
+    ragStatusEl.textContent = tr("file_disk_canceling");
     return null;
   }
 
   if (!getActiveProject()) {
-    ragStatusEl.textContent = t("no_project_mounted");
-    openWindow("projects");
+    ragStatusEl.textContent = tr("no_project_mounted");
+    window.AISystem6WindowManager.openWindow("projects");
     return null;
   }
 
   const selectedFiles = Array.from(files || []).filter(Boolean);
   if (!selectedFiles.length) {
-    ragStatusEl.textContent = t("choose_files");
+    ragStatusEl.textContent = tr("choose_files");
     return null;
   }
 
   const controller = new AbortController();
   fileDiskImportController = controller;
   indexFilesButton.disabled = false;
-  indexFilesButton.textContent = t("cancel");
-  ragStatusEl.textContent = t("reading_files");
+  indexFilesButton.textContent = tr("cancel");
+  ragStatusEl.textContent = tr("reading_files");
   ragStatusEl.title = "";
 
   try {
@@ -2985,16 +3212,16 @@ async function insertFilesIntoFileFloppy(files, { source = "fileFloppy", openAft
     filesInput.value = "";
     updateFilePickerLabels();
     const baseStatus = embeddingFailed
-      ? t("keyword_indexed_chunks", embeddedChunks.length, mountedFileNames.length)
-      : t("indexed_chunks", embeddedChunks.length, mountedFileNames.length);
+      ? tr("keyword_indexed_chunks", embeddedChunks.length, mountedFileNames.length)
+      : tr("indexed_chunks", embeddedChunks.length, mountedFileNames.length);
     ragStatusEl.textContent = failures.length
-      ? `${baseStatus} ${t("file_disk_failed_count", failures.length)} ${formatFileDiskFailureSummary(failures).replace(/\n/g, " ")}`
+      ? `${baseStatus} ${tr("file_disk_failed_count", failures.length)} ${fd.formatFileDiskFailureSummary(failures).replace(/\n/g, " ")}`
       : baseStatus;
-    if (failures.length) ragStatusEl.title = formatFileDiskFailureTitle(failures);
-    if (openAfter) openWindow(openAfter);
+    if (failures.length) ragStatusEl.title = fd.formatFileDiskFailureTitle(failures);
+    if (openAfter) window.AISystem6WindowManager.openWindow(openAfter);
     return { mountedFileNames, embeddedChunks, failures, embeddingFailed };
   } catch (error) {
-    const message = isAbortError(error) ? t("file_disk_canceled") : (error.message || t("file_disk_mount_failed_all", selectedFiles.length));
+    const message = isAbortError(error) ? tr("file_disk_canceled") : (/** @type {any} */ (error).message || tr("file_disk_mount_failed_all", selectedFiles.length));
     ragStatusEl.textContent = message;
     setStatus(message);
     return null;
@@ -3015,23 +3242,27 @@ function insertFileFloppyFromWindow() {
   });
 }
 
+/**
+ * @param {any} files
+ * @returns {Promise<any>}
+ */
 async function importDocMapDroppedFiles(files) {
   const droppedFiles = Array.from(files || []).filter(Boolean);
   if (!droppedFiles.length) return;
 
   if (!getActiveProject()) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
   const controller = new AbortController();
   docMapDropZoneEl?.classList.add("is-importing");
-  syncDocMapDropZoneLabel(t("docmap_drop_importing"));
-  pushSystemNotification(t("docmap_drop_importing"), {
+  syncDocMapDropZoneLabel(tr("docmap_drop_importing"));
+  pushSystemNotification(tr("docmap_drop_importing"), {
     state: "running",
     windowName: "docMap",
-    actionLabel: t("open"),
+    actionLabel: tr("open"),
   });
 
   try {
@@ -3042,37 +3273,37 @@ async function importDocMapDroppedFiles(files) {
     });
     const { mountedFileNames, embeddedChunks, failures, embeddingFailed } = result;
     const baseStatus = embeddingFailed
-      ? t("keyword_indexed_chunks", embeddedChunks.length, mountedFileNames.length)
-      : t("indexed_chunks", embeddedChunks.length, mountedFileNames.length);
-    const failureSummary = failures.length ? formatFileDiskFailureSummary(failures).replace(/\n/g, " ") : "";
+      ? tr("keyword_indexed_chunks", embeddedChunks.length, mountedFileNames.length)
+      : tr("indexed_chunks", embeddedChunks.length, mountedFileNames.length);
+    const failureSummary = failures.length ? fd.formatFileDiskFailureSummary(failures).replace(/\n/g, " ") : "";
     const statusMessage = failures.length
-      ? `${baseStatus} ${t("file_disk_failed_count", failures.length)} ${failureSummary}`.trim()
+      ? `${baseStatus} ${tr("file_disk_failed_count", failures.length)} ${failureSummary}`.trim()
       : baseStatus;
     ragStatusEl.textContent = statusMessage;
-    if (failures.length) ragStatusEl.title = formatFileDiskFailureTitle(failures);
+    if (failures.length) ragStatusEl.title = fd.formatFileDiskFailureTitle(failures);
 
     if (!mountedFileNames.length) {
-      pushSystemNotification(ragStatusEl.textContent || t("file_disk_mount_failed_all", failures.length || droppedFiles.length), {
+      pushSystemNotification(ragStatusEl.textContent || tr("file_disk_mount_failed_all", failures.length || droppedFiles.length), {
         state: "failed",
         windowName: "textDisk",
-        actionLabel: t("open"),
+        actionLabel: tr("open"),
       });
       return;
     }
 
-    const docMapMessage = t("docmap_drop_inserted_floppy", mountedFileNames.length, embeddedChunks.length);
+    const docMapMessage = tr("docmap_drop_inserted_floppy", mountedFileNames.length, embeddedChunks.length);
     setStatus(docMapMessage);
     pushSystemNotification(
-      failures.length ? `${docMapMessage} ${t("file_disk_failed_count", failures.length)} ${failureSummary}`.trim() : docMapMessage,
-      { state: failures.length ? "failed" : "running", windowName: "docMap", actionLabel: t("open") }
+      failures.length ? `${docMapMessage} ${tr("file_disk_failed_count", failures.length)} ${failureSummary}`.trim() : docMapMessage,
+      { state: failures.length ? "failed" : "running", windowName: "docMap", actionLabel: tr("open") }
     );
-    openWindow("docMap");
+    window.AISystem6WindowManager.openWindow("docMap");
     await makeDocMapFromMountedFileDrop(mountedFileNames);
   } catch (error) {
-    const message = isAbortError(error) ? t("file_disk_canceled") : error.message;
+    const message = isAbortError(error) ? tr("file_disk_canceled") : /** @type {any} */ (error).message;
     ragStatusEl.textContent = message;
     setStatus(message);
-    pushSystemNotification(message, { state: "failed", windowName: "docMap", actionLabel: t("open") });
+    pushSystemNotification(message, { state: "failed", windowName: "docMap", actionLabel: tr("open") });
   } finally {
     docMapDropZoneEl?.classList.remove("is-importing", "is-dragging");
     syncDocMapDropZoneLabel();
@@ -3080,6 +3311,10 @@ async function importDocMapDroppedFiles(files) {
   }
 }
 
+/**
+ * @param {any} event
+ * @returns {any}
+ */
 function mountedFileNamesFromDrop(event) {
   const rawData = event?.dataTransfer?.getData("application/json") || event?.dataTransfer?.getData("text/plain");
   if (!rawData) return [];
@@ -3088,53 +3323,69 @@ function mountedFileNamesFromDrop(event) {
     if (data?.type !== "mounted-file") return [];
     const names = Array.isArray(data.ids) && data.ids.length ? data.ids : [data.id];
     return names
-      .map((name) => String(name || "").trim())
-      .filter((name) => name && mountedTextDisk.files.includes(name));
+      .map((/** @type {any} */ name) => String(name || "").trim())
+      .filter((/** @type {any} */ name) => name && mountedTextDisk.files.includes(name));
   } catch {
     return [];
   }
 }
 
+/**
+ * @param {any} event
+ * @returns {any}
+ */
 function dropHasFilesOrMountedFiles(event) {
   const types = Array.from(event?.dataTransfer?.types || []);
   return types.includes("Files") || types.includes("application/json") || types.includes("text/plain");
 }
 
+/**
+ * @param {any} event
+ * @returns {any}
+ */
 function dropEffectForFilesOrMountedFiles(event) {
   const types = Array.from(event?.dataTransfer?.types || []);
   return types.includes("application/json") || types.includes("text/plain") ? "move" : "copy";
 }
 
+/**
+ * @param {any} [fileNames]
+ * @returns {Promise<any>}
+ */
 async function makeDocMapFromMountedFileDrop(fileNames = []) {
-  const names = Array.from(new Set(fileNames)).filter((name) => mountedTextDisk.files.includes(name));
+  const names = Array.from(new Set(fileNames)).filter((/** @type {any} */ name) => mountedTextDisk.files.includes(name));
   if (!names.length) return false;
   selectedMountedFileNames.clear();
-  names.forEach((name) => selectedMountedFileNames.add(name));
+  names.forEach((/** @type {any} */ name) => selectedMountedFileNames.add(name));
   selectedMountedFile = names[0] || null;
   renderMountedTextDisk();
-  openWindow("docMap");
+  window.AISystem6WindowManager.openWindow("docMap");
   const videoDocMapSource = names.length === 1 ? docMapSourceFromVideoTranscript(names[0]) : null;
-  await makeDocMapFromCurrentSource(videoDocMapSource || docMapSourceFromFileFloppy());
+  await makeDocMapFromCurrentSource(/** @type {any} */ (videoDocMapSource || docMapSourceFromFileFloppy()));
   return true;
 }
 
+/**
+ * @param {any} files
+ * @returns {Promise<any>}
+ */
 async function importClioStageDroppedFiles(files) {
   const droppedFiles = Array.from(files || []).filter(Boolean);
   if (!droppedFiles.length) return;
 
   if (!getActiveProject()) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
   const controller = new AbortController();
   clioStageViewportEl?.classList.add("is-importing");
-  setStatus(t("clio_stage_drop_importing"));
-  pushSystemNotification(t("clio_stage_drop_importing"), {
+  setStatus(tr("clio_stage_drop_importing"));
+  pushSystemNotification(tr("clio_stage_drop_importing"), {
     state: "running",
     windowName: "clioStage",
-    actionLabel: t("open"),
+    actionLabel: tr("open"),
   });
 
   try {
@@ -3145,39 +3396,39 @@ async function importClioStageDroppedFiles(files) {
     });
     const { mountedFileNames, mountedFileTexts, embeddedChunks, failures, embeddingFailed } = result;
     const baseStatus = embeddingFailed
-      ? t("keyword_indexed_chunks", embeddedChunks.length, mountedFileNames.length)
-      : t("indexed_chunks", embeddedChunks.length, mountedFileNames.length);
-    const failureSummary = failures.length ? formatFileDiskFailureSummary(failures).replace(/\n/g, " ") : "";
+      ? tr("keyword_indexed_chunks", embeddedChunks.length, mountedFileNames.length)
+      : tr("indexed_chunks", embeddedChunks.length, mountedFileNames.length);
+    const failureSummary = failures.length ? fd.formatFileDiskFailureSummary(failures).replace(/\n/g, " ") : "";
     ragStatusEl.textContent = failures.length
-      ? `${baseStatus} ${t("file_disk_failed_count", failures.length)} ${failureSummary}`.trim()
+      ? `${baseStatus} ${tr("file_disk_failed_count", failures.length)} ${failureSummary}`.trim()
       : baseStatus;
-    if (failures.length) ragStatusEl.title = formatFileDiskFailureTitle(failures);
+    if (failures.length) ragStatusEl.title = fd.formatFileDiskFailureTitle(failures);
 
     if (!mountedFileTexts.length) {
-      const message = ragStatusEl.textContent || t("file_disk_mount_failed_all", failures.length || droppedFiles.length);
+      const message = ragStatusEl.textContent || tr("file_disk_mount_failed_all", failures.length || droppedFiles.length);
       setStatus(message);
-      pushSystemNotification(message, { state: "failed", windowName: "textDisk", actionLabel: t("open") });
+      pushSystemNotification(message, { state: "failed", windowName: "textDisk", actionLabel: tr("open") });
       return;
     }
 
-    const slidesMessage = t("clio_stage_drop_inserted_floppy", mountedFileNames.length, embeddedChunks.length);
+    const slidesMessage = tr("clio_stage_drop_inserted_floppy", mountedFileNames.length, embeddedChunks.length);
     setStatus(slidesMessage);
     pushSystemNotification(
-      failures.length ? `${slidesMessage} ${t("file_disk_failed_count", failures.length)} ${failureSummary}`.trim() : slidesMessage,
-      { state: failures.length ? "failed" : "done", windowName: "clioStage", actionLabel: t("open") }
+      failures.length ? `${slidesMessage} ${tr("file_disk_failed_count", failures.length)} ${failureSummary}`.trim() : slidesMessage,
+      { state: failures.length ? "failed" : "done", windowName: "clioStage", actionLabel: tr("open") }
     );
-    openWindow("clioStage");
-    await ensureSlidesExportModule();
-    await generateMarpMarkdownAndOpenClioStage({
-      title: mountedFileNames.length === 1 ? mountedFileNames[0] : t("mounted_text_disk"),
+    window.AISystem6WindowManager.openWindow("clioStage");
+    await window.AISystem6LazyLoader.ensureSlidesExportModule();
+    await window.AISystem6SlidesExport?.generateMarpMarkdownAndOpenClioStage?.(/** @type {any} */ ({
+      title: mountedFileNames.length === 1 ? mountedFileNames[0] : tr("mounted_text_disk"),
       markdown: joinDocMapSourceBlocks(mountedFileTexts),
-      folder: preferredFolderName(),
-    });
+      folder: window.AISystem6ProjectDisk.preferredFolderName(),
+    }));
   } catch (error) {
-    const message = isAbortError(error) ? t("file_disk_canceled") : error.message;
+    const message = isAbortError(error) ? tr("file_disk_canceled") : /** @type {any} */ (error).message;
     ragStatusEl.textContent = message;
     setStatus(message);
-    pushSystemNotification(message, { state: "failed", windowName: "clioStage", actionLabel: t("open") });
+    pushSystemNotification(message, { state: "failed", windowName: "clioStage", actionLabel: tr("open") });
   } finally {
     clioStageViewportEl?.classList.remove("is-importing", "is-dragging");
     renderMountedTextDisk();
@@ -3207,15 +3458,16 @@ function applyBootLaunchIntent() {
     if (linked.releaseReady) applyTheme(linked.id, { persist: false, announce: false });
     else if (developmentPreviewAllowed) window.AISystem6Theme.previewExperimentalTheme(linked.id);
   }
-  if (i.tour === "writing" && typeof enterWriterMode === "function") {
-    enterWriterMode();
+  if (i.tour === "writing" && typeof window.AISystem6WriterGuide?.enterWriterMode === "function") {
+    window.AISystem6WriterGuide.enterWriterMode();
   }
-  if (i.open?.command && typeof handleAction === "function") {
-    setTimeout(() => handleAction(i.open.command), 0);
+  if (i.open?.command && typeof window.AISystem6Actions?.handleAction === "function") {
+    setTimeout(() => window.AISystem6Actions.handleAction(i.open.command), 0);
   }
   if (i.launch?.command) {
     setTimeout(() => runStandaloneLaunchIntent(i.launch), 0);
   }
+  if (i.get) setTimeout(() => window.AISystem6LazyLoader.ensureGetMoreModule().then(() => window.AISystem6GetMore.openFromLink(i.get)).catch(() => {}), 0);
   if (i.data) loadClassicScriptOnce("app/dev/data-switch.js");
 }
 
@@ -3226,8 +3478,12 @@ function applyBootLaunchIntent() {
 // visitor's click, nothing is closed, and the switch is transient, so the
 // profile the writer chose still opens their manuscript next time. The window
 // mode is applied afterwards.
+/**
+ * @param {any} intent
+ * @returns {Promise<any>}
+ */
 async function runStandaloneLaunchIntent(intent) {
-  if (!intent?.command || typeof handleAction !== "function") return;
+  if (!intent?.command || typeof window.AISystem6Actions?.handleAction !== "function") return;
   const inWritingView = typeof workspaceProfile !== "undefined" && workspaceProfile === "writing";
   if (intent.profile === "writing") {
     if (!inWritingView && typeof activateWorkspaceProfile === "function") {
@@ -3235,24 +3491,24 @@ async function runStandaloneLaunchIntent(intent) {
     }
   } else if (inWritingView && typeof activateWorkspaceProfile === "function") {
     await activateWorkspaceProfile("desktop", { openDefault: false, persist: false, transient: true });
-    if (typeof setStatus === "function") setStatus(t("launch_switched_to_desktop"));
+    if (typeof setStatus === "function") setStatus(tr("launch_switched_to_desktop"));
   }
-  await handleAction(intent.command);
-  if (!intent.fullscreen || typeof maximizeWindow !== "function") return;
+  await window.AISystem6Actions.handleAction(intent.command);
+  if (!intent.fullscreen || typeof window.AISystem6WindowManager.maximizeWindow !== "function") return;
   // The command is lazily loaded: handleAction resolves once the module is
   // ready, but the window it opens can land one tick later. Poll briefly for
   // the launch route's own window so a modal that kept focus never lets us
   // zoom the wrong surface.
   const targetName = intent.window || "";
   for (let attempt = 0; attempt < 40; attempt += 1) {
-    const win = typeof getWindow === "function"
-      ? getWindow(targetName)
+    const win = typeof window.AISystem6WindowManager?.getWindow === "function"
+      ? window.AISystem6WindowManager.getWindow(targetName)
       : document.querySelector(`[data-window="${targetName}"]`);
     if (win && !win.classList.contains("is-hidden")) {
-      maximizeWindow(win);
+      window.AISystem6WindowManager.maximizeWindow(/** @type {HTMLElement} */ (win));
       return;
     }
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((/** @type {any} */ resolve) => setTimeout(resolve, 50));
   }
 }
 

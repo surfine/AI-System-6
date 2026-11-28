@@ -1,6 +1,7 @@
 // Contract: Finder spatial math (finder-space.js) and the lazy Finder module wiring.
 // Later lanes extend the marked sections: drop matrix, put away, classic undo scope.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("finder-placement");
@@ -78,7 +79,7 @@ const spatialCss = read("styles/89-finder-spatial.css");
 const guard = dragDropSrc.slice(dragDropSrc.indexOf('document.addEventListener("pointerdown"'), dragDropSrc.indexOf('const prefetchFinderDrag'));
 test.assert(guard.length > 0, "drag-drop.js carries the eager pointerdown guard");
 test.assertIncludes(guard, "window.AISystem6FinderDragPending", "the guard records the press for the engine");
-test.assertIncludes(guard, "ensureFinderDragModule().then(() => window.AISystem6FinderDrag.adopt(pending))", "and lazy-ensures finder-drag before handing it over");
+test.assertMatches(guard, /ensureFinderDragModule\(\)\.then\(\(\) => window\.AISystem6FinderDrag\.adopt\(pending\)\)/, "and lazy-ensures finder-drag before handing it over");
 test.assertNotIncludes(guard, "preventDefault", "the guard never cancels the press, so click and double-click stay native");
 test.assertIncludes(guard, "}, true);", "the guard listens in the capture phase");
 test.assertIncludes(dragDropSrc, 'document.addEventListener("pointerover", prefetchFinderDrag)', "hovering a Finder object prefetches the engine");
@@ -140,7 +141,8 @@ const dragCtx = vm.createContext({
   activeProjectId: "p1",
   isDocumentFolderDescendant: (folderId, ancestorId) => folderId === "f-b" && ancestorId === "f-a",
   setTimeout, clearTimeout, Date, Math, console,
-});
+})
+installTrBridge(dragCtx);;
 vm.runInContext(finderDragSrc, dragCtx);
 const engine = dragWin.AISystem6FinderDrag;
 test.assert(dragWin.AISystem6FinderDragLoaded === true, "finder-drag sets its flag");
@@ -177,7 +179,7 @@ const deskSrc = read("app/core/finder-desk.js");
 test.assertIncludes(deskSrc, '"ais6.desktop.systemIconPositions"', "system icon positions are a machine preference");
 test.assertIncludes(deskSrc, "clampIntoView(point", "a shrunk view clamps what is drawn");
 test.assertNotMatches(deskSrc.slice(deskSrc.indexOf("function sync()"), deskSrc.indexOf("function scheduleSync")), /writePositions\(/, "sync never writes the clamped position back");
-test.assertIncludes(read("app/core/wireup.js"), 'if (localStorage.getItem("ais6.desktop.systemIconPositions")) ensureFinderDeskModule()', "the desk module loads at boot only once an icon was placed");
+test.assertMatches(read("app/core/wireup.js"), /if \(localStorage\.getItem\("ais6\.desktop\.systemIconPositions"\)\) (?:window\.AISystem6LazyLoader\.)?ensureFinderDeskModule\(\)/, "the desk module loads at boot only once an icon was placed");
 
 // --- Extended by later lanes: drop matrix (L4), put away (L5), classic undo scope (L7) ---
 
@@ -191,6 +193,10 @@ function opsContext({ classic = true, failCommit = false } = {}) {
   const statuses = [];
   const events = [];
   const opsWin = { dispatchEvent: (event) => events.push(event.detail) };
+  opsWin.AISystem6ExportImport = new Proxy({}, { get: (_, key) => (...args) => (typeof context[key] === "function" ? context[key](...args) : undefined) });
+  opsWin.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof context[key] === "function" ? context[key] : async () => undefined) });
+  // The lazy loaders moved to a namespace (P4 pre-B); the world resolves them
+  // to no-ops unless the test stubs one on the context.
   const context = {
     window: opsWin,
     document: { querySelector: () => null, querySelectorAll: () => [] },
@@ -300,16 +306,56 @@ function opsContext({ classic = true, failCommit = false } = {}) {
 }
 
 // Renderers hide desktop items and repaint on a placement-only change.
-const docsSrc = read("app/features/documents-chat.js");
-const rootItems = projectDiskSrc.slice(projectDiskSrc.indexOf("function getProjectRootFinderItems"), projectDiskSrc.indexOf("function getSelectedProjectRootItem"));
-test.assertIncludes(rootItems, "!file.placement?.desktop", "the Project Disk window hides desktop files");
-test.assertIncludes(rootItems, "!folder.placement?.desktop", "and desktop folders");
-const renderDocs = docsSrc.slice(docsSrc.indexOf("function renderDocuments()"), docsSrc.indexOf('shouldSkipRender("documents"'));
-test.assertIncludes(renderDocs, "!file.placement?.desktop", "the Documents window hides desktop files");
-test.assertIncludes(renderDocs, "!folder.placement?.desktop", "and desktop folders");
-test.assertIncludes(renderDocs, "finderPlacementVersion", "the documents signature carries the placement version");
-const renderDisks = projectDiskSrc.slice(projectDiskSrc.indexOf("function renderProjectDisks()"), projectDiskSrc.indexOf('shouldSkipRender("projectDisks"'));
-test.assertIncludes(renderDisks, "finderPlacementVersion", "the projectDisks signature carries the placement version");
+// Renderers hide desktop items and repaint on a placement-only change: the
+// shipped Documents and Project Hard Disk windows, drawn on the booted desk.
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const settle = async () => { for (let turn = 0; turn < 100; turn += 1) await Promise.resolve(); };
+  const seed = (rootWindowState) => `
+    projects.length = 0;
+    projects.push({ id: "pl", name: "Docs", documentTabs: [], activeDocumentTabIds: {}, scraps: [], drafts: [], outline: ""${rootWindowState ? `, rootWindowState: ${rootWindowState}` : ""} });
+    activeProjectId = "pl"; isProjectMounted = true;
+    chatFiles.length = 0; chatFolders.length = 0;
+    const now = "2026-11-20T00:00:00.000Z";
+    chatFolders.push({ id: "k1", name: "Shelf", parentId: null, projectId: "pl" }, { id: "k2", name: "DeskFolder", parentId: null, projectId: "pl", placement: { desktop: { x: 5, y: 5 } } });
+    chatFiles.push(
+      { id: "n1", projectId: "pl", type: "text", name: "Plain.txt", body: "a", folderId: null, createdAt: now, updatedAt: now },
+      { id: "n2", projectId: "pl", type: "text", name: "OnDesk.txt", body: "a", folderId: null, createdAt: now, updatedAt: now, placement: { desktop: { x: 40, y: 60 } } },
+    );
+    selectedFolderId = "all"; windowViewModes.documents = "icon"; windowViewModes.projects = "icon";
+  `;
+  const windows = [
+    { name: "Documents", win: "documents", render: "renderDocuments()", grid: "#document-icon-grid", view: "documents" },
+    { name: "Project Disk", win: "projects", render: "renderProjectDisks()", grid: "#project-disk-grid", view: "projects" },
+  ];
+  for (const w of windows) {
+    const vmw = createAppBootVm();
+    await vmw.settleBoot();
+    // The desktop icon column asks each icon for its client rects (a browser
+    // answers; the layout-less VM's elements have no such method): none, here.
+    vmw.run(`(() => {
+      const make = document.createElement.bind(document);
+      document.createElement = (tag) => { const el = make(tag); el.getClientRects ||= () => []; return el; };
+      for (const el of document.querySelectorAll(".icon-column > *")) el.getClientRects ||= () => [];
+    })()`);
+    vmw.run(`${seed()} window.AISystem6WindowManager.openWindow("${w.win}"); ${w.render};`);
+    await settle();
+    const names = () => vmw.run(`Array.from(document.querySelectorAll("${w.grid} .finder-item, ${w.grid} .finder-list-row")).map((el) => el.textContent.replace(/\\s+/g, " ").trim())`);
+    const shown = names();
+    test.assert(shown.some((text) => text.startsWith("Plain.txt")) && shown.some((text) => text.startsWith("Shelf")), `the ${w.name} window lists the files and folders that are not on the desktop`);
+    test.assert(!shown.some((text) => text.startsWith("OnDesk.txt")), `the ${w.name} window hides desktop files`);
+    test.assert(!shown.some((text) => text.startsWith("DeskFolder")), `and desktop folders (${w.name})`);
+    // Nothing it shows changed but the placement version (what a Finder
+    // placement write bumps): that alone must repaint the window.
+    vmw.run(`document.querySelector("${w.grid}").firstElementChild.dataset.probe = "1"`);
+    vmw.run(w.render);
+    await settle();
+    test.assert(vmw.run(`!!document.querySelector("${w.grid} [data-probe]")`), `${w.name} does not repaint when nothing it shows changed`);
+    vmw.run(`finderPlacementVersion += 1; ${w.render};`);
+    await settle();
+    test.assert(vmw.run(`!document.querySelector("${w.grid} [data-probe]")`), `the ${w.name} signature carries the placement version: a placement-only change repaints`);
+  }
+}
 test.assertIncludes(deskSrc, "isProjectMounted", "desktop objects belong to the mounted project only");
 test.assertIncludes(deskSrc, 'el.className = "desktop-icon desktop-object"', "desktop objects are desktop icons in the icon column");
 const actionsSrc = read("app/core/actions.js");
@@ -338,7 +384,7 @@ const renameFn5 = docsSrc5.slice(docsSrc5.indexOf("function renameSelectedDocume
 test.assertNotIncludes(renameFn5, "showInputDialog", "Finder rename no longer asks through a prompt dialog");
 test.assertIncludes(renameFn5, '"begin-rename"', "Finder rename edits the label in place");
 const newFolder5 = actionsSrc.slice(actionsSrc.indexOf("function createFolderFromMenu()"), actionsSrc.indexOf("function openFinderMenuSelection()"));
-test.assertIncludes(newFolder5, 't("empty_folder_name")', "New Folder is named Empty Folder");
+test.assertIncludes(newFolder5, 'tr("empty_folder_name")', "New Folder is named Empty Folder");
 test.assertIncludes(newFolder5, 'markDeskDirty("chatFolders", folder.id)', "New Folder marks its record dirty");
 test.assertIncludes(newFolder5, "created: true", "New Folder starts a rename and logs the create");
 test.assertNotIncludes(newFolder5, 'openWindow("projects")\n    renderProjectDisks', "New Folder never opens a window to land in");
@@ -474,9 +520,32 @@ function withSpace(ctx) {
   rctx.selectedFolderId = "all";
   rops.restoreWindowState("documents");
   test.assert(rctx.windowViewModes.documents === "icon", "springing back leaves the origin window as it was");
-  const projRender = projectDiskSrc.slice(projectDiskSrc.indexOf("function renderProjectDisks()"), projectDiskSrc.indexOf('shouldSkipRender("projectDisks"'));
-  test.assert(projRender.indexOf('restoreFinderWindowState("projects")') !== -1 && projRender.indexOf('restoreFinderWindowState("projects")') < projRender.indexOf("normalizeFinderViewMode(windowViewModes.projects)"), "Project Hard Disk restores before it reads the view");
-  test.assert(renderDocs.indexOf('restoreFinderWindowState("documents")') !== -1 && renderDocs.indexOf('restoreFinderWindowState("documents")') < renderDocs.indexOf("normalizeFinderViewMode(windowViewModes.documents)"), "Documents restores before it reads the view");
+  {
+    // Arriving restores the remembered view before the window reads it: the
+    // very first paint of each window is already in the remembered view.
+    const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+    for (const w of [
+      { name: "Project Hard Disk", win: "projects", render: "renderProjectDisks()", grid: "#project-disk-grid" },
+      { name: "Documents", win: "documents", render: "renderDocuments()", grid: "#document-icon-grid" },
+    ]) {
+      const vmw = createAppBootVm();
+      await vmw.settleBoot();
+      vmw.run(`
+        projects.length = 0;
+        projects.push({ id: "pl", name: "Docs", documentTabs: [], activeDocumentTabIds: {}, scraps: [], drafts: [], outline: "", rootWindowState: { view: "list", sort: { key: "list", reversed: false }, scroll: { top: 0, left: 0 } } });
+        activeProjectId = "pl"; isProjectMounted = true;
+        chatFiles.length = 0; chatFolders.length = 0;
+        chatFiles.push({ id: "n1", projectId: "pl", type: "text", name: "Plain.txt", body: "a", folderId: null, createdAt: "2026-11-20T00:00:00.000Z", updatedAt: "2026-11-20T00:00:00.000Z" });
+        selectedFolderId = "all"; windowViewModes.documents = "icon"; windowViewModes.projects = "icon";
+        window.AISystem6WindowManager.openWindow("${w.win}"); ${w.render};
+      `);
+      for (let turn = 0; turn < 100; turn += 1) await Promise.resolve();
+      test.assert(
+        vmw.run(`!!document.querySelector("${w.grid} .finder-list-header") && document.querySelectorAll("${w.grid} .finder-list-row").length >= 1`),
+        `${w.name} restores before it reads the view: the first paint is the remembered list`,
+      );
+    }
+  }
   test.assertIncludes(read("app.js"), "saveFinderWindowState(winName)", "changing the view writes the window state");
 
   // The write: no ids, on the folder (or the project root).
@@ -538,7 +607,8 @@ test.assertIncludes(read("app/data/translations-zh.js"), "K 在磁盘中", "zh i
       },
       activeAppId: "finder", isClassicFinderEra: () => classic, getActiveEditableElement: () => null,
       ensureFinderSpaceModule: () => Promise.resolve(), t: (key) => key, Date, Math, console, setTimeout, clearTimeout, Promise,
-    });
+    })
+installTrBridge(ctx);;
     vm.runInContext(finderDragSrc, ctx);
     return { handlers, picked, names, menuCalls, engine: w.AISystem6FinderDrag };
   };

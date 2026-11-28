@@ -33,7 +33,6 @@ const retiredRootEntries = [
   "data",
   "deploy",
   "endfield-archive",
-  "endfield-terminal.html",
   "eng.traineddata",
   "index.html",
   "liquid-glass-studio",

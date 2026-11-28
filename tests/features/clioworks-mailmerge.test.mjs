@@ -313,15 +313,51 @@ test.assert(
 );
 const manifest = read("tooling/runtime-manifest.mjs");
 test.assert(manifest.includes('"app/features/clioworks-mailmerge.js"'), "the module is declared lazy in the runtime manifest");
-const write = read("app/features/clio-write.js");
-test.assert(write.includes("'clio-write-mail-merge': ['file.mail-merge', '', 'clioworks_mail_merge_menu']")
-  && write.includes("menuRow('clio-write-mail-merge')"),
-  "ClioWrite's 文件 menu carries the 邮件合并 row");
-test.assert(write.includes("if (id === 'file.mail-merge') return openMailMerge();")
-  && write.includes("case 'file.mail-merge':"),
-  "the row dispatches through the surface and greys on its own precondition (a body)");
-test.assert(write.includes("'插入邮件合并占位符': 'clio_write_step_mail_merge_field'"),
-  "a clicked column name inserts as ONE named undo step");
+{
+  // ClioWrite's side, on the shipped window mounted on the real editor: the row, the hand-over of the live
+  // document, the grey, and the column insert.
+  const { bootClioWriteSurface, emptyDocxBytes } = await import("../helpers/clio-write-surface.mjs");
+  const surface = await bootClioWriteSurface();
+  const fileActions = surface.actions("file");
+  test.assert(surface.row("file", "clio-write-mail-merge")?.labelKey === "clioworks_mail_merge_menu"
+    && fileActions.indexOf("clio-write-mail-merge") > fileActions.indexOf("clio-write-revert") && fileActions.indexOf("clio-write-mail-merge") < fileActions.indexOf("clio-write-print"),
+  "ClioWrite's 文件 menu carries the 邮件合并 row, after 复原 and ahead of 打印");
+  // The lazy module is replaced by a recorder of what the surface hands it (config.js's loader brings the real one).
+  const handed = [];
+  surface.v.window.AISystem6ClioworksMailMerge = { open: (ctx) => handed.push(ctx) };
+  const row = surface.v.menu("clio-write-mail-merge");
+  test.assert(row.available() === true, "the row is live on a document with a body");
+  row.run();
+  const ctx = handed[0];
+  test.assert(handed.length === 1 && ctx.appId === "clioWrite" && ctx.name() === "写作.docx"
+    && JSON.stringify(ctx.blocks()) === JSON.stringify(surface.v.record.liveAdapter.blocks()) && typeof ctx.insert === "function",
+  "the row hands the merge dialog the live document: its name, its blocks and an insert for a clicked column");
+  const empty = await bootClioWriteSurface({ docx: await emptyDocxBytes() });
+  empty.v.window.AISystem6ClioworksMailMerge = { open: () => { throw new Error("must not open"); } };
+  test.assert(empty.v.menu("clio-write-mail-merge").available() === false && empty.v.menu("clio-write-mail-merge").reason() === "clio_write_reason_no_document",
+    "the row greys on its own precondition: a document with no text has no body to read a template from");
+  // A clicked column name inserts at the caret as ONE named undo step.
+  const D = () => surface.v.run("L.D");
+  const adapter = surface.v.record.liveAdapter;
+  surface.v.menu("clio-write-view-pages").run();
+  await surface.tick();
+  const blocked = ctx.insert("«姓名»");
+  test.assert(blocked.status === "blocked" && !adapter.paragraphs().some((p) => p.text.includes("«姓名»")) && !surface.api.editHistory().canUndo(),
+    "in the read-only page view the insert is refused and writes nothing");
+  surface.v.menu("clio-write-view-flow").run();
+  await surface.tick();
+  const caretPara = D().byId(adapter.document(), Number(adapter.paragraphs().find((p) => p.text.startsWith("最后一段")).id));
+  surface.v.run("L.ed").setSel(D().pos(caretPara, 0));
+  const undoBefore = surface.api.editHistory().canUndo();
+  const applied = ctx.insert("«姓名»");
+  await surface.tick();
+  test.assert(applied.status === "ok" && adapter.paragraphs().some((p) => p.text.startsWith("«姓名»最后一段")),
+    "a clicked column name lands at the caret");
+  test.assert(surface.api.editHistory().undoLabel() === "clio_write_step_mail_merge_field", "the insert is one step named 「插入邮件合并占位符」");
+  surface.api.editHistory().undo();
+  test.assert(!adapter.paragraphs().some((p) => p.text.includes("«姓名»")) && surface.api.editHistory().canUndo() === undoBefore,
+    "one Undo takes the whole insert out, and nothing else is on the stack");
+}
 const sheet = read("apps/desktop/styles/84-clio-write.css");
 test.assert(sheet.includes("body.is-cw-mailmerge-printing > *:not(#cw-mailmerge-print)")
   && sheet.includes("#cw-mailmerge-print .cw-mailmerge-copy {\n    break-after: page;\n  }"),

@@ -11,6 +11,7 @@
 // 4. validateClosedTools refuses orphan/duplicated tool calls (the executor
 //    must reject them before dispatch).
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("chat-compaction-fork");
@@ -32,7 +33,8 @@ const context = {
   TextEncoder: globalThis.TextEncoder, TextDecoder: globalThis.TextDecoder, crypto: globalThis.crypto,
 };
 context.globalThis = context; context.window = context;
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 const contracts = read("app/vendor/unified-spec/contracts.mjs").replace(/^export\s+/gm, "");
 vm.runInContext(contracts, context, { filename: "contracts.vm.js" });
 vm.runInContext(capabilities, context, { filename: "capabilities.vm.js" });

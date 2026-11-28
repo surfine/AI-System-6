@@ -31,8 +31,8 @@ export function loadSim() {
   const previous = globalThis.window;
   globalThis.window = {};
   try {
-    (0, eval)(fs.readFileSync(path.join(root, "apps/desktop/app/features/bonsai-city-sim.js"), "utf8"));
-    return globalThis.window.AISystem6BonsaiSim;
+    (0, eval)(fs.readFileSync(path.join(root, "apps/desktop/apps/bonsai-city/shared/bonsai-city-sim.js"), "utf8"));
+    return globalThis.window.BonsaiSim;
   } finally {
     if (previous === undefined) delete globalThis.window; else globalThis.window = previous;
   }
@@ -40,8 +40,8 @@ export function loadSim() {
 // The contextified load the feature tests use, for comparison.
 export function loadSimInVm() {
   const context = vm.createContext({ window: {}, crypto: webcrypto, TextEncoder });
-  vm.runInContext(fs.readFileSync(path.join(root, "apps/desktop/app/features/bonsai-city-sim.js"), "utf8"), context);
-  return context.window.AISystem6BonsaiSim;
+  vm.runInContext(fs.readFileSync(path.join(root, "apps/desktop/apps/bonsai-city/shared/bonsai-city-sim.js"), "utf8"), context);
+  return context.window.BonsaiSim;
 }
 
 export function buildMatureCity(sim, { seed = 20260926 } = {}) {

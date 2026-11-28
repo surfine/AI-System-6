@@ -152,6 +152,42 @@
               "height": 32
             }
           }
+        },
+        "typecycle": {
+          "sourceKind": "original-generated-era-illustration",
+          "sources": {
+            "default": {
+              "file": "tooling/icon-generation/completion/masters/classic/typecycle.png",
+              "sha256": "cee4630f17d33ca47fc4475637d258c69013b808519293330c7a23a31025af71",
+              "prompt": "tooling/icon-generation/completion/prompts/classic/typecycle.txt"
+            }
+          },
+          "sizes": {
+            "16": "icons/typecycle-16.svg",
+            "32": "icons/typecycle-32.svg"
+          },
+          "assets": {
+            "icons/typecycle-16.svg": {
+              "sha256": "b6e86acd94b5b226d4c8d23967d642b2315f6565eb2afdf2c1849882c72ae2ce",
+              "width": 16,
+              "height": 16
+            },
+            "icons/typecycle-mask-16.svg": {
+              "sha256": "30ed4333615599378bf67d0a6979afa1109a5259e330fd5b5a79f32016150b32",
+              "width": 16,
+              "height": 16
+            },
+            "icons/typecycle-32.svg": {
+              "sha256": "6207dab78659d2694923835e5ed6638dcdb64a941e6644749c15138f99fe1cf3",
+              "width": 32,
+              "height": 32
+            },
+            "icons/typecycle-mask-32.svg": {
+              "sha256": "33e4bb900306c374a4fda4e674f9e85b9602b325dd9be20f950876b67512fb49",
+              "width": 32,
+              "height": 32
+            }
+          }
         }
       }
     },
@@ -332,6 +368,50 @@
               "height": 128
             }
           }
+        },
+        "typecycle": {
+          "sourceKind": "original-generated-era-illustration",
+          "sources": {
+            "default": {
+              "file": "tooling/icon-generation/completion/masters/platinum/typecycle.png",
+              "sha256": "45eaa65fda5f0cd2920a5b24fdc5c0b57bbba285414b56c1a6f70196620af763",
+              "prompt": "tooling/icon-generation/completion/prompts/platinum/typecycle.txt"
+            }
+          },
+          "sizes": {
+            "16": "icons/typecycle-16.png",
+            "32": "icons/typecycle-32.png",
+            "42": "icons/typecycle-42.png",
+            "64": "icons/typecycle-64.png",
+            "128": "icons/typecycle-128.png"
+          },
+          "assets": {
+            "icons/typecycle-16.png": {
+              "sha256": "5fff201745aa4ce7ffbc559fc81d1b48c998a0b7a4759aeb60fd1249f4f4fc5c",
+              "width": 16,
+              "height": 16
+            },
+            "icons/typecycle-32.png": {
+              "sha256": "a127dd6f2ba8a594a77e007180dabc460365275c6c22eb13d3490ef645177deb",
+              "width": 32,
+              "height": 32
+            },
+            "icons/typecycle-42.png": {
+              "sha256": "0ecd487328a5951b336022da9b71f037831b504b8d5eded1f0347f6a026013fa",
+              "width": 42,
+              "height": 42
+            },
+            "icons/typecycle-64.png": {
+              "sha256": "f16f1f7e8911cad12a2a19a76e97aae0a0b2cf4d44523ccfaaabe9ec32208489",
+              "width": 64,
+              "height": 64
+            },
+            "icons/typecycle-128.png": {
+              "sha256": "6bee66e8711587a1fe2239a02370c4279fad7df704ca170946d17086507803a8",
+              "width": 128,
+              "height": 128
+            }
+          }
         }
       }
     },
@@ -484,6 +564,44 @@
             },
             "icons/clioWrite-128.png": {
               "sha256": "90398f5c74c1d6f79ae75965b39a0f0c9fb84a41f0d79e06e97cfd46e9fbd9ab",
+              "width": 128,
+              "height": 128
+            }
+          }
+        },
+        "typecycle": {
+          "sourceKind": "original-generated-era-illustration",
+          "sources": {
+            "default": {
+              "file": "tooling/icon-generation/completion/masters/aqua/typecycle.png",
+              "sha256": "faaee219c650ac134ba52d0ebb3a6e2464fd6827fbd96dfde9d5f08eb4b6d382",
+              "prompt": "tooling/icon-generation/completion/prompts/aqua/typecycle.txt"
+            }
+          },
+          "sizes": {
+            "16": "icons/typecycle-16.png",
+            "32": "icons/typecycle-32.png",
+            "64": "icons/typecycle-64.png",
+            "128": "icons/typecycle-128.png"
+          },
+          "assets": {
+            "icons/typecycle-16.png": {
+              "sha256": "98c479edb03359c808c42b4b494da4b72d973c7b1d4673ed7a380cf40373b187",
+              "width": 16,
+              "height": 16
+            },
+            "icons/typecycle-32.png": {
+              "sha256": "289ad9aff19cf41087d9146671c8b523a58a5f4ec4b801ad9452dfc5250c60f9",
+              "width": 32,
+              "height": 32
+            },
+            "icons/typecycle-64.png": {
+              "sha256": "ccd5f24f8c2e5de9acd202109ec0c9a11c4c44ad47507915b9206d824daf6b94",
+              "width": 64,
+              "height": 64
+            },
+            "icons/typecycle-128.png": {
+              "sha256": "27d226674eb0f81a8fb23ccc957966c5c9220c749e788d948d614d384902057b",
               "width": 128,
               "height": 128
             }
@@ -668,6 +786,50 @@
               "height": 512
             }
           }
+        },
+        "typecycle": {
+          "sourceKind": "original-generated-era-illustration",
+          "sources": {
+            "default": {
+              "file": "tooling/icon-generation/completion/masters/snow-leopard/typecycle.png",
+              "sha256": "b6fa02ad37b7b83567e18136d518b2f6aef2e09be0c0a1a13640f2a41224f5bc",
+              "prompt": "tooling/icon-generation/completion/prompts/snow-leopard/typecycle.txt"
+            }
+          },
+          "sizes": {
+            "16": "icons/typecycle-16.png",
+            "32": "icons/typecycle-32.png",
+            "64": "icons/typecycle-64.png",
+            "128": "icons/typecycle-128.png",
+            "512": "icons/typecycle-512.png"
+          },
+          "assets": {
+            "icons/typecycle-16.png": {
+              "sha256": "df07d781bc07e2ab6f63d8488a555f9d061531dc1c52aac9a08dfbfea145b621",
+              "width": 16,
+              "height": 16
+            },
+            "icons/typecycle-32.png": {
+              "sha256": "d8d8b704fd848bb3270faab5c1001be00209a260a7187daaf0ddcbf9f915f1ff",
+              "width": 32,
+              "height": 32
+            },
+            "icons/typecycle-64.png": {
+              "sha256": "cd9272ee3036181e8245281283954254c58d82336d8b7188ce1378291b55ae8a",
+              "width": 64,
+              "height": 64
+            },
+            "icons/typecycle-128.png": {
+              "sha256": "17b381852e465829155d5e4a783300b11c90f3f29613edc0d7133673c45523cf",
+              "width": 128,
+              "height": 128
+            },
+            "icons/typecycle-512.png": {
+              "sha256": "48a00c05d7022acc2e1ec33a0e04ed62c4622718dd84c8637c7d247479fffa55",
+              "width": 512,
+              "height": 512
+            }
+          }
         }
       }
     },
@@ -824,6 +986,44 @@
               "height": 128
             }
           }
+        },
+        "typecycle": {
+          "sourceKind": "original-generated-era-illustration",
+          "sources": {
+            "default": {
+              "file": "tooling/icon-generation/completion/masters/yosemite/typecycle.png",
+              "sha256": "e2011368c83e13f4db8304344e274eb35e790bb34a3dd83d37d7c62bcbc1c791",
+              "prompt": "tooling/icon-generation/completion/prompts/yosemite/typecycle.txt"
+            }
+          },
+          "sizes": {
+            "16": "icons/typecycle-16.png",
+            "32": "icons/typecycle-32.png",
+            "64": "icons/typecycle-64.png",
+            "128": "icons/typecycle-128.png"
+          },
+          "assets": {
+            "icons/typecycle-16.png": {
+              "sha256": "729681c16a9020c2ab9371a7504b8f77630afeb988e0e1123fdfe522aca92d4d",
+              "width": 16,
+              "height": 16
+            },
+            "icons/typecycle-32.png": {
+              "sha256": "893f650b64f18aa5b53691bb60a0c433b23d22ee99dabec58c53ccce1b0dafd6",
+              "width": 32,
+              "height": 32
+            },
+            "icons/typecycle-64.png": {
+              "sha256": "4fd0a0466bad235cf2d01f0b9cd91a559dcd7570a8c7d6e9c1ea273124504198",
+              "width": 64,
+              "height": 64
+            },
+            "icons/typecycle-128.png": {
+              "sha256": "72ea383347f43396f6fbb003e230e15c418f82b852ff9d7e08bcb3da1da8c2e4",
+              "width": 128,
+              "height": 128
+            }
+          }
         }
       }
     },
@@ -976,6 +1176,44 @@
             },
             "icons/clioWrite-128.png": {
               "sha256": "fd4c933fa377d6f380fa1249204af88a33528f581b6e6d962f97ff856346e672",
+              "width": 128,
+              "height": 128
+            }
+          }
+        },
+        "typecycle": {
+          "sourceKind": "original-generated-era-illustration",
+          "sources": {
+            "default": {
+              "file": "tooling/icon-generation/completion/masters/big-sur/typecycle.png",
+              "sha256": "894c8738f4c2c6edf9643afc7832f1be717e9891862a63ef675d4cfb6b6f4236",
+              "prompt": "tooling/icon-generation/completion/prompts/big-sur/typecycle.txt"
+            }
+          },
+          "sizes": {
+            "16": "icons/typecycle-16.png",
+            "32": "icons/typecycle-32.png",
+            "64": "icons/typecycle-64.png",
+            "128": "icons/typecycle-128.png"
+          },
+          "assets": {
+            "icons/typecycle-16.png": {
+              "sha256": "9ad1230496521c5ccaac02dc0919925490a9d1e08fb02fd4c1373a82bce1f699",
+              "width": 16,
+              "height": 16
+            },
+            "icons/typecycle-32.png": {
+              "sha256": "a9cf5622ba66477fd2559aa2e5870dcdd6de42171a7eaa055683f4907807dd56",
+              "width": 32,
+              "height": 32
+            },
+            "icons/typecycle-64.png": {
+              "sha256": "696c8c2a073ce467d56fca27a4f4b37e376a551147f6f5556a604f4baf5fc5b1",
+              "width": 64,
+              "height": 64
+            },
+            "icons/typecycle-128.png": {
+              "sha256": "50969b9385a522eac089c11d353cdecdbab6cc15e588aa61b2b90a7e97482774",
               "width": 128,
               "height": 128
             }
@@ -1360,6 +1598,44 @@
             },
             "icons/clioWrite-128.png": {
               "sha256": "ba90ed1cd4e37c520efe6d54fcfa42e050593ad94268f13fc205da2ea7d82028",
+              "width": 128,
+              "height": 128
+            }
+          }
+        },
+        "typecycle": {
+          "sourceKind": "original-generated-era-illustration",
+          "sources": {
+            "default": {
+              "file": "tooling/icon-generation/completion/masters/nextstep/typecycle.png",
+              "sha256": "8bdfb2025de25da750a758b1b3b696b8d6a370c04dce4bdc13b27ad4dfb8eb48",
+              "prompt": "tooling/icon-generation/completion/prompts/nextstep/typecycle.txt"
+            }
+          },
+          "sizes": {
+            "16": "icons/typecycle-16.png",
+            "32": "icons/typecycle-32.png",
+            "64": "icons/typecycle-64.png",
+            "128": "icons/typecycle-128.png"
+          },
+          "assets": {
+            "icons/typecycle-16.png": {
+              "sha256": "4e9724c991cdf4577e619e1a51b061ed268390a0f5bb68735441e4ca45ce0121",
+              "width": 16,
+              "height": 16
+            },
+            "icons/typecycle-32.png": {
+              "sha256": "e68025e14d6b02b121bf187df8b41ba328d8b32dd22351d362dadeb7f9e2079c",
+              "width": 32,
+              "height": 32
+            },
+            "icons/typecycle-64.png": {
+              "sha256": "67770f23594be84a965ab15fcde5e306477f091c42112f5aa3a6d7584efc115e",
+              "width": 64,
+              "height": 64
+            },
+            "icons/typecycle-128.png": {
+              "sha256": "1d0a57b9ce3b3a0ddf69aa5fe3a85168007425d951ef8d5fb39d8bf130ff9bad",
               "width": 128,
               "height": 128
             }
@@ -2004,11 +2280,113 @@
             "128-dark": "icons/clioWrite-128-dark.png",
             "128-clear": "icons/clioWrite-128-clear.png"
           }
+        },
+        "typecycle": {
+          "sourceKind": "original-generated-era-illustration",
+          "sources": {
+            "default": {
+              "file": "tooling/icon-generation/completion/masters/liquid-glass/typecycle.png",
+              "sha256": "e618a5efcc77245e263f24dd3d5c9a94e947691b3324a3bf38faf13a00122b14",
+              "prompt": "tooling/icon-generation/completion/prompts/liquid-glass/typecycle.txt"
+            },
+            "dark": {
+              "file": "tooling/icon-generation/completion/masters/liquid-glass/typecycle-dark.png",
+              "sha256": "0e63c9075067359bb56b79762072c27e1d4be9ca0e1ad5b7582182a0af75699c",
+              "prompt": "tooling/icon-generation/completion/prompts/liquid-glass/typecycle-dark.txt"
+            },
+            "clear": {
+              "file": "tooling/icon-generation/completion/masters/liquid-glass/typecycle-clear.png",
+              "sha256": "6cd7156b93f04c21ff572ddf5955ce0fe9fc143558844ff47df1b127d4fd635c",
+              "prompt": "tooling/icon-generation/completion/prompts/liquid-glass/typecycle-clear.txt"
+            }
+          },
+          "sizes": {
+            "16": "icons/typecycle-16-default.png",
+            "32": "icons/typecycle-32-default.png",
+            "64": "icons/typecycle-64-default.png",
+            "128": "icons/typecycle-128-default.png"
+          },
+          "assets": {
+            "icons/typecycle-16-default.png": {
+              "sha256": "a3987ce8f14d4ab20296df9fa54b4c63e68c9cdc93588716cadc378dd21ce3a6",
+              "width": 16,
+              "height": 16
+            },
+            "icons/typecycle-16-dark.png": {
+              "sha256": "7b5241f95e44bca382dcede5aae3689af3900ebf7c625bcb81192a2fafa91665",
+              "width": 16,
+              "height": 16
+            },
+            "icons/typecycle-16-clear.png": {
+              "sha256": "a1c29e57ac8b732b1ef19600373e7aa64dc6d557dafef192f57540eb16af9946",
+              "width": 16,
+              "height": 16
+            },
+            "icons/typecycle-32-default.png": {
+              "sha256": "d244a6eb31de684e72eaa90c683146b5c29a8b732c3d94979021911999d201c4",
+              "width": 32,
+              "height": 32
+            },
+            "icons/typecycle-32-dark.png": {
+              "sha256": "2d15cb75696aa6842e75921a9f1df8bd7c4cf431c0a194059f0ddc48f77e6d30",
+              "width": 32,
+              "height": 32
+            },
+            "icons/typecycle-32-clear.png": {
+              "sha256": "d0f630c61d217cedef5a7154468551781d681e4b7215fcbe6b61598b05c95b2f",
+              "width": 32,
+              "height": 32
+            },
+            "icons/typecycle-64-default.png": {
+              "sha256": "7ec85d84ad8a98be9ea082081d61235d7b195aa0c820b4e2ff1ba170fa265520",
+              "width": 64,
+              "height": 64
+            },
+            "icons/typecycle-64-dark.png": {
+              "sha256": "b0f953c8129e0d8e15ea501e9ae90643386c53095db87857a4aa4c804cb88581",
+              "width": 64,
+              "height": 64
+            },
+            "icons/typecycle-64-clear.png": {
+              "sha256": "7e831da6348c421eadffea9d8866979cf611a2b19b7f5b7673bd49c9b6cf82f9",
+              "width": 64,
+              "height": 64
+            },
+            "icons/typecycle-128-default.png": {
+              "sha256": "1af24b407977c33834c1ceb37ae19e9e7ba68e0faf56971bdaf61bf66823d76d",
+              "width": 128,
+              "height": 128
+            },
+            "icons/typecycle-128-dark.png": {
+              "sha256": "9f3626c5549d9217f707d3d0ccd4f46418c2ab87822f3fbb8d3cb2e4b74c87d5",
+              "width": 128,
+              "height": 128
+            },
+            "icons/typecycle-128-clear.png": {
+              "sha256": "ce15122962a86e462932dd64050236b61106582a5933d6f52e654d7b5cd6d87b",
+              "width": 128,
+              "height": 128
+            }
+          },
+          "appearanceSizes": {
+            "16-default": "icons/typecycle-16-default.png",
+            "16-dark": "icons/typecycle-16-dark.png",
+            "16-clear": "icons/typecycle-16-clear.png",
+            "32-default": "icons/typecycle-32-default.png",
+            "32-dark": "icons/typecycle-32-dark.png",
+            "32-clear": "icons/typecycle-32-clear.png",
+            "64-default": "icons/typecycle-64-default.png",
+            "64-dark": "icons/typecycle-64-dark.png",
+            "64-clear": "icons/typecycle-64-clear.png",
+            "128-default": "icons/typecycle-128-default.png",
+            "128-dark": "icons/typecycle-128-dark.png",
+            "128-clear": "icons/typecycle-128-clear.png"
+          }
         }
       }
     }
   },
-  "sourceSha256": "0dc6d09b4115c483ba7375a8b25c8d8561f4b2aea2340e987e34c2f3a5f3eb3c",
+  "sourceSha256": "888b4320427763f4f15d586136ff2012a14461d6accfa250fd07e6caac95dfff",
   "engine": "built-in Image Gen",
   "modelVersion": "not exposed by tool",
   "sizePolicy": "Native-size derivatives of individual generated masters; 1-bit optical threshold at 16/32, transparent fitted raster tiers elsewhere.",

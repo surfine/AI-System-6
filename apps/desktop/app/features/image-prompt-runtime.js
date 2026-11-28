@@ -1,22 +1,27 @@
+// @ts-check
 // Pure image-prompt writing runtime shared by Cover Glass and Image Prompt
 // Studio. No DOM, network, or storage dependencies; the model call happens in
 // the caller through the unified model layer.
 (function () {
   "use strict";
 
+  /** @param {any} [value] */
   function text(value) {
     return String(value == null ? "" : value).trim();
   }
 
+  /** @param {any} [value] */
   function escapeRegExp(value) {
     return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
 
+  /** @param {any} [source] @param {any} [heading] */
   function extractSection(source, heading) {
     const pattern = new RegExp(
       "##\\s*" + escapeRegExp(heading) + "[^\\n]*\\n([\\s\\S]*?)(?=\\n##\\s|$)",
       "i"
     );
+    /** @type {any} */
     const match = String(source || "").match(pattern);
     return (match ? match[1] : "").trim();
   }
@@ -25,6 +30,7 @@
    * Build the guardrailed messages for a ready-to-paste image-generation prompt.
    * The model must return exactly two sections: GPT-Image (natural-language
    * paragraph) and 通用 (compact structured prompt).
+   * @param {any} [options]
    */
   function buildImagePromptMessages(options = {}) {
     const idea = text(options.idea);
@@ -68,6 +74,7 @@
   /**
    * Split a model reply back into its two prompt strings.
    * @returns {{ gptImage: string, universal: string }}
+   * @param {any} [output]
    */
   function parseImagePromptResult(output) {
     return {

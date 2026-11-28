@@ -106,9 +106,9 @@ const test = createFeatureTest("lazy-command-loading");
     if (untestableHeadless.has(name)) continue;
     try {
       await ctx.loadLazyWindowModule(name);
-      const win = ctx.getWindow(name);
+      const win = ctx.AISystem6WindowManager.getWindow(name);
       if (!win) {
-        windowFailures.push(`${name}: loadLazyWindowModule() resolved but getWindow("${name}") found nothing`);
+        windowFailures.push(`${name}: loadLazyWindowModule() resolved but window.AISystem6WindowManager.getWindow("${name}") found nothing`);
       } else if (win.dataset.window !== name) {
         windowFailures.push(`${name}: the real window's dataset.window is "${win.dataset.window}", not "${name}"`);
       } else if (!win.classList.contains("window")) {

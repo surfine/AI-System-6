@@ -4,18 +4,14 @@
 // writing, score it, encourage the writer, or fill a missing fact with an
 // estimate.
 
-import vm from "node:vm";
+import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("finishing-receipt");
 
-const receiptSource = read("app/features/project-cd-print.js");
-const revisionsSource = read("app/core/document-revisions.js");
-// Windows whose markup moved into their own lazy module: the boot payload no
-// longer carries a window this module already loads on demand. These
-// assertions are about what the window CONTAINS, not which file stores it,
-// so they read both surfaces and stay true wherever it is built.
-const html = `${read("index.html")}\n${read("app/features/project-cd-print.js")}`;
+// The receipt window's markup lives in its lazy module, not in index.html: what it CONTAINS is
+// asserted on the booted desk below; index.html is read for the buttons that reopen it.
+const html = read("index.html");
 const css = read("styles/30-surfaces.css");
 const responsiveCss = read("styles/60-responsive.css");
 const config = read("app/core/config.js");
@@ -25,23 +21,25 @@ const manifest = read("tooling/runtime-manifest.mjs");
 const en = read("app/data/translations-en.js");
 const zh = read("app/data/translations-zh.js");
 
-// --- the receipt arithmetic runs headless ------------------------------------
+// --- the receipt arithmetic runs in the booted desk --------------------------
+//
+// The receipt is TypeScript now; its pure functions are installed by the lazy
+// Project CD module. Boot the desk, run that module through its own loader, and
+// call the installed functions with JSON values across the VM boundary.
 
-const context = { window: {}, console, crypto: { randomUUID: () => "id" } };
-vm.createContext(context);
-vm.runInContext(revisionsSource, context);
-// countMarkdownWords lives in the (much larger) export/import module; the
-// receipt only needs it as a fallback, so the contract stubs it here.
-vm.runInContext("function countMarkdownWords(text) { return String(text || '').length; }", context);
-vm.runInContext(receiptSource, context);
-vm.runInContext(`
-  globalThis.buildFinishingReceipt = buildFinishingReceipt;
-  globalThis.receiptOpeningLine = receiptOpeningLine;
-  globalThis.isReceiptQuotableLine = isReceiptQuotableLine;
-`, context);
-const { buildFinishingReceipt, receiptOpeningLine, isReceiptQuotableLine } = context;
+const vmw = createAppBootVm();
+await vmw.settleBoot();
+await vmw.run("AISystem6LazyLoader.ensureProjectCdPrintModule()");
+const call = (expression) => JSON.parse(vmw.run(`JSON.stringify(${expression})`));
+const buildFinishingReceipt = (item, revisions = []) =>
+  call(`buildFinishingReceipt(${JSON.stringify(item)}, ${JSON.stringify(revisions)})`);
+const receiptOpeningLine = (body) => call(`receiptOpeningLine(${JSON.stringify(body)})`);
+const isReceiptQuotableLine = (line) => vmw.run(`isReceiptQuotableLine(${JSON.stringify(line)})`);
 
-test.assert(typeof buildFinishingReceipt === "function", "the lazy module installs buildFinishingReceipt");
+test.assert(
+  vmw.run("typeof buildFinishingReceipt === 'function'"),
+  "the lazy module installs buildFinishingReceipt",
+);
 
 // Four drafts written over three days. Two lines from the first draft are
 // still in the burned text; the opening is replaced twice, then left alone.
@@ -103,12 +101,49 @@ test.assert(bare.drafts === 0 && bare.startedAt === "" && bare.keptQuote === "" 
   "with no stored revisions the receipt claims no history at all");
 test.assert(bare.words === 4, "the word count still comes from the burn itself");
 
+
+// --- the window the lazy module builds, and its clamp ------------------------
+
+const winSelector = '[data-window="finishingReceipt"]';
+const q = (selector) => vmw.run(`document.querySelector(${JSON.stringify(selector)})`);
+const win = q(winSelector);
+test.assert(!!win, "the lazy module builds the receipt window when it loads");
+test.assert(!read("index.html").includes('data-window="finishingReceipt"'), "and index.html no longer carries it");
+test.assert(win.classList.contains("info-window") && win.classList.contains("finishing-receipt-window"), "the receipt reuses the Get Info window shape");
+test.assert(q("#finishing-receipt-stats")?.tagName === "DL" && q("#finishing-receipt-stats").classList.contains("info-stats"), "the receipt window carries the Get Info stat list");
+test.assert(q("#finishing-receipt-kept")?.hidden === true && q("#finishing-receipt-kept").classList.contains("receipt-kept"), "the receipt window carries the kept-line block, hidden until there is a line");
+test.assert(q(`${winSelector} [data-system-icon="projectDisc"]`) !== null, "the receipt shows the Project CD it describes");
+test.assert(vmw.run(`document.querySelector("#finishing-receipt-name").textContent === tr("finishing_receipt_empty")`), "an empty receipt says there is none");
+
+// Draw the receipt, and read what the writer would see.
+vmw.run(`window.__clamped = []; var __realClamp = clampWindowToViewport; clampWindowToViewport = (w) => window.__clamped.push(w);`);
+const render = () => vmw.run(`renderFinishingReceipt(buildFinishingReceipt(${JSON.stringify(burned)}, ${JSON.stringify(revisions)}))`);
+const setHidden = (hidden) => vmw.run(`document.querySelector(${JSON.stringify(winSelector)}).classList.${hidden ? "add" : "remove"}("is-hidden")`);
+const setNarrow = (narrow) => vmw.run(`matchMedia = () => ({ matches: ${narrow}, addEventListener() {}, removeEventListener() {} })`);
+const clamps = () => vmw.run("window.__clamped.splice(0).length");
+test.assert(render() === true, "the receipt renders");
+test.assert(String(vmw.run(`document.querySelector("#finishing-receipt-stats").textContent`)).includes("42") && !q("#finishing-receipt-kept").hidden, "its stats list the words, and the kept line shows");
+setNarrow(false);
+setHidden(true);
+render();
+test.assert(clamps() === 0, "a receipt drawn before its window opens is not clamped (the burn path)");
+setHidden(false);
+render();
+test.assert(clamps() === 1, "a receipt rendered into an already-open window is pulled back onto the screen");
+setNarrow(true);
+render();
+test.assert(clamps() === 0, "on a phone the stylesheet owns the frame, so no absolute position is written");
+setNarrow(false);
+vmw.run("clampWindowToViewport = undefined; globalThis.clampWindowToViewport = undefined;");
+{
+  let threw = "";
+  try { render(); } catch (error) { threw = String(error?.message || error); }
+  test.assert(threw === "", `a page without the eager clamp helper still renders the receipt (${threw})`);
+}
+vmw.run("clampWindowToViewport = __realClamp");
+
 // --- the receipt is wired into the route -------------------------------------
 
-test.assertIncludes(html, 'data-window="finishingReceipt"', "the receipt window is registered in index.html");
-test.assertIncludes(html, 'id="finishing-receipt-stats"', "the receipt window carries the Get Info stat list");
-test.assertIncludes(html, 'id="finishing-receipt-kept"', "the receipt window carries the kept-line block");
-test.assertIncludes(html, 'data-system-icon="projectDisc"', "the receipt shows the Project CD it describes");
 test.assertIncludes(html, 'data-action="open-finishing-receipt"',
   "the Project CD window can reopen the receipt for the selected disc");
 test.assertIncludes(actions, 'registerCommand?.("open-finishing-receipt"',
@@ -126,9 +161,7 @@ test.assertNotIncludes(html, "app/features/project-cd-print.js",
 test.assertIncludes(windowManager, '"finishingReceipt"',
   "the receipt is presented as a dialog on a phone in portrait");
 
-// The window reuses Get Info geometry; only the quotation block is new.
-test.assertIncludes(html, 'windowClass: "info-window finishing-receipt-window"',
-  "the receipt reuses the Get Info window shape");
+// The window reuses Get Info geometry; only the quotation block is new (the window classes are asserted on the booted desk).
 test.assertIncludes(css, ".receipt-kept {", "the kept-line quotation has its own block style");
 test.assertNotMatches(css, /\.finishing-receipt-window\s*\{[^}]*\bwidth\s*:/,
   "the receipt introduces no window width of its own");
@@ -143,15 +176,6 @@ test.assertNotMatches(css, /\.finishing-receipt-window\s*\{[^}]*\bwidth\s*:/,
 // Measured before the fix at 912x420 (iPhone Air, landscape): the window ran
 // to y=546 against a 420px viewport, with 126px of stated fact unreachable.
 
-test.assertIncludes(receiptSource, "clampWindowToViewport(win)",
-  "a receipt rendered into an already-open window is pulled back onto the screen");
-// The width literal became the shared phone predicate on 2026-09-05: a phone
-// is a device class, not a width, and every inline copy of the old query
-// stopped applying the moment the device was turned sideways.
-test.assertIncludes(receiptSource, "isNarrowViewport()",
-  "on a phone the stylesheet owns the frame, so the clamp must not write an absolute left onto a centred window");
-test.assertMatches(receiptSource, /typeof clampWindowToViewport === "function"/,
-  "the lazy module guards the eager helper by typeof, never by a bare reference");
 test.assertMatches(responsiveCss, /@media \(max-height: 700px\) \{\s*\.finishing-receipt-window \.info-pane \{\s*overflow-y: auto;/,
   "on a short viewport the receipt pane scrolls rather than clipping a stated fact");
 

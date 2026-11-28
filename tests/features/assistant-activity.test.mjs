@@ -5,6 +5,7 @@
 // system permanently Busy.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
@@ -46,11 +47,13 @@ function createActivityContext(overrides = {}) {
     t: (key) => key,
     setStatus: () => {},
     openWindow: (name) => windowCalls.push(name),
+    AISystem6WindowManager: { openWindow: (name) => windowCalls.push(name) },
     bringAppToFront: () => {},
     activeAbortController: null,
-    window: {},
+    window: { AISystem6WindowManager: { openWindow: (name) => windowCalls.push(name) } },
     ...(overrides.globals || {}),
-  });
+  })
+installTrBridge(context);;
   vm.runInContext(activitySource, context);
   return { context, windowCalls, cancelCalls };
 }

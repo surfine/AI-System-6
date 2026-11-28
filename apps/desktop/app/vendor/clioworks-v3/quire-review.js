@@ -14,7 +14,7 @@
  * reviewer colours, compare/merge, comment balloons.
  *
  * Loaded lazily with the ClioWrite review windoid (config.js
- * ensureClioWriteReviewModule, after quire-adapter's codec). root.L resolves at
+ * window.AISystem6LazyLoader.ensureClioWriteReviewModule, after quire-adapter's codec). root.L resolves at
  * call time: the codec is loaded by the time a document is open.
  */
 (function (root) {

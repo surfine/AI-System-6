@@ -1,3 +1,4 @@
+// @ts-check
 // Window registry — the one place a window says what it is.
 //
 // A window used to be declared in eight places: an app-id map, a width table, a
@@ -33,7 +34,7 @@ const windowRegistry = Object.freeze({
     builtByModule: true,
     app: "system",
     onOpen: () => window.AISystem6About?.render?.(),
-    lazy: { ensure: () => ensureAboutModule() },
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureAboutModule() },
   },
   // About This Mac (关于本机) is an ordinary window built on demand
   // (app/features/about-this-mac.js): the agent-era facts the Apple menu's
@@ -45,28 +46,31 @@ const windowRegistry = Object.freeze({
     // The facts read per opening, and onOpen still sees the hidden window —
     // the reveal is where a read begins.
     onReveal: () => window.AISystem6AboutThisMac?.reveal?.(),
-    lazy: { ensure: () => ensureAboutThisMacModule() },
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureAboutThisMacModule() },
   },
   alarmClock: {
     app: "accessories",
     mobileOverlay: true,
     sidebar: true,
-    lazy: { ensure: () => ensureAlarmClockModule() },
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureAlarmClockModule() },
   },
   applications: {
     app: "finder",
     sidebar: true,
-    onOpen: () => renderStaticFinderWindow("applications"),
+    onOpen: () => {
+      renderStaticFinderWindow("applications");
+      window.AISystem6LazyLoader.ensureUserAppsModule()
+        .then(() => window.AISystem6UserApps?.load?.())
+        .then(() => {
+          const win = AISystem6WindowManager.getWindow("applications");
+          if (win && !win.classList.contains("is-hidden")) renderStaticFinderWindow("applications");
+        })
+        .catch(() => {});
+    },
   },
   assistant: {
     app: "clioTalk",
-    lazy: { ensure: () => ensureClioTalkShellModule() },
-  },
-  bureaucracyMeme: {
-    builtByModule: true,
-    app: "bureaucracyMeme",
-    onOpen: () => { if (typeof renderBureaucracyMemeGenerator === "function") renderBureaucracyMemeGenerator(); },
-    lazy: { ensure: () => ensureBureaucracyMemeModule() },
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureClioTalkShellModule() },
   },
   calculator: {
     app: "accessories",
@@ -76,6 +80,7 @@ const windowRegistry = Object.freeze({
     // Verified for WM4: no editor, iframe, video or running canvas, so the
     // collapsed shade may temporarily reveal this window's own DOM read-only.
     preview: "same-dom-readonly",
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureDeskSmallWindowsModule() },
   },
   chatFile: {
     app: "teachText",
@@ -85,18 +90,18 @@ const windowRegistry = Object.freeze({
     app: "accessories",
     mobileOverlay: true,
     sidebar: true,
-    lazy: { ensure: () => ensureMcpServersModule().then(() => window.AISystem6ChooserBook.ready()) },
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureMcpServersModule().then(() => window.AISystem6ChooserBook.ready()) },
     onOpen: () => window.AISystem6ChooserBook?.bind?.(),
   },
   claimCheck: {
     app: "teachText",
     opensAs: "reviewDesk",
-    onOpen: () => renderPipeline(),
+    onOpen: () => window.AISystem6WritingFlow?.renderPipeline?.(),
   },
   clioChart: {
     app: "clioChart",
     lazy: {
-    ensure: () => ensureClioChartModule(),
+    ensure: () => window.AISystem6LazyLoader.ensureClioChartModule(),
     attach: () => window.AISystem6ClioChart?.attach?.(),
   },
   },
@@ -105,7 +110,7 @@ const windowRegistry = Object.freeze({
     builtByModule: true,
     width: 760,
     lazy: {
-      ensure: () => ensureClioProjectModule(),
+      ensure: () => window.AISystem6LazyLoader.ensureClioProjectModule(),
       attach: () => window.AISystem6ClioProjectWindow?.attach?.(),
     },
     onOpen: () => window.AISystem6ClioProjectWindow?.render?.(),
@@ -113,7 +118,7 @@ const windowRegistry = Object.freeze({
   clioStage: {
     app: "clioStage",
     lazy: {
-    ensure: () => ensureClioStageModule(),
+    ensure: () => window.AISystem6LazyLoader.ensureClioStageModule(),
     attach: () => window.AISystem6ClioStage?.attach?.(),
   },
   },
@@ -124,13 +129,10 @@ const windowRegistry = Object.freeze({
     sidebar: true,
     // Read-only by nature; verified safe for the WM4 glance preview.
     preview: "same-dom-readonly",
-  },
-  cmfStudio: {
-    app: "cmfStudio",
-    width: 1080,
-    sidebar: true,
-    onOpen: () => { if (typeof renderCmfStudio === "function") renderCmfStudio(); },
-    lazy: { ensure: () => ensureCmfStudioModule() },
+    // Drawn on every open, so a window session restore brings back shows the
+    // held text (its module is lazy, so boot no longer paints it).
+    onOpen: () => renderClipboard(),
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureDeskSmallWindowsModule() },
   },
   contextPanel: {
     app: "clioTalk",
@@ -141,13 +143,13 @@ const windowRegistry = Object.freeze({
     app: "accessories",
     mobileOverlay: true,
     sidebar: true,
-    onOpen: ({ wasAlreadyOpen }) => { refreshControlPanelModels(); if (!wasAlreadyOpen && typeof setControlTab === "function") setControlTab(); },
+    onOpen: (/** @type {any} */ state) => { const { wasAlreadyOpen } = state || {}; refreshControlPanelModels(); if (!wasAlreadyOpen && typeof setControlTab === "function") setControlTab(); },
   },
   dictation: {
     app: "accessories",
     mobileOverlay: true,
-    onOpen: () => { if (typeof refreshDictationDestination === "function") refreshDictationDestination(); },
-    lazy: { ensure: () => ensureDictationPadModule() },
+    onOpen: () => { if (typeof window.AISystem6Dictation?.refreshDictationDestination === "function") window.AISystem6Dictation.refreshDictationDestination(); },
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureDictationPadModule() },
   },
   dictionary: {
     app: "accessories",
@@ -159,7 +161,7 @@ const windowRegistry = Object.freeze({
     lazy: {
     ensure: async () => {
       await ensureSystemDictionaryData();
-      await ensureDictionaryHelpModule();
+      await window.AISystem6LazyLoader.ensureDictionaryHelpModule();
     },
     // The writer's own word list is drawn on the way in. `typeof` and not
     // `?.()`: an undefined identifier is a ReferenceError, which the optional
@@ -186,6 +188,7 @@ const windowRegistry = Object.freeze({
     // This hook renders the MAIN instance — renderDocMap writes the main
     // window's tree. A second view is already built by its builder, so opening
     // one must not re-render the main map underneath it.
+    /** @param {{ win?: HTMLElement }} [options] */
     onOpen: ({ win } = {}) => {
       if (win?.dataset?.windowInstance) return;
       if (window.AISystem6DocMapLoaded) renderDocMap();
@@ -195,21 +198,13 @@ const windowRegistry = Object.freeze({
     app: "finder",
     sidebar: true,
   },
-  endfieldTerminal: {
-    app: "endfield",
-    sidebar: true,
-    onOpen: () => window.AISystem6EndfieldTerminal?.attach?.(),
-    lazy: {
-    ensure: () => ensureEndfieldTerminalModule(),
-    attach: () => window.AISystem6EndfieldTerminal?.attach?.(),
-  },
-  },
+
   fileInfo: {
     app: "finder",
   },
   findChange: {
     app: "accessories",
-    lazy: { ensure: () => ensureFindChangeModule() },
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureFindChangeModule() },
   },
   findFile: {
     app: "accessories",
@@ -217,7 +212,7 @@ const windowRegistry = Object.freeze({
     mobileOverlay: true,
     sidebar: true,
     lazy: {
-      ensure: () => ensureDeskFindModule(),
+      ensure: () => window.AISystem6LazyLoader.ensureDeskFindModule(),
       attach: () => {
         runFindFileSearch();
       },
@@ -228,7 +223,7 @@ const windowRegistry = Object.freeze({
     sidebar: true,
     onReveal: () => document.body.classList.add("has-find-path-open"),
     lazy: {
-    ensure: () => ensureFindPathModule(),
+    ensure: () => window.AISystem6LazyLoader.ensureFindPathModule(),
     attach: () => renderFindPathResults(),
   },
   },
@@ -241,7 +236,7 @@ const windowRegistry = Object.freeze({
     builtByModule: true,
     app: "finder",
     lazy: {
-    ensure: () => ensureProjectCdPrintModule(),
+    ensure: () => window.AISystem6LazyLoader.ensureProjectCdPrintModule(),
     attach: () => window.attachFinishingReceipt?.(),
   },
   },
@@ -259,7 +254,7 @@ const windowRegistry = Object.freeze({
     app: "imagePromptStudio",
     builtByModule: true,
     lazy: {
-    ensure: () => ensureImagePromptStudioModule(),
+    ensure: () => window.AISystem6LazyLoader.ensureImagePromptStudioModule(),
     attach: () => window.AISystem6ImagePromptStudio?.render?.(),
     appearanceAttach: () => window.AISystem6ImagePromptStudio?.render?.(),
   },
@@ -284,19 +279,19 @@ const windowRegistry = Object.freeze({
     builtByModule: true,
     // The window frame comes from the Quick Draft bundle that also renders it,
     // so a restore or an Appearance probe can raise the frame through the shared
-    // boundary; openWindow's own branch still calls openLightroom to fill it.
-    lazy: { ensure: () => ensureQuickDraftModule() },
+    // boundary; window.AISystem6WindowManager.openWindow's own branch still calls openLightroom to fill it.
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureQuickDraftModule() },
   },
   liquidCover: {
     app: "liquidCover",
     builtByModule: true,
     // Cover Glass builds its own window, so loading the module is not the same
     // as having a window: installLiquidCoverWindow() is what puts one on the
-    // desk. openWindow reaches that through AISystem6LiquidCover.open(), but a
+    // desk. window.AISystem6WindowManager.openWindow reaches that through AISystem6LiquidCover.open(), but a
     // caller holding only the registry -- appearance verification is the one
     // that does -- had no way in, and reported the window as never mounting.
     lazy: {
-      ensure: () => ensureLiquidCoverModule(),
+      ensure: () => window.AISystem6LazyLoader.ensureLiquidCoverModule(),
       appearanceAttach: () => installLiquidCoverWindow(),
     },
   },
@@ -306,7 +301,7 @@ const windowRegistry = Object.freeze({
     mobileOverlay: true,
     sidebar: true,
     onOpen: () => { if (!memoryCardsHasGame()) newMemoryCardsGame(); renderMemoryCards(); },
-    lazy: { ensure: () => ensureMemoryCardsModule() },
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureMemoryCardsModule() },
   },
   notePad: {
     app: "accessories",
@@ -319,6 +314,7 @@ const windowRegistry = Object.freeze({
     // Stickies at Notes; this window is only reachable from a saved session
     // until its markup retires (it is still the eager DA several contracts use).
     onOpen: () => renderNotePadPage(),
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureDeskSmallWindowsModule() },
   },
   notificationCenter: {
     app: "accessories",
@@ -326,30 +322,12 @@ const windowRegistry = Object.freeze({
     mobileOverlay: true,
     sidebar: true,
     onOpen: () => renderNotificationCenter(),
-  },
-  // The original film, watched where a desktop watches things: in a window of
-  // its own, centered on the work area, rather than in a slab inside the quiz's
-  // own pane. It is the same application (one MultiFinder entry, one lifecycle,
-  // one lazy module) and a second window.
-  oneMoreTuneFilm: {
-    app: "oneMoreTune",
-    builtByModule: true,
-    centered: true,
-    // Load, then build — the same shape the SideAsk pad uses, and for the same
-    // reason: a module that is only loaded leaves a registered window nobody
-    // ever built. The width is the stylesheet's (880px there), not a second
-    // copy of the number here.
-    lazy: {
-      ensure: async () => {
-        await ensureOneMoreTuneModule();
-        window.AISystem6OneMoreTune?.installFilmWindow?.();
-      },
-    },
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureDeskSmallWindowsModule() },
   },
   outline: {
     app: "teachText",
-    onOpen: () => renderPipeline(),
-    lazy: { ensure: () => ensureWritingFlowModule() },
+    onOpen: () => window.AISystem6WritingFlow?.renderPipeline?.(),
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureWritingFlowModule() },
   },
   pageSetup: {
     app: "finder",
@@ -369,11 +347,12 @@ const windowRegistry = Object.freeze({
     sidebar: true,
     onOpen: () => renderStaticFinderWindow("projectDisks"),
     lazy: {
-      ensure: () => ensureSharedProjectDisksIndexModule(),
+      ensure: () => window.AISystem6LazyLoader.ensureSharedProjectDisksIndexModule(),
     },
   },
   projectInfo: {
     app: "finder",
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureDeskSmallWindowsModule() },
   },
   // Looking inside a demonstration disk before copying it. A desk accessory, so
   // in single-tasking Finder mode it floats over the folder it was opened from
@@ -383,7 +362,7 @@ const windowRegistry = Object.freeze({
     app: "accessories",
     mobileOverlay: true,
     lazy: {
-      ensure: () => ensureDiskPeekModule(),
+      ensure: () => window.AISystem6LazyLoader.ensureDiskPeekModule(),
       attach: () => window.AISystem6DiskPeek?.attach?.(),
     },
   },
@@ -394,7 +373,7 @@ const windowRegistry = Object.freeze({
     mobileOverlay: true,
     sidebar: true,
     lazy: {
-      ensure: () => ensureProjectPeekModule(),
+      ensure: () => window.AISystem6LazyLoader.ensureProjectPeekModule(),
       attach: () => {
         if (typeof mountProjectPeekRuntime === "function") mountProjectPeekRuntime();
       },
@@ -414,11 +393,12 @@ const windowRegistry = Object.freeze({
     mobileOverlay: true,
     sidebar: true,
     onOpen: () => newPuzzleGame({ announce: false }),
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureDeskSmallWindowsModule() },
   },
   questionSheet: {
     app: "teachText",
-    onOpen: () => renderPipeline(),
-    lazy: { ensure: () => ensureWritingFlowModule() },
+    onOpen: () => window.AISystem6WritingFlow?.renderPipeline?.(),
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureWritingFlowModule() },
   },
   quickDraft: {
     app: "quickDraft",
@@ -438,14 +418,15 @@ const windowRegistry = Object.freeze({
   },
   rebuildFlow: {
     app: "teachText",
-    // Built by app/features/rebuild-flow.js, which loads with Writing Flow.
+    // Built by the TypeScript window (packages/desk-islands/src/windows/rebuild-flow),
+    // which installs when Writing Flow loads.
     builtByModule: true,
     onOpen: () => renderRebuildFlow(),
-    lazy: { ensure: () => ensureWritingFlowModule() },
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureWritingFlowModule() },
   },
   reviewDesk: {
     app: "teachText",
-    onOpen: () => { renderPipeline(); renderStyleCheckSections(); renderClaimCheckSections(); },
+    onOpen: () => { window.AISystem6WritingFlow?.renderPipeline?.(); renderStyleCheckSections(); renderClaimCheckSections(); },
   },
   saveChat: {
     app: "clioTalk",
@@ -458,8 +439,8 @@ const windowRegistry = Object.freeze({
   },
   sectionDrafts: {
     app: "teachText",
-    onOpen: () => renderPipeline(),
-    lazy: { ensure: () => ensureWritingFlowModule() },
+    onOpen: () => window.AISystem6WritingFlow?.renderPipeline?.(),
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureWritingFlowModule() },
   },
   sideAskPad: {
     app: "accessories",
@@ -470,7 +451,7 @@ const windowRegistry = Object.freeze({
     // loads leaves the desk with a registered window nobody ever built.
     lazy: {
       ensure: async () => {
-        await ensureSideAskPadModule();
+        await window.AISystem6LazyLoader.ensureSideAskPadModule();
         if (typeof sideAskPad === "function") sideAskPad();
       },
     },
@@ -479,7 +460,7 @@ const windowRegistry = Object.freeze({
     app: "soundscape",
     sidebar: true,
     lazy: {
-    ensure: () => ensureSoundscapeModule(),
+    ensure: () => window.AISystem6LazyLoader.ensureSoundscapeModule(),
     attach: () => window.AISystem6Soundscape?.attach?.(),
   },
   },
@@ -494,7 +475,7 @@ const windowRegistry = Object.freeze({
     lazy: {
     ensure: async () => {
       await ensureSystemDictionaryData();
-      await ensureDictionaryHelpModule();
+      await window.AISystem6LazyLoader.ensureDictionaryHelpModule();
     },
   },
   },
@@ -518,7 +499,7 @@ const windowRegistry = Object.freeze({
     app: "themeLab",
     builtByModule: true,
     lazy: {
-    ensure: () => ensureThemeLabModule(),
+    ensure: () => window.AISystem6LazyLoader.ensureThemeLabModule(),
     attach: () => window.AISystem6ThemeLab?.restore?.(),
   },
   },
@@ -532,7 +513,7 @@ const windowRegistry = Object.freeze({
     instances: "multi",
     instanceModule: "app/features/time-machine-instances.js",
     lazy: {
-    ensure: () => ensureTimeMachineModule(),
+    ensure: () => window.AISystem6LazyLoader.ensureTimeMachineModule(),
     attach: () => window.AISystem6TimeMachine?.attach?.(),
   },
   },
@@ -544,7 +525,7 @@ const windowRegistry = Object.freeze({
     sidebar: true,
     preview: "same-dom-readonly",
     lazy: {
-      ensure: () => ensureTodoDaModule(),
+      ensure: () => window.AISystem6LazyLoader.ensureTodoDaModule(),
       attach: () => window.AISystem6Stickies?.attach?.(),
       appearanceAttach: () => window.AISystem6Stickies?.attach?.(),
     },
@@ -553,7 +534,7 @@ const windowRegistry = Object.freeze({
   translationPad: {
     app: "accessories",
     mobileOverlay: true,
-    lazy: { ensure: () => ensureTranslationPadModule() },
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureTranslationPadModule() },
   },
   trash: {
     app: "finder",
@@ -565,6 +546,7 @@ const windowRegistry = Object.freeze({
     mobileOverlay: true,
     sidebar: true,
     onOpen: () => renderWritingBell(),
+    lazy: { ensure: () => window.AISystem6LazyLoader.ensureDeskSmallWindowsModule() },
   },
   // Windows declared whole in the admission table (the rows with an `api`):
   // the games and the labs whose record is only "built by my module, ensured
@@ -584,43 +566,71 @@ const retiredWindowNames = Object.freeze({
   controlStripModules: "control",
 });
 
-function currentWindowName(name) {
-  return retiredWindowNames[name] || name;
+/**
+ * @param {any} name
+ * @returns {any}
+ */
+function windowRegistryCurrentWindowName(name) {
+  return /** @type {Record<string, string>} */ (retiredWindowNames)[name] || name;
 }
 
-function getWindowRecord(name) {
-  return windowRegistry[String(name || "")] || null;
+/**
+ * @param {any} name
+ * @returns {any}
+ */
+function windowRegistryGetWindowRecord(name) {
+  const literal = /** @type {Record<string, any>} */ (windowRegistry)[String(name || "")];
+  if (literal) return literal;
+  // A user app is admitted after boot by the lazy user-apps module, which
+  // registers its records beside this frozen table.
+  return window.AISystem6UserWindowRecords?.get(String(name || "")) || null;
 }
 
 // Every window belongs to an application. A name the registry has never heard
 // of used to fall through to "finder", which is a plausible wrong answer — the
 // worst kind. It still falls back, because a dialog opened before its record
 // exists must not take the desk down, but the gate makes the fallback unused.
-function registeredWindowAppId(name) {
-  return getWindowRecord(name)?.app || "finder";
+/**
+ * @param {any} name
+ * @returns {any}
+ */
+function windowRegistryRegisteredWindowAppId(name) {
+  return windowRegistryGetWindowRecord(name)?.app || "finder";
 }
 
-function registeredWindowWidth(name) {
-  const width = getWindowRecord(name)?.width;
+/**
+ * @param {any} name
+ * @returns {any}
+ */
+function windowRegistryRegisteredWindowWidth(name) {
+  const width = windowRegistryGetWindowRecord(name)?.width;
   if (typeof width === "number") return width;
   if (Array.isArray(width)) return readPixelToken(width[0], width[1]);
   return null;
 }
 
-function isMobileOverlayWindow(name) {
-  return getWindowRecord(name)?.mobileOverlay === true;
+/**
+ * @param {any} name
+ * @returns {any}
+ */
+function windowRegistryIsMobileOverlayWindow(name) {
+  return windowRegistryGetWindowRecord(name)?.mobileOverlay === true;
 }
 
 // A centered window sits in the middle of the work area instead of taking a
 // cascade slot: About, and the film One More Tune opens. It is a property of the
 // window, so it is declared here with the rest of them rather than kept as a
 // second list inside the manager.
-function isCenteredWindow(name) {
-  return getWindowRecord(name)?.centered === true;
+/**
+ * @param {any} name
+ * @returns {any}
+ */
+function windowRegistryIsCenteredWindow(name) {
+  return windowRegistryGetWindowRecord(name)?.centered === true;
 }
 
-function sidebarWindowNames() {
-  return Object.keys(windowRegistry).filter((name) => windowRegistry[name].sidebar === true);
+function windowRegistrySidebarWindowNames() {
+  return Object.keys(windowRegistry).filter((name) => /** @type {Record<string, any>} */ (windowRegistry)[name].sidebar === true);
 }
 
 // WM4 peek capability. Default is "metadata": a collapsed window may only be
@@ -634,20 +644,34 @@ const sameDomReadonlyPreviewNames = new Set([
   "notePad", "todo",
 ]);
 
-function windowPreviewCapability(name) {
-  const record = getWindowRecord(name);
+/**
+ * @param {any} name
+ * @returns {any}
+ */
+function windowRegistryWindowPreviewCapability(name) {
+  const record = windowRegistryGetWindowRecord(name);
   if (record?.preview) return record.preview;
   return sameDomReadonlyPreviewNames.has(String(name || "")) ? "same-dom-readonly" : "metadata";
 }
 
-function lazyWindowRecord(name) {
-  return getWindowRecord(name)?.lazy || null;
+/**
+ * @param {any} name
+ * @returns {any}
+ */
+function windowRegistryLazyWindowRecord(name) {
+  return windowRegistryGetWindowRecord(name)?.lazy || null;
 }
 
 // One call site per phase, so the order of hooks is the order of the registry
 // rather than the order somebody happened to add an `if` to a 5,000-line file.
-function runWindowHook(name, phase, context = {}) {
-  const hook = getWindowRecord(name)?.[phase];
+/**
+ * @param {any} name
+ * @param {any} phase
+ * @param {any} context
+ * @returns {any}
+ */
+function windowRegistryRunWindowHook(name, phase, context = {}) {
+  const hook = windowRegistryGetWindowRecord(name)?.[phase];
   if (typeof hook !== "function") return;
   try {
     hook(context);
@@ -655,3 +679,18 @@ function runWindowHook(name, phase, context = {}) {
     console.warn(`Window hook failed: ${name}.${phase}`, error);
   }
 }
+
+// The registry's read face (P4 pre-B): callers ask this object instead of the
+// bare globals; the bare names stay beside it until every call site moves.
+window.AISystem6WindowRegistry = Object.freeze({
+  getWindowRecord: windowRegistryGetWindowRecord,
+  currentWindowName: windowRegistryCurrentWindowName,
+  lazyWindowRecord: windowRegistryLazyWindowRecord,
+  registeredWindowAppId: windowRegistryRegisteredWindowAppId,
+  registeredWindowWidth: windowRegistryRegisteredWindowWidth,
+  isMobileOverlayWindow: windowRegistryIsMobileOverlayWindow,
+  isCenteredWindow: windowRegistryIsCenteredWindow,
+  windowPreviewCapability: windowRegistryWindowPreviewCapability,
+  runWindowHook: windowRegistryRunWindowHook,
+  sidebarWindowNames: windowRegistrySidebarWindowNames,
+});

@@ -7,6 +7,7 @@
 // persona. Cultural premises are honest about their kind. Drives the REAL
 // lazy module.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("reading-layers-r06");
@@ -15,7 +16,8 @@ const source = read("app/features/reading-layers.js");
 const context = { console, String, Number, JSON, Math, Array, Object, Set, Error, Boolean, Promise, Date };
 context.globalThis = context; context.window = context;
 context.clioRunHash = (t) => "h";
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 vm.runInContext(source, context, { filename: "reading-layers.vm.js" });
 const api = context.window.AISystem6ReadingLayers;
 test.assert(!!api && typeof api.buildLayers === "function" && typeof api.copyLayer === "function",

@@ -61,7 +61,7 @@ test.assert(/[一-鿿]/.test(zhDetail), `ZH detail is actually Chinese (got "${z
 // lmstudio-shaped note table.
 ctx.currentLanguage = "en";
 const cloudDetail = ctx.friendlyErrorDetail({ message: "cloud_invalid_key" });
-test.assert(cloudDetail === ctx.t("cloud_invalid_key"), `cloud_invalid_key resolves to its own translation (got "${cloudDetail}")`);
+test.assert(cloudDetail === ctx.tr("cloud_invalid_key"), `cloud_invalid_key resolves to its own translation (got "${cloudDetail}")`);
 
 // An already-human message (real Chinese content, not a transport code)
 // passes through unchanged rather than being replaced by a generic note.
@@ -86,16 +86,21 @@ test.assert(/上下文/.test(budgetZh) && !budgetZh.includes("Final chat payload
 
 // --- 2. reportWritingRouteModelFailure never surfaces the raw code ---------
 
+// reportWritingRouteModelFailure now sits inside the persistence-status module
+// next to setStatus and pushSystemNotification, so it calls them privately and
+// a stub on the context never sees the call. The test reads what the writer
+// would see instead: the status line element, and the notification center as
+// the settings snapshot persists it.
 async function captureRouteFailure(error, label, { modelReady = true } = {}) {
-  const statusCalls = [];
-  const notifications = [];
-  ctx.setStatus = (text) => statusCalls.push(text);
+  ctx.clearSystemNotifications();
+  ctx.document.querySelector("#status").textContent = "";
   ctx.modelReadyForRequests = () => modelReady;
-  ctx.pushSystemNotification = (message, options) => {
-    notifications.push({ message, options });
-    return "notification-id";
-  };
   await ctx.reportWritingRouteModelFailure(error, label);
+  const statusCalls = [ctx.document.querySelector("#status").textContent].filter(Boolean);
+  const notifications = ctx.settingsSnapshotPayload().systemNotifications.map((entry) => ({
+    message: entry.message,
+    options: { state: entry.state, windowName: entry.windowName, actionLabelKey: entry.actionLabelKey },
+  }));
   return { statusCalls, notifications };
 }
 
@@ -134,7 +139,7 @@ ctx.currentLanguage = "zh";
   test.assertIncludes(writingFlow, "let reportedFailure = false", "AI Draft tracks whether a model refusal was already reported");
   test.assertIncludes(writingFlow, "if (!reportedFailure) clearStatus()", "AI Draft does not wipe an honest failure receipt");
   test.assertNotIncludes(writingFlow, 'console.error("Drafting failed"', "AI Draft does not console.error expected model refusals");
-  test.assertIncludes(outlineClaim, "await reportWritingRouteModelFailure(error, t(\"section_drafts\"))", "AI Suggestions uses the shared route failure reporter");
+  test.assertIncludes(outlineClaim, "await reportWritingRouteModelFailure(error, tr(\"section_drafts\"))", "AI Suggestions uses the shared route failure reporter");
   test.assertIncludes(outlineClaim, "if (!reportedFailure) clearStatus()", "AI Suggestions does not wipe an honest failure receipt");
   test.assertNotIncludes(outlineClaim, 'console.error("Suggest draft failed"', "AI Suggestions does not console.error expected model refusals");
 }
@@ -144,7 +149,7 @@ ctx.currentLanguage = "zh";
   const heldPlaceSource = readFileSync(new URL("../../apps/desktop/app/core/held-place.js", import.meta.url), "utf8");
   test.assertIncludes(
     heldPlaceSource,
-    'setStatus(t(deskPersistenceWritable ? "held_thought_caught" : "held_thought_save_failed", position.title));',
+    'setStatus(tr(deskPersistenceWritable ? "held_thought_caught" : "held_thought_save_failed", position.title));',
     "holdThatThought() says the save failed instead of claiming it caught the thought",
   );
 }
@@ -179,7 +184,7 @@ ctx.currentLanguage = "zh";
 // restart_save_failed_cancelled) exist in both translations-en.js and
 // translations-zh.js (checked directly above this comment).
 test.assertIncludes(
-  ctx.t("shutdown_save_failed") && "ok",
+  ctx.tr("shutdown_save_failed") && "ok",
   "ok",
   "shutdown_save_failed resolves to real copy in the currently active language (smoke check only - see comment above for why this is not a full executing proof)"
 );

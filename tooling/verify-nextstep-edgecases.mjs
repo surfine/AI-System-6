@@ -18,7 +18,7 @@ const action = (page, name) => palette(page).locator(`[data-nextstep-action="${n
 async function fixture(page) {
   const ids = await page.evaluate(async () => {
     await setFinderEnvironment("multifinder", { persistStartup: false });
-    await openWindow("projects");
+    await window.AISystem6WindowManager.openWindow("projects");
     selectedFolderId = "all";
     const now = new Date().toISOString();
     const a = { id: crypto.randomUUID(), projectId: activeProjectId, folderId: null,
@@ -47,7 +47,7 @@ add("finder-open-root", ["NS-17", "NS-10"], async (page) => {
   const ids = await fixture(page);
   const file = page.locator(`.nextstep-finder-columns [data-object-id="${ids.a}"]`);
   await file.dblclick();
-  await page.waitForFunction((id) => activeTextFileId === id && !getWindow("teachText").classList.contains("is-hidden"), ids.a);
+  await page.waitForFunction((id) => activeTextFileId === id && !window.AISystem6WindowManager.getWindow("teachText").classList.contains("is-hidden"), ids.a);
   assert.equal(await page.evaluate(() => teachTextBodyInput.value), "Original A");
   await page.locator('[data-dock-key="app:finder"]').dblclick();
   await file.click();
@@ -135,7 +135,7 @@ add("shelf-project-race-export", ["NS-19", "NS-18"], async (page) => {
     const reference = { id: crypto.randomUUID(), projectId: projectA, name: "Private Shelf Source A",
       body: "Reference A original text", chunks: [], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
     await putStoredProjectReference(reference);
-    await loadActiveProjectReferences();
+    await window.AISystem6ProjectDisk.loadActiveProjectReferences();
     renderProjectDisks();
     return { projectA, projectB: projectB.id, reference: reference.id };
   });
@@ -256,9 +256,9 @@ add("tier-reorder", ["NS-23"], async (page) => {
   // front one.
   await page.evaluate(async () => {
     await setFinderEnvironment("multifinder", { persistStartup: false });
-    await openWindow("projects");
-    await openWindow("applications");
-    focusWindow(getWindow("projects"), true);
+    await window.AISystem6WindowManager.openWindow("projects");
+    await window.AISystem6WindowManager.openWindow("applications");
+    window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("projects"), true);
   });
   const tierOrder = () => page.evaluate(() => [...document.querySelectorAll(".window[data-window]")]
     .filter((win) => windowStackLayer(win) === "normal" && !win.classList.contains("is-hidden")
@@ -283,11 +283,11 @@ add("tier-reorder", ["NS-23"], async (page) => {
   // silently moving something.
   await page.evaluate(() => {
     for (const win of document.querySelectorAll(".window[data-window]")) {
-      if (win !== getWindow("projects")) win.classList.add("is-hidden");
+      if (win !== window.AISystem6WindowManager.getWindow("projects")) win.classList.add("is-hidden");
     }
   });
-  assert.equal(await page.evaluate(() => handleAction("nextstep-window-front")), false, "a single-window tier refuses the reorder");
-  assert.equal(await page.evaluate(() => handleAction("nextstep-window-back")), false, "in both directions");
+  assert.equal(await page.evaluate(() => window.AISystem6Actions.handleAction("nextstep-window-front")), false, "a single-window tier refuses the reorder");
+  assert.equal(await page.evaluate(() => window.AISystem6Actions.handleAction("nextstep-window-back")), false, "in both directions");
 });
 
 const chosen = requested.length ? scenes.filter(({ name }) => requested.includes(name)) : scenes;

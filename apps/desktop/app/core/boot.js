@@ -1,3 +1,4 @@
+// @ts-check
 // Startup orchestration for app.js.
 
 let bootInProgress = false;
@@ -16,7 +17,7 @@ function registerRuntimeRenderTasks() {
     projectReferences: [renderProjectReferences, "projects"],
     mountedTextDisk: renderMountedTextDisk,
     contextPanel: renderContextPanel,
-    pipeline: renderPipeline,
+    pipeline: () => window.AISystem6WritingFlow?.renderPipeline?.(),
     readerTabs: renderReaderTabs,
     menuState: updateMenuState,
     menuStatus: updateMenuStatus,
@@ -60,7 +61,7 @@ async function startBootWithoutSession() {
     // IndexedDB can be the hang that put us on Sad Mac — do not wait on it.
     await Promise.race([
       clearWorkingSession().catch(() => {}),
-      new Promise((resolve) => setTimeout(resolve, 1200)),
+      new Promise((/** @type {any} */ resolve) => setTimeout(resolve, 1200)),
     ]);
   } catch (error) {
     console.warn("Could not clear the Working Session for safe startup.", error);
@@ -80,12 +81,21 @@ function consumeBootSkipSessionFlag() {
 }
 
 function wireBootFailureActions() {
-  const retryControl = document.getElementById("boot-retry");
+  const retryControl = /** @type {any} */ (document.getElementById("boot-retry"));
   if (!retryControl || retryControl.dataset.wired === "true") return;
   retryControl.dataset.wired = "true";
   retryControl.addEventListener("click", () => retryBoot());
-  document.getElementById("boot-without-session")?.addEventListener("click", () => startBootWithoutSession());
-  document.getElementById("boot-recovery")?.addEventListener("click", () => openBootRecovery());
+  /** @type {any} */ (document.getElementById("boot-without-session"))?.addEventListener("click", () => startBootWithoutSession());
+  /** @type {any} */ (document.getElementById("boot-recovery"))?.addEventListener("click", () => openBootRecovery());
+}
+
+function resetBootFailureUi() {
+  // The safety net can declare failure while boot is merely slow (the O101
+  // false positive): boot then finishes anyway. appReady=ready is the truth
+  // about success, so the recovery actions and the slow face yield to it
+  // instead of riding into the next boot screen.
+  document.getElementById("boot-failure-actions")?.classList.add("is-hidden");
+  document.getElementById("boot-screen")?.classList.remove("is-slow");
 }
 
 async function bootRecoveryStatus() {
@@ -110,7 +120,7 @@ async function bootRecoveryStatus() {
   try {
     // Any disk's scene counts, not just the mounted one.
     await migrateWorkingSessionStorage();
-    session = (await listWorkingSessionScopeKeys()).length ? "available" : "unavailable";
+    session = (await window.AISystem6WorkingSession.listWorkingSessionScopeKeys()).length ? "available" : "unavailable";
   } catch {}
   try {
     aiConfig = localStorage.getItem("ai-system6-cloud-config") ? "available" : "unavailable";
@@ -123,11 +133,12 @@ async function bootRecoveryStatus() {
   };
 }
 
+/** @type {any[]} */
 let recoveryProjectsCache = [];
 let selectedRecoveryProjectId = "";
 
 async function renderRecoveryProjectList() {
-  const list = document.getElementById("boot-recovery-projects-list");
+  const list = /** @type {any} */ (document.getElementById("boot-recovery-projects-list"));
   if (!list) return;
   await ensureRecoveryStorage().catch(() => {});
   recoveryProjectsCache = await window.AISystem6RecoveryStorage?.listRecoverableProjects?.() || [];
@@ -135,15 +146,15 @@ async function renderRecoveryProjectList() {
   if (!recoveryProjectsCache.length) {
     const empty = document.createElement("p");
     empty.className = "finder-operation-lede";
-    empty.textContent = t("boot_recovery_no_projects");
+    empty.textContent = tr("boot_recovery_no_projects");
     list.append(empty);
     selectedRecoveryProjectId = "";
     return;
   }
-  if (!selectedRecoveryProjectId || !recoveryProjectsCache.some((project) => project.id === selectedRecoveryProjectId)) {
+  if (!selectedRecoveryProjectId || !recoveryProjectsCache.some((/** @type {any} */ project) => project.id === selectedRecoveryProjectId)) {
     selectedRecoveryProjectId = recoveryProjectsCache[0].id;
   }
-  recoveryProjectsCache.forEach((project) => {
+  recoveryProjectsCache.forEach((/** @type {any} */ project) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "finder-operation-item btn";
@@ -166,24 +177,24 @@ async function renderRecoveryProjectList() {
 }
 
 function openBootRecovery() {
-  const dialog = document.getElementById("boot-recovery-modal");
+  const dialog = /** @type {any} */ (document.getElementById("boot-recovery-modal"));
   if (!dialog || typeof dialog.showModal !== "function") return;
-  const note = document.getElementById("boot-recovery-note");
-  const label = (available) => t(available ? "boot_recovery_available" : "boot_recovery_unavailable");
-  const storageLabel = (status) => ({
-    persistent: t("project_storage_persistent"),
-    managed: t("project_storage_managed"),
-    unavailable: t("project_storage_unavailable"),
-  }[status.storage] || t("boot_recovery_available"));
+  const note = /** @type {any} */ (document.getElementById("boot-recovery-note"));
+  const label = (/** @type {any} */ available) => tr(available ? "boot_recovery_available" : "boot_recovery_unavailable");
+  const storageLabel = (/** @type {any} */ status) => /** @type {Record<string, string>} */ ({
+    persistent: tr("project_storage_persistent"),
+    managed: tr("project_storage_managed"),
+    unavailable: tr("project_storage_unavailable"),
+  })[status.storage] || tr("boot_recovery_available");
   const renderStatus = async () => {
     const status = await bootRecoveryStatus();
-    document.getElementById("boot-recovery-storage").textContent = storageLabel(status);
-    document.getElementById("boot-recovery-projects").textContent = String(status.projectsCount);
-    document.getElementById("boot-recovery-session").textContent = label(status.session === "available");
-    document.getElementById("boot-recovery-ai").textContent = label(status.aiConfig === "available");
-    const exportBtn = document.getElementById("boot-recovery-export");
-    const resetSession = document.getElementById("boot-recovery-reset-session");
-    const resetAi = document.getElementById("boot-recovery-reset-ai");
+    /** @type {any} */ (document.getElementById("boot-recovery-storage")).textContent = storageLabel(status);
+    /** @type {any} */ (document.getElementById("boot-recovery-projects")).textContent = String(status.projectsCount);
+    /** @type {any} */ (document.getElementById("boot-recovery-session")).textContent = label(status.session === "available");
+    /** @type {any} */ (document.getElementById("boot-recovery-ai")).textContent = label(status.aiConfig === "available");
+    const exportBtn = /** @type {any} */ (document.getElementById("boot-recovery-export"));
+    const resetSession = /** @type {any} */ (document.getElementById("boot-recovery-reset-session"));
+    const resetAi = /** @type {any} */ (document.getElementById("boot-recovery-reset-ai"));
     if (exportBtn) {
       exportBtn.disabled = !selectedRecoveryProjectId && !(status.projectsCount > 0);
       exportBtn.dataset.balloonHelpDisabled = "balloon_recovery_needs_project";
@@ -198,46 +209,46 @@ function openBootRecovery() {
     }
     await renderRecoveryProjectList();
   };
-  const setNote = (message) => {
+  const setNote = (/** @type {any} */ message) => {
     if (note) note.textContent = message;
   };
-  document.getElementById("boot-recovery-export").onclick = async () => {
+  /** @type {any} */ (document.getElementById("boot-recovery-export")).onclick = async () => {
     if (!selectedRecoveryProjectId) {
-      setNote(t("boot_recovery_export_failed"));
+      setNote(tr("boot_recovery_export_failed"));
       return;
     }
     try {
       const bundle = await window.AISystem6RecoveryStorage?.exportRecoveryProjectBackup?.(selectedRecoveryProjectId);
       if (!bundle) {
-        setNote(t("boot_recovery_export_unverified"));
+        setNote(tr("boot_recovery_export_unverified"));
         return;
       }
-      const project = recoveryProjectsCache.find((entry) => entry.id === selectedRecoveryProjectId);
+      const project = recoveryProjectsCache.find((/** @type {any} */ entry) => entry.id === selectedRecoveryProjectId);
       // "Backup verified." is true as soon as the bundle passes above - but
-      // downloadJsonFile's own dispatch is a separate step that can still
+      // window.AISystem6ExportImport.downloadJsonFile's own dispatch is a separate step that can still
       // refuse (e.g. no File constructor), so check it before staying silent
       // about a download that never started.
-      const dispatched = downloadJsonFile(bundle, `${project?.name || "Project"} Project Hard Disk Backup`);
-      setNote(dispatched ? t("boot_recovery_exported") : t("boot_recovery_export_failed"));
+      const dispatched = window.AISystem6ExportImport.downloadJsonFile(bundle, `${project?.name || "Project"} Project Hard Disk Backup`);
+      setNote(dispatched ? tr("boot_recovery_exported") : tr("boot_recovery_export_failed"));
     } catch {
-      setNote(t("boot_recovery_export_failed"));
+      setNote(tr("boot_recovery_export_failed"));
     }
   };
-  document.getElementById("boot-recovery-reset-session").onclick = async () => {
+  /** @type {any} */ (document.getElementById("boot-recovery-reset-session")).onclick = async () => {
     try {
       await clearWorkingSession();
-      setNote(t("boot_recovery_session_reset"));
+      setNote(tr("boot_recovery_session_reset"));
       await renderStatus();
     } catch {
-      setNote(t("boot_recovery_export_failed"));
+      setNote(tr("boot_recovery_export_failed"));
     }
   };
-  document.getElementById("boot-recovery-reset-ai").onclick = () => {
+  /** @type {any} */ (document.getElementById("boot-recovery-reset-ai")).onclick = () => {
     try {
-      handleAction("reset-ai-connection");
+      window.AISystem6Actions.handleAction("reset-ai-connection");
     } catch {}
   };
-  const retryButton = document.getElementById("boot-recovery-retry");
+  const retryButton = /** @type {any} */ (document.getElementById("boot-recovery-retry"));
   retryButton.onclick = () => {
     dialog.close();
     window.location.reload();
@@ -251,16 +262,23 @@ function openBootRecovery() {
   retryButton.focus();
 }
 
+/**
+ * @param {any} [promise]
+ * @param {any} [label]
+ * @param {any} [ms]
+ * @returns {any}
+ */
 function startupTaskWithTimeout(promise, label, ms = 1600) {
+  /** @type {any} */
   let timeoutId = null;
-  const timeout = new Promise((resolve) => {
+  const timeout = new Promise((/** @type {any} */ resolve) => {
     timeoutId = setTimeout(() => {
       console.warn(`${label} timed out during startup.`);
       resolve(null);
     }, ms);
   });
   return Promise.race([
-    Promise.resolve(promise).catch((error) => {
+    Promise.resolve(promise).catch((/** @type {any} */ error) => {
       console.warn(`${label} failed during startup.`, error);
       return null;
     }),
@@ -285,6 +303,12 @@ function startupTaskWithTimeout(promise, label, ms = 1600) {
 // merge) — a notification pushed before that point is silently overwritten a
 // moment later. Steps that run earlier than loadDeskState() pass a queuing
 // notify instead (see earlyBootFailures below) so their trace survives.
+/**
+ * @param {any} [label]
+ * @param {any} [fn]
+ * @param {any} [notify]
+ * @returns {Promise<any>}
+ */
 async function runBootStep(label, fn, notify = defaultBootStepNotify) {
   try {
     return await fn();
@@ -292,13 +316,18 @@ async function runBootStep(label, fn, notify = defaultBootStepNotify) {
     console.error(`AI System 6 boot: "${label}" failed and was skipped.`, error);
     // The front door's notice offers its own command again, so a slow-link
     // timeout is not a dead end (2026-11-10 funnel test).
-    notify(t("lazy_load_failed", label, error?.message || String(error)), label === "Startup items" ? { actionId: "replay-clio-introduction", actionLabelKey: "boot_retry" } : null);
+    notify(tr("lazy_load_failed", label, /** @type {any} */ (error)?.message || String(error)), label === "Startup items" ? { actionId: "replay-clio-introduction", actionLabelKey: "boot_retry" } : null);
     return undefined;
   } finally {
     markBootProgress(label);
   }
 }
 
+/**
+ * @param {any} [message]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function defaultBootStepNotify(message, options = {}) {
   if (typeof pushSystemNotification === "function") pushSystemNotification(message, { state: "failed", ...options });
 }
@@ -306,6 +335,10 @@ function defaultBootStepNotify(message, options = {}) {
 // Tells the boot safety net (boot-safety-net.js) that boot is still moving.
 // The net treats twenty seconds without any step as a hang; a slow machine
 // that keeps finishing steps is only slow.
+/**
+ * @param {any} [step]
+ * @returns {any}
+ */
 function markBootProgress(step) {
   try {
     window.AISystem6BootProgress?.(step);
@@ -330,40 +363,42 @@ async function boot() {
     // persisted Notification Center list wholesale, which would otherwise
     // erase a notification pushed here a moment after it lands — so these
     // steps queue their failure and it is pushed for real right after.
+    /** @type {any[]} */
     const earlyBootFailures = [];
-    const queueEarlyBootFailure = (message) => earlyBootFailures.push(message);
+    const queueEarlyBootFailure = (/** @type {any} */ message) => earlyBootFailures.push(message);
     await runBootStep("Clock", () => updateClock(), queueEarlyBootFailure);
     // Each of these is one feature's own preload; one failing (a bad script,
     // an offline fetch) must not stall the others or abort boot, so every
     // entry carries its own catch that still leaves a trace.
     await Promise.all([
-      runBootStep(t("alarm_clock"), () => ensureAlarmClockModule(), queueEarlyBootFailure),
+      runBootStep(tr("alarm_clock"), () => window.AISystem6LazyLoader.ensureAlarmClockModule(), queueEarlyBootFailure),
       // Not deferrable after all: applySettings() restores the saved Page Setup
       // through this module while loadDeskState() runs, so the print module has
       // to be present before the desk state is applied. Measuring first is what
       // caught it - a deferred preload here left restorePageSetupState undefined
       // and boot failed outright in the browser.
-      runBootStep(t("project_cd"), () => ensureProjectCdPrintModule(), queueEarlyBootFailure),
-      ...[ensureContextGistModule, ensureDocMapSourcePolicyModule, ensureUserRecoveryMessagesModule, ensureDocumentRolePolicyModule]
-        .map((load) => load().catch((error) => console.warn("AI System 6 boot: a context/policy module failed to load.", error))),
-      ensurePromptFilesData().catch((error) => console.warn("AI System 6 boot: prompt files data failed to load.", error)),
-      ensureLanguageFor(currentLanguage).catch((error) => console.warn("AI System 6 boot: language table failed to load.", error)),
+      runBootStep(tr("project_cd"), () => window.AISystem6LazyLoader.ensureProjectCdPrintModule(), queueEarlyBootFailure),
+      ...[window.AISystem6LazyLoader.ensureContextGistModule, window.AISystem6LazyLoader.ensureDocMapSourcePolicyModule, window.AISystem6LazyLoader.ensureUserRecoveryMessagesModule, window.AISystem6LazyLoader.ensureDocumentRolePolicyModule]
+        .map((/** @type {any} */ load) => load().catch((/** @type {any} */ error) => console.warn("AI System 6 boot: a context/policy module failed to load.", error))),
+      ensurePromptFilesData().catch((/** @type {any} */ error) => console.warn("AI System 6 boot: prompt files data failed to load.", error)),
+      ensureLanguageFor(currentLanguage).catch((/** @type {any} */ error) => console.warn("AI System 6 boot: language table failed to load.", error)),
     ]);
     markBootProgress("preloads");
     // Clio's static first paint is plain HTML; load Markdown in the background
     // and rely on the escaped-text fallback until it arrives.
     ensureMarkdownParser().catch(() => {});
-    await runBootStep(t("alarm_clock"), () => initializeAlarmClock(), queueEarlyBootFailure);
+    await runBootStep(tr("alarm_clock"), () => initializeAlarmClock(), queueEarlyBootFailure);
     await runBootStep("Version", () => loadAppVersion(), queueEarlyBootFailure);
     {
-      // openAppDb already has a 15s guard; a wedged transaction must not sit
+      // the storage port already has a 12s open guard; a wedged transaction must not sit
       // past the safety-net stall with bootInProgress still true.
+      /** @type {any} */
       let deskTimeoutId = null;
       const deskOutcome = await Promise.race([
-        loadDeskState()
-          .then((value) => ({ ok: true, value }))
-          .catch((error) => ({ ok: false, error })),
-        new Promise((resolve) => {
+        window.AISystem6DeskState.loadDeskState()
+          .then((/** @type {any} */ value) => ({ ok: true, value }))
+          .catch((/** @type {any} */ error) => ({ ok: false, error })),
+        new Promise((/** @type {any} */ resolve) => {
           deskTimeoutId = setTimeout(() => resolve({ ok: false, timeout: true }), 8000);
         }),
       ]).finally(() => {
@@ -385,7 +420,7 @@ async function boot() {
         } catch (nested) {
           console.warn("AI System 6 boot: could not assemble an in-memory Project Hard Disk.", nested);
         }
-        queueEarlyBootFailure(t("project_storage_unavailable_message"));
+        queueEarlyBootFailure(tr("project_storage_unavailable_message"));
       }
     }
     earlyBootFailures.forEach(defaultBootStepNotify);
@@ -399,13 +434,13 @@ async function boot() {
     if (window.AISystem6DerivedIndexQueue) {
       await startupTaskWithTimeout(window.AISystem6DerivedIndexQueue.restore(), "derivedIndexQueue", 3500);
     }
-    await runBootStep(t("local_model"), () => configurePublicLmStudioControls());
-    if (window.AISystem6DocMapLoaded) await runBootStep(t("docmap"), () => syncDocMapLayoutControls());
+    await runBootStep(tr("local_model"), () => configurePublicLmStudioControls());
+    if (window.AISystem6DocMapLoaded) await runBootStep(tr("docmap"), () => syncDocMapLayoutControls());
     applyLanguage();
     await runBootStep("System controls", () => initSystemSelectControls());
     // Control Panel text size: --ui-text-scale zooms every window pane's content (10-windows.css).
     await runBootStep("Text size", () => {
-      const s = document.querySelector("#ui-text-scale"), go = () => document.documentElement.style.setProperty("--ui-text-scale", s.value);
+      const s = /** @type {any} */ (document.querySelector("#ui-text-scale")), go = () => document.documentElement.style.setProperty("--ui-text-scale", s.value);
       if (!s) return;
       try { s.value = localStorage.getItem("ais6.textScale") || "1"; } catch {}
       go();
@@ -420,23 +455,24 @@ async function boot() {
     // Each Finder-style window paints on its own: a corrupt record in one
     // (say, Trash) must not blank the others, so every render call is its own
     // step rather than one shared try/catch around the whole list.
-    await runBootStep(t("projects"), () => renderProjectDisks());
-    await runBootStep(t("references"), () => renderProjectReferences());
-    await runBootStep(t("scrapbook"), () => renderScraps());
-    await runBootStep(t("trash"), () => renderTrash());
-    await runBootStep(t("documents"), () => renderDocuments());
-    await runBootStep(t("mounted_text_disk"), () => renderMountedTextDisk());
-    await runBootStep(t("project_cd"), () => renderProjectCd());
-    // Searcher paints itself when its window opens (openWindow loads the lazy
+    await runBootStep(tr("projects"), () => renderProjectDisks());
+    await runBootStep(tr("references"), () => renderProjectReferences());
+    await runBootStep(tr("scrapbook"), () => renderScraps());
+    await runBootStep(tr("trash"), () => renderTrash());
+    await runBootStep(tr("documents"), () => renderDocuments());
+    await runBootStep(tr("mounted_text_disk"), () => renderMountedTextDisk());
+    await runBootStep(tr("project_cd"), () => renderProjectCd());
+    // Searcher paints itself when its window opens (window.AISystem6WindowManager.openWindow loads the lazy
     // module first); startup must not reach into it, or the module is no longer
     // lazy.
     // Each of these can open IndexedDB; a wedged open must not occupy the
     // whole stall window with no progress mark (iPhone Sad Mac mid-boot).
-    await startupTaskWithTimeout(runBootStep(t("references"), () => loadActiveProjectReferences()), "project references", 5000);
-    await runBootStep("Writing Flow pipeline", () => renderPipeline());
-    await runBootStep(t("writing_tools"), () => applyWritingToolsViewMode());
-    await runBootStep(t("local_model"), () => updateLocalModelState({ selected: !!modelInput.value.trim() }));
+    await startupTaskWithTimeout(runBootStep(tr("references"), () => window.AISystem6ProjectDisk.loadActiveProjectReferences()), "project references", 5000);
+    await runBootStep("Writing Flow pipeline", () => window.AISystem6WritingFlow?.renderPipeline?.());
+    await runBootStep(tr("writing_tools"), () => applyWritingToolsViewMode());
+    await runBootStep(tr("local_model"), () => updateLocalModelState({ selected: !!modelInput.value.trim() }));
     if (localLmStudioConnectionEnabled) {
+      await startupTaskWithTimeout(window.AISystem6LazyLoader.ensureLocalLmStudioModule(), "local model client", 5000);
       startupTaskWithTimeout(connectLocalLmStudio({ toggle: false, silent: true }), "connectLocalLmStudio");
     } else {
       renderLocalConnectionStatus("local_connection_waiting");
@@ -473,7 +509,7 @@ async function boot() {
     if (!clioOnboardingCompleted && !resumedWorkingSession) {
       await runBootStep("Startup items", () => openStartupItems());
     } else if (writerMode) {
-      await runBootStep("Writer Mode", () => enterWriterMode());
+      await runBootStep("Writer Mode", () => window.AISystem6WriterGuide.enterWriterMode());
     } else if (!resumedWorkingSession) {
       await runBootStep("Startup items", () => openStartupItems());
     }
@@ -492,9 +528,16 @@ async function boot() {
     // whether the desk it woke on can show the way back to it.
     if (typeof releaseOrphanedMiniwindows === "function") releaseOrphanedMiniwindows();
     document.body.dataset.appReady = "ready";
+    resetBootFailureUi();
+    // Deferred boot work: embeddings indexing waits for the ready state so
+    // its model download never competes with the first paint.
+    window.AISystem6DerivedIndexQueue?.afterProjectCommit?.();
+    // The seven small windows' bundle comes in while the desk is idle, so
+    // their first open does not wait on the network.
+    window.AISystem6LazyLoader.preloadDeskSmallWindows();
     if (window.tiny?.api) {
-      ensureTinyShellModule().then(() => window.AISystem6TinyShell.init())
-        .catch((error) => setStatus(t("native_operation_failed", error.message)));
+      window.AISystem6LazyLoader.ensureTinyShellModule().then(() => /** @type {any} */ (window.AISystem6TinyShell).init())
+        .catch((/** @type {any} */ error) => setStatus(tr("native_operation_failed", String(error.message || error))));
     } else {
       // A page has no OS link handler; the URL it was opened with is its front
       // door, and it reaches the same targets the shell's route does.
@@ -513,9 +556,9 @@ async function boot() {
     // runBootStep for the same reason the steps above do.
     setTimeout(() => {
       runBootStep("Desktop maintenance", () => scheduleDesktopMaintenance("boot"));
-      runBootStep(t("control_strip"), () => applyControlStripState({ silent: true }));
+      runBootStep(tr("control_strip"), () => applyControlStripState({ silent: true }));
       runBootStep("Applications window", () => ensureScriptingModule().then(() => {
-        if (!getWindow("applications")?.classList.contains("is-hidden")) renderStaticFinderWindow("applications");
+        if (!AISystem6WindowManager.getWindow("applications")?.classList.contains("is-hidden")) renderStaticFinderWindow("applications");
       }));
     }, 8000);
     if (typeof revealMultiFinderSwitcherHint === "function") revealMultiFinderSwitcherHint();

@@ -1,3 +1,4 @@
+// @ts-check
 /* ClioChart CSV in/out (N15b): 文件 › 导入 CSV… turns a .csv/.tsv into a NEW
  * .xlsx document on the Project Hard Disk (one sheet named after the file,
  * opened in the workbook); 文件 › 导出 CSV… writes the current sheet's
@@ -19,7 +20,7 @@
  * No DOM of its own. User-visible strings live in the two translation files;
  * the desk shows them through setStatus/showSystemModal.
  */
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
 
   const BOM = '\uFEFF';
@@ -29,6 +30,7 @@
   /**
    * Bytes → text. UTF-8 (BOM stripped) unless it decodes with replacement
    * characters, then GB18030/GBK. Returns { text, encoding }.
+   * @param {any} [bytes]
    */
   function decodeText(bytes) {
     const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || 0);
@@ -47,6 +49,7 @@
 
   /* -------------------------------------------------------------- parsing */
 
+  /** @param {any} [name] @param {any} [text] */
   function delimiterFor(name, text) {
     const ext = (String(name || '').match(/\.([^.]+)$/)?.[1] || '').toLowerCase();
     if (ext === 'tsv' || ext === 'tab') return '\t';
@@ -56,9 +59,11 @@
     return head.includes('\t') && !head.includes(',') ? '\t' : ',';
   }
 
-  /** One RFC 4180 record stream over `text`. A terminator on the last line ends the table; it does not open an empty row. */
+  /** One RFC 4180 record stream over `text`. A terminator on the last line ends the table; it does not open an empty row.  @param {any} [text] @param {any} [delimiter] */
   function parseCsv(text, delimiter = ',') {
+    /** @type {any} */
     const rows = [];
+    /** @type {any} */
     let row = [];
     let field = '';
     let inQuotes = false;
@@ -97,6 +102,7 @@
    * model can hold exactly: no leading zero (00123 stays a code), at most 15
    * digits (a 18-digit ID number stays text), no thousands separators, no
    * dates. Everything else stays the text it is.
+   * @param {any} [field]
    */
   function numericValue(field) {
     const raw = String(field ?? '');
@@ -129,7 +135,7 @@
     return codec();
   }
 
-  /** The one sheet's name: the file's stem, made legal for Excel (≤31 chars, no :\/?*[]), unique by construction here. */
+  /** The one sheet's name: the file's stem, made legal for Excel (≤31 chars, no :\/?*[]), unique by construction here.  @param {any} [fileName] */
   function sheetNameFor(fileName) {
     let name = String(fileName || '').replace(/\.[^.]+$/, '').replace(/[\\/?*[\]:]/g, '_').trim();
     if (!name) name = 'Sheet1';
@@ -139,13 +145,15 @@
   /**
    * Parsed rows → a real .xlsx's bytes, built on the Ledger model the same way
    * N4's blank workbook is. Empty fields make no cell at all.
+   * @param {any} [rows]
+   * @param {any} [sheetName]
    */
   async function buildWorkbookBytes(rows, sheetName) {
     const L = await ensureLedgerAdapter();
     const wb = new L.model.Workbook({});
     const sheet = wb.addSheet(sheetName);
-    (rows || []).forEach((fields, r) => {
-      (fields || []).forEach((field, c) => {
+    (rows || []).forEach((/** @type {any} */ fields, /** @type {any} */ r) => {
+      (fields || []).forEach((/** @type {any} */ field, /** @type {any} */ c) => {
         if (field == null || field === '') return;
         const value = numericValue(field);
         sheet.put(r, c, value == null ? { v: field } : { v: value });
@@ -156,12 +164,13 @@
 
   /* ------------------------------------------------------------- exporting */
 
+  /** @param {any} [text] */
   function csvField(text) {
     const value = String(text ?? '');
     return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
   }
 
-  /** 0-based column index → letters (0 → A, 25 → AA). */
+  /** 0-based column index → letters (0 → A, 25 → AA).  @param {any} [index] */
   function columnName(index) {
     let n = Math.max(0, Math.floor(index));
     let out = '';
@@ -177,6 +186,8 @@
    * result (displayText reads value + number format), an error exports its
    * error text. The empty rectangle corners come from the sheet's own extent.
    * Returns the text WITHOUT the BOM; the desk adds it when writing.
+   * @param {any} [adapter]
+   * @param {any} [sheetName]
    */
   function sheetToCsv(adapter, sheetName) {
     if (!adapter || typeof adapter.listCells !== 'function') throw new Error('clio-chart-csv: the workbook is not mounted');
@@ -209,9 +220,11 @@
 
   /* ------------------------------------------------------- the desk flows */
 
+  /** @param {any} [key] @param {...any} args */
   function tr(key, ...args) {
-    return typeof root.t === 'function' ? root.t(key, ...args) : key;
+    return typeof root.tr === 'function' ? root.tr(key, ...args) : key;
   }
+  /** @param {any} [text] */
   function status(text) {
     if (typeof root.setStatus === 'function') root.setStatus(text);
   }
@@ -221,12 +234,13 @@
    * Project Hard Disk and opens in the workbook — bytes first, item second
    * (the N0 order), the document's linked text source after. The original CSV
    * is never consumed: the caller keeps it wherever it came from.
-   * @returns {Promise<{ok: boolean, item?: object, reason?: string, message?: string}>}
+   * @returns {Promise<{ok: boolean, item?: object, reason?: string, message?: string, opened?: boolean}>}
+   * @param {any} arg0
    */
   async function importWorkbook({ file, projectId, folderId = null }) {
     if (!file) return { ok: false, reason: 'no-file' };
     if (typeof root.getActiveProject === 'function' && !root.getActiveProject()) {
-      if (typeof root.openWindow === 'function') root.openWindow('projects');
+      if (typeof root.AISystem6WindowManager?.openWindow === 'function') root.AISystem6WindowManager.openWindow('projects');
       status(tr('no_project_mounted'));
       return { ok: false, reason: 'no-project' };
     }
@@ -235,7 +249,7 @@
     // never as a window property.
     const project = projectId || (typeof activeProjectId !== 'undefined' ? activeProjectId : '');
     if (!project) {
-      if (typeof root.openWindow === 'function') root.openWindow('projects');
+      if (typeof root.AISystem6WindowManager?.openWindow === 'function') root.AISystem6WindowManager.openWindow('projects');
       status(tr('no_project_mounted'));
       return { ok: false, reason: 'no-project' };
     }
@@ -243,7 +257,7 @@
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       text = decodeText(bytes).text;
-    } catch (error) {
+    } catch (/** @type {any} */ error) {
       status(tr('clioworks_csv_import_failed', file.name, String(error?.message || error)));
       return { ok: false, reason: 'read-failed', message: String(error?.message || error) };
     }
@@ -256,7 +270,7 @@
     const sheet = sheetNameFor(file.name);
     try {
       bytes = await buildWorkbookBytes(rows, sheet);
-    } catch (error) {
+    } catch (/** @type {any} */ error) {
       status(tr('clioworks_csv_import_failed', file.name, String(error?.message || error)));
       return { ok: false, reason: 'encode-failed', message: String(error?.message || error) };
     }
@@ -281,7 +295,7 @@
       if (typeof root.renderDocuments === 'function') { try { root.renderDocuments(); } catch (error) { /* repaints on the next render */ } }
       status(tr('clioworks_csv_imported', item.name, sheet, rows.length));
       return { ok: true, item, opened };
-    } catch (error) {
+    } catch (/** @type {any} */ error) {
       status(tr('clioworks_csv_import_failed', name, String(error?.message || error)));
       return { ok: false, reason: 'store-failed', message: String(error?.message || error) };
     }
@@ -290,13 +304,14 @@
   /**
    * 导出 CSV…: the mounted sheet's displayed values as UTF-8 WITH BOM through
    * the platform's saveArtifact. Returns { ok, fileName, saved }.
+   * @param {any} arg0
    */
   async function exportSheet({ adapter, sheetName, fileName }) {
     if (!adapter || !sheetName) return { ok: false, reason: 'no-sheet' };
     let csv = '';
     try {
       csv = sheetToCsv(adapter, sheetName);
-    } catch (error) {
+    } catch (/** @type {any} */ error) {
       status(tr('clioworks_csv_export_failed', sheetName, String(error?.message || error)));
       return { ok: false, reason: 'serialize-failed', message: String(error?.message || error) };
     }

@@ -1,8 +1,8 @@
 {
   "rawCount": 0,
-  "totalSites": 306,
-  "capturedAt": "2026-11-04T00:00:00.000Z",
-  "capturedAgainst": "main@d45619358",
+  "totalSites": 176,
+  "capturedAt": "2026-11-23T00:00:00.000Z",
+  "capturedAgainst": "main@664850a33",
   "note": "rawCount is the ratchet ceiling (tooling/inner-html-census.mjs totals.raw): every innerHTML assignment or insertAdjacentHTML argument whose rhs is an untagged template literal (or a concatenation containing one) with interpolations — markup whose safety is a per-site escapeHtml() habit. static (no interpolation) and html-tagged sites are safe by construction and not counted; opaque rhs (function calls, identifiers) cannot be classified mechanically and are reported as information only, never gated. Lower the count by converting sites to the html template (html.raw for owned markup), not by narrowing what the census walks.",
-  "_note": "Initial baseline at the census's introduction: 0 sites tagged, the whole raw class still open. T3 file batches lower this ceiling one file at a time."
+  "_note": "2026-11-23: the census now reads packages/desk-islands/src instead of the generated app/islands/ bundles, where minification compiles the html`` tag away and every site read as raw (verify-inner-html-census had failed since P3 step 0: raw=12 baseline=0, all twelve in generated files). Read at their sources, the P3 ports of Documents (4), Finder (3), Project Hard Disk (2), Chooser (1), Review Desk (1) and Trash (1) build markup with per-site escapeHtml() instead of html``. That debt existed from the port on; the ceiling records it as 12 and ticket 5 (internal/plans/P4-PRE-DEEPSEEK-TICKET-5.md) takes it to 0."
 }

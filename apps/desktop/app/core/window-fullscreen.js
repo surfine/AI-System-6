@@ -1,3 +1,4 @@
+// @ts-check
 // Full screen, the way Mac OS X 10.7 Lion introduced it.
 //
 // Owner ruling 2026-11-01: each era keeps its lamps where that era had them.
@@ -38,6 +39,7 @@
   const notFullScreenApps = new Set(["accessories", "system", "finder"]);
   const notFullScreenWindows = new Set(["saveChat", "contextPanel", "styleSheet"]);
 
+  /** @param {any} [win] */
   function eligible(win) {
     const name = win?.dataset?.window;
     if (!name || notFullScreenWindows.has(name) || win.classList.contains("is-desklet")) return false;
@@ -56,6 +58,7 @@
       : Promise.resolve(null);
   }
 
+  /** @param {any} [win] */
   function rectOf(win) {
     const r = win.getBoundingClientRect?.();
     return r && { left: r.left, top: r.top, width: r.width, height: r.height };
@@ -64,6 +67,7 @@
   // One owner, held as identity rather than re-derived from the DOM: a stale
   // `is-fullscreen` node (or a second one) must never be mistaken for the
   // window this module entered, or Exit could tear down the wrong frame.
+  /** @type {any} */
   let fullscreenOwner = null;
 
   function current() {
@@ -78,9 +82,12 @@
   // right/bottom and themes animate transform, so restoring only four sides
   // would leave a freed window pinned to the wrong edge after Exit Full Screen.
   const framed = ["left", "top", "right", "bottom", "width", "height", "max-height", "transform", "z-index"];
+  /** @type {any} */
   let watcher = null;
+  /** @type {any} */
   let reveal = null;
 
+  /** @param {any} [win] */
   function enter(win) {
     if (!win?.isConnected || !enabled() || !eligible(win)
       || ["is-hidden", "is-app-hidden", "is-minimized"].some((name) => win.classList.contains(name))) return false;
@@ -114,7 +121,7 @@
     });
     win.style.setProperty("z-index", "var(--z-window-priority)");
     document.body.classList.add("window-fullscreen-active");
-    focusWindow(win);
+    window.AISystem6WindowManager.focusWindow(win);
     // Leaving the desk (closed, hidden, put away) leaves full screen as well.
     // A fresh observer replaces the old one, and exit() only tears down the
     // observer it still owns, so exiting one window never unobserves another.
@@ -130,7 +137,7 @@
     watcher.observe(win, { attributes: true, attributeFilter: ["class"] });
     showRevealZone();
     window.AISystem6DeskDock?.sync?.();
-    space().then((api) => { if (fullscreenOwner === win) api?.entered(win, from); });
+    space().then((/** @type {any} */ api) => { if (fullscreenOwner === win) api?.entered(win, from); });
     return true;
   }
 
@@ -163,6 +170,7 @@
   // It never measures the live full-screen view and never leaves full screen;
   // returns null when this window is not full screen or has no baseline, so the
   // capture can refuse a transient snapshot rather than save 100vw.
+  /** @param {any} [win] */
   function frameForPersistence(win) {
     if (!win?.classList?.contains("is-fullscreen")) return null;
     const saved = frames.get(win);
@@ -176,6 +184,7 @@
   // z-order. Kept separate from frameForPersistence, whose contract is geometry
   // only: the pre-full-screen frame is a geometric projection, not a layer, and
   // the live full-screen z (var(--z-window-priority)) must never be saved.
+  /** @param {any} [win] */
   function layerForPersistence(win) {
     if (!win?.classList?.contains("is-fullscreen")) return null;
     const value = frames.get(win)?.["z-index"];
@@ -194,7 +203,7 @@
     document.body.append(reveal);
   }
 
-  document.addEventListener("pointerover", (event) => {
+  document.addEventListener("pointerover", (/** @type {any} */ event) => {
     if (!document.body.classList.contains("fullscreen-menu-revealed")) return;
     // The title bar that came down with the menu bar (Yosemite and later) is
     // part of what was revealed: its green lamp is the way out.
@@ -202,13 +211,14 @@
     document.body.classList.remove("fullscreen-menu-revealed");
   });
 
+  /** @param {any} [win] */
   function toggle(win) {
     return win?.classList.contains("is-fullscreen") ? exit(win) : enter(win);
   }
 
   // Lion's own button is a real element; in the later eras the green lamp is
   // the button, and Option-click leaves it to the shared chrome's Zoom.
-  document.addEventListener("click", (event) => {
+  document.addEventListener("click", (/** @type {any} */ event) => {
     if (!enabled()) return;
     const own = event.target.closest?.(".window[data-window] > .title-bar > .fullscreen-button");
     const lamp = !own && !event.altKey && window.AISystem6Theme?.getCurrentTheme?.() !== LION_THEME
@@ -221,7 +231,7 @@
     toggle(button.closest(".window"));
   }, true);
 
-  document.addEventListener("keydown", (event) => {
+  document.addEventListener("keydown", (/** @type {any} */ event) => {
     const win = current();
     const typing = event.target?.closest?.("input, textarea, select, [contenteditable='true']");
     if (win && event.key === "Escape" && !typing) {
@@ -239,6 +249,7 @@
   // its left-hand green Zoom lamp.
   const LION_THEME = "lion";
 
+  /** @param {any} [win] */
   function syncFullscreenButton(win) {
     const bar = win?.querySelector?.(":scope > .title-bar");
     const existing = bar?.querySelector?.(":scope > .fullscreen-button") || null;
@@ -260,7 +271,7 @@
     button.type = "button";
     button.className = "fullscreen-button";
     button.dataset.i18nAriaLabel = "window_full_screen";
-    button.setAttribute("aria-label", t("window_full_screen"));
+    button.setAttribute("aria-label", tr("window_full_screen"));
     button.addEventListener("pointerdown", (event) => event.stopPropagation());
     return button;
   }
@@ -268,6 +279,7 @@
   // A Theme Lab specimen title bar is not a managed window (no data-window),
   // so it is dressed by era alone: Lion's bar carries the same button, inert
   // because the click handler only answers `.window[data-window]`.
+  /** @param {any} [bar] */
   function syncSpecimenButton(bar) {
     const existing = bar?.querySelector?.(":scope > .fullscreen-button") || null;
     const wants = bar
@@ -289,7 +301,7 @@
   // desk after boot; each gets its button as it arrives.
   const deskRoot = document.querySelector(".desktop");
   if (deskRoot && typeof MutationObserver === "function") {
-    new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach((node) => {
+    new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach((/** @type {any} */ node) => {
       if (node.matches?.(".window[data-window]")) syncFullscreenButton(node);
     }))).observe(deskRoot, { childList: true });
   }

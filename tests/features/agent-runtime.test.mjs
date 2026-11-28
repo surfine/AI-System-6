@@ -18,7 +18,7 @@ const packageJson = read("package.json");
 
 test.assertIncludes(manifest, '"app/shared/writing-agent-runtime.js"', "pure Writing Agent contracts load in the app runtime");
 test.assertIncludes(manifest, '"app/shared/retrieval-runtime.js"', "pure retrieval contracts load in the app runtime");
-test.assertIncludes(manifest, '"app/core/writing-agent-coordinator.js"', "browser coordinator loads in the app runtime");
+test.assertIncludes(manifest, '"app/core/writing-agent-coordinator.js"', "browser coordinator is in the runtime manifest (lazy since 2026-11-27; writing-agent-lazy owns the loading)");
 test.assertIncludes(packageJson, '"test": "npm run verify:features"', "npm test is the single feature-test entry point");
 
 const run = agent.createAgentRun({
@@ -298,7 +298,7 @@ test.assertIncludes(chatMessages, "if (!content && !toolCalls.length)", "and onl
 // that fact and drop it — so a truncated answer arrived looking complete.
 test.assertIncludes(coordinatorSource, "window.lastWritingAgentGenerated = result.generated", "a finished run keeps what the tool loop did where the reply renderer can read it");
 test.assertIncludes(chatMessages, "window.lastWritingAgentGenerated?.toolLoopTruncated === true", "a capped tool loop reaches the reply instead of being computed and discarded");
-test.assertIncludes(chatMessages, 'missing.push(t("clio_grounding_reading_capped"))', "truncation is stated in the basis line's existing missing slot, not in furniture of its own");
+test.assertIncludes(chatMessages, 'missing.push(tr("clio_grounding_reading_capped"))', "truncation is stated in the basis line's existing missing slot, not in furniture of its own");
 
 // The eighth tool proposes and never applies. That is the product rule, but the
 // proposal also has to reach the writer, or the model can only describe an edit

@@ -22,6 +22,7 @@
 //   5. negative controls: undeclared text tamper and opaque-part drop fail closed;
 //      the kit's synthetic sentinel correctly rejects the real output
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -75,7 +76,8 @@ function makeContext() {
       },
     },
   };
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
   return context;
 }
 

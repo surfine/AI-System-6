@@ -1,9 +1,11 @@
+// @ts-check
 // Browser adapter for post-commit derived indexing.
 // It observes durable project state only after a successful source transaction.
 
 const derivedIndexStorageKey = "derived-index:v1";
 let derivedIndexState = window.AISystem6DerivedIndexRuntime.createDerivedIndexState();
 let derivedIndexSourceSnapshots = new Map();
+/** @type {any} */
 let derivedIndexTimer = null;
 let derivedIndexRunning = false;
 let derivedIndexNeedsSync = false;
@@ -15,6 +17,7 @@ let derivedIndexSilent = false;
 let derivedIndexRunSources = 0;
 let derivedIndexRunAnnounced = false;
 
+/** @param {any} [target] @param {any} [source] */
 function derivedIndexAddSource(target, source) {
   const content = String(source?.content || "").trim();
   const projectId = String(source?.projectId || "");
@@ -52,7 +55,7 @@ function collectDerivedIndexSources() {
       title: "Outline",
       content: project.outline,
     });
-    (Array.isArray(project.drafts) ? project.drafts : []).forEach((draft, index) => {
+    (Array.isArray(project.drafts) ? project.drafts : []).forEach((/** @type {any} */ draft, /** @type {any} */ index) => {
       derivedIndexAddSource(sources, {
         projectId,
         sourceId: String(draft?.id || `draft-${index + 1}`),
@@ -62,7 +65,7 @@ function collectDerivedIndexSources() {
         content: draft?.body,
       });
     });
-    (Array.isArray(project.documentTabs) ? project.documentTabs : []).forEach((tab) => {
+    (Array.isArray(project.documentTabs) ? project.documentTabs : []).forEach((/** @type {any} */ tab) => {
       if (tab?.app === "teachText") {
         derivedIndexAddSource(sources, {
           projectId,
@@ -129,39 +132,21 @@ function collectDerivedIndexSources() {
       sourceKind: "project-reference",
       sourceVersion: reference.updatedAt || reference.createdAt,
       title: reference.name,
-      content: (reference.chunks || []).map((chunk) => chunk?.content || chunk?.text || "").join("\n\n"),
+      content: (reference.chunks || []).map((/** @type {any} */ chunk) => chunk?.content || chunk?.text || "").join("\n\n"),
     }));
   return sources;
 }
 
 async function readDerivedIndexState() {
-  let db;
-  try {
-    db = await openAppDb();
-    const tx = db.transaction(keyvalStoreName, "readonly");
-    const value = await idbRequest(tx.objectStore(keyvalStoreName).get(derivedIndexStorageKey));
-    await window.AISystem6StorageTransactions.transactionDone(tx);
-    return window.AISystem6DerivedIndexRuntime.createDerivedIndexState(value);
-  } finally {
-    db?.close();
-  }
+  const value = await window.AISystem6StoragePort.get(keyvalStoreName, derivedIndexStorageKey);
+  return window.AISystem6DerivedIndexRuntime.createDerivedIndexState(value);
 }
 
 async function writeDerivedIndexState() {
-  let db;
-  try {
-    db = await openAppDb();
-    await window.AISystem6StorageTransactions.runTransaction(
-      db,
-      keyvalStoreName,
-      "readwrite",
-      (tx) => idbRequest(tx.objectStore(keyvalStoreName).put(derivedIndexState, derivedIndexStorageKey))
-    );
-  } finally {
-    db?.close();
-  }
+  await window.AISystem6StoragePort.putKeyed(keyvalStoreName, derivedIndexState, derivedIndexStorageKey);
 }
 
+/** @param {any} [sourceKeys] */
 function removePublishedDerivedChunks(sourceKeys = []) {
   const keys = new Set(sourceKeys);
   if (!keys.size || !Array.isArray(ragChunks)) return;
@@ -172,6 +157,7 @@ function removePublishedDerivedChunks(sourceKeys = []) {
   }
 }
 
+/** @param {any} [key] */
 function publishDerivedSourceChunks(key) {
   removePublishedDerivedChunks([key]);
   const source = derivedIndexState.sources[key];
@@ -192,10 +178,10 @@ function publishDerivedSourceChunks(key) {
     && routeMatches
     && embeddingProduct.sourceHash === source.sourceHash
     && Array.isArray(embeddingProduct.data)
-    ? new Map(embeddingProduct.data.map((item) => [item.chunkHash, item.embedding]))
+    ? new Map(embeddingProduct.data.map((/** @type {any} */ item) => [item.chunkHash, item.embedding]))
     : new Map();
   if (embeddingProduct && !routeMatches) scheduleDerivedIndexRouteRebuild(source.projectId);
-  const nextChunks = chunks.data.map((chunk, index) => ({
+  const nextChunks = chunks.data.map((/** @type {any} */ chunk, /** @type {any} */ index) => ({
     ...chunk,
     id: `derived:${key}:${index + 1}`,
     projectId: source.projectId,
@@ -227,6 +213,7 @@ function publishAllDerivedChunks() {
  */
 const derivedIndexRouteRebuilds = new Set();
 
+/** @param {any} [projectId] */
 function scheduleDerivedIndexRouteRebuild(projectId) {
   const target = String(projectId || "");
   if (!target || derivedIndexRouteRebuilds.has(target)) return false;
@@ -241,6 +228,7 @@ function scheduleDerivedIndexRouteRebuild(projectId) {
   return true;
 }
 
+/** @param {any} [source] @param {any} [key] */
 async function deriveEmbeddingProduct(source, key) {
   const chunkProduct = derivedIndexState.sources[key]?.products?.chunks;
   const chunks = chunkProduct?.status === "ready" && !chunkProduct.stale
@@ -252,17 +240,19 @@ async function deriveEmbeddingProduct(source, key) {
         title: source.title,
       });
   if (!chunks.length) return [];
+  /** @type {any} */
   const embeddings = [];
   for (let start = 0; start < chunks.length; start += 32) {
     const batch = chunks.slice(start, start + 32);
-    const vectors = await embedTexts(batch.map((chunk) => chunk.content));
-    batch.forEach((chunk, index) => {
+    const vectors = await embedTexts(batch.map((/** @type {any} */ chunk) => chunk.content));
+    batch.forEach((/** @type {any} */ chunk, /** @type {any} */ index) => {
       embeddings.push({ chunkHash: chunk.chunkHash, embedding: vectors[index] });
     });
   }
   return embeddings;
 }
 
+/** @param {any} [job] */
 async function executeDerivedIndexJob(job) {
   const source = derivedIndexSourceSnapshots.get(job.sourceKey);
   if (!source) throw new Error("The committed source is no longer available.");
@@ -271,6 +261,7 @@ async function executeDerivedIndexJob(job) {
   }
   if (job.kind === "embeddings") return deriveEmbeddingProduct(source, job.sourceKey);
   return window.AISystem6DerivedIndexRuntime.buildDerivedProduct(job.kind, source, {
+    /** @param {any} [text] @param {any} [sourceDescriptor] */
     chunkText(text, sourceDescriptor) {
       return window.AISystem6RetrievalRuntime.chunkText(text, sourceDescriptor);
     },
@@ -284,9 +275,10 @@ async function executeDerivedIndexJob(job) {
 // in whatever language was current at that instant; pushSystemNotification
 // re-renders from messageKey/messageArgs at DRAW time instead, so this only
 // needs to hand over the key.
+/** @param {any} [messageKey] @param {any} [messageArgs] @param {any} [state] */
 function updateDerivedIndexNotification(messageKey, messageArgs, state) {
   if (derivedIndexSilent || typeof pushSystemNotification !== "function") return;
-  derivedIndexNotificationId = pushSystemNotification(t(messageKey, ...messageArgs), {
+  derivedIndexNotificationId = pushSystemNotification(tr(messageKey, ...messageArgs), {
     messageKey,
     messageArgs,
     replaceId: derivedIndexNotificationId,
@@ -295,17 +287,62 @@ function updateDerivedIndexNotification(messageKey, messageArgs, state) {
   window.AISystem6ControlStrip?.refreshStrip?.();
 }
 
+// The in-browser model download (runtime plus ONNX weights) is hundreds of
+// KB: starting it at boot fought the first paint for bandwidth on slow links.
+// It warms up on the desk's idle time instead, and only once the queue has
+// real work — a visitor who never indexes and never searches never downloads.
+let browserEmbeddingPreloadScheduled = false;
+function scheduleBrowserEmbeddingPreload() {
+  if (browserEmbeddingPreloadScheduled) return;
+  browserEmbeddingPreloadScheduled = true;
+  const run = () => {
+    const readyState = document.body?.dataset?.appReady;
+    // The boot window is the one place a download fights the first paint, so
+    // the download itself waits for the ready state: still booting tries the
+    // next idle tick, a failed boot gives up.
+    if (readyState === "error") return;
+    if (readyState !== "ready") {
+      if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(run, { timeout: 8000 });
+      } else {
+        setTimeout(run, 1500);
+      }
+      return;
+    }
+    if (typeof preloadBrowserEmbeddingFallback === "function") preloadBrowserEmbeddingFallback();
+  };
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(() => run(), { timeout: 8000 });
+  } else {
+    setTimeout(run, 1500);
+  }
+}
+
 async function processDerivedIndexQueue() {
-  // Seamless first-use warm-up: if the app has no cloud/local embedding and
-  // will fall back to the in-browser model, start its download now so the
-  // first user search does not stall waiting for the model.
-  if (typeof preloadBrowserEmbeddingFallback === "function") {
-    preloadBrowserEmbeddingFallback();
+  // Seamless first-use warm-up, deferred off the boot path: real queue work
+  // justifies the download, and idle time keeps it off the first paint.
+  if (
+    (derivedIndexState?.jobs || []).some(/** @param {{ status?: string }} candidate */ (candidate) => candidate.status === "pending")
+    && typeof preloadBrowserEmbeddingFallback === "function"
+  ) {
+    scheduleBrowserEmbeddingPreload();
   }
   let failedEmbeddings = 0;
   let completedChunks = 0;
   let interrupted = false;
   while (true) {
+    // The in-browser model behind an embeddings job is hundreds of KB, and
+    // running it inside the boot window fought the first paint for bandwidth
+    // on slow links. While the desk is still booting, embeddings wait for the
+    // next pass once appReady is set — chunks, gist and DocMap are local and
+    // run now (the deterministic product order puts embeddings last, so
+    // nothing local waits behind it).
+    if (
+      document.body?.dataset?.appReady !== "ready"
+      && window.AISystem6DerivedIndexRuntime.nextClaimableDerivedJobKind(derivedIndexState) === "embeddings"
+    ) {
+      break;
+    }
     const claimed = window.AISystem6DerivedIndexRuntime.claimNextDerivedJob(derivedIndexState);
     derivedIndexState = claimed.state;
     const job = claimed.job;
@@ -428,6 +465,7 @@ async function restoreDerivedIndexQueue() {
   return true;
 }
 
+/** @param {any} [projectId] @param {any} [options] */
 async function rebuildDerivedIndexProject(projectId, options = {}) {
   const target = String(projectId || "");
   if (!target) return false;
@@ -435,7 +473,7 @@ async function rebuildDerivedIndexProject(projectId, options = {}) {
     .filter(([, source]) => source.projectId === target)
     .map(([key]) => key);
   keys.forEach((key) => delete derivedIndexState.sources[key]);
-  derivedIndexState.jobs = derivedIndexState.jobs.filter((job) => !keys.includes(job.sourceKey));
+  derivedIndexState.jobs = derivedIndexState.jobs.filter((/** @type {any} */ job) => !keys.includes(job.sourceKey));
   removePublishedDerivedChunks(keys);
   await writeDerivedIndexState();
   scheduleDerivedIndexSync(0, options.silent === true);
@@ -443,6 +481,7 @@ async function rebuildDerivedIndexProject(projectId, options = {}) {
 }
 
 window.AISystem6DerivedIndexQueue = Object.freeze({
+  /** @param {any} [options] */
   afterProjectCommit(options = {}) {
     scheduleDerivedIndexSync(120, options.silent === true);
     return true;
@@ -450,6 +489,7 @@ window.AISystem6DerivedIndexQueue = Object.freeze({
   restore: restoreDerivedIndexQueue,
   rebuildProject: rebuildDerivedIndexProject,
   getState: () => window.AISystem6DerivedIndexRuntime.createDerivedIndexState(derivedIndexState),
+  /** @param {any} [projectId] */
   getProjectChunks(projectId) {
     return ragChunks.filter((chunk) => chunk.fromDerivedIndex && chunk.projectId === String(projectId || ""));
   },

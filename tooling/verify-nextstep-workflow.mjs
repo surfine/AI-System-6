@@ -64,7 +64,7 @@ try {
     await page.evaluate(() => document.getElementById("appearance-guard-test").close());
     await page.evaluate(() => window.appearancePending);
     assert.equal(await page.evaluate(() => AISystem6Theme.getCurrentTheme()), "classic");
-    await page.evaluate(async () => { await openWindow("teachText"); teachTextBodyInput.focus(); });
+    await page.evaluate(async () => { await window.AISystem6WindowManager.openWindow("teachText"); teachTextBodyInput.focus(); });
     await network.send("Input.imeSetComposition", { text: "中文", selectionStart: 2, selectionEnd: 2 });
     await page.evaluate(() => { window.imeAppearance = applyTheme("nextstep", { experimental: true, persist: false }); });
     assert.equal(await page.evaluate(() => AISystem6Theme.getCurrentTheme()), "classic");
@@ -91,8 +91,8 @@ try {
   await scene("windows", async (page) => {
     await page.evaluate(async () => {
       await setFinderEnvironment("multifinder", { persistStartup: false });
-      await openWindow("teachText");
-      const win = getWindow("teachText"); win.style.width = "550px"; win.style.height = "400px"; win.style.left = "300px"; win.style.top = "120px";
+      await window.AISystem6WindowManager.openWindow("teachText");
+      const win = window.AISystem6WindowManager.getWindow("teachText"); win.style.width = "550px"; win.style.height = "400px"; win.style.left = "300px"; win.style.top = "120px";
       window.retainedEditor = teachTextBodyInput;
       teachTextBodyInput.value = "Keep this exact text and selection.";
       teachTextBodyInput.dispatchEvent(new Event("input", { bubbles: true }));
@@ -109,7 +109,7 @@ try {
     await win.locator('[data-resize-edge="center"]').press("ArrowDown");
     const after = await win.boundingBox();
     assert.equal(after.width, before.width); assert.equal(after.height, before.height + 16);
-    await page.evaluate(async () => { await openWindow("control"); focusWindow(getWindow("control")); });
+    await page.evaluate(async () => { await window.AISystem6WindowManager.openWindow("control"); window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("control")); });
     const activeBefore = await page.evaluate(() => document.querySelector(".window.is-active")?.dataset.window);
     await win.locator(".nextstep-miniaturize").click();
     assert.equal(await page.evaluate(() => document.querySelector(".window.is-active")?.dataset.window), activeBefore);
@@ -128,7 +128,7 @@ try {
       collapsed: node.classList.contains("is-collapsed"),
       hidden: node.classList.contains("is-hidden"),
     })), { minimized: false, collapsed: true, hidden: false }, "liquid-glass rolls the put-away window up in place instead of dropping it");
-    await page.evaluate(() => focusWindow(getWindow("teachText")));
+    await page.evaluate(() => window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("teachText")));
     assert.equal(await page.locator(".nextstep-dock").count(), 0);
     assert.equal(await page.evaluate(() => retainedEditor === teachTextBodyInput), true);
     await page.evaluate(() => applyTheme("nextstep", { experimental: true, persist: false }));
@@ -139,12 +139,12 @@ try {
   });
 
   await scene("finder-and-menus", async (page) => {
-    await page.evaluate(() => openWindow("teachText"));
+    await page.evaluate(() => window.AISystem6WindowManager.openWindow("teachText"));
     const palettes = page.locator(".nextstep-menu-palette:visible");
     await palettes.getByRole("menuitem", { name: "Edit", exact: true }).click();
     await palettes.filter({ has: page.locator("header button", { hasText: "Edit" }) }).first().locator("header button").first().press("Enter");
     assert.ok(await page.locator('.nextstep-menu-palette[data-detached="true"]:visible').count());
-    await page.evaluate(() => openWindow("projects"));
+    await page.evaluate(() => window.AISystem6WindowManager.openWindow("projects"));
     const menuTitle = page.locator(".nextstep-menu-palette:visible").locator("header button").first();
     for (let i = 0; i < 36; i += 1) await menuTitle.press("Alt+ArrowDown");
     const ids = await page.evaluate(() => {
@@ -172,13 +172,13 @@ try {
     // hold gives its offset back rather than being pushed off the desk.
     await page.evaluate(async () => {
       await setFinderEnvironment("multifinder", { persistStartup: false });
-      await openWindow("projects");
-      await openWindow("applications");
-      await openWindow("trash");
-      focusWindow(getWindow("projects"), true);
+      await window.AISystem6WindowManager.openWindow("projects");
+      await window.AISystem6WindowManager.openWindow("applications");
+      await window.AISystem6WindowManager.openWindow("trash");
+      window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("projects"), true);
     });
     assert.equal(await page.evaluate(() => document.querySelector(".window.is-active")?.dataset.window), "projects");
-    assert.equal(await page.evaluate(() => handleAction("nextstep-arrange-in-front")), true, "Arrange in Front reports that it moved the stack");
+    assert.equal(await page.evaluate(() => window.AISystem6Actions.handleAction("nextstep-arrange-in-front")), true, "Arrange in Front reports that it moved the stack");
     const arranged = await page.evaluate(() => {
       const frames = applicationWindowOrder("finder").map((win) => {
         const box = win.getBoundingClientRect();
@@ -206,33 +206,33 @@ try {
       assert.ok(frame.right <= arranged.desk.right - arranged.inset.right + 1, `${frame.name} does not run under the Dock`);
       assert.ok(frame.bottom <= arranged.desk.bottom - arranged.inset.bottom + 1, `${frame.name} does not run past the bottom edge`);
     }
-    assert.equal(await page.evaluate(() => handleAction("nextstep-arrange-in-front")), false, "a second arrange on an arranged desk reports that instead of moving anything");
+    assert.equal(await page.evaluate(() => window.AISystem6Actions.handleAction("nextstep-arrange-in-front")), false, "a second arrange on an arranged desk reports that instead of moving anything");
     // An application whose only document window is already where the cascade
     // would put it reports instead of going quiet: close the assistant
     // ClioTalk opens during onboarding, so its window list is genuinely empty.
-    assert.equal(await page.evaluate(async () => { await closeWindow("assistant"); return handleAction("nextstep-arrange-in-front", { appId: "clioTalk" }); }), false, "an application with no document windows reports that too");
+    assert.equal(await page.evaluate(async () => { await window.AISystem6WindowManager.closeWindow("assistant"); return window.AISystem6Actions.handleAction("nextstep-arrange-in-front", { appId: "clioTalk" }); }), false, "an application with no document windows reports that too");
   });
 
   await scene("key-main", async (page, context) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.evaluate(async () => {
       await setFinderEnvironment("multifinder", { persistStartup: false });
-      await openWindow("teachText");
+      await window.AISystem6WindowManager.openWindow("teachText");
       const file = { id: crypto.randomUUID(), projectId: activeProjectId, type: "text", name: "Key-main.md", body: "Before save", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
       chatFiles.push(file); window.keyMainFileId = file.id; await openTextFile(file.id);
       teachTextBodyInput.value = "Main document remains the save target.";
       teachTextBodyInput.dispatchEvent(new Event("input", { bubbles: true }));
       conversation.push({ role: "user", content: "Unrelated chat must not steal Save." });
-      await handleAction("open-find-change");
+      await window.AISystem6Actions.handleAction("open-find-change");
     });
     await page.locator("#find-change-query").focus();
     await page.evaluate(() => navigator.clipboard.writeText("Paste into Find"));
-    await page.evaluate(() => handleAction("paste"));
+    await page.evaluate(() => window.AISystem6Actions.handleAction("paste"));
     assert.equal(await page.locator("#find-change-query").inputValue(), "Paste into Find");
     assert.equal(await page.locator("#teachtext-body").inputValue(), "Main document remains the save target.");
     assert.equal(await page.locator('[data-window="teachText"]').evaluate((win) => win.classList.contains("is-nextstep-main")), true);
     assert.equal(await page.locator('[data-window="findChange"]').evaluate((win) => win.classList.contains("is-active")), true);
-    await page.evaluate(() => handleAction("save-current"));
+    await page.evaluate(() => window.AISystem6Actions.handleAction("save-current"));
     await page.waitForFunction(() => chatFiles.find((file) => file.id === keyMainFileId)?.body === "Main document remains the save target.");
     assert.equal(await page.locator('[data-window="saveChat"]').evaluate((win) => win.classList.contains("is-hidden")), true);
   });
@@ -240,8 +240,8 @@ try {
   await scene("session", async (page) => {
     await page.evaluate(async () => {
       await setFinderEnvironment("multifinder", { persistStartup: true });
-      await openWindow("teachText");
-      AISystem6NextstepShell.minimize(getWindow("teachText"));
+      await window.AISystem6WindowManager.openWindow("teachText");
+      AISystem6NextstepShell.minimize(window.AISystem6WindowManager.getWindow("teachText"));
       await flushWorkingSessionCommit();
     });
     assert.ok(await page.evaluate(async () => (await readWorkingSessionSnapshot()).adapters.windows.windows.some((entry) => entry.name === "teachText" && entry.minimized)));
@@ -277,7 +277,7 @@ try {
 
   await scene("all-appearances", async (page) => {
     const themes = await page.evaluate(() => AISystem6Theme.getReleaseReadyThemes().map((theme) => theme.id));
-    await page.evaluate(() => openWindow("applications"));
+    await page.evaluate(() => window.AISystem6WindowManager.openWindow("applications"));
     for (const theme of themes) {
       await page.evaluate((id) => applyTheme(id), theme);
       assert.equal(await page.evaluate(() => AISystem6Theme.getCurrentTheme()), theme);
@@ -288,7 +288,7 @@ try {
         assert.equal(await page.locator(".nextstep-dock").count(), 0);
         assert.equal(await page.locator(".nextstep-menu-palette:visible").count(), 0);
       }
-      await page.evaluate(() => { zoomWindow(getWindow("applications")); zoomWindow(getWindow("applications")); });
+      await page.evaluate(() => { zoomWindow(window.AISystem6WindowManager.getWindow("applications")); zoomWindow(window.AISystem6WindowManager.getWindow("applications")); });
       await page.screenshot({ path: resolve(output, `regression-${theme}.png`) });
     }
     evidence.push({ name: "release-registry", themes });
@@ -314,7 +314,7 @@ try {
       return [palette, dock].every((node) => !node || getComputedStyle(node).display === "none");
     }), true, "neither the palette nor the Dock paints on the phone");
     // The era's own windows come from the phone menu bar's menus.
-    await page.evaluate(() => handleAction("open-teachtext"));
+    await page.evaluate(() => window.AISystem6Actions.handleAction("open-teachtext"));
     await page.locator('[data-window="teachText"]:not(.is-hidden)').waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.setViewportSize({ width: 844, height: 390 });

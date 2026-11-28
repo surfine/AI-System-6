@@ -10,6 +10,7 @@
 // Milliseconds, no browser, and it fails on the old code.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("writing-demo-toggle");
@@ -110,7 +111,8 @@ function createRuntime(rows) {
     t: (key) => key,
     hydrateSystemIcons: (root) => hydrated.push(root),
     window: { addEventListener: () => {}, removeEventListener: () => {} },
-  });
+  })
+installTrBridge(context);;
   vm.runInContext(writingDemo, context);
   return { context, hydrated };
 }

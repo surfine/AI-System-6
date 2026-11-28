@@ -146,7 +146,7 @@ export async function openEveryWindow(page, { settleMs = 0, only = null } = {}) 
       try {
         await page.evaluate((windowName) => window.__cascadeReseed?.(windowName), name);
         await Promise.race([
-          page.evaluate((windowName) => openWindow(windowName), name),
+          page.evaluate((windowName) => window.AISystem6WindowManager.openWindow(windowName), name),
           new Promise((_, reject) => setTimeout(() => reject(new Error("open timeout")), WINDOW_OPEN_TIMEOUT)),
         ]);
         const shown = await page.evaluate((windowName) => {

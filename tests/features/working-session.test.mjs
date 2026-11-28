@@ -8,6 +8,7 @@
 // reads back intact.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("working-session");
@@ -50,15 +51,30 @@ function createWorkingSessionVm({ failWrites = false, booted = true } = {}) {
       innerWidth: 800,
       innerHeight: 600,
       addEventListener: () => {},
-      AISystem6StorageTransactions: {
-        runTransaction: async (db, storeName, mode, fn) => fn({
-          objectStore: () => store,
-        }),
+      AISystem6StoragePort: {
+        get: async (storeName, key) => snapshots.get(key),
+        putKeyed: async (storeName, value, key) => {
+          if (failWrites && String(key).startsWith("workingSession:v3:")) throw new Error("forced write failure");
+          snapshots.set(key, value);
+        },
+        delete: async (storeName, key) => { snapshots.delete(key); },
+        keys: async () => [...snapshots.keys()],
+        readBatch: async (ops) => ops.map((op) => ({ op, ok: true, value: snapshots.get(op.key) })),
+        mutateBatch: async (ops) => {
+          const decisions = ops.map((op) => (op.decide ? op.decide(snapshots.get(op.key)) : { put: op.value }));
+          if (failWrites && decisions.some((decision) => decision && "put" in decision)) {
+            throw new Error("forced write failure");
+          }
+          ops.forEach((op, index) => {
+            const decision = decisions[index];
+            if (decision && "put" in decision) snapshots.set(op.key, decision.put);
+            else if (decision) snapshots.delete(op.key);
+          });
+          return decisions;
+        },
       },
     },
-    openAppDb: async () => ({ close() {} }),
     keyvalStoreName: "keyval",
-    idbRequest: (request) => Promise.resolve(request),
     setTimeout,
     clearTimeout,
     structuredClone,
@@ -86,7 +102,8 @@ function createWorkingSessionVm({ failWrites = false, booted = true } = {}) {
     cascadeOffset: 0,
     windowLayerMaxZ: 100,
     writerMode: false,
-  });
+  })
+installTrBridge(context);;
   vm.runInContext(source, context);
   if (booted) context.settleWorkingSessionRestore();
   return {
@@ -485,13 +502,18 @@ test.assertNotIncludes(
 
 const migrationBlock = source.match(/async function migrateWorkingSessionStorage\(\)[\s\S]*?\n\}\n/)?.[0] || "";
 test.assert(
-  migrationBlock.indexOf("migratedWorkingSessionIsReadable") < migrationBlock.lastIndexOf("store.delete(legacy.key)"),
-  "a legacy record is deleted only after the v3 record reads back intact"
+  migrationBlock.indexOf("isValidWorkingSessionSnapshot(value)") < migrationBlock.indexOf("mutateBatch"),
+  "every migrated scene is validated before the write"
 );
 test.assertIncludes(
   migrationBlock,
-  'workingSessionStoreTask("readwrite"',
+  "AISystem6StoragePort.mutateBatch",
   "the whole migration is one transaction, so a failure cannot leave it half done"
+);
+test.assertIncludes(
+  migrationBlock,
+  "decide: (existing) => (existing ? { delete: true } : null)",
+  "the legacy record is deleted in the same transaction that writes the v3 record"
 );
 
 test.assertIncludes(
@@ -612,7 +634,7 @@ test.finish();
     "a scene captured before the restore attempt is never written"
   );
 
-  runtime.context.scheduleWorkingSessionSave(0);
+  runtime.context.window.AISystem6WorkingSession.scheduleWorkingSessionSave(0);
   await new Promise((resolve) => setTimeout(resolve, 20));
   test.assert(
     !runtime.snapshots.has(desktopKey),

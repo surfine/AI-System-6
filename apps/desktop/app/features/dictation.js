@@ -1,3 +1,12 @@
+// @ts-check
+(() => {
+  // Names other files still read as bare globals (see types/seam-exports.d.ts).
+  const seamBind = /** @type {any} */ (window).AISystem6SeamHoist ? /** @type {any} */ (window).AISystem6SeamHoist.bind : (/** @type {string} */ name, /** @type {Function} */ fn) => { /** @type {any} */ (window)[name] = fn; };
+  seamBind("setDictationDestination", setDictationDestination);
+  Object.defineProperty(window, "dictationTargetSnapshot", { get: () => dictationTargetSnapshot, set: (value) => { dictationTargetSnapshot = value; }, configurable: true });
+  Object.defineProperty(window, "dictationTargetStale", { get: () => dictationTargetStale, set: (value) => { dictationTargetStale = value; }, configurable: true });
+  seamBind("getInputTargetLabel", getInputTargetLabel);
+  seamBind("withDictationPad", withDictationPad);
 // Feature module: dictation.
 //
 // Loaded before app.js as a classic script; shares the AI System 6 global scope.
@@ -12,22 +21,30 @@
 // sessions never summon it.
 
 
+/**
+ * @param {any} [dest]
+ * @returns {any}
+ */
 function setDictationDestination(dest) {
   const validDestinations = new Set(["teachtext", "assistant", "questionSheet", "scrapbook", "notepad"]);
   dictationIntentDestination = validDestinations.has(dest) ? dest : "assistant";
-  const label = dictationDestinationLabel(dictationIntentDestination);
+  const label = window.AISystem6Accessories.dictationDestinationLabel(dictationIntentDestination);
   const inputLabel = dictationInputTarget ? getInputTargetLabel(dictationInputTarget) : label;
-  dictationIntentTargetEl.textContent = t("intent_target", inputLabel);
+  dictationIntentTargetEl.textContent = tr("intent_target", inputLabel);
 }
 
+/** @type {any} */
 let dictationFieldButton = null;
+/** @type {any} */
 let dictationFieldButtonTarget = null;
+/** @type {any} */
 let dictationFieldButtonHideTimer = null;
 
 // What the pad was opened on: the element, the words in it and the identity of
 // the document behind it. Send checks this before writing, because an element
 // that is still in the DOM is not necessarily the same piece of writing
 // (spec §8).
+/** @type {any} */
 let dictationTargetSnapshot = null;
 let dictationTargetStale = false;
 
@@ -39,6 +56,10 @@ let dictationTargetStale = false;
 const DICTATION_SAFE_INPUT_TYPES = new Set(["text", "search"]);
 const DICTATION_BLOCKED_AUTOCOMPLETE = new Set(["current-password", "new-password", "one-time-code"]);
 
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function dictationInputIsSafe(target) {
   if (!(target instanceof HTMLInputElement)) return true;
   const type = String(target.type || "text").toLowerCase();
@@ -51,6 +72,10 @@ function dictationInputIsSafe(target) {
 // The app's own name for the document a field belongs to. Two copies of a
 // field from different projects are different writing, even when the element,
 // the id and the value look the same.
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function dictationDocumentIdentity(target) {
   const windowName = target?.closest?.(".window")?.dataset.window || "";
   const project = typeof activeProjectId === "string" ? activeProjectId : "";
@@ -60,6 +85,10 @@ function dictationDocumentIdentity(target) {
   return windowName || "desk";
 }
 
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function captureDictationTarget(target) {
   if (!target) return null;
   const windowName = target.closest?.(".window")?.dataset.window || "";
@@ -95,6 +124,10 @@ function captureDictationTarget(target) {
 
 // Why this target cannot take the words now, or "" when it can. Every reason
 // is a refusal, never a reason to quietly pick another field.
+/**
+ * @param {any} [snapshot]
+ * @returns {any}
+ */
 function dictationTargetProblem(snapshot) {
   if (!snapshot || !snapshot.element) return "target-missing";
   const element = snapshot.element;
@@ -111,6 +144,10 @@ function dictationTargetProblem(snapshot) {
   return "";
 }
 
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function getEditableTextTarget(target) {
   if (!target) return null;
   if (target.closest?.('[data-dictation="off"]')) return null;
@@ -130,6 +167,10 @@ function getEditableTextTarget(target) {
   return editable;
 }
 
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function isVisibleTextTarget(target) {
   if (!target) return false;
   if (
@@ -143,6 +184,10 @@ function isVisibleTextTarget(target) {
   return (target.getClientRects?.().length || 0) > 0;
 }
 
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function getVisibleEditableTextTarget(target) {
   const textTarget = getEditableTextTarget(target);
   if (!isVisibleTextTarget(textTarget)) return null;
@@ -154,6 +199,11 @@ function getVisibleEditableTextTarget(target) {
   return textTarget;
 }
 
+/**
+ * @param {any} [range]
+ * @param {any} [target]
+ * @returns {any}
+ */
 function rangeBelongsToTarget(range, target) {
   if (!range || !target) return false;
   const node = range.commonAncestorContainer;
@@ -161,9 +211,13 @@ function rangeBelongsToTarget(range, target) {
   return element === target || target.contains(element);
 }
 
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function rememberEditableRange(target) {
   if (!(target instanceof HTMLElement) || !target.isContentEditable) return;
-  const selection = window.getSelection();
+  const selection = /** @type {any} */ (window.getSelection());
   if (!selection?.rangeCount) return;
   const range = selection.getRangeAt(0);
   if (rangeBelongsToTarget(range, target)) {
@@ -171,21 +225,25 @@ function rememberEditableRange(target) {
   }
 }
 
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function getInputTargetLabel(target) {
-  if (!target) return dictationDestinationLabel(dictationIntentDestination);
+  if (!target) return window.AISystem6Accessories.dictationDestinationLabel(dictationIntentDestination);
 
   const labelsById = {
-    prompt: t("assistant_prompt"),
-    "teachtext-body": t("teachtext_insertion"),
-    "question-sheet-body": t("question_sheet"),
-    "outline-content": t("outline"),
-    "draft-body": t("section_draft"),
-    "scrap-body-input": t("scrapbook_note"),
-    "note-pad-text": t("note_pad"),
-    "sideask-pad-question": t("sideask"),
+    prompt: tr("assistant_prompt"),
+    "teachtext-body": tr("teachtext_insertion"),
+    "question-sheet-body": tr("question_sheet"),
+    "outline-content": tr("outline"),
+    "draft-body": tr("section_draft"),
+    "scrap-body-input": tr("scrapbook_note"),
+    "note-pad-text": tr("note_pad"),
+    "sideask-pad-question": tr("sideask"),
   };
-  if (labelsById[target.id]) return labelsById[target.id];
-  if (target.closest?.("[data-outline-section]")) return t("outline");
+  if (/** @type {any} */ (labelsById)[target.id]) return /** @type {any} */ (labelsById)[target.id];
+  if (target.closest?.("[data-outline-section]")) return tr("outline");
 
   const explicit = target.dataset.dictationLabel || target.getAttribute("aria-label");
   if (explicit) return explicit;
@@ -195,9 +253,13 @@ function getInputTargetLabel(target) {
 
   const windowEl = target.closest(".window");
   const title = windowEl?.querySelector(".title-bar h1, .title-bar h2")?.textContent?.trim();
-  return title || dictationDestinationLabel(dictationIntentDestination);
+  return title || window.AISystem6Accessories.dictationDestinationLabel(dictationIntentDestination);
 }
 
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function destinationForInputTarget(target) {
   const windowName = target?.closest(".window")?.dataset.window;
   const fieldDestinations = {
@@ -222,9 +284,13 @@ function destinationForInputTarget(target) {
     notePad: "notepad",
     sideAskPad: "assistant",
   };
-  return fieldDestinations[target?.id] || windowDestinations[windowName] || null;
+  return /** @type {any} */ (fieldDestinations)[target?.id] || /** @type {any} */ (windowDestinations)[windowName] || null;
 }
 
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function rememberTextTarget(target) {
   const textTarget = getVisibleEditableTextTarget(target);
   if (!textTarget) return;
@@ -245,10 +311,10 @@ function ensureDictationFieldButton() {
   // window it was placed for. Balloon help already rides the top layer this
   // way; manual popovers are the established mechanism here.
   dictationFieldButton.setAttribute("popover", "manual");
-  dictationFieldButton.addEventListener("mousedown", (event) => {
+  dictationFieldButton.addEventListener("mousedown", (/** @type {any} */ event) => {
     event.preventDefault();
   });
-  dictationFieldButton.addEventListener("click", (event) => {
+  dictationFieldButton.addEventListener("click", (/** @type {any} */ event) => {
     event.preventDefault();
     event.stopPropagation();
     const target = getVisibleEditableTextTarget(dictationFieldButtonTarget) || getCurrentInputTarget();
@@ -258,7 +324,7 @@ function ensureDictationFieldButton() {
     }
     rememberTextTarget(target);
     const dest = openDictationPad({ target });
-    setStatus(t("intent_ready", getInputTargetLabel(target) || dictationDestinationLabel(dest)));
+    setStatus(tr("intent_ready", getInputTargetLabel(target) || window.AISystem6Accessories.dictationDestinationLabel(dest)));
     hideDictationFieldButton();
   });
   document.body.appendChild(dictationFieldButton);
@@ -267,7 +333,7 @@ function ensureDictationFieldButton() {
 
 function updateDictationFieldButtonLabel() {
   const button = ensureDictationFieldButton();
-  const title = t("compose_voice_input");
+  const title = tr("compose_voice_input");
   button.textContent = title;
   button.title = title;
   button.setAttribute("aria-label", title);
@@ -297,6 +363,10 @@ function openDictationFieldButtonLayer(button) {
 }
 
 /** @param {HTMLElement} button */
+/**
+ * @param {any} [button]
+ * @returns {any}
+ */
 function closeDictationFieldButtonLayer(button) {
   if (typeof button.hidePopover !== "function") return;
   try {
@@ -312,6 +382,11 @@ function scheduleDictationFieldButtonHide() {
   }, 120);
 }
 
+/**
+ * @param {any} [rect]
+ * @param {any} [buttonWidth]
+ * @returns {any}
+ */
 function hasAdjacentControlToRight(rect, buttonWidth) {
   const probeX = rect.right + Math.min(buttonWidth, 56) / 2 + 6;
   const probeY = rect.top + Math.min(rect.height - 2, 18);
@@ -324,6 +399,12 @@ function hasAdjacentControlToRight(rect, buttonWidth) {
 // strict inset overlap semantics. The window manager owns the gap-based
 // rectsOverlap; the concatenated bundle keeps only one definition per name, so
 // this one must not share that name.
+/**
+ * @param {any} [a]
+ * @param {any} [b]
+ * @param {any} [inset]
+ * @returns {any}
+ */
 function dictationRectsOverlap(a, b, inset = 0) {
   return a.left < b.right - inset
     && a.right > b.left + inset
@@ -331,6 +412,11 @@ function dictationRectsOverlap(a, b, inset = 0) {
     && a.bottom > b.top + inset;
 }
 
+/**
+ * @param {any} [candidate]
+ * @param {any} [target]
+ * @returns {any}
+ */
 function dictationButtonWouldCoverControl(candidate, target) {
   const candidateRect = {
     left: candidate.left,
@@ -349,7 +435,7 @@ function dictationButtonWouldCoverControl(candidate, target) {
   // caret, and a slot clamped into the window's lane lands right there and
   // swallows the click that was meant for the paper.
   const controls = [target, ...document.querySelectorAll("button, [role='button'], summary, select, input[type='button'], input[type='submit'], .da-origin, .app-status-bar")];
-  return controls.some((control) => {
+  return controls.some((/** @type {any} */ control) => {
     if (control === dictationFieldButton || (control !== target && target.contains?.(control))) return false;
     // A disabled button still occupies its place: Section Drafts' "Next
     // section" is disabled until there is a next section, and the button used
@@ -370,6 +456,11 @@ function dictationButtonWouldCoverControl(candidate, target) {
 // control, so the button can take that height and that centre line. No token
 // holds the number: every era measures its pop-up from its own evidence, and
 // Aqua's is a 21px pixel-art rail.
+/**
+ * @param {any} [textTarget]
+ * @param {any} [fieldRect]
+ * @returns {any}
+ */
 function dictationToolbarRowAbove(textTarget, fieldRect) {
   const owner = textTarget.closest(".window");
   if (!owner) return null;
@@ -381,7 +472,7 @@ function dictationToolbarRowAbove(textTarget, fieldRect) {
     if (barBox.bottom > fieldRect.top + 2) continue;
     if (fieldRect.top - barBox.bottom > barBox.height) continue;
     const control = [...bar.querySelectorAll(".system-select-button, select, button")]
-      .find((element) => !element.hidden
+      .find((/** @type {any} */ element) => !element.hidden
         && !element.closest(".is-hidden")
         // The select harness leaves the native control in place at the
         // wrapper's full size and paints nothing. Under Liquid Glass that
@@ -398,6 +489,10 @@ function dictationToolbarRowAbove(textTarget, fieldRect) {
   return null;
 }
 
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function positionDictationFieldButton(target = dictationFieldButtonTarget) {
   const textTarget = getVisibleEditableTextTarget(target);
   // The writing surfaces keep 听写 in fixed places instead: Edit › Dictation
@@ -472,12 +567,12 @@ function positionDictationFieldButton(target = dictationFieldButtonTarget) {
     { left: rect.left, top: rect.bottom + gap, width: buttonWidth, height: buttonHeight },
   ].filter(Boolean);
 
-  const clampedCandidates = candidates.map((candidate) => ({
+  const clampedCandidates = candidates.map((/** @type {any} */ candidate) => ({
     ...candidate,
     left: clampNumber(candidate.left, limitLeft, limitRight),
     top: clampNumber(candidate.top, 28, Math.max(28, window.innerHeight - candidate.height - margin)),
   }));
-  const selected = clampedCandidates.find((candidate) => !dictationButtonWouldCoverControl(candidate, textTarget))
+  const selected = clampedCandidates.find((/** @type {any} */ candidate) => !dictationButtonWouldCoverControl(candidate, textTarget))
     || clampedCandidates[0]
     || {
       left: clampNumber(rect.right - buttonWidth - gap, limitLeft, limitRight),
@@ -493,6 +588,10 @@ function positionDictationFieldButton(target = dictationFieldButtonTarget) {
   button.style.setProperty("--dictation-field-button-y", `${selected.top}px`);
 }
 
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function showDictationFieldButtonForTarget(target) {
   const textTarget = getVisibleEditableTextTarget(target);
   if (!textTarget) {
@@ -513,6 +612,10 @@ function getCurrentInputTarget() {
   return null;
 }
 
+/**
+ * @param {any} [dest]
+ * @returns {any}
+ */
 function defaultInputTargetForDestination(dest) {
   if (dest === "assistant") return promptInput;
   if (dest === "teachtext") return teachTextBodyInput;
@@ -522,6 +625,11 @@ function defaultInputTargetForDestination(dest) {
   return null;
 }
 
+/**
+ * @param {any} [target]
+ * @param {any} [text]
+ * @returns {any}
+ */
 function insertTextIntoInputTarget(target, text) {
   if (!target || !text) return false;
   if (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) {
@@ -550,7 +658,7 @@ function insertTextIntoInputTarget(target, text) {
   const beforeText = target.textContent || "";
 
   target.focus();
-  const selection = window.getSelection();
+  const selection = /** @type {any} */ (window.getSelection());
   const range = lastEditableRange && rangeBelongsToTarget(lastEditableRange, target)
     ? lastEditableRange.cloneRange()
     : document.createRange();
@@ -581,7 +689,7 @@ function inferDictationDestination() {
   if (inputDestination) return inputDestination;
 
   const activeWindow = document.querySelector(".window.is-active:not(.is-hidden)");
-  const windowName = activeWindow?.dataset.window;
+  const windowName = /** @type {any} */ (activeWindow)?.dataset.window;
   const windowDestinations = {
     teachText: "teachtext",
     assistant: "assistant",
@@ -594,7 +702,7 @@ function inferDictationDestination() {
     sideAskPad: "assistant",
   };
 
-  return windowDestinations[windowName] || (writerMode ? "teachtext" : "assistant");
+  return /** @type {any} */ (windowDestinations)[windowName] || (writerMode ? "teachtext" : "assistant");
 }
 
 // The window can also arrive without going through openDictationPad — session
@@ -621,11 +729,19 @@ function refreshDictationDestination() {
 // The one door into the lazy half. Every control that reaches a window function
 // goes through here: a bare reference resolves at boot, throws a ReferenceError
 // the moment it is touched, and takes the whole command registry with it.
+/**
+ * @param {any} [run]
+ * @returns {Promise<any>}
+ */
 async function withDictationPad(run) {
-  if (typeof ensureDictationPadModule === "function") await ensureDictationPadModule();
+  if (typeof window.AISystem6LazyLoader?.ensureDictationPadModule === "function") await window.AISystem6LazyLoader.ensureDictationPadModule();
   return run();
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function openDictationPad(options = {}) {
   const requested = getVisibleEditableTextTarget(options.target) || getCurrentInputTarget();
   const dest = options.dest || destinationForInputTarget(requested) || inferDictationDestination();
@@ -638,14 +754,14 @@ function openDictationPad(options = {}) {
   // The window names where the words will actually land. With no field open,
   // naming ClioTalk was a promise the Send button could not keep.
   setDictationDestination(target ? dest : "notepad");
-  openWindow("dictation");
+  window.AISystem6WindowManager.openWindow("dictation");
   dictationRawInput.focus();
   return target ? dest : "notepad";
 }
 
 function invokeIntentKey() {
   const dest = openDictationPad();
-  setStatus(t("intent_ready", dictationDestinationLabel(dest)));
+  setStatus(tr("intent_ready", window.AISystem6Accessories.dictationDestinationLabel(dest)));
 }
 
 window.AISystem6Runtime?.registerApplication({
@@ -658,3 +774,18 @@ window.AISystem6Runtime?.registerApplication({
     },
   },
 });
+
+// The dictation coordination surface (P4 pre-B/B6): the target helpers and the
+// pad entry point other modules call.
+window.AISystem6Dictation = Object.freeze({
+  dictationTargetProblem,
+  getEditableTextTarget,
+  rememberTextTarget,
+  scheduleDictationFieldButtonHide,
+  positionDictationFieldButton,
+  showDictationFieldButtonForTarget,
+  insertTextIntoInputTarget,
+  refreshDictationDestination,
+  openDictationPad,
+});
+})();

@@ -12,6 +12,7 @@
 // check is a negative one: no verify-release*.mjs may reference the tool.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createFeatureTest, root } from "../helpers/feature-test-harness.mjs";
@@ -29,7 +30,8 @@ const toolSource = readFileSync(join(root, TOOL_FILE), "utf8");
 const planScript = planSource.replace(/^export\s+/gm, "")
   + "\n;globalThis.__smokePlan = { SMOKE_SCENES, MODAL_RACE_MS, ASSERTION_KINDS, STEPS, parseSceneArg, planFor, failureLine, assertionIsWellFormed };";
 const sandbox = {};
-vm.createContext(sandbox);
+vm.createContext(sandbox)
+installTrBridge(sandbox);;
 vm.runInContext(planScript, sandbox, { filename: PLAN_FILE });
 const plan = sandbox.__smokePlan;
 

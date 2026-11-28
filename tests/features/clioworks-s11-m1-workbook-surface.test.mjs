@@ -16,6 +16,7 @@
 //   made during a save stay dirty; Edit › Undo is the adapter's own history with
 //   human step names, reached through ClioChart's existing Edit-menu getter.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
 import { createFeatureTest, read, resolveProjectPath, parseJsSource, forEachAstChild } from "../helpers/feature-test-harness.mjs";
 import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
@@ -307,28 +308,39 @@ const run = async () => {
   }
 
   // 11. ClioChart's existing Edit-menu getter hands Edit › Undo to a mounted workbook.
+  // The window is TypeScript now, so the contract runs the installed module in a
+  // VM and takes the getter it registers, instead of slicing it out of the source.
   {
-    const source = read("app/features/clio-chart.js");
-    let getterSource = null;
-    const visit = (node) => {
-      if (node.type === "CallExpression" && node.callee.name === "registerEditHistory" && node.arguments[0]?.value === "clioChart") {
-        getterSource = source.slice(node.arguments[1].start, node.arguments[1].end);
-      }
-      forEachAstChild(node, visit);
+    const chartVm = vm.createContext({
+      console, TextDecoder, AbortController, setTimeout, clearTimeout, queueMicrotask,
+      location: { hash: "", pathname: "/", search: "" },
+    })
+installTrBridge(chartVm);;
+    chartVm.window = chartVm;
+    chartVm.registerEditHistory = (name, entry) => {
+      chartVm.editHistories = { ...(chartVm.editHistories || {}), [name]: entry };
     };
-    visit(parseJsSource(source));
-    test.assert(!!getterSource, "clio-chart.js registers one Edit-menu getter for the clioChart window");
+    for (const file of [
+      "app/islands/desk-runtime.js",
+      "app/islands/desk-clio-chart.js",
+      "app/core/edit-history.js",
+      "app/features/clio-chart.js",
+    ]) {
+      vm.runInContext(read(file), chartVm, { filename: file });
+    }
+    const chart = chartVm.window.AISystem6ClioChart;
+    test.assert(typeof chart?.state === "function", "the window publishes a reader for its own state");
+    // A loaded table is what makes the chart's own history the answer.
+    chart.state().table = {};
+    const getter = () => chartVm.editHistories.clioChart();
     const bridge = { name: "workbook" };
-    const table = {};
-    const make = (workbook) => vm.runInNewContext(`(${getterSource})`, {
-      window: { AISystem6ClioChartWorkbook: workbook, AISystem6ClioDiagram: { name: "diagram" } },
-      clioChartState: { mode: "data", table, history: {} },
-      undoClioChart() {}, redoClioChart() {},
-    });
-    test.assert(make({ current: () => ({ mountedName: "a.xlsx" }), editHistory: () => bridge })() === bridge, "while a workbook is mounted, Edit › Undo is the workbook's");
-    const chartAnswer = make({ current: () => null, editHistory: () => bridge })();
+    chartVm.window.AISystem6ClioChartWorkbook = { current: () => ({ mountedName: "a.xlsx" }), editHistory: () => bridge };
+    test.assert(getter() === bridge, "while a workbook is mounted, Edit › Undo is the workbook's");
+    chartVm.window.AISystem6ClioChartWorkbook = { current: () => null, editHistory: () => bridge };
+    const chartAnswer = getter();
     test.assert(chartAnswer && chartAnswer !== bridge && typeof chartAnswer.undo === "function", "with no workbook mounted, the chart's own history answers as before");
-    test.assert(make(undefined)() !== bridge, "before the workbook module ever loads, the chart's own history answers");
+    chartVm.window.AISystem6ClioChartWorkbook = undefined;
+    test.assert(getter() !== bridge, "before the workbook module ever loads, the chart's own history answers");
   }
 
   // 10b. Leaving a cell without changing it is not an edit: "007" stays text, a text cell

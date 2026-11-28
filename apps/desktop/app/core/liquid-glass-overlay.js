@@ -1,3 +1,4 @@
+// @ts-check
 // Core runtime module: liquid-glass-overlay.
 (() => {
   const OVERLAY_ID = "liquid-glass-overlay";
@@ -140,11 +141,16 @@ void main() {
   fragColor = outColor;
 }`;
 
+  /** @type {any} */
   let canvas = null;
+  /** @type {any} */
   let ctx = null;
+  /** @type {any} */
   let glState = null;
   let rafId = 0;
+  /** @type {any} */
   let resizeObserver = null;
+  /** @type {any} */
   let mutationObserver = null;
   let enabled = false;
   let needsFrame = true;
@@ -170,7 +176,8 @@ void main() {
     return nextCanvas;
   }
 
-  function compileShader(gl, type, source) {
+  /** @param {any} gl @param {any} type @param {any} source */
+function compileShader(gl, type, source) {
     const shader = gl.createShader(type);
     if (!shader) throw new Error("Could not create liquid glass shader.");
     gl.shaderSource(shader, source);
@@ -183,7 +190,8 @@ void main() {
     return shader;
   }
 
-  function createProgram(gl) {
+  /** @param {any} gl */
+function createProgram(gl) {
     const vertex = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
     const fragment = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
     const program = gl.createProgram();
@@ -280,13 +288,13 @@ void main() {
 
   function visibleGlassWindows() {
     return [...document.querySelectorAll(".window, .system-modal, .startup-settings-modal, .finder-operation-modal")]
-      .filter((node) => {
+      .filter((/** @type {any} */ node) => {
         if (!(node instanceof HTMLElement)) return false;
         if (node.classList.contains("is-hidden") || node.classList.contains("is-app-hidden")) return false;
         const rect = node.getBoundingClientRect();
         return rect.width > 24 && rect.height > 24 && rect.bottom > 0 && rect.right > 0 && rect.top < window.innerHeight && rect.left < window.innerWidth;
       })
-      .sort((a, b) => {
+      .sort((/** @type {any} */ a, /** @type {any} */ b) => {
         const az = Number.parseInt(getComputedStyle(a).zIndex, 10) || 0;
         const bz = Number.parseInt(getComputedStyle(b).zIndex, 10) || 0;
         return az - bz;
@@ -294,11 +302,13 @@ void main() {
       .slice(-MAX_WINDOWS);
   }
 
-  function clamp(value, min, max) {
+  /** @param {any} value @param {any} min @param {any} max */
+function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
   }
 
-  function sampleMotion(node, rect, time) {
+  /** @param {any} node @param {any} rect @param {any} time */
+function sampleMotion(node, rect, time) {
     const previous = motionState.get(node);
     if (!previous) {
       const motion = { x: 0, y: 0 };
@@ -325,7 +335,8 @@ void main() {
     return motion;
   }
 
-  function glassStrength(node, rect) {
+  /** @param {any} node @param {any} rect */
+function glassStrength(node, rect) {
     if (node.matches(".system-modal, .startup-settings-modal, .finder-operation-modal")) return 0.72;
     const viewportArea = Math.max(1, window.innerWidth * window.innerHeight);
     const areaRatio = (rect.width * rect.height) / viewportArea;
@@ -365,14 +376,16 @@ void main() {
       || window.matchMedia("(forced-colors: active)").matches;
   }
 
-  function colorAlphaScale(value, baseline, unresolvedScale = 1) {
+  /** @param {any} value @param {any} baseline @param {any} unresolvedScale */
+function colorAlphaScale(value, baseline, unresolvedScale = 1) {
     const match = String(value || "").match(/(?:,|\/)\s*([0-9.]+)(%)?\s*\)$/);
     if (!match) return clamp(unresolvedScale, 0.25, 2);
     const alpha = Number(match[1]) / (match[2] ? 100 : 1);
     return Number.isFinite(alpha) ? clamp(alpha / baseline, 0.25, 2) : 1;
   }
 
-  function windowFrame(node, time) {
+  /** @param {any} node @param {any} time */
+function windowFrame(node, time) {
     const rect = node.getBoundingClientRect();
     const style = getComputedStyle(node);
     const radius = Number.parseFloat(style.borderTopLeftRadius) || 18;
@@ -383,7 +396,8 @@ void main() {
     return { node, rect, radius, active, motion, strength };
   }
 
-  function renderWebGl(frames, time) {
+  /** @param {any} frames @param {any} time */
+function renderWebGl(frames, time) {
     const { gl, program, uniforms } = glState;
     const rects = new Float32Array(MAX_WINDOWS * 4);
     const radii = new Float32Array(MAX_WINDOWS);
@@ -392,7 +406,7 @@ void main() {
     const strength = new Float32Array(MAX_WINDOWS);
     let moving = false;
 
-    frames.forEach((frame, index) => {
+    frames.forEach((/** @type {any} */ frame, /** @type {any} */ index) => {
       const offset = index * 4;
       rects[offset] = frame.rect.left * dpr;
       rects[offset + 1] = frame.rect.top * dpr;
@@ -427,7 +441,8 @@ void main() {
     return moving;
   }
 
-  function roundRectPath(rect, radius) {
+  /** @param {any} rect @param {any} radius */
+function roundRectPath(rect, radius) {
     const r = Math.max(8, Math.min(radius || 18, rect.width / 2, rect.height / 2));
     ctx.beginPath();
     ctx.moveTo(rect.left + r, rect.top);
@@ -442,7 +457,8 @@ void main() {
     ctx.closePath();
   }
 
-  function drawWindow2d(frame) {
+  /** @param {any} frame */
+function drawWindow2d(frame) {
     const { rect, radius, active, motion, strength } = frame;
     const transparencyScale = reducedTransparency ? 0.55 : 1;
     const contrastScale = (increasedContrast ? 1.3 : 1) * edgeContrastScale;
@@ -525,11 +541,12 @@ void main() {
     ctx.fillRect(rect.left, rect.bottom - 1, rect.width, 1);
   }
 
-  function render2d(frames) {
+  /** @param {any} frames */
+function render2d(frames) {
     ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
     drawMenuBar2d();
     let moving = false;
-    frames.forEach((frame) => {
+    frames.forEach((/** @type {any} */ frame) => {
       moving = drawWindow2d(frame) || moving;
     });
     return moving;
@@ -543,7 +560,7 @@ void main() {
     needsFrame = false;
     readMaterialSettings();
     resizeCanvas();
-    const frames = visibleGlassWindows().map((node) => windowFrame(node, time));
+    const frames = visibleGlassWindows().map((/** @type {any} */ node) => windowFrame(node, time));
     const moving = renderer === "webgl" && glState ? renderWebGl(frames, time) : render2d(frames);
     rafId = moving ? window.requestAnimationFrame(render) : 0;
   }
@@ -578,7 +595,7 @@ void main() {
     if (!resizeObserver) {
       resizeObserver = new ResizeObserver(requestFrame);
     }
-    visibleGlassWindows().forEach((node) => resizeObserver.observe(node));
+    visibleGlassWindows().forEach((/** @type {any} */ node) => resizeObserver.observe(node));
 
     if (!mutationObserver) {
       mutationObserver = new MutationObserver(requestFrame);
@@ -616,7 +633,8 @@ void main() {
     }
   }
 
-  function setEnabled(nextEnabled) {
+  /** @param {any} nextEnabled */
+function setEnabled(nextEnabled) {
     ensureCanvas();
     enabled = !!nextEnabled && window.AISystem6Theme?.getCurrentTheme?.() === "liquid-glass";
     canvas.hidden = !enabled;

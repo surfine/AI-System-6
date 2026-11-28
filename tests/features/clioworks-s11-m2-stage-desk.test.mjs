@@ -32,9 +32,9 @@ const w = vm.window;
 const doc = vm.document;
 
 const run = async () => {
-  vm.run('openWindow("clioStage")');
+  vm.run('window.AISystem6WindowManager.openWindow("clioStage")');
   await vm.waitFor(() => w.AISystem6ClioStageLoaded);
-  await vm.run("ensureClioStageNativeModule()");
+  await vm.run("AISystem6LazyLoader.ensureClioStageNativeModule()");
   test.assert(!!w.AISystem6ClioStageNative, "the native surface loads through its own lazy loader");
   const stageWin = doc.querySelector('[data-window="clioStage"]');
   stageWin.ownerDocument = doc;
@@ -52,14 +52,14 @@ const run = async () => {
   const mount = async (name = "搬家说明会.pptx") => {
     const adapter = stubAdapter();
     const out = await w.AISystem6ClioStageNative.open({ liveAdapter: adapter, mountedName: name, fileName: name }, {});
-    vm.run('focusWindow(getWindow("clioStage"))');
-    vm.run('renderAppMenuBar("clioStage", { force: true })');
+    vm.run('window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("clioStage"))');
+    vm.run('AISystem6MenuInternals.renderAppMenuBar("clioStage", { force: true })');
     refresh();
     return { adapter, out };
   };
 
-  vm.run('focusWindow(getWindow("clioStage"))');
-  vm.run('renderAppMenuBar("clioStage", { force: true })');
+  vm.run('window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("clioStage"))');
+  vm.run('AISystem6MenuInternals.renderAppMenuBar("clioStage", { force: true })');
   refresh();
   test.assert(!!menuRow("clio-stage-add-slide") && !menuRow("clio-stage-native-save"), "no presentation: ClioStage's own menus, none of the native rows");
 
@@ -88,12 +88,12 @@ const run = async () => {
     "an edited presentation: Edit › Undo names 「文字编辑」 and 存储 turns live");
 
   test.assert(!("mode" in w.AISystem6ClioStageNative.current()) && adapter.isDirty() === true && saves.length === 0, "no mode to report; the edit stays unsaved and dirty");
-  await vm.run('handleAction("clio-stage-native-add-slide")');
+  await vm.run('AISystem6Actions.handleAction("clio-stage-native-add-slide")');
   test.assert(adapter.calls.some((call) => call[0] === "addSlide") && w.AISystem6ClioStageNative.current().slideId === "n1", "加页 from the menu runs on the native model");
 
   // ---- the close box, Quit and switching project ----
   answers.push("cancel");
-  let closed = await vm.run('closeWindow("clioStage")');
+  let closed = await vm.run('window.AISystem6WindowManager.closeWindow("clioStage")');
   test.assert(closed === false && asked.length === 1 && asked[0].options?.confirmKey === "clio_stage_native_cmd_save" && asked[0].options?.altKey === "clio_stage_native_dont_save" && asked[0].options?.defaultAction === "cancel",
     "the close box over unsaved edits asks 存储 / 不存储 / 取消, default Cancel");
   test.assert(!!w.AISystem6ClioStageNative.current() && stageWin.classList.contains("is-native-mounted"), "Cancel keeps the window and the presentation");
@@ -107,10 +107,10 @@ const run = async () => {
   test.assert(switched === false && asked.length === 3 && vm.run("activeProjectId") === activeBefore && !!w.AISystem6ClioStageNative.current(), "switching project asks too; Cancel keeps the project and the presentation");
 
   answers.push("no");
-  await vm.run('closeWindow("clioStage")');
-  vm.run('openWindow("clioStage")');
-  vm.run('focusWindow(getWindow("clioStage"))');
-  vm.run('renderAppMenuBar("clioStage", { force: true })');
+  await vm.run('window.AISystem6WindowManager.closeWindow("clioStage")');
+  vm.run('window.AISystem6WindowManager.openWindow("clioStage")');
+  vm.run('window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("clioStage"))');
+  vm.run('AISystem6MenuInternals.renderAppMenuBar("clioStage", { force: true })');
   refresh();
   test.assert(!w.AISystem6ClioStageNative.current() && !stageWin.classList.contains("is-native-mounted") && !!menuRow("clio-stage-add-slide") && !menuRow("clio-stage-native-save"),
     "Don't Save unmounts it; ClioStage's own menus and chrome come back");
@@ -118,7 +118,7 @@ const run = async () => {
 
   ({ adapter } = await mount());
   const askedBefore = asked.length;
-  closed = await vm.run('closeWindow("clioStage")');
+  closed = await vm.run('window.AISystem6WindowManager.closeWindow("clioStage")');
   test.assert(asked.length === askedBefore && !w.AISystem6ClioStageNative.current(), "a clean presentation closes without a question, and is unmounted");
 
   test.finish();

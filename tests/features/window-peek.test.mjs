@@ -68,7 +68,7 @@ test("the preview is read-only by restoring the exact prior inert / aria-hidden"
 
 test("only a declared same-dom-readonly window may show a DOM preview", () => {
   assert.match(registrySource, /preview: "same-dom-readonly"/);
-  assert.match(registrySource, /function windowPreviewCapability\(/);
+  assert.match(registrySource, /function windowRegistryWindowPreviewCapability\(/);
   assert.match(peekSource, /capability\(win\) !== "same-dom-readonly"/);
   // The display adapter refuses passwords, cross-origin frames and shaded-off
   // windows even before the capability check.

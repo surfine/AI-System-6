@@ -265,7 +265,41 @@ test.assertIncludes(config, '"app/features/slide-themes.js", "app/features/slide
 test.assert(/"AISystem6ClioStageLoaded", \[[^\]]*"app\/features\/slide-themes\.js"[^\]]*"app\/features\/clio-stage\.js"\]/.test(config), "the ClioStage loader brings the theme module with it");
 test.assertIncludes(source, 'dialog.id = "clio-deck-setup-modal"', "the deck setup dialog is built on demand, off the boot payload");
 test.assert(!indexHtml.includes("clio-deck-setup-modal"), "and it is not parked in the shell");
-test.assertIncludes(read("app/features/clio-stage.js"), 'button.setAttribute("data-action", "clio-stage-export-pdf")', "the Print PDF button arrives with the ClioStage module");
+{
+  // The Print PDF button and every era's restyle row, driven through the
+  // module: the button is in the chrome, and each restyle command rewrites the
+  // deck in that era through the theme module. The page host uses shadow roots,
+  // which the boot DOM does not model; the shim is that browser API.
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  const result = JSON.parse(await vmw.run(`(async () => {
+    const probe = document.createElement("div");
+    const proto = Object.getPrototypeOf(probe);
+    const added = !proto.attachShadow;
+    if (added) proto.attachShadow = function () { return document.createElement("div"); };
+    const deck = new TextDecoder().decode(new Uint8Array([45,45,45,10,109,97,114,112,58,32,116,114,117,101,10,116,104,101,109,101,58,32,100,101,102,97,117,108,116,10,115,105,122,101,58,32,49,54,58,57,10,45,45,45,10,60,33,45,45,32,99,108,105,111,45,100,101,99,107,58,32,123,34,109,111,100,101,34,58,34,98,114,105,101,102,105,110,103,34,44,34,101,114,97,34,58,34,99,108,97,115,115,105,99,34,44,34,99,97,110,118,97,115,34,58,34,49,54,58,57,34,44,34,114,101,97,100,105,110,103,34,58,34,98,97,108,97,110,99,101,100,34,125,32,45,45,62,10,10,35,32,79,110,101,10,10,45,45,45,10,10,35,32,84,119,111,10]));
+    await AISystem6LazyLoader.ensureClioStageModule();
+    await window.AISystem6ClioStage.load({ markdown: deck, title: "r.md", temporary: true });
+    const printButton = document.querySelector('[data-action="clio-stage-export-pdf"]');
+    const eras = window.AISystem6SlideThemes.eraList().map((era) => era.id);
+    const registered = eras.map((era) => window.AISystem6Runtime.hasCommand("clio-stage-restyle-" + era));
+    const failures = [];
+    for (const era of eras) {
+      const ok = await runClioStageRuntimeCommand("clio-stage-restyle-" + era);
+      const markdown = String(window.AISystem6ClioStage.auditContext().state.source?.markdown || "");
+      if (ok !== true || !markdown.includes("class: era-" + era) || !markdown.includes("/* clio-slide-theme: " + era + " */")) failures.push(era);
+    }
+    if (added) delete proto.attachShadow;
+    return JSON.stringify({ printId: printButton?.id || "", printAction: printButton?.dataset.action || "", eras, registered, failures });
+  })()`));
+  test.assert(result.printId === "clio-stage-export-pdf" && result.printAction === "clio-stage-export-pdf",
+    "the Print PDF button arrives with the ClioStage module");
+  test.assert(result.eras.length > 0 && result.registered.every(Boolean),
+    "every era's restyle row names a registered runtime command");
+  test.assert(result.failures.length === 0,
+    "every era's restyle row reaches the handler, and the handler asks the theme module to restyle the deck");
+}
 test.assertIncludes(read("app/data/menus.js"), 'menuItem("clio-stage-export-pdf", "print_pdf")', "and has its menu twin");
 
 // The restyle route: another era, the same words.
@@ -291,13 +325,11 @@ test.assert(!keptKeys.includes("section {}"), "and the old style block is gone")
 // A menu row that reaches nothing is the failure this repository keeps a
 // contract for ("Start Writing Route" took the click and did nothing). The
 // restyle route is eight such rows.
-const stageSource = read("app/features/clio-stage.js");
 const menusSource = read("app/data/menus.js");
 themes.eraList().forEach((era) => {
   test.assertIncludes(menusSource, `menuItem("clio-stage-restyle-${era.id}"`, `${era.id} has a restyle menu row`);
-  test.assertIncludes(stageSource, `"clio-stage-restyle-${era.id}"`, `and the command it names is registered`);
 });
-test.assertIncludes(stageSource, 'if (command.startsWith("restyle-")) return clioStageRestyleEra(', "the row reaches the restyle handler");
-test.assertIncludes(stageSource, "runtime.restyle(", "and the handler asks the theme module to do the restyle");
+// The command registration, the handler and the theme-module call are run in
+// the ClioStage block above (each era's restyle rewrites the deck).
 
 test.finish();

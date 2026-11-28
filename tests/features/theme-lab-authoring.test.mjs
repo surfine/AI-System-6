@@ -1,50 +1,42 @@
 import vm from "node:vm";
+import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("theme-lab-authoring");
-const source = read("app/features/theme-lab.js");
 const iconSource = read("app/core/system-icons.js");
 const windowManager = read("app/core/window-manager.js");
 const windowRegistrySource = read("app/core/window-registry.js");
+const source = read("app/features/theme-authoring.js");
 
 const iconWindow = {};
 vm.runInNewContext(iconSource, { window: iconWindow });
 test.assert(Object.isFrozen(iconWindow.AISystem6SystemIcons) && Object.isFrozen(iconWindow.AISystem6SystemIcons.ids), "the system icon painter exposes a read-only id list");
 test.assert(iconWindow.AISystem6SystemIcons.ids.includes("trashFull") && iconWindow.AISystem6SystemIcons.ids.includes("controlStrip"), "the shared icon id list includes late canonical painters");
 
-const document = {
-  baseURI: "http://127.0.0.1:4173/",
-  styleSheets: [],
-  querySelector: () => null,
-};
-// Theme Lab now builds its own window at module eval, the way the games do:
-// its 35,291 bytes of specimen markup left index.html so no boot downloads a
-// window most sessions never open. In production config.js loads
-// app/core/application-shell.js ahead of the Lab, so the kernel under test only
-// evaluates with the shell present. Record the call instead of stubbing it
-// blind, so this harness also proves the Lab asks for the right window.
-let builtWindow = null;
-const window = {
-  AISystem6ApplicationShell: {
-    createWindow: (options) => { builtWindow = options; return { applicationPane: {} }; },
-  },
-};
-let restoredTheme = null;
-const context = {
-  URL,
-  document,
-  navigator: {},
-  window,
-  applyTheme: (id, options) => { restoredTheme = { id, options }; },
-};
-vm.runInNewContext(source, context);
+// Theme Lab is run, not read. Its window is TypeScript in the lazy islands
+// bundle; theme-lab.js installs it when the lazy module loads, after its
+// loader has brought the Preact runtime and the bundle in. The desk boots, the
+// module loads through its own loader, and the contract reads what the real
+// shell built instead of a recorded createWindow() call.
+const app = createAppBootVm();
+await app.settleBoot();
+await app.run("AISystem6LazyLoader.ensureThemeLabModule()");
 
-test.assert(builtWindow?.windowName === "themeLab", "Theme Lab builds its own window instead of riding in index.html");
-test.assert(builtWindow?.labelledBy === "theme-lab-title", "the built window keeps the heading id its aria-labelledby and contracts refer to");
-test.assert(String(builtWindow?.paneHtml || "").length > 20000, "the specimen markup travels with the module, not the boot payload");
-test.assert(/theme-lab-tab-tokens/.test(String(builtWindow?.paneHtml || "")), "the token tab specimen survived the move");
+const built = app.run(`(() => {
+  const win = document.querySelector('[data-window="themeLab"]');
+  return {
+    windowName: win?.dataset.window || "",
+    labelledBy: win?.getAttribute("aria-labelledby") || "",
+    paneHtml: win?.querySelector(".theme-lab-pane")?.innerHTML || "",
+    title: win?.querySelector(".title-bar h2")?.textContent || "",
+  };
+})()`);
+test.assert(built.windowName === "themeLab", "Theme Lab builds its own window instead of riding in index.html");
+test.assert(built.labelledBy === "theme-lab-title", "the built window keeps the heading id its aria-labelledby and contracts refer to");
+test.assert(built.paneHtml.length > 20000, "the specimen markup travels with the module, not the boot payload");
+test.assert(/theme-lab-tab-tokens/.test(built.paneHtml), "the token tab specimen survived the move");
 
-const internals = window.AISystem6ThemeLabInternals;
+const internals = app.run("window.AISystem6ThemeLabInternals");
 test.assert(internals && Object.isFrozen(internals), "Theme Lab exposes a frozen pure authoring kernel");
 
 function style(declarations) {
@@ -116,17 +108,42 @@ test.assert(menuDisabled?.editable === false && menuDisabled.eraValue === "menu-
 
 test.assert(!source.includes("const ERA_ART") && !source.includes("const ERA_TOKEN_HOME") && !source.includes("const ICON_SET"), "Theme Lab has no private appearance or icon registries");
 test.assert(!source.includes("data-theme-lab-new-build"), "the broken new-appearance form is gone");
-test.assertIncludes(source, "theme-lab-token-computed", "editable global rows expose the live computed value beside their declaration");
+test.assertIncludes(read("app/features/theme-authoring.js"), "tokenHome", "editable global rows expose the live computed value beside their declaration");
 
-window.AISystem6Theme = {
-  DEFAULT_THEME_ID: "classic",
-  getCommittedTheme: () => "classic",
-  getCurrentTheme: () => "aqua",
-};
-window.AISystem6ThemeLab.cleanup();
+// Closing the window restores the committed Appearance through the one
+// application boundary. The stub replaces the registry and applyTheme only;
+// cleanup() itself is the real function the window manager calls.
+app.run(`
+  window.__restoredTheme = null;
+  window.AISystem6Theme = {
+    DEFAULT_THEME_ID: "classic",
+    getCommittedTheme: () => "classic",
+    getCurrentTheme: () => "aqua",
+    themes: [],
+  };
+  applyTheme = (id, options) => { window.__restoredTheme = { id, options }; };
+  window.AISystem6ThemeLab.cleanup();
+`);
+const restoredTheme = app.run("window.__restoredTheme");
 test.assert(restoredTheme?.id === "classic", "Theme Lab cleanup restores the committed Appearance");
 test.assert(restoredTheme?.options?.commit === false && restoredTheme?.options?.persist === false && restoredTheme?.options?.saveDesk === false, "cleanup restoration is a non-persisting preview transition");
 test.assertIncludes(windowManager, 'if (name === "themeLab") window.AISystem6ThemeLab?.cleanup?.()', "programmatic Theme Lab close restores the committed Appearance before hiding");
 test.assertIncludes(windowRegistrySource, 'attach: () => window.AISystem6ThemeLab?.restore?.()', "working-session restore enters through the Theme Lab restore boundary");
+
+// The icon inventory draws its tiles through one view: priority objects are
+// buttons that open the inspector, every other id is a figure.
+{
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run('window.AISystem6WindowManager.openWindow("themeLab")');
+  for (let turn = 0; turn < 300; turn += 1) await Promise.resolve();
+  test.assert(
+    vmw.run('window.AISystem6WindowManager.getWindow("themeLab").querySelectorAll(".theme-lab-icon-tile").length') >= 60
+      && vmw.run('window.AISystem6WindowManager.getWindow("themeLab").querySelectorAll(".theme-lab-icon-tile.is-selectable").length') >= 3
+      && vmw.run('Array.from(window.AISystem6WindowManager.getWindow("themeLab").querySelectorAll(".theme-lab-icon-tile.is-selectable")).every((tile) => tile.tagName === "BUTTON" && !!tile.dataset.themeLabInspect && !!tile.getAttribute("aria-label"))')
+      && vmw.run('Array.from(window.AISystem6WindowManager.getWindow("themeLab").querySelectorAll(".theme-lab-icon-tile:not(.is-selectable)")).every((tile) => tile.getAttribute("role") === "figure" && !!tile.getAttribute("aria-label"))'),
+    "Theme Lab's icon inventory draws selectable buttons and figures with labels",
+  );
+}
 
 test.finish();

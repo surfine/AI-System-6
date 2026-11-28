@@ -21,7 +21,6 @@ import { codeOnly, createFeatureTest, read, windowRegistryRecords } from "../hel
 const test = createFeatureTest("multi-instance-windows");
 const windowManager = read("app/core/window-manager.js");
 const windowInstances = read("app/core/window-instances.js");
-const windowRegistry = read("app/core/window-registry.js");
 const multiFinder = read("app/core/multi-finder.js");
 const workingSession = read("app/core/working-session.js");
 const actions = read("app/core/actions.js");
@@ -94,11 +93,34 @@ nodeTest("openWindowInstance refuses outside the whitelist and says why", async 
 nodeTest("main semantics: no attribute is main, getWindow stays the main entry", () => {
   // The selector change is the whole P0 identity: getWindow must never answer
   // with a second instance that sits earlier in the document.
-  test.assertMatches(windowManager, /function getWindow\(name\) \{\s*return document\.querySelector\(`\[data-window="\$\{name\}"\]:not\(\[data-window-instance\]\)`\);/);
-  test.assertMatches(windowManager, /function getWindowInstance\(name, instance = "main"\)/);
+  test.assertMatches(windowManager, /function windowManagerGetWindow\(name\) \{\s*return document\.querySelector\(`\[data-window="\$\{currentWindowName\(name\)\}"\]:not\(\[data-window-instance\]\)`\);/);
+  test.assertMatches(windowManager, /function windowManagerGetWindowInstance\(name, instance = "main"\)/);
   // closeWindow addresses an instance; force keeps its historical seat.
   test.assertMatches(windowManager, /async function closeWindow\(name, force = false, instance\)/);
-  assert.match(windowManager, /getWindowInstance\(name, options\.instance\)/, "closeWindow resolves the instance it was asked for");
+});
+
+nodeTest("closeWindow resolves the instance it was asked for", async () => {
+  const h = createAppBootVm();
+  await h.settleBoot();
+  const result = JSON.parse(await h.run(`(async () => {
+    const main = window.AISystem6WindowManager.getWindow("quickDraft");
+    const other = window.AISystem6WindowManager.getWindow("finder");
+    main.classList.remove("is-hidden", "is-app-hidden");
+    other.dataset.window = "quickDraft";
+    other.dataset.windowInstance = "second";
+    other.classList.remove("is-hidden", "is-app-hidden");
+    const closed = await window.AISystem6WindowManager.closeWindow("quickDraft", true, "second");
+    const answer = {
+      closed,
+      secondHidden: other.classList.contains("is-hidden"),
+      mainHidden: main.classList.contains("is-hidden"),
+    };
+    other.dataset.window = "finder";
+    delete other.dataset.windowInstance;
+    return JSON.stringify(answer);
+  })()`));
+  test.assert(result.closed === true && result.secondHidden === true && result.mainHidden === false,
+    "closeWindow resolves the instance it was asked for, not the main window");
 });
 
 nodeTest("main semantics in the executing VM: two same-kind elements, getWindow answers the bare one", async () => {
@@ -114,10 +136,10 @@ nodeTest("main semantics in the executing VM: two same-kind elements, getWindow 
   second.dataset.windowInstance = "abc123";
   desktop.append(main, second);
   h.context.__instanceMain = main;
-  test.assert(h.run('getWindow("instanceContractKind") === __instanceMain'), "getWindow answers the bare element");
-  test.assert(h.run('getWindowInstance("instanceContractKind") === __instanceMain'), "getWindowInstance without an id answers main");
-  test.assert(h.run('getWindowInstance("instanceContractKind", "abc123") === document.querySelector("[data-window-instance=abc123]")'), "getWindowInstance with an id answers that instance");
-  assert.equal(h.run('getWindowInstance("instanceContractKind", "zzzzzz")'), null, "an unknown instance answers null");
+  test.assert(h.run('window.AISystem6WindowManager.getWindow("instanceContractKind") === __instanceMain'), "getWindow answers the bare element");
+  test.assert(h.run('window.AISystem6WindowManager.getWindowInstance("instanceContractKind") === __instanceMain'), "getWindowInstance without an id answers main");
+  test.assert(h.run('window.AISystem6WindowManager.getWindowInstance("instanceContractKind", "abc123") === document.querySelector("[data-window-instance=abc123]")'), "getWindowInstance with an id answers that instance");
+  assert.equal(h.run('window.AISystem6WindowManager.getWindowInstance("instanceContractKind", "zzzzzz")'), null, "an unknown instance answers null");
 });
 
 // --- (d) the projections carry the instance ---------------------------------
@@ -136,7 +158,7 @@ nodeTest("the three projections carry (kind, instance), defaulting to main", () 
   // Browse: entries carry instance; restore takes (name, instance).
   test.assertMatches(multiFinder, /instance: win\.dataset\.windowInstance/);
   test.assertMatches(multiFinder, /function restoreWindowBrowseEntry\(name, instance\)/);
-  test.assertMatches(multiFinder, /restoreApplicationWindow\(getWindowInstance\(name, instance\)\)/);
+  test.assertMatches(multiFinder, /restoreApplicationWindow\(AISystem6WindowManager\.getWindowInstance\(name, instance\)\)/);
 });
 
 nodeTest("the session record carries the instance field", () => {
@@ -194,10 +216,10 @@ nodeTest("a session restores the main record through openWindow for a single-ins
   // against reader — the whitelisted kind.
   const h = createAppBootVm();
   await h.settleBoot();
-  const main = h.run(`getWindow("alarmClock")`);
+  const main = h.run(`window.AISystem6WindowManager.getWindow("alarmClock")`);
   test.assert(main, "alarmClock exists in the boot markup");
-  h.run(`closeWindow("alarmClock", true)`);
-  assert.equal(h.run(`getWindow("alarmClock").classList.contains("is-hidden")`), true, "put away first");
+  h.run(`window.AISystem6WindowManager.closeWindow("alarmClock", true)`);
+  assert.equal(h.run(`window.AISystem6WindowManager.getWindow("alarmClock").classList.contains("is-hidden")`), true, "put away first");
   await h.run(`restoreWindowWorkingSession(${JSON.stringify({
     activeAppId: "accessories",
     activeWindowName: "alarmClock",
@@ -205,7 +227,7 @@ nodeTest("a session restores the main record through openWindow for a single-ins
       { name: "alarmClock", instance: "main", appId: "accessories", visible: true, zIndex: 10, frame: { left: "10px", top: "10px" } },
     ],
   })})`);
-  assert.equal(h.run(`getWindow("alarmClock").classList.contains("is-hidden")`), false, "the main record reopened the window");
+  assert.equal(h.run(`window.AISystem6WindowManager.getWindow("alarmClock").classList.contains("is-hidden")`), false, "the main record reopened the window");
   // A stray non-main record for a NON-whitelisted kind must not open anything:
   // openWindowInstance refuses it, and nothing else in restore would build it.
   await h.run(`restoreWindowWorkingSession(${JSON.stringify({
@@ -283,7 +305,7 @@ nodeTest("⌘` walks two instances of one kind by element identity", async () =>
   h.context.__walkSecond = secondWin;
 
   // Front is the second instance.
-  h.context.focusWindow(secondWin);
+  h.context.AISystem6WindowManager.focusWindow(secondWin);
   test.assert(h.run("cycleApplicationWindows(1)"), "the walk moves with two same-kind windows");
   test.assert(h.run("cycleApplicationWindows(1)"), "a second press keeps walking");
   // Both instances remain distinct stops: after two presses the front window
@@ -317,7 +339,7 @@ nodeTest("openWindowInstance('reader') opens a real second window", async () => 
   assert.equal(win.classList.contains("is-hidden"), false, "revealed through the one open path");
   // The main instance is untouched: getWindow still answers it, and the desk
   // now holds two reader windows.
-  assert.equal(h.run(`getWindow("reader")`) !== win, true, "getWindow still answers the main instance");
+  assert.equal(h.run(`window.AISystem6WindowManager.getWindow("reader")`) !== win, true, "getWindow still answers the main instance");
   assert.equal(h.run(`document.querySelectorAll('.window[data-window="reader"]').length`), 2, "two Reader windows on the desk");
   // Calling it twice with the same id returns the same window, not a third.
   const again = await api.open("reader", { instance: win.dataset.windowInstance });
@@ -336,8 +358,8 @@ nodeTest("the second Reader window is a read-only view of the same document", as
     kind: "web", title: "A Source", text: "A Source\n\nThe body of the source.", url: "https://example.com/a", site: "example.com",
   })}`);
   // The main Reader is open on that document — the view is the second one.
-  await h.run(`openWindow("reader")`);
-  const mainBefore = h.run(`getWindow("reader").classList.contains("is-hidden")`);
+  await h.run(`window.AISystem6WindowManager.openWindow("reader")`);
+  const mainBefore = h.run(`window.AISystem6WindowManager.getWindow("reader").classList.contains("is-hidden")`);
   assert.equal(mainBefore, false, "the main Reader is open before the view");
   const win = await h.context.window.AISystem6WindowInstances.open("reader");
   test.assert(win, "the view opened");
@@ -349,8 +371,8 @@ nodeTest("the second Reader window is a read-only view of the same document", as
   assert.equal(win.querySelectorAll("[data-action]").length, 0, "no action surface in the view");
   assert.equal(win.querySelectorAll("[data-requires-write]").length, 0, "no write-required surface in the view");
   assert.equal(win.querySelectorAll("input, textarea, form, [contenteditable]").length, 0, "no editable control in the view");
-  const main = h.run(`getWindow("reader")`);
-  const mainIds = new Set(h.run(`[...getWindow("reader").querySelectorAll("[id]")].map((el) => el.id)`));
+  const main = h.run(`window.AISystem6WindowManager.getWindow("reader")`);
+  const mainIds = new Set(h.run(`[...window.AISystem6WindowManager.getWindow("reader").querySelectorAll("[id]")].map((el) => el.id)`));
   const duplicated = h.run(`[...document.querySelector('.window[data-window="reader"][data-window-instance]').querySelectorAll("[id]")].map((el) => el.id)`)
     .filter((id) => mainIds.has(id));
   assert.equal(duplicated.length, 0, `the view duplicates no element id from the main instance (got ${duplicated.join(", ")})`);
@@ -360,8 +382,8 @@ nodeTest("the second Reader window is a read-only view of the same document", as
   const title = win.querySelector(".reader-document-header h1")?.textContent || "";
   assert.equal(title, "A Source", "the view names the document it shows");
   // Closing the view closes THE VIEW, never the main instance.
-  await h.run(`closeWindow("reader", false, ${JSON.stringify(win.dataset.windowInstance)})`);
-  assert.equal(h.run(`getWindow("reader").classList.contains("is-hidden")`), false, "closing the view leaves the main Reader open");
+  await h.run(`window.AISystem6WindowManager.closeWindow("reader", false, ${JSON.stringify(win.dataset.windowInstance)})`);
+  assert.equal(h.run(`window.AISystem6WindowManager.getWindow("reader").classList.contains("is-hidden")`), false, "closing the view leaves the main Reader open");
   assert.equal(win.classList.contains("is-hidden"), true, "the view itself is the window that closed");
 });
 
@@ -377,27 +399,43 @@ nodeTest("the Dock offers the second window for the whitelisted kind only", () =
   test.assertIncludes(read("app/data/translations-zh.js"), "window_new_instance:", "the row has Chinese copy");
 });
 
-nodeTest("the session restore routes second instances through the identity layer", () => {
-  // The P1 boundary is lifted by the closing spec (§4 of MULTI-INSTANCE-
-  // CLOSING-SPEC): restore re-opens every record, and a non-main record goes
-  // through the identity layer — the same open path the Dock row uses — while
-  // main records keep openWindow. Pinned in source, exercised in the
-  // instance-doc-state contract's round-trip.
-  assert.match(
-    workingSession,
-    /AISystem6WindowInstances\?\.open\?\.\(entry\.name, \{ instance: entry\.instance \}\)/,
-    "restore's second-instance records open through the identity layer",
-  );
-  assert.match(
-    workingSession,
-    /const win = getWindowInstance\(entry\.name, entry\.instance \|\| "main"\)/,
-    "and rejoin the shared per-record restore by identity",
-  );
+nodeTest("the session restore routes second instances through the identity layer", async () => {
+  // A non-main record goes through the identity layer (the same open path the
+  // Dock row uses) and then rejoins the shared per-record restore by identity,
+  // so its own element receives the record's app id and geometry.
+  const h = createAppBootVm();
+  await h.settleBoot();
+  const result = JSON.parse(await h.run(`(async () => {
+    const calls = [];
+    window.AISystem6WindowInstances = {
+      open: async (name, options) => { calls.push([name, options && options.instance]); },
+      whitelist: () => ["quickDraft"],
+    };
+    const other = window.AISystem6WindowManager.getWindow("finder");
+    other.dataset.window = "quickDraft";
+    other.dataset.windowInstance = "second";
+    other.classList.remove("is-hidden", "is-app-hidden");
+    delete other.dataset.app;
+    await restoreWindowWorkingSession({ windows: [{
+      name: "quickDraft", instance: "second", visible: true, appId: "app-second", zIndex: 3000000,
+      frame: { left: 10, top: 10, width: 500, height: 400 },
+      restoreFrame: { left: 10, top: 10, width: 500, height: 400 },
+    }] });
+    const answer = { calls, app: other.dataset.app || "", instance: other.dataset.windowInstance || "" };
+    other.dataset.window = "finder";
+    delete other.dataset.windowInstance;
+    delete other.dataset.app;
+    return JSON.stringify(answer);
+  })()`));
+  test.assert(result.calls.length === 1 && result.calls[0][0] === "quickDraft" && result.calls[0][1] === "second",
+    "restore's second-instance records open through the identity layer");
+  test.assert(result.app === "app-second" && result.instance === "second",
+    "and rejoin the shared per-record restore by identity");
   // Reader's second window is built by its own lazy module, not by the
   // identity layer — the kind owns its anatomy.
   test.assertMatches(
     windowInstances,
-    /instanceBuilderModule\(kind\) \{\s*return getWindowRecord\(kind\)\?\.instanceModule/,
+    /instanceBuilderModule\(kind\) \{\s*return window\.AISystem6WindowRegistry\.getWindowRecord\(kind\)\?\.instanceModule/,
     "the builder module comes from the registry record's own declaration",
   );
   const readerInstances = read("app/features/reader-instances.js");
@@ -416,14 +454,14 @@ nodeTest("put-away keeps one cell per instance (§9D/§6 P1)", async () => {
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
   await h.run(`ensureLazySystemModule("app/core/window-minimize.js", "AISystem6WindowMinimizeLoaded")`);
-  await h.run(`openWindow("reader")`);
+  await h.run(`window.AISystem6WindowManager.openWindow("reader")`);
   const view = await h.context.window.AISystem6WindowInstances.open("reader");
   test.assert(view, "the second window exists");
   // Put both away, then read the desk's put-away list. The state is the class
   // the verb writes (`minimizeEnabled` is false in a headless VM — no Dock
   // capability — so the class is set directly; the list reads the same class).
   const minimized = h.run(`(function () {
-    const main = getWindow("reader");
+    const main = window.AISystem6WindowManager.getWindow("reader");
     const inst = document.querySelector('.window[data-window="reader"][data-window-instance]');
     main.classList.add("is-minimized");
     inst.classList.add("is-minimized");
@@ -443,11 +481,11 @@ nodeTest("⌘` walks the two real Reader instances", async () => {
   const h = createAppBootVm();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
-  await h.run(`openWindow("reader")`);
+  await h.run(`window.AISystem6WindowManager.openWindow("reader")`);
   const view = await h.context.window.AISystem6WindowInstances.open("reader");
-  const main = h.run(`getWindow("reader")`);
+  const main = h.run(`window.AISystem6WindowManager.getWindow("reader")`);
   // The main Reader takes the front, on the Reader application.
-  h.run(`focusWindow(getWindow("reader"))`);
+  h.run(`window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("reader"))`);
   assert.equal(h.run(`document.querySelector(".window.is-active")`) === main, true, "the main instance is in front");
   assert.equal(h.run("cycleApplicationWindows(1)"), true, "the walk moves");
   assert.equal(h.run(`document.querySelector(".window.is-active")`) === view, true, "the walk landed on the second instance's own element");
@@ -470,16 +508,20 @@ nodeTest("two instances opening at once are not each other's nested open", async
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
   const race = await h.run(`(async () => {
     const log = [];
-    const realOpen = window.openWindow;
+    const realOpen = window.AISystem6WindowManager.openWindow;
     const realTicket = window.takeWindowPresentationTicket;
     let tickets = 0;
     // Function declarations live on the global object, so these wrappers are
     // what the window manager itself calls. They record; they do not fake.
     window.takeWindowPresentationTicket = () => { tickets += 1; return realTicket(); };
-    window.openWindow = (name, options = {}) => {
-      const id = options.instance || "main";
-      log.push("enter:" + id);
-      return Promise.resolve(realOpen(name, options)).then((value) => { log.push("exit:" + id); return value; });
+    const realManager = window.AISystem6WindowManager;
+    window.AISystem6WindowManager = {
+      ...realManager,
+      openWindow: (name, options = {}) => {
+        const id = options.instance || "main";
+        log.push("enter:" + id);
+        return Promise.resolve(realOpen(name, options)).then((value) => { log.push("exit:" + id); return value; });
+      },
     };
     try {
       const [first, second] = await Promise.all([
@@ -493,7 +535,7 @@ nodeTest("two instances opening at once are not each other's nested open", async
           .map((win) => win.dataset.windowInstance).sort(),
       };
     } finally {
-      window.openWindow = realOpen;
+      window.AISystem6WindowManager = realManager;
       window.takeWindowPresentationTicket = realTicket;
     }
   })()`);
@@ -522,34 +564,38 @@ nodeTest("a self-mount's own open is still recognized while an instance is in fl
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
   const selfMount = await h.run(`(async () => {
-    const realOpen = window.openWindow;
+    const realManager = window.AISystem6WindowManager;
+    const realOpen = realManager.openWindow;
     const realTicket = window.takeWindowPresentationTicket;
     let tickets = 0;
     let injected = false;
     window.takeWindowPresentationTicket = () => { tickets += 1; return realTicket(); };
     let inner = null;
-    window.openWindow = (name, options = {}) => {
-      const promise = realOpen(name, options);
-      // Deterministic: openWindow adds its key synchronously, before its first
-      // await — so the injected call below really does land while the instance
-      // open is on the stack.
-      if (options.instance === "selfMountA" && !injected) {
-        injected = true;
-        inner = realOpen("reader");
-      }
-      return promise;
+    window.AISystem6WindowManager = {
+      ...realManager,
+      openWindow: (name, options = {}) => {
+        const promise = realOpen(name, options);
+        // Deterministic: openWindow adds its key synchronously, before its first
+        // await — so the injected call below really does land while the instance
+        // open is on the stack.
+        if (options.instance === "selfMountA" && !injected) {
+          injected = true;
+          inner = realOpen("reader");
+        }
+        return promise;
+      },
     };
     try {
       const view = await window.AISystem6WindowInstances.open("reader", { instance: "selfMountA" });
       const innerWindow = await inner;
-      const main = getWindow("reader");
+      const main = window.AISystem6WindowManager.getWindow("reader");
       return {
         tickets, injected,
         view: !!view, innerResolved: innerWindow !== undefined || true,
         mainRevealed: !!main && !main.classList.contains("is-hidden"),
       };
     } finally {
-      window.openWindow = realOpen;
+      window.AISystem6WindowManager = realManager;
       window.takeWindowPresentationTicket = realTicket;
     }
   })()`);

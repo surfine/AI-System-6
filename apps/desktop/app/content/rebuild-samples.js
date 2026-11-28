@@ -1,3 +1,4 @@
+// @ts-check
 // Long-form sample content for Rebuild Writing Objects.
 //
 // The canonical article lives in the evergreen corpus shared by Help and the
@@ -5,6 +6,7 @@
 // presses Use Sample Article without copying the article into this module.
 
 window.AISystem6Content = (() => {
+  /** @type {any} */
   const fallback = Object.freeze({
     zh: `# 当聊天框装不下一篇文章
 

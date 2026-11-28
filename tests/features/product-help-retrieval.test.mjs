@@ -3,6 +3,7 @@
 // of the project retrieval index, browser storage, the network, or a model.
 
 import { createRequire } from "node:module";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
@@ -14,7 +15,8 @@ const dictionarySource = read("app/data/system-dictionary.js");
 const actionsSource = read("app/core/actions.js");
 const runtime = require("../../apps/desktop/app/core/product-help-runtime.js");
 
-const dictionaryContext = vm.createContext({ window: {} });
+const dictionaryContext = vm.createContext({ window: {} })
+installTrBridge(dictionaryContext);;
 vm.runInContext(dictionarySource, dictionaryContext);
 const entries = dictionaryContext.window.AISystem6DictionaryData.systemDictionaryEntries;
 const byId = new Map(entries.map((entry) => [entry.id, entry]));

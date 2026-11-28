@@ -1,3 +1,4 @@
+// @ts-check
 /* ClioWrite review windoid (N13a): the 「修订」 list on the same review side path
  * as the comments windoid (⌘M). Reads the revisions quire-review.js lists on the
  * live Quire adapter, selects each one in the document, and resolves it with
@@ -9,13 +10,14 @@
  * This file holds no model code: listing and resolving go through
  * ClioWorksQuireReview, the document through the surface ClioWrite hands over
  * (reviewContext in features/clio-write.js). Loaded lazily by config.js's
- * ensureClioWriteReviewModule, after the review engine and with the ClioWrite
+ * window.AISystem6LazyLoader.ensureClioWriteReviewModule, after the review engine and with the ClioWrite
  * lazy stylesheet. */
 (function (root) {
   'use strict';
   if (root.AISystem6ClioWriteReview) return;
 
-  const tr = (key, ...args) => (typeof root.t === 'function' ? root.t(key, ...args) : key);
+  /** @param {string} key @param {...any} args @returns {string} */
+  const tr = (key, ...args) => (typeof root.tr === 'function' ? root.tr(key, ...args) : key);
   const KIND_KEYS = Object.freeze({
     ins: 'clio_write_revisions_kind_ins',
     del: 'clio_write_revisions_kind_del',
@@ -26,8 +28,16 @@
     tchg: 'clio_write_revisions_kind_tchg',
   });
 
+  /** @type {any} */
   let open = null;   // { handle, entry, nav } while the windoid is up
 
+  /**
+   * @param {any} [doc]
+   * @param {any} [tag]
+   * @param {any} [props]
+   * @param {any} [children]
+   * @returns {any}
+   */
   function h(doc, tag, props = {}, children = []) {
     const node = doc.createElement(tag);
     for (const [key, value] of Object.entries(props)) {
@@ -37,11 +47,11 @@
       else if (key === 'dataset') Object.assign(node.dataset, value);
       else node.setAttribute(key, value === true ? '' : String(value));
     }
-    for (const child of [].concat(children)) if (child != null) node.append(child.nodeType ? child : doc.createTextNode(String(child)));
+    for (const child of /** @type {any[]} */ ([]).concat(children)) if (child != null) node.append(child.nodeType ? child : doc.createTextNode(String(child)));
     return node;
   }
 
-  const listRevisions = (adapter) => {
+  const listRevisions = (/** @type {any} */ adapter) => {
     const review = root.ClioWorksQuireReview;
     if (!review || typeof review.revisions !== 'function') return [];
     try { return review.revisions(adapter) || []; } catch (error) { console.warn('ClioWrite review:', error); return []; }
@@ -53,20 +63,25 @@
   // which are 动字件 (the writer's own wording, one by one), each with its
   // reason and the lent source it stands on, plus the rows that did not attach.
   const agentApi = () => (root.AISystem6ClioWriteAgentDelivery && typeof root.AISystem6ClioWriteAgentDelivery.metaForRecord === 'function' ? root.AISystem6ClioWriteAgentDelivery : null);
-  const agentReportOf = (adapter) => {
+  const agentReportOf = (/** @type {any} */ adapter) => {
     const agent = agentApi();
     if (!agent) return null;
     try { return agent.reportFor(adapter) || null; } catch (error) { console.warn('ClioWrite review:', error); return null; }
   };
-  const isAgentRecord = (report, record) => !!report && record.author === report.author;
+  const isAgentRecord = (/** @type {any} */ report, /** @type {any} */ record) => !!report && record.author === report.author;
 
   /** 收下跑腿件: the errand records resolve as one named step; the writer's
    * own wording (and ClioTalk's voice rows) are never in a batch. */
+  /**
+   * @param {any} [records]
+   * @param {any} [adapter]
+   * @returns {any}
+   */
   function errandRecordsOf(records, adapter) {
     const agent = agentApi();
     const report = agentReportOf(adapter);
     if (!agent || !report) return [];
-    return records.filter((record) => {
+    return records.filter((/** @type {any} */ record) => {
       if (!isAgentRecord(report, record)) return false;
       const meta = agent.metaForRecord(adapter, record);
       return !!meta && meta.class === 'errand';
@@ -76,6 +91,10 @@
   /** 留话…: a Word comment the writer signs, anchored on this revision. The
    * next ClioTalk turn reads that a note is waiting; the words stay the
    * writer's own. */
+  /**
+   * @param {any} [record]
+   * @returns {Promise<any>}
+   */
   async function leaveMessage(record) {
     if (!open) return;
     const clio = root.AISystem6ClioWrite;
@@ -89,7 +108,7 @@
     let failure = '';
     try {
       adapter.addComment(record.paragraphId, { from: record.from, to: record.to }, { author, text: String(text), date: new Date().toISOString() });
-    } catch (error) { failure = String(error && error.message || error); }
+    } catch (error) { failure = String(error && /** @type {any} */ (error).message || error); }
     if (!failure) {
       open.entry.session.noteExternalEdit();
       open.entry.redraw();
@@ -108,9 +127,10 @@
     const agent = agentApi();
     const report = agentReportOf(adapter);
     handle.body.textContent = '';
+    /** @type {any[]} */
     let records = [];
     let failure = open.failure || '';
-    try { records = listRevisions(adapter); } catch (error) { failure = String(error && error.message || error); }
+    try { records = listRevisions(adapter); } catch (error) { failure = String(error && /** @type {any} */ (error).message || error); }
     handle.setTitle(records.length ? tr('clio_write_revisions_title_count', records.length) : tr('clio_write_revisions_title'));
 
     /* the command row above the list: resolve everything, or walk the list.
@@ -118,13 +138,13 @@
        and takes exactly the errand rows — voice rows are never in a batch. */
     const errands = agent ? errandRecordsOf(records, adapter) : [];
     const commands = h(doc, 'div', { class: 'windoid-actions cw-rev-commands' });
-    const command = (labelKey, run) => {
+    const command = (/** @type {any} */ labelKey, /** @type {any} */ run) => {
       const btn = h(doc, 'button', { type: 'button', class: 'btn', text: tr(labelKey) });
       btn.addEventListener('click', run);
       commands.append(btn);
       return btn;
     };
-    const batchCommand = (label, run) => {
+    const batchCommand = (/** @type {any} */ label, /** @type {any} */ run) => {
       const btn = h(doc, 'button', { type: 'button', class: 'btn', text: label });
       btn.addEventListener('click', run);
       commands.append(btn);
@@ -158,11 +178,11 @@
     if (open.nav >= records.length) open.nav = records.length - 1;
 
     const ul = h(doc, 'ul', { class: 'windoid-threads cw-rev-list' });
-    records.forEach((record, index) => {
+    records.forEach((/** @type {any} */ record, /** @type {any} */ index) => {
       const meta = agent && isAgentRecord(report, record) ? agent.metaForRecord(adapter, record) : null;
       const box = h(doc, 'li', { class: 'windoid-thread cw-rev' + (index === open.nav ? ' is-current' : ''), dataset: { revisionIndex: String(index) } });
       // A move (W2) is listed as 「Moved」; it still resolves, and is drawn, as the ins/del it is underneath.
-      const kind = tr(record.move ? 'clio_write_revisions_kind_move' : (KIND_KEYS[record.type] || 'clio_write_revisions_kind_chg'));
+      const kind = tr(record.move ? 'clio_write_revisions_kind_move' : (/** @type {Record<string, string>} */ (KIND_KEYS)[record.type] || 'clio_write_revisions_kind_chg'));
       // Write board ③: page · kind, then who and when. The page is known once the
       // page view has laid the document out (ctx.pageOf); otherwise the kind stands alone.
       const page = typeof entry.pageOf === 'function' ? entry.pageOf(record.paragraphId) : 0;
@@ -204,7 +224,7 @@
       }
       box.append(actions);
       // 指到这一处：把文稿里的选区放到该修订上（与 Word 的「上一处/下一处」一致）。
-      box.addEventListener('click', (event) => {
+      box.addEventListener('click', (/** @type {any} */ event) => {
         if (event.target.closest('button')) return;
         open.nav = index;
         entry.selectRange(record.paragraphId, record.from, record.to);
@@ -216,7 +236,7 @@
       // ↑ / ↓ walk the list and jump in the document, as the two buttons above do.
       ul.tabIndex = 0;
       ul.setAttribute('aria-label', tr('clio_write_revisions_title'));
-      ul.addEventListener('keydown', (event) => {
+      ul.addEventListener('keydown', (/** @type {any} */ event) => {
         if (event.isComposing || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
         event.preventDefault();
         step(event.key === 'ArrowUp' ? -1 : 1);
@@ -255,12 +275,19 @@
    * document's AI-字 ledger (裁定 D2) until the writer rewrites it. The one
    * road for both this list and ClioTalk's document panel (cliotalk-shell.js).
    * @returns {string} the failure, '' when the step was taken */
+  /**
+   * @param {any} [adapter]
+   * @param {any} [records]
+   * @param {any} [accept]
+   * @param {any} [label]
+   * @returns {any}
+   */
   function take(adapter, records, accept, label) {
     const review = root.ClioWorksQuireReview;
     if (!adapter || !Array.isArray(records) || !records.length || !review || typeof review.resolve !== 'function') return 'unavailable';
     const agent = agentApi();
     const report = agentReportOf(adapter);
-    try { review.resolve(adapter, records, accept, label); } catch (error) { return String(error && error.message || error); }
+    try { review.resolve(adapter, records, accept, label); } catch (error) { return String(error && /** @type {any} */ (error).message || error); }
     if (accept && agent && report) {
       for (const record of records) {
         const meta = agent.metaForRecord(adapter, record);
@@ -271,6 +298,12 @@
   }
 
   /** Resolve the records as one named undo step, then redraw document and list. */
+  /**
+   * @param {any} [records]
+   * @param {any} [accept]
+   * @param {any} [labelOverride]
+   * @returns {any}
+   */
   function apply(records, accept, labelOverride) {
     if (!open || !records.length) return;
     const { entry } = open;
@@ -296,6 +329,10 @@
   }
 
   /** 上一处 / 下一处: move the pointer and select the revision in the document. */
+  /**
+   * @param {any} [direction]
+   * @returns {any}
+   */
   function step(direction) {
     if (!open) return;
     const { entry } = open;
@@ -311,6 +348,10 @@
 
   // D2: the list lives in the window's 旁注栏 when the window hands over a panel
   // (ctx.panel, features/clioworks-rail.js); the floating windoid is the fallback.
+  /**
+   * @param {any} [ctx]
+   * @returns {any}
+   */
   function openWindoid(ctx) {
     const createWindoid = root.AISystem6ClioWrite && root.AISystem6ClioWrite.createWindoid;
     if (typeof ctx.panel !== 'function' && typeof createWindoid !== 'function') return;
@@ -337,11 +378,11 @@
     refresh: draw,
     close,
     /** How many revisions the document still holds (the rail toggle's 「修订 N」). */
-    count: (adapter) => listRevisions(adapter).length,
+    count: (/** @type {any} */ adapter) => listRevisions(adapter).length,
     /** ClioTalk's document panel reads and resolves through the same two:
      * the errand records 收下跑腿件 takes, and the resolution itself. */
-    errandRecords: (adapter) => errandRecordsOf(listRevisions(adapter), adapter),
+    errandRecords: (/** @type {any} */ adapter) => errandRecordsOf(listRevisions(adapter), adapter),
     take,
   });
   root.AISystem6ClioWriteReviewLoaded = true;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(/** @type {any} */ (typeof window !== 'undefined' ? window : globalThis));

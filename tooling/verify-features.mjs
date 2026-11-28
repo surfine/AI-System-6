@@ -142,9 +142,54 @@ if (unknown.length) {
 const batchTests = allTests.filter((name) => batchContractNames.includes(featureName(name)));
 const fastTests = allTests.filter((name) => !batchContractNames.includes(featureName(name)));
 const defaultTests = onlyBatch ? batchTests : (includeBatch ? allTests : fastTests);
-const selectedTests = requested.length
+// A direct deploy (tooling/deploy-direct.mjs) is not a release preparation.
+// The branch ledger asks that every local branch be recorded or gone, which a
+// long migration with many lanes open cannot satisfy for weeks; it says
+// nothing about the bytes being deployed. The owner ruled on 2026-11-21 that
+// a direct deploy leaves that one contract out. It is left out by name, the
+// run says so, and nothing else is.
+const DIRECT_DEPLOY_EXEMPT = Object.freeze(["integration-state"]);
+const directDeploy = process.env.AI_SYSTEM6_DIRECT_DEPLOY === "1";
+// The cloud lane runs on Linux, where a handful of contracts cannot answer:
+// the macOS sandbox helpers, the Music bridge that exists only on darwin, the
+// macOS shell download, the DOCX pagination that follows the machine's fonts,
+// the ⌘M surfaces, and the ledger that names this machine's refs. They are
+// named here with the reason, every skip is printed, and the local release
+// gate runs all of them without this flag. A new failure is a new entry or a
+// bug: it is never skipped because it was red once.
+const CLOUD_LANE_EXEMPT = Object.freeze({
+  "agent-harness": "macOS sandbox-exec probes; the Linux runner crashes before an assertion",
+  "cliocode-runs": "the sandbox grants a real Mac's folder",
+  "clioworks-n2a-cjk-line-height": "DOCX pagination follows the running machine's fonts",
+  "clioworks-n6-present": "the ⌘M rail assertions fail on the Linux runner (run 46160575754)",
+  "clioworks-s11-m2-stage-native": "the ⌘M windoid assertion fails on the Linux runner (run 46160575754)",
+  "integration-state": "the ledger names this machine's preserved refs",
+  "mac-app-icon": "macOS icon toolchain",
+  "mac-legacy-build": "Mach-O slice checks",
+  "multi-instance-windows": "two Linux assertions fail with no message (run 46160575754); exempt until a Linux run names the site the harness now prints",
+  "server-security": "the Music bridge answers only on macOS",
+  "tinyjs-native-download": "macOS shell download",
+  "tinyjs-transaction": "macOS shell transaction",
+});
+const cloudLane = process.env.AI_SYSTEM6_CLOUD_LANE === "1";
+const requestedTests = (requested.length
   ? allTests.filter((name) => requested.includes(featureName(name)) || requested.includes(name))
-  : defaultTests;
+  : defaultTests).filter((name) => !(directDeploy && !requested.length && DIRECT_DEPLOY_EXEMPT.includes(featureName(name))));
+if (directDeploy && !requested.length) {
+  console.log(`--  direct deploy: ${DIRECT_DEPLOY_EXEMPT.join(", ")} is not run (branch hygiene is a release-preparation gate)`);
+}
+const selectedTests = cloudLane
+  ? requestedTests.filter((name) => {
+    const reason = CLOUD_LANE_EXEMPT[featureName(name)];
+    if (!reason) return true;
+    console.log(`--  cloud lane: ${featureName(name)} is not run (${reason}); the local release gate runs it`);
+    return false;
+  })
+  : requestedTests;
+if (cloudLane && requestedTests.length && !selectedTests.length) {
+  console.log(`--  cloud lane: every selected contract is macOS- or machine-shaped (${requestedTests.map(featureName).join(", ")}); nothing to run here.`);
+  process.exit(0);
+}
 
 // A run that leaves the whole-system contracts out says so, once, with the
 // number: a green "504 feature tests" that quietly skipped the simulations
@@ -205,6 +250,30 @@ async function worker() {
 await Promise.all(
   Array.from({ length: Math.min(concurrency, selectedTests.length) }, () => worker())
 );
+
+// One rerun, alone, for each contract that failed in the crowd (owner's ruling
+// 2026-11-21). Timing contracts (clioworks-r2-perf, browse-filters,
+// app-bridge's reply window) failed a deploy at load 63 on 10 cores and passed
+// at a third of their ceiling when run by themselves. The rerun runs after the
+// suite, one contract at a time, with no thresholds changed. A contract that
+// fails again fails the run; one that passes on the rerun passes, and the run
+// prints both results and keeps both logs. AI_SYSTEM6_NO_RERUN=1 turns it off.
+const rerunAllowed = process.env.AI_SYSTEM6_NO_RERUN !== "1";
+const reran = [];
+if (rerunAllowed) {
+  for (const [index, fileName] of selectedTests.entries()) {
+    if (results[index].status === 0) continue;
+    const first = results[index];
+    const second = await runFeature(fileName, `${index}-rerun`);
+    reran.push({ label: featureName(fileName), first, second });
+    if (second.status === 0) results[index] = { ...second, rerunOf: first };
+  }
+  for (const { label, first, second } of reran) {
+    console.log(second.status === 0
+      ? `RE  ${label} failed with the suite (exit ${first.status}) and passed alone — ${first.logPath} / ${second.logPath}`
+      : `RE  ${label} failed again alone — ${second.logPath}`);
+  }
+}
 
 function logTail(file, limit = 6000) {
   const size = statSync(file).size;

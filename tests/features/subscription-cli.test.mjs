@@ -185,7 +185,7 @@ try {
   vmw.run('document.documentElement.dataset.deploymentProfile = "public";');
   test.assert(vmw.run("cloudCredentialReady()") === false, "and never on the public deployment");
   vmw.run('document.documentElement.dataset.deploymentProfile = "local";');
-  test.assert(vmw.run("cloudModelRouteLabel(cloudConfig)").startsWith(vmw.run('t("cloud_provider_claude_subscription")')), "the menu bar names the subscription host");
+  test.assert(vmw.run("cloudModelRouteLabel(cloudConfig)").startsWith(vmw.run('tr("cloud_provider_claude_subscription")')), "the menu bar names the subscription host");
 }
 {
   // model-user-errors.js loads with the rest of the desk; run it alone here.

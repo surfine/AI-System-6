@@ -1,0 +1,125 @@
+{
+ "about": "P4 iOS port: the route modules that failed to load, and the shims (net, fs, Buffer, zlib, canvas, native-net) the port relies on.",
+ "mutations": [
+  {
+   "id": "import-meta-url-undefined",
+   "file": "tooling/ios-routes/build-ios-routes.mjs",
+   "from": "\"import.meta.url\": '\"file:///bundle/ios-routes.js\"',",
+   "to": "",
+   "test": "node tooling/ios-routes/load-each-route-module.mjs apps.js",
+   "expect": "FAIL  routes/apps.js"
+  },
+  {
+   "id": "blocklist-missing",
+   "file": "platform/ios/AISystem6Shell/Routes/shims/net.js",
+   "from": "export class BlockList {",
+   "to": "class BlockList {",
+   "test": "node tooling/ios-routes/load-each-route-module.mjs cliocode.js",
+   "expect": "FAIL  routes/cliocode.js"
+  },
+  {
+   "id": "existssync-throws-again",
+   "file": "platform/ios/AISystem6Shell/Routes/shims/fs.js",
+   "from": "  if (HELPERS.has(p)) return true;\n  return !!syncStat(p);",
+   "to": "  throw new MacOnlyError(\"fs.existsSync (sync file access)\");",
+   "test": "node tooling/ios-routes/load-each-route-module.mjs importer-status.js import-text.js",
+   "expect": "FAIL  routes/importer-status.js"
+  },
+  {
+   "id": "blocklist-subnet-mask-off-by-one",
+   "file": "platform/ios/AISystem6Shell/Routes/shims/net.js",
+   "from": "^ ((1n << (bits - p)) - 1n);",
+   "to": "^ ((1n << (bits - p + 1n)) - 1n);",
+   "test": "node tests/features/ios-route-shims.test.mjs",
+   "expect": "NO  ios-route-shims: net.BlockList agrees"
+  },
+  {
+   "id": "blocklist-ignores-mapped",
+   "file": "platform/ios/AISystem6Shell/Routes/shims/net.js",
+   "from": "        if (own >> 32n !== 0xffffn) continue;\n        v = own & 0xffffffffn;",
+   "to": "        continue;",
+   "test": "node tests/features/ios-route-shims.test.mjs",
+   "expect": "NO  ios-route-shims: net.BlockList agrees"
+  },
+  {
+   "id": "existssync-says-yes",
+   "file": "platform/ios/AISystem6Shell/Routes/shims/fs.js",
+   "from": "  if (HELPERS.has(p)) return true;\n  return !!syncStat(p);",
+   "to": "  return true;",
+   "test": "node tests/features/ios-route-shims.test.mjs",
+   "expect": "NO  ios-route-shims: a Mac helper binary"
+  },
+  {
+   "id": "storage-sync-silently-false",
+   "file": "platform/ios/AISystem6Shell/Routes/shims/fs.js",
+   "from": "  if (isStorage(p)) throw new MacOnlyError(\"fs.existsSync on the writer's storage (sync file access)\");",
+   "to": "  if (isStorage(p)) return false;",
+   "test": "node tests/features/ios-route-shims.test.mjs",
+   "expect": "NO  ios-route-shims: a synchronous read of the writer's storage"
+  },
+  {
+   "id": "bundle-read-returns-nothing",
+   "file": "platform/ios/AISystem6Shell/Routes/shims/fs.js",
+   "from": "  const b = bundleFiles.get(p);\n  if (!b) throw error(\"ENOENT\", p);\n  return b;",
+   "to": "  const b = null;\n  if (!b) throw error(\"ENOENT\", p);\n  return b;",
+   "test": "node tests/features/ios-route-shims.test.mjs",
+   "expect": "NO  ios-route-shims: a preloaded bundle resource"
+  },
+  {
+   "id": "base64url-to-string-plain-base64",
+   "file": "platform/ios/AISystem6Shell/Routes/shims/buffer-base64url.js",
+   "from": "return isUrl(encoding) ? toUrl(toString.call(this, \"base64\", start, end))",
+   "to": "return isUrl(encoding) ? toString.call(this, \"base64\", start, end)",
+   "test": "node tests/features/ios-route-shims.test.mjs",
+   "expect": "NO  ios-route-shims: Buffer's base64url"
+  },
+  {
+   "id": "base64url-from-ignored",
+   "file": "platform/ios/AISystem6Shell/Routes/shims/buffer-base64url.js",
+   "from": "isUrl(encoding) ? from.call(B, toStd(value), \"base64\")",
+   "to": "isUrl(encoding) ? from.call(B, value, \"utf8\")",
+   "test": "node tests/features/ios-route-shims.test.mjs",
+   "expect": "NO  ios-route-shims: Buffer's base64url"
+  },
+  {
+   "id": "abort-not-raced-with-open",
+   "file": "platform/ios/AISystem6Shell/Routes/shims/native-net.js",
+   "from": "const head = await (aborted ? Promise.race([opening, aborted]) : opening);",
+   "to": "const head = await opening;",
+   "test": "node tests/features/ios-route-shims.test.mjs",
+   "expect": "NO  ios-route-shims: an abort before the head"
+  },
+  {
+   "id": "mid-body-abort-short-success",
+   "file": "platform/ios/AISystem6Shell/Routes/shims/native-net.js",
+   "from": "if (cancelled) { if (signal && signal.aborted) throw abortError(); return null; }",
+   "to": "if (cancelled) return null;",
+   "test": "node tests/features/ios-route-shims.test.mjs",
+   "expect": "NO  ios-route-shims: an abort before the head"
+  },
+  {
+   "id": "inflate-distance-off",
+   "file": "platform/ios/AISystem6Shell/Routes/shims/inflate.js",
+   "from": "for (let i = 0; i < length; i++, n++) out[n] = out[n - back];",
+   "to": "for (let i = 0; i < length; i++, n++) out[n] = out[n - back + 1];",
+   "test": "node tests/features/ios-route-shims.test.mjs",
+   "expect": "NO  ios-route-shims: zlib's sync decoders"
+  },
+  {
+   "id": "inflate-skips-adler",
+   "file": "platform/ios/AISystem6Shell/Routes/shims/inflate.js",
+   "from": "if (want !== adler32(data)) throw zerr(\"incorrect data check\");",
+   "to": "",
+   "test": "node tests/features/ios-route-shims.test.mjs",
+   "expect": "NO  ios-route-shims: zlib's sync decoders"
+  },
+  {
+   "id": "png-wrong-crc",
+   "file": "platform/ios/AISystem6Shell/Routes/shims/canvas.js",
+   "from": "out.set(u32(crc32(body)), 8 + data.length);",
+   "to": "out.set(u32(crc32(data)), 8 + data.length);",
+   "test": "node tests/features/ios-route-shims.test.mjs",
+   "expect": "NO  ios-route-shims: the canvas stand-in"
+  }
+ ]
+}

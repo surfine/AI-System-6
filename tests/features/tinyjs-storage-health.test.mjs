@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
 import { createFeatureTest, read } from '../helpers/feature-test-harness.mjs';
+import { installDeskStateBridge } from '../helpers/desk-state-bridge.mjs';
 import { fakeAppDb, memoryStorage } from '../helpers/fake-app-db.mjs';
 const test = createFeatureTest('tinyjs-storage-health');
 const state = new Map([
@@ -20,7 +22,9 @@ const context = vm.createContext({
   crypto: webcrypto, TextEncoder, Blob, Date, DOMException, setTimeout,
   t: (key) => key,
   openAppDb: async () => appDb.connection(),
-});
+})
+installTrBridge(context);;
+installDeskStateBridge(context);
 // The module the bootstrap inlines and the desk loads before the adapter.
 vm.runInContext(read('app/core/storage-fingerprint.js'), context);
 vm.runInContext(read('app/core/tinyjs-shell.js'), context);
@@ -75,7 +79,8 @@ failedRead = false;
   // A fresh profile has no database: the bootstrap must not create one.
   const fresh = fakeAppDb(new Map(), { exists: () => false });
   const freshContext = vm.createContext({ window: {}, sessionStorage: memoryStorage(), localStorage: { getItem: () => null },
-    indexedDB: fresh.indexedDB, crypto: webcrypto, TextEncoder, Blob, Date, DOMException, setTimeout });
+    indexedDB: fresh.indexedDB, crypto: webcrypto, TextEncoder, Blob, Date, DOMException, setTimeout })
+installTrBridge(freshContext);;
   vm.runInContext(read('app/core/storage-fingerprint.js'), freshContext);
   assert.deepEqual({ ...(await freshContext.window.AISystem6StorageFingerprint.recordArrival()) }, { empty: true });
   assert.equal(fresh.counters().opened, 0);
@@ -140,7 +145,8 @@ const healthContext = vm.createContext({ identity: { productVersion: "1.0.59" },
   supervisor: { pid: 12 }, Date,
   jsonWrite: async (path, data) => { await new Promise((resolve) => setTimeout(resolve, 2)); healthBytes.set(path, JSON.stringify(data)); },
   tjs: { pid: 11, rename: async (from, to) => { healthBytes.set(to, healthBytes.get(from)); healthBytes.delete(from); published.push(JSON.parse(healthBytes.get(to))); } },
-});
+})
+installTrBridge(healthContext);;
 vm.runInContext(backendSource.slice(backendSource.indexOf("async function publishHealth("), backendSource.indexOf("async function cleanup(")), healthContext);
 await healthContext.publishHealth({ dataFingerprint: baseline });
 await Promise.all([healthContext.publishHealth({ navigation: "finish" }), healthContext.publishHealth({ lastRpc: "shell.settings" })]);
@@ -159,7 +165,8 @@ const readyContext = vm.createContext({ identity: { productVersion: "1.0.59", pr
   frontendReloaded: false, purgeFrontendCache: async (force) => { purges.push(force); },
   // The handler also hands the per-boot agent token to a desk that boots
   // again (D7); these storage-health scenarios run with none to hand.
-  agentToken: "" });
+  agentToken: "" })
+installTrBridge(readyContext);;
 const reportReady = vm.runInContext("({" + readySource + "})['shell.ready']", readyContext);
 const stale = { dataFingerprint: baseline, frontendVersion: "1.0.58", frontendBuild: "20261011.2", frontendSource: "a".repeat(40) };
 await assert.rejects(reportReady(stale), /does not match/);
@@ -181,7 +188,8 @@ const selectionSource = backendSource.slice(backendSource.indexOf('"shell.select
 const selectionContext = vm.createContext({ host: {
   permissions: { check: async () => permission, request: async () => { requests += 1; return "denied"; } },
   macos: { selectedText: async () => { selectionReads += 1; return "Public selection fixture"; } },
-} });
+} })
+installTrBridge(selectionContext);;
 const collectSelection = vm.runInContext("({" + selectionSource + "})['shell.selection']", selectionContext);
 await assert.rejects(collectSelection(), /Enable Accessibility/);
 assert.equal(requests, 1); assert.equal(selectionReads, 0);

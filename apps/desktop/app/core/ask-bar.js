@@ -1,3 +1,4 @@
+// @ts-check
 // Ask bar — the shared question footer under Reader, Scrapbook, DocMap,
 // ClioStage, and Time Machine. Each window registers a describe() that reports
 // what the next question would actually carry; this file gates the controls on
@@ -5,6 +6,7 @@
 // lands in ClioTalk, so nothing here ever renders a reply.
 const askBarSources = new Map();
 
+/** @param {any} [appId] */
 function askBarForm(appId) {
   return document.querySelector(`[data-ask-source="${appId}"]`);
 }
@@ -12,13 +14,16 @@ function askBarForm(appId) {
 // describe() -> { ready, object, range }
 // `range` must describe the context the request will really carry — whole
 // source, current selection, N scraps, a focused branch. Never a guess.
+/** @param {any} appId @param {(...args: any[]) => any} describe */
 function registerAskBarSource(appId, describe) {
   if (!appId || typeof describe !== "function") return;
   askBarSources.set(appId, describe);
   refreshAskBar(appId);
 }
 
+/** @param {any} [appId] @param {any} [scope] */
 function renderAskBar(appId, scope) {
+  /** @type {any} */
   const form = askBarForm(appId);
   if (!form) return;
   const ready = Boolean(scope && scope.ready);
@@ -29,7 +34,7 @@ function renderAskBar(appId, scope) {
   // one the accessible description carries, so one tap on the field or Ask
   // speaks the reason instead of silently swallowing the question.
   const reasonKey = ready ? "" : "balloon_ask_bar_needs_source";
-  [input, button].forEach((control) => {
+  [input, button].forEach((/** @type {any} */ control) => {
     if (!control) return;
     control.disabled = !ready;
     if (reasonKey) control.dataset.balloonHelpDisabled = reasonKey;
@@ -44,9 +49,9 @@ function renderAskBar(appId, scope) {
   const object = ready ? String(scope?.object || "").trim() : "";
   const range = ready ? String(scope?.range || "").trim() : "";
   const scopeText = !ready
-    ? t("ask_scope_unavailable")
+    ? tr("ask_scope_unavailable")
     : object && range
-      ? t("ask_scope_announcement", object, range)
+      ? tr("ask_scope_announcement", object, range)
       : "";
   form.dataset.askScope = scopeText;
   if (scopeText) {
@@ -58,6 +63,7 @@ function renderAskBar(appId, scope) {
   }
 }
 
+/** @param {any} [appId] */
 function refreshAskBar(appId) {
   const describe = askBarSources.get(appId);
   if (!describe) return;
@@ -76,6 +82,7 @@ function refreshAskBars() {
 
 // Preserve the shared completion hook for callers; the compact bar has no
 // secondary status row, so its owning window simply resumes its current state.
+/** @param {any} [appId] */
 function markAskBarSent(appId) {
   refreshAskBar(appId);
 }

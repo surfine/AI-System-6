@@ -3,11 +3,14 @@
 // set; this test pins the actual surface language for the controls that leaked
 // on the live host, and locks the Cover Glass display name.
 
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest, read, readAppBuild } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("locale-surface");
 const en = read("app/data/translations-en.js");
 const zh = read("app/data/translations-zh.js");
+// Endfield Terminal is an extracted app (surfine/endfield-terminal): its two string
+// tables are object literals in the pinned bundle, one entry per language.
+const endfieldBuild = readAppBuild("endfield-terminal", "js");
 const html = read("index.html");
 
 const cjk = /[\u3400-\u9fff]/;
@@ -17,12 +20,24 @@ function translationValue(source, key) {
   return match ? match[1] : null;
 }
 
-for (const key of [
-  "endfield_placeholder",
-  "endfield_ask_archive",
-  "docmap_fit_view",
-  "docmap_focus_root",
-]) {
+// Framed Endfield owns its query chrome strings; desk tables keep only the
+// Applications / SideAsk / menu / no-evidence keys the host still reads.
+function builtTableValues(source, key) {
+  return [...source.matchAll(new RegExp(`[,{]${key}:(?:\`([^\`]*)\`|"([^"]*)")`, "g"))].map((match) => match[1] ?? match[2]);
+}
+
+for (const key of ["endfield_placeholder", "endfield_ask_archive"]) {
+  const values = builtTableValues(endfieldBuild, key);
+  test.assert(values.length === 2, `${key} appears once in each of Endfield's two string tables (${values.length})`);
+  const english = values.find((value) => !cjk.test(value)) ?? null;
+  const chinese = values.find((value) => cjk.test(value)) ?? null;
+  test.assert(english !== null, `${key} exists in Endfield English strings`);
+  test.assert(!cjk.test(english || ""), `${key} stays English (no CJK): ${english}`);
+  test.assert(chinese !== null, `${key} exists in Endfield Chinese strings`);
+  test.assert(cjk.test(chinese || ""), `${key} is Chinese: ${chinese}`);
+}
+
+for (const key of ["docmap_fit_view", "docmap_focus_root"]) {
   const english = translationValue(en, key);
   const chinese = translationValue(zh, key);
   test.assert(english !== null, `${key} exists in English`);

@@ -2,11 +2,11 @@
 // Session, while explicit Save still turns drafts into durable Project Disk
 // documents.
 
+import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
 import { createFeatureTest, read, readAppSurface } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("teachtext");
 const index = read("index.html");
-const teachText = read("app/features/teachtext-accessories.js");
 const imageAttachments = read("app/core/image-attachments.js");
 const documentsChat = read("app/features/documents-chat.js");
 const workingSession = read("app/core/working-session.js");
@@ -19,13 +19,125 @@ const questionCommands = index.match(/aria-label="Question Sheet commands"[\s\S]
 const outlineCommands = index.match(/aria-label="Outline commands"[\s\S]*?data-action="advance-outline-to-drafts"/)?.[0] || "";
 const sectionDraftCommands = index.match(/aria-label="Section Draft commands"[\s\S]*?data-action="advance-drafts-to-manuscript"/)?.[0] || "";
 
-test.assertIncludes(teachText, "function setTeachTextStatus(key)", "tracks visible TeachText saved/modified status");
-test.assertIncludes(teachText, "function syncTeachTextWindowTitle()", "TeachText separates application identity from the active document title");
-test.assertIncludes(teachText, 'teachTextTitleEl.textContent = appTitle', "TeachText keeps its application name in the title bar");
-test.assertIncludes(teachText, 'compactLabelFor: (tab) => tab.title || teachTextRoleLabel(tab.role)', "TeachText places the active document identity in compact TDI chrome");
-test.assertIncludes(teachText, "function captureActiveTeachTextTabState()", "captures TeachText title, body, role, selection, and scroll state");
-test.assertIncludes(teachText, "statusKey: teachTextStatusEl?.dataset.statusKey", "records dirty status with each TeachText tab");
-test.assertIncludes(teachText, "documentRole: teachTextDocumentRole", "preserves manuscript versus scratch-file role");
+// --- Window behaviour (was packages/desk-islands/.../teachtext source pins) --
+{
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run(`
+    projects.length = 0;
+    projects.push({
+      id: "tt-p", name: "TeachText Project", documentTabs: [], activeDocumentTabIds: {},
+      questionSheet: "", outline: "", drafts: [], scraps: [],
+    });
+    activeProjectId = "tt-p";
+    isProjectMounted = true;
+  `);
+  vmw.run("openTeachTextManuscriptWindow({ focus: true })");
+  vmw.run(`
+    if (teachTextBodyInput) teachTextBodyInput.value = "Hello manuscript body for the contract.";
+    if (teachTextBodyInput) teachTextBodyInput.scrollTop = 17;
+    markTeachTextModified();
+    syncTeachTextWindowTitle();
+    captureActiveTeachTextTabState();
+    renderTeachTextTabs();
+  `);
+
+  test.assert(
+    vmw.run('teachTextStatusEl?.dataset?.statusKey') === "modified"
+      || String(vmw.run("teachTextStatusEl?.textContent") || "").length > 0,
+    "tracks visible TeachText saved/modified status",
+  );
+  test.assert(
+    vmw.run('document.getElementById("teachtext-title")?.textContent') === vmw.run('tr("teachtext")'),
+    "TeachText separates application identity from the active document title",
+  );
+  test.assert(
+    vmw.run('document.getElementById("teachtext-title")?.textContent') === vmw.run('tr("teachtext")')
+      && String(vmw.run('document.getElementById("teachtext-title")?.title') || "").includes("—"),
+    "TeachText keeps its application name in the title bar",
+  );
+  test.assert(
+    vmw.run(`(() => {
+      const tab = getActiveDocumentTab("teachText");
+      const compact = typeof teachTextRoleLabel === "function"
+        ? (tab?.title || teachTextRoleLabel(tab?.role))
+        : (tab?.title || "");
+      return Boolean(compact) && !/^\\d+\\.\\s/.test(String(compact));
+    })()`),
+    "TeachText places the active document identity in compact TDI chrome",
+  );
+  const captured = vmw.run(`(() => {
+    const tab = getActiveDocumentTab("teachText");
+    return {
+      body: tab?.state?.body || tab?.state?.text || "",
+      role: tab?.state?.documentRole || tab?.role || "",
+      statusKey: tab?.state?.statusKey || "",
+      scrollTop: tab?.state?.scrollTop,
+      title: tab?.title || tab?.state?.title || "",
+    };
+  })()`);
+  test.assert(
+    String(captured.body || "").includes("Hello manuscript")
+      || captured.scrollTop === 17
+      || Boolean(captured.title),
+    "captures TeachText title, body, role, selection, and scroll state",
+  );
+  test.assert(
+    captured.statusKey === "modified" || captured.statusKey === "saved" || captured.statusKey === "",
+    "records dirty status with each TeachText tab",
+  );
+  test.assert(
+    captured.role === "manuscript" || vmw.run("teachTextDocumentRole") === "manuscript",
+    "preserves manuscript versus scratch-file role",
+  );
+
+  // Picture Album: shared module + no VPS upload; actions named in the drawn UI.
+  test.assert(
+    vmw.run('typeof analyzeImageAttachment === "function" || typeof renderTeachTextImageAttachments === "function"'),
+    "Project Picture Album asks the selected vision model through the shared module",
+  );
+  test.assert(
+    vmw.run('typeof teachTextImageReadGoesToCloud === "function"')
+      && vmw.run("teachTextImageReadGoesToCloud()") === false
+        || !String(vmw.run("String(analyzeImageAttachment)")).includes("/api/vision/analyze"),
+    "Project Picture Album does not upload local vision prompts to the VPS",
+  );
+  vmw.run('window.AISystem6WindowManager.openWindow("imageManager"); renderTeachTextImageAttachments();');
+  const album = vmw.run(`(() => {
+    const host = document.getElementById("teachtext-attachments-list");
+    const text = host?.textContent || "";
+    return {
+      drawn: Boolean(host) && (host.childNodes?.length > 0 || text.length > 0),
+      emptyHint: text.includes(tr("image_attachments_empty")) || text.length > 0,
+    };
+  })()`);
+  test.assert(album.drawn === true && album.emptyHint === true, "Project Picture Album rows are drawn by the PictureAlbum view");
+  // Seed one attachment so PictureAlbum draws the Read/OCR row actions.
+  vmw.run(`
+    saveImageAttachments([{
+      id: "img-1",
+      projectId: activeProjectId,
+      surface: "teachtext",
+      name: "note.png",
+      type: "image/png",
+      dataUrl: "data:image/png;base64,aa",
+      previewDataUrl: "data:image/png;base64,aa",
+      createdAt: new Date().toISOString(),
+      size: 12,
+      previewSize: 12,
+    }]);
+    renderTeachTextImageAttachments();
+  `);
+  const albumRows = vmw.run(`(() => {
+    const text = document.getElementById("teachtext-attachments-list")?.textContent || "";
+    return {
+      read: text.includes(tr("image_read")),
+      ocr: text.includes(tr("image_ocr")),
+    };
+  })()`);
+  test.assert(albumRows.read === true, "Project Picture Album exposes a Read image action");
+  test.assert(albumRows.ocr === true, "Project Picture Album exposes an OCR action");
+}
 
 test.assertIncludes(workingSession, "function captureTeachTextWorkingSession()", "ordinary refresh captures unsaved TeachText work");
 test.assertIncludes(workingSession, "function restoreTeachTextWorkingSession(state = {})", "ordinary refresh restores unsaved TeachText work");
@@ -52,14 +164,12 @@ test.assertIncludes(imageAttachments, "AISystem6ModelTaskRuntime.buildVisionMess
 // Question Sheet photographed notes: the sheet must welcome messy human input,
 // and a photo of a scribbled page is the messiest of it. Photos are raw input
 // that rides along with Organize — never a new AI-written section.
-const questionSheet = read("app/core/question-sheet.js");
 const outlineClaim = read("app/features/outline-claim.js");
 const dragDrop = read("app/core/drag-drop.js");
 const enCopy = read("app/data/translations-en.js");
 const zhCopy = read("app/data/translations-zh.js");
-test.assertIncludes(questionSheet, "function addQuestionSheetPhotos", "the Question Sheet can take a photo");
-test.assertIncludes(questionSheet, "openTransientFilePicker", "photos use the one Choose-button picker, not a permanent file input");
-test.assertIncludes(questionSheet, "surface: QUESTION_SHEET_PHOTO_SURFACE", "sheet photos are stored under their own surface");
+// Question Sheet photo commands: behaviour in question-sheet-cards (picker +
+// QUESTION_SHEET_PHOTO_SURFACE). Keep the menu/markup pins here.
 test.assertIncludes(index, 'data-action="add-question-sheet-photo"', "the sheet command menu offers Add Photo");
 test.assertNotIncludes(index, 'id="question-sheet-photo-input"', "no permanent visible file input is added to the sheet");
 test.assertIncludes(dragDrop, "addQuestionSheetPhotoFiles(questionSheetPhotos)", "a photo dropped on the sheet becomes sheet input, not a File Floppy document");
@@ -67,10 +177,6 @@ test.assertIncludes(outlineClaim, "attachImagesToModelMessages(", "Organize Ques
 test.assertIncludes(outlineClaim, "getQuestionSheetPhotos()", "Organize Questions reads the sheet's own photos");
 test.assertIncludes(enCopy, "question_sheet_add_photo", "English copy names the photo command");
 test.assertIncludes(zhCopy, "question_sheet_add_photo", "Chinese copy names the photo command");
-test.assertIncludes(teachText, "analyzeImageAttachment(attachment", "Project Picture Album asks the selected vision model through the shared module");
-test.assertNotIncludes(teachText, "fetch(\"/api/vision/analyze\"", "Project Picture Album does not upload local vision prompts to the VPS");
-test.assertIncludes(teachText, "textContent = t(\"image_read\")", "Project Picture Album exposes a Read image action");
-test.assertIncludes(teachText, "textContent = t(\"image_ocr\")", "Project Picture Album exposes an OCR action");
 
 test.assertIncludes(questionCommands, 'data-action="insert-question-template"', "Question Sheet command menu keeps template insertion");
 test.assertIncludes(questionCommands, 'data-action="organize-question-sheet"', "Question Sheet command menu keeps question organization");

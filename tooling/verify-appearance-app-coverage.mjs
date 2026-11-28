@@ -471,13 +471,13 @@ try {
       const verbRows = () => Array.from(
         document.querySelectorAll("#current-app-menu-section button[data-action]"),
       ).map((button) => `${button.dataset.action}:${button.textContent.trim()}`);
-      renderAppMenuBar("finder", { force: true });
+      window.AISystem6MenuInternals.renderAppMenuBar("finder", { force: true });
       const finderLabel = currentLabel?.textContent?.trim() || "";
-      renderAppMenuBar("reader", { force: true });
+      window.AISystem6MenuInternals.renderAppMenuBar("reader", { force: true });
       const readerLabel = currentLabel?.textContent?.trim() || "";
       const readerOwner = currentMenu?.getAttribute("data-current-app-id") || "";
       const readerVerbs = verbRows();
-      renderAppMenuBar("finder", { force: true });
+      window.AISystem6MenuInternals.renderAppMenuBar("finder", { force: true });
       return {
         display: currentMenu ? getComputedStyle(currentMenu).display : "missing",
         model: document.body.dataset.menuBarModel || "",

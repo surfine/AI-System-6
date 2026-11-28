@@ -17,11 +17,14 @@
 // leaves the top half, the rail is a sheet) is the browser smoke's:
 // `node tooling/clioworks-smoke.mjs phone`.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { createFeatureTest, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { loadScripts, makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
 import { createQuireEditorVm } from "../helpers/quire-editor-vm.mjs";
 
+const require = createRequire(import.meta.url);
 const test = createFeatureTest("clioworks-s6-phone");
 const D01 = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/real-corpus/docx/D01.docx")));
 
@@ -128,7 +131,7 @@ const run = async () => {
       // The drawer's 听写 names its field to the Dictation Pad, which refuses a
       // marked field: the mark is lifted for that one call, then restored.
       const seen = [];
-      w.openDictationPad = ({ target }) => { seen.push([target, target.closest("[data-dictation]")]); return "field"; };
+      w.AISystem6Dictation = { openDictationPad: ({ target }) => { seen.push([target, target.closest("[data-dictation]")]); return "field"; } };
       v.fire(fields[0].querySelector(".clioworks-find-dictate"), "click");
       test.assert(seen.length === 1 && seen[0][0] === fields[0].querySelector("input") && seen[0][1] === null,
         "听写 opens the Dictation Pad on the 查找 field itself, unmarked for that call");
@@ -169,7 +172,8 @@ const run = async () => {
     const host = rw.document.getElementById("host");
     let height = 640;
     Object.defineProperty(host, "clientHeight", { get: () => height });
-    const railCtx = vm.createContext({ window: rw, document: rw.document, t: (k) => k, console });
+    const railCtx = vm.createContext({ window: rw, document: rw.document, t: (k) => k, console })
+installTrBridge(railCtx);;
     vm.runInContext(readFileSync(resolveProjectPath("apps/desktop/app/features/clioworks-rail.js"), "utf8"), railCtx);
     const rail = rw.AISystem6ClioWorksRail.create({ doc: rw.document, appId: "s6-sheet", slot: rw.document.getElementById("slot"), host, tabs: ["revisions", "comments"] });
     test.assert(!!rail && host.style.getPropertyValue("--doc-rail-host-half") === "320px", `the rail measures its host on mount (${host.style.getPropertyValue("--doc-rail-host-half")})`);
@@ -178,6 +182,47 @@ const run = async () => {
     test.assert(host.style.getPropertyValue("--doc-rail-host-half") === "150px", `a shrunken host (keyboard up) halves the reserve with it (${host.style.getPropertyValue("--doc-rail-host-half")})`);
     rail.destroy();
     test.assert(observed === null && !host.style.getPropertyValue("--doc-rail-host-half"), "destroy stops watching and clears the reserve");
+  }
+
+  /* ============ Part C: the phone offenders the master table named ============ */
+  {
+    // The context strip's labelled buttons measured 22-25 px past a 375 px
+    // phone's edge (o54-phone-cliochart.png). The strip goes icon-only in the
+    // same container window the details bar stacks at, and its object label
+    // truncates with the full text still in the DOM.
+    const chartCss = readFileSync(resolveProjectPath("apps/desktop/styles/87-clio-chart.css"), "utf8");
+    const nativeCss = readFileSync(resolveProjectPath("apps/desktop/styles/92-clioworks-native.css"), "utf8");
+    test.assert(/@container \(max-width: 520px\) \{\s*\n\s*\.clio-chart-gallery-cards \{[^}]*repeat\(2, minmax\(120px, 1fr\)\)/.test(chartCss),
+      "the gallery's narrow-window grid is two 120 px-minimum columns, so the failed band and its Retry fit a 375 px window");
+    test.assert(/@container \(max-width: 470px\) \{[^]*?\.cw-native \.cw5-context \.cw-button \.cw-button-label \{ display: none; \}/.test(nativeCss),
+      "the context strip goes icon-only in the narrow window, like the toolbar above it");
+    test.assert(/@container \(max-width: 470px\) \{[^]*?\.cw5-context-label \{[^]*?text-overflow: ellipsis;/.test(nativeCss),
+      "and the strip's object label truncates instead of pushing the row wider");
+    // The vendor's selection label reads the table the host applies from the
+    // translation files: the desk owns the writer's language, at attach and
+    // on a language change.
+    const uiModel = require("../../apps/desktop/app/vendor/clioworks-v3/ui-model.js");
+    const zhLabel = uiModel.selectionLabel({ kind: "chart", label: "丙", embedded: true, ids: ["c1"] });
+    uiModel.setSelectionLabels({
+      document: "Document",
+      mixed: (n) => `Selected ${n} object(s) · common actions only`,
+      object: "Object",
+      embedded: "a copy inside this document",
+      kinds: { chart: "Chart" },
+    });
+    const enLabel = uiModel.selectionLabel({ kind: "chart", label: "丙", embedded: true, ids: ["c1"] });
+    test.assert(zhLabel === "图表 · 丙 · 当前文档内的副本", `the vendor label keeps its own Chinese as the default (${zhLabel})`);
+    test.assert(enLabel === "Chart · 丙 · a copy inside this document", `and speaks the table the host applied (${enLabel})`);
+    test.assert(uiModel.selectionLabel({ kind: "mixed", ids: ["a", "b", "c"] }) === "Selected 3 object(s) · common actions only", "the mixed-selection row renders through the host's count renderer");
+    let threw = "";
+    try { uiModel.setSelectionLabels(null); } catch (error) { threw = String(error?.code || error); }
+    test.assert(threw === "INVALID_LABELS", "a broken label table is refused, not half-applied");
+    const contextSource = readFileSync(resolveProjectPath("apps/desktop/app/features/clio-chart-context.js"), "utf8");
+    const appSource = readFileSync(resolveProjectPath("apps/desktop/app.js"), "utf8");
+    test.assert(contextSource.includes("applyUiModelLabels();") && contextSource.includes("applyLabels: applyUiModelLabels"),
+      "the chart context applies the desk's labels at attach and exposes the re-apply hook");
+    test.assert(appSource.includes("window.AISystem6ClioChartContext?.applyLabels?.();"),
+      "and a language change re-applies them with the desk's own words");
   }
 
   test.finish();

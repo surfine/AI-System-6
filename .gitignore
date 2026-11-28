@@ -8,6 +8,8 @@ playwright-report/
 internal/archive/runtime-legacy/
 /apps/desktop/styles.bundle.css
 /apps/desktop/styles.wensi-quanyong.css
+/apps/desktop/styles.get-more.css
+/apps/desktop/styles.extracted-apps.css
 /apps/desktop/styles.theme-lab.css
 /apps/desktop/styles.draft-desk.css
 /apps/desktop/styles.control-strip.css
@@ -205,3 +207,18 @@ platform/macos/tinyjs/signing.local.json
 # Break-UI fixtures (tooling/dev/worst-case-disks.mjs); dev only, never released
 /apps/desktop/app/dev/worst-case/
 platform/macos/tinyjs/acceptance-override.local.json
+/apps/desktop/styles.extracted-apps.css
+
+# Stack lane run logs and large traces stay on disk, never in commits
+# (owner 2026-11-22). The records quote excerpts; tracked files are unaffected.
+internal/evidence/p1c/**/*.log
+internal/evidence/p3/**/*.log
+internal/evidence/stack-overnight/**/*.log
+internal/evidence/stack-p0-2026-11-17/**/*.log
+internal/evidence/stack-overnight/p1b-ipad-desk.jpg
+internal/evidence/stack-overnight/p1b-r2-typecycle.jpg
+internal/evidence/stack-overnight/p1b-tick2-typecycle.jpg
+internal/evidence/stack-overnight/p1b-tick5-boot-web.jpg
+internal/evidence/stack-overnight/p1b-tick6b-simlog.txt
+internal/evidence/stack-p0-2026-11-17/cmf-perf-trace-headed-run*.json
+*.tsbuildinfo

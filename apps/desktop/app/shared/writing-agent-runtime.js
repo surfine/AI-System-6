@@ -1,3 +1,4 @@
+// @ts-check
 // Pure Writing Agent contracts shared by browser orchestration and feature tests.
 // This module intentionally has no DOM, storage, network, or project-global access.
 
@@ -28,6 +29,10 @@
   const toolEffects = Object.freeze(["read", "proposal", "commit"]);
   const toolScopes = Object.freeze(["project", "source", "docmap", "scrap", "draft", "manuscript", "terms"]);
 
+  /**
+   * @param {string} value
+   * @returns {string}
+   */
   function stableHash(value = "") {
     const text = String(value || "");
     let hash = 2166136261;
@@ -38,30 +43,46 @@
     return `fnv1a-${(hash >>> 0).toString(16).padStart(8, "0")}`;
   }
 
+  /**
+   * @param {any} value
+   * @returns {any}
+   */
   function clone(value) {
     if (value === undefined) return undefined;
     return JSON.parse(JSON.stringify(value));
   }
 
+  /**
+   * @returns {string}
+   */
   function defaultIdFactory() {
     if (globalThis?.crypto?.randomUUID) return globalThis.crypto.randomUUID();
     return `run-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   }
 
+  /**
+   * @param {unknown} scope
+   * @returns {{ sourceIds: string[], citationIds: string[] }}
+   */
   function normalizeSourceScope(scope) {
     if (!scope) return { sourceIds: [], citationIds: [] };
     if (Array.isArray(scope)) {
       return { sourceIds: [...new Set(scope.map(String).filter(Boolean))], citationIds: [] };
     }
+    const record = /** @type {{ sourceIds?: unknown[], citationIds?: unknown[] }} */ (scope);
     return {
-      sourceIds: [...new Set((scope.sourceIds || []).map(String).filter(Boolean))],
-      citationIds: [...new Set((scope.citationIds || []).map(String).filter(Boolean))],
+      sourceIds: [...new Set((record.sourceIds || []).map(String).filter(Boolean))],
+      citationIds: [...new Set((record.citationIds || []).map(String).filter(Boolean))],
     };
   }
 
   // Dispatch allowances are parent-call bounds, not estimates of money spent.
   // One synchronous reservation covers one real provider request, including
   // retries and repairs; tool rounds all share the same mutable allowance.
+  /**
+   * @param {any} options
+   * @returns {any}
+   */
   function createWritingCallBudget(options = {}) {
     return {
       maxRequests: Math.min(5, Math.max(0, Number.isInteger(options.maxRequests) ? options.maxRequests : 5)),
@@ -73,6 +94,10 @@
     };
   }
 
+  /**
+   * @param {any} budget
+   * @returns {any}
+   */
   function snapshotWritingCallBudget(budget) {
     if (!budget) return null;
     return Object.freeze({
@@ -87,6 +112,10 @@
     });
   }
 
+  /**
+   * @param {any} error
+   * @returns {any}
+   */
   function writingCallStopReason(error) {
     const code = String(error?.code || "").toLowerCase();
     const message = String(error?.message || "").toLowerCase();
@@ -97,6 +126,11 @@
     return "";
   }
 
+  /**
+   * @param {any} budget
+   * @param {any} error
+   * @returns {any}
+   */
   function stopWritingCallBudget(budget, error) {
     const reason = writingCallStopReason(error);
     if (!reason) return false;
@@ -107,11 +141,17 @@
     return true;
   }
 
-  function assertWritingModelCallBudget(budget, { kind = "model" } = {}) {
+  /**
+   * @param {any} budget
+   * @param {any} options
+   * @returns {void}
+   */
+  function assertWritingModelCallBudget(budget, options = {}) {
+    const { kind = "model" } = options;
     if (!budget) return;
     if (!budget.stopped && budget.requests < budget.maxRequests
         && (kind !== "repair" || budget.repairs < budget.maxRepairs)) return;
-    const error = new Error("The writing call allowance is exhausted; resume with an explicit retry.");
+    const error = /** @type {Error & { code?: string, stopReason?: string, recoverable?: boolean, callBudget?: any }} */ (new Error("The writing call allowance is exhausted; resume with an explicit retry."));
     error.code = "writing_call_budget_exhausted";
     error.stopReason = budget.stopReason || (kind === "repair" && budget.repairs >= budget.maxRepairs ? "repair-budget" : "call-budget");
     error.recoverable = true;
@@ -120,6 +160,11 @@
     throw error;
   }
 
+  /**
+   * @param {any} budget
+   * @param {any} options
+   * @returns {any}
+   */
   function reserveWritingModelCall(budget, options = {}) {
     assertWritingModelCallBudget(budget, options);
     if (!budget) return null;
@@ -128,6 +173,11 @@
     return snapshotWritingCallBudget(budget);
   }
 
+  /**
+   * @param {any} input
+   * @param {any} dependencies
+   * @returns {any}
+   */
   function createAgentRun(input = {}, dependencies = {}) {
     const now = dependencies.now || (() => new Date().toISOString());
     const idFactory = dependencies.idFactory || defaultIdFactory;
@@ -153,10 +203,17 @@
     };
   }
 
+  /**
+   * @param {any} run
+   * @param {any} nextState
+   * @param {any} details
+   * @param {any} dependencies
+   * @returns {any}
+   */
   function transitionAgentRun(run, nextState, details = {}, dependencies = {}) {
     if (!run || !runStates.includes(run.state)) throw new TypeError("AgentRun has an invalid current state.");
     if (!runStates.includes(nextState)) throw new TypeError(`Unknown AgentRun state: ${nextState}`);
-    if (!allowedTransitions[run.state].has(nextState)) {
+    if (!/** @type {Set<string>} */ (/** @type {Record<string, Set<string>>} */ (allowedTransitions)[run.state]).has(nextState)) {
       throw new Error(`Invalid AgentRun transition: ${run.state} -> ${nextState}`);
     }
     const now = dependencies.now || (() => new Date().toISOString());
@@ -174,23 +231,33 @@
     return run;
   }
 
+  /**
+   * @param {any} run
+   * @returns {any}
+   */
   function snapshotAgentRun(run) {
     return clone(run);
   }
 
   // This records a proposed reading of evidence, never certifies a fact or saves
   // a document. Unknown/out-of-scope citation IDs fail instead of gaining authority.
+  /**
+   * @param {any} context
+   * @param {any} claims
+   * @returns {any}
+   */
   function proposeResearchNote(context = {}, claims = []) {
     const kinds = new Set(["source-statement", "personal-experience", "inference", "unresolved"]);
-    const evidence = (context.evidence || []).filter((item) =>
+    const evidence = (context.evidence || []).filter((/** @type {any} */ item) =>
       String(item.projectId || "") === String(context.projectId || "")
       && sourceScopeAllows(normalizeSourceScope(context.sourceScope), item)
     );
+    /** @type {any[]} */
     const provenance = [];
-    const entries = claims.map((claim) => {
+    const entries = claims.map((/** @type {any} */ claim) => {
       if (!kinds.has(claim.kind)) throw new Error("Research notes cannot certify verified facts.");
-      const resolve = (ids = []) => ids.map((id) => {
-        const matches = evidence.filter((item) => item.citation === id || item.citationId === id);
+      const resolve = (/** @type {any[]} */ ids = []) => ids.map((/** @type {any} */ id) => {
+        const matches = evidence.filter((/** @type {any} */ item) => item.citation === id || item.citationId === id);
         if (!matches.length) throw new Error(`Citation is absent from authorized evidence: ${id}`);
         provenance.push(...matches);
         return { citationId: id, passages: clone(matches) };
@@ -209,6 +276,11 @@
     return { data: { kind: "research-note", status: "proposal", entries }, provenance };
   }
 
+  /**
+   * @param {any} value
+   * @param {any} type
+   * @returns {boolean}
+   */
   function schemaTypeMatches(value, type) {
     if (type === "null") return value === null;
     if (type === "array") return Array.isArray(value);
@@ -218,14 +290,20 @@
     return typeof value === type;
   }
 
+  /**
+   * @param {any} schema
+   * @param {any} value
+   * @param {string} path
+   * @returns {any}
+   */
   function validateSchema(schema, value, path = "$") {
     if (!schema || typeof schema !== "object") return [];
     const errors = [];
     const declaredTypes = Array.isArray(schema.type) ? schema.type : (schema.type ? [schema.type] : []);
-    if (declaredTypes.length && !declaredTypes.some((type) => schemaTypeMatches(value, type))) {
+    if (declaredTypes.length && !declaredTypes.some((/** @type {any} */ type) => schemaTypeMatches(value, type))) {
       return [`${path} must be ${declaredTypes.join(" or ")}.`];
     }
-    if (schema.enum && !schema.enum.some((candidate) => Object.is(candidate, value))) {
+    if (schema.enum && !schema.enum.some((/** @type {any} */ candidate) => Object.is(candidate, value))) {
       errors.push(`${path} must be one of the declared enum values.`);
     }
     if (Object.prototype.hasOwnProperty.call(schema, "const") && !Object.is(schema.const, value)) {
@@ -253,7 +331,7 @@
     }
     if (value && typeof value === "object" && !Array.isArray(value)) {
       const properties = schema.properties || {};
-      (schema.required || []).forEach((key) => {
+      (schema.required || []).forEach((/** @type {string} */ key) => {
         if (!Object.prototype.hasOwnProperty.call(value, key)) errors.push(`${path}.${key} is required.`);
       });
       Object.entries(value).forEach(([key, child]) => {
@@ -269,6 +347,10 @@
     return errors;
   }
 
+  /**
+   * @param {any} definition
+   * @returns {any}
+   */
   function normalizeToolDefinition(definition = {}) {
     const name = String(definition.name || "").trim();
     if (!/^[a-z][a-zA-Z0-9]{1,63}$/.test(name)) throw new TypeError("Tool name must be a stable lower-camel identifier.");
@@ -295,6 +377,12 @@
     });
   }
 
+  /**
+   * @param {any} definitions
+   * @param {any} allowedEffects
+   * @param {any} "proposal"]
+   * @returns {any}
+   */
   function providerToolDefinitions(definitions = [], allowedEffects = ["read", "proposal"]) {
     const allowed = new Set((allowedEffects || []).map(String));
     return [...definitions]
@@ -309,9 +397,13 @@
       }));
   }
 
+  /**
+   * @param {any} message
+   * @returns {any}
+   */
   function normalizeProviderToolCalls(message = {}) {
     const rawCalls = Array.isArray(message?.tool_calls) ? message.tool_calls : [];
-    return rawCalls.map((call, index) => {
+    return rawCalls.map((/** @type {any} */ call, /** @type {number} */ index) => {
       const rawArguments = call?.function?.arguments;
       let input = {};
       let argumentError = "";
@@ -326,7 +418,7 @@
             input = parsed;
           }
         } catch (error) {
-          argumentError = `Tool arguments are not valid JSON: ${String(error?.message || error)}`;
+          argumentError = `Tool arguments are not valid JSON: ${error instanceof Error ? error.message : String(error)}`;
         }
       }
       return {
@@ -338,6 +430,11 @@
     });
   }
 
+  /**
+   * @param {any} result
+   * @param {any} maxResults
+   * @returns {any}
+   */
   function normalizeToolEnvelope(result, maxResults) {
     const source = result && typeof result === "object" && !Array.isArray(result)
       ? result
@@ -351,12 +448,17 @@
     return {
       ok: source.ok !== false,
       data,
-      provenance: Array.isArray(source.provenance) ? source.provenance.map((item) => ({ ...item })) : [],
+      provenance: Array.isArray(source.provenance) ? source.provenance.map((/** @type {any} */ item) => ({ ...item })) : [],
       truncated,
       error: source.error ? String(source.error) : null,
     };
   }
 
+  /**
+   * @param {any} scope
+   * @param {any} item
+   * @returns {boolean}
+   */
   function sourceScopeAllows(scope, item = {}) {
     const normalized = normalizeSourceScope(scope);
     if (normalized.sourceIds.length && !normalized.sourceIds.includes(String(item.sourceId || ""))) return false;
@@ -364,6 +466,11 @@
     return true;
   }
 
+  /**
+   * @param {any} envelope
+   * @param {any} context
+   * @returns {any}
+   */
   function validateToolProvenance(envelope, context = {}) {
     const projectId = String(context.projectId || "");
     for (const item of envelope.provenance) {
@@ -376,6 +483,11 @@
     }
   }
 
+  /**
+   * @param {any} tool
+   * @param {any} context
+   * @returns {any}
+   */
   function authorizeToolCall(tool, context = {}) {
     if (!tool) return { ok: false, error: "Unknown tool." };
     if (context.allowedEffects && !context.allowedEffects.includes(tool.effect)) {
@@ -392,10 +504,15 @@
     return { ok: true, error: null };
   }
 
+  /**
+   * @param {any} options
+   * @returns {any}
+   */
   function createToolRegistry(options = {}) {
     const tools = new Map();
     const defaultMaxRounds = Number.isInteger(options.maxRounds) ? options.maxRounds : 3;
 
+    /** @param {any} definition */
     function register(definition) {
       const tool = normalizeToolDefinition(definition);
       if (tools.has(tool.name)) throw new Error(`Tool already registered: ${tool.name}`);
@@ -403,6 +520,12 @@
       return tool;
     }
 
+    /**
+     * @param {string} name
+     * @param {any} [context]
+     * @param {any} [input]
+     * @returns {Promise<any>}
+     */
     async function invoke(name, context = {}, input = {}) {
       const tool = tools.get(String(name || ""));
       if (!tool) return { ok: false, data: null, provenance: [], truncated: false, error: `Unknown tool: ${name}` };
@@ -432,20 +555,27 @@
           data: null,
           provenance: [],
           truncated: false,
-          error: String(error?.message || error || "Tool failed."),
+          error: error instanceof Error ? error.message : String(error || "Tool failed."),
         };
       } finally {
         clearTimeout(timeoutId);
       }
     }
 
-    async function runToolLoop({ next, context = {}, initial = null, maxRounds = defaultMaxRounds, signal, callBudget = null } = {}) {
+    /**
+     * @param {any} [options]
+     * @returns {Promise<any>}
+     */
+    async function runToolLoop(options = {}) {
+      const { next, context = {}, initial = null, maxRounds = defaultMaxRounds, signal, callBudget = null } = options;
       if (typeof next !== "function") throw new TypeError("runToolLoop requires next().");
       if (!Number.isInteger(maxRounds) || maxRounds < 1 || maxRounds > 3) {
         throw new RangeError("Tool loops are limited to one through three rounds.");
       }
+      /** @type {any[]} */
       const calls = [];
       const resultsByInput = new Map();
+      /** @param {any} value @returns {any} */
       const canonical = (value) => {
         if (Array.isArray(value)) return value.map(canonical);
         if (!value || typeof value !== "object") return value;
@@ -454,19 +584,21 @@
       let modelState = initial;
       let completedRounds = 0;
       let stopReason = "budget";
+      /** @param {any} stepInput @returns {Promise<any>} */
       const nextWithinBudget = async (stepInput) => {
         try {
           assertWritingModelCallBudget(callBudget);
           return await next(stepInput);
         } catch (error) {
-          if (stopWritingCallBudget(callBudget, error)) {
-            if (!String(error.partialContent || "").trim() && typeof modelState === "string") error.partialContent = modelState;
-            error.toolCalls = clone(calls);
-            error.stopReason = writingCallStopReason(error);
-            error.recoverable = true;
-            error.callBudget = snapshotWritingCallBudget(callBudget);
+          const failure = /** @type {any} */ (error);
+          if (stopWritingCallBudget(callBudget, failure)) {
+            if (!String(failure.partialContent || "").trim() && typeof modelState === "string") failure.partialContent = modelState;
+            failure.toolCalls = clone(calls);
+            failure.stopReason = writingCallStopReason(failure);
+            failure.recoverable = true;
+            failure.callBudget = snapshotWritingCallBudget(callBudget);
           }
-          throw error;
+          throw failure;
         }
       };
       for (let round = 1; round <= maxRounds; round += 1) {
@@ -532,13 +664,16 @@
 
     return Object.freeze({
       register,
-      get: (name) => tools.get(String(name || "")) || null,
+      get: (/** @type {string} */ name) => tools.get(String(name || "")) || null,
       list: () => [...tools.values()],
       invoke,
       runToolLoop,
     });
   }
 
+  /**
+   * @returns {any}
+   */
   function abortError() {
     if (typeof DOMException === "function") return new DOMException("The writing task was stopped.", "AbortError");
     const error = new Error("The writing task was stopped.");
@@ -546,18 +681,31 @@
     return error;
   }
 
+  /**
+   * @param {any} signal
+   * @returns {void}
+   */
   function throwIfAborted(signal) {
     if (signal?.aborted) throw abortError();
   }
 
+  /**
+   * @param {any} dependencies
+   * @returns {any}
+   */
   function createWritingAgentCoordinator(dependencies = {}) {
     if (typeof dependencies.generate !== "function") throw new TypeError("Writing Agent coordinator requires generate().");
     const now = dependencies.now || (() => new Date().toISOString());
     const idFactory = dependencies.idFactory || defaultIdFactory;
 
+    /**
+     * @param {any} [input]
+     * @returns {Promise<any>}
+     */
     async function run(input = {}) {
       const runRecord = createAgentRun(input, { now, idFactory });
       const callBudget = input.options?.invocation?.callBudget || input.options?.callBudget || input.callBudget || null;
+      /** @param {string} state */
       const notify = (state) => dependencies.onTransition?.(snapshotAgentRun(runRecord), state, input);
       notify("preparing");
       try {
@@ -567,6 +715,7 @@
           : {};
         throwIfAborted(input.signal);
 
+        /** @type {any} */
         let prepared = {};
         if (typeof dependencies.retrieve === "function" && preflight?.skipRetrieval !== true) {
           transitionAgentRun(runRecord, "retrieving", {}, { now });
@@ -595,27 +744,28 @@
         notify("awaitingCommit");
         return { output, run: snapshotAgentRun(runRecord), generated };
       } catch (error) {
-        const recoverable = stopWritingCallBudget(callBudget, error);
-        const partialContent = String(error?.partialContent || "");
-        const nextState = error?.name === "AbortError" || input.signal?.aborted ? "aborted" : "failed";
+        const failure = /** @type {any} */ (error);
+        const recoverable = stopWritingCallBudget(callBudget, failure);
+        const partialContent = String(failure?.partialContent || "");
+        const nextState = failure?.name === "AbortError" || input.signal?.aborted ? "aborted" : "failed";
         if (!terminalRunStates.has(runRecord.state)) {
           transitionAgentRun(runRecord, nextState, {
             error: {
-              name: String(error?.name || "Error"),
-              message: String(error?.message || error || "Writing task failed."),
-              ...(recoverable ? { code: String(error?.code || ""), stopReason: writingCallStopReason(error), recoverable: true } : {}),
+              name: String(failure?.name || "Error"),
+              message: String(failure?.message || failure || "Writing task failed."),
+              ...(recoverable ? { code: String(failure?.code || ""), stopReason: writingCallStopReason(failure), recoverable: true } : {}),
             },
             ...(partialContent ? { output: { hash: stableHash(partialContent), chars: partialContent.length } } : {}),
-            ...(error?.toolCalls ? { toolCalls: error.toolCalls } : {}),
+            ...(failure?.toolCalls ? { toolCalls: failure.toolCalls } : {}),
           }, { now });
           notify(nextState);
         }
         if (recoverable) {
-          error.recoverable = true;
-          error.callBudget = snapshotWritingCallBudget(callBudget);
-          runRecord.callBudget = error.callBudget;
+          failure.recoverable = true;
+          failure.callBudget = snapshotWritingCallBudget(callBudget);
+          runRecord.callBudget = failure.callBudget;
         }
-        error.agentRun = snapshotAgentRun(runRecord);
+        failure.agentRun = snapshotAgentRun(runRecord);
         throw error;
       }
     }

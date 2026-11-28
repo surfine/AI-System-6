@@ -23,6 +23,7 @@
 // holds what that gate cannot see: why the numbers are the numbers.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync, readdirSync } from "node:fs";
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
 import { join } from "node:path";
@@ -161,7 +162,7 @@ const helperSource = (name) => {
   const start = windowManager.indexOf(`function ${name}(`);
   return windowManager.slice(start, windowManager.indexOf("\n}\n", start) + 3);
 };
-const avoidanceSource = [helperSource("writingSpineFloats"), helperSource("deskDockReserve"), windowManager.slice(
+const avoidanceSource = [helperSource("deskRoot"), helperSource("writingSpineFloats"), helperSource("deskDockReserve"), windowManager.slice(
   windowManager.indexOf("function getDesktopAvoidanceInsets("),
   windowManager.indexOf("// The Writing Flow toolbox is part of the usable desk"),
 )].join("\n");
@@ -208,7 +209,8 @@ function avoidance({ display, spine, icons, margin = 18, spineGap = 18, iconGap 
       },
     },
     getComputedStyle: (node) => node.computed,
-  });
+  })
+installTrBridge(context);;
   vm.runInContext(
     `${avoidanceSource}\nglobalThis.result = getDesktopAvoidanceInsets(${JSON.stringify({ margin, spineGap, iconGap })});`,
     context,
@@ -301,7 +303,7 @@ test.assertIncludes(
 // with its own monospace type scale, and its 72ch is the same round number
 // arrived at separately rather than this token spelled out. It is named here
 // instead of being waved through by a loose pattern, so the NEXT literal fails.
-const MEASURE_LITERAL_OUTSIDE_THE_DESK = ["90-endfield-terminal.css"];
+const MEASURE_LITERAL_OUTSIDE_THE_DESK = [];
 const literalMeasure = styleFiles.filter((name) => (
   !MEASURE_LITERAL_OUTSIDE_THE_DESK.includes(name)
   && /(?:max-width|width)\s*:\s*72ch/.test(readFileSync(join(styleDir, name), "utf8"))

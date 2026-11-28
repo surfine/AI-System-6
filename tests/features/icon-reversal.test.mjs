@@ -13,7 +13,6 @@ const test = createFeatureTest("icon-reversal");
 const html = read("index.html");
 const icons = read("styles/40-icons.css");
 const strip = read("styles/89-control-strip.css");
-const stripRuntime = read("app/features/control-strip.js");
 const stripModules = read("app/features/control-strip-modules.js");
 const systemIcons = read("app/core/system-icons.js");
 
@@ -175,8 +174,31 @@ test.assert(chooserReversal.showsReverse, "the active chooser tab paints the rev
 // 3. Control Strip. Module tiles become a full ink block on hover / focus /
 //    open; the classic art must invert with them or it disappears.
 // ---------------------------------------------------------------------------
-test.assertIncludes(stripRuntime, 'button.className = "control-strip-module"', "strip modules are the buttons this contract pins");
-test.assertIncludes(stripRuntime, 'button.innerHTML = renderSystemIcon(iconId, { size: "mini" })', "strip modules render system icons, so they carry classic art");
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  await vmw.run("AISystem6LazyLoader.ensureControlStripModule()");
+  await vmw.waitFor(() => vmw.run("!!window.AISystem6ControlStrip"));
+  await vmw.run("ensureControlStripModulesModule()");
+  await vmw.run("window.AISystem6ControlStrip.enable()");
+  for (let turn = 0; turn < 220; turn += 1) await Promise.resolve();
+  test.assert(
+    vmw.run('document.querySelectorAll(".control-strip .control-strip-module").length >= 3'),
+    "strip modules are the buttons this contract pins",
+  );
+  test.assert(
+    vmw.run('document.querySelectorAll(".control-strip .control-strip-module .sys-icon.sys-icon-mini").length >= 3')
+      && vmw.run('Array.from(document.querySelectorAll(".control-strip .control-strip-module .sys-icon")).every((icon) => !!icon.dataset.systemIcon)')
+      && vmw.run('Array.from(document.querySelectorAll(".control-strip .control-strip-module .sys-icon")).every((icon) => !!icon.querySelector("svg"))'),
+    "strip modules render system icons, so they carry classic art",
+  );
+  test.assert(
+    vmw.run("document.querySelectorAll(\".control-strip .control-strip-gauge[role='progressbar']\").length") === 1
+      && vmw.run('!!document.querySelector(".control-strip .control-strip-gauge .control-strip-gauge-fill")'),
+    "an enabled strip module gauge is the shared progressbar with its fill",
+  );
+}
 for (const state of [
   ".control-strip-module:hover",
   ".control-strip-module:focus-visible",

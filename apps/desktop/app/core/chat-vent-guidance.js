@@ -1,3 +1,4 @@
+// @ts-check
 // Chat Vent Intake Guardrail: launch-day complaints and chat screenshots are
 // author expression / creative material, not verified facts.
 
@@ -38,8 +39,9 @@ window.AISystem6ChatVent = (() => {
     ].join("\n");
   }
 
+  /** @param {any} [messages] */
   function hasChatVentInstruction(messages = []) {
-    return messages.some((message) => {
+    return messages.some((/** @type {any} */ message) => {
       const content = typeof message?.content === "string" ? message.content : "";
       return content.includes(marker);
     });

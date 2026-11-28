@@ -1,5 +1,6 @@
+// @ts-check
 // Reader's 整理页面 mode (ClioWorks N7). Lazy: the loader is
-// ensureReaderOrganizeModule in core/config.js and it rides the same lazy
+// window.AISystem6LazyLoader.ensureReaderOrganizeModule in core/config.js and it rides the same lazy
 // sheet as the original-page view. The grid, its operations and the dragged
 // rectangle live here; the plan, the table inference and the pdf-lib assembly
 // live in core/pdf-organize.js so the executable contract can run them bare.
@@ -10,12 +11,14 @@
   "use strict";
 
   const THUMB_WIDTH = 108;
+  /** @type {any} */
   let session = null;
 
   // The vendored @cantoo/pdf-lib UMD build installs window.PDFLib as a side
   // effect of loading; page operations are its only reader, so the module that
   // owns them loads it, the once it is needed.
   const pdfLibBrowserPath = "/app/vendor/pdf-lib/pdf-lib.min.js";
+  /** @type {any} */
   let pdfLibBrowserPromise = null;
 
   function getBrowserPdfLib() {
@@ -34,6 +37,12 @@
     return pdfLibBrowserPromise;
   }
 
+  /**
+   * @param {any} [tag]
+   * @param {any} [className]
+   * @param {any} [text]
+   * @returns {any}
+   */
   function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -41,6 +50,12 @@
     return node;
   }
 
+  /**
+   * @param {any} [label]
+   * @param {any} [onClick]
+   * @param {any} [extra]
+   * @returns {any}
+   */
   function button(label, onClick, extra = {}) {
     const node = el("button", "btn", label);
     node.type = "button";
@@ -55,16 +70,24 @@
     session.dead = true;
     session.thumbObserver?.disconnect();
     window.AISystem6ReaderOrganize.extraction?.stop?.();
-    document.getElementById("reader-organize-table-modal")?.close?.("cancel");
+    /** @type {any} */ (document.getElementById("reader-organize-table-modal"))?.close?.("cancel");
     session = null;
   }
 
   // --- the grid -----------------------------------------------------------
 
+  /**
+   * @param {any} [s]
+   * @returns {any}
+   */
   function selectedIndices(s) {
-    return [...s.selected].sort((a, b) => a - b);
+    return [...s.selected].sort((/** @type {any} */ a, /** @type {any} */ b) => a - b);
   }
 
+  /**
+   * @param {any} [s]
+   * @returns {any}
+   */
   function syncTiles(s) {
     for (const [index, tile] of s.tiles) {
       const entry = s.plan.entries[index];
@@ -75,7 +98,13 @@
     }
   }
 
+  /**
+   * @param {any} [s]
+   * @param {any} [clientY]
+   * @returns {any}
+   */
   function dropSlot(s, clientY) {
+    /** @type {any} */
     let best = null;
     for (const [index, tile] of s.tiles) {
       if (s.plan.entries[index]?.deleted) continue;
@@ -87,18 +116,25 @@
     return best;
   }
 
+  /**
+   * @param {any} [s]
+   * @param {any} [tile]
+   * @param {any} [planIndex]
+   * @returns {any}
+   */
   function wireTilePointer(s, tile, planIndex) {
-    tile.addEventListener("pointerdown", (event) => {
+    tile.addEventListener("pointerdown", (/** @type {any} */ event) => {
       if (event.button !== 0 || s.dead) return;
       const startX = event.clientX;
       const startY = event.clientY;
       let dragging = false;
+      /** @type {any} */
       let slot = null;
       const ghost = el("div", "reader-organize-ghost");
       const clearMarks = () => {
         for (const other of s.tiles.values()) other.classList.remove("is-drop-before");
       };
-      const move = (moveEvent) => {
+      const move = (/** @type {any} */ moveEvent) => {
         if (!dragging) {
           if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 6) return;
           dragging = true;
@@ -133,7 +169,7 @@
           if (event.shiftKey && s.anchor >= 0) {
             const from = Math.min(s.anchor, planIndex);
             const to = Math.max(s.anchor, planIndex);
-            selectOnly(s, Array.from({ length: to - from + 1 }, (_, step) => from + step));
+            selectOnly(s, Array.from({ length: to - from + 1 }, (/** @type {any} */ _, /** @type {any} */ step) => from + step));
           } else {
             s.anchor = planIndex;
             selectOnly(s, [planIndex]);
@@ -156,6 +192,11 @@
     });
   }
 
+  /**
+   * @param {any} [s]
+   * @param {any} [planIndex]
+   * @returns {any}
+   */
   function buildTile(s, planIndex) {
     const entry = s.plan.entries[planIndex];
     const tile = el("li", "reader-organize-tile");
@@ -171,6 +212,10 @@
     return tile;
   }
 
+  /**
+   * @param {any} [s]
+   * @returns {any}
+   */
   function buildGrid(s) {
     for (const tile of s.tiles.values()) s.thumbObserver.unobserve(tile.firstChild);
     s.grid.replaceChildren();
@@ -182,6 +227,11 @@
     syncTiles(s);
   }
 
+  /**
+   * @param {any} [s]
+   * @param {any} [frame]
+   * @returns {any}
+   */
   function queueThumb(s, frame) {
     if (frame.dataset.rendered) return;
     frame.dataset.rendered = "pending";
@@ -207,37 +257,57 @@
     }).catch(() => {});
   }
 
+  /**
+   * @param {any} [frame]
+   * @param {any} [rotation]
+   * @returns {any}
+   */
   function applyTileRotation(frame, rotation) {
     const canvas = frame.querySelector("canvas");
     if (!canvas) return;
-    const turn = { 90: 1, 180: 2, 270: 3 }[window.AISystem6PdfOrganize.normalizeRotation(rotation)] || 0;
+    const turn = /** @type {Record<number, number>} */ ({ 90: 1, 180: 2, 270: 3 })[window.AISystem6PdfOrganize.normalizeRotation(rotation)] || 0;
     canvas.style.transform = turn % 2 ? "rotate(90deg) scale(0.72)" : `rotate(${turn * 90}deg)`;
   }
 
   /** One grid action: the plan moves, the tiles follow, the bar recounts. */
+  /**
+   * @param {any} [s]
+   * @returns {any}
+   */
   function renderAfterChange(s) {
     for (const [index, tile] of s.tiles) {
       tile.classList.toggle("is-deleted", Boolean(s.plan.entries[index]?.deleted));
     }
     // Deleted pages leave the grid; a reorder moves no pixels, so every tile
     // keeps its thumbnail and only its place follows the plan.
-    s.plan.entries.forEach((entry, index) => {
+    s.plan.entries.forEach((/** @type {any} */ entry, /** @type {any} */ index) => {
       if (!entry.deleted) s.grid.append(s.tiles.get(index));
     });
-    s.selected = new Set([...s.selected].filter((index) => s.plan.entries[index] && !s.plan.entries[index].deleted));
+    s.selected = new Set([...s.selected].filter((/** @type {any} */ index) => s.plan.entries[index] && !s.plan.entries[index].deleted));
     syncTiles(s);
     updateBar(s);
   }
 
   // --- history ------------------------------------------------------------
 
+  /**
+   * @param {any} [s]
+   * @param {any} [labelKey]
+   * @param {any} [mutate]
+   * @returns {any}
+   */
   function applyChange(s, labelKey, mutate) {
-    s.history.change(t(labelKey), () => {
+    s.history.change(tr(labelKey), () => {
       mutate();
       renderAfterChange(s);
     });
   }
 
+  /**
+   * @param {any} [s]
+   * @param {any} [direction]
+   * @returns {any}
+   */
   function rotateSelected(s, direction) {
     const indices = selectedIndices(s);
     if (!indices.length) return;
@@ -246,6 +316,10 @@
     });
   }
 
+  /**
+   * @param {any} [s]
+   * @returns {any}
+   */
   function deleteSelected(s) {
     const indices = selectedIndices(s);
     if (!indices.length) return;
@@ -258,71 +332,100 @@
 
   // --- the bars -----------------------------------------------------------
 
+  /**
+   * @param {any} [s]
+   * @returns {any}
+   */
   function updateBar(s) {
     const summary = window.AISystem6PdfOrganize.planSummary(s.plan);
     const untouched = !summary.rotate && !summary.delete && !summary.reorder;
-    const surviving = s.plan.entries.some((entry) => !entry.deleted);
+    const surviving = s.plan.entries.some((/** @type {any} */ entry) => !entry.deleted);
     s.summary.textContent = untouched
-      ? t("reader_organize_unmodified")
-      : t("reader_organize_summary", summary.rotate, summary.delete, summary.reorder);
+      ? tr("reader_organize_unmodified")
+      : tr("reader_organize_summary", summary.rotate, summary.delete, summary.reorder);
     s.saveButton.disabled = untouched || !surviving;
-    s.saveButton.title = s.backup && !s.backupOffered ? t("reader_organize_backup_pending") : "";
+    s.saveButton.title = s.backup && !s.backupOffered ? tr("reader_organize_backup_pending") : "";
     s.copyButton.disabled = !surviving;
     const noneSelected = !s.selected.size;
     s.rotateLeft.disabled = s.rotateRight.disabled = s.deleteButton.disabled = noneSelected;
   }
 
+  /**
+   * @param {any} [s]
+   * @returns {any}
+   */
   function rotateButtons(s) {
-    s.rotateLeft = button("⟲", () => rotateSelected(s, -1), { aria: t("reader_organize_rotate_left"), title: t("reader_organize_rotate_left") });
-    s.rotateRight = button("⟳", () => rotateSelected(s, 1), { aria: t("reader_organize_rotate_right"), title: t("reader_organize_rotate_right") });
-    s.deleteButton = button(t("reader_organize_delete"), () => deleteSelected(s));
+    s.rotateLeft = button("⟲", () => rotateSelected(s, -1), { aria: tr("reader_organize_rotate_left"), title: tr("reader_organize_rotate_left") });
+    s.rotateRight = button("⟳", () => rotateSelected(s, 1), { aria: tr("reader_organize_rotate_right"), title: tr("reader_organize_rotate_right") });
+    s.deleteButton = button(tr("reader_organize_delete"), () => deleteSelected(s));
     return [s.rotateLeft, s.rotateRight, s.deleteButton];
   }
 
   // --- saving -------------------------------------------------------------
 
+  /**
+   * @param {any} [fileName]
+   * @returns {any}
+   */
   function organizedFileName(fileName) {
     const base = String(fileName || "document").replace(/\.pdf$/i, "");
-    return t("reader_organize_copy_name", base);
+    return tr("reader_organize_copy_name", base);
   }
 
+  /**
+   * @param {any} [s]
+   * @returns {any}
+   */
   function assemble(s) {
-    return getBrowserPdfLib().then((PDFLib) => window.AISystem6PdfOrganize.assemblePdf(PDFLib, s.originalBytes, s.plan));
+    return getBrowserPdfLib().then((/** @type {any} */ PDFLib) => window.AISystem6PdfOrganize.assemblePdf(PDFLib, s.originalBytes, s.plan));
   }
 
+  /**
+   * @param {any} [bytes]
+   * @param {any} [fileName]
+   * @returns {any}
+   */
   function pdfFileFrom(bytes, fileName) {
     return new File([bytes], fileName, { type: "application/pdf" });
   }
 
+  /**
+   * @param {any} [message]
+   * @returns {any}
+   */
   function reportToReader(message) {
     if (typeof readerStatusEl !== "undefined" && readerStatusEl) readerStatusEl.textContent = message;
   }
 
   /** 存为副本: the organized bytes as a download, and on a mounted File Floppy as a copy. */
+  /**
+   * @param {any} [s]
+   * @returns {Promise<any>}
+   */
   async function saveCopy(s) {
     let result;
     try {
       result = await assemble(s);
     } catch (error) {
-      showSystemModal(t("reader_organize_save_failed", error?.message || ""), "alert");
+      showSystemModal(tr("reader_organize_save_failed", /** @type {any} */ (error)?.message || ""), "alert");
       return;
     }
     const file = pdfFileFrom(result.bytes, organizedFileName(s.fileName));
     if (!window.AISystem6WebPlatform?.saveArtifact?.({ file })) return;
     const floppyMounted = typeof getMountedTextDiskChunks === "function" && getMountedTextDiskChunks().length > 0;
     if (typeof insertFilesIntoFileFloppy !== "function" || !floppyMounted) {
-      reportToReader(t("reader_organize_copy_saved"));
+      reportToReader(tr("reader_organize_copy_saved"));
       return;
     }
-    const putOnFloppy = await showSystemModal(t("reader_organize_floppy_ask", file.name), "confirm", {
+    const putOnFloppy = await showSystemModal(tr("reader_organize_floppy_ask", file.name), "confirm", {
       confirmKey: "reader_organize_floppy_confirm",
     });
     if (putOnFloppy !== "yes") return;
     try {
       const outcome = await insertFilesIntoFileFloppy([file], { source: "readerOrganize" });
-      reportToReader(outcome && outcome.ok === false ? t("reader_organize_floppy_refused") : t("reader_organize_floppy_saved"));
+      reportToReader(outcome && outcome.ok === false ? tr("reader_organize_floppy_refused") : tr("reader_organize_floppy_saved"));
     } catch {
-      reportToReader(t("reader_organize_floppy_refused"));
+      reportToReader(tr("reader_organize_floppy_refused"));
     }
   }
 
@@ -332,13 +435,17 @@
    * a save that is not incremental keeps the original bytes as a backup copy
    * the writer can still take before it is dismissed.
    */
+  /**
+   * @param {any} [s]
+   * @returns {Promise<any>}
+   */
   async function saveInPlace(s) {
     if (s.saveButton.disabled) return;
     let result;
     try {
       result = await assemble(s);
     } catch (error) {
-      showSystemModal(t("reader_organize_save_failed", error?.message || ""), "alert");
+      showSystemModal(tr("reader_organize_save_failed", /** @type {any} */ (error)?.message || ""), "alert");
       return;
     }
     const incremental = window.AISystem6PdfOrganize.startsWithBytes(result.bytes, s.originalBytes);
@@ -351,16 +458,20 @@
     s.originalBytes = result.bytes;
     s.history.clear();
     reportToReader(incremental
-      ? t("reader_organize_saved_incremental")
-      : t("reader_organize_saved_rewritten", s.backup.name));
+      ? tr("reader_organize_saved_incremental")
+      : tr("reader_organize_saved_rewritten", s.backup.name));
     updateBar(s);
   }
 
+  /**
+   * @param {any} [s]
+   * @returns {Promise<any>}
+   */
   async function offerBackup(s) {
     if (!s.backup) return;
     if (window.AISystem6WebPlatform?.saveArtifact?.({ file: s.backup })) {
       s.backupOffered = true;
-      reportToReader(t("reader_organize_backup_saved"));
+      reportToReader(tr("reader_organize_backup_saved"));
     }
     updateBar(s);
   }
@@ -372,6 +483,11 @@
    * rectangle on one page; the preview opens from the pdf.js text items it
    * catches. `done` is called after the drag settles, however it settles.
    */
+  /**
+   * @param {any} [pagesSession]
+   * @param {any} [done]
+   * @returns {any}
+   */
   function beginTableExtraction(pagesSession, done) {
     const scroll = pagesSession.scroll;
     const stop = () => {
@@ -379,7 +495,7 @@
       scroll.removeEventListener("pointerdown", onDown, true);
       window.AISystem6ReaderOrganize.extraction = null;
     };
-    const onDown = (event) => {
+    const onDown = (/** @type {any} */ event) => {
       const holder = event.target?.closest?.(".reader-page");
       if (!holder || event.button !== 0) return;
       event.preventDefault();
@@ -393,7 +509,7 @@
       overlay.style.setProperty("--rect-w", "0px");
       overlay.style.setProperty("--rect-h", "0px");
       holder.append(overlay);
-      const move = (moveEvent) => {
+      const move = (/** @type {any} */ moveEvent) => {
         const x = Math.min(Math.max(moveEvent.clientX - box.left, 0), box.width);
         const y = Math.min(Math.max(moveEvent.clientY - box.top, 0), box.height);
         overlay.style.setProperty("--rect-x", `${Math.min(x0, x)}px`);
@@ -425,6 +541,12 @@
     window.AISystem6ReaderOrganize.extraction = { stop };
   }
 
+  /**
+   * @param {any} [pagesSession]
+   * @param {any} [holder]
+   * @param {any} [cssRect]
+   * @returns {Promise<any>}
+   */
   async function extractTable(pagesSession, holder, cssRect) {
     const pageNumber = Number(holder.dataset.page);
     const pdfPage = await pagesSession.pdf.getPage(pageNumber);
@@ -438,7 +560,7 @@
       height: cssRect.height * scale,
     };
     const content = await pdfPage.getTextContent();
-    const items = content.items.map((item) => {
+    const items = content.items.map((/** @type {any} */ item) => {
       const [vx, vy] = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
       return { str: item.str, x: vx, y: vy - item.height, width: item.width, height: item.height };
     });
@@ -446,6 +568,7 @@
     showTablePreview(pagesSession, pageNumber, grid);
   }
 
+  /** @returns {any} */
   function tablePreviewDialog() {
     let dialog = document.getElementById("reader-organize-table-modal");
     if (dialog) return dialog;
@@ -469,15 +592,21 @@
     return dialog;
   }
 
+  /**
+   * @param {any} [pagesSession]
+   * @param {any} [pageNumber]
+   * @param {any} [grid]
+   * @returns {any}
+   */
   function showTablePreview(pagesSession, pageNumber, grid) {
     const dialog = tablePreviewDialog();
     const note = dialog.querySelector("#reader-organize-table-note");
     const scroll = dialog.querySelector("#reader-organize-table-scroll");
     const copy = dialog.querySelector("#reader-organize-table-copy");
     const chart = dialog.querySelector("#reader-organize-table-chart");
-    dialog.querySelector("#reader-organize-table-title").textContent = t("reader_organize_table_title", pageNumber);
+    dialog.querySelector("#reader-organize-table-title").textContent = tr("reader_organize_table_title", pageNumber);
     const empty = !grid.columns || !grid.rows.length;
-    note.textContent = empty ? t("reader_organize_table_empty") : t("reader_organize_table_shape", grid.rows.length, grid.columns);
+    note.textContent = empty ? tr("reader_organize_table_empty") : tr("reader_organize_table_shape", grid.rows.length, grid.columns);
     scroll.replaceChildren();
     if (!empty) {
       const table = el("table", "reader-organize-table");
@@ -485,45 +614,47 @@
       for (const cells of grid.rows) {
         const row = el("tr");
         for (const cell of cells) {
-          row.append(el("td", cell === null ? "is-unrecognized" : "", cell === null ? t("reader_organize_unrecognized") : cell));
+          row.append(el("td", cell === null ? "is-unrecognized" : "", cell === null ? tr("reader_organize_unrecognized") : cell));
         }
         body.append(row);
       }
       table.append(body);
       scroll.append(table);
     }
-    copy.textContent = t("reader_organize_table_copy");
-    chart.textContent = t("reader_organize_table_chart");
-    dialog.querySelector("#reader-organize-table-done").textContent = t("reader_organize_table_done");
+    copy.textContent = tr("reader_organize_table_copy");
+    chart.textContent = tr("reader_organize_table_chart");
+    dialog.querySelector("#reader-organize-table-done").textContent = tr("reader_organize_table_done");
     copy.disabled = chart.disabled = empty;
     const tabText = window.AISystem6PdfOrganize.tableToTabText(grid.rows);
     copy.onclick = async () => {
       try {
         await navigator.clipboard.writeText(tabText);
-        note.textContent = t("reader_organize_table_copied");
+        note.textContent = tr("reader_organize_table_copied");
       } catch {
-        note.textContent = t("reader_organize_table_copy_failed");
+        note.textContent = tr("reader_organize_table_copy_failed");
       }
     };
     chart.onclick = async () => {
       dialog.close("ok");
-      if (typeof ensureClioChartModule === "function") {
-        try { await ensureClioChartModule(); } catch { /* the import path reports its own failure */ }
+      if (typeof window.AISystem6LazyLoader.ensureClioChartModule === "function") {
+        try { await window.AISystem6LazyLoader.ensureClioChartModule(); } catch { /* the import path reports its own failure */ }
       }
       await window.AISystem6ClioChart?.makeFromSource?.({
         text: window.AISystem6PdfOrganize.tableToCsv(grid.rows),
-        label: t("reader_organize_table_source", pagesSession.fileName, pageNumber),
+        label: tr("reader_organize_table_source", pagesSession.fileName, pageNumber),
         scope: "documents",
         threshold: 1,
       });
     };
-    if (!dialog.open) dialog.showModal();
+    if (!/** @type {any} */ (dialog).open) /** @type {any} */ (dialog).showModal();
   }
 
   // --- the view -----------------------------------------------------------
 
+  /** @param {{ host?: any, file?: any, page?: any, makeBar?: any }} args @returns {Promise<any>} */
   async function show({ host, file, page, makeBar }) {
     teardown();
+    /** @type {any} */
     const s = {
       host, file, fileName: page.fileName, dead: false,
       selected: new Set(), anchor: -1,
@@ -531,31 +662,31 @@
       backup: null, backupOffered: false,
     };
     session = s;
-    host.replaceChildren(el("div", "reader-pages-note", t("reader_organize_opening")));
+    host.replaceChildren(el("div", "reader-pages-note", tr("reader_organize_opening")));
     const model = window.AISystem6PdfOrganize;
     try {
-      const [PDFLib, pdfjs] = await Promise.all([getBrowserPdfLib(), getBrowserPdfJs()]);
+      const [PDFLib, pdfjs] = await Promise.all([getBrowserPdfLib(), window.AISystem6ExportImport.getBrowserPdfJs()]);
       const data = new Uint8Array(await file.arrayBuffer());
       const original = await PDFLib.PDFDocument.load(data, { updateMetadata: false, ignoreEncryption: true });
       if (session !== s) return;
       s.originalBytes = data;
       s.plan = model.createPlan(original.getPageCount());
-      s.pdf = await pdfjs.getDocument(pdfJsDocumentOptions(data)).promise;
+      s.pdf = await pdfjs.getDocument(window.AISystem6ExportImport.pdfJsDocumentOptions(data)).promise;
     } catch {
       if (session !== s) return;
-      host.replaceChildren(el("div", "reader-pages-note", t("reader_organize_failed")));
+      host.replaceChildren(el("div", "reader-pages-note", tr("reader_organize_failed")));
       return;
     }
     if (session !== s || s.dead) return;
 
     s.history = window.AISystem6EditHistory.createEditHistory({
       read: () => model.clonePlan(s.plan),
-      write: (snapshot) => {
+      write: (/** @type {any} */ snapshot) => {
         s.plan = snapshot;
         buildGrid(s);
         updateBar(s);
       },
-      equals: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+      equals: (/** @type {any} */ a, /** @type {any} */ b) => JSON.stringify(a) === JSON.stringify(b),
     });
 
     const bar = makeBar("organize");
@@ -563,20 +694,20 @@
 
     s.summary = el("span", "reader-organize-summary");
     s.summary.setAttribute("aria-live", "polite");
-    s.saveButton = button(t("reader_organize_save"), () => saveInPlace(s));
-    s.copyButton = button(t("reader_organize_save_copy"), () => saveCopy(s));
+    s.saveButton = button(tr("reader_organize_save"), () => saveInPlace(s));
+    s.copyButton = button(tr("reader_organize_save_copy"), () => saveCopy(s));
     const foot = el("div", "reader-organize-foot");
     foot.append(s.summary, s.copyButton, s.saveButton);
 
     s.grid = el("ul", "reader-organize-grid");
     s.grid.setAttribute("role", "listbox");
-    s.grid.setAttribute("aria-label", t("reader_organize_grid"));
+    s.grid.setAttribute("aria-label", tr("reader_organize_grid"));
     s.grid.setAttribute("aria-multiselectable", "true");
     const body = el("div", "reader-organize-body");
     body.append(s.grid);
     host.replaceChildren(bar, body, foot);
 
-    s.thumbObserver = new IntersectionObserver((entries) => {
+    s.thumbObserver = new IntersectionObserver((/** @type {any} */ entries) => {
       for (const entry of entries) {
         if (entry.isIntersecting) queueThumb(s, entry.target);
       }

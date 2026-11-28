@@ -17,10 +17,41 @@ body[data-theme="system-7"] {
   --window-frame-arrow-up-order: 0;
   --window-frame-arrow-down-order: 0;
   --window-frame-arrow-down-border-top: var(--window-frame-track-border);
-  --window-frame-arrow-up-art-size: 1px 1px, 3px 1px, 5px 1px, 7px 1px;
-  --window-frame-arrow-up-art-position: left 7px top 5px, left 6px top 6px, left 5px top 7px, left 4px top 8px;
-  --window-frame-arrow-down-art-size: 7px 1px, 5px 1px, 3px 1px, 1px 1px;
-  --window-frame-arrow-down-art-position: left 4px top 5px, left 5px top 6px, left 6px top 7px, left 7px top 8px;
+  /* The hollow System 7.5.3 arrows, and the values this era drew before the
+     shared monochrome family block took System 6.0.8's measurements
+     (2026-11-13). Unset (initial) tokens fall back to the base recipe. */
+  --window-frame-arrow-up-art: linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink));
+  --window-frame-arrow-up-art-size: 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 4px 1px, 4px 1px, 1px 3px, 1px 3px, 5px 1px;
+  --window-frame-arrow-up-art-position: left 7px top 3px, left 6px top 4px, left 8px top 4px, left 5px top 5px, left 9px top 5px, left 4px top 6px, left 10px top 6px, left 3px top 7px, left 11px top 7px, left 2px top 8px, left 9px top 8px, left 5px top 9px, left 9px top 9px, left 5px top 12px;
+  --window-frame-arrow-down-art: linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink));
+  --window-frame-arrow-down-art-size: 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 4px 1px, 4px 1px, 1px 3px, 1px 3px, 5px 1px;
+  --window-frame-arrow-down-art-position: left 7px top 10px, left 6px top 9px, left 8px top 9px, left 5px top 8px, left 9px top 8px, left 4px top 7px, left 10px top 7px, left 3px top 6px, left 11px top 6px, left 2px top 5px, left 9px top 5px, left 5px top 2px, left 9px top 2px, left 5px top 1px;
+  --window-frame-arrow-left-art: linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink));
+  --window-frame-arrow-left-art-size: 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 4px, 1px 4px, 3px 1px, 3px 1px, 1px 5px;
+  --window-frame-arrow-left-art-position: left 3px top 7px, left 4px top 6px, left 4px top 8px, left 5px top 5px, left 5px top 9px, left 6px top 4px, left 6px top 10px, left 7px top 3px, left 7px top 11px, left 8px top 2px, left 8px top 9px, left 9px top 5px, left 9px top 9px, left 12px top 5px;
+  --window-frame-arrow-right-art: linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink));
+  --window-frame-arrow-right-art-size: 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 4px, 1px 4px, 3px 1px, 3px 1px, 1px 5px;
+  --window-frame-arrow-right-art-position: left 10px top 7px, left 9px top 6px, left 9px top 8px, left 8px top 5px, left 8px top 9px, left 7px top 4px, left 7px top 10px, left 6px top 3px, left 6px top 11px, left 5px top 2px, left 5px top 9px, left 2px top 5px, left 2px top 9px, left 1px top 5px;
+  --system-titlebar-control-isolation: 3px;
+  --system-titlebar-held-art: initial;
+  --system-titlebar-held-cross-opacity: initial;
+  --system-titlebar-held-mark-opacity: initial;
+  --system-titlebar-held-zoom-mark-opacity: initial;
+  --btn-recipe-radius: initial;
+  --modal-border: initial;
+  --modal-frame: initial;
+  --modal-frame-gap: initial;
+  --window-frame-grow-art: initial;
+  --system-check-size: 13px;
+  --choice-held-shadow: initial;
+  --finder-info-rule: initial;
+  /* Menus keep System 6's group (16px rows, the text 15 blank columns in,
+     the Chicago check, no top line under the bar) from the family block;
+     7.5.3 differs only in drawing disabled items and the separator solid
+     #888 where 6.0.8 dithers (clio EVIDENCE, 7.5.3 file-menu: separator row
+     100% identical). */
+  --menu-hr-border: 1px solid #888888;
+  --menu-item-disabled-fg: #888888;
   --choice-checkmark-size: 12px 12px;
   --menu-button-active-shadow: none;
   --menu-item-active-shadow: none;
@@ -37,10 +68,13 @@ body[data-theme="system-7"] {
   --system-titlebar-active-bg:
     linear-gradient(to bottom, #777777 0 1px, transparent 1px 2px) 0 0 / 100% 2px repeat-y,
     #eeeeee;
-  --system-titlebar-inactive-bg: linear-gradient(#eeeeee, #eeeeee), #eeeeee;
+  /* A background window's title bar is plain white with a #888 title
+     (7.5.3 folder-window, re-measured 2026-11-22; clio EVIDENCE). */
+  --system-titlebar-inactive-bg: #ffffff;
   --system-titlebar-background-origin: content-box;
   --system-titlebar-background-clip: content-box, border-box;
-  --system-titlebar-inactive-title-color: #777777;
+  --system-titlebar-inactive-title-color: #888888;
+  --background-window-frame-color: #555555;
   /* The desktop pattern System 7.5 boots with: a one-pixel #666666/#aaaaaa
      checkerboard. */
   --desktop: #888888;
@@ -67,17 +101,19 @@ body[data-theme="system-7"] {
   --icon-palette-swatch-5: #dddd00;
   --icon-palette-swatch-6: #aa55aa;
   --icon-palette-swatch-7: #55aaaa;
-  /* P2 menu bar: System 7 colour desk — #eeeeee family (title-bar ramp),
-     lavender inner bevel echoing the active title bar. Distinct from
-     System 6 paper-white and Platinum #dddddd. Opaque; frost stays foundation. */
-  --menu-bar-bg: #eeeeee;
+  /* Menu bar: 7.5.3 draws System 6's white bar and black rule, with no
+     bevel (Infinite Mac hd-window rows 0-19, re-measured 2026-11-22). The
+     #eeeeee bar with a lavender bevel was inferred from the title bar. */
+  --menu-bar-bg: #ffffff;
   --menu-bar-border-color: #000000;
   --menu-bar-border: 1px solid var(--menu-bar-border-color);
-  --menu-bar-shadow: inset 0 1px 0 #ccccff, inset 0 -1px 0 #9999cc;
+  --menu-bar-shadow: none;
 
   /* Work order C: period tokens this era already computes at <html>/<body>,
      restated here; every value is proven equal in .jspace/LEDGER-C.md. */
-  --active-window-shadow: none;
+  /* 7.5.3 draws System 6's 1px black drop under every window (clio.css
+     EVIDENCE: Background window ... black drop shadow). */
+  --active-window-shadow: 1px 1px 0 #000000;
   --alarm-clock-active-bg: #000000;
   --alarm-clock-active-fg: #ffffff;
   --alarm-clock-close-bg: #ffffff;
@@ -122,13 +158,13 @@ body[data-theme="system-7"] {
   --btn-default-active-fg: #ffffff;
   --btn-default-bg: #ffffff;
   --btn-default-fg: #000000;
-  --btn-default-shadow: 0 0 0 1px #ffffff, 0 0 0 calc(1px * 3) #000000, inset -1px -1px 0 #696969;
+  --btn-default-shadow: 0 0 0 1px #ffffff, 0 0 0 calc(1px * 3) #000000;
   --btn-default-text-shadow: none;
   --btn-hover-bg: #000000;
   --btn-hover-fg: #ffffff;
   --btn-hover-shadow: inset 1px 1px 0 #444444;
   --btn-radius: 8px;
-  --btn-shadow: inset -1px -1px 0 #696969;
+  --btn-shadow: none;
   --choice-bg: #ffffff;
   --choice-border: 1.5px solid #000000;
   --choice-checked-bg: #ffffff;
@@ -336,7 +372,12 @@ body[data-theme="system-7"] {
   --system-titlebar-inactive-control-opacity: 1;
   --system-titlebar-inactive-control-visibility: hidden;
   --system-titlebar-padding-x: 1px;
-  --system-titlebar-padding-y: 2px;
+  /* 7.5.3, frame to rule 18 rows (Infinite Mac hd-window rows 55-73,
+     re-measured 2026-11-22): #ccf, two #eee rows, six #777 stripes from the
+     fourth row, two #eee rows, #99c, the rule. 17 rows had one #eee row
+     too few above the stripes. */
+  --system-titlebar-height: 18px;
+  --system-titlebar-padding-y: 3px;
   --tab-active-bg: #ffffff;
   --tab-active-fg: #000000;
   --tab-bg: #bfbfbf;

@@ -7,11 +7,22 @@
 // Window menu instead of a hand-rolled copy.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("wensi-b-menus");
-const source = read("app/features/wensi-quanyong.js");
+// The studio is the shipped lazy bundle, run the way the page loads it: the
+// islands runtime (Preact), the window's bundle, then its installer.
+const bundleFiles = ["app/islands/desk-runtime.js", "app/islands/desk-wensi-quanyong.js"];
+const runBundles = (context) => {
+  for (const file of bundleFiles) {
+    vm.runInContext(read(`apps/desktop/${file}`), context, { filename: file, timeout: 5000 });
+    // The bundle names Preact as a page global; this stub's window is a plain object.
+    if (context.window.AISystem6Preact) context.AISystem6Preact = context.window.AISystem6Preact;
+  }
+  context.window.AISystem6DeskApps.installWensiQuanyongModule();
+};
 const enSource = read("app/data/translations-en.js");
 const zhSource = read("app/data/translations-zh.js");
 const actionsSource = read("app/core/actions.js");
@@ -55,8 +66,9 @@ const context = vm.createContext({
   console,
   setTimeout,
   clearTimeout,
-});
-vm.runInContext(source, context, { timeout: 2000 });
+})
+installTrBridge(context);;
+runBundles(context);
 const api = context.window.AISystem6WensiQuanyong;
 
 test.assert(api && typeof api.menuDefinition === "function", "the module exposes its menu definition");

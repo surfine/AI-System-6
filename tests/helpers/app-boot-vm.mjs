@@ -42,6 +42,7 @@
 // module graph has loaded.
 
 import vm from "node:vm";
+import { installTrBridge } from "./i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
 import { read, windowRegistryRecords } from "./feature-test-harness.mjs";
 import { indexHtmlTree, findNode, parseFragment } from "./index-html-dom.mjs";
@@ -193,6 +194,20 @@ function createDomShim(contextRef) {
   // a tracked root) only gets promoted at that last step, so promotion walks
   // the whole existing `children` array recursively rather than promoting
   // just the one node handed to it.
+  // Selector results come back in __order (first-attachment order). A node
+  // moved within its own parent (a keyed renderer reordering its rows, which
+  // Preact islands do) keeps the order it was first attached in, so a query
+  // would still list it in its old place. Renumber the parent's subtree in its
+  // new document order when that happens.
+  function renumberSubtree(parent) {
+    const walk = (node) => {
+      if (!node?.tagName) return;
+      if (node.__tracked) node.__order = registry.length + (renumberSubtree.next = (renumberSubtree.next || 0) + 1);
+      (node.children || []).forEach(walk);
+    };
+    (parent.children || []).forEach(walk);
+    byKey.forEach((entry) => { entry.ordered = null; });
+  }
   function promote(el) {
     if (!el || el.__tracked || !el.tagName) return;
     el.__tracked = true;
@@ -242,7 +257,10 @@ function createDomShim(contextRef) {
     if (!child) return;
     const previous = child.parentElement;
     if (previous && previous !== parent) previous.children = previous.children.filter((node) => node !== child);
-    if (!child.tagName) return;
+    if (!child.tagName) {
+      if (child.nodeType === 3) { child.parentElement = parent; child.parentNode = parent; }
+      return;
+    }
     child.parentElement = parent;
     child.parentNode = parent;
     if (parent.__tracked) promote(child);
@@ -285,10 +303,43 @@ function createDomShim(contextRef) {
     };
   }
 
+  // A text node a renderer can update and move: `data` and `textContent` are
+  // one value (Preact writes `data`, the shim's readers read `textContent`),
+  // it knows its parent and its next sibling, and it can remove itself.
+  function makeTextNode(text) {
+    return {
+      nodeType: 3,
+      __text: String(text),
+      get data() { return this.__text; },
+      set data(value) { this.__text = String(value ?? ""); },
+      get nodeValue() { return this.__text; },
+      set nodeValue(value) { this.__text = String(value ?? ""); },
+      get textContent() { return this.__text; },
+      set textContent(value) { this.__text = String(value ?? ""); },
+      parentElement: null,
+      parentNode: null,
+      children: [],
+      get nextSibling() { return nextSiblingOf(this); },
+      get previousSibling() { return previousSiblingOf(this); },
+      remove() { detach(this); },
+    };
+  }
+
+  // Siblings among ALL child nodes, text included, which is what the DOM's
+  // nextSibling walks (nextElementSibling, above, skips text).
+  function nextSiblingOf(node) {
+    const nodes = node?.parentNode?.children || [];
+    const at = nodes.indexOf(node);
+    return at < 0 ? null : nodes[at + 1] || null;
+  }
+  function previousSiblingOf(node) {
+    const nodes = node?.parentNode?.children || [];
+    const at = nodes.indexOf(node);
+    return at <= 0 ? null : nodes[at - 1] || null;
+  }
+
   function asInsertable(node) {
-    if (typeof node === "string" || typeof node === "number") {
-      return { nodeType: 3, data: String(node), textContent: String(node), parentElement: null, parentNode: null, children: [] };
-    }
+    if (typeof node === "string" || typeof node === "number") return makeTextNode(node);
     return node;
   }
 
@@ -321,6 +372,8 @@ function createDomShim(contextRef) {
   // O(elements-ever-created) scan on every subsequent selector call. Only
   // named, tracked elements (by id, data-window, or real DOM insertion under
   // a tracked container — see `promote` above) go in the registry.
+  const SVG_TAGS = new Set(["SVG", "PATH", "G", "RECT", "CIRCLE", "ELLIPSE", "LINE", "POLYLINE", "POLYGON", "TEXT", "TSPAN", "USE", "DEFS", "SYMBOL", "CLIPPATH", "MASK", "LINEARGRADIENT", "RADIALGRADIENT", "STOP", "PATTERN", "IMAGE", "FOREIGNOBJECT", "TITLE", "DESC", "MARKER", "FILTER"]);
+  const attrName = (el, name) => (SVG_TAGS.has(el.tagName) ? String(name) : String(name).toLowerCase());
   function makeElement(tag = "div", id = "", trackForQuery = false) {
     const el = {
       tagName: String(tag).toUpperCase(),
@@ -366,6 +419,8 @@ function createDomShim(contextRef) {
       disabled: false,
       open: false,
       checked: false,
+      // A property, as on a real <option>, so Preact sets it rather than an attribute.
+      selected: false,
       scrollTop: 0,
       scrollHeight: 0,
       selectionStart: 0,
@@ -404,6 +459,9 @@ function createDomShim(contextRef) {
       get lastChild() { return this.children[this.children.length - 1] || null; },
       get firstElementChild() { return elementChildren(this)[0] || null; },
       get lastElementChild() { return elementChildren(this).slice(-1)[0] || null; },
+      get nextSibling() { return nextSiblingOf(this); },
+      get previousSibling() { return previousSiblingOf(this); },
+      get localName() { return this.tagName.toLowerCase(); },
       get nextElementSibling() {
         const siblings = siblingsOf(this);
         return siblings[siblings.indexOf(this) + 1] || null;
@@ -452,16 +510,35 @@ function createDomShim(contextRef) {
       // were separate the window it really built stayed invisible to
       // `[data-window="bonsaiCity"]` — the module then rebuilt it on every
       // open and no test could see it at all.
-      setAttribute(name, v) {
+      // HTML attribute names are case-insensitive (Preact writes
+      // setAttribute("tabIndex", …), which a real element stores as tabindex);
+      // SVG keeps its case (viewBox).
+      setAttribute(rawName, v) {
+        const name = attrName(this, rawName);
         const value = String(v);
         this.attributes[name] = value;
         if (name === "id") this.id = value;
         else if (name === "class") this.className = value;
         else if (name.startsWith("data-")) this.dataset[dataAttrKey(name)] = value;
       },
-      getAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attributes, name) ? this.attributes[name] : null; },
-      hasAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attributes, name); },
-      removeAttribute(name) {
+      getAttribute(rawName) { const name = attrName(this, rawName); return Object.prototype.hasOwnProperty.call(this.attributes, name) ? this.attributes[name] : null; },
+      // tabIndex reflects the tabindex attribute, as on a real element (Preact
+      // sets the property when it exists, and a roving tab stop is read back
+      // either way). Unset, form controls and links are 0, the rest -1.
+      get tabIndex() {
+        const value = this.attributes.tabindex;
+        if (value != null) return Number(value);
+        return ["A", "BUTTON", "INPUT", "SELECT", "TEXTAREA"].includes(this.tagName) ? 0 : -1;
+      },
+      set tabIndex(v) { this.attributes.tabindex = String(Number(v)); },
+      // type reflects the type attribute too: Preact writes
+      // setAttribute("type", …) where the property is missing, and a control
+      // is read back as box.type either way, as on a real element.
+      get type() { return this.attributes.type ?? ""; },
+      set type(v) { this.attributes.type = String(v); },
+      hasAttribute(rawName) { return Object.prototype.hasOwnProperty.call(this.attributes, attrName(this, rawName)); },
+      removeAttribute(rawName) {
+        const name = attrName(this, rawName);
         delete this.attributes[name];
         if (name === "class") this.className = "";
         else if (name.startsWith("data-")) delete this.dataset[dataAttrKey(name)];
@@ -481,6 +558,11 @@ function createDomShim(contextRef) {
       dispatchEvent(event) {
         const type = event?.type;
         if (event && event.target === undefined) event.target = this;
+        // A real dispatch names the element whose listener runs; Preact's
+        // handlers (desk islands) read event.currentTarget.
+        if (event && typeof event === "object") {
+          try { event.currentTarget = this; } catch { Object.defineProperty(event, "currentTarget", { value: this, configurable: true }); }
+        }
         (this.__listeners[type] || []).slice().forEach((handler) => handler.call(this, event));
         return true;
       },
@@ -512,25 +594,50 @@ function createDomShim(contextRef) {
       },
       appendChild(child) {
         const node = asInsertable(child);
+        // Moving a node within its own parent is a move, not a copy.
+        const moved = !!node && node.parentNode === this;
+        if (moved) this.children = this.children.filter((entry) => entry !== node);
         this.children.push(node);
         adopt(this, node);
+        if (moved && this.__tracked) renumberSubtree(this);
         return node;
       },
       insertBefore(child, before) {
         const node = asInsertable(child);
+        if (node === before) return node;
+        const moved = !!node && node.parentNode === this;
+        if (moved) this.children = this.children.filter((entry) => entry !== node);
         const at = before ? this.children.indexOf(before) : -1;
         if (at < 0) this.children.push(node);
         else this.children.splice(at, 0, node);
         adopt(this, node);
+        // A new node inserted ahead of its siblings (a keyed renderer adding a
+        // row above the others) is in document order too, not last.
+        if ((moved || at >= 0) && this.__tracked) renumberSubtree(this);
         return node;
       },
       insertAdjacentElement: () => {},
-      insertAdjacentHTML: () => {},
+      // Markup inserted next to or inside an element is materialized the way
+      // an innerHTML write is: Quick Draft's views draw their surroundings
+      // with Preact and insert the strings that stay strings (FatBits' cells,
+      // the partner's note, Markdown) beside them.
+      insertAdjacentHTML(position, html) {
+        const holder = makeElement("div");
+        materializeFragment(String(html ?? ""), holder);
+        const nodes = [...holder.children];
+        if (position === "beforeend") nodes.forEach((node) => this.appendChild(node));
+        else if (position === "afterbegin") { const first = this.children[0] || null; nodes.forEach((node) => this.insertBefore(node, first)); }
+        else if (position === "beforebegin") nodes.forEach((node) => this.parentNode?.insertBefore(node, this));
+        else if (position === "afterend") { const next = this.nextSibling || null; nodes.forEach((node) => this.parentNode?.insertBefore(node, next)); }
+      },
       insertAdjacentText: () => {},
       removeChild(child) { detach(child); return child; },
       replaceChildren(...nodes) {
         [...this.children].forEach(detach);
         this.children = [];
+        // The element's own text (markup text, or a textContent write) is a
+        // child in a real DOM, so replaceChildren() removes it too.
+        this.__text = "";
         insertablesOf(nodes).forEach((node) => { this.children.push(node); adopt(this, node); });
       },
       replaceWith: () => {},
@@ -568,6 +675,13 @@ function createDomShim(contextRef) {
         this.selectionStart = start;
         this.selectionEnd = end;
         this.selectionDirection = direction;
+      },
+      // Real select() covers the whole value and fires the select event; the
+      // rename flows call it right after building the field, so a missing
+      // method used to throw mid-flow (clio-chart's grid rename, P066).
+      select() {
+        this.setSelectionRange(0, String(this.value ?? "").length);
+        this.dispatchEvent({ type: "select" });
       },
       querySelector(sel) { return queryOne(sel, this); },
       querySelectorAll(sel) { return queryAll(sel, this); },
@@ -1072,6 +1186,9 @@ function createDomShim(contextRef) {
     parent.appendChild(el);
     node.children.forEach((child) => materialize(child, el));
     if (el.tagName === "OPTION" && el.attributes.value === undefined) el.value = el.textContent;
+    // A <textarea> written as markup starts with its text as its value, as in a
+    // browser (the Question Sheet's card deck is built that way).
+    if (el.tagName === "TEXTAREA") el.value = el.textContent;
     if (el.tagName === "SELECT") {
       // A real <select> reports its options and reads its value from the
       // selected one — or from the first one, when the markup marks none.
@@ -1123,7 +1240,7 @@ function createDomShim(contextRef) {
     // and nothing on these paths reads one back.
     createElementNS: (_ns, tag) => makeElement(tag),
     createDocumentFragment: makeFragment,
-    createTextNode: (text) => ({ nodeType: 3, textContent: String(text) }),
+    createTextNode: (text) => makeTextNode(text),
     ...createEventTarget(),
   };
 
@@ -1133,7 +1250,11 @@ function createDomShim(contextRef) {
 export function createAppBootVm(overrides = {}) {
   const contextRef = {};
   const { documentStub, getElementById, makeElement, windowElement } = createDomShim(contextRef);
-  const storageMap = new Map();
+  // The contracts that boot the desk describe the whole table, so the default
+  // desk here is one whose person already got the optional apps (ruling S17:
+  // doom, micropolis, openttd). `bareDesk: true` boots the desk a person first
+  // meets, with none of them.
+  const storageMap = new Map(overrides.bareDesk ? [] : [["ais6.optionalApps.v1", JSON.stringify({ doom: {}, micropolis: {}, openttd: {} })]]);
   let fakeTimerHandle = 1;
 
   // Real console, filtered: app.js unconditionally calls boot() at its own
@@ -1219,7 +1340,18 @@ export function createAppBootVm(overrides = {}) {
     clearInterval: () => {},
     requestAnimationFrame: (cb) => { cb(); return 1; },
     cancelAnimationFrame: () => {},
-    fetch: async () => { throw new Error("fetch is not available in the boot VM"); },
+    // One exception to "no fetch": an extracted app's window is built from
+    // the manifest in its vendored tree (/apps/<id>/app.manifest.json), which
+    // a browser fetches when the window first opens. That file, and only that
+    // file, is answered from disk. `Request` is the desk's fetch guard's.
+    fetch: async (input) => {
+      const path = String(input?.url || input || "").split("?")[0].replace(/^\//, "");
+      const manifest = /^apps\/([a-z][a-z0-9-]*)\/app\.manifest\.json$/.exec(path);
+      if (!manifest) throw new Error("fetch is not available in the boot VM");
+      const body = read(`apps/desktop/${path}`);
+      return { ok: true, status: 200, json: async () => JSON.parse(body), text: async () => body };
+    },
+    Request: globalThis.Request,
     document: documentStub,
     navigator: { userAgent: "node", platform: "MacIntel", language: "en-US", sendBeacon: () => false, clipboard: { writeText: async () => {} } },
     // Speech: a shape stub with no voices. The listening surface reads
@@ -1252,6 +1384,7 @@ export function createAppBootVm(overrides = {}) {
   };
 
   const context = vm.createContext(globalObject);
+  installTrBridge(context);
   context.window = context;
   context.self = context;
   context.top = context;

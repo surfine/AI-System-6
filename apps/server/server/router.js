@@ -45,6 +45,9 @@ const handleReady = lazyHandler(() => require("./routes/health.js"), "./routes/h
 const handleReaderExtract = lazyHandler(() => require("./routes/reader-extract.js"), "./routes/reader-extract.js", "handleReaderExtract");
 const handleBrowseToken = lazyHandler(() => require("./browse/relay-node.js"), "./browse/relay-node.js", "handleBrowseToken");
 const handleCapabilities = lazyHandler(() => require("./routes/capabilities.js"), "./routes/capabilities.js", "handleCapabilities");
+const handleNativeStorageHealth = lazyHandler(() => require("./routes/native-storage.js"), "./routes/native-storage.js", "handleNativeStorageHealth");
+const handleNativeStorageOp = lazyHandler(() => require("./routes/native-storage.js"), "./routes/native-storage.js", "handleNativeStorageOp");
+const handleNativeShellStorageScript = lazyHandler(() => require("./routes/native-storage.js"), "./routes/native-storage.js", "handleNativeShellStorageScript");
 const handleTurnstileSession = lazyHandler(() => require("./routes/public-session.js"), "./routes/public-session.js", "handleTurnstileSession");
 const handleSessionStatus = lazyHandler(() => require("./routes/public-session.js"), "./routes/public-session.js", "handleSessionStatus");
 const handleMacSharedToken = lazyHandler(() => require("./routes/public-session.js"), "./routes/public-session.js", "handleMacSharedToken");
@@ -62,6 +65,7 @@ const handleCloudFilesDelete = lazyHandler(() => require("./routes/cloud-files.j
 const handleEmbeddings = lazyHandler(() => require("./routes/embeddings.js"), "./routes/embeddings.js", "handleEmbeddings");
 const handleModelBudget = lazyHandler(() => require("./routes/model-budget.js"), "./routes/model-budget.js", "handleModelBudget");
 const handleModels = lazyHandler(() => require("./routes/models.js"), "./routes/models.js", "handleModels");
+const handleLocalModel = lazyHandler(() => require("./routes/local-model.js"), "./routes/local-model.js", "handleLocalModel");
 const handleModelsLoadEmbedding = lazyHandler(() => require("./routes/models-load-embedding.js"), "./routes/models-load-embedding.js", "handleModelsLoadEmbedding");
 const handleModelsLoad = lazyHandler(() => require("./routes/models-load.js"), "./routes/models-load.js", "handleModelsLoad");
 const handleLmStudioSetup = lazyHandler(() => require("./routes/lmstudio-setup.js"), "./routes/lmstudio-setup.js", "handleLmStudioSetup");
@@ -118,6 +122,8 @@ const handleCmfCapabilities = lazyHandler(() => require("./routes/cmf-capabiliti
 const handleCmfExportUsdz = lazyHandler(() => require("./routes/cmf-export-usdz.js"), "./routes/cmf-export-usdz.js", "handleCmfExportUsdz");
 const handleCmfRenderViews = lazyHandler(() => require("./routes/cmf-render-views.js"), "./routes/cmf-render-views.js", "handleCmfRenderViews");
 const handleCmfRenderPreview = lazyHandler(() => require("./routes/cmf-render-preview.js"), "./routes/cmf-render-preview.js", "handleCmfRenderPreview");
+const handleTypecycleAudio = lazyHandler(() => require("./routes/typecycle-youtube.js"), "./routes/typecycle-youtube.js", "handleTypecycleAudio");
+const handleTypecycleYoutube = lazyHandler(() => require("./routes/typecycle-youtube.js"), "./routes/typecycle-youtube.js", "handleTypecycleYoutube");
 const handleSystemMusic = lazyHandler(() => require("./routes/system-music.js"), "./routes/system-music.js", "handleSystemMusic");
 const handleGamdlJobs = lazyHandler(() => require("./routes/gamdl.js"), "./routes/gamdl.js", "handleGamdlJobs");
 const handleGamdlJob = lazyHandler(() => require("./routes/gamdl.js"), "./routes/gamdl.js", "handleGamdlJob");
@@ -139,6 +145,15 @@ const handleBonsaiElevation = lazyHandler(() => require("./routes/bonsai-osm.js"
 const handleBonsaiPlace = lazyHandler(() => require("./routes/bonsai-osm.js"), "./routes/bonsai-osm.js", "handleBonsaiPlace");
 const handleOneMoreTunePreview = lazyHandler(() => require("./routes/one-more-tune.js"), "./routes/one-more-tune.js", "handleOneMoreTunePreview");
 const handleGoRedirect = lazyHandler(() => require("./routes/go.js"), "./routes/go.js", "handleGoRedirect");
+// Get More: the user apps the writer installed, the public catalogue, staging
+// and confirming an app. Local only except GET /api/apps/catalog, which is the
+// same public catalogue /sdk/catalog.json already publishes.
+const handleAppsInstalled = lazyHandler(() => require("./routes/apps.js"), "./routes/apps.js", "handleAppsInstalled");
+const handleAppsCatalog = lazyHandler(() => require("./routes/apps.js"), "./routes/apps.js", "handleAppsCatalog");
+const handleAppsInstall = lazyHandler(() => require("./routes/apps.js"), "./routes/apps.js", "handleAppsInstall");
+const handleAppsInstallConfirm = lazyHandler(() => require("./routes/apps.js"), "./routes/apps.js", "handleAppsInstallConfirm");
+const handleAppsRemove = lazyHandler(() => require("./routes/apps.js"), "./routes/apps.js", "handleAppsRemove");
+const handleAppsOptional = lazyHandler(() => require("./routes/apps.js"), "./routes/apps.js", "handleAppsOptional");
 
 /**
  * Full local route table. Keep the literal registration pairs intact: feature
@@ -155,6 +170,22 @@ const localExactRoutes = new Map([
   ["GET /api/session/status", handleSessionStatus],
   ["POST /api/session/mac-token", handleMacSharedToken],
   ["GET /api/version", handleVersion],
+  // P1b Mac native storage bridge (Option A): opt-in via
+  // AISYSTEM6_NATIVE_STORAGE_ROOT; 503 otherwise. Local-only by omission from
+  // the public route table.
+  ["GET /api/storage/health", handleNativeStorageHealth],
+  ["POST /api/storage/op", handleNativeStorageOp],
+  ["GET /native-shell-storage.js", handleNativeShellStorageScript],
+  // Get More (plan step 6): the writer's apps live in a folder outside the
+  // repository, so these routes are local-only and never in the public table.
+  // The catalogue read is public data, and the web desk's read-only Available
+  // list uses it.
+  ["GET /api/apps/installed", handleAppsInstalled],
+  ["GET /api/apps/catalog", handleAppsCatalog],
+  ["POST /api/apps/install", handleAppsInstall],
+  ["POST /api/apps/install/confirm", handleAppsInstallConfirm],
+  ["POST /api/apps/remove", handleAppsRemove],
+  ["POST /api/apps/optional", handleAppsOptional],
   ["GET /api/importer-status", handleImporterStatus],
   ["GET /api/cloud/models", handleCloudModels],
   ["POST /api/cloud/status", handleCloudStatus],
@@ -168,6 +199,10 @@ const localExactRoutes = new Map([
   ["POST /api/embeddings", handleEmbeddings],
   ["POST /api/model-budget", handleModelBudget],
   ["GET /api/models", handleModels],
+  // The desk page's own transport to its loopback model server. Local only:
+  // a public visitor's LM Studio is never this host's (see the route header).
+  ["GET /api/local-model", handleLocalModel],
+  ["POST /api/local-model", handleLocalModel],
   ["POST /api/models/load-embedding", handleModelsLoadEmbedding],
   ["POST /api/models/load", handleModelsLoad],
   ["POST /api/lmstudio/setup", handleLmStudioSetup],
@@ -236,6 +271,8 @@ const localExactRoutes = new Map([
   ["POST /api/cmf/export-usdz", handleCmfExportUsdz],
   ["POST /api/cmf/render-views", handleCmfRenderViews],
   ["POST /api/cmf/render-preview", handleCmfRenderPreview],
+  ["GET /api/typecycle/youtube", handleTypecycleYoutube],
+  ["GET /api/typecycle/audio", handleTypecycleAudio],
   ["GET /api/music/system", handleSystemMusic],
   ["POST /api/music/system", handleSystemMusic],
   ["POST /api/music/gamdl/jobs", handleGamdlJobs],
@@ -272,6 +309,10 @@ const publicExactRouteKeys = new Set([
   "GET /api/session/status",
   "POST /api/session/mac-token",
   "GET /api/version",
+  // The public catalogue is the store's own listing (the same JSON under
+  // /sdk/catalog.json). The web desk shows Available read-only from it; the
+  // install routes above stay absent, so a presentation cannot install.
+  "GET /api/apps/catalog",
   "GET /api/cloud/models",
   "POST /api/cloud/status",
   "GET /api/cloud/quota",
@@ -372,6 +413,7 @@ const localPrefixRoutes = [
   { method: "POST", prefix: "/api/endfield/ask", handler: handleEndfieldAsk },
   { method: "GET", prefix: "/api/music/gamdl/jobs", handler: handleGamdlJob },
   { method: "GET", prefix: "/api/music/gamdl/files", handler: handleGamdlFile },
+  { method: "GET", prefix: "/api/typecycle/audio", handler: handleTypecycleAudio },
   { method: "GET", prefix: "/api/one-more-tune/credits", handler: handleOneMoreTuneCredits },
   { method: "GET", prefix: "/api/one-more-tune/media", handler: handleOneMoreTuneMedia },
   { method: "GET", prefix: "/api/one-more-tune/preview", handler: handleOneMoreTunePreview },

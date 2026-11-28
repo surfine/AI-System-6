@@ -27,7 +27,13 @@ const ALLOWED_ACTIONS = new Set([
   "set-repeat",
   "search-library",
   "play-library-track",
+  "play-catalog-track",
+  "catalog-ready",
 ]);
+
+// Starting a song that is not in the library opens its page and presses the
+// page's own Play button, then steps to the track: several seconds of work.
+const SLOW_ACTIONS = new Set(["play-catalog-track"]);
 
 const MUSIC_JXA = String.raw`
 function cleanText(value) {
@@ -127,9 +133,106 @@ function run(argv) {
     const matches = libraryPlaylist(music).tracks.whose({ persistentID: persistentId })();
     if (!matches.length) throw new Error("The track is no longer in the Music library.");
     music.play(matches[0]);
+  } else if (action === "catalog-ready") {
+    // Whether a catalogue song could be started: that needs Accessibility, which only reading Music's window shows.
+    let ready = false;
+    try {
+      // Asking Music anything starts it; its window may take a moment to appear.
+      readValue(() => music.playerState(), "");
+      const musicProcess = Application("System Events").processes.byName("Music");
+      for (let i = 0; i < 20 && !readValue(() => musicProcess.windows.length > 0, false); i += 1) delay(0.25);
+      musicProcess.windows[0].name();
+      ready = true;
+    } catch (_) {
+      ready = false;
+    }
+    return JSON.stringify({ available: true, catalogReady: Boolean(ready) });
+  } else if (action === "play-catalog-track") {
+    playCatalogTrack(music, payload);
   }
 
   return JSON.stringify(playerSnapshot(music));
+}
+
+// A song from the Apple Music catalogue that is not in the library. Music has
+// no scripting command for it, so this does what a listener would: open the
+// album's page, press its Play button (through Accessibility, without bringing
+// Music to the front), and step forward to the track. The sound is turned
+// down while it steps, and put back afterwards.
+function playCatalogTrack(music, payload) {
+  const link = cleanText(payload.url);
+  const found = /^https:\/\/music\.apple\.com\/([a-z]{2})\/album\/(?:[^\/?#]+\/)?(\d+)\?(?:.*&)?i=(\d+)/.exec(link);
+  const title = cleanText(payload.title).slice(0, 200);
+  const number = Math.max(1, Math.min(200, Number(payload.trackNumber) || 1));
+  if (!found || !title) throw new Error("An Apple Music song link and its title are required.");
+  const current = () => {
+    try {
+      const track = music.currentTrack();
+      return { name: cleanText(track.name()), album: cleanText(track.album()), playing: music.playerState() === "playing" };
+    } catch (_) {
+      return { name: "", album: "", playing: false };
+    }
+  };
+  const windows = Application("System Events").processes.byName("Music").windows;
+  const tidy = (text) => cleanText(text).trim().toLowerCase();
+  const isSong = (name) => tidy(name) === tidy(title);
+  const started = Date.now();
+  const volume = music.soundVolume();
+  let ok = false;
+  let refusal = "";
+  music.openLocation("itmss://music.apple.com/" + found[1] + "/album/" + found[2] + "?i=" + found[3]);
+  try {
+    // The page takes a moment to change. Each round presses Play, steps to the track's place on the
+    // album and looks at what came on; if it was still the page that was open before, the next round
+    // finds the new one.
+    while (!ok && Date.now() - started < 24000) {
+      delay(1.2);
+      let pressed = false;
+      try {
+        for (const area of windows[0].splitterGroups[0].scrollAreas()) {
+          for (const button of area.buttons()) {
+            const label = readValue(() => cleanText(button.description()), "");
+            if (label === "播放" || label === "Play") {
+              music.soundVolume = 0;
+              button.actions.byName("AXPress").perform();
+              pressed = true;
+              break;
+            }
+          }
+          if (pressed) break;
+        }
+      } catch (error) {
+        // Without Accessibility permission the page cannot be read at all: say so, rather than time out.
+        refusal = cleanText(error && error.message);
+        if (/-25211|-1719|assistive/i.test(refusal)) throw new Error("not allowed assistive access (-25211)");
+      }
+      if (!pressed) continue;
+      let at = current();
+      for (let wait = 0; wait < 12 && !at.playing; wait += 1) {
+        delay(0.25);
+        at = current();
+      }
+      if (!at.playing) continue;
+      for (let step = 1; step < number && !isSong(at.name); step += 1) {
+        const before = at.name;
+        music.nextTrack();
+        for (let wait = 0; wait < 12; wait += 1) {
+          delay(0.25);
+          at = current();
+          if (at.name && at.name !== before) break;
+        }
+      }
+      ok = isSong(current().name);
+      if (!ok) music.pause();
+    }
+    if (ok) music.playerPosition = 0;
+  } finally {
+    music.soundVolume = volume;
+  }
+  if (!ok) {
+    music.pause();
+    throw new Error("The song could not be started in Music.");
+  }
 }
 `;
 
@@ -140,6 +243,20 @@ function musicError(error) {
       status: 403,
       code: "automation_denied",
       error: "Music automation permission is required.",
+    };
+  }
+  if (detail.includes("-25211") || detail.includes("-1719") || /assistive access/i.test(detail)) {
+    return {
+      status: 403,
+      code: "accessibility_denied",
+      error: "Starting a song that is not in the library needs Accessibility permission.",
+    };
+  }
+  if (/could not be started in Music/i.test(detail)) {
+    return {
+      status: 502,
+      code: "catalog_track_not_started",
+      error: "The song could not be started in Music.",
     };
   }
   if (/application.*isn.t running|application.*not found|Music library is unavailable/i.test(detail)) {
@@ -162,7 +279,7 @@ async function runMusicAction(action, payload = {}) {
     ["-l", "JavaScript", "-e", MUSIC_JXA, action, JSON.stringify(payload)],
     {
       encoding: "utf8",
-      timeout: 7000,
+      timeout: SLOW_ACTIONS.has(action) ? 30000 : 7000,
       maxBuffer: 256 * 1024,
     }
   );

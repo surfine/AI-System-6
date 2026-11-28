@@ -1,3 +1,7 @@
+// @ts-check
+(() => {
+  // Names other files still read as bare globals (see types/seam-exports.d.ts).
+  /** @type {any} */ (window).runHkrrReview = runHkrrReview;
 let lastHkrrReviewReceiptId = "";
 
 async function runHkrrReview(options = {}) {
@@ -5,7 +9,7 @@ async function runHkrrReview(options = {}) {
   const fullBody = teachTextBodyInput.value.trim();
   const section = currentReviewDeskSectionBlock(fullBody);
   const body = section?.text?.trim() || "";
-  if (!body) return setStatus(t("teachtext_empty"));
+  if (!body) return setStatus(tr("teachtext_empty"));
   const taskKey = "hkrr-review-section";
   const runningLabel = currentLanguage === "zh" ? `正在用 HKRR 审视章节：${section.title}...` : `Reviewing section with HKRR: ${section.title}...`;
   if (!beginLongTask(taskKey, runningLabel)) return;
@@ -23,12 +27,19 @@ ${fullBody}`;
     const data = await readChatJson(response);
     const reportText = stripRebuildMarkdownFence(data?.choices?.[0]?.message?.content || "").trim();
     if (!reportText) {
-      claimResultsEl.innerHTML = html`<div class="empty-folder-note">${html.raw(t("writing_review_empty"))}</div>`;
-      setStatus(t("writing_review_empty"));
+      if (typeof paintDeskIsland === "function") {
+        paintDeskIsland("projectDiskEmpty", claimResultsEl, {
+          message: String(tr("writing_review_empty")),
+          className: "empty-folder-note",
+        });
+      } else {
+        claimResultsEl.innerHTML = html`<div class="empty-folder-note">${html.raw(tr("writing_review_empty"))}</div>`;
+      }
+      setStatus(tr("writing_review_empty"));
       return;
     }
     renderClaimCheckDraft(reportText);
-    setStatus(t("hkrr_review_ready"));
+    setStatus(tr("hkrr_review_ready"));
     // The report is on screen the moment it renders, but nowhere durable
     // unless the writer separately clicks Save Review (saveHkrrReview); a
     // receipt makes it recoverable even if that click never happens.
@@ -50,7 +61,14 @@ ${fullBody}`;
     if (!isAbortError(error)) {
       console.error("HKRR review failed", error);
       const message = friendlyErrorDetail(error);
-      claimResultsEl.innerHTML = html`<div class="empty-folder-note">${message}</div>`;
+      if (typeof paintDeskIsland === "function") {
+        paintDeskIsland("projectDiskEmpty", claimResultsEl, {
+          message: String(message),
+          className: "empty-folder-note",
+        });
+      } else {
+        claimResultsEl.innerHTML = html`<div class="empty-folder-note">${message}</div>`;
+      }
       setStatus(message);
     }
   } finally {
@@ -60,17 +78,17 @@ ${fullBody}`;
 
 async function saveHkrrReview() {
   const markdown = claimResultsEl?.innerText.trim() || "";
-  if (!markdown) return setStatus(t("hkrr_review_none_to_save"));
+  if (!markdown) return setStatus(tr("hkrr_review_none_to_save"));
   // The review on screen is what gets saved, and the Save command is the
   // writer's own. Asking them to confirm the text they are looking at only
   // interrupted the save.
-  const item = await addProjectCdItem(markdown, `HKRR Review - ${teachTextNameInput.value || t("review_desk")}`, {
+  const item = await addProjectCdItem(markdown, `HKRR Review - ${teachTextNameInput.value || tr("review_desk")}`, {
     sourceDocumentId: activeTextFileId || "",
     sourceKind: "markdown",
   });
   if (item) {
-    openWindow("projectCd");
-    setStatus(t("hkrr_review_saved", item.title));
+    window.AISystem6WindowManager.openWindow("projectCd");
+    setStatus(tr("hkrr_review_saved", item.title));
     if (lastHkrrReviewReceiptId) {
       window.AISystem6RunReceipts?.finishReceipt?.(lastHkrrReviewReceiptId, {
         status: "completed",
@@ -87,24 +105,26 @@ async function saveHkrrReview() {
 // finderLabel itself is written solely by the user in Get Info, so a
 // suggestion can never silently color a file. Suggestions are overwritten by
 // the next Claim Check; ignoring one costs nothing.
+/** @param {any} [results] @param {any} [reportText] @param {any} [fileId] */
 function suggestFinderLabelForClaimCheck(results = [], reportText = "", fileId = "") {
   if (!fileId) return;
   const file = chatFiles.find((item) => item.id === fileId && isInActiveProject(item));
   if (!file) return;
   const verdicts = (Array.isArray(results) ? results : []).map((entry) => String(entry.verdict || "")).filter(Boolean);
   const text = String(reportText || "");
-  const mentions = (markers) => markers.some((marker) => marker && text.includes(marker));
-  const contradiction = verdicts.includes(t("claim_verdict_contradiction"))
-    || mentions([t("claim_verdict_contradiction"), "Possible Contradiction", "可能矛盾"]);
-  const insufficient = verdicts.includes(t("claim_verdict_insufficient"))
-    || mentions([t("claim_verdict_insufficient"), "Evidence Insufficient", "证据不足"])
-    || verdicts.includes(t("claim_verdict_manual"))
-    || mentions([t("claim_verdict_manual"), "Needs Manual Review", "需人工核实"]);
+  /** @param {any} [markers] */
+  const mentions = (markers) => markers.some((/** @type {any} */ marker) => marker && text.includes(marker));
+  const contradiction = verdicts.includes(tr("claim_verdict_contradiction"))
+    || mentions([tr("claim_verdict_contradiction"), "Possible Contradiction", "可能矛盾"]);
+  const insufficient = verdicts.includes(tr("claim_verdict_insufficient"))
+    || mentions([tr("claim_verdict_insufficient"), "Evidence Insufficient", "证据不足"])
+    || verdicts.includes(tr("claim_verdict_manual"))
+    || mentions([tr("claim_verdict_manual"), "Needs Manual Review", "需人工核实"]);
   let suggestion = null;
   if (contradiction) {
-    suggestion = { id: "counter", reason: t("finder_label_suggestion_reason_contradiction") };
+    suggestion = { id: "counter", reason: tr("finder_label_suggestion_reason_contradiction") };
   } else if (insufficient) {
-    suggestion = { id: "verify", reason: t("finder_label_suggestion_reason_insufficient") };
+    suggestion = { id: "verify", reason: tr("finder_label_suggestion_reason_insufficient") };
   }
   if (!suggestion) return;
   file.finderLabelSuggestion = {
@@ -114,7 +134,14 @@ function suggestFinderLabelForClaimCheck(results = [], reportText = "", fileId =
     at: new Date().toISOString(),
   };
   file.updatedAt = new Date().toISOString();
-  saveDeskState();
+  window.AISystem6DeskState.saveDeskState();
   renderDocuments();
   renderProjectDisks();
 }
+
+// HKRR review's coordination surface (P4 pre-B/B6): the Finder Label
+// suggestion the claim check hands to Get Info.
+window.AISystem6HkrrReview = Object.freeze({
+  suggestFinderLabelForClaimCheck,
+});
+})();

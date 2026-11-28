@@ -1,3 +1,4 @@
+// @ts-check
 // ClioWorks unified spec (R06): the three reading layers — the original,
 // a translation close to the original sentence, and a plain explanation —
 // are three fields on one record, never blended. Alignment rides sentence
@@ -5,7 +6,7 @@
 // quotation only ever comes from the original. Depth is an explicit setting,
 // not an invisible persona. Lazy: nothing pays for this until a layered
 // note exists.
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
   if (root.AISystem6ReadingLayers) return;
 
@@ -20,20 +21,27 @@
     en: { zh: "Simplified Chinese", "zh-Hant": "Traditional Chinese", en: "English" },
   });
 
+  /** @param {any} [language] */
   function isKnownTarget(language) {
     return TARGET_LANGUAGES.includes(String(language || ""));
   }
 
+  /** @param {any} [language] @param {any} [ui] */
   function languageLabel(language, ui = "zh") {
+    /** @type {any} */
     const table = LANGUAGE_LABELS[ui === "en" ? "en" : "zh"] || LANGUAGE_LABELS.zh;
     return table[language] || String(language || "");
   }
 
   /** Sentence ids are the alignment spine: stable, position-based, computed
    * from the original text both layers were built from. A translation or an
-   * explanation aligns by citing these ids — never by claiming a text match. */
+   * explanation aligns by citing these ids — never by claiming a text match.
+   * @param {any} [originalText]
+    */
   function sentenceIds(originalText) {
+    /** @type {any} */
     const text = String(originalText || "");
+    /** @type {any} */
     const ids = [];
     let index = 0;
     // Split on sentence enders (CJK and Latin), keeping the ends attached.
@@ -57,18 +65,20 @@
   }
 
   /** Build the layered record. The original is the only quotable layer —
-   * enforced here by the field name the quoting paths must use. */
+   * enforced here by the field name the quoting paths must use.
+   * @param {any} [arg0]
+    */
   function buildLayers({ original, translation, explanation, targetLanguage } = {}) {
     const text = String(original || "").trim();
     if (!text) return null;
     const sentences = sentenceIds(text);
     return {
       original: text,
-      originalSentenceIds: sentences.map((sentence) => sentence.id),
+      originalSentenceIds: sentences.map((/** @type {any} */ sentence) => sentence.id),
       // Close-to-sentence translation: aligned where the channel said so,
       // otherwise whole-passage (aligned to every sentence id it covers).
       translation: String(translation || "").trim(),
-      translationAlignedIds: sentences.map((sentence) => sentence.id),
+      translationAlignedIds: sentences.map((/** @type {any} */ sentence) => sentence.id),
       explanation: String(explanation || "").trim(),
       explanationDepth: "standard",
       targetLanguage: isKnownTarget(targetLanguage) ? String(targetLanguage) : "",
@@ -80,7 +90,11 @@
 
   /** Copy semantics: default to the layer the reader explicitly selected.
    * Direct quotation is refused on any layer but the original — the caller
-   * gets the refusal reason, not a silently swapped text. */
+   * gets the refusal reason, not a silently swapped text.
+   * @param {any} [layers]
+   * @param {any} [layerName]
+   * @param {any} [arg2]
+    */
   function copyLayer(layers, layerName, { requestedQuote = false } = {}) {
     if (!layers) return { ok: false, reason: "no-layers" };
     const name = String(layerName || "");
@@ -99,9 +113,11 @@
    * override for one task, and the override rides the request — it never
    * rewrites the setting or builds a profile. */
   const DEPTHS = Object.freeze(["brief", "standard", "deep"]);
+  /** @param {any} [depth] */
   function normalizeDepth(depth) {
     return DEPTHS.includes(String(depth || "")) ? String(depth) : "standard";
   }
+  /** @param {any} [layers] @param {any} [depth] @param {any} [arg2] */
   function withDepth(layers, depth, { forOneRequest = false } = {}) {
     if (!layers) return layers || null;
     const next = normalizeDepth(depth);
@@ -114,7 +130,9 @@
   /** Cultural-context premises are three kinds, and the kind is honest:
    * "cited" points at the original (with the sentence id), "explained" is
    * the desk's own background knowledge and says so, "assumption" is not
-   * established and is marked to verify. */
+   * established and is marked to verify.
+   * @param {any} [arg0]
+    */
   function buildPremise({ kind, text, sentenceId } = {}) {
     const body = String(text || "").trim();
     if (!body) return null;
@@ -129,7 +147,9 @@
   }
 
   /** A metaphor is walked in a domain the reader already knows; the mapping
-   * shows both where it holds and where it breaks. */
+   * shows both where it holds and where it breaks.
+   * @param {any} [arg0]
+    */
   function buildAnalogy({ domain, correspondences, breaks } = {}) {
     const where = String(domain || "").trim();
     const pairs = (Array.isArray(correspondences) ? correspondences : [])

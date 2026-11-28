@@ -42,7 +42,7 @@ function bootDesk() {
     // One projection pass, the way any read of the disk does it, then the
     // screen and the record are put in agreement - the state a launch resumes.
     getDocumentTabs("teachText", getActiveProject());
-    teachTextLoadedTabId = "tab-1";
+    markTeachTextTabLoaded("tab-1");
     teachTextNameInput.value = "Draft";
     teachTextFolderInput.value = "";
     teachTextBodyInput.value = "kept text";
@@ -148,24 +148,58 @@ function bootDesk() {
   test.assert(outcome.scrollTop === 120 && outcome.stamp !== saved, "a reader page that really changed is written and stamped");
 }
 
-// The helper is what the captures go through, and the four eager/lazy capture
-// functions are all held to it.
+// The Time Machine and DocMap windows' captures go through the same guard. Run
+// on the booted desk with the window open: a capture that changes nothing
+// leaves the record byte-identical, and a real change is written and stamped.
+// (The TeachText and Reader captures are exercised above.)
 {
-  const { read } = await import("../helpers/feature-test-harness.mjs");
-  const projectDisk = read("app/features/project-disk.js");
-  const captures = [
-    ["app/features/teachtext-accessories.js", "captureActiveTeachTextTabState"],
-    ["app/features/reader.js", "captureActiveReaderTabState"],
-    ["app/features/time-machine.js", "captureActiveTimeMachineTabState"],
-    ["app/features/docmap.js", "captureActiveDocMapTabState"],
-  ];
-  test.assertIncludes(projectDisk, "function stampChanged(record, capture)", "the tab records' stamp lives in one helper");
-  for (const [path, name] of captures) {
-    const source = read(path);
-    const body = source.slice(source.indexOf(`function ${name}(`), source.indexOf("\n}\n", source.indexOf(`function ${name}(`)));
-    test.assert(body.includes("stampChanged(") && !body.includes("tab.updatedAt = new Date().toISOString()"),
-      `${name} stamps only through the change-guarded helper`);
-  }
+  const vmw = bootDesk();
+  await vmw.run('window.AISystem6WindowManager.openWindow("timeMachine")');
+  await vmw.run("AISystem6LazyLoader.ensureTimeMachineModule()");
+  await vmw.settleBoot();
+  const outcome = vmw.run(`
+    (() => {
+      const project = getActiveProject();
+      project.documentTabs.push({ id: "tm-tab", app: "timeMachine", role: "web_navigation", title: "Time", backing: { type: "webNavigation", url: "https://a.test/" }, state: {}, createdAt: "${saved}", updatedAt: "${saved}", order: 3 });
+      project.activeDocumentTabIds.timeMachine = "tm-tab";
+      timeMachineAddressInput.value = "https://a.test/";
+      captureActiveTimeMachineTabState();
+      resetDeskStamps();
+      const find = () => project.documentTabs.find((item) => item.id === "tm-tab");
+      const before = JSON.stringify(find());
+      captureActiveTimeMachineTabState();
+      const unchanged = JSON.stringify(find()) === before && find().updatedAt === "${saved}";
+      timeMachineAddressInput.value = "https://a.test/next";
+      captureActiveTimeMachineTabState();
+      return { unchanged, address: find().state.address, stamp: find().updatedAt };
+    })()
+  `);
+  test.assert(outcome.unchanged, "re-capturing an unchanged Time Machine tab writes nothing and keeps its updatedAt");
+  test.assert(outcome.address === "https://a.test/next" && outcome.stamp !== saved, "a Time Machine capture of a real change is written and stamped");
+}
+{
+  const vmw = bootDesk();
+  await vmw.run('window.AISystem6WindowManager.openWindow("docMap")');
+  await vmw.settleBoot();
+  const outcome = vmw.run(`
+    (() => {
+      const project = getActiveProject();
+      project.documentTabs.push({ id: "dm-tab", app: "docMap", role: "docmap", title: "Map", backing: { type: "docmap", id: "d1" }, state: {}, createdAt: "${saved}", updatedAt: "${saved}", order: 3 });
+      project.activeDocumentTabIds.docMap = "dm-tab";
+      currentDocMap = { id: "d1", kind: "article", title: "Map", nodes: [{ id: "central", title: "Map" }], edges: [] };
+      captureActiveDocMapTabState();
+      resetDeskStamps();
+      const find = () => project.documentTabs.find((item) => item.id === "dm-tab");
+      const before = JSON.stringify(find());
+      captureActiveDocMapTabState();
+      const unchanged = JSON.stringify(find()) === before && find().updatedAt === "${saved}";
+      currentDocMap.title = "Renamed";
+      captureActiveDocMapTabState();
+      return { unchanged, title: find().title, stamp: find().updatedAt };
+    })()
+  `);
+  test.assert(outcome.unchanged, "re-capturing an unchanged DocMap tab writes nothing and keeps its updatedAt");
+  test.assert(outcome.title === "Renamed" && outcome.stamp !== saved, "a DocMap capture of a real change is written and stamped");
 }
 
 test.finish();

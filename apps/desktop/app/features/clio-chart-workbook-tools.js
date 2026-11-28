@@ -1,3 +1,4 @@
+// @ts-check
 // Lazy feature module: ClioWorks N5b — 制图 (Make Chart), 粘贴函数 (Paste
 // Function) and column type conversion for the mounted ClioChart workbook.
 //
@@ -38,22 +39,31 @@
 
   /* ------------------------------------------------------------ addresses */
 
+  /**
+   * @param {any} [c]
+   * @returns {any}
+   */
   function colName(c) {
     let n = c + 1;
     let out = '';
     while (n > 0) { const m = (n - 1) % 26; out = String.fromCharCode(65 + m) + out; n = Math.floor((n - 1) / 26); }
     return out;
   }
+  /**
+   * @param {any} [r]
+   * @param {any} [c]
+   * @returns {any}
+   */
   function cellRef(r, c) { return colName(c) + (r + 1); }
 
   const F = () => (root.L && root.L.formula) || null;
   const NF = () => (root.L && root.L.numfmt) || null;
-  const sheetOf = (wb, sheetId) => {
+  const sheetOf = (/** @type {any} */ wb, /** @type {any} */ sheetId) => {
     if (!wb || !Array.isArray(wb.sheets)) return null;
     if (sheetId == null) return wb.sheets[0];
-    return wb.sheets.find((sheet) => sheet && (sheet.name === sheetId || sheet.id === sheetId)) || null;
+    return wb.sheets.find((/** @type {any} */ sheet) => sheet && (sheet.name === sheetId || sheet.id === sheetId)) || null;
   };
-  const cellValue = (sh, r, c) => {
+  const cellValue = (/** @type {any} */ sh, /** @type {any} */ r, /** @type {any} */ c) => {
     const row = sh && sh.rows && sh.rows[r];
     const cell = row && row.cells ? row.cells[c] : null;
     if (!cell) return null;
@@ -61,23 +71,23 @@
     if (v && typeof v === 'object' && typeof v.e === 'string') return v.e;
     return v == null ? null : v;
   };
-  const cellIsBlank = (sh, r, c) => { const v = cellValue(sh, r, c); return v == null || v === ''; };
+  const cellIsBlank = (/** @type {any} */ sh, /** @type {any} */ r, /** @type {any} */ c) => { const v = cellValue(sh, r, c); return v == null || v === ''; };
   /* The format code a cell wears; styles hang off the sheet's workbook. */
-  const cellFormat = (sh, r, c) => {
+  const cellFormat = (/** @type {any} */ sh, /** @type {any} */ r, /** @type {any} */ c) => {
     const styles = sh && sh.wb && sh.wb.styles;
     if (!styles || typeof styles.get !== 'function') return '';
     const cell = sh.rows && sh.rows[r] && sh.rows[r].cells[c];
     const idx = sh.styleAt ? sh.styleAt(r, c) : ((cell && cell.s) || 0);
     try { return (styles.get(idx) || {}).nf || ''; } catch (error) { return ''; }
   };
-  const cellIsDate = (sh, r, c) => {
+  const cellIsDate = (/** @type {any} */ sh, /** @type {any} */ r, /** @type {any} */ c) => {
     const nf = NF();
     if (!nf || typeof nf.isDate !== 'function') return false;
     const code = cellFormat(sh, r, c);
     try { return !!code && nf.isDate(code); } catch (error) { return false; }
   };
-  const cellIsNumber = (sh, r, c) => typeof cellValue(sh, r, c) === 'number';
-  const cellText = (sh, r, c) => {
+  const cellIsNumber = (/** @type {any} */ sh, /** @type {any} */ r, /** @type {any} */ c) => typeof cellValue(sh, r, c) === 'number';
+  const cellText = (/** @type {any} */ sh, /** @type {any} */ r, /** @type {any} */ c) => {
     const v = cellValue(sh, r, c);
     if (v == null) return '';
     const nf = NF();
@@ -107,6 +117,11 @@
 
   /* --------------------------------------------------- ranges and regions */
 
+  /**
+   * @param {any} [sh]
+   * @param {any} [rg]
+   * @returns {any}
+   */
   function clampRange(sh, rg) {
     const maxR = Math.max(0, sh.maxR);
     const maxC = Math.max(0, sh.maxC);
@@ -122,6 +137,12 @@
    * The block of non-blank cells a single cell belongs to (the Chart Wizard's
    * current region): walk out from (r, c) while a border row or column still
    * holds a value.
+   */
+  /**
+   * @param {any} [sh]
+   * @param {any} [r]
+   * @param {any} [c]
+   * @returns {any}
    */
   function currentRegion(sh, r, c) {
     let r1 = r, r2 = r, c1 = c, c2 = c;
@@ -146,12 +167,21 @@
 
   /* ------------------------------------------------- series from a range */
 
-  const refOf = (sh, rg) => {
+  const refOf = (/** @type {any} */ sh, /** @type {any} */ rg) => {
     const Fx = F();
     return Fx && sh ? Fx.quoteSheet(sh.name) + '!' + Fx.absRangeName(rg) : '';
   };
 
+  /**
+   * @param {any} [sh]
+   * @param {any} [r1]
+   * @param {any} [c1]
+   * @param {any} [r2]
+   * @param {any} [c2]
+   * @returns {any}
+   */
   function readRangeVals(sh, r1, c1, r2, c2) {
+    /** @type {any[]} */
     const vals = [];
     for (let r = r1; r <= r2; r += 1) {
       for (let c = c1; c <= c2; c += 1) {
@@ -163,6 +193,14 @@
   }
 
   /** True when every value cell in a strip is a date-formatted number. */
+  /**
+   * @param {any} [sh]
+   * @param {any} [r1]
+   * @param {any} [c1]
+   * @param {any} [r2]
+   * @param {any} [c2]
+   * @returns {any}
+   */
   function rangeIsDates(sh, r1, c1, r2, c2) {
     let seen = false;
     for (let r = r1; r <= r2; r += 1) {
@@ -180,8 +218,9 @@
    * first row/column names the series, a text first column names the
    * categories. Values are the cells' own values (formulas contribute their
    * cached result, exactly what the grid shows).
-   * @returns {{series:Array, byRows:boolean}}
+   * @returns {{series:any[], byRows:boolean}}
    */
+  /** @param {any} sh @param {any} rg @param {any} byRows */
   function seriesFromRange(sh, rg, byRows) {
     const box = clampRange(sh, rg);
     // The edge that names the categories: first column when series run down,
@@ -203,6 +242,7 @@
     const c0 = box.c1 + (hasHeadCol ? 1 : 0);
     if (byRows == null) byRows = box.c2 - c0 > box.r2 - r0; // series across the shorter axis
     const pal = palette();
+    /** @type {any[]} */
     const series = [];
     if (!byRows) {
       const cand = [];
@@ -216,8 +256,8 @@
         } });
       }
       // Dates are never a value series when real numbers sit beside them.
-      const mixed = cand.some((x) => !x.date);
-      for (const x of cand) if (!mixed || !x.date) { x.series.color = pal[series.length % 8]; series.push(x.series); }
+      const mixed = cand.some((/** @type {any} */ x) => !x.date);
+      for (const x of cand) if (!mixed || !x.date) { /** @type {any} */ (x.series).color = pal[series.length % 8]; series.push(x.series); }
     } else {
       const cand = [];
       for (let r = r0; r <= box.r2; r += 1) {
@@ -229,20 +269,27 @@
           vals: readRangeVals(sh, r, c0, r, box.c2),
         } });
       }
-      const mixed = cand.some((x) => !x.date);
-      for (const x of cand) if (!mixed || !x.date) { x.series.color = pal[series.length % 8]; series.push(x.series); }
+      const mixed = cand.some((/** @type {any} */ x) => !x.date);
+      for (const x of cand) if (!mixed || !x.date) { /** @type {any} */ (x.series).color = pal[series.length % 8]; series.push(x.series); }
     }
     return { series, byRows };
   }
 
   /** One reference's cells, walked without the evaluator: AST ref/area nodes only. */
+  /**
+   * @param {any} [home]
+   * @param {any} [text]
+   * @returns {any}
+   */
   function refAreas(home, text) {
     const Fx = F();
     if (!Fx || !text) return null;
+    /** @type {any} */
     let ast = null;
     try { ast = Fx.parse(String(text).replace(/^\(|\)$/g, '')); } catch (error) { return null; }
+    /** @type {any[]} */
     const out = [];
-    const visit = (node) => {
+    const visit = (/** @type {any} */ node) => {
       if (!node || typeof node !== 'object') return;
       if (node.t === 'ref' || node.t === 'area') {
         if (node.book != null) return;
@@ -264,7 +311,7 @@
     visit(ast);
     return out.length ? out : null;
   }
-  const sheetByNameOrHome = (home, name) => {
+  const sheetByNameOrHome = (/** @type {any} */ home, /** @type {any} */ name) => {
     const wb = home && home.wb;
     return (wb && wb.sheetByName(name)) || (String(name) === home.name ? home : null);
   };
@@ -274,8 +321,14 @@
    * references stay in the model; the cache is what the renderer plots).
    * Non-numeric cell values plot as 0, like the vendored resolver's.
    */
+  /**
+   * @param {any} [home]
+   * @param {any} [chart]
+   * @returns {any}
+   */
   function resolveChart(home, chart) {
     if (!chart || !Array.isArray(chart.series)) return chart;
+    /** @type {any} */
     let cats = null;
     for (const sr of chart.series) {
       if (!sr) continue;
@@ -297,18 +350,24 @@
       }
       if (!cats && sr.catRef) {
         const texts = catTexts(home, sr.catRef);
-        if (texts) cats = chart.kind === 'scatter' ? texts.map((x) => Number(x) || 0) : texts;
+        if (texts) cats = chart.kind === 'scatter' ? texts.map((/** @type {any} */ x) => Number(x) || 0) : texts;
       }
     }
     if (cats) chart.cats = cats;
     return chart;
   }
-  const plotValue = (v) => (typeof v === 'number' ? v : typeof v === 'boolean' ? (v ? 1 : 0) : 0);
+  const plotValue = (/** @type {any} */ v) => (typeof v === 'number' ? v : typeof v === 'boolean' ? (v ? 1 : 0) : 0);
 
   /** The texts one reference holds, column-major like the reader's; null when unreadable. */
+  /**
+   * @param {any} [home]
+   * @param {any} [text]
+   * @returns {any}
+   */
   function catTexts(home, text) {
     const areas = refAreas(home, text);
     if (!areas) return null;
+    /** @type {any[]} */
     const texts = [];
     for (const a of areas) {
       const byCol = a.r2 - a.r1 >= a.c2 - a.c1;
@@ -320,14 +379,15 @@
 
   /* --------------------------------------------------- the drawing object */
 
-  const nextChartName = (sh) => 'Chart ' + ((sh.drawings || []).filter((d) => d && d.kind === 'chart').length + 1);
-  const nextChartId = (sh) => 2 + (sh.drawings || []).reduce((max, d) => Math.max(max, (d && d.id) || 0), 0);
+  const nextChartName = (/** @type {any} */ sh) => 'Chart ' + ((sh.drawings || []).filter((/** @type {any} */ d) => d && d.kind === 'chart').length + 1);
+  const nextChartId = (/** @type {any} */ sh) => 2 + (sh.drawings || []).reduce((/** @type {any} */ max, /** @type {any} */ d) => Math.max(max, (d && d.id) || 0), 0);
 
   /**
    * The chart drawing for one selection: an anchored two-cell box holding the
    * Ledger chart model — the same structure a chart read from a file has.
    * @param {{kind:string,stacked:boolean,byRows:boolean,title:string,legend:boolean}} spec
    */
+  /** @param {any} sh @param {any} rg @param {any} spec @returns {any} */
   function buildChartDrawing(sh, rg, spec) {
     const box = clampRange(sh, rg);
     const from = seriesFromRange(sh, box, spec.byRows);
@@ -343,7 +403,7 @@
       dirty: true,
       imported: false,
     };
-    const catCache = (from.series.find((sr) => sr.catRef) || {}).catRef;
+    const catCache = (from.series.find((/** @type {any} */ sr) => sr.catRef) || {}).catRef;
     if (catCache) {
       const texts = catTexts(sh, catCache);
       if (texts) chart.cats = texts;
@@ -351,7 +411,7 @@
     if (chart.kind === 'pie' || chart.kind === 'doughnut') {
       const pal = palette();
       const sliceCount = Math.max(chart.cats.length, chart.series[0] ? chart.series[0].vals.length : 0);
-      chart.pieColors = Array.from({ length: sliceCount }, (_, i) => pal[i % 8]);
+      /** @type {any} */ (chart).pieColors = Array.from({ length: sliceCount }, (/** @type {any} */ _, /** @type {any} */ i) => pal[i % 8]);
     }
     const startC = Math.min(box.c2 + 2, 16300);
     const startR = Math.max(0, box.r1);
@@ -374,9 +434,15 @@
    * applyModelStep owns the revision/dirty bookkeeping; the op pair owns the
    * array membership, so undo/redo replay by identity.
    */
+  /**
+   * @param {any} [adapter]
+   * @param {any} [sheetId]
+   * @param {any} [drawing]
+   * @returns {any}
+   */
   function insertChartDrawing(adapter, sheetId, drawing) {
     if (!adapter || typeof adapter.applyModelStep !== 'function') return { status: 'blocked', code: 'UNAVAILABLE' };
-    return adapter.applyModelStep(STEP_LABELS.insertChart, (undo) => {
+    return adapter.applyModelStep(STEP_LABELS.insertChart, (/** @type {any} */ undo) => {
       const sh = sheetOf(adapter.workbook(), sheetId);
       if (!sh) throw new Error('clio-chart-workbook-tools: unknown sheet');
       sh.drawings.push(drawing);
@@ -389,9 +455,15 @@
   }
 
   /** Delete one chart drawing as ONE named undo step. */
+  /**
+   * @param {any} [adapter]
+   * @param {any} [sheetId]
+   * @param {any} [drawing]
+   * @returns {any}
+   */
   function deleteChartDrawing(adapter, sheetId, drawing) {
     if (!adapter || typeof adapter.applyModelStep !== 'function') return { status: 'blocked', code: 'UNAVAILABLE' };
-    return adapter.applyModelStep(STEP_LABELS.deleteChart, (undo) => {
+    return adapter.applyModelStep(STEP_LABELS.deleteChart, (/** @type {any} */ undo) => {
       const sh = sheetOf(adapter.workbook(), sheetId);
       if (!sh) throw new Error('clio-chart-workbook-tools: unknown sheet');
       const i = sh.drawings.indexOf(drawing);
@@ -410,24 +482,41 @@
   const DATE_NF = Object.freeze({ zh: 'yyyy"年"m"月"d"日"', en: 'm/d/yyyy' });
 
   /** Excel 1900-system day serial for a calendar date. */
+  /**
+   * @param {any} [y]
+   * @param {any} [m]
+   * @param {any} [d]
+   * @returns {any}
+   */
   function dateSerial(y, m, d) {
     return (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000;
   }
 
   /** 2026-10-24, 2026/10/24, 2026年10月24日, and 10/24/2026 (slash form by locale, the other order as fallback). */
+  /**
+   * @param {any} [text]
+   * @param {any} [locale]
+   * @returns {any}
+   */
   function parseDateText(text, locale) {
     const s = String(text || '').trim();
     let m = /^(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?$/.exec(s);
-    if (m) return validDate(+m[1], +m[2], +m[3]);
+    if (m) return validDate(Number(m[1] || 0), Number(m[2] || 0), Number(m[3] || 0));
     m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
     if (m) {
       const zhFirst = locale === 'zh';
-      const primary = validDate(+m[3], zhFirst ? +m[2] : +m[1], zhFirst ? +m[1] : +m[2]);
+      const primary = validDate(Number(m[3] || 0), zhFirst ? Number(m[2] || 0) : Number(m[1] || 0), zhFirst ? Number(m[1] || 0) : Number(m[2] || 0));
       if (primary != null) return primary;
-      return validDate(+m[3], zhFirst ? +m[1] : +m[2], zhFirst ? +m[2] : +m[1]);
+      return validDate(Number(m[3] || 0), zhFirst ? Number(m[1] || 0) : Number(m[2] || 0), zhFirst ? Number(m[2] || 0) : Number(m[1] || 0));
     }
     return null;
   }
+  /**
+   * @param {any} [y]
+   * @param {any} [mo]
+   * @param {any} [d]
+   * @returns {any}
+   */
   function validDate(y, mo, d) {
     if (mo < 1 || mo > 12 || d < 1 || d > 31 || y < 1900 || y > 9999) return null;
     const probe = new Date(Date.UTC(y, mo - 1, d));
@@ -436,9 +525,13 @@
   }
 
   /** A number as text: plain, thousands separators, full-width digits. */
+  /**
+   * @param {any} [text]
+   * @returns {any}
+   */
   function parseNumberText(text) {
     let s = String(text || '').trim()
-      .replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+      .replace(/[０-９]/g, (/** @type {any} */ ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
       .replace(/．/g, '.');
     const parenthesised = /^\(.*\)$/.test(s);
     if (parenthesised) s = s.slice(1, -1).trim();
@@ -459,6 +552,7 @@
    * @param {{locale?:string, display?:(r:number,c:number,v:number)=>string}} opts
    * @returns {{status:'ok', converted:number, unconverted:number}|{status:'blocked'|'failed', code?:string}}
    */
+  /** @param {any} adapter @param {any} sheetId @param {any} rg @param {any} mode @param {any} [opts] */
   function convertRange(adapter, sheetId, rg, mode, opts = {}) {
     if (!adapter || typeof adapter.setCell !== 'function') return { status: 'blocked', code: 'UNAVAILABLE' };
     const wb = adapter.workbook();
@@ -468,14 +562,14 @@
       ? { r1: 0, c1: rg.c1, r2: Math.max(0, sh.maxR), c2: rg.c1 } // one cell means its whole used column
       : clampRange(sh, rg);
     const locale = opts.locale === 'zh' ? 'zh' : 'en';
-    const display = typeof opts.display === 'function' ? opts.display : (r, c, v) => String(v);
+    const display = typeof opts.display === 'function' ? opts.display : (/** @type {any} */ r, /** @type {any} */ c, /** @type {any} */ v) => String(v);
     let converted = 0;
     let unconverted = 0;
     wb.undo.begin(STEP_LABELS.convertColumn);
     try {
-      (sh.rows || []).forEach((row, r) => {
+      (sh.rows || []).forEach((/** @type {any} */ row, /** @type {any} */ r) => {
         if (!row || !row.cells || r < box.r1 || r > box.r2) return;
-        row.cells.forEach((cell, c) => {
+        row.cells.forEach((/** @type {any} */ cell, /** @type {any} */ c) => {
           if (!cell || c < box.c1 || c > box.c2) return;
           if (typeof cell.f === 'string') return; // a formula's value is not text to convert
           const v = cell.v;
@@ -520,17 +614,23 @@
     const C = root.L && root.L.calc;
     if (!C || !C.FN) return [];
     return Object.keys(C.FN)
-      .map((name) => {
+      .map((/** @type {any} */ name) => {
         const def = C.FN[name];
         return { name, min: def.min, max: def.max, kinds: String(def.kinds || 'v') };
       })
-      .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+      .sort((/** @type {any} */ a, /** @type {any} */ b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   }
 
-  const kindArg = (def, i) => def.kinds[Math.min(i, def.kinds.length - 1)] || 'v';
+  const kindArg = (/** @type {any} */ def, /** @type {any} */ i) => def.kinds[Math.min(i, def.kinds.length - 1)] || 'v';
 
   /** The signature line, e.g. 「VLOOKUP(值, 区域, 数, [逻辑])」, in the UI language. */
+  /**
+   * @param {any} [def]
+   * @param {any} [tr]
+   * @returns {any}
+   */
   function functionSignature(def, tr) {
+    /** @type {any[]} */
     const words = [];
     const required = Math.min(def.min, 4);
     for (let i = 0; i < required; i += 1) words.push(tr('clio_chart_workbook_fn_arg_' + kindArg(def, i)));
@@ -551,8 +651,12 @@
     ['math', /^(SUM|SUMIF|SUMIFS|SUMPRODUCT|SUMSQ|SUMX2MY2|SUMX2PY2|SUMXMY2|PRODUCT|ROUND|ROUNDUP|ROUNDDOWN|TRUNC|INT|ABS|SIGN|MOD|QUOTIENT|^PI$|SQRT|EXP|LN|LOG|LOG10|POWER|MROUND|CEILING|FLOOR|EVEN|ODD|GCD|LCM|FACT|MULTINOMIAL|COMBIN|COMBINA|RANDBETWEEN|^RAND$|RANDARRAY|SEQUENCE|SERIESSUM|DEGREES|RADIANS|COS|SIN|TAN|ACOS|ASIN|ATAN|ATAN2|COSH|SINH|TANH|ACOSH|ASINH|ATANH|SEC|CSC|COT)/],
   ]);
   /** One category id per function, best effort: the described forty are exact. */
+  /**
+   * @param {any} [name]
+   * @returns {any}
+   */
   function functionCategory(name) {
-    for (const [id, re] of CATEGORY_RULES) if (re.test(name)) return id;
+    for (const [id, re] of CATEGORY_RULES) if (/** @type {RegExp} */ (re).test(name)) return id;
     return 'other';
   }
   const CATEGORIES = Object.freeze(['logical', 'lookup', 'date', 'text', 'stat', 'math', 'fin', 'eng', 'info', 'other']);
@@ -567,12 +671,19 @@
   ]);
   const PATTERN_SIZE = 6;
 
+  /**
+   * @param {any} [doc]
+   * @param {any} [id]
+   * @param {any} [kind]
+   * @returns {any}
+   */
   function patternElement(doc, id, kind) {
     const p = doc.createElementNS(SVG_NS, 'pattern');
     p.setAttribute('id', id);
     p.setAttribute('patternUnits', 'userSpaceOnUse');
     p.setAttribute('width', String(PATTERN_SIZE));
     p.setAttribute('height', String(PATTERN_SIZE));
+    /** @param {any} x1 @param {any} y1 @param {any} x2 @param {any} y2 @param {any} [w] */
     const line = (x1, y1, x2, y2, w) => {
       const el = doc.createElementNS(SVG_NS, 'line');
       el.setAttribute('x1', String(x1)); el.setAttribute('y1', String(y1));
@@ -581,7 +692,7 @@
       el.setAttribute('stroke-width', String(w || 1));
       return el;
     };
-    const rect = (x, y, w, h) => {
+    const rect = (/** @type {any} */ x, /** @type {any} */ y, /** @type {any} */ w, /** @type {any} */ h) => {
       const el = doc.createElementNS(SVG_NS, 'rect');
       el.setAttribute('x', String(x)); el.setAttribute('y', String(y));
       el.setAttribute('width', String(w)); el.setAttribute('height', String(h));
@@ -607,13 +718,18 @@
    * become the pattern of their palette slot, greys become black or paper, and
    * gridlines become dotted black. The vendored renderer is untouched.
    */
+  /**
+   * @param {any} [svg]
+   * @param {any} [uid]
+   * @returns {any}
+   */
   function oneBit(svg, uid) {
     const doc = svg.ownerDocument;
     const defs = doc.createElementNS(SVG_NS, 'defs');
-    PATTERN_SHAPES.forEach((kind, i) => defs.append(patternElement(doc, uid + '-' + i, kind)));
+    PATTERN_SHAPES.forEach((/** @type {any} */ kind, /** @type {any} */ i) => defs.append(patternElement(doc, uid + '-' + i, kind)));
     svg.insertBefore(defs, svg.firstChild);
-    const byColor = new Map(palette().map((hex, i) => [hex.toUpperCase(), `url(#${uid}-${i % PATTERN_SHAPES.length})`]));
-    const paint = (value) => {
+    const byColor = new Map(palette().map((/** @type {any} */ hex, /** @type {any} */ i) => [hex.toUpperCase(), `url(#${uid}-${i % PATTERN_SHAPES.length})`]));
+    const paint = (/** @type {any} */ value) => {
       if (!value) return value;
       const upper = String(value).toUpperCase();
       if (upper === 'NONE') return value;
@@ -639,6 +755,15 @@
    * One chart as a 1-bit <svg>: live values from the cells, then the vendored
    * renderer, then the pattern rewrite. Browser-only (needs the DOM).
    */
+  /**
+   * @param {any} [wb]
+   * @param {any} [sh]
+   * @param {any} [chart]
+   * @param {any} [w]
+   * @param {any} [h]
+   * @param {any} [zoom]
+   * @returns {any}
+   */
   function renderChart1Bit(wb, sh, chart, w, h, zoom) {
     const L = root.L;
     if (!L || !L.chart || typeof L.chart.render !== 'function' || !root.document || !root.document.createElementNS) return null;
@@ -646,12 +771,13 @@
     // the module that owns L.render does not ride the ClioWorks load list, so
     // the same fallback XC.render installs gets installed here (solid → its colour).
     if (!L.render) L.render = {};
-    if (typeof L.render.fillCSS !== 'function') L.render.fillCSS = (f) => (f && f.t === 'solid' ? f.color || f.c || '#FFFFFF' : 'none');
+    if (typeof L.render.fillCSS !== 'function') L.render.fillCSS = (/** @type {any} */ f) => (f && f.t === 'solid' ? f.color || f.c || '#FFFFFF' : 'none');
     resolveChart(sh, chart);
-    const model = {
+    /** @type {any} */
+  const model = {
       kind: chart.kind, title: chart.title || '', legend: chart.legend, cats: (chart.cats || []).slice(),
       gridY: chart.gridY !== false, labels: !!chart.labels, fsz: Math.max(6, (chart.fsz || 10) * (96 / 72) * (zoom || 1)),
-      series: (chart.series || []).map((sr) => ({ name: sr.name, vals: (sr.vals || []).slice(), color: sr.color })),
+      series: (chart.series || []).map((/** @type {any} */ sr) => ({ name: sr.name, vals: (sr.vals || []).slice(), color: sr.color })),
       bg: { t: 'solid', color: '#FFFFFF' },
     };
     if (chart.kind !== 'pie' && chart.kind !== 'doughnut' && !chart.imported) model.plotBg = { t: 'solid', color: '#C0C0C0' };
@@ -664,7 +790,8 @@
 
   /* ================================================================ UI === */
 
-  const tr = (key, ...args) => (typeof root.t === 'function' ? root.t(key, ...args) : key);
+  /** @param {string} key @param {...any} args @returns {string} */
+  const tr = (key, ...args) => (typeof root.tr === 'function' ? root.tr(key, ...args) : key);
   const isZhLocale = () => {
     const language = typeof root.currentLanguage === 'string' ? root.currentLanguage : (typeof currentLanguage === 'string' ? currentLanguage : '');
     return language === 'zh';
@@ -688,6 +815,10 @@
   // both for free from paint order, with no z-index of its own.
   const overlays = new WeakMap();
 
+  /**
+   * @param {any} [session]
+   * @returns {any}
+   */
   function ensureOverlay(session) {
     if (!session || session.closed || typeof session.subscribe !== 'function') return null;
     const existing = overlays.get(session);
@@ -701,6 +832,7 @@
     layer.className = 'cwk-charts';
     scrollEl.append(layer);
     const state = { session, layer, grid, detached: false };
+    /** @type {any} */
     let selected = null; // the selected drawing object
     let off = () => {};
     const detach = () => {
@@ -725,7 +857,7 @@
       const adapter = session.adapter;
       const wb = adapter && typeof adapter.workbook === 'function' ? adapter.workbook() : null;
       const sh = wb ? sheetOf(wb, session.sheet) : null;
-      const drawings = sh && Array.isArray(sh.drawings) ? sh.drawings.filter((d) => d && d.kind === 'chart' && d.chart) : [];
+      const drawings = sh && Array.isArray(sh.drawings) ? sh.drawings.filter((/** @type {any} */ d) => d && d.kind === 'chart' && d.chart) : [];
       if (selected && !drawings.includes(selected)) selected = null;
       layer.replaceChildren();
       const { headH, rowH } = geometry();
@@ -760,7 +892,7 @@
           drawBoxes();
           if (selected) box.focus();
         });
-        box.addEventListener('keydown', (event) => {
+        box.addEventListener('keydown', (/** @type {any} */ event) => {
           if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); selected = null; session.setReceipt('', 'idle'); drawBoxes(); }
           else if (event.key === 'Delete' || event.key === 'Backspace') {
             event.preventDefault();
@@ -772,15 +904,20 @@
       }
     }
     off = session.subscribe(render);
-    state.selectedDrawing = () => selected;
-    state.clearSelection = () => { selected = null; };
-    state.render = render;
-    state.detach = detach;
+    /** @type {any} */ (state).selectedDrawing = () => selected;
+    /** @type {any} */ (state).clearSelection = () => { selected = null; };
+    /** @type {any} */ (state).render = render;
+    /** @type {any} */ (state).detach = detach;
     overlays.set(session, state);
     render();
     return state;
   }
 
+  /**
+   * @param {any} [session]
+   * @param {any} [drawing]
+   * @returns {Promise<any>}
+   */
   async function removeChart(session, drawing) {
     const out = deleteChartDrawing(session.adapter, session.sheet, drawing);
     await recalcStale(session);
@@ -793,6 +930,11 @@
 
   // A dialog is built on demand and removed on close (office-new's shape): the
   // boot budget counts every byte of the page, and these exist only when asked.
+  /**
+   * @param {any} [el]
+   * @param {any} [onSettle]
+   * @returns {any}
+   */
   function openDialog(el, onSettle) {
     if (typeof root.closeMenus === 'function') { try { root.closeMenus(); } catch (error) { /* menus are optional */ } }
     if (typeof root.playSystemSound === 'function') { try { root.playSystemSound('alert'); } catch (error) { /* a sound is a courtesy */ } }
@@ -800,7 +942,7 @@
     const scrim = root.document.getElementById('modal-scrim');
     if (scrim) scrim.classList.remove('is-hidden');
     let settled = false;
-    const settle = (value) => {
+    const settle = (/** @type {any} */ value) => {
       if (settled) return;
       settled = true;
       el.onclose = null;
@@ -810,7 +952,7 @@
       if (typeof onSettle === 'function') onSettle(value);
     };
     el.onclose = () => settle(el.returnValue || 'cancel');
-    el.addEventListener('keydown', (event) => {
+    el.addEventListener('keydown', (/** @type {any} */ event) => {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); try { el.close('cancel'); } catch (error) { settle('cancel'); } }
     });
     if (el.open) el.close('cancel');
@@ -819,6 +961,11 @@
     return settle;
   }
 
+  /**
+   * @param {any} [id]
+   * @param {any} [titleKey]
+   * @returns {any}
+   */
   function dialogFrame(id, titleKey) {
     const doc = root.document;
     const dialog = doc.createElement('dialog');
@@ -831,13 +978,14 @@
     head.textContent = tr(titleKey);
     form.append(head);
     dialog.append(form);
-    const row = (className, ...kids) => {
+    /** @param {any} className @param {...any} kids */
+  const row = (className, ...kids) => {
       const div = doc.createElement('div');
       div.className = className;
       div.append(...kids.filter(Boolean));
       return div;
     };
-    const labeled = (labelKey, input) => {
+    const labeled = (/** @type {any} */ labelKey, /** @type {any} */ input) => {
       const label = doc.createElement('label');
       label.className = 'cwk-dialog-field';
       const b = doc.createElement('span');
@@ -845,7 +993,7 @@
       label.append(b, input);
       return label;
     };
-    const check = (labelKey, checked, onChange) => {
+    const check = (/** @type {any} */ labelKey, /** @type {any} */ checked, /** @type {any} */ onChange) => {
       const label = doc.createElement('label');
       label.className = 'cwk-dialog-check';
       const input = doc.createElement('input');
@@ -857,7 +1005,7 @@
       label.append(input, span);
       return label;
     };
-    const radio = (groupName, value, labelKey, checked, onChange) => {
+    const radio = (/** @type {any} */ groupName, /** @type {any} */ value, /** @type {any} */ labelKey, /** @type {any} */ checked, /** @type {any} */ onChange) => {
       const label = doc.createElement('label');
       label.className = 'cwk-dialog-check';
       const input = doc.createElement('input');
@@ -874,6 +1022,11 @@
     return { dialog, form, row, labeled, check, radio };
   }
 
+  /**
+   * @param {any} [form]
+   * @param {any} [okTextKey]
+   * @returns {any}
+   */
   function dialogButtons(form, okTextKey) {
     const doc = root.document;
     const actions = doc.createElement('div');
@@ -897,20 +1050,28 @@
 
   // Small static 1-bit icons for the six projections: black bars, lines and
   // dots on paper, the way the Chart Wizard's own list drew them.
+  /**
+   * @param {any} [kind]
+   * @returns {any}
+   */
   function kindIcon(kind) {
-    const bars = (pts, horiz) => pts.map(([x, y, w, hh]) => (horiz
+    const bars = (/** @type {any} */ pts, /** @type {any} */ horiz) => pts.map((/** @type {any} */ bar) => { const [x, y, w, hh] = bar; return (horiz
       ? `<rect x="${y}" y="${x}" width="${hh}" height="${w}" fill="#000"/>`
-      : `<rect x="${x}" y="${16 - hh - y}" width="${w}" height="${hh}" fill="#000"/>`)).join('');
+      : `<rect x="${x}" y="${16 - hh - y}" width="${w}" height="${hh}" fill="#000"/>`); }).join('');
     let body = '';
     if (kind === 'col') body = bars([[3, 0, 5, 8], [10, 0, 5, 12], [17, 0, 5, 6]], false);
     else if (kind === 'bar') body = bars([[3, 0, 5, 8], [10, 0, 5, 12], [17, 0, 5, 6]], true);
     else if (kind === 'line') body = '<polyline points="2,13 9,8 15,10 22,3" fill="none" stroke="#000" stroke-width="1.5"/>';
     else if (kind === 'area') body = '<polygon points="2,15 2,9 9,4 15,7 22,2 22,15" fill="#000"/>';
     else if (kind === 'pie') body = '<circle cx="12" cy="8" r="6.5" fill="#000"/><path d="M12,8 L12,1.5 A6.5,6.5 0 0 1 18.5,8 Z" fill="#fff" stroke="#000" stroke-width="1"/>';
-    else if (kind === 'scatter') body = [[4, 12], [8, 8], [13, 10], [17, 4], [21, 6]].map(([x, y]) => `<rect x="${x - 1}" y="${y - 1}" width="2.5" height="2.5" fill="#000"/>`).join('');
+    else if (kind === 'scatter') body = [[4, 12], [8, 8], [13, 10], [17, 4], [21, 6]].map((/** @type {any} */ pair) => { const x = Number(pair[0] || 0); const y = Number(pair[1] || 0); return  `<rect x="${x - 1}" y="${y - 1}" width="2.5" height="2.5" fill="#000"/>`; }).join('');
     return `<svg width="24" height="16" viewBox="0 0 24 16" aria-hidden="true">${body}</svg>`;
   }
 
+  /**
+   * @param {any} [session]
+   * @returns {any}
+   */
   function openChartDialog(session) {
     if (!session || session.closed) return { status: 'blocked', code: 'CLOSED' };
     const adapter = session.adapter;
@@ -927,11 +1088,11 @@
     kindList.className = 'cwk-kindlist';
     kindList.setAttribute('role', 'radiogroup');
     kindList.setAttribute('aria-label', tr('clio_chart_workbook_chart_kind'));
-    const stackedBox = check('clio_chart_workbook_kind_stacked', state.stacked, (v) => { state.stacked = v; drawPreview(); });
+    const stackedBox = check('clio_chart_workbook_kind_stacked', state.stacked, (/** @type {any} */ v) => { state.stacked = v; drawPreview(); });
     const refreshStacked = () => {
-      const def = CHART_KINDS.find((k) => k.id === state.kind) || CHART_KINDS[0];
-      stackedBox.hidden = !def.stacked;
-      if (!def.stacked) state.stacked = false;
+      const def = CHART_KINDS.find((/** @type {any} */ k) => k.id === state.kind) || CHART_KINDS[0];
+      stackedBox.hidden = !/** @type {any} */ (def).stacked;
+      if (!/** @type {any} */ (def).stacked) state.stacked = false;
     };
     for (const def of CHART_KINDS) {
       const button = doc.createElement('button');
@@ -970,7 +1131,7 @@
     titleInput.className = 'cwk-dialog-input';
     titleInput.addEventListener('input', () => { state.title = titleInput.value; drawPreview(); });
 
-    const legendBox = check('clio_chart_workbook_chart_legend', state.legend, (v) => { state.legend = v; drawPreview(); });
+    const legendBox = check('clio_chart_workbook_chart_legend', state.legend, (/** @type {any} */ v) => { state.legend = v; drawPreview(); });
 
     const preview = doc.createElement('div');
     preview.className = 'cwk-preview';
@@ -993,7 +1154,7 @@
     function drawPreview() {
       preview.replaceChildren();
       const chart = buildChartDrawing(sh, box, draftSpec()).chart;
-      const hasData = chart.series.some((sr) => (sr.vals || []).some((v) => v !== 0));
+      const hasData = chart.series.some((/** @type {any} */ sr) => (sr.vals || []).some((/** @type {any} */ v) => v !== 0));
       if (!hasData) {
         const hint = doc.createElement('p');
         hint.className = 'cwk-dialog-hint';
@@ -1016,7 +1177,7 @@
     }
     drawPreview();
 
-    openDialog(dialog, (value) => {
+    openDialog(dialog, (/** @type {any} */ value) => {
       if (value !== 'ok') return { status: 'cancelled' };
       const drawing = buildChartDrawing(sh, box, draftSpec());
       const out = insertChartDrawing(adapter, session.sheet, drawing);
@@ -1041,6 +1202,10 @@
     'TEXT', 'VALUE', 'DATE', 'TODAY', 'NOW', 'YEAR', 'MONTH', 'DAY', 'IFERROR', 'UNIQUE',
   ]);
 
+  /**
+   * @param {any} [session]
+   * @returns {any}
+   */
   function openPasteFunctionDialog(session) {
     if (!session || session.closed) return { status: 'blocked', code: 'CLOSED' };
     const adapter = session.adapter;
@@ -1060,7 +1225,7 @@
         return { status: 'blocked' };
       }
       return showPasteFunctionDialog(session, fns);
-    }).catch((error) => {
+    }).catch((/** @type {any} */ error) => {
       console.warn('clio-chart-workbook-tools: paste function', error);
       session.setReceipt('clio_chart_workbook_receipt_unavailable', 'blocked');
       session.notify();
@@ -1069,6 +1234,11 @@
     return { status: 'ok' };
   }
 
+  /**
+   * @param {any} [session]
+   * @param {any} [fns]
+   * @returns {any}
+   */
   function showPasteFunctionDialog(session, fns) {
     const doc = root.document;
     const { dialog, form, row } = dialogFrame('cwk-fn-dialog', 'clio_chart_workbook_cmd_paste_function');
@@ -1083,7 +1253,7 @@
 
     const cats = doc.createElement('div');
     cats.className = 'cwk-cats';
-    const catButton = (id, labelKey) => {
+    const catButton = (/** @type {any} */ id, /** @type {any} */ labelKey) => {
       const button = doc.createElement('button');
       button.type = 'button';
       button.className = 'cwk-cat' + (state.category === id ? ' is-on' : '');
@@ -1110,11 +1280,15 @@
     ok.disabled = true;
     form.append(row('cwk-dialog-row', search), row('cwk-dialog-row', cats), row('cwk-dialog-row', list), row('cwk-dialog-row', detail));
 
-    const byName = new Map(fns.map((def) => [def.name, def]));
-    const matches = () => fns.filter((def) =>
+    const byName = new Map(fns.map((/** @type {any} */ def) => [def.name, def]));
+    const matches = () => fns.filter((/** @type {any} */ def) =>
       (state.category === 'all' || functionCategory(def.name) === state.category)
       && (!state.query || def.name.toUpperCase().indexOf(state.query) >= 0));
 
+    /**
+     * @param {any} [def]
+     * @returns {any}
+     */
     function choose(def) {
       state.pick = def.name;
       ok.disabled = false;
@@ -1133,8 +1307,8 @@
       try { dialog.close('ok'); } catch (error) { dialog.remove(); }
       insertIntoBar(session, '=' + name + '(');
     }
-    ok.addEventListener('click', (event) => { event.preventDefault(); insert(); });
-    list.addEventListener('dblclick', (event) => {
+    ok.addEventListener('click', (/** @type {any} */ event) => { event.preventDefault(); insert(); });
+    list.addEventListener('dblclick', (/** @type {any} */ event) => {
       const item = event.target.closest && event.target.closest('.cwk-fn');
       if (!item) return;
       state.pick = item.dataset.fn;
@@ -1172,6 +1346,11 @@
   }
 
   /** Put 「=NAME(」 at the caret of the workbook's input bar (full mode). */
+  /**
+   * @param {any} [session]
+   * @param {any} [text]
+   * @returns {any}
+   */
   function insertIntoBar(session, text) {
     if (session.mode === 'express') session.setMode('full');
     const rootEl = workbookRoot();
@@ -1188,6 +1367,10 @@
 
   /* -- 列类型转换 -------------------------------------------------------- */
 
+  /**
+   * @param {any} [session]
+   * @returns {Promise<any>}
+   */
   async function recalcStale(session) {
     const adapter = session.adapter;
     if (!adapter || typeof adapter.ensureCalc !== 'function' || typeof adapter.recalc !== 'function') return;
@@ -1205,6 +1388,11 @@
     }
   }
 
+  /**
+   * @param {any} [session]
+   * @param {any} [mode]
+   * @returns {Promise<any>}
+   */
   async function runConvert(session, mode) {
     if (!session || session.closed) return { status: 'blocked', code: 'CLOSED' };
     const adapter = session.adapter;
@@ -1218,7 +1406,7 @@
       locale: isZhLocale() ? 'zh' : 'en',
       // 数字→文字 shows what the cell shows: the number format applied, like
       // the grid reads it. A missing displayText falls back to String(v).
-      display: (r, c, v) => {
+      display: (/** @type {any} */ r, /** @type {any} */ c, /** @type {any} */ v) => {
         try {
           const text = adapter.displayText(session.sheet, cellRef(r, c));
           return text != null && text !== '' ? String(text) : String(v);
@@ -1237,7 +1425,7 @@
 
   /* --------------------------------------------------------- the commands */
 
-  const sessionReady = (session) => !!session && !session.closed && !!session.adapter;
+  const sessionReady = (/** @type {any} */ session) => !!session && !session.closed && !!session.adapter;
 
   const chartAvailable = () => {
     const session = activeSession();
@@ -1314,9 +1502,14 @@
    * rows as fit at the chosen scale; the area's first row repeats on every
    * later row page when asked.
    */
+  /**
+   * @param {any} [spec]
+   * @param {any} [options]
+   * @returns {any}
+   */
   function printPlan(spec, options = {}) {
     const o = { ...PRINT_DEFAULTS, ...options };
-    const paper = PAPER[o.orientation] || PAPER.portrait;
+    const paper = /** @type {Record<string, any>} */ (PAPER)[o.orientation] || PAPER.portrait;
     const contentW = paper.w - 2 * PRINT_MARGIN;
     const contentH = paper.h - 2 * PRINT_MARGIN;
     const { r1, c1, r2, c2 } = spec.area;
@@ -1326,8 +1519,10 @@
       : Math.max(0.1, Math.min(4, (Number(o.percent) || 100) / 100));
     const colsPerPage = Math.max(1, Math.floor(contentW / (COL_PX * scale) + 1e-9));
     const rowsPerPage = Math.max(2, Math.floor(contentH / (ROW_PX * scale)));
+    /** @type {any[]} */
     const colBlocks = [];
     for (let c = c1; c <= c2; c += colsPerPage) colBlocks.push([c, Math.min(c2, c + colsPerPage - 1)]);
+    /** @type {any[]} */
     const rowBlocks = [];
     for (let r = r1; r <= r2;) {
       const repeated = o.repeatHeader && r > r1;
@@ -1335,6 +1530,7 @@
       rowBlocks.push({ r1: r, r2: Math.min(r2, r + take - 1), repeated });
       r += take;
     }
+    /** @type {any[]} */
     const pages = [];
     // Excel's default order: down the rows first, then across the columns.
     for (const [pc1, pc2] of colBlocks) {
@@ -1350,7 +1546,7 @@
         pages.push({ r1: rb.r1, r2: rb.r2, c1: pc1, c2: pc2, repeatedHeader: rb.repeated, rows });
       }
     }
-    pages.forEach((page, i) => {
+    pages.forEach((/** @type {any} */ page, /** @type {any} */ i) => {
       page.number = i + 1;
       page.header = o.headerFooter ? spec.sheet : '';
       page.footer = o.headerFooter ? tr('clio_chart_print_page_of', i + 1, pages.length) : '';
@@ -1358,20 +1554,26 @@
     return { scale, paper, margin: PRINT_MARGIN, orientation: o.orientation, rowPages: rowBlocks.length, colPages: colBlocks.length, pages };
   }
 
-  const usedArea = (sh) => ({ r1: 0, c1: 0, r2: Math.max(0, sh ? sh.maxR : 0), c2: Math.max(0, sh ? sh.maxC : 0) });
+  const usedArea = (/** @type {any} */ sh) => ({ r1: 0, c1: 0, r2: Math.max(0, sh ? sh.maxR : 0), c2: Math.max(0, sh ? sh.maxC : 0) });
   const printSetups = new WeakMap();
-  const printSetupOf = (session) => ({ ...PRINT_DEFAULTS, ...(printSetups.get(session) || {}) });
+  const printSetupOf = (/** @type {any} */ session) => ({ ...PRINT_DEFAULTS, ...(printSetups.get(session) || {}) });
 
   /** The plan for the mounted sheet: the used range, or the selected rectangle. */
+  /**
+   * @param {any} [session]
+   * @param {any} [options]
+   * @returns {any}
+   */
   function sessionPrintPlan(session, options) {
     const o = options || printSetupOf(session);
     const book = session.adapter.workbook();
-    const sh = book.sheets.find((item) => item && item.name === session.sheet);
+    const sh = book.sheets.find((/** @type {any} */ item) => item && item.name === session.sheet);
     const area = o.area === 'selection' ? session.range() : usedArea(sh);
     return printPlan({
       sheet: session.sheet,
       area,
-      cell(r, c) {
+      /** @param {any} r @param {any} c */
+    cell(r, c) {
         const v = session.view(session.sheet, cellRef(r, c));
         return { text: v.state === 'stale' ? '' : v.text, numeric: !!v.numeric };
       },
@@ -1379,13 +1581,18 @@
   }
 
   /** The print-only root: one box per paper page, text kept as vector text. */
+  /**
+   * @param {any} [doc]
+   * @param {any} [plan]
+   * @returns {any}
+   */
   function buildPrintRoot(doc, plan) {
     const rootEl = doc.createElement('div');
     rootEl.className = 'cwk-print-root';
     const style = doc.createElement('style');
     style.textContent = `@page { size: ${plan.paper.w}px ${plan.paper.h}px; margin: 0; }`;
     rootEl.append(style);
-    const px = (n) => `${Math.round(n * 100) / 100}px`;
+    const px = (/** @type {any} */ n) => `${Math.round(n * 100) / 100}px`;
     for (const page of plan.pages) {
       const sheet = doc.createElement('section');
       sheet.className = 'cwk-print-page';
@@ -1400,7 +1607,7 @@
       head.textContent = page.header;
       const table = doc.createElement('table');
       table.style.fontSize = px(12 * plan.scale);
-      page.rows.forEach((cells, i) => {
+      page.rows.forEach((/** @type {any} */ cells, /** @type {any} */ i) => {
         const tr_ = doc.createElement('tr');
         if (page.repeatedHeader && i === 0) tr_.className = 'is-repeated';
         for (const cell of cells) {
@@ -1419,7 +1626,12 @@
     return rootEl;
   }
 
+  /** @type {any} */
   let printCleanup = null;
+  /**
+   * @param {any} [session]
+   * @returns {any}
+   */
   function runPrint(session) {
     if (!sessionReady(session)) return { status: 'blocked', code: 'CLOSED' };
     const doc = root.document;
@@ -1442,6 +1654,10 @@
     return { status: 'ok', pages: plan.pages.length };
   }
 
+  /**
+   * @param {any} [session]
+   * @returns {any}
+   */
   function openPageSetup(session) {
     if (!sessionReady(session)) return { status: 'blocked', code: 'CLOSED' };
     const { dialog, form, row, labeled, check, radio } = dialogFrame('cwk-print-dialog', 'clio_chart_print_cmd_page_setup');
@@ -1455,22 +1671,22 @@
     percent.value = String(state.percent);
     percent.addEventListener('input', () => { state.percent = Number(percent.value) || 100; state.scale = 'percent'; });
     form.append(
-      row('cwk-dialog-row', radio('cwk-print-area', 'used', 'clio_chart_print_area_used', state.area === 'used', (v) => { state.area = v; }),
-        radio('cwk-print-area', 'selection', 'clio_chart_print_area_selection', state.area === 'selection', (v) => { state.area = v; })),
-      row('cwk-dialog-row', radio('cwk-print-scale', 'fit', 'clio_chart_print_scale_fit', state.scale === 'fit', (v) => { state.scale = v; }),
-        radio('cwk-print-scale', 'percent', 'clio_chart_print_scale_percent', state.scale === 'percent', (v) => { state.scale = v; }), percent),
-      row('cwk-dialog-row', radio('cwk-print-orient', 'portrait', 'clio_chart_print_portrait', state.orientation === 'portrait', (v) => { state.orientation = v; }),
-        radio('cwk-print-orient', 'landscape', 'clio_chart_print_landscape', state.orientation === 'landscape', (v) => { state.orientation = v; })),
-      row('cwk-dialog-row', check('clio_chart_print_repeat_header', state.repeatHeader, (v) => { state.repeatHeader = v; })),
-      row('cwk-dialog-row', check('clio_chart_print_header_footer', state.headerFooter, (v) => { state.headerFooter = v; })),
+      row('cwk-dialog-row', radio('cwk-print-area', 'used', 'clio_chart_print_area_used', state.area === 'used', (/** @type {any} */ v) => { state.area = v; }),
+        radio('cwk-print-area', 'selection', 'clio_chart_print_area_selection', state.area === 'selection', (/** @type {any} */ v) => { state.area = v; })),
+      row('cwk-dialog-row', radio('cwk-print-scale', 'fit', 'clio_chart_print_scale_fit', state.scale === 'fit', (/** @type {any} */ v) => { state.scale = v; }),
+        radio('cwk-print-scale', 'percent', 'clio_chart_print_scale_percent', state.scale === 'percent', (/** @type {any} */ v) => { state.scale = v; }), percent),
+      row('cwk-dialog-row', radio('cwk-print-orient', 'portrait', 'clio_chart_print_portrait', state.orientation === 'portrait', (/** @type {any} */ v) => { state.orientation = v; }),
+        radio('cwk-print-orient', 'landscape', 'clio_chart_print_landscape', state.orientation === 'landscape', (/** @type {any} */ v) => { state.orientation = v; })),
+      row('cwk-dialog-row', check('clio_chart_print_repeat_header', state.repeatHeader, (/** @type {any} */ v) => { state.repeatHeader = v; })),
+      row('cwk-dialog-row', check('clio_chart_print_header_footer', state.headerFooter, (/** @type {any} */ v) => { state.headerFooter = v; })),
     );
     dialogButtons(form, 'ok');
-    openDialog(dialog, (value) => { if (value === 'ok') printSetups.set(session, state); });
+    openDialog(dialog, (/** @type {any} */ value) => { if (value === 'ok') printSetups.set(session, state); });
     return { status: 'ok' };
   }
 
   if (root.AISystem6Runtime && typeof root.AISystem6Runtime.registerCommand === 'function') {
-    ['page-setup', 'print'].forEach((name) => root.AISystem6Runtime.registerCommand(`clio-chart-workbook-${name}`, {
+    ['page-setup', 'print'].forEach((/** @type {any} */ name) => root.AISystem6Runtime.registerCommand(`clio-chart-workbook-${name}`, {
       handler: () => { const session = activeSession(); return name === 'print' ? runPrint(session) : openPageSetup(session); },
       isAvailable: () => sessionReady(activeSession()) && typeof activeSession().adapter.workbook === 'function',
       unavailableReason: () => tr('clio_chart_workbook_reason_no_workbook'),
@@ -1481,7 +1697,7 @@
 
   root.AISystem6ClioChartWorkbookTools = Object.freeze({
     // model (DOM-free, vm-testable)
-    chartKinds: () => CHART_KINDS.map((k) => ({ id: k.id, labelKey: k.labelKey, stacked: k.stacked })),
+    chartKinds: () => CHART_KINDS.map((/** @type {any} */ k) => ({ id: k.id, labelKey: k.labelKey, stacked: k.stacked })),
     currentRegion,
     seriesFromRange,
     resolveChart,
@@ -1503,7 +1719,7 @@
     ensureOverlay,
     openChartDialog: () => openChartDialog(activeSession()),
     openPasteFunction: () => openPasteFunctionDialog(activeSession()),
-    runConvert: (mode) => runConvert(activeSession(), mode),
+    runConvert: (/** @type {any} */ mode) => runConvert(activeSession(), mode),
     // print (DOM-free plan, then the browser's own print dialog)
     printPlan,
     sessionPrintPlan,
@@ -1512,4 +1728,4 @@
     openPageSetup: () => openPageSetup(activeSession()),
   });
   root.AISystem6ClioChartWorkbookToolsLoaded = true;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(/** @type {any} */ (typeof window !== 'undefined' ? window : globalThis));

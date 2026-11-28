@@ -88,7 +88,7 @@ if (await guide.isVisible().catch(() => false)) {
 }
 
 // A real project disk, because ClioTalk writes into one.
-await page.evaluate(() => handleAction("new-project-disk"));
+await page.evaluate(() => window.AISystem6Actions.handleAction("new-project-disk"));
 await page.waitForSelector("#new-project-disk-modal[open]", { timeout: 10000 });
 await page.fill("#new-project-disk-name", "The Tide Comes In Twice");
 await page.click("#new-project-disk-confirm");
@@ -96,7 +96,7 @@ await page.waitForSelector("#new-project-disk-modal", { state: "hidden", timeout
 
 // Connect the local model through the Control Panel's own controls, not an
 // internal override, so the capture goes through the transport a user gets.
-await page.evaluate(() => openWindow("control"));
+await page.evaluate(() => window.AISystem6WindowManager.openWindow("control"));
 await page.click("#control-tab-local");
 const manual = page.locator("#local-manual-connection");
 if (!await manual.evaluate((el) => el.open).catch(() => true)) {
@@ -156,7 +156,7 @@ console.log("connected:", endpoint, "model:", model);
 await page.click('[data-window="control"] .close-box');
 
 // One question, one real answer. Everything after this is photography.
-await page.evaluate(() => openWindow("assistant"));
+await page.evaluate(() => window.AISystem6WindowManager.openWindow("assistant"));
 await page.waitForSelector('[data-window="assistant"]:not(.is-hidden)', { timeout: 15000 });
 await page.fill("#prompt", PROMPT);
 await page.locator("#send").waitFor({ state: "visible", timeout: 15000 });

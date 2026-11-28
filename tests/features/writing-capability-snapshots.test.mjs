@@ -2,6 +2,7 @@
 // Fixtures simulate stores and persistence failures; every operation enters the
 // same executor dispatcher as a real guest. No provider call or source-string test.
 import assert from "node:assert/strict";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
 import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
@@ -68,7 +69,9 @@ function fixture() {
     queryReceipts: ({ projectId }) => [...receipts.values()].filter((file) => file.projectId === projectId),
     recordUserAction: async (id, { action }) => { actions.push({ id, action }); receipts.get(id).runReceipt.userAction = action; return { ok: true }; },
   };
-  vm.createContext(ctx);
+  vm.createContext(ctx)
+installTrBridge(ctx);;
+  ctx.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof ctx[key] === "function" ? ctx[key] : async () => undefined) });
   vm.runInContext(read("apps/desktop/app/core/mcp-surface.js"), ctx, { filename: "mcp-surface.js" });
   vm.runInContext(source, ctx, { filename: "guest-tools.js" });
   const tools = ctx.AISystem6GuestTools;

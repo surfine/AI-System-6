@@ -1,3 +1,4 @@
+// @ts-check
 // Single Project Backup assembler.
 //
 // Normal Export and Recovery Export must produce byte-identical schema, so
@@ -11,19 +12,21 @@
 // appear here — which is exactly the point.
 
 window.AISystem6ProjectBackupAssembler = (() => {
+  /** @param {any} [getter] @param {any} [projectId] @param {any} [fallback] */
   async function readCollection(getter, projectId, fallback = []) {
     const value = await getter(projectId);
     return Array.isArray(value) ? value : fallback;
   }
 
-  /** Every nativeDocumentId the project's files and Trash name (v8). */
+  /** Every nativeDocumentId the project's files and Trash name (v8).  @param {any} [files] @param {any} [trash] */
   function officeDocumentIds(files, trash) {
     const ids = new Set();
+    /** @param {any} [file] */
     const visit = (file) => {
       if (file && file.type === "office" && typeof file.nativeDocumentId === "string" && file.nativeDocumentId) ids.add(file.nativeDocumentId);
     };
     files.forEach(visit);
-    trash.forEach((item) => {
+    trash.forEach((/** @type {any} */ item) => {
       const original = item && item.originalData;
       if (!original) return;
       visit(original);
@@ -32,7 +35,9 @@ window.AISystem6ProjectBackupAssembler = (() => {
     return [...ids];
   }
 
+  /** @param {any} [bytes] */
   function bytesToBase64(bytes) {
+    /** @type {any} */
     const view = new Uint8Array(bytes);
     let binary = "";
     for (let offset = 0; offset < view.length; offset += 0x8000) {
@@ -46,22 +51,20 @@ window.AISystem6ProjectBackupAssembler = (() => {
    * Normal and Recovery Export (the bytes never live in the desk's memory). A
    * row that cannot be read fails the export: a backup that silently lost a
    * document would restore an Office file with nothing in it.
+   * @param {any} [ids]
+   * @param {any} [source]
    */
   async function readNativeDocuments(ids, source) {
     if (!ids.length) return [];
     const rows = typeof source.getNativeDocuments === "function"
       ? await source.getNativeDocuments(ids)
       : await (async () => {
-        const db = await openAppDb();
-        try {
-          const tx = db.transaction("nativeDocuments", "readonly");
-          const store = tx.objectStore("nativeDocuments");
-          return await Promise.all(ids.map((id) => idbRequest(store.get(id))));
-        } finally {
-          db.close();
-        }
+        const results = await window.AISystem6StoragePort.readBatch(
+          ids.map((/** @type {any} */ id) => ({ store: "nativeDocuments", key: id }))
+        );
+        return results.map((result) => (result.ok ? result.value : undefined));
       })();
-    return ids.map((id, index) => {
+    return ids.map((/** @type {any} */ id, /** @type {any} */ index) => {
       const row = (rows || [])[index];
       if (!row || !row.bytes) throw new Error(`An Office document's bytes are missing (${id}).`);
       return {
@@ -88,12 +91,13 @@ window.AISystem6ProjectBackupAssembler = (() => {
    *   getDocumentRevisions: (id: string) => Promise<any[]>,
    *   getDarkroomRecords: (id: string) => Promise<any[]>,
    *   getWorkingSession?: (id: string) => Promise<any>,
+   *   getImageAttachments?: (id: string) => Promise<any[]>,
    * } }} options
    */
   async function assembleProjectBackup({ projectId, source }) {
     // The assembler needs the schema's format version, integrity and validator;
     // both are lazy now, and the assembler's own loader brings the schema too.
-    if (typeof ensureProjectDiskBackupModule === "function") await ensureProjectDiskBackupModule();
+    if (typeof window.AISystem6LazyLoader.ensureProjectDiskBackupModule === "function") await window.AISystem6LazyLoader.ensureProjectDiskBackupModule();
     const project = await source.getProject(projectId);
     if (!project) return null;
     // The desktop scene is optional: a disk with no scene exports as before,
@@ -113,10 +117,11 @@ window.AISystem6ProjectBackupAssembler = (() => {
       readCollection(source.getImageAttachments, projectId),
     ]);
     const nativeDocuments = await readNativeDocuments(officeDocumentIds(files, trash), source);
+    /** @type {any} */
     const bundle = {
       format: "ai-system-6-project-disk",
       formatVersion: window.AISystem6ProjectDiskBackup.currentFormatVersion,
-      schemaVersion: indexedDbVersion,
+      schemaVersion: window.AISystem6StoragePort.schemaVersion,
       appVersion: window.AISystem6BuildInfo?.version || "",
       appBuild: window.AISystem6BuildInfo?.build || "",
       storageVersion,

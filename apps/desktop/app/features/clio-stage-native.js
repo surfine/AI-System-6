@@ -1,3 +1,4 @@
+// @ts-check
 /* ClioStage native presentation surface (S11 M2; one editing mode since ruling D1).
  *
  * A pptx opened from the desk is edited INSIDE the existing ClioStage window: no
@@ -39,6 +40,7 @@
   if (root.AISystem6ClioStageNative) return;
 
   const PX_PER_PT = 4 / 3;
+  /** @type {Record<string, any>} */
   const READ_ONLY_KINDS = Object.freeze({
     image: 'clio_stage_native_kind_picture',
     table: 'clio_stage_native_kind_table',
@@ -48,6 +50,7 @@
     line: 'clio_stage_native_kind_line',
     other: 'clio_stage_native_kind_other',
   });
+  /** @type {Record<string, any>} */
   const STEP_KEYS = Object.freeze({
     text: 'clio_stage_native_step_text',
     notes: 'clio_stage_native_step_notes',
@@ -66,26 +69,39 @@
     '替换': 'clio_stage_native_step_replace',
   });
 
-  const tr = (key, ...args) => (typeof root.t === 'function' ? root.t(key, ...args) : key);
-  const fn = (target, name) => !!target && typeof target[name] === 'function';
-  const cssEscape = (value) => (root.CSS && typeof root.CSS.escape === 'function' ? root.CSS.escape(String(value)) : String(value).replace(/["\\]/g, '\\$&'));
-  const blocked = (out) => !!out && typeof out === 'object' && (out.status === 'blocked' || out.status === 'failed' || out.ok === false);
+  /** @param {string} key @param {...any} args @returns {string} */
+  const tr = (key, ...args) => (typeof root.tr === 'function' ? root.tr(key, ...args) : key);
+  const fn = (/** @type {any} */ target, /** @type {any} */ name) => !!target && typeof target[name] === 'function';
+  const cssEscape = (/** @type {any} */ value) => (root.CSS && typeof root.CSS.escape === 'function' ? root.CSS.escape(String(value)) : String(value).replace(/["\\]/g, '\\$&'));
+  const blocked = (/** @type {any} */ out) => !!out && typeof out === 'object' && (out.status === 'blocked' || out.status === 'failed' || out.ok === false);
 
   // macOS takes the command key only: Ctrl+E/S/M belong to the text fields there.
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function commandKey(event) {
     const useMeta = typeof shortcutUsesCommandKey === 'function' ? shortcutUsesCommandKey() : /mac|iphone|ipad/i.test(String(typeof navigator !== 'undefined' && (navigator.platform || '')));
     return useMeta ? !!event.metaKey && !event.ctrlKey : !!event.ctrlKey && !event.metaKey;
   }
+  /**
+   * @param {any} [label]
+   * @returns {any}
+   */
   function stepKey(label) {
-    const text = String(label || '');
+    const text = String(label || "");
     if (!text) return '';
     if (text.startsWith('clio_stage_native_step_')) return text;
     if (/^全部替换 \d+ 处$/.test(text)) return 'clio_stage_native_step_replace_all';
     return STEP_KEYS[text] || 'clio_stage_native_step_change';
   }
   /** The count a 「全部替换 N 处」 undo label carries, as the translation's args. */
+  /**
+   * @param {any} [label]
+   * @returns {any}
+   */
   function stepLabelArgs(label) {
-    const m = /^全部替换 (\d+) 处$/.exec(String(label || ''));
+    const m = /^全部替换 (\d+) 处$/.exec(String(label || ""));
     return m ? [Number(m[1])] : [];
   }
 
@@ -94,11 +110,15 @@
   // adapter's own when it has them; on the index API a run id is
   // "<shape id>:<paragraph>:<run>", mapped back to the run's index in runs().
 
-  const hexFrom = (xml, tag) => {
+  const hexFrom = (/** @type {any} */ xml, /** @type {any} */ tag) => {
     const m = new RegExp(`<a:${tag}\\b[^>]*>([\\s\\S]*?)</a:${tag}>`).exec(String(xml || ''));
-    const c = m && /srgbClr val="([0-9A-Fa-f]{6})"/.exec(m[1]);
+    const c = m && /srgbClr val="([0-9A-Fa-f]{6})"/.exec(String(m[1] || ""));
     return c ? '#' + c[1] : '';
   };
+  /**
+   * @param {any} [para]
+   * @returns {any}
+   */
   function paragraphDefaults(para) {
     // The codec keeps a paragraph's default run look as its original XML; the
     // size and colour are read from it for drawing only, never written.
@@ -106,12 +126,20 @@
     const sz = /<a:defRPr\b[^>]*\bsz="(\d+)"/.exec(String(xml || ''));
     return { size: sz ? Number(sz[1]) / 100 : 0, color: hexFrom(xml, 'defRPr'), bold: /<a:defRPr\b[^>]*\bb="1"/.test(String(xml || '')) };
   }
+  /**
+   * @param {any} [type]
+   * @returns {any}
+   */
   function legacyKind(type) {
     if (type === 'text') return 'text';
     if (['image', 'table', 'chart', 'group', 'line', 'shape'].includes(type)) return type;
     return 'other';
   }
 
+  /**
+   * @param {any} [adapter]
+   * @returns {any}
+   */
   function readDeck(adapter) {
     const modern = fn(adapter, 'slides') && fn(adapter, 'shapes');
     const pres = () => (fn(adapter, 'presentation') ? adapter.presentation() : null);
@@ -121,22 +149,27 @@
       return p && p.W > 0 && p.H > 0 ? { w: p.W, h: p.H } : { w: 960, h: 540 };
     };
     function slides() {
-      if (modern) return (adapter.slides() || []).map((s, i) => ({ id: String(s.id), index: Number.isInteger(s.index) ? s.index : i, layoutId: s.layoutId || '', hidden: !!s.hidden }));
+      if (modern) return (adapter.slides() || []).map((/** @type {any} */ s, /** @type {any} */ i) => ({ id: String(s.id), index: Number.isInteger(s.index) ? s.index : i, layoutId: s.layoutId || '', hidden: !!s.hidden }));
       const p = pres();
-      return (p && Array.isArray(p.slides) ? p.slides : []).map((s, i) => ({ id: String(s.id || `slide-${i}`), index: i, layoutId: s.layout || '', hidden: !!s.hidden }));
+      return (p && Array.isArray(p.slides) ? p.slides : []).map((/** @type {any} */ s, /** @type {any} */ i) => ({ id: String(s.id || `slide-${i}`), index: i, layoutId: s.layout || '', hidden: !!s.hidden }));
     }
-    const indexOf = (slideId) => slides().findIndex((s) => s.id === slideId);
-    const rawSlide = (slideId) => { const p = pres(); const i = indexOf(slideId); return p && i >= 0 ? p.slides[i] : null; };
+    const indexOf = (/** @type {any} */ slideId) => slides().findIndex((/** @type {any} */ s) => s.id === slideId);
+    const rawSlide = (/** @type {any} */ slideId) => { const p = pres(); const i = indexOf(slideId); return p && i >= 0 ? p.slides[i] : null; };
+    /**
+     * @param {any} [slide]
+     * @returns {any}
+     */
     function legacyShapes(slide) {
       const out = [];
       let runIndex = 0;
       for (const sh of slide && Array.isArray(slide.shapes) ? slide.shapes : []) {
         const kind = legacyKind(sh.type);
         const ps = sh.tx && Array.isArray(sh.tx.ps) ? sh.tx.ps : [];
-        const paragraphs = ps.map((para, pi) => {
+        const paragraphs = ps.map((/** @type {any} */ para, /** @type {any} */ pi) => {
           const def = paragraphDefaults(para);
+          /** @type {any[]} */
           const runs = [];
-          (Array.isArray(para.rs) ? para.rs : []).forEach((run, ri) => {
+          (Array.isArray(para.rs) ? para.rs : []).forEach((/** @type {any} */ run, /** @type {any} */ ri) => {
             if (!run || typeof run.t !== 'string') return;
             runs.push({ id: `${sh.id}:${pi}:${ri}`, legacy: runIndex, text: run.t, b: run.b != null ? !!run.b : def.bold, i: !!run.i, u: !!run.u && run.u !== 'none', size: run.sz || def.size || 18, color: run.color || def.color || '' });
             runIndex += 1;
@@ -154,31 +187,44 @@
           id: String(sh.id), kind, name: sh.name || '', x: +sh.x || 0, y: +sh.y || 0, w: +sh.w || 0, h: +sh.h || 0,
           placeholder: sh.ph ? (sh.ph.type || 'body') : '',
           // The index API edits a run of any top-level shape that carries text.
-          editable: (kind === 'text' || kind === 'shape') && paragraphs.some((para) => para.runs.length > 0),
+          editable: (kind === 'text' || kind === 'shape') && paragraphs.some((/** @type {any} */ para) => para.runs.length > 0),
           paragraphs, imageUrl,
         });
       }
       return out;
     }
+    /**
+     * @param {any} [slideId]
+     * @returns {any}
+     */
     function shapes(slideId) {
       if (modern) {
-        return (adapter.shapes(slideId) || []).map((sh) => ({
+        return (adapter.shapes(slideId) || []).map((/** @type {any} */ sh) => ({
           ...sh, id: String(sh.id), kind: sh.kind || 'other',
           // The adapter sets `placeholder` only on placeholder shapes, and to undefined when the <p:ph> carries no type.
           placeholder: 'placeholder' in sh ? (sh.placeholder || 'body') : '',
-          paragraphs: (Array.isArray(sh.paragraphs) ? sh.paragraphs : []).map((para) => ({
+          paragraphs: (Array.isArray(sh.paragraphs) ? sh.paragraphs : []).map((/** @type {any} */ para) => ({
             level: para.level || 0, bullet: !!para.bullet, align: para.align || 'l',
-            runs: (para.runs || []).map((run) => ({ ...run, id: String(run.id), text: String(run.text ?? ''), size: run.size || 18 })),
+            runs: (para.runs || []).map((/** @type {any} */ run) => ({ ...run, id: String(run.id), text: String(run.text ?? ''), size: run.size || 18 })),
           })),
           editable: !!sh.editable,
         }));
       }
       return legacyShapes(rawSlide(slideId));
     }
+    /**
+     * @param {any} [slideId]
+     * @param {any} [runId]
+     * @returns {any}
+     */
     function findRun(slideId, runId) {
       for (const sh of shapes(slideId)) for (const para of sh.paragraphs) for (const run of para.runs) if (run.id === runId) return { shape: sh, run };
       return null;
     }
+    /**
+     * @param {any} [slideId]
+     * @returns {any}
+     */
     function notes(slideId) {
       try {
         if (modern) return fn(adapter, 'notes') ? String(adapter.notes(slideId) ?? '') : '';
@@ -186,12 +232,22 @@
         return i >= 0 && fn(adapter, 'notes') ? String(adapter.notes(i) ?? '') : '';
       } catch (error) { return ''; }
     }
+    /**
+     * @param {any} [slideId]
+     * @returns {any}
+     */
     function background(slideId) {
       const s = rawSlide(slideId);
       const fill = s && s.bg;
       if (fill && fill.t === 'solid' && /^#[0-9a-f]{6}$/i.test(fill.c || '')) return fill.c;
       return '';
     }
+    /**
+     * @param {any} [slideId]
+     * @param {any} [runId]
+     * @param {any} [text]
+     * @returns {any}
+     */
     function setRunText(slideId, runId, text) {
       if (!fn(adapter, 'setRunText')) return { status: 'blocked', code: 'NO_TEXT_EDIT' };
       if (modern) return adapter.setRunText(slideId, runId, text);
@@ -200,16 +256,20 @@
       return adapter.setRunText(indexOf(slideId), hit.run.legacy, text);
     }
     const canSetNotes = () => modern && fn(adapter, 'setNotes');
-    const layouts = () => { try { return fn(adapter, 'layouts') ? (adapter.layouts() || []).map((l) => ({ id: String(l.id), name: l.name || String(l.id), kind: l.kind || '' })) : []; } catch (error) { return []; } };
+    const layouts = () => { try { return fn(adapter, 'layouts') ? (adapter.layouts() || []).map((/** @type {any} */ l) => ({ id: String(l.id), name: l.name || String(l.id), kind: l.kind || '' })) : []; } catch (error) { return []; } };
     return { modern, slides, shapes, notes, background, pageSize, findRun, setRunText, canSetNotes, layouts, indexOf };
   }
 
   // The slide's title in the page list: its title placeholder, else its first line of text.
+  /**
+   * @param {any} [shapes]
+   * @returns {any}
+   */
   function slideTitle(shapes) {
-    const text = (sh) => sh.paragraphs.map((para) => para.runs.map((run) => run.text).join('')).join(' ').trim();
-    const titled = shapes.find((sh) => /title/i.test(sh.placeholder || '') && text(sh));
+    const text = (/** @type {any} */ sh) => sh.paragraphs.map((/** @type {any} */ para) => para.runs.map((/** @type {any} */ run) => run.text).join('')).join(' ').trim();
+    const titled = shapes.find((/** @type {any} */ sh) => /title/i.test(sh.placeholder || '') && text(sh));
     if (titled) return text(titled);
-    const first = shapes.find((sh) => text(sh));
+    const first = shapes.find((/** @type {any} */ sh) => text(sh));
     return first ? text(first) : '';
   }
 
@@ -222,18 +282,26 @@
    */
   /** Handout pages: slide indexes per sheet. `perPage` 1/2/3/4/6/9; `notes` = one slide with its notes per sheet. */
   const HANDOUT_PER_PAGE = Object.freeze([1, 2, 3, 4, 6, 9]);
+  /** @param {any} count @param {{ perPage?: number, notes?: boolean }} [options] @returns {any} */
   function handoutPages(count, { perPage = 1, notes = false } = {}) {
     const per = notes ? 1 : (HANDOUT_PER_PAGE.includes(perPage) ? perPage : 1);
+    /** @type {any[]} */
     const pages = [];
-    for (let i = 0; i < count; i += per) pages.push(Array.from({ length: Math.min(per, count - i) }, (_, k) => i + k));
+    for (let i = 0; i < count; i += per) pages.push(Array.from({ length: Math.min(per, count - i) }, (/** @type {any} */ _, /** @type {any} */ k) => i + k));
     return pages;
   }
 
+  /**
+   * @param {any} [initialAdapter]
+   * @param {any} [opts]
+   * @returns {any}
+   */
   function createSession(initialAdapter, opts = {}) {
     let adapter = initialAdapter;
     let deck = readDeck(adapter);
     const listeners = new Set();
     const host = opts.host || {};
+    /** @type {any} */
     const s = {
       slideId: (deck.slides()[0] || {}).id || '',
       selection: null,          // { shapeId, runId? } on the current page
@@ -246,20 +314,25 @@
       reverting: false,
     };
 
-    const notify = () => listeners.forEach((listener) => { try { listener(); } catch (error) { console.error(error); } });
+    const notify = () => listeners.forEach((/** @type {any} */ listener) => { try { listener(); } catch (error) { console.error(error); } });
     const isDirty = () => (fn(adapter, 'isDirty') ? !!adapter.isDirty() : false);
     const revision = () => (fn(adapter, 'getEditRevision') ? Number(adapter.getEditRevision()) || 0 : 0);
     const restingReceipt = () => (isDirty() ? { key: 'clio_stage_native_receipt_dirty', args: [], kind: 'dirty' } : { key: '', args: [], kind: 'idle' });
+    /** @param {any} key @param {any} [kind] @param {any} [args] */
     const setReceipt = (key, kind = 'info', args = []) => { s.receipt = { key, args, kind }; notify(); };
     const settleReceipt = () => { if (s.receipt.kind === 'blocked' || s.receipt.kind === 'info') s.receipt = restingReceipt(); };
     const afterEdit = () => { if (!s.saving) s.receipt = restingReceipt(); notify(); };
 
     const slides = () => deck.slides();
-    const currentSlide = () => slides().find((slide) => slide.id === s.slideId) || slides()[0] || null;
-    const pageNumber = () => { const list = slides(); const i = list.findIndex((slide) => slide.id === s.slideId); return { at: i + 1, of: list.length }; };
+    const currentSlide = () => slides().find((/** @type {any} */ slide) => slide.id === s.slideId) || slides()[0] || null;
+    const pageNumber = () => { const list = slides(); const i = list.findIndex((/** @type {any} */ slide) => slide.id === s.slideId); return { at: i + 1, of: list.length }; };
+    /**
+     * @param {any} [preferIndex]
+     * @returns {any}
+     */
     function keepSlideValid(preferIndex) {
       const list = slides();
-      if (list.some((slide) => slide.id === s.slideId)) return;
+      if (list.some((/** @type {any} */ slide) => slide.id === s.slideId)) return;
       const at = Math.max(0, Math.min(list.length - 1, Number.isInteger(preferIndex) ? preferIndex : 0));
       s.slideId = list[at] ? list[at].id : '';
       s.selection = null;
@@ -274,6 +347,12 @@
     }
 
     /** Change one run's text. Both modes; a run of a read-only object is refused. */
+    /**
+     * @param {any} [slideId]
+     * @param {any} [runId]
+     * @param {any} [text]
+     * @returns {any}
+     */
     function editRun(slideId, runId, text) {
       const stop = guard();
       if (stop) return stop;
@@ -286,7 +365,7 @@
       const next = String(text);
       if (next === hit.run.text) return { status: 'ok', code: 'UNCHANGED' };
       let out;
-      try { out = deck.setRunText(slideId, runId, next); } catch (error) { out = { status: 'failed', message: String(error && error.message || error) }; }
+      try { out = deck.setRunText(slideId, runId, next); } catch (error) { out = { status: 'failed', message: String(error && /** @type {any} */ (error).message || error) }; }
       if (blocked(out)) {
         setReceipt('clio_stage_native_receipt_refused', 'blocked', [String(out.message || out.code || '')]);
         return { status: 'blocked', code: out.code || 'REFUSED' };
@@ -296,6 +375,11 @@
     }
 
     /** Change the current page's speaker notes (never shown to the audience). */
+    /**
+     * @param {any} [slideId]
+     * @param {any} [text]
+     * @returns {any}
+     */
     function editNotes(slideId, text) {
       const stop = guard();
       if (stop) return stop;
@@ -306,7 +390,7 @@
         return { status: 'blocked', code: 'NOTES_READ_ONLY' };
       }
       let out;
-      try { out = adapter.setNotes(slideId, next); } catch (error) { out = { status: 'failed', message: String(error && error.message || error) }; }
+      try { out = adapter.setNotes(slideId, next); } catch (error) { out = { status: 'failed', message: String(error && /** @type {any} */ (error).message || error) }; }
       if (blocked(out)) {
         setReceipt('clio_stage_native_receipt_refused', 'blocked', [String(out.message || out.code || '')]);
         return { status: 'blocked', code: out.code || 'REFUSED' };
@@ -323,6 +407,11 @@
       'slide.layout': 'setLayout',
       'slide.reset-layout': 'resetLayout',
     };
+    /**
+     * @param {any} [id]
+     * @param {any} [arg]
+     * @returns {any}
+     */
     function slideCommand(id, arg) {
       const gate = commandState(id);
       if (!gate.enabled) {
@@ -330,21 +419,21 @@
         return { status: 'blocked', reason: gate.reason };
       }
       const before = slides();
-      const at = before.findIndex((slide) => slide.id === s.slideId);
+      const at = before.findIndex((/** @type {any} */ slide) => slide.id === s.slideId);
       const current = before[at];
       let out;
       try {
         if (id === 'slide.add') out = adapter.addSlide(current ? current.id : null, arg || (current && current.layoutId) || undefined);
         else if (id === 'slide.layout') out = adapter.setLayout(current.id, arg);
-        else out = adapter[SLIDE_CALLS[id]](current.id);
-      } catch (error) { out = { status: 'failed', message: String(error && error.message || error) }; }
+        else out = /** @type {any} */ (adapter)[/** @type {Record<string, any>} */ (SLIDE_CALLS)[id]](current.id);
+      } catch (error) { out = { status: 'failed', message: String(error && /** @type {any} */ (error).message || error) }; }
       if (blocked(out)) {
         setReceipt('clio_stage_native_receipt_refused', 'blocked', [String(out.message || out.code || '')]);
         return { status: 'blocked', code: out.code || 'REFUSED' };
       }
       if (id === 'slide.add' || id === 'slide.duplicate') {
-        const known = new Set(before.map((slide) => slide.id));
-        const made = (out && (out.slideId || out.id)) || (slides().find((slide) => !known.has(slide.id)) || {}).id;
+        const known = new Set(before.map((/** @type {any} */ slide) => slide.id));
+        const made = (out && (out.slideId || out.id)) || (slides().find((/** @type {any} */ slide) => !known.has(slide.id)) || {}).id;
         if (made) { s.slideId = String(made); s.selection = null; }
       }
       keepSlideValid(at);
@@ -353,6 +442,11 @@
     }
 
     /** Move a page from one position to another as one named undo step (the overview's drag). */
+    /**
+     * @param {any} [fromIndex]
+     * @param {any} [toIndex]
+     * @returns {any}
+     */
     function moveSlide(fromIndex, toIndex) {
       const gate = commandState('slide.move');
       if (!gate.enabled) {
@@ -375,7 +469,7 @@
           order.splice(to, 0, moved);
         });
       } catch (error) {
-        setReceipt('clio_stage_native_receipt_refused', 'blocked', [String(error && error.message || error)]);
+        setReceipt('clio_stage_native_receipt_refused', 'blocked', [String(error && /** @type {any} */ (error).message || error)]);
         return { status: 'blocked', code: 'REFUSED' };
       }
       if (blocked(out)) {
@@ -383,8 +477,8 @@
         return { status: 'blocked', code: out.code || 'REFUSED' };
       }
       if (out && out.changed === false) return { status: 'ok', code: 'UNCHANGED' };
-      if (slides().some((slide) => slide.id === movedId)) { s.slideId = movedId; s.selection = null; }
-      keepSlideValid(slides().findIndex((slide) => slide.id === movedId));
+      if (slides().some((/** @type {any} */ slide) => slide.id === movedId)) { s.slideId = movedId; s.selection = null; }
+      keepSlideValid(slides().findIndex((/** @type {any} */ slide) => slide.id === movedId));
       afterEdit();
       return { status: 'ok' };
     }
@@ -450,7 +544,7 @@
       const rev = revision();
       let result;
       try { result = await host.save(opts.mountedName); } catch (error) {
-        result = { ok: false, reason: 'encode-failed', message: String(error && error.message || error) };
+        result = { ok: false, reason: 'encode-failed', message: String(error && /** @type {any} */ (error).message || error) };
       }
       s.saving = false;
       if (!result || !result.ok) {
@@ -467,13 +561,17 @@
     /* Edit › Undo / Redo over the adapter's own transactions. */
     function canUndo() { return !s.closed && !s.confirming && fn(adapter, 'canUndo') && fn(adapter, 'undo') && !!adapter.canUndo(); }
     function canRedo() { return !s.closed && !s.confirming && fn(adapter, 'canRedo') && fn(adapter, 'redo') && !!adapter.canRedo(); }
+    /**
+     * @param {any} [direction]
+     * @returns {any}
+     */
     function travel(direction) {
       if (direction === 'undo' ? !canUndo() : !canRedo()) return false;
-      const at = slides().findIndex((slide) => slide.id === s.slideId);
+      const at = slides().findIndex((/** @type {any} */ slide) => slide.id === s.slideId);
       const out = adapter[direction]() || {};
       // The page the step changed comes forward, so the writer sees what moved.
-      const changed = (Array.isArray(out.changed) ? out.changed : []).map((item) => item && String(item.slide)).filter(Boolean);
-      const visible = changed.find((id) => slides().some((slide) => slide.id === id));
+      const changed = (Array.isArray(out.changed) ? out.changed : []).map((/** @type {any} */ item) => item && String(item.slide)).filter(Boolean);
+      const visible = changed.find((/** @type {any} */ id) => slides().some((/** @type {any} */ slide) => slide.id === id));
       if (visible && visible !== s.slideId) { s.slideId = visible; s.selection = null; }
       keepSlideValid(at);
       if (s.receipt.kind !== 'saving' && s.receipt.kind !== 'error') s.receipt = restingReceipt();
@@ -503,6 +601,10 @@
     const canReorder = () => fn(adapter, 'transact') && fn(adapter, 'presentation');
 
     /** A command that is not wired is not listed; one that is wired but unavailable carries its reason. */
+    /**
+     * @param {any} [id]
+     * @returns {any}
+     */
     function commandState(id) {
       if (s.closed) return { enabled: false, reason: '' };
       const busy = s.saving || s.confirming || s.reverting;
@@ -528,7 +630,7 @@
           if (busy) return { enabled: false, reason: tr('clio_stage_native_reason_saving') };
           let holders = [];
           try { holders = deck.shapes(s.slideId); } catch (error) { holders = []; }
-          return holders.some((sh) => sh.placeholder) ? { enabled: true } : { enabled: false, reason: tr('clio_stage_native_reason_no_placeholder') };
+          return holders.some((/** @type {any} */ sh) => sh.placeholder) ? { enabled: true } : { enabled: false, reason: tr('clio_stage_native_reason_no_placeholder') };
         }
         case 'motion.open':
         case 'notesmaster.open':
@@ -555,7 +657,7 @@
       }
     }
     function commands() {
-      const wired = (name) => fn(adapter, name);
+      const wired = (/** @type {any} */ name) => fn(adapter, name);
       const list = [
         { id: 'file.save', labelKey: 'clio_stage_native_cmd_save', shortcut: '⌘S' },
         fn(host, 'revert') ? { id: 'file.revert', labelKey: 'clio_stage_native_cmd_revert', shortcut: '' } : null,
@@ -577,7 +679,7 @@
         { id: 'find.open', labelKey: 'clioworks_find_replace_menu', shortcut: '⌘F' },
         { id: 'find.next', labelKey: 'find_next', shortcut: '⌘G' },
       ].filter(Boolean);
-      return list.map((command) => ({ ...command, state: commandState(command.id) }));
+      return list.map((/** @type {any} */ command) => ({ ...command, state: commandState(command.id) }));
     }
 
     /** 「复原到上次存储…」: the host re-opens the adapter from the last saved bytes. Not undoable. */
@@ -587,7 +689,7 @@
       if (!gate.enabled) return { status: 'blocked', reason: gate.reason };
       let result;
       s.reverting = true;
-      try { result = await host.revert(opts.mountedName); } catch (error) { result = { ok: false, message: String(error && error.message || error) }; } finally { s.reverting = false; }
+      try { result = await host.revert(opts.mountedName); } catch (error) { result = { ok: false, message: String(error && /** @type {any} */ (error).message || error) }; } finally { s.reverting = false; }
       let next = null;
       if (result && result.ok) {
         const onRecord = typeof opts.readAdapter === 'function' ? opts.readAdapter() : null;
@@ -601,24 +703,36 @@
       setReceipt('clio_stage_native_receipt_reverted', 'info');
       return { status: 'ok' };
     }
+    /**
+     * @param {any} [next]
+     * @returns {any}
+     */
     function rebind(next) {
-      const at = slides().findIndex((slide) => slide.id === s.slideId);
+      const at = slides().findIndex((/** @type {any} */ slide) => slide.id === s.slideId);
       adapter = next;
       deck = readDeck(adapter);
       s.selection = null;
       keepSlideValid(at);
     }
 
+    /**
+     * @param {any} [id]
+     * @returns {any}
+     */
     function setSlide(id) {
-      if (!slides().some((slide) => slide.id === id)) return false;
+      if (!slides().some((/** @type {any} */ slide) => slide.id === id)) return false;
       if (id !== s.slideId) { s.slideId = id; s.selection = null; }
       settleReceipt();
       notify();
       return true;
     }
+    /**
+     * @param {any} [delta]
+     * @returns {any}
+     */
     function step(delta) {
       const list = slides();
-      const at = list.findIndex((slide) => slide.id === s.slideId);
+      const at = list.findIndex((/** @type {any} */ slide) => slide.id === s.slideId);
       const next = list[at + delta];
       return next ? setSlide(next.id) : false;
     }
@@ -634,7 +748,8 @@
       get composing() { return s.composing; },
       set composing(value) { s.composing = !!value; },
       get closed() { return s.closed; },
-      subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
+      /** @param {any} listener @returns {any} */
+    subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
       notify,
       afterEdit,
       setReceipt,
@@ -648,9 +763,10 @@
       layouts: () => deck.layouts(),
       pageSize: () => deck.pageSize(),
       background: (slideId = s.slideId) => deck.background(slideId),
-      slideTitle: (slideId) => slideTitle(deck.shapes(slideId)),
+      slideTitle: (/** @type {any} */ slideId) => slideTitle(deck.shapes(slideId)),
       setSlide,
       step,
+      /** @param {any} shapeId @param {any} [runId] */
       select(shapeId, runId) {
         s.selection = shapeId ? { shapeId: String(shapeId), ...(runId ? { runId: String(runId) } : {}) } : null;
         settleReceipt();
@@ -676,8 +792,13 @@
 
   /* ----------------------------------------------------- comments, as data */
   // Roots in order with their replies; a reply whose root is gone is kept as a root.
+  /**
+   * @param {any} [list]
+   * @returns {any}
+   */
   function groupComments(list) {
     const byId = new Map();
+    /** @type {any[]} */
     const roots = [];
     for (const item of Array.isArray(list) ? list : []) byId.set(String(item.id), { item, replies: [] });
     for (const entry of byId.values()) {
@@ -689,6 +810,13 @@
 
   /* --------------------------------------------------------------- surface */
 
+  /**
+   * @param {any} [doc]
+   * @param {any} [tag]
+   * @param {any} [props]
+   * @param {any} [children]
+   * @returns {any}
+   */
   function h(doc, tag, props = {}, children = []) {
     const node = doc.createElement(tag);
     for (const [key, value] of Object.entries(props)) {
@@ -698,12 +826,17 @@
       else if (key === 'dataset') Object.assign(node.dataset, value);
       else node.setAttribute(key, value === true ? '' : String(value));
     }
-    for (const child of [].concat(children)) if (child != null) node.append(child.nodeType ? child : doc.createTextNode(String(child)));
+    for (const child of (/** @type {any[]} */ ([])).concat(children)) if (child != null) node.append(child.nodeType ? child : doc.createTextNode(String(child)));
     return node;
   }
 
   // M1's placement rule (features/clio-chart-comments.js), shared when loaded.
   const DOCK_HEIGHT_PX = 188;
+  /**
+   * @param {any} [width]
+   * @param {any} [mainHeight]
+   * @returns {any}
+   */
   function windoidPlacement(width, mainHeight) {
     const shared = root.AISystem6Windoid && root.AISystem6Windoid.placement;
     if (typeof shared === 'function') return shared(width, mainHeight);
@@ -715,6 +848,7 @@
 
   // A windoid: a small tool window with a thin title bar and a close box, one per
   // host, dressed by the desk's .windoid sheet (styles/84-windoid.css).
+  /** @param {any} doc @param {any} host @param {{ title?: any, className?: any, onClose?: any }} args @returns {any} */
   function createWindoid(doc, host, { title, className, onClose }) {
     const rootEl = h(doc, 'div', { class: 'windoid ' + className, role: 'dialog', 'aria-label': title });
     const closeBox = h(doc, 'button', { type: 'button', class: 'windoid-close', 'aria-label': tr('clio_comments_close') });
@@ -738,6 +872,7 @@
     const handle = {
       root: rootEl,
       body,
+      /** @param {any} text */
       setTitle(text) { titleEl.textContent = text; rootEl.setAttribute('aria-label', text); },
       place,
       close() {
@@ -750,7 +885,7 @@
       },
     };
     closeBox.addEventListener('click', () => handle.close());
-    rootEl.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !event.isComposing) { event.stopPropagation(); handle.close(); } });
+    rootEl.addEventListener('keydown', (/** @type {any} */ event) => { if (event.key === 'Escape' && !event.isComposing) { event.stopPropagation(); handle.close(); } });
     place();
     return handle;
   }
@@ -759,26 +894,39 @@
    * Draw a session into the ClioStage window. Returns { root, render, runCommand, ... , unmount }.
    * Everything this changes outside its own subtree (title text, the window class) is put back by unmount().
    */
+  /**
+   * @param {any} [windowEl]
+   * @param {any} [session]
+   * @param {any} [opts]
+   * @returns {any}
+   */
   function mountSurface(windowEl, session, opts = {}) {
     const doc = windowEl.ownerDocument;
     const pane = windowEl.querySelector('.clio-stage-pane');
     if (!pane) throw new Error('ClioStage native: the ClioStage window has no pane');
+    /** @type {any[]} */
     const cleanups = [];
+    /** @param {any} target @param {any} type @param {any} listener @param {any} [options] */
     const on = (target, type, listener, options) => {
       target.addEventListener(type, listener, options);
       cleanups.push(() => target.removeEventListener(type, listener, options));
     };
+    /** @type {any} */
     let openedMenu = null;
+    /** @type {any} */
     let runEditor = null;     // { el, slideId, runId, before, done }
+    /** @type {any} */
     let windoid = null;       // { kind: 'comments'|'check', handle, refresh } — comments only without the rail
+    /** @type {any} */
     let comments = null;      // D2: { handle, refresh } while the 旁注栏's 批注 panel holds this page's list
     let disposed = false;
+    /** @type {any} */
     let resizeObserver = null;
 
     /* -- DOM -- */
     const receiptEl = h(doc, 'span', { class: 'csn-receipt', role: 'status', 'aria-live': 'polite' });
     const popButton = () => h(doc, 'button', { type: 'button', class: 'system-select-button csn-pop', 'aria-haspopup': 'menu' }, [h(doc, 'span', { class: 'system-select-label' })]);
-    const setPopLabel = (button, text) => { button.firstChild.textContent = text; };
+    const setPopLabel = (/** @type {any} */ button, /** @type {any} */ text) => { button.firstChild.textContent = text; };
     // S1: the one document bar — the view (编辑 / 总览), this page's layout, the
     // margin-notes rail's slot (D2: the next lane mounts its toggles there) and
     // the save state. The file's name is the title; no mode, no 命令… pop-up.
@@ -832,6 +980,12 @@
       doc.removeEventListener('pointerdown', away, true);
       menu.remove();
     }
+    /**
+     * @param {any} [anchor]
+     * @param {any} [items]
+     * @param {any} [labelKey]
+     * @returns {any}
+     */
     function openMenu(anchor, items, labelKey) {
       closeMenu();
       const menu = h(doc, 'div', { class: 'menu-popover csn-menu', role: 'menu', 'aria-label': tr(labelKey) });
@@ -855,7 +1009,7 @@
         });
         menu.append(btn);
       }
-      menu.addEventListener('keydown', (event) => {
+      menu.addEventListener('keydown', (/** @type {any} */ event) => {
         const buttons = [...menu.querySelectorAll('button')];
         const index = buttons.indexOf(doc.activeElement);
         if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeMenu(); anchor.focus(); }
@@ -864,7 +1018,7 @@
           buttons[(index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length]?.focus();
         } else if (event.key === 'Tab') closeMenu();
       });
-      const away = (event) => { if (!menu.contains(event.target) && event.target !== anchor) closeMenu(); };
+      const away = (/** @type {any} */ event) => { if (!menu.contains(event.target) && event.target !== anchor) closeMenu(); };
       doc.body.append(menu);
       const rect = anchor.getBoundingClientRect();
       const view = doc.defaultView;
@@ -876,6 +1030,10 @@
     }
 
     /* -- typed input: leaving commits; Esc cancels -- */
+    /**
+     * @param {any} [cancel]
+     * @returns {any}
+     */
     function closeRunEditor(cancel) {
       if (!runEditor || runEditor.done) return null;
       const editor = runEditor;
@@ -902,6 +1060,10 @@
       }
       return commitNotes();
     }
+    /**
+     * @param {any} [runEl]
+     * @returns {any}
+     */
     function startRunEdit(runEl) {
       const shapeEl = runEl.closest('[data-shape-id]');
       if (!shapeEl || shapeEl.dataset.editable !== 'true' || runEditor) return;
@@ -929,6 +1091,10 @@
       refreshMenus();
       return out;
     }
+    /**
+     * @param {any} [delta]
+     * @returns {any}
+     */
     function turn(delta) {
       if (session.composing || !commitPending()) return;
       if (session.step(delta)) { refreshWindoid(); railFocus(); }
@@ -946,6 +1112,11 @@
       render();
       refreshMenus();
     }
+    /**
+     * @param {any} [id]
+     * @param {any} [arg]
+     * @returns {any}
+     */
     function runSlide(id, arg) {
       if (session.composing || !commitPending()) return null;
       const out = session.slideCommand(id, arg);
@@ -956,11 +1127,15 @@
     function chooseLayout() {
       if (!session.commandState('slide.layout').enabled) { session.slideCommand('slide.layout'); return; }
       const current = session.currentSlide();
-      openMenu(layoutBtn, session.layouts().map((layout) => ({
+      openMenu(layoutBtn, session.layouts().map((/** @type {any} */ layout) => ({
         id: `layout:${layout.id}`, label: layout.name, checked: !!current && current.layoutId === layout.id,
         run: () => { if (!current || current.layoutId !== layout.id) runSlide('slide.layout', layout.id); },
       })), 'clio_stage_native_menu_layouts');
     }
+    /**
+     * @param {any} [id]
+     * @returns {any}
+     */
     function runCommand(id) {
       if (id === 'file.save') return runSave();
       if (id === 'file.revert') return runRevert();
@@ -995,15 +1170,20 @@
       if (windoid && windoid.kind === 'comments') { windoid.refresh(); return; }
       if (windoid && !rail) windoid.handle.close();
       let draft = '';
+      /** @type {any} */
       let replyingTo = null;
       let note = '';
       const handle = rail
         ? rail.panel('comments', { title: tr('clio_comments_title'), className: 'csn-comments-panel', onClose: () => { if (comments && comments.handle === handle) comments = null; } })
         : createWindoid(doc, rootEl, { title: tr('clio_comments_title'), className: 'csn-comments-windoid', onClose: () => { if (windoid && windoid.handle === handle) windoid = null; } });
-      const el = (tag, className, text) => h(doc, tag, { class: className, text });
+      const el = (/** @type {any} */ tag, /** @type {any} */ className, /** @type {any} */ text) => h(doc, tag, { class: className, text });
+      /**
+       * @param {any} [action]
+       * @returns {Promise<any>}
+       */
       async function write(action) {
         let out;
-        try { out = await action(); } catch (error) { out = { status: 'failed', message: String(error && error.message || error) }; }
+        try { out = await action(); } catch (error) { out = { status: 'failed', message: String(error && /** @type {any} */ (error).message || error) }; }
         if (blocked(out)) {
           note = out.code === 'LEGACY_NO_REPLY' ? tr('clio_comments_reply_blocked') : tr('clio_comments_failed', String(out.message || out.code || out.reason || ''));
         } else { note = ''; draft = ''; replyingTo = null; }
@@ -1011,6 +1191,13 @@
         refreshMenus();
         draw();
       }
+      /**
+       * @param {any} [placeholder]
+       * @param {any} [submitLabel]
+       * @param {any} [onSubmit]
+       * @param {any} [onCancel]
+       * @returns {any}
+       */
       function composer(placeholder, submitLabel, onSubmit, onCancel) {
         const field = h(doc, 'textarea', { class: 'windoid-input', rows: '2', placeholder, 'aria-label': placeholder });
         field.value = draft;
@@ -1018,7 +1205,7 @@
         send.disabled = !draft.trim();
         field.addEventListener('input', () => { draft = field.value; send.disabled = !draft.trim(); });
         const submit = () => { if (!send.disabled) onSubmit(draft.trim()); };
-        field.addEventListener('keydown', (event) => {
+        field.addEventListener('keydown', (/** @type {any} */ event) => {
           if (event.isComposing || event.keyCode === 229) return;
           if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); event.stopPropagation(); submit(); }
         });
@@ -1040,15 +1227,15 @@
         const n = session.pageNumber();
         handle.body.textContent = '';
         let list = [];
-        try { list = (adapter.comments(slideId) || []).filter((item) => item.slideId == null || String(item.slideId) === slideId); } catch (error) { note = tr('clio_comments_failed', String(error && error.message || error)); }
+        try { list = (adapter.comments(slideId) || []).filter((/** @type {any} */ item) => item.slideId == null || String(item.slideId) === slideId); } catch (error) { note = tr('clio_comments_failed', String(error && /** @type {any} */ (error).message || error)); }
         handle.setTitle(list.length ? tr('clio_stage_native_comments_title_count', n.at, list.length) : tr('clio_stage_native_comments_title', n.at));
         const sel = session.selection;
-        const anchor = sel && sel.shapeId ? session.shapes().find((sh) => sh.id === sel.shapeId) : null;
+        const anchor = sel && sel.shapeId ? session.shapes().find((/** @type {any} */ sh) => sh.id === sel.shapeId) : null;
         if (replyingTo == null) {
           handle.body.append(composer(
             anchor ? tr('clio_stage_native_comment_on_object', anchor.name || tr(READ_ONLY_KINDS[anchor.kind] || 'clio_stage_native_kind_text')) : tr('clio_stage_native_comment_on_page', n.at),
             tr('clio_comments_add'),
-            (text) => write(() => adapter.addComment(slideId, { ...(anchor ? { anchorShapeId: anchor.id } : {}), author: author(), text, date: stamp() })),
+            (/** @type {any} */ text) => write(() => adapter.addComment(slideId, { ...(anchor ? { anchorShapeId: anchor.id } : {}), author: author(), text, date: stamp() })),
           ));
         }
         if (note) { const alert = el('p', 'windoid-note', note); alert.setAttribute('role', 'alert'); handle.body.append(alert); }
@@ -1059,7 +1246,7 @@
           for (const entry of [item, ...replies]) {
             const head = h(doc, 'div', { class: 'windoid-comment-head' }, [el('span', 'windoid-author', entry.author || tr('clio_comments_author_unknown'))]);
             if (entry === item && entry.anchorShapeId) {
-              const target = session.shapes().find((sh) => sh.id === String(entry.anchorShapeId));
+              const target = session.shapes().find((/** @type {any} */ sh) => sh.id === String(entry.anchorShapeId));
               head.append(el('span', 'windoid-anchor', target ? (target.name || tr(READ_ONLY_KINDS[target.kind] || 'clio_stage_native_kind_text')) : tr('clio_stage_native_comment_anchor_gone')));
             }
             if (entry.date) head.append(el('span', 'windoid-date', String(entry.date).slice(0, 10)));
@@ -1068,7 +1255,7 @@
           }
           if (replyingTo === item.id) {
             box.append(composer(tr('clio_comments_reply_placeholder'), tr('clio_comments_reply_send'),
-              (text) => write(() => adapter.replyComment(item.id, { author: author(), text, date: stamp() })),
+              (/** @type {any} */ text) => write(() => adapter.replyComment(item.id, { author: author(), text, date: stamp() })),
               () => { replyingTo = null; draft = ''; draw(); }));
           } else if (fn(adapter, 'replyComment') && item.modern !== false) {
             // A legacy comment cannot carry a thread, so it gets no reply button.
@@ -1082,6 +1269,7 @@
         handle.place();
         if (rail) rail.update();
       }
+      /** @type {any} */
       const entry = { kind: 'comments', handle, refresh: () => { replyingTo = null; note = ''; draw(); } };
       if (rail) comments = entry; else windoid = entry;
       draw();
@@ -1095,16 +1283,16 @@
       const boxes = new Map();
       const unchecked = [];
       for (const el of pageEl.querySelectorAll('[data-shape-id]')) {
-        const sh = session.shapes().find((item) => item.id === el.dataset.shapeId);
+        const sh = session.shapes().find((/** @type {any} */ item) => item.id === el.dataset.shapeId);
         if (!sh) continue;
         const kind = sh.kind;
         if (!['text', 'shape', 'image'].includes(kind)) unchecked.push(sh);
         const text = el.querySelector('.csn-text');
-        const images = [...el.querySelectorAll('img')].map((img) => ({
+        const images = [...el.querySelectorAll('img')].map((/** @type {any} */ img) => ({
           naturalAR: img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 0,
           renderedAR: sh.w && sh.h ? sh.w / sh.h : 0,
         }));
-        if (kind === 'image' && !images.some((image) => image.naturalAR)) unchecked.push(sh);
+        if (kind === 'image' && !images.some((/** @type {any} */ image) => image.naturalAR)) unchecked.push(sh);
         boxes.set(sh.id, {
           box: { x: sh.x * PX_PER_PT, y: sh.y * PX_PER_PT, w: Math.max(1, sh.w) * PX_PER_PT, h: Math.max(1, sh.h) * PX_PER_PT },
           // Only text frames take part in the overlap rule: a title over a picture is a design, not a fault.
@@ -1116,6 +1304,7 @@
       }
       return { canvas: { width: size.w * PX_PER_PT, height: size.h * PX_PER_PT }, boxes, unchecked };
     }
+    /** @type {Record<string, any>} */
     const FINDING_KEYS = Object.freeze({
       off_slide: 'clio_stage_native_finding_off_slide',
       out_of_bounds: 'clio_stage_native_finding_out_of_bounds',
@@ -1136,7 +1325,7 @@
         handle = createWindoid(doc, rootEl, { title: tr('clio_stage_native_check_title', session.pageNumber().at), className: 'csn-check-windoid', onClose: () => { if (windoid && windoid.handle === handle) windoid = null; } });
         windoid = { kind: 'check', handle, refresh: () => draw() };
       }
-      const el = (tag, className, text) => h(doc, tag, { class: className, text });
+      const el = (/** @type {any} */ tag, /** @type {any} */ className, /** @type {any} */ text) => h(doc, tag, { class: className, text });
       function draw() {
         const n = session.pageNumber();
         handle.setTitle(tr('clio_stage_native_check_title', n.at));
@@ -1158,7 +1347,7 @@
         handle.body.append(el('p', 'csn-check-summary', findings.length ? tr('clio_stage_native_check_count', findings.length) : tr('clio_stage_native_check_none')));
         const ul = h(doc, 'ul', { class: 'csn-check-list' });
         for (const finding of findings) {
-          const sh = session.shapes().find((item) => item.id === finding.el);
+          const sh = session.shapes().find((/** @type {any} */ item) => item.id === finding.el);
           const name = sh ? (sh.name || tr(READ_ONLY_KINDS[sh.kind] || 'clio_stage_native_kind_text')) : '';
           const locate = h(doc, 'button', { type: 'button', class: 'btn', text: tr('clio_stage_native_check_locate') });
           locate.addEventListener('click', () => { if (sh) { session.select(sh.id); pageEl.querySelector(`[data-shape-id="${cssEscape(sh.id)}"]`)?.focus(); } });
@@ -1174,7 +1363,7 @@
         for (const sh of measured.unchecked) missed.push(tr('clio_stage_native_check_not_measured', sh.name || tr(READ_ONLY_KINDS[sh.kind] || READ_ONLY_KINDS.other)));
         if (missed.length) {
           handle.body.append(el('p', 'csn-check-head', tr('clio_stage_native_check_missed')));
-          handle.body.append(h(doc, 'ul', { class: 'csn-check-missed' }, missed.map((text) => el('li', '', text))));
+          handle.body.append(h(doc, 'ul', { class: 'csn-check-missed' }, missed.map((/** @type {any} */ text) => el('li', '', text))));
         }
         handle.body.append(el('p', 'csn-check-head', tr('clio_stage_native_check_yours')), el('p', 'windoid-hint', tr('clio_stage_native_check_yours_text')));
         handle.place();
@@ -1184,6 +1373,7 @@
     function refreshWindoid() { if (windoid) windoid.refresh(); if (comments) comments.refresh(); }
 
     /* -- first-save list and failure alert -- */
+    /** @type {Record<string, any>} */
     const LOSS_KINDS = Object.freeze({
       diagram: 'clio_stage_native_lost_kind_diagram',
       chart: 'clio_stage_native_lost_kind_chart',
@@ -1194,25 +1384,37 @@
       media: 'clio_stage_native_lost_kind_media',
       signature: 'clio_stage_native_lost_kind_signature',
     });
+    /**
+     * @param {any} [item]
+     * @returns {any}
+     */
     function lossName(item) {
       const kind = String(item.kind || item.what || '');
       if (Object.prototype.hasOwnProperty.call(LOSS_KINDS, kind)) return tr(LOSS_KINDS[kind]);
       return kind && /\s|[^\x00-\x7f]/.test(kind) ? kind : tr('clio_stage_native_lost_kind_other');
     }
+    /**
+     * @param {any} [item]
+     * @returns {any}
+     */
     function lossWhere(item) {
       if (item.slideId == null && item.slide == null) return '';
-      const index = session.slides().findIndex((slide) => slide.id === String(item.slideId ?? item.slide));
+      const index = session.slides().findIndex((/** @type {any} */ slide) => slide.id === String(item.slideId ?? item.slide));
       return index >= 0 ? tr('clio_stage_native_page_n', index + 1) : '';
     }
+    /**
+     * @param {any} [report]
+     * @returns {any}
+     */
     function confirmList(report) {
-      return new Promise((resolve) => {
-        const itemText = (item) => {
+      return new Promise((/** @type {any} */ resolve) => {
+        const itemText = (/** @type {any} */ item) => {
           const page = item.kind === 'notes' ? Number(item.page) : NaN;
           if (Number.isInteger(page) && page > 0) return tr('clio_stage_native_lost_notes_page', page);
           return [lossWhere(item), lossName(item)].filter(Boolean).join(' · ');
         };
-        const items = (list) => {
-          const shown = list.slice(0, 6).map((item) => h(doc, 'li', { text: itemText(item) }));
+        const items = (/** @type {any} */ list) => {
+          const shown = list.slice(0, 6).map((/** @type {any} */ item) => h(doc, 'li', { text: itemText(item) }));
           if (list.length > 6) shown.push(h(doc, 'li', { text: tr('clio_stage_native_first_save_more', list.length - 6) }));
           return h(doc, 'ul', {}, shown);
         };
@@ -1233,14 +1435,14 @@
         const previous = doc.activeElement;
         layer.replaceChildren(dialog);
         layer.hidden = false;
-        const done = (choice) => {
+        const done = (/** @type {any} */ choice) => {
           dialog.remove();
           layer.hidden = true;
           if (previous && previous.isConnected && typeof previous.focus === 'function') previous.focus(); else railFocus();
           resolve(choice);
         };
-        dialog.addEventListener('click', (event) => { const button = event.target.closest('button[data-choice]'); if (button) done(button.dataset.choice); });
-        dialog.addEventListener('keydown', (event) => {
+        dialog.addEventListener('click', (/** @type {any} */ event) => { const button = event.target.closest('button[data-choice]'); if (button) done(button.dataset.choice); });
+        dialog.addEventListener('keydown', (/** @type {any} */ event) => {
           if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); done('cancel'); return; }
           if (event.key === 'Tab') { event.preventDefault(); (doc.activeElement === cancel ? store : cancel).focus(); }
           if (event.metaKey || event.ctrlKey) { event.preventDefault(); event.stopPropagation(); }
@@ -1260,6 +1462,11 @@
     // name the theme's fonts, so they are read the way the codec draws them.
     const DEFAULT_DOC_FONT = 'Arial,"Arimo",sans-serif';
     const fontStackCache = new Map();
+    /**
+     * @param {any} [slideId]
+     * @param {any} [name]
+     * @returns {any}
+     */
     function docFontStack(slideId, name) {
       const L = root.L;
       if (!L || typeof L.fontStack !== 'function') return DEFAULT_DOC_FONT;
@@ -1269,7 +1476,7 @@
       try {
         if (typeof L.style?.font === 'function' && L.model && typeof L.model.design === 'function' && (face === '' || face.startsWith('+'))) {
           const docModel = fn(session.adapter, 'presentation') ? session.adapter.presentation() : null;
-          const at = session.slides().findIndex((slide) => slide.id === slideId);
+          const at = session.slides().findIndex((/** @type {any} */ slide) => slide.id === slideId);
           const slide = docModel && at >= 0 ? docModel.slides[at] : null;
           if (slide) face = String(L.style.font(face, L.model.design(docModel, slide)) || face);
         }
@@ -1279,6 +1486,12 @@
       fontStackCache.set(key, stack);
       return stack;
     }
+    /**
+     * @param {any} [sh]
+     * @param {any} [slideId]
+     * @param {any} [readOnly]
+     * @returns {any}
+     */
     function drawShape(sh, slideId = session.slideId, readOnly = false) {
       const editable = !readOnly && sh.editable;
       const el = h(doc, 'div', {
@@ -1291,7 +1504,7 @@
       for (const [prop, value] of [['--x', sh.x], ['--y', sh.y], ['--w', Math.max(1, sh.w)], ['--h', Math.max(1, sh.h)]]) el.style.setProperty(prop, `${value}px`);
       const sel = readOnly ? null : session.selection;
       if (sel && sel.shapeId === sh.id) el.classList.add('is-selected');
-      const hasText = sh.paragraphs.some((para) => para.runs.length);
+      const hasText = sh.paragraphs.some((/** @type {any} */ para) => para.runs.length);
       if (sh.kind === 'image' && sh.imageUrl) {
         el.append(h(doc, 'img', { src: sh.imageUrl, alt: sh.name || tr('clio_stage_native_kind_picture'), draggable: 'false' }));
       } else if (!(sh.kind === 'text' || (sh.kind === 'shape' && hasText))) {
@@ -1334,7 +1547,7 @@
       pageEl.style.setProperty('--page-h', `${size.h}px`);
       const bg = session.background();
       if (bg) pageEl.style.setProperty('--page-bg', bg); else pageEl.style.removeProperty('--page-bg');
-      pageEl.replaceChildren(...session.shapes().map((sh) => drawShape(sh, session.slideId)));
+      pageEl.replaceChildren(...session.shapes().map((/** @type {any} */ sh) => drawShape(sh, session.slideId)));
       const n = session.pageNumber();
       pageEl.setAttribute('aria-label', tr('clio_stage_native_page_label', n.at, n.of));
       fit();
@@ -1353,6 +1566,11 @@
        machinery (features/clio-stage-show.js); this surface only feeds it the
        adapter's own reading of a page, drawn read-only the way the editor draws
        it, at the file's own pt geometry, scaled to the screen. -- */
+    /**
+     * @param {any} [host]
+     * @param {any} [at]
+     * @returns {any}
+     */
     function mountShowPage(host, at) {
       const slide = session.slides()[at];
       if (!slide) return null;
@@ -1363,11 +1581,15 @@
       });
       const bg = session.background(slide.id);
       if (bg) page.style.setProperty('--page-bg', bg);
-      page.replaceChildren(...session.shapes(slide.id).map((sh) => drawShape(sh, slide.id, true)));
+      page.replaceChildren(...session.shapes(slide.id).map((/** @type {any} */ sh) => drawShape(sh, slide.id, true)));
       const fitBox = h(doc, 'div', { class: 'csn-fit' }, [page]);
       host.append(fitBox);
       return page;
     }
+    /**
+     * @param {any} [host]
+     * @returns {any}
+     */
     function scaleShowPage(host) {
       const room = host?.parentElement;
       const fitBox = host?.querySelector('.csn-fit');
@@ -1386,24 +1608,24 @@
     const show = root.AISystem6ClioStageShow?.create({
       count: () => session.slides().length,
       title: () => opts.fileName || tr('clio_stage_title'),
-      currentAt: () => session.slides().findIndex((slide) => slide.id === session.slideId),
-      mount: (host, at) => mountShowPage(host, at),
-      scale: (host) => scaleShowPage(host),
-      notes: (at, el) => {
+      currentAt: () => session.slides().findIndex((/** @type {any} */ slide) => slide.id === session.slideId),
+      mount: (/** @type {any} */ host, /** @type {any} */ at) => mountShowPage(host, at),
+      scale: (/** @type {any} */ host) => scaleShowPage(host),
+      notes: (/** @type {any} */ at, /** @type {any} */ el) => {
         const slide = session.slides()[at];
         el.textContent = slide ? session.notes(slide.id) : '';
       },
-      thumbTitle: (at) => {
+      thumbTitle: (/** @type {any} */ at) => {
         const slide = session.slides()[at];
         return slide ? (session.slideTitle(slide.id) || '') : '';
       },
-      openOverview: (at) => { openOverview(at); },
+      openOverview: (/** @type {any} */ at) => { openOverview(at); },
       begin: () => { commitPending(); },
-      finish: (fromIndex) => {
+      finish: (/** @type {any} */ fromIndex) => {
         const slide = session.slides()[fromIndex];
         if (slide) session.setSlide(slide.id);
       },
-      status: (key) => session.setReceipt(key, 'info'),
+      status: (/** @type {any} */ key) => session.setReceipt(key, 'info'),
       holdWake: () => (fn(root.AISystem6WebPlatform, 'holdScreenWakeLock') ? root.AISystem6WebPlatform.holdScreenWakeLock('clioStage') : undefined),
       releaseWake: () => (fn(root.AISystem6WebPlatform, 'releaseScreenWakeLock') ? root.AISystem6WebPlatform.releaseScreenWakeLock('clioStage') : undefined),
       menuDirty: refreshMenus,
@@ -1411,7 +1633,9 @@
     }) || null;
 
     /* -- the page overview: the deck as a light table over the editor -- */
+    /** @type {any} */
     let overviewLayer = null;
+    /** @type {any} */
     let overviewGrid = null;
     function closeOverview() {
       overviewGrid?.stop?.();
@@ -1422,6 +1646,10 @@
       refreshMenus();
       railFocus();
     }
+    /**
+     * @param {any} [at]
+     * @returns {any}
+     */
     function openOverview(at = -1) {
       if (!root.AISystem6ClioStageShow || overviewLayer) return;
       const slide = at >= 0 ? session.slides()[at] : null;
@@ -1439,37 +1667,41 @@
       rootEl.append(overviewLayer);
       overviewGrid = root.AISystem6ClioStageShow.overview(body, {
         count: () => session.slides().length,
-        title: (index) => {
+        title: (/** @type {any} */ index) => {
           const slide = session.slides()[index];
           return slide ? (session.slideTitle(slide.id) || '') : '';
         },
-        currentAt: () => session.slides().findIndex((item) => item.id === session.slideId),
+        currentAt: () => session.slides().findIndex((/** @type {any} */ item) => item.id === session.slideId),
         aspect: () => {
           const size = session.pageSize();
           return size.w > 0 && size.h > 0 ? `${size.w} / ${size.h}` : '16 / 9';
         },
         editable: () => !!session.commandState('slide.move')?.enabled,
-        open: (index) => {
+        open: (/** @type {any} */ index) => {
           closeOverview();
           const slide = session.slides()[index];
           if (slide) { session.setSlide(slide.id); render(); refreshMenus(); }
         },
-        presentFrom: (index) => runPresent(index),
-        move: (from, to) => {
+        presentFrom: (/** @type {any} */ index) => runPresent(index),
+        move: (/** @type {any} */ from, /** @type {any} */ to) => {
           const out = session.moveSlide(from, to);
           if (out.status === 'ok') { render(); refreshWindoid(); refreshMenus(); }
           return out;
         },
-        mount: (host, index) => mountShowPage(host, index),
-        scale: (host) => scaleShowPage(host),
+        mount: (/** @type {any} */ host, /** @type {any} */ index) => mountShowPage(host, index),
+        scale: (/** @type {any} */ host) => scaleShowPage(host),
       });
       head.querySelector('.csn-overview-close')?.addEventListener('click', () => closeOverview());
-      overviewLayer.addEventListener('keydown', (event) => {
+      overviewLayer.addEventListener('keydown', (/** @type {any} */ event) => {
         if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); event.stopPropagation(); closeOverview(); }
       });
       refreshMenus();
       head.querySelector('.csn-overview-close')?.focus();
     }
+    /**
+     * @param {any} [at]
+     * @returns {Promise<any>}
+     */
     async function runPresent(at) {
       if (session.composing || !commitPending()) return false;
       if (!show || show.state.active) return false;
@@ -1480,7 +1712,7 @@
     }
     function drawRail() {
       const current = session.slideId;
-      railEl.replaceChildren(...session.slides().map((slide, i) => {
+      railEl.replaceChildren(...session.slides().map((/** @type {any} */ slide, /** @type {any} */ i) => {
         const title = session.slideTitle(slide.id) || tr('clio_stage_native_untitled');
         const li = h(doc, 'li', {
           role: 'option', tabindex: slide.id === current ? '0' : '-1', 'aria-selected': String(slide.id === current),
@@ -1512,8 +1744,8 @@
       setPopLabel(viewBtn, tr(overviewLayer ? 'clio_stage_overview' : 'clio_stage_native_view_edit'));
       const listed = session.commands();
       const current = session.currentSlide();
-      const layout = current && session.layouts().find((item) => item.id === current.layoutId);
-      layoutBtn.hidden = !listed.some((command) => command.id === 'slide.layout');
+      const layout = current && session.layouts().find((/** @type {any} */ item) => item.id === current.layoutId);
+      layoutBtn.hidden = !listed.some((/** @type {any} */ command) => command.id === 'slide.layout');
       setPopLabel(layoutBtn, tr('clio_stage_native_layout_popup', layout ? layout.name : tr('clio_stage_native_layout_unknown')));
       // S1: the title names the presentation only.
       if (titleEl) titleEl.textContent = opts.fileName || tr('clio_stage_title');
@@ -1535,20 +1767,38 @@
     const MOTION_CLASSES = ['entr', 'exit', 'emph'];
     let addClass = 'entr';
     let addEffect = 'fade';
+    /**
+     * @param {any} [label]
+     * @param {any} [items]
+     * @param {any} [onPick]
+     * @param {any} [labelKey]
+     * @returns {any}
+     */
     function popChoice(label, items, onPick, labelKey) {
       const button = popButton();
       setPopLabel(button, label);
-      button.addEventListener('click', () => openMenu(button, items.map((item) => ({ id: String(item.id), label: item.label, checked: item.checked, run: () => onPick(item.id) })), labelKey));
+      button.addEventListener('click', () => openMenu(button, items.map((/** @type {any} */ item) => ({ id: String(item.id), label: item.label, checked: item.checked, run: () => onPick(item.id) })), labelKey));
       return button;
     }
+    /**
+     * @param {any} [redraw]
+     * @param {any} [call]
+     * @returns {any}
+     */
     function motionAct(redraw, call) {
       if (session.confirming || session.closed) return;
       let out;
-      try { out = call(session.adapter); } catch (error) { out = { status: 'failed', message: String(error && error.message || error) }; }
+      try { out = call(session.adapter); } catch (error) { out = { status: 'failed', message: String(error && /** @type {any} */ (error).message || error) }; }
       if (blocked(out)) session.setReceipt('clio_stage_native_receipt_refused', 'blocked', [String(out.message || out.code || '')]); else session.afterEdit();
       refreshMenus();
       redraw();
     }
+    /**
+     * @param {any} [ms]
+     * @param {any} [onChange]
+     * @param {any} [label]
+     * @returns {any}
+     */
     function seconds(ms, onChange, label) {
       const input = h(doc, 'input', { type: 'number', min: '0', step: '0.1', class: 'windoid-input csn-motion-num', 'aria-label': label });
       input.value = String(Math.round(ms) / 1000);
@@ -1563,8 +1813,8 @@
         handle = createWindoid(doc, rootEl, { title: tr('clio_stage_motion_title'), className: 'csn-motion-windoid', onClose: () => { if (windoid && windoid.handle === handle) windoid = null; } });
         windoid = { kind: 'motion', handle, refresh: () => draw() };
       }
-      const el = (tag, className, text) => h(doc, tag, { class: className, text });
-      const act = (call) => motionAct(draw, call);
+      const el = (/** @type {any} */ tag, /** @type {any} */ className, /** @type {any} */ text) => h(doc, tag, { class: className, text });
+      const act = (/** @type {any} */ call) => motionAct(draw, call);
       function draw() {
         const adapter = session.adapter;
         const slideId = session.slideId;
@@ -1575,58 +1825,58 @@
         handle.body.append(el('p', 'csn-check-head', tr('clio_stage_motion_animations')));
         if (!list.length) handle.body.append(el('p', 'windoid-empty', tr('clio_stage_motion_none')));
         const ol = h(doc, 'ol', { class: 'csn-motion-list' });
-        list.forEach((a, i) => {
+        list.forEach((/** @type {any} */ a, /** @type {any} */ i) => {
           const effects = adapter.animationEffects(a.cls);
           const row = h(doc, 'li', { class: 'csn-motion-row', dataset: { animId: a.id } }, [
             el('b', 'csn-motion-name', `${i + 1}. ${a.shapeName || tr('clio_stage_native_kind_text')}`),
             el('span', 'csn-motion-kind', tr('clio_stage_motion_class_' + a.cls)),
-            popChoice(a.name, effects.map((e) => ({ id: e.eff, label: e.name, checked: e.eff === a.eff })), (eff) => act((ad) => ad.setAnimation(slideId, a.id, { eff })), 'clio_stage_motion_effect'),
-            popChoice(tr('clio_stage_motion_trigger_' + a.trigger), TRIGGERS.map((t) => ({ id: t, label: tr('clio_stage_motion_trigger_' + t), checked: t === a.trigger })), (trigger) => act((ad) => ad.setAnimation(slideId, a.id, { trigger })), 'clio_stage_motion_trigger'),
-            h(doc, 'label', { class: 'csn-motion-field' }, [tr('clio_stage_motion_delay'), seconds(a.delay, (ms) => act((ad) => ad.setAnimation(slideId, a.id, { delay: ms })), tr('clio_stage_motion_delay'))]),
-            h(doc, 'label', { class: 'csn-motion-field' }, [tr('clio_stage_motion_duration'), seconds(a.dur, (ms) => act((ad) => ad.setAnimation(slideId, a.id, { dur: ms })), tr('clio_stage_motion_duration'))]),
+            popChoice(a.name, effects.map((/** @type {any} */ e) => ({ id: e.eff, label: e.name, checked: e.eff === a.eff })), (/** @type {any} */ eff) => act((/** @type {any} */ ad) => ad.setAnimation(slideId, a.id, { eff })), 'clio_stage_motion_effect'),
+            popChoice(tr('clio_stage_motion_trigger_' + a.trigger), TRIGGERS.map((/** @type {any} */ item) => ({ id: item, label: tr('clio_stage_motion_trigger_' + item), checked: item === a.trigger })), (/** @type {any} */ trigger) => act((/** @type {any} */ ad) => ad.setAnimation(slideId, a.id, { trigger })), 'clio_stage_motion_trigger'),
+            h(doc, 'label', { class: 'csn-motion-field' }, [tr('clio_stage_motion_delay'), seconds(a.delay, (/** @type {any} */ ms) => act((/** @type {any} */ ad) => ad.setAnimation(slideId, a.id, { delay: ms })), tr('clio_stage_motion_delay'))]),
+            h(doc, 'label', { class: 'csn-motion-field' }, [tr('clio_stage_motion_duration'), seconds(a.dur, (/** @type {any} */ ms) => act((/** @type {any} */ ad) => ad.setAnimation(slideId, a.id, { dur: ms })), tr('clio_stage_motion_duration'))]),
           ]);
           const tools = h(doc, 'span', { class: 'csn-motion-tools' });
-          const tool = (text, label, disabled, call) => {
+          const tool = (/** @type {any} */ text, /** @type {any} */ label, /** @type {any} */ disabled, /** @type {any} */ call) => {
             const b = h(doc, 'button', { type: 'button', class: 'btn', text, 'aria-label': label });
             b.disabled = disabled;
             b.addEventListener('click', () => act(call));
             tools.append(b);
           };
-          tool('↑', tr('clio_stage_motion_up'), i === 0, (ad) => ad.moveAnimation(slideId, a.id, -1));
-          tool('↓', tr('clio_stage_motion_down'), i === list.length - 1, (ad) => ad.moveAnimation(slideId, a.id, 1));
-          tool('✕', tr('clio_stage_motion_remove'), false, (ad) => ad.removeAnimation(slideId, a.id));
+          tool('↑', tr('clio_stage_motion_up'), i === 0, (/** @type {any} */ ad) => ad.moveAnimation(slideId, a.id, -1));
+          tool('↓', tr('clio_stage_motion_down'), i === list.length - 1, (/** @type {any} */ ad) => ad.moveAnimation(slideId, a.id, 1));
+          tool('✕', tr('clio_stage_motion_remove'), false, (/** @type {any} */ ad) => ad.removeAnimation(slideId, a.id));
           row.append(tools);
           ol.append(row);
         });
         handle.body.append(ol);
         // Add: the class and effect, then the selected object.
         const sel = session.selection;
-        const target = sel && sel.shapeId ? session.shapes().find((sh) => sh.id === sel.shapeId) : null;
+        const target = sel && sel.shapeId ? session.shapes().find((/** @type {any} */ sh) => sh.id === sel.shapeId) : null;
         const effects = adapter.animationEffects(addClass);
-        if (!effects.some((e) => e.eff === addEffect)) addEffect = effects[0].eff;
+        if (!effects.some((/** @type {any} */ e) => e.eff === addEffect)) addEffect = effects[0].eff;
         const addBtn = h(doc, 'button', { type: 'button', class: 'btn default', text: tr('clio_stage_motion_add') });
         addBtn.disabled = !target;
-        addBtn.addEventListener('click', () => act((ad) => ad.addAnimation(slideId, target.id, addClass, addEffect)));
+        addBtn.addEventListener('click', () => act((/** @type {any} */ ad) => ad.addAnimation(slideId, target.id, addClass, addEffect)));
         handle.body.append(h(doc, 'div', { class: 'csn-motion-add' }, [
-          popChoice(tr('clio_stage_motion_class_' + addClass), MOTION_CLASSES.map((c) => ({ id: c, label: tr('clio_stage_motion_class_' + c), checked: c === addClass })), (c) => { addClass = c; draw(); }, 'clio_stage_motion_class'),
-          popChoice(effects.find((e) => e.eff === addEffect).name, effects.map((e) => ({ id: e.eff, label: e.name, checked: e.eff === addEffect })), (e) => { addEffect = e; draw(); }, 'clio_stage_motion_effect'),
+          popChoice(tr('clio_stage_motion_class_' + addClass), MOTION_CLASSES.map((/** @type {any} */ c) => ({ id: c, label: tr('clio_stage_motion_class_' + c), checked: c === addClass })), (/** @type {any} */ c) => { addClass = c; draw(); }, 'clio_stage_motion_class'),
+          popChoice(effects.find((/** @type {any} */ e) => e.eff === addEffect).name, effects.map((/** @type {any} */ e) => ({ id: e.eff, label: e.name, checked: e.eff === addEffect })), (/** @type {any} */ e) => { addEffect = e; draw(); }, 'clio_stage_motion_effect'),
           addBtn,
         ]));
         handle.body.append(el('p', 'windoid-hint', target ? tr('clio_stage_motion_add_to', target.name || tr(READ_ONLY_KINDS[target.kind] || 'clio_stage_native_kind_text')) : tr('clio_stage_motion_add_select')));
         // Transition of this page.
         if (fn(adapter, 'transition')) {
-          const t = adapter.transition(slideId);
+          const transition = adapter.transition(slideId);
           const presets = adapter.transitions();
           const click = h(doc, 'input', { type: 'checkbox' });
-          click.checked = t.click;
-          click.addEventListener('change', () => act((ad) => ad.setTransition(slideId, { click: click.checked })));
+          click.checked = transition.click;
+          click.addEventListener('change', () => act((/** @type {any} */ ad) => ad.setTransition(slideId, { click: click.checked })));
           handle.body.append(
             el('p', 'csn-check-head', tr('clio_stage_motion_transition')),
             h(doc, 'div', { class: 'csn-motion-row csn-motion-transition' }, [
-              popChoice(t.name, presets.map((p) => ({ id: p.index, label: p.name, checked: p.index === t.preset })), (preset) => act((ad) => ad.setTransition(slideId, { preset })), 'clio_stage_motion_transition'),
-              h(doc, 'label', { class: 'csn-motion-field' }, [tr('clio_stage_motion_duration'), seconds(t.dur, (ms) => act((ad) => ad.setTransition(slideId, { dur: ms })), tr('clio_stage_motion_duration'))]),
+              popChoice(transition.name, presets.map((/** @type {any} */ p) => ({ id: p.index, label: p.name, checked: p.index === transition.preset })), (/** @type {any} */ preset) => act((/** @type {any} */ ad) => ad.setTransition(slideId, { preset })), 'clio_stage_motion_transition'),
+              h(doc, 'label', { class: 'csn-motion-field' }, [tr('clio_stage_motion_duration'), seconds(transition.dur, (/** @type {any} */ ms) => act((/** @type {any} */ ad) => ad.setTransition(slideId, { dur: ms })), tr('clio_stage_motion_duration'))]),
               h(doc, 'label', { class: 'csn-motion-field' }, [click, tr('clio_stage_motion_on_click')]),
-              h(doc, 'label', { class: 'csn-motion-field' }, [tr('clio_stage_motion_after'), seconds(t.after || 0, (ms) => act((ad) => ad.setTransition(slideId, { after: ms || null })), tr('clio_stage_motion_after'))]),
+              h(doc, 'label', { class: 'csn-motion-field' }, [tr('clio_stage_motion_after'), seconds(transition.after || 0, (/** @type {any} */ ms) => act((/** @type {any} */ ad) => ad.setTransition(slideId, { after: ms || null })), tr('clio_stage_motion_after'))]),
             ]),
           );
         }
@@ -1649,7 +1899,7 @@
         for (const field of fields) {
           const input = h(doc, 'input', { type: 'text', class: 'windoid-input', 'aria-label': tr('clio_stage_notes_master_' + field.kind) });
           input.value = field.text;
-          input.addEventListener('change', () => motionAct(draw, (ad) => ad.setNotesMaster(field.kind, input.value)));
+          input.addEventListener('change', () => motionAct(draw, (/** @type {any} */ ad) => ad.setNotesMaster(field.kind, input.value)));
           handle.body.append(h(doc, 'label', { class: 'csn-motion-field csn-notes-master-field' }, [tr('clio_stage_notes_master_' + field.kind), input]));
         }
         handle.body.append(h(doc, 'p', { class: 'windoid-hint', text: tr('clio_stage_notes_master_hint') }));
@@ -1660,13 +1910,19 @@
     // 打印讲义: the page's own drawing at thumbnail size, laid on sheets in a layer the print
     // stylesheet shows alone; the browser's dialog does the rest (the same road as ClioWrite's 打印).
     const HANDOUT_CHOICES = [{ perPage: 1 }, { perPage: 2 }, { perPage: 3 }, { perPage: 4 }, { perPage: 6 }, { perPage: 9 }, { notes: true }];
+    /** @type {Record<string, any>} */
     const HANDOUT_THUMB_PX = { 1: 560, 2: 420, 3: 300, 4: 300, 6: 260, 9: 190, notes: 480 };
+    /** @type {any} */
     let printCleanup = null;
     function endHandout() {
       if (printCleanup) { root.removeEventListener('afterprint', printCleanup); printCleanup = null; }
       doc.body.classList.remove('is-csn-printing');
-      doc.querySelectorAll('body > .csn-handout').forEach((node) => node.remove());
+      doc.querySelectorAll('body > .csn-handout').forEach((/** @type {any} */ node) => node.remove());
     }
+    /**
+     * @param {any} [layout]
+     * @returns {any}
+     */
     function printHandout(layout) {
       if (typeof root.print !== 'function') { session.setReceipt('clio_stage_handout_no_print', 'blocked'); return; }
       endHandout();
@@ -1676,9 +1932,9 @@
       const key = layout.notes ? 'notes' : layout.perPage;
       const width = HANDOUT_THUMB_PX[key];
       const scale = width / size.w;
-      const master = fn(session.adapter, 'notesMaster') ? Object.fromEntries(session.adapter.notesMaster().map((f) => [f.kind, f.text])) : {};
+      const master = fn(session.adapter, 'notesMaster') ? Object.fromEntries(session.adapter.notesMaster().map((/** @type {any} */ f) => [f.kind, f.text])) : {};
       const sheet = h(doc, 'div', { class: 'clio-stage-native-show csn-handout', dataset: { layout: String(key), sheets: String(pages.length) } });
-      pages.forEach((group, sheetAt) => {
+      pages.forEach((/** @type {any} */ group, /** @type {any} */ sheetAt) => {
         const grid = h(doc, 'div', { class: 'csn-handout-grid' });
         for (const at of group) {
           const thumb = h(doc, 'div', { class: 'csn-handout-thumb' });
@@ -1710,7 +1966,7 @@
     }
     function chooseHandout() {
       if (!session.commandState('handout.print').enabled) return;
-      openMenu(viewBtn, HANDOUT_CHOICES.map((choice) => ({
+      openMenu(viewBtn, HANDOUT_CHOICES.map((/** @type {any} */ choice) => ({
         id: 'handout:' + (choice.notes ? 'notes' : choice.perPage),
         label: choice.notes ? tr('clio_stage_handout_notes') : tr('clio_stage_handout_per_page', choice.perPage),
         run: () => printHandout(choice),
@@ -1724,27 +1980,27 @@
       { id: 'page.overview', label: tr('clio_stage_overview'), checked: !!overviewLayer, run: () => { if (!overviewLayer) runCommand('page.overview'); } },
     ], 'menu_view'));
     on(layoutBtn, 'click', chooseLayout);
-    on(railEl, 'click', (event) => {
+    on(railEl, 'click', (/** @type {any} */ event) => {
       const li = event.target.closest('li[data-slide-id]');
       if (!li || !commitPending()) return;
       if (session.setSlide(li.dataset.slideId)) { refreshWindoid(); railFocus(); refreshMenus(); }
     });
-    on(railEl, 'keydown', (event) => {
+    on(railEl, 'keydown', (/** @type {any} */ event) => {
       if (event.isComposing || event.keyCode === 229 || event.metaKey || event.ctrlKey || event.altKey) return;
-      const delta = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      const delta = /** @type {Record<string, number>} */ ({ ArrowDown: 1, ArrowUp: -1 })[event.key];
       if (!delta) return;
       event.preventDefault();
       event.stopPropagation();
       turn(delta);
     });
-    on(pageEl, 'click', (event) => {
+    on(pageEl, 'click', (/** @type {any} */ event) => {
       const runEl = event.target.closest('.csn-run[tabindex]');
       if (runEl) { if (!runEditor || runEditor.el !== runEl) startRunEdit(runEl); return; }
       const shapeEl = event.target.closest('[data-shape-id]');
       if (runEditor) closeRunEditor(false);
       session.select(shapeEl ? shapeEl.dataset.shapeId : null);
     });
-    on(pageEl, 'keydown', (event) => {
+    on(pageEl, 'keydown', (/** @type {any} */ event) => {
       if (event.isComposing || event.keyCode === 229) return;
       const target = event.target;
       if (runEditor && runEditor.el === target) {
@@ -1757,19 +2013,19 @@
     let editorComposing = false;
     on(pageEl, 'compositionstart', () => { editorComposing = true; session.composing = true; });
     on(pageEl, 'compositionend', () => { editorComposing = false; session.composing = false; });
-    on(pageEl, 'focusout', (event) => {
+    on(pageEl, 'focusout', (/** @type {any} */ event) => {
       if (runEditor && runEditor.el === event.target && !editorComposing) closeRunEditor(false);
     });
     let notesComposing = false;
     on(notesEl, 'compositionstart', () => { notesComposing = true; session.composing = true; });
     on(notesEl, 'compositionend', () => { notesComposing = false; session.composing = false; });
     on(notesEl, 'blur', () => { if (!notesComposing && !disposed) commitNotes(); });
-    on(notesEl, 'keydown', (event) => {
+    on(notesEl, 'keydown', (/** @type {any} */ event) => {
       if (event.isComposing || notesComposing || event.keyCode === 229) return;
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); notesEl.value = session.notes(); railFocus(); }
     });
     // ⌘E, ⌘S, ⌘M, ⌘K, ⌘[ and ⌘] live on the surface; none is taken while an input method is composing.
-    on(rootEl, 'keydown', (event) => {
+    on(rootEl, 'keydown', (/** @type {any} */ event) => {
       if (event.isComposing || event.keyCode === 229 || session.composing) return;
       if (!commandKey(event) || event.altKey || event.shiftKey) return;
       const id = keyCommand(session, event);
@@ -1798,7 +2054,7 @@
       comments = null;
       if (resizeObserver) resizeObserver.disconnect();
       offSession();
-      cleanups.splice(0).forEach((off) => { try { off(); } catch (error) { /* gone */ } });
+      cleanups.splice(0).forEach((/** @type {any} */ off) => { try { off(); } catch (error) { /* gone */ } });
       rootEl.remove();
       windowEl.classList.remove('is-native-mounted');
       windowEl.dataset.cwf = 'n'; // back to the route view: 交给 Clio… greys
@@ -1814,11 +2070,11 @@
       render();
       if (rail) {
         rail.bind({
-          show: (id) => { if (id === 'comments') showComments(); },
+          show: (/** @type {any} */ id) => { if (id === 'comments') showComments(); },
           // The pending count is this page's open threads — the list the panel shows.
           count: () => {
             if (!session.commentsAvailable()) return 0;
-            try { return (session.adapter.comments(session.slideId) || []).filter((item) => item.parentId == null && !item.done && (item.slideId == null || String(item.slideId) === session.slideId)).length; } catch (error) { return 0; }
+            try { return (session.adapter.comments(session.slideId) || []).filter((/** @type {any} */ item) => item.parentId == null && !item.done && (item.slideId == null || String(item.slideId) === session.slideId)).length; } catch (error) { return 0; }
           },
           name: () => opts.fileName || '',
         });
@@ -1841,7 +2097,8 @@
       show,
       // The find windoid's select-a-match: bring the slide forward and put the
       // page's selection on the text box, or the caret range on the notes.
-      revealFindMatch(locator) {
+      /** @param {any} locator */
+    revealFindMatch(locator) {
         if (!locator) return false;
         closeRunEditor(false);
         if (!session.setSlide(String(locator.slide))) return false;
@@ -1861,6 +2118,11 @@
     };
   }
 
+  /**
+   * @param {any} [session]
+   * @param {any} [event]
+   * @returns {any}
+   */
   function keyCommand(session, event) {
     const key = String(event.key || '').toLowerCase();
     // ⇧⌘S is Save As… (N0), which the desk's shortcut table takes.
@@ -1877,17 +2139,24 @@
 
   /* -------------------------------------------------------------- the API */
 
+  /** @type {any} */
   let active = null;   // { record, mountedName, fileName, session, surface }
+  /** @type {any} */
   let opening = null;
 
   const nativeHost = () => root.AISystem6ClioWorks;
   function hostCalls() {
     return {
-      save: fn(nativeHost(), 'saveNativeDocument') ? (name) => nativeHost().saveNativeDocument(name) : (async () => ({ ok: false, reason: 'unavailable' })),
-      revert: fn(nativeHost(), 'revertNativeDocument') ? (name) => nativeHost().revertNativeDocument(name) : undefined,
+      save: fn(nativeHost(), 'saveNativeDocument') ? (/** @type {any} */ name) => nativeHost().saveNativeDocument(name) : (async () => ({ ok: false, reason: 'unavailable' })),
+      revert: fn(nativeHost(), 'revertNativeDocument') ? (/** @type {any} */ name) => nativeHost().revertNativeDocument(name) : undefined,
     };
   }
 
+  /**
+   * @param {any} [record]
+   * @param {any} [meta]
+   * @returns {Promise<any>}
+   */
   async function openPresentation(record, meta = {}) {
     if (opening) await opening.catch(() => null);
     const run = openNow(record, meta);
@@ -1895,6 +2164,11 @@
     try { return await run; } finally { if (opening === run) opening = null; }
   }
 
+  /**
+   * @param {any} [record]
+   * @param {any} [meta]
+   * @returns {Promise<any>}
+   */
   async function openNow(record, meta) {
     const adapter = record && record.liveAdapter;
     const readable = adapter && ((fn(adapter, 'slides') && fn(adapter, 'shapes')) || fn(adapter, 'presentation'));
@@ -1903,7 +2177,7 @@
     const fileName = meta.fileName || record.fileName || mountedName;
     // One session per file: a second open brings the first forward.
     if (active && active.mountedName === mountedName) {
-      if (typeof root.openWindow === 'function') await root.openWindow('clioStage');
+      if (typeof root.AISystem6WindowManager?.openWindow === 'function') await root.AISystem6WindowManager.openWindow('clioStage');
       active.surface.focus();
       return { ok: true, reason: 'focused' };
     }
@@ -1911,18 +2185,19 @@
       const answer = await closePresentation();
       if (answer === 'cancelled') return { ok: false, reason: 'cancelled' };
     }
-    if (typeof root.openWindow === 'function') await root.openWindow('clioStage');
+    if (typeof root.AISystem6WindowManager?.openWindow === 'function') await root.AISystem6WindowManager.openWindow('clioStage');
     const windowEl = root.document.querySelector('[data-window="clioStage"]');
     if (!windowEl) return { ok: false, reason: 'no-window' };
 
+    /** @type {any} */
     const entry = { record, mountedName, fileName, session: null, surface: null };
     const session = createSession(adapter, {
       fileName,
       mountedName,
       host: hostCalls(),
       readAdapter: () => record.liveAdapter,
-      confirmList: (report) => entry.surface.confirmList(report),
-      alertFailure: (result) => entry.surface.alertFailure(result),
+      confirmList: (/** @type {any} */ report) => entry.surface.confirmList(report),
+      alertFailure: (/** @type {any} */ result) => entry.surface.alertFailure(result),
       onHistory: () => entry.surface && entry.surface.afterHistory(),
       checkAvailable: () => !!root.AISystem6ClioStageAudit || typeof root.ensureClioStageAuditModule === 'function',
       // The mounted surface owns the show layer (features/clio-stage-show.js);
@@ -2012,12 +2287,16 @@
         const sel = session.selection;
         return sel && sel.shapeId ? { shapeId: sel.shapeId } : null;
       },
-      select: (match) => surface.revealFindMatch(match && match.locator),
+      select: (/** @type {any} */ match) => surface.revealFindMatch(match && match.locator),
       // The engine's run/notes edits go through the adapter's own steps; this
       // is the repaint half, as for a hand edit.
       afterEdit: () => { session.afterEdit(); surface.afterHistory(); },
     };
   }
+  /**
+   * @param {any} [next]
+   * @returns {any}
+   */
   function openFind(next) {
     const ctx = findContext();
     if (!ctx) return;
@@ -2030,7 +2309,7 @@
       if (!found || typeof found.open !== 'function') return;
       if (next && typeof found.next === 'function') found.next(ctx);
       else found.open(ctx);
-    }).catch((error) => console.warn('ClioStage native: find module', error));
+    }).catch((/** @type {any} */ error) => console.warn('ClioStage native: find module', error));
   }
 
   /* ------------------------------------------------- the desk's menu bar */
@@ -2039,6 +2318,7 @@
   // while it is mounted the ClioStage menu set lists the presentation's
   // commands, and the Markdown deck's set comes back, as it was, on unmount.
   // Every row is a runtime command answering from the session's commandState.
+  /** @type {Record<string, any>} */
   const MENU_COMMANDS = Object.freeze({
     'clio-stage-native-save': ['file.save', 's', 'clio_stage_native_cmd_save'],
     'clio-stage-native-revert': ['file.revert', '', 'clio_stage_native_cmd_revert'],
@@ -2059,22 +2339,22 @@
     'clio-stage-native-find': ['find.open', 'f', 'clioworks_find_replace_menu'],
     'clio-stage-native-find-next': ['find.next', 'g', 'find_next'],
   });
-  const baseId = (commandId) => commandId;
-  const listed = (commandId) => !!active && active.session.commands().some((command) => command.id === commandId);
+  const baseId = (/** @type {any} */ commandId) => commandId;
+  const listed = (/** @type {any} */ commandId) => !!active && active.session.commands().some((/** @type {any} */ command) => command.id === commandId);
   const stageWindowInFront = () => {
     const win = root.document && root.document.querySelector('.window.is-active[data-window]');
     return !!win && win.dataset.window === 'clioStage';
   };
-  const menuCommand = (commandId) => ({
+  const menuCommand = (/** @type {any} */ commandId) => ({
     handler: () => (active ? active.surface.runCommand(commandId) : null),
     isAvailable: () => !!active && listed(commandId) && active.session.commandState(commandId).enabled,
     unavailableReason: () => (active ? active.session.commandState(baseId(commandId)).reason || '' : ''),
   });
   Object.entries(MENU_COMMANDS).forEach(([action, [commandId, key, labelKey]]) => {
     try { root.AISystem6Runtime?.registerCommand?.(action, menuCommand(commandId)); } catch (error) { /* already registered by an earlier load */ }
-    if (key && typeof keyboardShortcutRegistry !== 'undefined' && !keyboardShortcutRegistry.some((entry) => entry.id === action)) {
+    if (key && typeof keyboardShortcutRegistry !== 'undefined' && !keyboardShortcutRegistry.some((/** @type {any} */ entry) => entry.id === action)) {
       // Shown in the menus; the keys themselves are taken below, only while a presentation is in front.
-      const code = { m: 'KeyM', '[': 'BracketLeft', ']': 'BracketRight' }[key];
+      const code = /** @type {Record<string, string>} */ ({ m: 'KeyM', '[': 'BracketLeft', ']': 'BracketRight' })[key];
       keyboardShortcutRegistry.push({ id: action, key, ...(code ? { code } : {}), action, display: '⌘' + key.toUpperCase(), labelKey, dispatch: false, scope: ['clioStage'] });
     }
   });
@@ -2088,16 +2368,21 @@
       unavailableReason: () => '',
     });
   } catch (error) { /* already registered by an earlier load */ }
-  if (typeof keyboardShortcutRegistry !== 'undefined' && !keyboardShortcutRegistry.some((entry) => entry.id === 'clio-stage-native-save-as')) {
+  if (typeof keyboardShortcutRegistry !== 'undefined' && !keyboardShortcutRegistry.some((/** @type {any} */ entry) => entry.id === 'clio-stage-native-save-as')) {
     keyboardShortcutRegistry.push({ id: 'clio-stage-native-save-as', key: 's', shift: true, action: 'clio-stage-native-save-as', display: '⇧⌘S', labelKey: 'clioworks_save_as', keyCaps: true, scope: ['clioStage'] });
   }
 
+  /** @type {any} */
   let savedMenus = null;
+  /**
+   * @param {any} [original]
+   * @returns {any}
+   */
   function nativeMenuSet(original) {
-    const item = (action, labelKey) => menuItem(action, labelKey, MENU_COMMANDS[action][1] ? action : '');
-    const keep = original.filter((definition) => definition && definition.id !== 'file' && definition.id !== 'edit' && definition.id !== 'presentation');
-    const edit = original.find((definition) => definition && definition.id === 'edit');
-    const rows = (list) => list.filter((action) => listed(MENU_COMMANDS[action][0])).map((action) => item(action, MENU_COMMANDS[action][2]));
+    const item = (/** @type {any} */ action, /** @type {any} */ labelKey) => menuItem(action, labelKey, MENU_COMMANDS[action][1] ? action : '');
+    const keep = original.filter((/** @type {any} */ definition) => definition && definition.id !== 'file' && definition.id !== 'edit' && definition.id !== 'presentation');
+    const edit = original.find((/** @type {any} */ definition) => definition && definition.id === 'edit');
+    const rows = (/** @type {any} */ list) => list.filter((/** @type {any} */ action) => listed(MENU_COMMANDS[action][0])).map((/** @type {any} */ action) => item(action, MENU_COMMANDS[action][2]));
     const sep = typeof menuSeparator !== 'undefined' ? [menuSeparator] : [];
     // S5 (2026-10-29): 文件 · 编辑 · 查看 · 演示 · 审阅 · 特别 — the shape ClioWrite and
     // a mounted workbook keep; 批注 sits in 审阅 where 修订 · 批注 · 比较 · 字数统计 live.
@@ -2122,6 +2407,10 @@
       ...keep,
     ];
   }
+  /**
+   * @param {any} [mounted]
+   * @returns {any}
+   */
   function swapMenus(mounted) {
     // The shell's ClioStage set is a plain array (app/data/menus.js); without it there is no menu bar to dress.
     if (typeof clioStageMenus === 'undefined' || !Array.isArray(clioStageMenus) || typeof menu !== 'function' || typeof menuItem !== 'function') return;
@@ -2132,10 +2421,10 @@
       clioStageMenus.splice(0, clioStageMenus.length, ...savedMenus);
       savedMenus = null;
     } else return;
-    if (typeof renderAppMenuBar === 'function') {
+    if (typeof window.AISystem6MenuInternals?.renderAppMenuBar === 'function') {
       try {
         const owner = (typeof menuOwnerAppId !== 'undefined' && menuOwnerAppId) || (typeof activeAppId !== 'undefined' && activeAppId) || '';
-        if (owner === 'clioStage') renderAppMenuBar('clioStage', { force: true });
+        if (owner === 'clioStage') window.AISystem6MenuInternals.renderAppMenuBar('clioStage', { force: true });
       } catch (error) { /* the bar is rebuilt the next time ClioStage comes forward */ }
     }
   }
@@ -2145,7 +2434,7 @@
   // desk's Minimize (⌘M) finds the event already handled; never while an input
   // method is composing; keys pressed inside the surface are the surface's own.
   if (root.document && fn(root.document, 'addEventListener')) {
-    root.document.addEventListener('keydown', (event) => {
+    root.document.addEventListener('keydown', (/** @type {any} */ event) => {
       if (!active || event.defaultPrevented || event.isComposing || event.keyCode === 229 || active.session.composing) return;
       // The show layer owns the keyboard while it is up; nothing beneath it answers.
       if (active.surface?.show?.state.active) return;
@@ -2169,16 +2458,16 @@
     // N3: the surface the shared 查找 / 替换 windoid acts through, or null.
     findContext,
     listed,
-    commandState: (commandId) => (active ? active.session.commandState(baseId(commandId)) : null),
+    commandState: (/** @type {any} */ commandId) => (active ? active.session.commandState(baseId(commandId)) : null),
     // 放映 and 页面总览 on the native surface (must-fix 2): clio-stage.js
     // delegates both menu rows and ⇧⌘P here while a presentation is mounted.
-    commandAvailable: (action) => {
+    commandAvailable: (/** @type {any} */ action) => {
       if (!active) return false;
       if (action === 'clio-stage-present') return active.session.commandState('present').enabled;
       if (action === 'clio-stage-overview') return active.session.commandState('page.overview').enabled;
       return false;
     },
-    runCommand: (action) => {
+    runCommand: (/** @type {any} */ action) => {
       if (!active) return null;
       if (action === 'clio-stage-present') return active.surface.runCommand('present');
       if (action === 'clio-stage-overview') return active.surface.runCommand('page.overview');
@@ -2188,4 +2477,4 @@
     groupComments,
     handoutPages,
   });
-})(typeof window !== 'undefined' ? window : globalThis);
+})(/** @type {any} */ (typeof window !== 'undefined' ? window : globalThis));

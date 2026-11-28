@@ -1,4 +1,7 @@
 // @ts-check
+
+// A local handle on the desk-state save (floppy budget).
+const saveDM = window.AISystem6DeskState.saveDeskState;
 // Invisible background maintenance: "Rebuild Desktop" and "Project Disk First
 // Aid" as internal hygiene instead of user tools. It runs on boot idle, on
 // project mount/switch, and after backup imports. Document bodies and other
@@ -414,40 +417,22 @@ function buildRepairRecord(plan, snapshotId, applied) {
 }
 
 async function readKeyvalEntry(key, fallback) {
-  let db;
   try {
-    db = await openAppDb();
-    const value = await window.AISystem6StorageTransactions.runTransaction(
-      db,
-      keyvalStoreName,
-      "readonly",
-      (tx) => idbRequest(tx.objectStore(keyvalStoreName).get(key))
-    );
+    const value = await window.AISystem6StoragePort.get(keyvalStoreName, key);
     return value === undefined ? fallback : value;
   } catch (error) {
     console.warn("Desktop maintenance could not read its records.", error);
     return fallback;
-  } finally {
-    db?.close();
   }
 }
 
 async function writeKeyvalEntry(key, value) {
-  let db;
   try {
-    db = await openAppDb();
-    await window.AISystem6StorageTransactions.runTransaction(
-      db,
-      keyvalStoreName,
-      "readwrite",
-      (tx) => idbRequest(tx.objectStore(keyvalStoreName).put(value, key))
-    );
+    await window.AISystem6StoragePort.putKeyed(keyvalStoreName, value, key);
     return true;
   } catch (error) {
     console.warn("Desktop maintenance could not save its records.", error);
     return false;
-  } finally {
-    db?.close();
   }
 }
 
@@ -472,14 +457,14 @@ async function restoreMaintenanceSnapshot(snapshotId) {
     if (!target) return;
     target.splice(0, target.length, ...records.map((record) => structuredClone(record)));
   });
-  const saved = await saveDeskState();
+  const saved = await saveDM();
   if (!saved) return false;
   renderDocuments?.();
   renderProjectDisks?.();
   renderScraps?.();
   renderTrash?.();
   renderProjectCd?.();
-  pushSystemNotification?.(t("maintenance_restored", snapshot.reason || "maintenance"), {
+  pushSystemNotification?.(tr("maintenance_restored", snapshot.reason || "maintenance"), {
     windowName: "notificationCenter",
   });
   return true;
@@ -596,7 +581,7 @@ async function runDesktopMaintenance(reason = "event") {
     const snapshot = maintenanceSnapshotForPlan(dataPlan, reason);
     const snapshotSaved = await appendMaintenanceSnapshot(snapshot);
     if (!snapshotSaved) {
-      pushSystemNotification?.(t("maintenance_snapshot_failed"), {
+      pushSystemNotification?.(tr("maintenance_snapshot_failed"), {
         windowName: "notificationCenter",
         state: "failed",
       });
@@ -615,7 +600,7 @@ async function runDesktopMaintenance(reason = "event") {
             operation: "maintenance-before",
           });
         } catch (error) {
-          pushSystemNotification?.(t("maintenance_revision_failed"), {
+          pushSystemNotification?.(tr("maintenance_revision_failed"), {
             windowName: "notificationCenter",
             state: "failed",
           });
@@ -624,7 +609,7 @@ async function runDesktopMaintenance(reason = "event") {
       }
     }
     const applied = applyMaintenancePlan(dataPlan);
-    const saved = await saveDeskState();
+    const saved = await saveDM();
     if (!saved) {
       // Roll back the in-memory apply so a failed save never leaves a
       // half-repaired desk in front of the user.
@@ -633,7 +618,7 @@ async function runDesktopMaintenance(reason = "event") {
         if (!target) return;
         target.splice(0, target.length, ...records.map((record) => structuredClone(record)));
       });
-      pushSystemNotification?.(t("maintenance_save_failed"), {
+      pushSystemNotification?.(tr("maintenance_save_failed"), {
         windowName: "notificationCenter",
         state: "failed",
       });
@@ -649,7 +634,7 @@ async function runDesktopMaintenance(reason = "event") {
       renderScraps?.();
       renderTrash?.();
       renderProjectCd?.();
-      pushSystemNotification?.(t("maintenance_record_failed"), {
+      pushSystemNotification?.(tr("maintenance_record_failed"), {
         windowName: "notificationCenter",
         state: "failed",
       });
@@ -663,7 +648,7 @@ async function runDesktopMaintenance(reason = "event") {
     renderScraps?.();
     renderTrash?.();
     renderProjectCd?.();
-    pushSystemNotification?.(t("maintenance_repaired", dataPlan.items.length, reason), {
+    pushSystemNotification?.(tr("maintenance_repaired", dataPlan.items.length, reason), {
       windowName: "notificationCenter",
       actionLabelKey: "view_repair_report",
     });

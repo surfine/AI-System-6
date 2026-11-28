@@ -1,3 +1,4 @@
+// @ts-check
 // Review Desk: comment threads on the manuscript, and compare-two-versions.
 //
 // The model is app/core/review-comments.js (threads, state replies, anchors)
@@ -24,6 +25,7 @@
   const WRITER_TICK = "writer";
   const STATE_KEYS = { open: "review_state_open", accepted: "review_state_accepted", rejected: "review_state_rejected", completed: "review_state_completed" };
 
+  /** @type {any} */
   const view = {
     tab: "comments",
     query: "",
@@ -41,15 +43,23 @@
     hunk: 0,
     diff: null,
   };
+  /** @type {any} */
   let history = null;
   let historyProject = "";
   let built = false;
   let timer = 0;
 
-  const say = (key, ...args) => (typeof t === "function" ? t(key, ...args) : key);
+  /** @param {string} key @param {...any} args @returns {string} */
+  const say = (key, ...args) => (typeof tr === "function" ? tr(key, ...args) : key);
   const panelEl = () => document.getElementById("review-comments-panel");
   const project = () => (typeof getActiveProject === "function" ? getActiveProject() : null);
 
+  /**
+   * @param {any} [tag]
+   * @param {any} [className]
+   * @param {any} [text]
+   * @returns {any}
+   */
   function node(tag, className = "", text = "") {
     const element = document.createElement(tag);
     if (className) element.className = className;
@@ -57,6 +67,12 @@
     return element;
   }
 
+  /**
+   * @param {any} [label]
+   * @param {any} [action]
+   * @param {any} [className]
+   * @returns {any}
+   */
   function button(label, action, className = "btn mini-btn") {
     const element = node("button", className, label);
     element.type = "button";
@@ -75,7 +91,7 @@
     return !!manuscriptInput() && typeof isTeachTextManuscriptRole === "function" && isTeachTextManuscriptRole();
   }
   function manuscriptText() {
-    return manuscriptReady() ? manuscriptInput().value || "" : null;
+    return manuscriptReady() ? /** @type {any} */ (manuscriptInput()).value || "" : null;
   }
 
   // A list is checked once, the first time the desk reads it: unsound records
@@ -100,22 +116,30 @@
   function readName() {
     try { return localStorage.getItem(NAME_KEY) || ""; } catch { return ""; }
   }
+  /**
+   * @param {any} [name]
+   * @returns {any}
+   */
   function rememberName(name) {
     try { localStorage.setItem(NAME_KEY, name); } catch { /* a private window keeps no name; the field still works */ }
   }
   function author() {
-    const name = (panelEl()?.querySelector("[data-rc-name]")?.value || "").trim();
+    const name = (/** @type {any} */ (panelEl()?.querySelector("[data-rc-name]"))?.value || "").trim();
     rememberName(name);
     return name ? { role: "reviewer", name } : { role: "writer", name: "" };
   }
 
   // ---- storage and undo ---------------------------------------------------
 
+  /**
+   * @param {any} [touch]
+   * @returns {any}
+   */
   function persist(touch = true) {
     const p = project();
     if (!p) return;
     if (touch) p.updatedAt = new Date().toISOString();
-    if (typeof saveDeskState === "function") saveDeskState();
+    if (typeof window.AISystem6DeskState?.saveDeskState === "function") window.AISystem6DeskState.saveDeskState();
   }
 
   // Adding a comment, a reply or a state is undoable from Edit; the history
@@ -128,7 +152,7 @@
     historyProject = p.id;
     history = window.AISystem6EditHistory.createEditHistory({
       read: () => project()?.reviewComments || [],
-      write: (snapshot) => {
+      write: (/** @type {any} */ snapshot) => {
         const current = project();
         if (!current) return;
         current.reviewComments = snapshot;
@@ -141,6 +165,11 @@
     return history;
   }
 
+  /**
+   * @param {any} [labelKey]
+   * @param {any} [next]
+   * @returns {any}
+   */
   function commit(labelKey, next) {
     const p = project();
     if (!p || !next) return false;
@@ -153,15 +182,28 @@
 
   // ---- the marks on TeachText ---------------------------------------------
 
+  /**
+   * @param {any} [text]
+   * @returns {any}
+   */
   function threads(text = manuscriptText()) {
     return Comments.buildThreads(list(), text);
   }
 
+  /**
+   * @param {any} [text]
+   * @param {any} [length]
+   * @returns {any}
+   */
   function shorten(text, length = 80) {
     const flat = String(text || "").replace(/\s+/g, " ").trim();
     return flat.length > length ? `${flat.slice(0, length - 1)}…` : flat;
   }
 
+  /**
+   * @param {any} [who]
+   * @returns {any}
+   */
   function authorLabel(who) {
     return who?.role === "reviewer" && who.name ? who.name : say("review_comment_writer");
   }
@@ -172,8 +214,8 @@
     if (!input || !editor || typeof editor.setDecorations !== "function") return;
     const text = manuscriptText();
     const ranges = text === null ? [] : threads(text)
-      .filter((thread) => thread.place.status === "found")
-      .map((thread) => ({
+      .filter((/** @type {any} */ thread) => thread.place.status === "found")
+      .map((/** @type {any} */ thread) => ({
         from: thread.place.start,
         to: thread.place.end,
         className: `cm-review-comment${thread.id === view.current ? " is-current" : ""}${thread.state !== "open" ? " is-done" : ""}`,
@@ -212,6 +254,11 @@
 
   // ---- reading the writer's selection -------------------------------------
 
+  /**
+   * @param {any} [input]
+   * @param {any} [offset]
+   * @returns {any}
+   */
   function selectionIn(input, offset) {
     if (!input || input.selectionEnd <= input.selectionStart) return null;
     const quote = input.value.slice(input.selectionStart, input.selectionEnd);
@@ -226,6 +273,7 @@
     const manuscript = manuscriptInput();
     const desk = typeof reviewDeskBodyInput !== "undefined" ? reviewDeskBodyInput : null;
     const full = manuscript?.value || "";
+    /** @type {any} */
     let section = null;
     if (desk && typeof currentReviewDeskSectionBlock === "function") {
       try { section = currentReviewDeskSectionBlock(full); } catch { section = null; }
@@ -256,7 +304,7 @@
 
   function addComment() {
     const panel = panelEl();
-    const input = panel?.querySelector("[data-rc-composer-text]");
+    const input = /** @type {any} */ (panel?.querySelector("[data-rc-composer-text]"));
     if (!panel || !input) return;
     if (!manuscriptReady()) { setStatus(say("review_comments_needs_manuscript")); return; }
     captureSelection();
@@ -275,6 +323,11 @@
     applyDecorations();
   }
 
+  /**
+   * @param {any} [rootId]
+   * @param {any} [replyBox]
+   * @returns {any}
+   */
   function addReply(rootId, replyBox) {
     const record = Comments.createReply({ rootId, text: replyBox?.value || "", author: author() });
     if (!record) { setStatus(say("review_comments_write_first")); return; }
@@ -284,6 +337,12 @@
     render();
   }
 
+  /**
+   * @param {any} [rootId]
+   * @param {any} [state]
+   * @param {any} [replyBox]
+   * @returns {any}
+   */
   function addState(rootId, state, replyBox) {
     const record = Comments.createStateReply({ rootId, state, text: replyBox?.value || "", author: author() });
     const next = record ? Comments.append(list(), record) : null;
@@ -293,9 +352,13 @@
     applyDecorations();
   }
 
+  /**
+   * @param {any} [rootId]
+   * @returns {any}
+   */
   function toggleTick(rootId) {
     const name = author().name || WRITER_TICK;
-    const thread = threads().find((item) => item.id === rootId);
+    const thread = threads().find((/** @type {any} */ item) => item.id === rootId);
     const checked = !(thread?.ticks || []).includes(name);
     const p = project();
     if (!p) return;
@@ -304,8 +367,12 @@
     render();
   }
 
+  /**
+   * @param {any} [rootId]
+   * @returns {Promise<any>}
+   */
   async function jumpTo(rootId) {
-    const thread = threads().find((item) => item.id === rootId);
+    const thread = threads().find((/** @type {any} */ item) => item.id === rootId);
     if (!thread) return;
     view.current = rootId;
     if (thread.place.status !== "found") {
@@ -313,7 +380,7 @@
       render();
       return;
     }
-    await openWindow("teachText");
+    await window.AISystem6WindowManager.openWindow("teachText");
     if (typeof showTeachTextEditor === "function") showTeachTextEditor({ focus: false });
     const input = manuscriptInput();
     if (input) {
@@ -327,11 +394,17 @@
 
   // ---- drawing the panel ---------------------------------------------------
 
+  /**
+   * @param {any} [options]
+   * @param {any} [value]
+   * @param {any} [dataset]
+   * @returns {any}
+   */
   function select(options, value, dataset) {
     const wrap = node("span", "select-wrap select-wrap-inline");
     const control = node("select", "mini-select");
     control.dataset[dataset] = "";
-    options.forEach(([optionValue, label]) => {
+    options.forEach((/** @type {any} */ pair) => { const optionValue = pair[0]; const label = pair[1];
       const option = node("option", "", label);
       option.value = optionValue;
       control.append(option);
@@ -352,7 +425,7 @@
     tabs.setAttribute("role", "tablist");
     // The 回稿 tab renders nothing here: its candidates and messages live in
     // the lazy roundtrip-review module, drawn into the placeholder below.
-    [["comments", "review_comments"], ["compare", "review_compare"], ["roundtrip", "roundtrip_tab"]].forEach(([id, key]) => {
+    [["comments", "review_comments"], ["compare", "review_compare"], ["roundtrip", "roundtrip_tab"]].forEach((/** @type {any} */ pair) => { const id = pair[0]; const key = pair[1];
       const tab = button(say(key), "tab", "btn mini-btn review-comments-tab");
       tab.dataset.rcTab = id;
       tab.setAttribute("role", "tab");
@@ -421,8 +494,12 @@
     wire(panel);
   }
 
+  /**
+   * @param {any} [panel]
+   * @returns {any}
+   */
   function wire(panel) {
-    panel.addEventListener("click", (event) => {
+    panel.addEventListener("click", (/** @type {any} */ event) => {
       const target = event.target instanceof Element ? event.target : null;
       const trigger = target?.closest("[data-rc-action]");
       if (!trigger || !panel.contains(trigger)) return;
@@ -451,12 +528,12 @@
         default: break;
       }
     });
-    panel.addEventListener("input", (event) => {
+    panel.addEventListener("input", (/** @type {any} */ event) => {
       const target = event.target;
       if (target.matches("[data-rc-search]")) { view.query = target.value; renderList(); }
       else if (target.matches("[data-rc-composer-text]")) view.composerText = target.value;
     });
-    panel.addEventListener("change", (event) => {
+    panel.addEventListener("change", (/** @type {any} */ event) => {
       const target = event.target;
       if (target.matches("[data-rc-state]")) { view.state = target.value; renderList(); }
       else if (target.matches("[data-rc-kind]")) { view.kind = target.value; renderList(); }
@@ -466,7 +543,7 @@
       else if (target.matches("[data-rc-hunk-kind]")) { view.hunkKind = target.value; view.hunk = 0; renderDiff(); }
       else if (target.matches("[data-rc-name]")) rememberName(target.value.trim());
     });
-    panel.addEventListener("keydown", (event) => {
+    panel.addEventListener("keydown", (/** @type {any} */ event) => {
       // Enter in a note sends a state; ⌘/Ctrl-Enter sends the words.
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && event.target.matches("[data-rc-composer-text]")) {
         event.preventDefault();
@@ -483,11 +560,20 @@
     quote.textContent = pending ? shorten(pending.quote, 240) : say("review_comments_select_hint");
   }
 
+  /**
+   * @param {any} [iso]
+   * @returns {any}
+   */
   function dateLabel(iso) {
     const date = new Date(iso);
     return Number.isNaN(date.getTime()) ? "" : date.toLocaleString();
   }
 
+  /**
+   * @param {any} [record]
+   * @param {any} [labelText]
+   * @returns {any}
+   */
   function recordLine(record, labelText) {
     const line = node("p", "review-thread-meta");
     line.append(node("strong", "", authorLabel(record.author)));
@@ -496,6 +582,10 @@
     return line;
   }
 
+  /**
+   * @param {any} [thread]
+   * @returns {any}
+   */
   function threadCard(thread) {
     const card = node("li", "review-thread");
     card.dataset.thread = thread.id;
@@ -504,8 +594,8 @@
     card.classList.toggle("is-lost", thread.lost);
     card.classList.toggle("is-current", thread.id === view.current);
 
-    const head = recordLine(thread.root, say(KIND_KEYS[thread.root.kind] || KIND_KEYS.note));
-    head.append(node("span", `review-thread-state is-${thread.state}`, say(STATE_KEYS[thread.state])));
+    const head = recordLine(thread.root, say(/** @type {Record<string, string>} */ (KIND_KEYS)[thread.root.kind] || String(KIND_KEYS.note || "")));
+    head.append(node("span", `review-thread-state is-${thread.state}`, say(String(/** @type {Record<string, string>} */ (STATE_KEYS)[thread.state] || ""))));
     if (thread.lost) head.append(node("span", "review-thread-lostmark", say("review_comment_lost")));
     card.append(head);
 
@@ -517,10 +607,10 @@
 
     if (thread.replies.length || thread.states.length) {
       const replies = node("ol", "review-thread-replies");
-      const entries = [...thread.replies, ...thread.states].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-      entries.forEach((entry) => {
+      const entries = [...thread.replies, ...thread.states].sort((/** @type {any} */ a, /** @type {any} */ b) => a.createdAt.localeCompare(b.createdAt));
+      entries.forEach((/** @type {any} */ entry) => {
         const item = node("li", `review-thread-reply${entry.type === "state" ? " is-state" : ""}`);
-        item.append(recordLine(entry, entry.type === "state" ? say(STATE_KEYS[entry.state === "open" ? "open" : entry.state]) : ""));
+        item.append(recordLine(entry, entry.type === "state" ? say(String(/** @type {Record<string, string>} */ (STATE_KEYS)[entry.state === "open" ? "open" : entry.state] || "")) : ""));
         if (entry.text) item.append(node("p", "review-thread-text", entry.text));
         replies.append(item);
       });
@@ -531,7 +621,7 @@
     const jump = button(say("review_comment_jump"), "jump");
     jump.disabled = thread.lost;
     actions.append(jump, button(say("review_comment_reply"), "reply"));
-    ["accepted", "rejected", "completed"].forEach((state) => {
+    ["accepted", "rejected", "completed"].forEach((/** @type {any} */ state) => {
       if (thread.state !== state) actions.append(button(say(`review_comment_${state}`), state));
     });
     if (thread.state !== "open") actions.append(button(say("review_comment_reopen"), "open"));
@@ -570,39 +660,48 @@
           + (counts.lost ? ` · ${say("review_comments_lost_count", counts.lost)}` : "")
         : "";
     }
-    const reply = items.querySelector("[data-rc-reply-text]");
-    const keep = reply ? { id: reply.closest("[data-thread]")?.dataset.thread, value: reply.value } : null;
+    const reply = /** @type {any} */ (items.querySelector("[data-rc-reply-text]"));
+    const keep = reply ? { id: /** @type {any} */ (reply.closest("[data-thread]"))?.dataset.thread, value: reply.value } : null;
     items.replaceChildren();
     if (!shown.length) {
       items.append(node("li", "empty-folder-note", say(all.length ? "review_comments_no_match" : "review_comments_empty")));
       return;
     }
-    shown.forEach((thread) => items.append(threadCard(thread)));
+    shown.forEach((/** @type {any} */ thread) => items.append(threadCard(thread)));
     if (keep?.id) {
-      const restored = items.querySelector(`[data-thread="${CSS.escape(keep.id)}"] [data-rc-reply-text]`);
+      const restored = /** @type {any} */ (items.querySelector(`[data-thread="${CSS.escape(keep.id)}"] [data-rc-reply-text]`));
       if (restored) restored.value = keep.value;
     }
   }
 
   // ---- compare two versions -------------------------------------------------
 
+  /**
+   * @param {any} [revision]
+   * @returns {any}
+   */
   function versionLabel(revision) {
     return `${dateLabel(revision.createdAt)} · ${revision.operation || revision.origin || ""}`;
   }
 
   async function loadRevisions() {
     const api = window.AISystem6DocumentRevisions;
+    /** @type {any[]} */
     let found = [];
     try { found = api ? await api.list() : []; } catch { found = []; }
     view.revisions = found.slice(0, 40);
-    if (!view.from || (view.from !== "current" && !view.revisions.some((item) => item.id === view.from))) {
+    if (!view.from || (view.from !== "current" && !view.revisions.some((/** @type {any} */ item) => item.id === view.from))) {
       view.from = view.revisions[0]?.id || "current";
     }
   }
 
+  /**
+   * @param {any} [id]
+   * @returns {any}
+   */
   function textOf(id) {
     if (id === "current") return manuscriptText() ?? "";
-    return view.revisions.find((item) => item.id === id)?.body ?? "";
+    return view.revisions.find((/** @type {any} */ item) => item.id === id)?.body ?? "";
   }
 
   function computeDiff() {
@@ -621,9 +720,13 @@
 
   function visibleHunks() {
     const hunks = view.diff?.hunks || [];
-    return hunks.map((hunk, index) => ({ hunk, index })).filter(({ hunk }) => view.hunkKind === "all" || hunk.kind === view.hunkKind);
+    return hunks.map((/** @type {any} */ hunk, /** @type {any} */ index) => ({ hunk, index })).filter((/** @type {any} */ pair) => view.hunkKind === "all" || pair.hunk.kind === view.hunkKind);
   }
 
+  /**
+   * @param {any} [direction]
+   * @returns {any}
+   */
   function stepHunk(direction) {
     const shown = visibleHunks();
     if (!shown.length) return;
@@ -639,7 +742,7 @@
       host.append(node("p", "empty-folder-note", say("review_compare_none")));
       return;
     }
-    const choices = [["current", say("review_compare_current")], ...view.revisions.map((revision) => [revision.id, versionLabel(revision)])];
+    const choices = [["current", say("review_compare_current")], ...view.revisions.map((/** @type {any} */ revision) => [revision.id, versionLabel(revision)])];
     const row = node("div", "review-compare-pick");
     const fromLabel = node("label", "", say("review_compare_from"));
     fromLabel.append(select(choices, view.from, "rcFrom"));
@@ -687,10 +790,11 @@
     // The text as one reading: unchanged stretches as they are (a long one
     // folded to its edges), each change as the words that went and the words
     // that came, in order.
-    const fold = (text) => (text.length > 360 ? `${text.slice(0, 150)}\n…\n${text.slice(-150)}` : text);
+    const fold = (/** @type {any} */ text) => (text.length > 360 ? `${text.slice(0, 150)}\n…\n${text.slice(-150)}` : text);
     let cursor = 0;
+    /** @type {any} */
     let marked = null;
-    diff.hunks.forEach((hunk, index) => {
+    diff.hunks.forEach((/** @type {any} */ hunk, /** @type {any} */ index) => {
       if (hunk.after.start > cursor) body.append(node("span", "review-diff-same", fold(diff.after.slice(cursor, hunk.after.start))));
       const group = node("span", `review-diff-hunk is-${hunk.kind}`);
       group.dataset.hunk = String(index);
@@ -710,12 +814,12 @@
     build();
     const panel = panelEl();
     if (!panel) return;
-    panel.querySelectorAll("[data-rc-tab]").forEach((tab) => {
+    panel.querySelectorAll("[data-rc-tab]").forEach((/** @type {any} */ tab) => {
       const on = tab.dataset.rcTab === view.tab;
       tab.classList.toggle("is-active", on);
       tab.setAttribute("aria-selected", String(on));
     });
-    panel.querySelectorAll("[data-rc-body]").forEach((body) => body.classList.toggle("is-hidden", body.dataset.rcBody !== view.tab));
+    panel.querySelectorAll("[data-rc-body]").forEach((/** @type {any} */ body) => body.classList.toggle("is-hidden", body.dataset.rcBody !== view.tab));
     if (view.tab === "comments") {
       followEdits();
       renderComposerQuote();
@@ -723,6 +827,10 @@
     }
   }
 
+  /**
+   * @param {any} [tab]
+   * @returns {Promise<any>}
+   */
   async function show(tab = "comments") {
     view.tab = ["compare", "roundtrip"].includes(tab) ? tab : "comments";
     build();
@@ -736,7 +844,7 @@
       // roundtrip module's; this panel keeps only the tab and the container.
       const host = panelEl()?.querySelector('[data-rc-body="roundtrip"]');
       try {
-        if (typeof ensureRoundtripReviewModule === "function") await ensureRoundtripReviewModule();
+        if (typeof window.AISystem6LazyLoader.ensureRoundtripReviewModule === "function") await window.AISystem6LazyLoader.ensureRoundtripReviewModule();
         window.AISystem6RoundtripReview?.show(host);
       } catch {
         setStatus(say("roundtrip_module_failed"));
@@ -765,7 +873,7 @@
       input.addEventListener(type, () => { lastSource = "manuscript"; if (isShown()) { captureSelection(); renderComposerQuote(); } });
     }
     // A click on a marked passage makes its thread the one being read.
-    input.closest(".mde-surface")?.addEventListener("click", (event) => {
+    input.closest(".mde-surface")?.addEventListener("click", (/** @type {any} */ event) => {
       const mark = event.target instanceof Element ? event.target.closest("[data-decoration-id]") : null;
       if (!mark) return;
       view.current = mark.getAttribute("data-decoration-id") || "";

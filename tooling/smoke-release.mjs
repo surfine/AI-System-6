@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { appRuntimePaths, lazyRuntimePaths } from "./runtime-manifest.mjs";
@@ -46,7 +46,22 @@ const appData = [
 const appDictionary = read("app/data/system-dictionary.js");
 const appContent = read("app/content/rebuild-samples.js");
 const appBundle = read("app.bundle.js");
-const app = [...appRuntimePaths, ...lazyRuntimePaths, "app.bundle.js"].map(read).join("\n");
+// The windows P3 moved are TypeScript under packages/desk-islands/src; the
+// desk loads their built islands, and their declarations live in the sources.
+function deskIslandSources() {
+  const base = resolveProjectPath("packages/desk-islands/src");
+  const out = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts")) out.push(readFileSync(path, "utf8"));
+    }
+  };
+  walk(base);
+  return out.join("\n");
+}
+const app = [...appRuntimePaths, ...lazyRuntimePaths, "app.bundle.js"].map(read).join("\n") + "\n" + deskIslandSources();
 const styles = ["styles.css", ...allStylePaths].map(read).join("\n");
 const claudeDoc = read("CLAUDE.md");
 const terminologySurface = [
@@ -164,7 +179,6 @@ if (
   "draft-section-source",
   "draft-title",
   "reader-clip-translate-button",
-  "draft-list",
   "claim-results",
   "scrap-source-info",
   "model-state-panel",

@@ -1,3 +1,4 @@
+// @ts-check
 // WM4 — Window Shade "glance": a temporary, non-destructive look at a
 // collapsed window.
 //
@@ -18,22 +19,26 @@
 (() => {
   if (window.AISystem6WindowPeekLoaded) return;
 
+  /** @typedef {{ kind: string, id?: any, since?: any, leftAt?: any }} GlancePhase */
   class GlanceIntent {
     constructor({ intentDelay = 220, leaveGrace = 160, menuHandoffGrace = 1200 } = {}) {
       for (const value of [intentDelay, leaveGrace, menuHandoffGrace]) {
         if (!Number.isFinite(value) || value < 0) throw new RangeError("Invalid glance timing.");
       }
       this.timing = Object.freeze({ intentDelay, leaveGrace, menuHandoffGrace });
+      /** @type {any} */
       this.phase = { kind: "idle" };
       this.blocked = new Set();
       this.menuHandoffUntil = null;
       this.lastTime = -Infinity;
     }
+    /** @param {any} time */
     time(time) {
       if (!Number.isFinite(time) || time < this.lastTime) throw new RangeError("Monotonic time required.");
       this.lastTime = time;
       return time;
     }
+    /** @param {any} id */
     id(id) {
       if (typeof id !== "string" || !id) throw new TypeError("A nonempty window ID is required.");
       return id;
@@ -41,9 +46,13 @@
     get activeID() { return this.phase.id ?? null; }
     get isOpen() { return this.phase.kind === "open"; }
     get needsSampling() { return this.phase.kind !== "idle"; }
+    /** @param {any} id */
     block(id) { this.blocked.add(this.id(id)); return []; }
+    /** @param {any} id */
     unblock(id) { this.blocked.delete(this.id(id)); return []; }
+    /** @param {any} kind @param {any} id */
     effect(kind, id) { return { kind, id }; }
+    /** @param {any} id @param {any} time */
     entered(id, time) {
       this.id(id); this.time(time);
       if (this.blocked.has(id)) return [];
@@ -59,6 +68,8 @@
         this.effect("prewarm", id),
       ];
     }
+    /** @param {any} id @param {any} time */
+    /** @param {any} id @param {any} time */
     clicked(id, time) {
       this.id(id); this.time(time);
       this.blocked.delete(id); this.menuHandoffUntil = null;
@@ -71,11 +82,14 @@
         this.effect("prewarm", id), this.effect("open", id),
       ];
     }
+    /** @param {any} id @param {any} time */
+    /** @param {any} id @param {any} time */
     menuSelected(id, time) {
       const effects = this.clicked(id, time);
       this.menuHandoffUntil = time + this.timing.menuHandoffGrace;
       return effects;
     }
+    /** @param {{ strip?: any, overGlance?: boolean, overControls?: boolean }} [snapshot] @param {any} [time] */
     sample({ strip = null, overGlance = false, overControls = false } = {}, time) {
       this.time(time);
       if (strip !== null) this.id(strip);
@@ -102,14 +116,17 @@
       this.menuHandoffUntil = null;
       if (phase.leftAt === null) { this.phase = { ...phase, leftAt: time }; return []; }
       if (time - phase.leftAt < this.timing.leaveGrace) return [];
+      /** @type {any} */
       this.phase = { kind: "idle" }; return [this.effect("close", id)];
     }
     cancel() {
       this.menuHandoffUntil = null;
       const old = this.phase;
+      /** @type {any} */
       this.phase = { kind: "idle" };
       return old.kind === "idle" ? [] : [this.effect(old.kind === "open" ? "close" : "discard", old.id)];
     }
+    /** @param {any} id */
     forget(id) {
       this.blocked.delete(this.id(id));
       return this.activeID === id ? this.cancel() : [];
@@ -126,29 +143,40 @@
 
   const intent = new GlanceIntent();
   const clock = () => performance.now();
-  const windowFor = (id) => (typeof getWindow === "function" ? getWindow(id) : null);
+  const windowFor = (/** @type {any} */ id) => (typeof window.AISystem6WindowManager?.getWindow === "function" ? window.AISystem6WindowManager.getWindow(id) : null);
 
   // The WM4 capability is declared in window-registry: "same-dom-readonly"
   // windows may show their own collapsed body, read-only; everything else is
   // "metadata" (title/icon only) and never opens a DOM preview here.
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function capability(win) {
     const name = win?.dataset?.window;
-    if (typeof windowPreviewCapability === "function") return windowPreviewCapability(name);
+    if (typeof window.AISystem6WindowRegistry.windowPreviewCapability === "function") return window.AISystem6WindowRegistry.windowPreviewCapability(name);
     return "metadata";
   }
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function canPreview(win) {
     if (!win?.isConnected || !win.classList.contains("is-collapsed")) return false;
     if (win.matches(".is-hidden, .is-app-hidden, .is-minimized, .is-fullscreen, .is-mobile-fullscreen")) return false;
     if (win.dataset.windowShadePeek === "false") return false;
     if (capability(win) !== "same-dom-readonly") return false;
     if (win.querySelector("input[type='password']")) return false;
-    if (win.querySelector("iframe")) return false;
+    if (win.querySelector("iframe") && !peekHeldAppSnapshot(win)) return false;
     return !!win.querySelector(":scope > .title-bar");
   }
 
+  /** @type {any} */
   let activeWindowID = null;
+  /** @type {any} */
   let activeKind = null;
   let deadline = 0;
+  /** @type {any} */
   let previousStrip = null;
   let lastSample = Object.freeze({ strip: null, overGlance: false, overControls: false });
   const presentations = new Map();
@@ -156,25 +184,38 @@
   // Read-only, identity-preserving presentation: the exact prior inert and
   // aria-hidden of each content node is recorded and restored, never blanket
   // set false. The window remains logically collapsed the whole time.
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function contentNodes(win) {
-    return Array.from(win.children).filter((node) => !node.classList.contains("title-bar"));
+    return Array.from(win.children).filter((/** @type {any} */ node) => !node.classList.contains("title-bar"));
   }
+  /**
+   * @param {any} [id]
+   * @param {any} [win]
+   * @returns {any}
+   */
   function adopt(id, win) {
-    const nodes = contentNodes(win).map((node) => ({
+    const nodes = contentNodes(win).map((/** @type {any} */ node) => ({
       node,
       inert: node.inert === true,
       aria: node.getAttribute("aria-hidden"),
     }));
     presentations.set(id, nodes);
-    nodes.forEach(({ node }) => {
+    nodes.forEach((/** @type {any} */ entry) => { const { node } = entry;
       node.inert = true;
       node.setAttribute("aria-hidden", "true");
     });
   }
+  /**
+   * @param {any} [id]
+   * @returns {any}
+   */
   function restore(id) {
     const nodes = presentations.get(id) || [];
     presentations.delete(id);
-    nodes.forEach(({ node, inert, aria }) => {
+    nodes.forEach((/** @type {any} */ entry) => { const { node, inert, aria } = entry;
       if (!node.isConnected) return;
       node.inert = inert;
       if (aria === null) node.removeAttribute("aria-hidden");
@@ -184,7 +225,12 @@
 
   // A preview must not outlive its window: hide, close, minimize, or a state
   // change into full screen ends the glance. One observer per open preview.
+  /** @type {any} */
   let guard = null;
+  /**
+   * @param {any} [id]
+   * @returns {any}
+   */
   function watch(id) {
     unwatch();
     const win = windowFor(id);
@@ -201,6 +247,10 @@
     guard = null;
   }
 
+  /**
+   * @param {any} [id]
+   * @returns {any}
+   */
   function open(id) {
     const win = windowFor(id);
     if (!win || !canPreview(win)) { restore(id); return false; }
@@ -215,6 +265,10 @@
     return true;
   }
 
+  /**
+   * @param {any} [id]
+   * @returns {any}
+   */
   function close(id) {
     if (activeWindowID === id) { activeWindowID = null; activeKind = null; }
     unwatch();
@@ -224,8 +278,12 @@
     restore(id);
   }
 
+  /**
+   * @param {any} [effects]
+   * @returns {any}
+   */
   function apply(effects) {
-    (effects || []).forEach(({ kind, id }) => {
+    (effects || []).forEach((/** @type {any} */ entry) => { const { kind, id } = entry;
       if (kind === "open") open(id);
       else if (kind === "close" || kind === "discard") close(id);
       // prewarm is deliberately a no-op.
@@ -246,6 +304,10 @@
       schedule();
     }, Math.max(1, at - clock()));
   }
+  /**
+   * @param {any} [next]
+   * @returns {any}
+   */
   function sample(next) {
     const value = next || lastSample;
     lastSample = value;
@@ -256,6 +318,10 @@
 
   // The entry feeds every pointer move here: entering a strip arms the intent,
   // movement between the strip and the temporary surface stays one interaction.
+  /**
+   * @param {any} [next]
+   * @returns {any}
+   */
   function move(next) {
     lastSample = next;
     // Blocked after an Escape until the pointer truly leaves that strip once.
@@ -284,12 +350,20 @@
     apply(intent.cancel());
   }
 
+  /**
+   * @param {any} [id]
+   * @returns {any}
+   */
   function forget(id) {
     const effects = intent.forget(id);
     apply(effects);
     if (activeWindowID === id) close(id);
   }
 
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function commit(win) {
     if (!win) return false;
     clearDeadline();
@@ -303,6 +377,10 @@
   // Right-click on an open glance hands off to the arrange menu: the intent
   // keeps the preview for the 1200ms handoff window. The last sample is cleared
   // so the handoff clock, not a stale strip hit, decides when to close.
+  /**
+   * @param {any} [time]
+   * @returns {any}
+   */
   function menuHandoff(time = clock()) {
     if (!intent.activeID) return [];
     intent.menuSelected(intent.activeID, time);
@@ -311,7 +389,13 @@
     return [];
   }
 
+  /** @type {any} */
   let explicitFocus = null;
+  /**
+   * @param {any} [win]
+   * @param {any} [returnFocus]
+   * @returns {any}
+   */
   function show(win, returnFocus = document.activeElement) {
     clearDeadline(); cancel();
     if (!canPreview(win)) return false;
@@ -319,26 +403,93 @@
     apply(intent.clicked(win.dataset.window, clock()));
     return true;
   }
-  if (typeof document !== "undefined") document.addEventListener("keydown", (event) => {
+  if (typeof document !== "undefined") document.addEventListener("keydown", (/** @type {any} */ event) => {
     if (event.key === "Escape" && explicitFocus) { const target = explicitFocus; explicitFocus = null; cancel(); target?.focus?.({ preventScroll: true }); }
   });
 // Temporary shade peek: the durable state stays collapsed. No Working Session
 // write, no MRU change, no focus steal, no second DOM identity.
+/** @type {any} */
 let shadePeekWindow = null;
 
+// A frame is a document the desk may not reach into (app extraction, plan
+// 3.7), so a window holding one peeks only when a bridged app has handed over
+// a picture of itself. While the peek lasts the picture stands where the frame
+// is and the frame is hidden: a hover never waits on the frame, and the
+// glance shows what the app last drew rather than a live surface it cannot
+// make read-only. DOOM and OpenTTD are not bridged and never peek.
+/**
+ * @param {any} [win]
+ * @returns {any}
+ */
+function peekHeldAppSnapshot(win) {
+  return /** @type {any} */ (window.AISystem6AppBridgeHost)?.heldSnapshot?.(win) || null;
+}
+
+const peekFrameCovers = new WeakMap();
+/**
+ * @param {any} [win]
+ * @returns {any}
+ */
+function coverPeekFrames(win) {
+  // Once per peek. A second cover would record the hidden frame as its own
+  // original state and leave it hidden after the peek ended.
+  if (peekFrameCovers.has(win)) return;
+  const url = /** @type {any} */ (window.AISystem6AppBridgeHost)?.heldSnapshotUrl?.(win);
+  if (!url) return;
+  /** @type {any[]} */
+  const covered = [];
+  win.querySelectorAll("iframe").forEach((/** @type {any} */ frame) => {
+    const cover = document.createElement("img");
+    cover.className = "app-snapshot-cover";
+    cover.alt = "";
+    cover.setAttribute("aria-hidden", "true");
+    cover.draggable = false;
+    cover.src = url;
+    cover.style.cssText = "display:block;width:100%;height:100%;object-fit:fill;pointer-events:none;";
+    covered.push({ frame, cover, display: frame.style.getPropertyValue("display") });
+    frame.style.setProperty("display", "none");
+    frame.after(cover);
+  });
+  peekFrameCovers.set(win, covered);
+}
+/**
+ * @param {any} [win]
+ * @returns {any}
+ */
+function uncoverPeekFrames(win) {
+  (peekFrameCovers.get(win) || []).forEach((/** @type {any} */ entry) => { const { frame, cover, display } = entry;
+    cover.remove();
+    if (display) frame.style.setProperty("display", display);
+    else frame.style.removeProperty("display");
+  });
+  peekFrameCovers.delete(win);
+}
+
+/**
+ * @param {any} [win]
+ * @returns {any}
+ */
 function canPeekWindow(win) {
   if (!win?.isConnected || !win.classList.contains("is-collapsed")) return false;
   if (win.matches(".is-hidden, .is-app-hidden, .is-minimized, .is-fullscreen, .is-mobile-fullscreen")) return false;
   if (win.dataset.windowShadePeek === "false") return false;
   if (win.querySelector("input[type='password']")) return false;
-  if (win.querySelector("iframe")) return false;
+  if (win.querySelector("iframe") && !peekHeldAppSnapshot(win)) return false;
   return !!win.querySelector(":scope > .title-bar");
 }
 
+/**
+ * @param {any} [win]
+ * @returns {any}
+ */
 function isWindowPeeking(win = shadePeekWindow) {
   return !!win && win === shadePeekWindow && win.classList.contains("is-shade-peeking");
 }
 
+/**
+ * @param {any} [win]
+ * @returns {any}
+ */
 function beginPeek(win) {
   if (!canPeekWindow(win)) return false;
   if (isWindowPeeking(win)) return true;
@@ -347,17 +498,26 @@ function beginPeek(win) {
   const maxHeight = win.dataset.shadeRestoreMaxHeight || "";
   if (height) setInlineStyleValue(win, "height", height);
   if (maxHeight) setInlineStyleValue(win, "max-height", maxHeight);
+  if (win.querySelector("iframe")) coverPeekFrames(win);
   win.classList.add("is-shade-peeking");
   shadePeekWindow = win;
   return true;
 }
 
+/**
+ * @param {any} [win]
+ * @returns {any}
+ */
 function endPeek(win = shadePeekWindow) {
   if (!win?.classList?.contains("is-shade-peeking")) {
+    // The frame comes back even when the peek was already taken away some
+    // other way; a cover with no peek behind it would hide the app for good.
+    if (win) uncoverPeekFrames(win);
     if (shadePeekWindow === win) shadePeekWindow = null;
     return false;
   }
   win.classList.remove("is-shade-peeking");
+  uncoverPeekFrames(win);
   if (win.classList.contains("is-collapsed")) {
     setInlineStyleValue(win, "height", "");
     setInlineStyleValue(win, "max-height", "");
@@ -374,7 +534,7 @@ function cancelAllWindowPeeks() {
 // half is loadable in a bare context — its contract does exactly that — and a
 // desk with no document has no peek to cancel.
 if (typeof document !== "undefined") {
-  document.addEventListener("keydown", (event) => {
+  document.addEventListener("keydown", (/** @type {any} */ event) => {
     if (event.key === "Escape") cancelAllWindowPeeks();
   }, true);
   window.addEventListener("blur", cancelAllWindowPeeks);
@@ -385,7 +545,7 @@ if (typeof document !== "undefined") {
   window.addEventListener("resize", cancelAllWindowPeeks);
 }
 
-  globalThis.AISystem6WindowPeek = Object.freeze({
+  /** @type {any} */ (globalThis).AISystem6WindowPeek = Object.freeze({
     GlanceIntent, show,
     capability,
     canPreview,
@@ -406,7 +566,7 @@ if (typeof document !== "undefined") {
     canPeekWindow,
     isWindowPeeking,
     shadePeekWindow: () => shadePeekWindow,
-    isPreviewing: (win) => isWindowPeeking(win),
+    isPreviewing: (/** @type {any} */ win) => isWindowPeeking(win),
     activeID: () => intent.activeID,
     previewKind: () => activeKind,
     nextDeadline: () => intent.nextDeadline(),

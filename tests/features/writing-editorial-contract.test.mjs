@@ -1,7 +1,10 @@
 // Exercise the real outline/draft commands with a controlled transport and stores.
 import assert from "node:assert/strict";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
+import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
 const test = createFeatureTest("writing-editorial-contract");
 const flowSource = read("app/features/writing-flow.js");
 const outlineSource = read("app/features/outline-claim.js");
@@ -33,17 +36,37 @@ function fixture() {
     showSystemModal: async () => { if (state.confirm) await state.confirm(); return "yes"; },
     saveDeskState: async () => true,
     updateFlowGuideChecklist: () => {}, renderPipeline: () => {}, clearStatus: () => {}, setStatus: () => {}, openWindow: () => {},
+    AISystem6WindowManager: { openWindow: () => {} },
     requestAnimationFrame: () => {}, ensureWritingFlowModule: async () => {},
+    // The Outline and Question Sheet windows live in the TS bundle now (stack plan P3); writing-flow.js only calls their wiring.
+    wireOutlineTree: () => {}, wireQuestionSheetCards: () => {},
     isAbortError: (error) => error?.name === "AbortError",
     reportWritingRouteModelFailure: async (error) => state.failures.push(error),
     getProjectOutlineDraftBlocks: () => sections,
+    getProjectOutlineSections: () => sections,
+    getProjectScraps: () => [],
     AISystem6RunReceipts: {
       recordModelAnswer: async (record) => { state.receipts.push(record); return { receiptId: `r${state.receipts.length}` }; },
       recordUserAction: async (id, action) => { state.actions.push({ id, ...action }); },
     },
   };
   ctx.window = ctx;
-  vm.createContext(ctx); vm.runInContext(read("app/core/desk-undo.js"), ctx); vm.runInContext(flowSource, ctx); vm.runInContext(outlineSource, ctx);
+    // The lazy loaders moved to a namespace (P4 pre-B).
+  ctx.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof ctx[key] === "function" ? ctx[key] : async () => undefined) });
+  {const __pd = ctx; const __w = __pd.window && typeof __pd.window === 'object' ? __pd.window : __pd; __w.AISystem6ProjectDisk = new Proxy({}, { get: (_, key) => (...args) => (typeof __pd[key] === 'function' ? __pd[key](...args) : undefined) });}
+
+vm.createContext(ctx)
+installTrBridge(ctx);; installDeskStateBridge(ctx); vm.runInContext(read("app/core/desk-undo.js"), ctx); vm.runInContext(unwrapSeamModule(flowSource), ctx);
+  // The route namespace resolves to this world's own stubs at call time: the
+  // test replaces renderPipeline/updateFlowGuideChecklist after the module
+  // loads, and migrated callers must reach the replacement (missing members
+  // stay undefined, never a no-op).
+  ctx.AISystem6WritingFlow = new Proxy({}, {
+    get: (_, key) => (typeof ctx[key] === "function" ? (...args) => ctx[key](...args) : undefined),
+  });
+  // Both modules keep their names private now; the contract drives their own
+  // functions, so each body runs at the top level of this raw world.
+  vm.runInContext(unwrapSeamModule(outlineSource), ctx);
   ctx.renderPipeline = () => {}; ctx.updateFlowGuideChecklist = () => {};
   const select = (index) => { state.selected = index; ctx.draftBodyInput.value = project.drafts[index].body; };
   ctx.currentSectionDraftContext = () => {
@@ -135,7 +158,7 @@ await scenario("a changed project during outline generation keeps its answer as 
 });
 await scenario("editing the original outline while its overwrite dialog is open cancels generation", async () => {
   const f = fixture(); f.state.confirm = () => { f.ctx.outlineContentEl.value += "\n用户新内容。"; };
-  await f.ctx.generateOutline(); assert.equal(f.state.payloads.length, 0);
+  await f.ctx.AISystem6OutlineClaim.generateOutline(); assert.equal(f.state.payloads.length, 0);
 });
 await scenario("draft cannot remove a locked author expression, and its refused answer remains a proposal", async () => {
   const f = fixture(); f.state.project.authorLocks = { text: "作者尚未下最终结论。" };
@@ -170,7 +193,7 @@ await scenario("changing the target body during confirmation preserves the user'
 });
 await scenario("polish uses the original section binding instead of the latest selected section", async () => {
   const f = fixture(); const before = f.state.project.drafts.map((draft) => draft.body); f.state.responses = ["润色后的原节候选。"];
-  f.state.confirm = () => f.select(0); await f.ctx.polishDraft();
+  f.state.confirm = () => f.select(0); await f.ctx.AISystem6OutlineClaim.polishDraft();
   assert.deepEqual(f.state.project.drafts.map((draft) => draft.body), before); assert.equal(f.state.actions[0].action, "reject");
 });
 await scenario("author lock mutations during generation invalidate the pending article", async () => {
@@ -188,7 +211,7 @@ await scenario("title and opening locks are enforced without manufacturing a sec
 });
 await scenario("append suggestions also retain their original section through confirmation", async () => {
   const f = fixture(); const before = f.state.project.drafts.map((draft) => draft.body); f.state.responses = ["给原来第二节的建议。"];
-  f.state.confirm = () => f.select(2); await f.ctx.suggestDraft();
+  f.state.confirm = () => f.select(2); await f.ctx.AISystem6OutlineClaim.suggestDraft();
   assert.deepEqual(f.state.project.drafts.map((draft) => draft.body), before); assert.equal(f.state.actions[0].action, "reject");
 });
 await scenario("ELI5 rewriting keeps a stale candidate in its receipt without writing the newly selected section", async () => {

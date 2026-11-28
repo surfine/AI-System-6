@@ -30,7 +30,7 @@ test.assertIncludes(exportImport, "async function downloadSelectedProjectCdItem"
 test.assertIncludes(exportImport, "async function printSelectedProjectCdItem", "Print has one explicit selected-file coordinator");
 test.assertIncludes(exportImport, "function noteProjectCdExportReviewState", "review state is checked only at the export boundary");
 test.assertIncludes(exportImport, 'item.sourceKind !== "markdown"', "non-manuscript Project CD files do not receive an irrelevant Review Desk warning");
-test.assertIncludes(exportImport, 'pushSystemNotification(t("project_cd_review_reminder", item.title)', "an unfinished manuscript gets one non-blocking note");
+test.assertIncludes(exportImport, 'pushSystemNotification(tr("project_cd_review_reminder", item.title)', "an unfinished manuscript gets one non-blocking note");
 test.assertMatches(exportImport, /downloadSelectedProjectCdItem[\s\S]*downloadProjectCdItem\(item\)/, "Download creates the selected real file");
 test.assertMatches(exportImport, /printSelectedProjectCdItem[\s\S]*printSelectedProjectCdPdf\(\)/, "Print enters the real PDF path");
 test.assertIncludes(exportImport, "reviewDeskComplete:", "new manuscript burns retain real Review Desk evidence");
@@ -39,8 +39,8 @@ test.assertNotIncludes(exportImport, "deliveryPreparation", "Project CD no longe
 test.assertNotIncludes(exportImport, "downloadProjectCdPlainText", "extra format conversion is not a permanent Project CD control path");
 test.assertNotIncludes(exportImport, "AuditCapsule", "the cancelled audit capsule has no runtime generator");
 
-test.assertIncludes(wireup, 'downloadProjectCdButton?.addEventListener("click", downloadSelectedProjectCdItem)', "the direct Download button is wired");
-test.assertIncludes(wireup, 'printProjectCdPdfButton?.addEventListener("click", printSelectedProjectCdItem)', "the direct Print button is wired");
+test.assertMatches(wireup, /downloadProjectCdButton\?\.addEventListener\("click", (?:window\.AISystem6ExportImport\.)?downloadSelectedProjectCdItem\)/, "the direct Download button is wired");
+test.assertMatches(wireup, /printProjectCdPdfButton\?\.addEventListener\("click", (?:window\.AISystem6ExportImport\.)?printSelectedProjectCdItem\)/, "the direct Print button is wired");
 test.assertIncludes(domHandles, 'document.querySelector("#download-project-cd")', "Download uses the centralized DOM registry");
 test.assertIncludes(domHandles, 'document.querySelector("#print-project-cd-pdf")', "Print uses the centralized DOM registry");
 test.assertNotIncludes(domHandles, "projectCdRecipientInput", "the removed recipient form has no dormant handle");

@@ -56,7 +56,7 @@ try {
     if (typeof setBalloonHelpEnabled === "function") setBalloonHelpEnabled(true, { announce: false, persist: false });
     else localStorage.setItem("ai-system6-balloon-help", "on");
   });
-  await page.evaluate(() => ensureImagePromptStudioModule());
+  await page.evaluate(() => window.AISystem6LazyLoader.ensureImagePromptStudioModule());
   await runAction(page, "open-image-prompt-studio");
   await openWindow(page, "imagePromptStudio");
   await page.waitForSelector("#ips-style", { timeout: 15_000 });

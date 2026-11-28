@@ -4,12 +4,12 @@
 // Context Manifest linked into the Run Record.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("finder-label-context");
 const retrieval = read("app/core/context-retrieval.js");
 const chatMessages = read("app/core/chat-messages.js");
-const finderObjects = read("app/features/finder-objects.js");
 
 test.assertIncludes(retrieval, "function finderLabelContextPolicy", "one label policy decides what the model may see");
 test.assertIncludes(retrieval, '"excluded by Finder Label (Blocked)"', "Blocked content is excluded by default");
@@ -33,8 +33,26 @@ test.assertIncludes(
 test.assertIncludes(chatMessages, "contextManifest,", "the Run Record links its invocation Context Manifest");
 test.assertIncludes(chatMessages, "actualModel", "the run layer records the ACTUAL model on the Context Manifest");
 test.assertIncludes(chatMessages, "fallbackReason", "the run layer records the fallback reason on the Context Manifest");
-test.assertIncludes(finderObjects, "applyFinderLabel", "labels are only written through the user-confirmed apply path");
-test.assertIncludes(finderObjects, "AI may suggest but never write them silently", "the AI cannot silently write Finder Labels");
+// The Get Info label row is run through the booted desk: rendering a
+// suggestion writes nothing, and the picker writes through the one path.
+{
+  const { createFileInfoVm, showFile } = await import("../helpers/file-info-vm.mjs");
+  const vmw = await createFileInfoVm();
+  await showFile(vmw, "fi-text");
+  test.assert(
+    vmw.run('chatFiles.find((file) => file.id === "fi-text").finderLabel === "cite" && !!document.querySelector("[data-finder-label-accept]")'),
+    "the AI cannot silently write Finder Labels: drawing its suggestion leaves the label alone",
+  );
+  vmw.run(`(() => {
+    const select = document.getElementById("info-finder-label-select");
+    select.value = "final";
+    select.dispatchEvent({ type: "change", target: select });
+  })()`);
+  test.assert(
+    vmw.run('chatFiles.find((file) => file.id === "fi-text").finderLabel === "final"'),
+    "labels are only written through the user-confirmed apply path",
+  );
+}
 
 // Behavioral check: the policy runs against a labeled file.
 const context = vm.createContext({
@@ -44,7 +62,8 @@ const context = vm.createContext({
     { id: "verify-1", projectId: "p1", name: "Claim", body: "maybe", finderLabel: "verify" },
   ],
   isInActiveProject: () => true,
-});
+})
+installTrBridge(context);;
 vm.runInContext(retrieval, context);
 
 const blockedPolicy = context.finderLabelContextPolicy({ id: "blocked-1" });

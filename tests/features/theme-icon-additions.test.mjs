@@ -1,15 +1,18 @@
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
+import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("theme-icon-additions");
 const sandbox = { window: {}, document: { body: null, querySelectorAll: () => [] } };
-vm.createContext(sandbox);
+vm.createContext(sandbox)
+installTrBridge(sandbox);;
 vm.runInContext(read("app/core/theme-registry.js"), sandbox);
 vm.runInContext(read("app/core/system-icons.js"), sandbox);
 const api = sandbox.window.AISystem6Theme;
 const svg = (id, size = 32) => sandbox.systemIconSvg(id, { modernSourceSize: size, platinumSourceSize: size, sourceSize: size });
 const select = (id) => api.applyTheme(id, { announce: false, persist: false, experimental: id === "nextstep" });
-const additions = ["clioPaint", "clioProject", "oneMoreTune", "rootline", "joyride", "mingwen", "clioWrite", "imagePromptStudio", "micropolis", "openttd", "doom", "lightroom", "bonsaiCity"];
+const additions = ["clioPaint", "clioProject", "oneMoreTune", "rootline", "joyride", "mingwen", "clioWrite", "typecycle", "imagePromptStudio", "micropolis", "openttd", "doom", "lightroom", "bonsaiCity"];
 for (const id of additions) {
   test.assert(sandbox.window.AISystem6SystemIcons.ids.includes(id), `${id} is part of the shared renderer vocabulary`);
   select("classic");
@@ -45,17 +48,22 @@ test.assertIncludes(item.innerHTML, "nextstep/icons/clioPaint-32.png", "a subseq
 test.assertNotIncludes(item.innerHTML, "big-sur/icons/", "leaving Big Sur removes its hrefs");
 select("classic");
 test.assertNotIncludes(item.innerHTML, "nextstep/icons/", "restoring Classic removes NeXTSTEP hrefs");
-const labSource = read("app/features/theme-lab.js");
-const authoringHost = {};
-vm.runInNewContext(read("app/features/theme-authoring.js"), { window: authoringHost });
-const authoringTable = authoringHost.AISystem6ThemeAuthoring;
-const artStart = labSource.indexOf("  function artOf(themeId, id) {");
-const artEnd = labSource.indexOf("\n  }", artStart) + 4;
-const artOf = vm.runInNewContext(`(${labSource.slice(artStart, artEnd)})`, { window: sandbox.window, authoringOf: (theme) => authoringTable.get(theme?.id) });
+// The inspector's own artOf() now lives in the TypeScript window. Run the
+// window through the desk's real lazy loader and call the installed helper;
+// the authoring table it reads is the boot VM's real one.
+const labApp = createAppBootVm();
+await labApp.settleBoot();
+await labApp.run("AISystem6LazyLoader.ensureThemeLabModule()");
+await labApp.run('window.AISystem6WindowManager.openWindow("themeLab")');
+for (let turn = 0; turn < 400; turn += 1) await Promise.resolve();
+const artOf = labApp.run("window.AISystem6ThemeLabInternals.artOf");
 for (const id of additions) {
   test.assert(artOf("nextstep", id).dir === "nextstep" && artOf("nextstep", id).ext === "png", `${id} inspector exposes NeXTSTEP PNGs`);
-  test.assertIncludes(labSource, `["${id}",`, `${id} is inspectable alongside the original core objects`);
 }
+test.assert(
+  labApp.run('!!document.querySelector("[data-theme-lab-icon-grid], [data-theme-lab-object-lab]")'),
+  "Theme Lab hosts icon additions",
+);
 test.assert(artOf("nextstep", "finderApp").dir === "nextstep", "NeXTSTEP core uses its real artwork in the inspector");
 test.assert(artOf("big-sur", "doom").dir === "big-sur", "Big Sur extras show their authored source in the inspector");
 test.finish();

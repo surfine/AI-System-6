@@ -1,0 +1,21 @@
+# AI System 6 App SDK
+
+> An AI System 6 app is a web page that runs inside a desk window.
+
+Every page is plain Markdown. llms-full.txt holds all English pages in one file; each page has a Simplified Chinese twin at the same name with .zh-CN.md.
+
+## Docs
+
+- [Overview](https://aisystem6.aaronlau.me/sdk/index.md): An AI System 6 app is a web page that runs inside a desk window.
+- [Getting started](https://aisystem6.aaronlau.me/sdk/getting-started.md): New apps use TypeScript, Preact and Vite, as CMF Studio does (surfine/cmf-studio).
+- [Manifest](https://aisystem6.aaronlau.me/sdk/manifest.md): app.manifest.json sits at the root of what the desk serves.
+- [Bridge](https://aisystem6.aaronlau.me/sdk/bridge.md): One implementation on each side: the desk's host and the client ais6-bridge.js that every app ships.
+- [Capabilities and methods](https://aisystem6.aaronlau.me/sdk/capabilities.md): A window may call a method only if its manifest lists the method's capability; otherwise the answer is not-permitted.
+- [Services and context](https://aisystem6.aaronlau.me/sdk/services.md): The writer configures models in the desk's Control Panel: a cloud provider with a key, or a local model server.
+- [State and files](https://aisystem6.aaronlau.me/sdk/state-and-files.md): An app keeps its own data as app state and the writer's work as project files.
+- [Appearance and styling](https://aisystem6.aaronlau.me/sdk/styling.md): The desk has twelve appearances, from System 6's one-bit Classic to Liquid Glass, in light and dark.
+- [Publishing and checks](https://aisystem6.aaronlau.me/sdk/publishing.md): A published app is a public repository with a tag.
+
+## Agent skill
+
+- [create-ais6-app](https://aisystem6.aaronlau.me/sdk/SKILL.md): Create, build and check an app for AI System 6 (a web page that runs in a desk window and talks to the desk only through ais6-bridge.js). Use when asked to make, change or check an AI System 6 app, or an app "for the desk", "for System 6" or "for ClioCode". Publishing a repository, tag or pin is a separate step, taken only when the writer asks for it.

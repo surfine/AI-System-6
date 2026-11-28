@@ -3,6 +3,7 @@
 // modules over one in-memory IndexedDB-shaped store map.
 
 import vm from "node:vm";
+import { installTrBridge } from "./i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
 import { read } from "./feature-test-harness.mjs";
 
@@ -39,6 +40,8 @@ export function createBackupVm(seed = {}) {
     console,
     crypto: webcrypto,
     TextEncoder,
+    setTimeout,
+    clearTimeout,
     openAppDb: async () => dbStub,
     idbRequest: (request) => Promise.resolve(request),
     keyvalStoreName: "keyval",
@@ -61,9 +64,21 @@ export function createBackupVm(seed = {}) {
         }),
       },
       AISystem6BuildInfo: { version: "1.0.36", build: "20260809.10" },
+      AISystem6StoragePort: {
+        schemaVersion: 1,
+        get: async (_store, key) => keyval[key],
+        getAll: async (store) => stores[store] || [],
+        putKeyed: async (_store, value, key) => { keyval[key] = value; },
+        keys: async () => Object.keys(keyval),
+        readBatch: async (ops) => ops.map((op) => ({ op, ok: true, value: keyval[op.key] })),
+        readAllBatch: async (names) => Object.fromEntries(names.map((name) => [name, stores[name] || []])),
+      },
     },
   });
+  installTrBridge(context);
   vm.runInContext(backupSource, context);
+context.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof context[key] === "function" ? context[key] : async () => undefined) });
+context.window.AISystem6LazyLoader = context.AISystem6LazyLoader;
   vm.runInContext(assemblerSource, context);
   vm.runInContext(recoverySource, context);
   return {

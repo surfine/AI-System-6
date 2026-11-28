@@ -11,7 +11,6 @@ const test = createFeatureTest("applications-hierarchy");
 const app = read("app.js");
 const actions = read("app/core/actions.js");
 const windowManager = read("app/core/window-manager.js");
-const desktopRuntime = read("app/core/desktop-runtime.js");
 const translationsEn = read("app/data/translations-en.js");
 const translationsZh = read("app/data/translations-zh.js");
 const admissions = read("app/core/app-admissions.js");
@@ -29,7 +28,32 @@ test.assertIncludes(app, "applicationsFolderPathDefinitions", "the folder hierar
 test.assertIncludes(app, '["create", { labelKey: "applications_create"', "the Create folder is declared");
 test.assertIncludes(app, '["afterHours", { labelKey: "applications_after_hours"', "the After Hours folder is declared");
 test.assertIncludes(app, 'extras: "afterHours", games: "afterHours"', "the old Extras and Games paths still land in After Hours");
-test.assertIncludes(app, "function navigateApplicationsFolderPath", "folder navigation is centralized");
+// Get More is a view of this same window (plan step 6), reached as a folder.
+test.assertIncludes(app, '["getMore", { labelKey: "applications_get_more"', "Get More is declared as an Applications path");
+test.assertIncludes(app, "open-applications-folder-path:getMore", "Get More is reachable from the root");
+test.assertIncludes(translationsEn, 'applications_get_more: "Get More"', "EN Get More label");
+test.assertIncludes(translationsZh, 'applications_get_more: "取得更多"', "zh Get More label");
+test.assertIncludes(read("app/core/config.js"), 'createLazyModuleLoader("AISystem6GetMoreLoaded"', "Get More's module loads on its own");
+test.assertIncludes(read("tooling/runtime-manifest.mjs"), '"app/features/get-more.js"', "Get More's module is a lazy runtime file");
+test.assertIncludes(read("tooling/style-manifest.mjs"), '"styles/97-get-more.css"', "Get More's sheet is a lazy style bundle");
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run('window.AISystem6WindowManager.openWindow("applications"); navigateApplicationsFolderPath("getMore")');
+  for (let turn = 0; turn < 100; turn += 1) await Promise.resolve();
+  test.assert(
+    vmw.run('!window.AISystem6WindowManager.getWindow("getMore")')
+      && String(vmw.run('window.AISystem6WindowManager.getWindow("applications").querySelector(".window-pane")?.textContent || ""')).length > 0
+      && vmw.run('window.AISystem6WindowManager.getWindow("applications").querySelector(":scope > .title-bar h2")?.textContent') === vmw.run("applicationsFolderCurrentLabel()"),
+    "Get More draws inside the Applications window, not a new one",
+  );
+  test.assert(
+    vmw.run('typeof navigateApplicationsFolderPath === "function"')
+      && vmw.run('window.AISystem6WindowManager.getWindow("applications").querySelector(":scope > .title-bar h2")?.textContent') === vmw.run("applicationsFolderCurrentLabel()"),
+    "folder navigation is centralized",
+  );
+}
 test.assertIncludes(app, "open-applications-folder-path:create", "the Create folder is reachable from the root");
 test.assertIncludes(app, "open-applications-folder-path:afterHours", "the After Hours folder is reachable from the root");
 test.assertNotIncludes(app, "open-applications-folder-path:games", "Games is no longer a folder of its own at the root");
@@ -94,7 +118,24 @@ test.assertIncludes(translationsZh, 'applications_after_hours: "下班后"', "zh
 // climbs one folder before it leaves the window (it used to close it).
 test.assertIncludes(app, "function applicationsFolderPathTrail", "Applications exposes its folder trail");
 test.assertIncludes(app, "function applicationsFolderCurrentLabel", "Applications can name the folder it is showing");
-test.assertIncludes(app, 'if (winName === "applications") {', "the reused window renames itself per folder");
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  const title = 'window.AISystem6WindowManager.getWindow("applications")?.querySelector(":scope > .title-bar h2")?.textContent';
+  vmw.run('window.AISystem6WindowManager.openWindow("applications")');
+  for (let turn = 0; turn < 100; turn += 1) await Promise.resolve();
+  const rootTitle = vmw.run(title);
+  const rootLabel = vmw.run("applicationsFolderCurrentLabel()");
+  vmw.run('navigateApplicationsFolderPath("getMore")');
+  for (let turn = 0; turn < 100; turn += 1) await Promise.resolve();
+  const getMoreTitle = vmw.run(title);
+  const getMoreLabel = vmw.run("applicationsFolderCurrentLabel()");
+  test.assert(
+    rootTitle === rootLabel && getMoreTitle === getMoreLabel && getMoreTitle !== rootTitle,
+    "the reused window renames itself per folder",
+  );
+}
 test.assertIncludes(windowManager, 'if (windowName === "applications") {', "the breadcrumb builder walks the Applications trail");
 test.assertIncludes(windowManager, "applicationsFolderPathTrail", "the breadcrumb reads the same trail app.js defines");
 test.assertIncludes(windowManager, 'if (targetWindowName === "applications") {', "a breadcrumb click navigates to an Applications folder");
@@ -118,8 +159,25 @@ for (const action of [
 ]) {
   test.assertIncludes(app, `"${action}": "app_desc_`, `${action} has one runtime description key`);
 }
-test.assertIncludes(app, "description: descriptionKey ? t(descriptionKey)", "rendered Finder application items carry localized descriptions");
-test.assertIncludes(desktopRuntime, "fileInfoDescriptionEl.textContent = description", "Get Info shows the runtime application description");
+test.assertIncludes(app, "description: descriptionKey ? tr(descriptionKey)", "rendered Finder application items carry localized descriptions");
+// Get Info shows the runtime application description: run through the desk.
+{
+  const { createFileInfoVm, showFile } = await import("../helpers/file-info-vm.mjs");
+  const vmw = await createFileInfoVm();
+  await showFile(vmw, "fi-text");
+  test.assert(
+    vmw.run('document.getElementById("info-file-description").textContent') === "A draft of the notes."
+      && vmw.run('document.getElementById("info-file-description").hidden') === false
+      && vmw.run('document.getElementById("info-file-description-label").hidden') === false,
+    "Get Info shows the object's description when it has one",
+  );
+  await showFile(vmw, "fi-clip");
+  test.assert(
+    vmw.run('document.getElementById("info-file-description").hidden') === true
+      && vmw.run('document.getElementById("info-file-description-label").hidden') === true,
+    "and hides the description row when it does not",
+  );
+}
 
 // --- One name per object, fewer doors on a new desk (owner rulings 2026-10-31) ---
 const html = read("index.html");

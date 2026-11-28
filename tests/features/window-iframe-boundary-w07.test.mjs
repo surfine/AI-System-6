@@ -27,15 +27,26 @@ test.assert(wireup.includes('bar.addEventListener("lostpointercapture", stopMove
 // source or origin before it acts. Found by walking the AST, so the check
 // survives handler renames and stays true to call shape, not spelling.
 const messageFiles = {
-  "app/features/doom.js": read("app/features/doom.js"),
-  "app/features/openttd.js": read("app/features/openttd.js"),
-  "app/features/soundscape.js": read("app/features/soundscape.js"),
+  // DOOM and OpenTTD are frames of the generic bridge host: their messages
+  // reach the desk only through its one listener, which gates on the frame's
+  // window. The host is TypeScript now (packages/desk-islands, P4 pre batch
+  // 10), and that gate is run rather than read: tests/features/app-bridge.test.mjs
+  // sends hellos from a foreign origin, a frame the desk did not create and a
+  // sandboxed stranger, and none is welcomed.
+  "app/features/time-machine.js": read("app/features/time-machine.js"),
+  "packages/desk-islands/src/windows/soundscape/window.ts": read("packages/desk-islands/src/windows/soundscape/window.ts"),
   "app/features/time-machine-engine.js": read("app/features/time-machine-engine.js"),
-  "app/features/cmf-studio.js": read("app/features/cmf-studio.js"),
+  // CMF Studio left the desk; the cross-document listener it still owns is the
+  // folding phone's scene adapter, which answers only its parent frame.
+  "packages/cmf-studio/public/assets/iphone-duo/viewer.js": read("packages/cmf-studio/public/assets/iphone-duo/viewer.js"),
 };
 let windowListeners = 0;
 for (const [name, source] of Object.entries(messageFiles)) {
-  const ast = parseJsSource(source);
+  // The walk below reads the text; parseJsSource proves the hand-written
+  // JavaScript sources are syntactically sound. The Soundscape window's
+  // listener moved into TypeScript, which acorn cannot read, so its source is
+  // the same text scan's subject without the parse.
+  if (!name.endsWith(".ts")) parseJsSource(source);
   const raw = String.raw`addEventListener("message"`;
   let at = 0;
   while ((at = source.indexOf(raw, at)) !== -1) {

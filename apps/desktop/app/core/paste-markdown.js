@@ -1,3 +1,4 @@
+// @ts-check
 // Core runtime module: paste-markdown.
 //
 // Paste takeover for the writing surfaces. A textarea only accepts
@@ -39,18 +40,35 @@ const PM_BLOCK_TAGS = new Set([
 const PM_LINE_MARKER = /^\s*(?:[-*+][ \t]|\d+[.)][ \t]|>|#{1,6}[ \t]|```|\|)/;
 const PM_URL_PATTERN = /^(?:https?:\/\/|mailto:)\S+$/i;
 
+/**
+ * @param {any} [surfaceId]
+ * @returns {any}
+ */
 function pasteHeadingFloor(surfaceId = "") {
-  return PASTE_HEADING_FLOOR_BY_SURFACE[String(surfaceId || "")] || PASTE_DEFAULT_HEADING_FLOOR;
+  return /** @type {Record<string, number>} */ (PASTE_HEADING_FLOOR_BY_SURFACE)[String(surfaceId || "")] || PASTE_DEFAULT_HEADING_FLOOR;
 }
 
+/**
+ * @param {any} [node]
+ * @returns {any}
+ */
 function pmTag(node) {
   return node && node.nodeType === 1 ? String(node.nodeName || "").toUpperCase() : "";
 }
 
+/**
+ * @param {any} [node]
+ * @returns {any}
+ */
 function pmChildren(node) {
   return node && node.childNodes ? Array.from(node.childNodes) : [];
 }
 
+/**
+ * @param {any} [node]
+ * @param {any} [name]
+ * @returns {any}
+ */
 function pmAttr(node, name) {
   if (!node || node.nodeType !== 1 || typeof node.getAttribute !== "function") return "";
   return String(node.getAttribute(name) || "");
@@ -60,6 +78,11 @@ function pmAttr(node, name) {
 // `<b style="font-weight:normal">` around whole documents and Word ships
 // `<span style="font-weight:700">` instead of `<strong>`, so the attribute
 // decides emphasis whenever it says anything.
+/**
+ * @param {any} [node]
+ * @param {any} [property]
+ * @returns {any}
+ */
 function pmStyleValue(node, property) {
   const style = pmAttr(node, "style");
   if (!style) return "";
@@ -67,6 +90,10 @@ function pmStyleValue(node, property) {
   return match ? match[1].trim().toLowerCase() : "";
 }
 
+/**
+ * @param {any} [node]
+ * @returns {any}
+ */
 function pmIsStrong(node) {
   const weight = pmStyleValue(node, "font-weight");
   if (weight) return weight === "bold" || weight === "bolder" || Number(weight) >= 600;
@@ -74,6 +101,10 @@ function pmIsStrong(node) {
   return tag === "STRONG" || tag === "B";
 }
 
+/**
+ * @param {any} [node]
+ * @returns {any}
+ */
 function pmIsEmphasis(node) {
   const style = pmStyleValue(node, "font-style");
   if (style) return style === "italic" || style === "oblique";
@@ -83,18 +114,35 @@ function pmIsEmphasis(node) {
 
 // Text keeps the writer's characters; only the markers that would change how
 // Markdown reads are escaped.
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function pmEscapeText(text) {
   return String(text).replace(/([\\`*[\]])/g, "\\$1");
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function pmCollapse(text) {
   return String(text).replace(/[ \t\r\f\v ]+/g, " ").replace(/\n[ \t]*/g, "\n");
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function pmTrimInline(text) {
   return String(text).replace(/[ \t]+\n/g, "\n").replace(/\n[ \t]+/g, "\n").trim();
 }
 
+/**
+ * @param {any} [inner]
+ * @param {any} [marker]
+ * @returns {any}
+ */
 function pmWrap(inner, marker) {
   const text = String(inner);
   const match = text.match(/^(\s*)([\s\S]*?)(\s*)$/);
@@ -102,6 +150,11 @@ function pmWrap(inner, marker) {
   return `${match[1]}${marker}${match[2]}${marker}${match[3]}`;
 }
 
+/**
+ * @param {any} [node]
+ * @param {any} [ctx]
+ * @returns {any}
+ */
 function pmInline(node, ctx) {
   if (!node) return "";
   if (node.nodeType === 3) return pmEscapeText(pmCollapse(node.nodeValue || ""));
@@ -138,22 +191,37 @@ function pmInline(node, ctx) {
   return inner;
 }
 
+/**
+ * @param {any} [node]
+ * @param {any} [ctx]
+ * @returns {any}
+ */
 function pmInlineChildren(node, ctx) {
-  return pmChildren(node).map((child) => pmInline(child, ctx)).join("");
+  return pmChildren(node).map((/** @type {any} */ child) => pmInline(child, ctx)).join("");
 }
 
 // Prefix a rendered block: `first` on its opening line, `rest` on the others.
 // Blank lines stay blank so the paste does not leave trailing whitespace.
+/**
+ * @param {any} [text]
+ * @param {any} [first]
+ * @param {any} [rest]
+ * @returns {any}
+ */
 function pmPrefix(text, first, rest) {
   return String(text)
     .split("\n")
-    .map((line, index) => (line ? (index === 0 ? first : rest) + line : line))
+    .map((/** @type {any} */ line, /** @type {any} */ index) => (line ? (index === 0 ? first : rest) + line : line))
     .join("\n");
 }
 
+/**
+ * @param {any} [blocks]
+ * @returns {any}
+ */
 function pmJoinBlocks(blocks) {
   let out = "";
-  blocks.forEach((block, index) => {
+  blocks.forEach((/** @type {any} */ block, /** @type {any} */ index) => {
     if (!index) { out = block; return; }
     // A nested list belongs to the item above it, not to a new paragraph.
     out += /^\s*(?:[-*+][ \t]|\d+\.[ \t])/.test(block) ? "\n" : "\n\n";
@@ -162,11 +230,18 @@ function pmJoinBlocks(blocks) {
   return out;
 }
 
+/**
+ * @param {any} [node]
+ * @param {any} [ctx]
+ * @param {any} [indent]
+ * @returns {any}
+ */
 function pmList(node, ctx, indent) {
   const ordered = pmTag(node) === "OL";
   let counter = Math.max(1, Math.floor(Number(pmAttr(node, "start")) || 1));
+  /** @type {any[]} */
   const items = [];
-  pmChildren(node).forEach((child) => {
+  pmChildren(node).forEach((/** @type {any} */ child) => {
     if (pmTag(child) !== "LI") return;
     const blocks = pmRenderBlocks(child, ctx, "");
     const text = pmJoinBlocks(blocks);
@@ -178,8 +253,13 @@ function pmList(node, ctx, indent) {
   return items.length ? [items.join("\n")] : [];
 }
 
+/**
+ * @param {any} [node]
+ * @param {any} [rows]
+ * @returns {any}
+ */
 function pmCollectRows(node, rows) {
-  pmChildren(node).forEach((child) => {
+  pmChildren(node).forEach((/** @type {any} */ child) => {
     const tag = pmTag(child);
     if (!tag || tag === "TABLE") return;
     if (tag === "TR") rows.push(child);
@@ -187,19 +267,31 @@ function pmCollectRows(node, rows) {
   });
 }
 
+/**
+ * @param {any} [cell]
+ * @param {any} [ctx]
+ * @returns {any}
+ */
 function pmCell(cell, ctx) {
   return pmTrimInline(pmInlineChildren(cell, ctx)).replace(/\n+/g, " ").replace(/\|/g, "\\|");
 }
 
+/**
+ * @param {any} [node]
+ * @param {any} [ctx]
+ * @param {any} [indent]
+ * @returns {any}
+ */
 function pmTable(node, ctx, indent) {
+  /** @type {any[]} */
   const rows = [];
   pmCollectRows(node, rows);
   const grid = rows
-    .map((row) => pmChildren(row).filter((cell) => ["TD", "TH"].includes(pmTag(cell))).map((cell) => pmCell(cell, ctx)))
-    .filter((cells) => cells.length);
+    .map((/** @type {any} */ row) => pmChildren(row).filter((/** @type {any} */ cell) => ["TD", "TH"].includes(pmTag(cell))).map((/** @type {any} */ cell) => pmCell(cell, ctx)))
+    .filter((/** @type {any} */ cells) => cells.length);
   if (!grid.length) return [];
-  const width = grid.reduce((max, cells) => Math.max(max, cells.length), 0);
-  const pad = (cells) => Array.from({ length: width }, (_, index) => cells[index] || "");
+  const width = grid.reduce((/** @type {any} */ max, /** @type {any} */ cells) => Math.max(max, cells.length), 0);
+  const pad = (/** @type {any} */ cells) => Array.from({ length: width }, (/** @type {any} */ _, /** @type {any} */ index) => cells[index] || "");
   // GFM needs a header row. When the source has no <th> the first row is the
   // header, which is what a pasted table looks like on screen anyway.
   const header = pad(grid[0]);
@@ -207,20 +299,32 @@ function pmTable(node, ctx, indent) {
   const lines = [
     `| ${header.join(" | ")} |`,
     `| ${header.map(() => "---").join(" | ")} |`,
-    ...body.map((cells) => `| ${cells.join(" | ")} |`),
+    ...body.map((/** @type {any} */ cells) => `| ${cells.join(" | ")} |`),
   ];
-  return [lines.map((line) => indent + line).join("\n")];
+  return [lines.map((/** @type {any} */ line) => indent + line).join("\n")];
 }
 
+/**
+ * @param {any} [node]
+ * @param {any} [ctx]
+ * @param {any} [indent]
+ * @returns {any}
+ */
 function pmPre(node, ctx, indent) {
   const code = String(node.textContent || "").replace(/\n+$/, "");
   if (!code.trim()) return [];
-  const classes = `${pmAttr(node, "class")} ${pmChildren(node).map((child) => pmAttr(child, "class")).join(" ")}`;
+  const classes = `${pmAttr(node, "class")} ${pmChildren(node).map((/** @type {any} */ child) => pmAttr(child, "class")).join(" ")}`;
   const language = classes.match(/(?:language|lang)-([\w+#-]+)/i)?.[1] || "";
   const lines = [`\`\`\`${language}`, ...code.split("\n"), "```"];
-  return [lines.map((line) => (line ? indent + line : line)).join("\n")];
+  return [lines.map((/** @type {any} */ line) => (line ? indent + line : line)).join("\n")];
 }
 
+/**
+ * @param {any} [node]
+ * @param {any} [ctx]
+ * @param {any} [indent]
+ * @returns {any}
+ */
 function pmBlock(node, ctx, indent) {
   const tag = pmTag(node);
   const heading = tag.match(/^H([1-6])$/);
@@ -235,14 +339,21 @@ function pmBlock(node, ctx, indent) {
   if (tag === "BLOCKQUOTE") {
     const text = pmJoinBlocks(pmRenderBlocks(node, ctx, ""));
     if (!text) return [];
-    return [text.split("\n").map((line) => (line ? `${indent}> ${line}` : `${indent}>`)).join("\n")];
+    return [text.split("\n").map((/** @type {any} */ line) => (line ? `${indent}> ${line}` : `${indent}>`)).join("\n")];
   }
   return pmRenderBlocks(node, ctx, indent);
 }
 
 // Walk one container. Consecutive inline nodes gather into one paragraph; a
 // block-level child flushes that paragraph and renders on its own.
+/**
+ * @param {any} [node]
+ * @param {any} [ctx]
+ * @param {any} [indent]
+ * @returns {any}
+ */
 function pmRenderBlocks(node, ctx, indent) {
+  /** @type {any[]} */
   const blocks = [];
   let inline = "";
   const flush = () => {
@@ -250,7 +361,7 @@ function pmRenderBlocks(node, ctx, indent) {
     inline = "";
     if (text) blocks.push(pmPrefix(text, indent, indent));
   };
-  pmChildren(node).forEach((child) => {
+  pmChildren(node).forEach((/** @type {any} */ child) => {
     const tag = pmTag(child);
     if (PM_SKIP_TAGS.has(tag)) return;
     if (!tag || !PM_BLOCK_TAGS.has(tag)) {
@@ -258,7 +369,7 @@ function pmRenderBlocks(node, ctx, indent) {
       return;
     }
     flush();
-    pmBlock(child, ctx, indent).forEach((block) => blocks.push(block));
+    pmBlock(child, ctx, indent).forEach((/** @type {any} */ block) => blocks.push(block));
   });
   flush();
   return blocks;
@@ -277,7 +388,7 @@ function pasteShiftHeadings(markdown, floor) {
   const target = Math.max(1, Math.min(6, Math.floor(Number(floor) || PASTE_DEFAULT_HEADING_FLOOR)));
   let fenced = false;
   let shallowest = 7;
-  lines.forEach((line) => {
+  lines.forEach((/** @type {any} */ line) => {
     if (/^\s*```/.test(line)) { fenced = !fenced; return; }
     if (fenced) return;
     const match = line.match(/^(#{1,6})[ \t]+\S/);
@@ -287,10 +398,10 @@ function pasteShiftHeadings(markdown, floor) {
   if (!delta) return String(markdown || "");
   fenced = false;
   return lines
-    .map((line) => {
+    .map((/** @type {any} */ line) => {
       if (/^\s*```/.test(line)) { fenced = !fenced; return line; }
       if (fenced) return line;
-      return line.replace(/^(#{1,6})([ \t]+\S)/, (whole, hashes, rest) => (
+      return line.replace(/^(#{1,6})([ \t]+\S)/, (/** @type {any} */ whole, /** @type {any} */ hashes, /** @type {any} */ rest) => (
         "#".repeat(Math.min(6, hashes.length + delta)) + rest
       ));
     })
@@ -308,6 +419,7 @@ function pasteHtmlToMarkdown(html, options = {}) {
   if (!source.trim()) return "";
   const Parser = typeof DOMParser === "function" ? DOMParser : null;
   if (!Parser) return "";
+  /** @type {any} */
   let doc = null;
   try {
     doc = new Parser().parseFromString(source, "text/html");
@@ -327,6 +439,10 @@ function pasteHtmlToMarkdown(html, options = {}) {
   return pasteShiftHeadings(markdown, floor);
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function pasteIsBareUrl(text) {
   return PM_URL_PATTERN.test(String(text || "").trim());
 }
@@ -350,12 +466,12 @@ function pasteContinueListMarkers(value, caret, text) {
   const match = line.match(/^(\s*)((?:[-*+][ \t]+)|(?:\d+\.[ \t]+))/);
   if (!match) return insert;
   const lines = insert.split("\n");
-  if (lines.some((entry) => PM_LINE_MARKER.test(entry))) return insert;
+  if (lines.some((/** @type {any} */ entry) => PM_LINE_MARKER.test(entry))) return insert;
   const [, indent, marker] = match;
-  const ordered = marker.match(/^(\d+)\.([ \t]+)$/);
+  const ordered = String(marker || "").match(/^(\d+)\.([ \t]+)$/);
   let counter = ordered ? Number(ordered[1]) : 0;
   return lines
-    .map((entry, index) => {
+    .map((/** @type {any} */ entry, /** @type {any} */ index) => {
       if (!index) return entry;
       if (!entry.trim()) return "";
       counter += 1;
@@ -371,7 +487,7 @@ function pasteContinueListMarkers(value, caret, text) {
  * @param {{ from: number, to: number, insert: string }} splice
  * @returns {{ atLine: number, removedLines: number, addedLines: number, delta: number }}
  */
-function pasteLineShift(value, splice = {}) {
+function pasteLineShift(value, splice = /** @type {any} */ ({})) {
   const source = String(value || "");
   const from = Math.max(0, Math.min(Number(splice.from) || 0, source.length));
   const to = Math.max(from, Math.min(Number(splice.to) || 0, source.length));
@@ -392,11 +508,11 @@ function pasteLineShift(value, splice = {}) {
  * @param {{ atLine: number, delta: number }} shift
  * @returns {Array<{start: number, end: number}>}
  */
-function pasteShiftLineRanges(ranges = [], shift = {}) {
+function pasteShiftLineRanges(ranges = [], shift = /** @type {any} */ ({})) {
   const atLine = Math.max(1, Math.floor(Number(shift.atLine) || 1));
   const delta = Math.floor(Number(shift.delta) || 0);
   const moved = (Array.isArray(ranges) ? ranges : [])
-    .map((range) => {
+    .map((/** @type {any} */ range) => {
       const start = Math.max(1, Math.floor(Number(range?.start) || 0));
       const end = Math.max(start, Math.floor(Number(range?.end) || start));
       if (!delta) return { start, end };
@@ -407,7 +523,7 @@ function pasteShiftLineRanges(ranges = [], shift = {}) {
         end: end >= atLine ? Math.max(start > atLine ? start + delta : start, end + delta) : end,
       };
     })
-    .filter((range) => range.start <= range.end);
+    .filter((/** @type {any} */ range) => range.start <= range.end);
   return moved;
 }
 
@@ -419,7 +535,7 @@ function pasteShiftLineRanges(ranges = [], shift = {}) {
  * @param {{ from: number, to: number, insertedLength: number }} splice
  * @returns {number}
  */
-function pasteShiftOffset(offset, splice = {}) {
+function pasteShiftOffset(offset, splice = /** @type {any} */ ({})) {
   const position = Math.max(0, Math.floor(Number(offset) || 0));
   const from = Math.max(0, Math.floor(Number(splice.from) || 0));
   const to = Math.max(from, Math.floor(Number(splice.to) || 0));

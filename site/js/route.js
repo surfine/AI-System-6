@@ -102,7 +102,7 @@ export function initRouteScene(stage) {
       button.setAttribute("aria-selected", String(other === index));
     });
     const stop = STOPS[index];
-    panel.innerHTML = "";
+    panel.replaceChildren();
     panel.setAttribute("aria-labelledby", `route-tab-${index}`);
 
     const text = doc.createElement("div");

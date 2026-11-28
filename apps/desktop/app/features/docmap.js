@@ -1,3 +1,32 @@
+// @ts-check
+(() => {
+  // Names other files still read as bare globals (see types/seam-exports.d.ts).
+  Object.defineProperty(window, "docMapZoomMode", { get: () => docMapZoomMode, set: (value) => { docMapZoomMode = value; }, configurable: true });
+  Object.defineProperty(window, "docMapMarkmapInstance", { get: () => docMapMarkmapInstance, set: (value) => { docMapMarkmapInstance = value; }, configurable: true });
+  Object.defineProperty(window, "docMapPictureProposal", { get: () => docMapPictureProposal, set: (value) => { docMapPictureProposal = value; }, configurable: true });
+  /** @type {any} */ (window).focusDocMapRootForCompactView = focusDocMapRootForCompactView;
+  /** @type {any} */ (window).docMapHasMinimumHierarchy = docMapHasMinimumHierarchy;
+  /** @type {any} */ (window).firstSentence = firstSentence;
+  /** @type {any} */ (window).buildDocMapWithModel = buildDocMapWithModel;
+  /** @type {any} */ (window).flattenDocMapNodes = flattenDocMapNodes;
+  /** @type {any} */ (window).selectedDocMapNode = selectedDocMapNode;
+  /** @type {any} */ (window).describeDocMapAskScope = describeDocMapAskScope;
+  /** @type {any} */ (window).formatDocMapMarkdown = formatDocMapMarkdown;
+  /** @type {any} */ (window).renderDocMapTree = renderDocMapTree;
+  /** @type {any} */ (window).renderDocMapMarkmap = renderDocMapMarkmap;
+  /** @type {any} */ (window).renderDocMapReadOnly = renderDocMapReadOnly;
+  /** @type {any} */ (window).pickedDocMapNode = pickedDocMapNode;
+  /** @type {any} */ (window).fitDocMapCanvasToView = fitDocMapCanvasToView;
+  /** @type {any} */ (window).restoreDocMapCanvasView = restoreDocMapCanvasView;
+  /** @type {any} */ (window).zoomDocMapIn = zoomDocMapIn;
+  /** @type {any} */ (window).zoomDocMapOut = zoomDocMapOut;
+  /** @type {any} */ (window).syncDocMapHandoffActions = syncDocMapHandoffActions;
+  /** @type {any} */ (window).syncDocMapEmptyMarker = syncDocMapEmptyMarker;
+  /** @type {any} */ (window).makeDocMapFromCurrentSource = makeDocMapFromCurrentSource;
+  /** @type {any} */ (window).sendDocMapNodeToQuestionSheet = sendDocMapNodeToQuestionSheet;
+  /** @type {any} */ (window).saveCurrentDocMap = saveCurrentDocMap;
+  /** @type {any} */ (window).printCurrentDocMapPdf = printCurrentDocMapPdf;
+  /** @type {any} */ (window).askDocMapHkrrTheoryReview = askDocMapHkrrTheoryReview;
 // Feature module: docmap.
 //
 // Lazy: DocMap is a summoned tool, so the render/markmap/print/model code below
@@ -12,7 +41,17 @@
 
 window.AISystem6DocMapLoaded = true;
 
+// The window's names appear when this module loads, not when the islands bundle
+// loads alone (template section 2): docmap.js is what the desk's `typeof` checks
+// mean by "the tool is here". The islands bundle is the first entry of this
+// module's lazy loader (core/config.js), so it is present by now.
+if (window.AISystem6DeskIslands?.installDocMapWindow) {
+  window.AISystem6DeskIslands.installDocMapWindow();
+  wireDocMap();
+}
+
 let docMapZoomMode = "fit";
+/** @type {any} */
 let docMapMarkmapInstance = null;
 let docMapFitFrame = 0;
 let docMapFitTimer = 0;
@@ -20,21 +59,31 @@ let docMapFitTimer = 0;
 // pass runs. These let fit and print wait for that instead of framing the raw
 // one-sided Markmap render.
 let docMapBalancedPending = false;
+/** @type {any} */
 let docMapBalancedReadyPromise = null;
+/** @type {any} */
 let docMapMarkmapLoadPromise = null;
 let docMapMarkmapLoadFailed = false;
-let docMapPendingSource = null;
-const docMapPendingSources = new Map();
+// The pending-map source records moved with the window
+// (packages/desk-islands/src/windows/doc-map/window.ts). The picture proposal
+// stays here: updateMenuState()/getActionAvailability() reads it to gate
+// "Map This", so it is desk state, not the window's own.
+/** @type {{ picture: unknown, text: string } | null} */
+let docMapPictureProposal = null;
 
 
+/**
+ * @param {any} [src]
+ * @returns {any}
+ */
 function loadDocMapScript(src) {
-  return new Promise((resolve, reject) => {
-    const existing = document.querySelector(`script[src="${src}"]`);
+  return new Promise((/** @type {any} */ resolve, /** @type {any} */ reject) => {
+    const existing = /** @type {HTMLScriptElement | null} */ (document.querySelector(`script[src="${src}"]`));
     if (existing?.dataset.loaded === "true") {
       resolve();
       return;
     }
-    const script = existing || document.createElement("script");
+    const script = /** @type {any} */ (existing || document.createElement("script"));
     script.src = src;
     script.async = true;
     script.onload = () => {
@@ -54,7 +103,7 @@ function ensureDocMapMarkmap() {
       .then(() => loadDocMapScript("app/vendor/markmap/markmap-view.js"))
       .then(() => loadDocMapScript("app/vendor/markmap/markmap-lib.js"))
       .then(() => true)
-      .catch((error) => {
+      .catch((/** @type {any} */ error) => {
         console.warn("DocMap visual engine failed to load", error);
         docMapMarkmapLoadPromise = null;
         docMapMarkmapLoadFailed = true;
@@ -66,15 +115,6 @@ function ensureDocMapMarkmap() {
 
 
 
-
-function syncDocMapLayoutControls(map = currentDocMap) {
-  const layout = docMapLayoutFor(map);
-  if (!docMapLayoutToggleButton) return;
-  docMapLayoutToggleButton.dataset.docmapLayout = layout;
-  docMapLayoutButtons?.forEach((button) => {
-    button.setAttribute("aria-pressed", button.dataset.docmapLayoutOption === layout ? "true" : "false");
-  });
-}
 
 function docMapUsesCompactViewport() {
   return (docMapTreeEl?.getBoundingClientRect().width || window.innerWidth) <= 520;
@@ -102,6 +142,10 @@ async function focusDocMapRootForCompactView() {
 // fitted while its window has no resolved layout (e.g. a staged demo window).
 // Keep absolute pixel attributes in sync so fit/zoom never read a relative
 // length, while CSS still owns the visual size.
+/**
+ * @param {any} [inst]
+ * @returns {any}
+ */
 function syncDocMapSvgSizeAttributes(inst) {
   const svgNode = inst?.svg?.node?.();
   if (!svgNode) return;
@@ -117,7 +161,7 @@ function queueDocMapFitToView(attempts = 6, { focusCompact = false } = {}) {
   if (docMapFitFrame) cancelAnimationFrame(docMapFitFrame);
   if (docMapFitTimer) clearTimeout(docMapFitTimer);
 
-  const fitNextFrame = (remaining) => {
+  const fitNextFrame = (/** @type {any} */ remaining) => {
     docMapFitFrame = requestAnimationFrame(() => {
       docMapFitFrame = 0;
       fitDocMapCanvasToView();
@@ -135,28 +179,19 @@ function queueDocMapFitToView(attempts = 6, { focusCompact = false } = {}) {
   }, 180);
 }
 
-function setCurrentDocMapLayout(layout) {
-  const nextLayout = layout === "balanced" ? "balanced" : "right";
-  docMapZoomMode = "fit";
-  if (currentDocMap && currentDocMap.kind !== "videoDocMap") {
-    currentDocMap.layout = nextLayout;
-    const tab = activeDocMapTab();
-    if (tab) {
-      stampChanged(tab, () => {
-        tab.state = { ...(tab.state || {}), map: structuredClone(currentDocMap), selectedNodeId: selectedDocMapNodeId || "central", zoomMode: "fit" };
-      });
-    }
-    renderDocMap();
-  }
-  syncDocMapLayoutControls();
-  saveDeskState();
-  queueDocMapFitToView();
-}
-
+/**
+ * @param {any} [indexPath]
+ * @returns {any}
+ */
 function makeDocMapNodeId(indexPath) {
   return `node-${indexPath.join("-")}`;
 }
 
+/**
+ * @param {any} [value]
+ * @param {any} [fallback]
+ * @returns {any}
+ */
 function normalizeDocMapId(value, fallback) {
   return String(value || fallback || crypto.randomUUID())
     .trim()
@@ -165,8 +200,15 @@ function normalizeDocMapId(value, fallback) {
     .slice(0, 64) || fallback || crypto.randomUUID();
 }
 
+/**
+ * @param {any} [rawNodes]
+ * @param {any} [sourceLabel]
+ * @param {any} [parentId]
+ * @param {any} [path]
+ * @returns {any}
+ */
 function flattenNestedDocMapNodes(rawNodes = [], sourceLabel = "", parentId = "central", path = []) {
-  return rawNodes.flatMap((raw, index) => {
+  return rawNodes.flatMap((/** @type {any} */ raw, /** @type {any} */ index) => {
     const indexPath = [...path, index + 1];
     const id = normalizeDocMapId(raw?.id, makeDocMapNodeId(indexPath));
     const node = {
@@ -184,22 +226,32 @@ function flattenNestedDocMapNodes(rawNodes = [], sourceLabel = "", parentId = "c
   });
 }
 
+/**
+ * @param {any} [rawNodes]
+ * @param {any} [sourceLabel]
+ * @returns {any}
+ */
 function buildDocMapGraphFromNestedNodes(rawNodes, sourceLabel) {
   const nodes = flattenNestedDocMapNodes(rawNodes, sourceLabel);
-  const edges = nodes.map((node, index) => ({
+  const edges = nodes.map((/** @type {any} */ node, /** @type {any} */ index) => ({
     id: `edge-${index + 1}`,
     from: node.parentId || "central",
     to: node.id,
     label: node.parentId === "central" ? "topic" : "detail",
     type: node.parentId === "central" ? "topic" : "detail",
   }));
-  return { nodes: nodes.map(({ parentId, ...node }) => node), edges };
+  return { nodes: nodes.map((/** @type {any} */ nodeEntry) => { const { parentId, ...node } = nodeEntry; return node; }), edges };
 }
 
+/**
+ * @param {any} [nodes]
+ * @param {any} [edges]
+ * @returns {any}
+ */
 function docMapChildCounts(nodes, edges) {
-  const ids = new Set(nodes.map((node) => node.id));
+  const ids = new Set(nodes.map((/** @type {any} */ node) => node.id));
   const counts = new Map();
-  edges.forEach((edge) => {
+  edges.forEach((/** @type {any} */ edge) => {
     if (edge.from !== "central" && ids.has(edge.from) && ids.has(edge.to)) {
       counts.set(edge.from, (counts.get(edge.from) || 0) + 1);
     }
@@ -207,19 +259,29 @@ function docMapChildCounts(nodes, edges) {
   return counts;
 }
 
+/**
+ * @param {any} [nodes]
+ * @param {any} [edges]
+ * @returns {any}
+ */
 function docMapNeedsSubBranches(nodes, edges) {
   if (nodes.length < 4) return false;
-  const rootIds = new Set(edges.filter((edge) => edge.from === "central").map((edge) => edge.to));
+  const rootIds = new Set(edges.filter((/** @type {any} */ edge) => edge.from === "central").map((/** @type {any} */ edge) => edge.to));
   if (rootIds.size < 3) return false;
   const counts = docMapChildCounts(nodes, edges);
-  const rootsWithChildren = [...rootIds].filter((id) => (counts.get(id) || 0) > 0).length;
+  const rootsWithChildren = [...rootIds].filter((/** @type {any} */ id) => (counts.get(id) || 0) > 0).length;
   return rootsWithChildren < Math.min(3, rootIds.size) || !docMapHasMinimumHierarchy(nodes, edges);
 }
 
+/**
+ * @param {any} [nodes]
+ * @param {any} [edges]
+ * @returns {any}
+ */
 function docMapHasMinimumHierarchy(nodes, edges) {
-  const rootIds = new Set(edges.filter((edge) => edge.from === "central").map((edge) => edge.to));
-  const childEdges = edges.filter((edge) => edge.from !== "central" && rootIds.has(edge.from));
-  const rootsWithChildren = new Set(childEdges.map((edge) => edge.from)).size;
+  const rootIds = new Set(edges.filter((/** @type {any} */ edge) => edge.from === "central").map((/** @type {any} */ edge) => edge.to));
+  const childEdges = edges.filter((/** @type {any} */ edge) => edge.from !== "central" && rootIds.has(edge.from));
+  const rootsWithChildren = new Set(childEdges.map((/** @type {any} */ edge) => edge.from)).size;
   const minimumChildEdges = Math.min(10, rootIds.size * 2);
   return rootIds.size >= 3
     && rootsWithChildren >= Math.min(3, rootIds.size)
@@ -227,6 +289,10 @@ function docMapHasMinimumHierarchy(nodes, edges) {
 }
 
 
+/**
+ * @param {any} [line]
+ * @returns {any}
+ */
 function docMapCleanRebuildLine(line) {
   return (line || "")
     .replace(/^\s{0,3}#{1,6}\s+/, "")
@@ -235,18 +301,31 @@ function docMapCleanRebuildLine(line) {
     .trim();
 }
 
+/**
+ * @param {any} [text]
+ * @param {any} [max]
+ * @returns {any}
+ */
 function docMapShortRebuildText(text, max = 80) {
   const clean = (text || "").replace(/\s+/g, " ").trim();
   if (clean.length <= max) return clean;
   return `${clean.slice(0, Math.max(0, max - 1)).trim()}...`;
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function docMapInferRebuildTitle(text) {
   const lines = (text || "").split(/\n+/).map(docMapCleanRebuildLine).filter(Boolean);
-  const title = lines.find((line) => line.length >= 4 && line.length <= 90) || lines[0] || t("untitled_project");
+  const title = lines.find((/** @type {any} */ line) => line.length >= 4 && line.length <= 90) || lines[0] || tr("untitled_project");
   return docMapShortRebuildText(title, 72);
 }
 
+/**
+ * @param {any} [title]
+ * @returns {any}
+ */
 function isGenericDocMapTitle(title) {
   const value = String(title || "")
     .replace(/[#*_[\]()（）【】「」『』"'“”‘’.,;:：。！？!?-]/g, " ")
@@ -274,6 +353,11 @@ function isGenericDocMapTitle(title) {
   ].includes(value);
 }
 
+/**
+ * @param {any} [source]
+ * @param {any} [summary]
+ * @returns {any}
+ */
 function inferDocMapTitle(source, summary = "") {
   const sourceLabel = String(source?.label || "").trim();
   if (sourceLabel && !isGenericDocMapTitle(sourceLabel)) {
@@ -288,19 +372,24 @@ function inferDocMapTitle(source, summary = "") {
   return currentLanguage === "zh" ? "来源主题" : "Source Theme";
 }
 
+/**
+ * @param {any} [text]
+ * @param {any} [title]
+ * @returns {any}
+ */
 function docMapInferRebuildSections(text, title) {
   const rawLines = String(text || "").split(/\n+/);
   const headingPattern = /^\s{0,3}(?:#{1,3}\s+|第.{1,12}[章节]|[一二三四五六七八九十]+[、.]\s+|\d+[.)]\s+)/;
   const headings = rawLines
-    .filter((line) => headingPattern.test(line))
+    .filter((/** @type {any} */ line) => headingPattern.test(line))
     .map(docMapCleanRebuildLine)
-    .filter((line) => line && line !== title && line.length <= 90);
+    .filter((/** @type {any} */ line) => line && line !== title && line.length <= 90);
 
   if (headings.length >= 3) return headings.slice(0, 7);
 
   const paragraphs = getRebuildParagraphs(text);
   const maxLabel = currentLanguage === "zh" ? 30 : 54;
-  const sections = paragraphs.slice(0, 6).map((paragraph, index) => {
+  const sections = paragraphs.slice(0, 6).map((/** @type {any} */ paragraph, /** @type {any} */ index) => {
     const sentence = paragraph.split(/[。！？.!?]/)[0] || paragraph;
     const label = docMapShortRebuildText(sentence, maxLabel);
     return label || (currentLanguage === "zh" ? `段落 ${index + 1}` : `Section ${index + 1}`);
@@ -309,6 +398,10 @@ function docMapInferRebuildSections(text, title) {
   return sections.length ? sections : [title];
 }
 
+/**
+ * @param {any} [line]
+ * @returns {any}
+ */
 function cleanDocMapQuoteLine(line) {
   return String(line || "")
     .replace(/^>\s*/, "")
@@ -316,6 +409,11 @@ function cleanDocMapQuoteLine(line) {
     .trim();
 }
 
+/**
+ * @param {any} [raw]
+ * @param {any} [labelLimit]
+ * @returns {any}
+ */
 function splitDocMapMarkdownLabel(raw, labelLimit = currentLanguage === "zh" ? 24 : 44) {
   const clean = docMapCleanRebuildLine(raw)
     .replace(/^#+\s*/, "")
@@ -344,6 +442,12 @@ function splitDocMapMarkdownLabel(raw, labelLimit = currentLanguage === "zh" ? 2
   };
 }
 
+/**
+ * @param {any} [item]
+ * @param {any} [indexPath]
+ * @param {any} [sourceLabel]
+ * @returns {any}
+ */
 function docMapNodeFromMarkdownItem(item, indexPath, sourceLabel) {
   return {
     id: makeDocMapNodeId(indexPath),
@@ -357,27 +461,34 @@ function docMapNodeFromMarkdownItem(item, indexPath, sourceLabel) {
   };
 }
 
+/**
+ * @param {any} [markdown]
+ * @param {any} [source]
+ * @returns {any}
+ */
 function parseDocMapMarkdown(markdown, source) {
   const clean = stripDocMapMarkdownFence(markdown);
   const lines = clean.split(/\r?\n/);
+  /** @type {any} */
   const root = {
     title: "",
     summary: "",
     quote: "",
     children: [],
   };
+  /** @type {any[]} */
   const stack = [{ level: 0, item: root }];
   let lastItem = root;
   let activeHeadingLevel = 0;
 
-  lines.forEach((rawLine) => {
+  lines.forEach((/** @type {any} */ rawLine) => {
     const line = rawLine.replace(/\t/g, "  ").trimEnd();
     const trimmed = line.trim();
     if (!trimmed) return;
 
     const heading = /^(#{1,6})\s+(.+)$/.exec(trimmed);
     if (heading) {
-      const level = heading[1].length;
+      const level = String(heading[1] || "").length;
       const labelLimit = level === 1 ? (currentLanguage === "zh" ? 34 : 90) : level === 2 ? 34 : 24;
       const { title, summary } = splitDocMapMarkdownLabel(heading[2], labelLimit);
       if (level === 1 && !root.title) {
@@ -400,7 +511,7 @@ function parseDocMapMarkdown(markdown, source) {
 
     const bullet = /^(\s*)[-*+]\s+(.+)$/.exec(rawLine.replace(/\t/g, "  "));
     if (bullet) {
-      const indent = bullet[1].length;
+      const indent = String(bullet[1] || "").length;
       const itemLevel = Math.max(1, activeHeadingLevel + Math.floor(indent / 2) + 1);
       const { title, summary } = splitDocMapMarkdownLabel(bullet[2], itemLevel === 1 ? 34 : 24);
       const item = { title, summary, quote: "", children: [] };
@@ -432,8 +543,11 @@ function parseDocMapMarkdown(markdown, source) {
     }
   });
 
+  /** @type {any[]} */
   const nodes = [];
+  /** @type {any[]} */
   const edges = [];
+  /** @param {any} item @param {any} parentId @param {any} path @param {string} [cluster] */
   const visit = (item, parentId, path, cluster = "") => {
     const node = docMapNodeFromMarkdownItem({ ...item, cluster: cluster || item.title }, path, source.label);
     nodes.push(node);
@@ -444,10 +558,10 @@ function parseDocMapMarkdown(markdown, source) {
       label: parentId === "central" ? "topic" : "detail",
       type: parentId === "central" ? "topic" : "detail",
     });
-    item.children.forEach((child, index) => visit(child, node.id, [...path, index + 1], cluster || item.title));
+    item.children.forEach((/** @type {any} */ child, /** @type {any} */ index) => visit(child, node.id, [...path, index + 1], cluster || item.title));
   };
 
-  root.children.forEach((child, index) => visit(child, "central", [index + 1]));
+  root.children.forEach((/** @type {any} */ child, /** @type {any} */ index) => visit(child, "central", [index + 1]));
   const title = isGenericDocMapTitle(root.title)
     ? inferDocMapTitle(source, root.summary)
     : docMapShortRebuildText(root.title, currentLanguage === "zh" ? 36 : 72);
@@ -475,11 +589,15 @@ function parseDocMapMarkdown(markdown, source) {
     markdown: clean,
     nodes,
     edges,
-    clusters: [...new Set(nodes.filter((node) => node.kind === "branch").map((node) => node.cluster).filter(Boolean))].slice(0, 8),
+    clusters: [...new Set(nodes.filter((/** @type {any} */ node) => node.kind === "branch").map((/** @type {any} */ node) => node.cluster).filter(Boolean))].slice(0, 8),
   };
 }
 
 
+/**
+ * @param {any} [line]
+ * @returns {any}
+ */
 function parseExportedDocMapNodeLine(line) {
   const match = /^-\s+(.+)$/.exec(String(line || "").trim());
   if (!match) return null;
@@ -495,27 +613,32 @@ function parseExportedDocMapNodeLine(line) {
   };
 }
 
+/**
+ * @param {any} [markdown]
+ * @param {any} [source]
+ * @returns {any}
+ */
 function parseExportedDocMapMarkdown(markdown, source) {
   const clean = stripDocMapMarkdownFence(markdown);
   const lines = clean.split(/\r?\n/);
-  const relationStart = lines.findIndex((line) => /^##\s+Relations\s*$/i.test(line.trim()));
+  const relationStart = lines.findIndex((/** @type {any} */ line) => /^##\s+Relations\s*$/i.test(line.trim()));
   if (relationStart < 0) return null;
 
   const head = lines.slice(0, relationStart);
   const relationLines = lines.slice(relationStart + 1);
-  const titleLine = head.find((line) => /^#\s+DocMap\s*[:：]/i.test(line.trim())) || "";
+  const titleLine = head.find((/** @type {any} */ line) => /^#\s+DocMap\s*[:：]/i.test(line.trim())) || "";
   const title = docMapShortRebuildText(
-    titleLine.replace(/^#\s+DocMap\s*[:：]\s*/i, "").trim() || source.label || t("docmap"),
+    titleLine.replace(/^#\s+DocMap\s*[:：]\s*/i, "").trim() || source.label || tr("docmap"),
     currentLanguage === "zh" ? 36 : 72
   );
-  const sourceLine = head.find((line) => /^Source\s*[:：]/i.test(line.trim())) || "";
-  const rangeLine = head.find((line) => /^Range\s*[:：]/i.test(line.trim())) || "";
-  const traceLine = head.find((line) => /^Trace\s*[:：]/i.test(line.trim())) || "";
-  const layoutLine = head.find((line) => /^Layout\s*[:：]/i.test(line.trim())) || "";
-  const centralLine = head.find((line) => /^Central\s*[:：]/i.test(line.trim())) || "";
+  const sourceLine = head.find((/** @type {any} */ line) => /^Source\s*[:：]/i.test(line.trim())) || "";
+  const rangeLine = head.find((/** @type {any} */ line) => /^Range\s*[:：]/i.test(line.trim())) || "";
+  const traceLine = head.find((/** @type {any} */ line) => /^Trace\s*[:：]/i.test(line.trim())) || "";
+  const layoutLine = head.find((/** @type {any} */ line) => /^Layout\s*[:：]/i.test(line.trim())) || "";
+  const centralLine = head.find((/** @type {any} */ line) => /^Central\s*[:：]/i.test(line.trim())) || "";
 
   const relations = relationLines
-    .map((line, index) => {
+    .map((/** @type {any} */ line, /** @type {any} */ index) => {
       const match = /^-\s+([^\s]+)\s*->\s*([^\s:：]+)(?:\s*[:：]\s*(.+))?$/.exec(line.trim());
       if (!match) return null;
       return {
@@ -526,18 +649,20 @@ function parseExportedDocMapMarkdown(markdown, source) {
         type: String(match[3] || "relates").trim().slice(0, 40),
       };
     })
-    .filter((edge) => edge?.from && edge?.to && edge.from !== edge.to);
+    .filter((/** @type {any} */ edge) => edge?.from && edge?.to && edge.from !== edge.to);
   if (!relations.length) return null;
 
+  /** @type {any[]} */
   const nodeIdsInOrder = [];
-  relations.forEach((edge) => {
-    [edge.from, edge.to].forEach((id) => {
+  relations.forEach((/** @type {any} */ edge) => {
+    [edge.from, edge.to].forEach((/** @type {any} */ id) => {
       if (id !== "central" && !nodeIdsInOrder.includes(id)) nodeIdsInOrder.push(id);
     });
   });
 
+  /** @type {any[]} */
   const parsedNodes = [];
-  head.forEach((line) => {
+  head.forEach((/** @type {any} */ line) => {
     if (!/^\s{0,2}-\s+/.test(line)) return;
     const trimmed = line.trim();
     if (/^-\s+(?:Type|Cluster|Related|来源摘录|Source Quote)\s*[:：]/i.test(trimmed)) return;
@@ -546,9 +671,10 @@ function parseExportedDocMapMarkdown(markdown, source) {
   });
   if (!parsedNodes.length) return null;
 
+  /** @type {any} */
   let activeNode = null;
   let parsedNodeCursor = 0;
-  head.forEach((line) => {
+  head.forEach((/** @type {any} */ line) => {
     if (!/^\s{0,2}-\s+/.test(line)) return;
     const trimmed = line.trim();
     if (!/^-\s+(?:Type|Cluster|来源摘录|Source Quote)\s*[:：]/i.test(trimmed)) {
@@ -559,26 +685,26 @@ function parseExportedDocMapMarkdown(markdown, source) {
     if (!activeNode) return;
     const meta = /^-\s+([^:：]+)\s*[:：]\s*(.+)$/.exec(trimmed);
     if (!meta) return;
-    const key = meta[1].trim().toLowerCase();
-    const value = meta[2].trim();
+    const key = String(meta[1] || "").trim().toLowerCase();
+    const value = String(meta[2] || "").trim();
     if (key === "type") activeNode.kind = value.slice(0, 40);
     if (key === "cluster") activeNode.cluster = value.slice(0, 40);
     if (key === "source quote" || key === "来源摘录") activeNode.quote = value.slice(0, 700);
   });
 
-  const nodes = parsedNodes.slice(0, nodeIdsInOrder.length).map((node, index) => {
+  const nodes = parsedNodes.slice(0, nodeIdsInOrder.length).map((/** @type {any} */ node, /** @type {any} */ index) => {
     return {
       id: nodeIdsInOrder[index] || `node-import-${index + 1}`,
       ...node,
-      kind: node.kind || (relations.some((edge) => edge.from === "central" && edge.to === nodeIdsInOrder[index]) ? "branch" : "detail"),
+      kind: node.kind || (relations.some((/** @type {any} */ edge) => edge.from === "central" && edge.to === nodeIdsInOrder[index]) ? "branch" : "detail"),
       cluster: node.cluster || node.title,
       sourceLabel: source.label,
     };
   });
-  const validIds = new Set(["central", ...nodes.map((node) => node.id)]);
+  const validIds = new Set(["central", ...nodes.map((/** @type {any} */ node) => node.id)]);
   const edges = relations
-    .filter((edge) => validIds.has(edge.from) && validIds.has(edge.to))
-    .map((edge, index) => ({
+    .filter((/** @type {any} */ edge) => validIds.has(edge.from) && validIds.has(edge.to))
+    .map((/** @type {any} */ edge, /** @type {any} */ index) => ({
       ...edge,
       id: `edge-${index + 1}`,
       type: edge.from === "central" ? "topic" : "detail",
@@ -617,15 +743,20 @@ function parseExportedDocMapMarkdown(markdown, source) {
     createdAt: new Date().toISOString(),
     nodes,
     edges,
-    clusters: [...new Set(nodes.filter((node) => node.kind === "branch").map((node) => node.cluster).filter(Boolean))].slice(0, 8),
+    clusters: [...new Set(nodes.filter((/** @type {any} */ node) => node.kind === "branch").map((/** @type {any} */ node) => node.cluster).filter(Boolean))].slice(0, 8),
   };
 }
 
+/**
+ * @param {any} [markdown]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function restoreDocMapFromMarkdown(markdown, options = {}) {
   const clean = stripDocMapMarkdownFence(markdown);
   if (!clean) return null;
   const source = {
-    label: options.label || t("docmap"),
+    label: options.label || tr("docmap"),
     scope: options.scope || "documents",
     text: clean,
     meta: options.meta || null,
@@ -643,6 +774,14 @@ function restoreDocMapFromMarkdown(markdown, options = {}) {
   };
 }
 
+/**
+ * @param {any} [parent]
+ * @param {any} [index]
+ * @param {any} [quote]
+ * @param {any} [sourceLabel]
+ * @param {any} [depth]
+ * @returns {any}
+ */
 function makeDocMapSupplementNode(parent, index, quote, sourceLabel, depth = 2) {
   const titleLimit = depth <= 2 ? (currentLanguage === "zh" ? 24 : 42) : (currentLanguage === "zh" ? 18 : 34);
   const title = firstSentence(quote, titleLimit) || `${parent.title} detail ${index + 1}`;
@@ -658,6 +797,17 @@ function makeDocMapSupplementNode(parent, index, quote, sourceLabel, depth = 2) 
   };
 }
 
+/**
+ * @param {any} [id]
+ * @param {any} [title]
+ * @param {any} [summary]
+ * @param {any} [kind]
+ * @param {any} [cluster]
+ * @param {any} [quote]
+ * @param {any} [importance]
+ * @param {any} [sourceLabel]
+ * @returns {any}
+ */
 function docMapTemplateNode(id, title, summary, kind, cluster, quote, importance, sourceLabel) {
   return {
     id: normalizeDocMapId(id, id),
@@ -671,6 +821,10 @@ function docMapTemplateNode(id, title, summary, kind, cluster, quote, importance
   };
 }
 
+/**
+ * @param {any} [source]
+ * @returns {any}
+ */
 function classifyReaderDocMapSource(source) {
   const text = `${source.label || ""}\n${source.text || ""}`.toLowerCase();
   if (/how to|guide|tutorial|步骤|指南|教程|操作|setup|install|configure/.test(text)) return "guide";
@@ -683,6 +837,10 @@ function classifyReaderDocMapSource(source) {
   return "article";
 }
 
+/**
+ * @param {any} [kind]
+ * @returns {any}
+ */
 function readerDocMapBranchLabels(kind) {
   const zh = currentLanguage === "zh";
   const maps = {
@@ -711,15 +869,21 @@ function readerDocMapBranchLabels(kind) {
       ? ["主线", "背景", "关键论点", "证据与例子", "限制/反面", "意义", "可迁移结构"]
       : ["Through-line", "Background", "Key Points", "Evidence and Examples", "Limits and Counterpoints", "Meaning", "Reusable Structure"],
   };
-  return maps[kind] || maps.article;
+  return /** @type {Record<string, any>} */ (maps)[kind] || maps.article;
 }
 
+/**
+ * @param {any} [nodes]
+ * @param {any} [edges]
+ * @param {any} [source]
+ * @returns {any}
+ */
 function ensureDocMapSubBranches(nodes, edges, source) {
   if (!docMapNeedsSubBranches(nodes, edges)) return { nodes, edges };
   const paragraphs = getRebuildParagraphs(source.text);
   if (!paragraphs.length) return { nodes, edges };
-  const rootIds = edges.filter((edge) => edge.from === "central").map((edge) => edge.to);
-  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const rootIds = edges.filter((/** @type {any} */ edge) => edge.from === "central").map((/** @type {any} */ edge) => edge.to);
+  const nodeById = new Map(nodes.map((/** @type {any} */ node) => [node.id, node]));
   const nextNodes = [...nodes];
   const nextEdges = [...edges];
   let paragraphIndex = 0;
@@ -727,7 +891,7 @@ function ensureDocMapSubBranches(nodes, edges, source) {
   const childrenByParent = new Map();
   const refreshChildren = () => {
     childrenByParent.clear();
-    nextEdges.forEach((edge) => {
+    nextEdges.forEach((/** @type {any} */ edge) => {
       if (!nodeById.has(edge.from) || !nodeById.has(edge.to)) return;
       const siblings = childrenByParent.get(edge.from) || [];
       const child = nodeById.get(edge.to);
@@ -735,6 +899,7 @@ function ensureDocMapSubBranches(nodes, edges, source) {
       childrenByParent.set(edge.from, siblings);
     });
   };
+  /** @param {any} parent @param {number} [depth] */
   const addSupplementChild = (parent, depth = 2) => {
     if (!parent) return null;
     const quote = paragraphs[paragraphIndex % paragraphs.length];
@@ -763,7 +928,7 @@ function ensureDocMapSubBranches(nodes, edges, source) {
   };
   refreshChildren();
 
-  rootIds.forEach((rootId) => {
+  rootIds.forEach((/** @type {any} */ rootId) => {
     const parent = nodeById.get(rootId);
     if (!parent) return;
     while ((childrenByParent.get(rootId) || []).length < 2 && nextNodes.length < 36) {
@@ -773,7 +938,7 @@ function ensureDocMapSubBranches(nodes, edges, source) {
 
   if (!docMapHasMinimumHierarchy(nextNodes, nextEdges)) {
     refreshChildren();
-    rootIds.forEach((rootId) => {
+    rootIds.forEach((/** @type {any} */ rootId) => {
       const parent = nodeById.get(rootId);
       while ((childrenByParent.get(rootId) || []).length < 3 && nextNodes.length < 42) {
         addSupplementChild(parent, 2);
@@ -783,9 +948,9 @@ function ensureDocMapSubBranches(nodes, edges, source) {
 
   if (!docMapHasMinimumHierarchy(nextNodes, nextEdges)) {
     const fallbackParents = nextNodes
-      .filter((node) => node.id !== "central" && (childrenByParent.get(node.id) || []).length === 0)
+      .filter((/** @type {any} */ node) => node.id !== "central" && (childrenByParent.get(node.id) || []).length === 0)
       .slice(0, 8);
-    fallbackParents.forEach((node) => {
+    fallbackParents.forEach((/** @type {any} */ node) => {
       if (nextNodes.length < 48) {
         addSupplementChild(node, 2);
       }
@@ -795,6 +960,11 @@ function ensureDocMapSubBranches(nodes, edges, source) {
   return added ? { nodes: nextNodes, edges: nextEdges } : { nodes, edges };
 }
 
+/**
+ * @param {any} [text]
+ * @param {any} [limit]
+ * @returns {any}
+ */
 function firstSentence(text, limit = 160) {
   const value = String(text || "").replace(/\s+/g, " ").trim();
   // Up to and including the first ender + whitespace; the whole value when
@@ -821,6 +991,11 @@ function docMapChildGuidance() {
   ].join("\n");
 }
 
+/**
+ * @param {any} [source]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function docMapMindMapPrompt(source, options = {}) {
   const previousMap = options.previousMap
     ? `待修复的弱 DocMap（只作为问题参考，不要照抄错误结构）：\n${clipContextContent(formatDocMapMarkdown(options.previousMap), 3500)}\n\n`
@@ -850,6 +1025,11 @@ ${previousMap}来源材料：
 ${clipContextContent(source.text, sourceLimit)}`;
 }
 
+/**
+ * @param {any} [source]
+ * @param {any} [map]
+ * @returns {Promise<any>}
+ */
 async function repairDocMapHierarchyWithModel(source, map) {
   const prompt = docMapMindMapPrompt(source, { previousMap: map });
 
@@ -874,10 +1054,14 @@ async function repairDocMapHierarchyWithModel(source, map) {
  */
 function docMapSourceImages(source) {
   return (Array.isArray(source?.images) ? source.images : [])
-    .map((id) => imageAttachmentById(id))
+    .map((/** @type {any} */ id) => imageAttachmentById(id))
     .filter(Boolean);
 }
 
+/**
+ * @param {any} [source]
+ * @returns {Promise<any>}
+ */
 async function buildDocMapWithModel(source) {
   const prompt = docMapMindMapPrompt(source);
 
@@ -918,14 +1102,22 @@ async function buildDocMapWithModel(source) {
   return map;
 }
 
+/**
+ * @param {any} [error]
+ * @returns {any}
+ */
 function docMapModelFailureStatus(error) {
   const message = error?.message || "";
   if (message === "docmap_hierarchy_quality_gate" || message === "docmap_empty_model_output") {
-    return t("docmap_model_quality_failed");
+    return tr("docmap_model_quality_failed");
   }
-  return t("docmap_model_failed", message);
+  return tr("docmap_model_failed", message);
 }
 
+/**
+ * @param {any} [nodes]
+ * @returns {any}
+ */
 function flattenDocMapNodes(nodes = currentDocMap?.nodes || []) {
   return Array.isArray(nodes) ? nodes : [];
 }
@@ -933,7 +1125,7 @@ function flattenDocMapNodes(nodes = currentDocMap?.nodes || []) {
 function selectedDocMapNode() {
   if (selectedDocMapNodeId === "central" && currentDocMap?.central) return currentDocMap.central;
   const nodes = flattenDocMapNodes();
-  return nodes.find((node) => node.id === selectedDocMapNodeId) || nodes[0] || null;
+  return nodes.find((/** @type {any} */ node) => node.id === selectedDocMapNodeId) || nodes[0] || null;
 }
 
 // The whole map always goes; a focused branch rides along when one is picked
@@ -943,23 +1135,33 @@ function describeDocMapAskScope() {
   const node = selectedDocMapNode();
   return {
     ready: true,
-    object: currentDocMap.central?.title || currentDocMap.sourceLabel || t("docmap"),
+    object: /** @type {any} */ (currentDocMap).central?.title || currentDocMap.sourceLabel || tr("docmap"),
     range: node?.title
-      ? `${t("ask_scope_whole_map")} · ${t("ask_scope_focus", node.title)}`
-      : t("ask_scope_whole_map"),
+      ? `${tr("ask_scope_whole_map")} · ${tr("ask_scope_focus", node.title)}`
+      : tr("ask_scope_whole_map"),
   };
 }
 
+/**
+ * @param {any} [nodeId]
+ * @param {any} [map]
+ * @returns {any}
+ */
 function docMapEdgesForNode(nodeId, map = currentDocMap) {
   if (!nodeId || !map?.edges) return [];
-  return map.edges.filter((edge) => edge.from === nodeId || edge.to === nodeId);
+  return map.edges.filter((/** @type {any} */ edge) => edge.from === nodeId || edge.to === nodeId);
 }
 
+/**
+ * @param {any} [nodeId]
+ * @param {any} [map]
+ * @returns {any}
+ */
 function docMapRelatedNodeTitles(nodeId, map = currentDocMap) {
-  const lookup = new Map((map?.nodes || []).map((node) => [node.id, node]));
+  const lookup = new Map((map?.nodes || []).map((/** @type {any} */ node) => [node.id, node]));
   return docMapEdgesForNode(nodeId, map)
-    .filter((edge) => edge.from !== "central" && edge.to !== "central")
-    .map((edge) => {
+    .filter((/** @type {any} */ edge) => edge.from !== "central" && edge.to !== "central")
+    .map((/** @type {any} */ edge) => {
       const otherId = edge.from === nodeId ? edge.to : edge.from;
       const other = lookup.get(otherId);
       return other ? `${edge.label ? `${edge.label}: ` : ""}${other.title}` : "";
@@ -967,6 +1169,13 @@ function docMapRelatedNodeTitles(nodeId, map = currentDocMap) {
     .filter(Boolean);
 }
 
+/**
+ * @param {any} [node]
+ * @param {any} [map]
+ * @param {any} [depth]
+ * @param {any} [seen]
+ * @returns {any}
+ */
 function docMapNodeSubtreeMarkdown(node, map = currentDocMap, depth = 0, seen = new Set()) {
   if (!node || seen.has(node.id)) return "";
   seen.add(node.id);
@@ -975,25 +1184,37 @@ function docMapNodeSubtreeMarkdown(node, map = currentDocMap, depth = 0, seen = 
     `${indent}- ${node.title}${node.summary && node.summary !== node.title ? `: ${node.summary}` : ""}`,
   ];
   (map?.edges || [])
-    .filter((edge) => edge.from === node.id)
-    .map((edge) => (map.nodes || []).find((item) => item.id === edge.to))
+    .filter((/** @type {any} */ edge) => edge.from === node.id)
+    .map((/** @type {any} */ edge) => (map.nodes || []).find((/** @type {any} */ item) => item.id === edge.to))
     .filter(Boolean)
-    .forEach((child) => {
+    .forEach((/** @type {any} */ child) => {
       const childMarkdown = docMapNodeSubtreeMarkdown(child, map, depth + 1, seen);
       if (childMarkdown) lines.push(childMarkdown);
     });
   return lines.join("\n");
 }
 
+/**
+ * @param {any} [parentId]
+ * @param {any} [map]
+ * @returns {any}
+ */
 function docMapChildNodes(parentId, map = currentDocMap) {
   if (!parentId || !map) return [];
-  const nodes = new Map((map.nodes || []).map((node) => [node.id, node]));
+  const nodes = new Map((map.nodes || []).map((/** @type {any} */ node) => [node.id, node]));
   return (map.edges || [])
-    .filter((edge) => edge.from === parentId && edge.to !== "central")
-    .map((edge) => nodes.get(edge.to))
+    .filter((/** @type {any} */ edge) => edge.from === parentId && edge.to !== "central")
+    .map((/** @type {any} */ edge) => nodes.get(edge.to))
     .filter(Boolean);
 }
 
+/**
+ * @param {any} [node]
+ * @param {any} [map]
+ * @param {any} [depth]
+ * @param {any} [seen]
+ * @returns {any}
+ */
 function docMapOutlineBullets(node, map = currentDocMap, depth = 0, seen = new Set()) {
   if (!node || seen.has(node.id)) return [];
   seen.add(node.id);
@@ -1001,46 +1222,65 @@ function docMapOutlineBullets(node, map = currentDocMap, depth = 0, seen = new S
   const summary = String(node.summary || "").trim();
   const line = summary && summary !== title ? `${title}: ${summary}` : title;
   const lines = line ? [`${"  ".repeat(depth)}- ${line}`] : [];
-  docMapChildNodes(node.id, map).forEach((child) => {
+  docMapChildNodes(node.id, map).forEach((/** @type {any} */ child) => {
     lines.push(...docMapOutlineBullets(child, map, depth + 1, seen));
   });
   return lines;
 }
 
+/**
+ * @param {any} [node]
+ * @param {any} [map]
+ * @returns {any}
+ */
 function docMapSectionOutlineMarkdown(node, map = currentDocMap) {
   if (!node) return "";
-  const title = String(node.title || "").trim() || t("new_outline_section");
+  const title = String(node.title || "").trim() || tr("new_outline_section");
   const summary = String(node.summary || "").trim();
   const lines = [`## ${title}`];
   if (summary && summary !== title) lines.push(`- ${summary}`);
-  docMapChildNodes(node.id, map).forEach((child) => {
+  docMapChildNodes(node.id, map).forEach((/** @type {any} */ child) => {
     lines.push(...docMapOutlineBullets(child, map, 0, new Set([node.id])));
   });
   return lines.join("\n").trim();
 }
 
+/**
+ * @param {any} [node]
+ * @param {any} [map]
+ * @returns {any}
+ */
 function docMapOutlineMarkdownFromNode(node, map = currentDocMap) {
   if (!node || !map) return "";
   const roots = node.id === "central" ? docMapChildNodes("central", map) : [node];
   const sections = roots.length ? roots : [node];
   return sections
-    .map((section) => docMapSectionOutlineMarkdown(section, map))
+    .map((/** @type {any} */ section) => docMapSectionOutlineMarkdown(section, map))
     .filter(Boolean)
     .join("\n\n");
 }
 
+/**
+ * @param {any} [node]
+ * @param {any} [map]
+ * @returns {any}
+ */
 function videoHkrrLabelsForNode(node, map = currentDocMap) {
   if (!node || map?.kind !== "videoDocMap") return [];
-  const overlayItem = (map.hkrrOverlay || []).find((item) => item.nodeId === node.id);
+  const overlayItem = (map.hkrrOverlay || []).find((/** @type {any} */ item) => item.nodeId === node.id);
   const rawLabels = overlayItem?.labels?.length ? overlayItem.labels : (node.hkrr || []);
   return rawLabels
-    .map((item) => ({
+    .map((/** @type {any} */ item) => ({
       type: String(item?.type || item?.label || "").trim(),
       reason: String(item?.reason || (Array.isArray(item?.facts) ? item.facts[0] : "") || "").trim(),
     }))
-    .filter((item) => item.type && item.reason);
+    .filter((/** @type {any} */ item) => item.type && item.reason);
 }
 
+/**
+ * @param {any} [node]
+ * @returns {any}
+ */
 function docMapNodeMarkdown(node) {
   if (currentDocMap?.kind === "videoDocMap") {
     const hkrr = videoHkrrLabelsForNode(node, currentDocMap);
@@ -1049,7 +1289,7 @@ function docMapNodeMarkdown(node) {
       node.sourceId ? `  - Source ID: ${node.sourceId}` : "",
       node.summary ? `  - Summary: ${node.summary}` : "",
       node.function ? `  - Function: ${node.function}` : "",
-      hkrr.length ? `  - HKRR: ${hkrr.map((item) => `${item.type} (${item.reason})`).join(" / ")}` : "",
+      hkrr.length ? `  - HKRR: ${hkrr.map((/** @type {any} */ item) => `${item.type} (${item.reason})`).join(" / ")}` : "",
       node.claims?.length ? `  - Claims: ${node.claims.join("; ")}` : "",
       node.notableLines?.length ? `  - Notable lines: ${node.notableLines.join(" / ")}` : "",
     ].filter(Boolean).join("\n");
@@ -1058,12 +1298,16 @@ function docMapNodeMarkdown(node) {
     `- ${node.title}${node.summary ? `: ${node.summary}` : ""}`,
     node.kind ? `  - Type: ${node.kind}` : "",
     node.cluster ? `  - Cluster: ${node.cluster}` : "",
-    node.quote ? `  - ${t("source_quote")}: ${node.quote}` : "",
-    ...docMapRelatedNodeTitles(node.id).slice(0, 5).map((title) => `  - Related: ${title}`),
+    node.quote ? `  - ${tr("source_quote")}: ${node.quote}` : "",
+    ...docMapRelatedNodeTitles(node.id).slice(0, 5).map((/** @type {any} */ title) => `  - Related: ${title}`),
   ].filter(Boolean);
   return lines.join("\n");
 }
 
+/**
+ * @param {any} [node]
+ * @returns {Promise<any>}
+ */
 async function rewriteDocMapNodeAsQuestionSheet(node) {
   const existing = questionSheetBodyInput.value.trim();
   const branchMarkdown = docMapNodeSubtreeMarkdown(node, currentDocMap);
@@ -1082,6 +1326,10 @@ async function rewriteDocMapNodeAsQuestionSheet(node) {
   return stripDocMapMarkdownFence(data?.choices?.[0]?.message?.content || "").trim();
 }
 
+/**
+ * @param {any} [map]
+ * @returns {any}
+ */
 function formatDocMapMarkdown(map = currentDocMap) {
   if (!map) return "";
   return [
@@ -1089,18 +1337,23 @@ function formatDocMapMarkdown(map = currentDocMap) {
     "",
     `Source: ${map.sourceLabel}`,
     `Range: ${docMapRangeLabel(map.sourceMeta?.rangeMode)}`,
-    `Trace: ${t(map.traceability === "full" ? "docmap_trace_full" : map.traceability === "none" ? "docmap_trace_none" : "docmap_trace_partial")}`,
+    `Trace: ${tr(map.traceability === "full" ? "docmap_trace_full" : map.traceability === "none" ? "docmap_trace_none" : "docmap_trace_partial")}`,
     `Layout: ${docMapLayoutFor(map)}`,
     "",
     map.central?.summary ? `Central: ${map.central.summary}` : "",
     "",
-    ...map.nodes.map((node) => docMapNodeMarkdown(node)),
+    ...map.nodes.map((/** @type {any} */ node) => docMapNodeMarkdown(node)),
     "",
     "## Relations",
-    ...(map.edges || []).map((edge) => `- ${edge.from} -> ${edge.to}${edge.label ? `: ${edge.label}` : ""}`),
+    ...(map.edges || []).map((/** @type {any} */ edge) => `- ${edge.from} -> ${edge.to}${edge.label ? `: ${edge.label}` : ""}`),
   ].join("\n");
 }
 
+/**
+ * @param {any} [value]
+ * @param {any} [fallback]
+ * @returns {any}
+ */
 function cleanVideoDocMapMindMapText(value, fallback = "") {
   return docMapShortRebuildText(String(value || fallback || "")
     .replace(/\[?\s*\d{1,2}:\d{2}(?::\d{2})?(?:[,.．]\d{1,3})?\s*(?:-->|->|→|—|–|-|至|到)\s*\d{1,2}:\d{2}(?::\d{2})?(?:[,.．]\d{1,3})?\s*\]?/g, "")
@@ -1111,6 +1364,11 @@ function cleanVideoDocMapMindMapText(value, fallback = "") {
     .trim(), currentLanguage === "zh" ? 34 : 64);
 }
 
+/**
+ * @param {any} [node]
+ * @param {any} [index]
+ * @returns {any}
+ */
 function videoDocMapMindMapTitle(node, index) {
   const claim = Array.isArray(node?.claims) ? node.claims.find(Boolean) : "";
   const summary = firstSentence(String(node?.summary || ""), currentLanguage === "zh" ? 42 : 84);
@@ -1120,6 +1378,11 @@ function videoDocMapMindMapTitle(node, index) {
     || (currentLanguage === "zh" ? `主题 ${index + 1}` : `Topic ${index + 1}`);
 }
 
+/**
+ * @param {any} [node]
+ * @param {any} [title]
+ * @returns {any}
+ */
 function videoDocMapMindMapChildren(node, title) {
   const candidates = [
     ...(Array.isArray(node?.claims) ? node.claims : []),
@@ -1128,8 +1391,8 @@ function videoDocMapMindMapChildren(node, title) {
   ];
   const seen = new Set([String(title || "").trim().toLocaleLowerCase()]);
   return candidates
-    .map((item) => cleanVideoDocMapMindMapText(item, ""))
-    .filter((item) => {
+    .map((/** @type {any} */ item) => cleanVideoDocMapMindMapText(item, ""))
+    .filter((/** @type {any} */ item) => {
       const key = item.toLocaleLowerCase();
       if (!item || seen.has(key)) return false;
       seen.add(key);
@@ -1138,52 +1401,70 @@ function videoDocMapMindMapChildren(node, title) {
     .slice(0, 3);
 }
 
+/**
+ * @param {any} [node]
+ * @param {any} [childrenByParent]
+ * @param {any} [visited]
+ * @returns {any}
+ */
 function docMapSubtreeWeight(node, childrenByParent, visited = new Set()) {
   if (!node || visited.has(node.id)) return 0;
   visited.add(node.id);
   const children = childrenByParent.get(node.id) || [];
-  const weight = 1 + children.reduce((sum, child) => sum + docMapSubtreeWeight(child, childrenByParent, visited), 0);
+  const weight = 1 + children.reduce((/** @type {any} */ sum, /** @type {any} */ child) => sum + docMapSubtreeWeight(child, childrenByParent, visited), 0);
   visited.delete(node.id);
   return weight;
 }
 
+/**
+ * @param {any} [roots]
+ * @param {any} [childrenByParent]
+ * @returns {any}
+ */
 function balanceDocMapRootOrder(roots, childrenByParent) {
+  /** @type {any[]} */
   const sides = [
     { weight: 0, roots: [] },
     { weight: 0, roots: [] },
   ];
   roots
-    .map((root, index) => ({ root, index, weight: docMapSubtreeWeight(root, childrenByParent) }))
-    .sort((a, b) => b.weight - a.weight || a.index - b.index)
-    .forEach((item) => {
-      const side = sides[0].weight <= sides[1].weight ? sides[0] : sides[1];
+    .map((/** @type {any} */ root, /** @type {any} */ index) => ({ root, index, weight: docMapSubtreeWeight(root, childrenByParent) }))
+    .sort((/** @type {any} */ a, /** @type {any} */ b) => b.weight - a.weight || a.index - b.index)
+    .forEach((/** @type {any} */ item) => {
+      const side = Number(sides[0]?.weight) <= Number(sides[1]?.weight) ? sides[0] : sides[1];
       side.roots.push(item);
       side.weight += item.weight;
     });
+  /** @type {any[]} */
   const ordered = [];
   const max = Math.max(sides[0].roots.length, sides[1].roots.length);
   for (let index = 0; index < max; index += 1) {
     if (sides[0].roots[index]) ordered.push(sides[0].roots[index]);
     if (sides[1].roots[index]) ordered.push(sides[1].roots[index]);
   }
-  return ordered.map((item) => item.root);
+  return ordered.map((/** @type {any} */ item) => item.root);
 }
 
+/**
+ * @param {any} [map]
+ * @returns {any}
+ */
 function docMapMarkdownForMarkmap(map = currentDocMap) {
   if (!map) return "";
   if (map.markdown) return stripDocMapMarkdownFence(map.markdown);
   if (map.kind === "videoDocMap") {
+    /** @type {any[]} */
     const topics = [];
     const topicIndexes = new Map();
-    (map.nodes || []).forEach((node, index) => {
+    (map.nodes || []).forEach((/** @type {any} */ node, /** @type {any} */ index) => {
       const title = videoDocMapMindMapTitle(node, index);
       const key = title.toLocaleLowerCase();
       if (!title) return;
       const children = videoDocMapMindMapChildren(node, title);
       if (topicIndexes.has(key)) {
         const existing = topics[topicIndexes.get(key)];
-        const childKeys = new Set(existing.children.map((child) => child.toLocaleLowerCase()));
-        children.forEach((child) => {
+        const childKeys = new Set(existing.children.map((/** @type {any} */ child) => child.toLocaleLowerCase()));
+        children.forEach((/** @type {any} */ child) => {
           const childKey = child.toLocaleLowerCase();
           if (!childKeys.has(childKey) && existing.children.length < 4) {
             existing.children.push(child);
@@ -1195,8 +1476,8 @@ function docMapMarkdownForMarkmap(map = currentDocMap) {
       topicIndexes.set(key, topics.length);
       topics.push({ title, children });
     });
-    const topicLines = topics.map((topic) => {
-      const children = topic.children.map((child) => `- ${child}`);
+    const topicLines = topics.map((/** @type {any} */ topic) => {
+      const children = topic.children.map((/** @type {any} */ child) => `- ${child}`);
       return [`## ${topic.title}`, ...children].join("\n");
     });
     const rootTitle = cleanVideoDocMapMindMapText(map.central?.title || map.title, currentLanguage === "zh" ? "视频主题" : "Video Themes");
@@ -1207,61 +1488,66 @@ function docMapMarkdownForMarkmap(map = currentDocMap) {
     ].join("\n\n").trim();
   }
   const childrenByParent = new Map();
-  (map.edges || []).forEach((edge) => {
+  (map.edges || []).forEach((/** @type {any} */ edge) => {
     if (edge.from === "central") return;
     const siblings = childrenByParent.get(edge.from) || [];
-    const child = (map.nodes || []).find((node) => node.id === edge.to);
+    const child = (map.nodes || []).find((/** @type {any} */ node) => node.id === edge.to);
     if (child) siblings.push(child);
     childrenByParent.set(edge.from, siblings);
   });
   const roots = (map.edges || [])
-    .filter((edge) => edge.from === "central")
-    .map((edge) => (map.nodes || []).find((node) => node.id === edge.to))
+    .filter((/** @type {any} */ edge) => edge.from === "central")
+    .map((/** @type {any} */ edge) => (map.nodes || []).find((/** @type {any} */ node) => node.id === edge.to))
     .filter(Boolean);
   const orderedRoots = docMapLayoutFor(map) === "balanced"
     ? balanceDocMapRootOrder(roots, childrenByParent)
     : roots;
   const lines = [
-    `# ${map.central?.title || map.title || t("docmap")}`,
+    `# ${map.central?.title || map.title || tr("docmap")}`,
     map.central?.summary || "",
     "",
   ];
+  /** @param {any} node @param {number} [depth] @param {Set<any>} [visited] */
   const appendNodeBullets = (node, depth = 0, visited = new Set()) => {
     if (!node || visited.has(node.id)) return;
     visited.add(node.id);
     const indent = "  ".repeat(Math.max(0, depth));
     lines.push(`${indent}- ${node.title}${node.summary && node.summary !== node.title ? `: ${node.summary}` : ""}`);
-    (childrenByParent.get(node.id) || []).forEach((child) => {
+    (childrenByParent.get(node.id) || []).forEach((/** @type {any} */ child) => {
       appendNodeBullets(child, depth + 1, visited);
     });
     visited.delete(node.id);
   };
-  orderedRoots.forEach((root) => {
+  orderedRoots.forEach((/** @type {any} */ root) => {
     lines.push(`## ${root.title}`);
     if (root.summary && root.summary !== root.title) lines.push(root.summary);
-    (childrenByParent.get(root.id) || []).forEach((child) => appendNodeBullets(child, 0));
+    (childrenByParent.get(root.id) || []).forEach((/** @type {any} */ child) => appendNodeBullets(child, 0));
     lines.push("");
   });
   return lines.join("\n").trim();
 }
 
+/**
+ * @param {any} [map]
+ * @returns {any}
+ */
 function renderDocMapTree(map) {
   if (!map?.nodes?.length) return "";
   if (map.kind === "videoDocMap") {
     const selectedId = selectedDocMapNodeId === "central" ? map.nodes[0]?.id : selectedDocMapNodeId;
-    const selectedNode = (map.nodes || []).find((node) => node.id === selectedId) || map.nodes[0];
+    const selectedNode = (map.nodes || []).find((/** @type {any} */ node) => node.id === selectedId) || map.nodes[0];
     return `
       <div class="video-docmap-workbench">
         <div class="video-docmap-map">
           ${window.markmap?.Markmap && window.markmap?.Transformer ? `
             <div class="docmap-markmap-frame video-docmap-markmap-frame">
-              <svg class="docmap-markmap-svg video-docmap-markmap-svg" aria-label="${escapeHtml(t("docmap"))}"></svg>
+              <svg class="docmap-markmap-svg video-docmap-markmap-svg" aria-label="${escapeHtml(tr("docmap"))}"></svg>
             </div>
           ` : docMapVisualFailedMarkup()}
         </div>
         <aside class="video-docmap-inspector">
           <div class="video-docmap-timeline">
-            ${(map.nodes || []).map((node) => `
+            ${(map.nodes || []).map((/** @type {any} */ node) => `
               <button type="button" class="${node.id === selectedNode?.id ? "is-selected" : ""}" data-docmap-node="${escapeHtml(node.id)}">
                 <span>${escapeHtml(node.timeStart)} → ${escapeHtml(node.timeEnd)}</span>
                 <b>${escapeHtml(node.title)}</b>
@@ -1276,9 +1562,9 @@ function renderDocMapTree(map) {
                 <small>${escapeHtml(selectedNode.function || "other")}</small>
               </header>
               <p>${escapeHtml(selectedNode.summary || "")}</p>
-              ${(selectedNode.claims || []).length ? `<div class="video-docmap-chip-row">${selectedNode.claims.map((claim) => `<span>${escapeHtml(claim)}</span>`).join("")}</div>` : ""}
+              ${(selectedNode.claims || []).length ? `<div class="video-docmap-chip-row">${selectedNode.claims.map((/** @type {any} */ claim) => `<span>${escapeHtml(claim)}</span>`).join("")}</div>` : ""}
               ${(selectedNode.notableLines || []).length ? `<blockquote>${escapeHtml(selectedNode.notableLines.join(" / "))}</blockquote>` : ""}
-              <button type="button" class="btn mini-btn" data-video-docmap-jump="${escapeHtml(selectedNode.id)}">${escapeHtml(t("open_in_reader"))}</button>
+              <button type="button" class="btn mini-btn" data-video-docmap-jump="${escapeHtml(selectedNode.id)}">${escapeHtml(tr("open_in_reader"))}</button>
             </article>
           ` : ""}
         </aside>
@@ -1290,17 +1576,21 @@ function renderDocMapTree(map) {
   }
   return `
     <div class="docmap-markmap-frame">
-      <svg class="docmap-markmap-svg" aria-label="${escapeHtml(t("docmap"))}"></svg>
+      <svg class="docmap-markmap-svg" aria-label="${escapeHtml(tr("docmap"))}"></svg>
     </div>
   `;
 }
 
 function docMapPalette() {
   return getCurrentTheme() === "liquid-glass"
-    ? "#2f9db3 #78ad62 #6f95cf #c98f34 #e07c67 #6cae9c".split` `
-    : "#167a8a #b45f16 #6b55b8 #bf2f35 #248a45 #c17b00".split` `;
+    ? "#2f9db3 #78ad62 #6f95cf #c98f34 #e07c67 #6cae9c".split(" ")
+    : "#167a8a #b45f16 #6b55b8 #bf2f35 #248a45 #c17b00".split(" ");
 }
 
+/**
+ * @param {any} [inst]
+ * @returns {any}
+ */
 function mirrorMarkmapBalanced(inst) {
   // Markmap has no native two-sided layout: it lays the whole tree out to the
   // right. To read as a standard centered mind map we let Markmap render and
@@ -1320,19 +1610,21 @@ function mirrorMarkmapBalanced(inst) {
   const branchGap = spacingVertical * 2 + 6;
   const lineHalf = 0.75;
 
-  const subtreeWeight = (node) => (!node.children || !node.children.length)
+  const subtreeWeight = (/** @type {any} */ node) => (!node.children || !node.children.length)
     ? 1
-    : node.children.reduce((sum, child) => sum + subtreeWeight(child), 0);
+    : node.children.reduce((/** @type {any} */ sum, /** @type {any} */ child) => sum + subtreeWeight(child), 0);
 
   // Split first-level branches into two balanced groups, keep document order.
   const ranked = firstLevel
-    .map((node, index) => ({ node, index, weight: subtreeWeight(node) }))
-    .sort((a, b) => b.weight - a.weight || a.index - b.index);
+    .map((/** @type {any} */ node, /** @type {any} */ index) => ({ node, index, weight: subtreeWeight(node) }))
+    .sort((/** @type {any} */ a, /** @type {any} */ b) => b.weight - a.weight || a.index - b.index);
+  /** @type {any[]} */
   const right = [];
+  /** @type {any[]} */
   const left = [];
   let rightWeight = 0;
   let leftWeight = 0;
-  ranked.forEach((item, position) => {
+  ranked.forEach((/** @type {any} */ item, /** @type {any} */ position) => {
     if (position === 0 || rightWeight <= leftWeight) {
       right.push(item);
       rightWeight += item.weight;
@@ -1341,25 +1633,25 @@ function mirrorMarkmapBalanced(inst) {
       leftWeight += item.weight;
     }
   });
-  left.sort((a, b) => a.index - b.index);
-  right.sort((a, b) => a.index - b.index);
+  left.sort((/** @type {any} */ a, /** @type {any} */ b) => a.index - b.index);
+  right.sort((/** @type {any} */ a, /** @type {any} */ b) => a.index - b.index);
 
   const sideOf = new Map();
-  const markSide = (node, side) => {
+  const markSide = (/** @type {any} */ node, /** @type {any} */ side) => {
     sideOf.set(node, side);
-    (node.children || []).forEach((child) => markSide(child, side));
+    (node.children || []).forEach((/** @type {any} */ child) => markSide(child, side));
   };
-  left.forEach((item) => markSide(item.node, "left"));
-  right.forEach((item) => markSide(item.node, "right"));
+  left.forEach((/** @type {any} */ item) => markSide(item.node, "left"));
+  right.forEach((/** @type {any} */ item) => markSide(item.node, "right"));
 
   const rootRect = root.state.rect;
   const mirrorAxis = rootRect.x + rootRect.width / 2;
   const rootMidY = rootRect.y + rootRect.height / 2;
 
-  const subtreeYBounds = (node) => {
+  const subtreeYBounds = (/** @type {any} */ node) => {
     let min = Infinity;
     let max = -Infinity;
-    const walk = (n) => {
+    const walk = (/** @type {any} */ n) => {
       const rect = n.state.rect;
       min = Math.min(min, rect.y);
       max = Math.max(max, rect.y + rect.height);
@@ -1368,15 +1660,15 @@ function mirrorMarkmapBalanced(inst) {
     walk(node);
     return [min, max];
   };
-  const shiftSubtreeY = (node, dy) => {
-    const walk = (n) => {
+  const shiftSubtreeY = (/** @type {any} */ node, /** @type {any} */ dy) => {
+    const walk = (/** @type {any} */ n) => {
       n.state.rect.y += dy;
       (n.children || []).forEach(walk);
     };
     walk(node);
   };
-  const mirrorSubtreeX = (node) => {
-    const walk = (n) => {
+  const mirrorSubtreeX = (/** @type {any} */ node) => {
+    const walk = (/** @type {any} */ n) => {
       const rect = n.state.rect;
       rect.x = 2 * mirrorAxis - rect.x - rect.width;
       (n.children || []).forEach(walk);
@@ -1387,23 +1679,23 @@ function mirrorMarkmapBalanced(inst) {
   // Re-stack each side's branches so they pack tightly and stay centered on the
   // root instead of inheriting the gaps left by the branches sent to the
   // opposite side.
-  const restackSide = (branches) => {
+  const restackSide = (/** @type {any} */ branches) => {
     if (!branches.length) return;
-    const bounds = branches.map((item) => subtreeYBounds(item.node));
-    const total = bounds.reduce((sum, b) => sum + (b[1] - b[0]), 0)
+    const bounds = branches.map((/** @type {any} */ item) => subtreeYBounds(item.node));
+    const total = bounds.reduce((/** @type {any} */ sum, /** @type {any} */ b) => sum + (b[1] - b[0]), 0)
       + branchGap * (branches.length - 1);
     let cursor = rootMidY - total / 2;
-    branches.forEach((item, index) => {
+    branches.forEach((/** @type {any} */ item, /** @type {any} */ index) => {
       shiftSubtreeY(item.node, cursor - bounds[index][0]);
       cursor += (bounds[index][1] - bounds[index][0]) + branchGap;
     });
   };
   restackSide(right);
   restackSide(left);
-  left.forEach((item) => mirrorSubtreeX(item.node));
+  left.forEach((/** @type {any} */ item) => mirrorSubtreeX(item.node));
 
   // Apply the new positions to the rendered groups and flip left-side ornaments.
-  groups.forEach((group) => {
+  groups.forEach((/** @type {any} */ group) => {
     const datum = group.__data__;
     const rect = datum?.state?.rect;
     if (!rect) return;
@@ -1422,7 +1714,7 @@ function mirrorMarkmapBalanced(inst) {
   // We keep Markmap's foreignObject (so the title still wraps correctly), hide the
   // dot + underline, draw a framing box behind the title, and connect the
   // first-level branches to the middle of the box's left/right edges.
-  const rootGroup = groups.find((group) => group.__data__ === root);
+  const rootGroup = groups.find((/** @type {any} */ group) => group.__data__ === root);
   if (rootGroup) rootGroup.classList.add("docmap-mm-balanced-root");
   const boxPadX = 7;
   const boxPadY = 5;
@@ -1467,7 +1759,7 @@ function mirrorMarkmapBalanced(inst) {
 
   // Redraw links as side-aware horizontal beziers (Markmap's own link shape).
   // First-level branches leave from the center ports, not the raw root rect edge.
-  svg.querySelectorAll("path.markmap-link").forEach((path) => {
+  svg.querySelectorAll("path.markmap-link").forEach((/** @type {any} */ path) => {
     const datum = path.__data__;
     const source = datum?.source?.state?.rect;
     const target = datum?.target?.state?.rect;
@@ -1496,7 +1788,7 @@ function mirrorMarkmapBalanced(inst) {
   let y1 = box.y;
   let x2 = box.x + box.width;
   let y2 = box.y + box.height;
-  groups.forEach((group) => {
+  groups.forEach((/** @type {any} */ group) => {
     const rect = group.__data__?.state?.rect;
     if (!rect) return;
     x1 = Math.min(x1, rect.x);
@@ -1509,6 +1801,10 @@ function mirrorMarkmapBalanced(inst) {
   inst.fit();
 }
 
+/**
+ * @param {any} [map]
+ * @returns {any}
+ */
 function renderDocMapMarkmap(map = currentDocMap) {
   if (!docMapTreeEl || !map) return false;
   const svg = docMapTreeEl.querySelector(".docmap-markmap-svg");
@@ -1518,8 +1814,8 @@ function renderDocMapMarkmap(map = currentDocMap) {
     docMapMarkmapInstance = null;
   }
   if (!window.markmap?.Markmap || !window.markmap?.Transformer) return false;
-  if (!svg.dataset.pickWired) {
-    svg.dataset.pickWired = "true";
+  if (!/** @type {any} */ (svg).dataset.pickWired) {
+    /** @type {any} */ (svg).dataset.pickWired = "true";
     svg.addEventListener("click", pickDocMapCanvasNode);
   }
   const balanced = map.kind !== "videoDocMap" && docMapLayoutFor(map) === "balanced";
@@ -1552,6 +1848,7 @@ function renderDocMapMarkmap(map = currentDocMap) {
   // refresh hook), each time resetting to a one-sided layout — so we re-apply the
   // mirror after every render, not just the first one.
   syncDocMapSvgSizeAttributes({ svg: { node: () => svg } });
+  /** @type {{ renderData: (origin: any) => Promise<any>, [member: string]: any }} */
   const inst = window.markmap.Markmap.create(svg, options);
   docMapMarkmapInstance = inst;
   const baseRenderData = inst.renderData.bind(inst);
@@ -1561,7 +1858,7 @@ function renderDocMapMarkmap(map = currentDocMap) {
     await baseRenderData(origin);
     // renderData resolves before Markmap's zero-duration transitions flush; wait
     // two frames so the mirror's positions are not overwritten afterwards.
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await new Promise((/** @type {any} */ resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     // Only the latest render mirrors, so an overlapping re-render can't double it.
     if (docMapMarkmapInstance === inst && token === renderToken) {
       mirrorMarkmapBalanced(inst);
@@ -1590,17 +1887,28 @@ function renderDocMapMarkmap(map = currentDocMap) {
 // freeze both leave it alone. The balanced (two-sided) layout still applies —
 // that is a property of the map, not of the interaction — so the view runs the
 // module's own mirror pass and reads the same shape as the main window.
+/**
+ * @param {any} [container]
+ * @returns {any}
+ */
 function renderDocMapReadOnly(container) {
   if (!container) return Promise.resolve(false);
   const map = currentDocMap;
   if (!map) {
     // The idle note without the main window's buttons: a view that offers
     // Reader is an action surface, and this window has none.
-    const note = document.createElement("p");
-    note.className = "empty-folder-note docmap-empty-note";
+    const note = document.createElement("div");
     note.dataset.docmapState = "idle";
-    note.textContent = typeof t === "function" ? t("docmap_empty") : "";
     container.append(note);
+    if (typeof paintDeskIsland === "function") {
+      paintDeskIsland("projectDiskEmpty", note, {
+        message: String(typeof tr === "function" ? tr("docmap_empty") : ""),
+        className: "empty-folder-note docmap-empty-note",
+      });
+    } else {
+      note.className = "empty-folder-note docmap-empty-note";
+      note.textContent = typeof tr === "function" ? tr("docmap_empty") : "";
+    }
     return Promise.resolve(false);
   }
   const balanced = docMapLayoutFor(map) === "balanced";
@@ -1612,7 +1920,7 @@ function renderDocMapReadOnly(container) {
   frame.className = "docmap-markmap-frame";
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("class", "docmap-markmap-svg");
-  svg.setAttribute("aria-label", String(map.central?.title || map.title || ""));
+  svg.setAttribute("aria-label", String(/** @type {any} */ (map).central?.title || map.title || ""));
   // A snapshot, not a canvas: the pointer never reaches the drawing, so
   // Markmap's fold circles and the node pick are the main window's alone.
   svg.style.pointerEvents = "none";
@@ -1620,7 +1928,7 @@ function renderDocMapReadOnly(container) {
   tree.append(frame);
   zone.append(tree);
   container.append(zone);
-  return ensureDocMapMarkmap().then((loaded) => {
+  return ensureDocMapMarkmap().then((/** @type {any} */ loaded) => {
     if (!loaded || !window.markmap?.Transformer || !window.markmap?.Markmap) return false;
     const { root } = new window.markmap.Transformer().transform(docMapMarkdownForMarkmap(map));
     const instance = window.markmap.Markmap.create(svg, {
@@ -1654,15 +1962,25 @@ function renderDocMapReadOnly(container) {
 // folds it. The Markdown carries no ids, so the words are matched back to the
 // map's own node by title, preferring a node at the same depth.
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function docMapPlainLabel(value) {
   return String(value || "").replace(/\s+/g, "").toLowerCase();
 }
 
+/**
+ * @param {any} [label]
+ * @param {any} [depth]
+ * @returns {any}
+ */
 function docMapNodeForCanvasLabel(label, depth) {
   const text = docMapPlainLabel(label);
   if (!text || depth === 0) return null;
+  /** @type {any} */
   let best = null;
-  flattenDocMapNodes().forEach((node) => {
+  flattenDocMapNodes().forEach((/** @type {any} */ node) => {
     const title = docMapPlainLabel(node.title);
     if (!title || !(text === title || text.startsWith(title) || title.startsWith(text))) return;
     const sameDepth = (depth === 1) === (node.kind === "branch");
@@ -1677,19 +1995,27 @@ function docMapNodeForCanvasLabel(label, depth) {
 function pickedDocMapNode() {
   if (!currentDocMap || currentDocMap.kind === "videoDocMap") return null;
   if (!selectedDocMapNodeId || selectedDocMapNodeId === "central") return null;
-  return flattenDocMapNodes().find((node) => node.id === selectedDocMapNodeId) || null;
+  return flattenDocMapNodes().find((/** @type {any} */ node) => node.id === selectedDocMapNodeId) || null;
 }
 
+/**
+ * @param {any} [svg]
+ * @returns {any}
+ */
 function markDocMapCanvasSelection(svg = docMapTreeEl?.querySelector(".docmap-markmap-svg")) {
   if (!svg) return;
   const picked = pickedDocMapNode();
-  svg.querySelectorAll("g.markmap-node").forEach((group) => {
+  svg.querySelectorAll("g.markmap-node").forEach((/** @type {any} */ group) => {
     const depth = group.__data__?.state?.depth ?? -1;
     const isPicked = !!picked && docMapNodeForCanvasLabel(group.textContent, depth)?.id === picked.id;
     group.classList.toggle("is-docmap-picked", isPicked);
   });
 }
 
+/**
+ * @param {any} [event]
+ * @returns {any}
+ */
 function pickDocMapCanvasNode(event) {
   if (event.target.closest("circle")) return;
   const group = event.target.closest("g.markmap-node");
@@ -1698,55 +2024,6 @@ function pickDocMapCanvasNode(event) {
   markDocMapCanvasSelection(event.currentTarget);
   renderDocMapNodeStrip();
   if (typeof refreshAskBar === "function") refreshAskBar("docMap");
-}
-
-// The picked branch, under the canvas: its title, the source words it is
-// anchored to (or its summary when it carries no quotation), and what can be
-// done with that branch alone. Built here rather than in index.html, so the
-// strip loads with the lazy DocMap module instead of riding every boot.
-function ensureDocMapNodeStrip() {
-  let strip = document.getElementById("docmap-node-strip");
-  if (strip) return strip;
-  const layout = docMapTreeEl?.closest(".docmap-layout");
-  if (!layout) return null;
-  strip = document.createElement("div");
-  strip.id = "docmap-node-strip";
-  strip.className = "docmap-node-strip";
-  strip.hidden = true;
-  strip.setAttribute("role", "region");
-  strip.innerHTML = html`
-    <div class="docmap-node-strip-copy"><strong></strong><span></span></div>
-    <div class="button-row docmap-node-strip-actions">
-      <button class="btn" type="button" data-docmap-node-command="ask"></button>
-      <button class="btn" type="button" data-docmap-node-command="outline"></button>
-      <button class="btn" type="button" data-docmap-node-command="question"></button>
-    </div>`;
-  strip.addEventListener("click", (event) => {
-    const command = event.target.closest("[data-docmap-node-command]")?.dataset.docmapNodeCommand;
-    if (command === "question") sendDocMapNodeToQuestionSheet();
-    else if (command === "outline") insertDocMapNodeAsOutline();
-    else if (command === "ask") document.getElementById("docmap-question")?.focus();
-  });
-  layout.append(strip);
-  return strip;
-}
-
-function renderDocMapNodeStrip() {
-  const strip = ensureDocMapNodeStrip();
-  if (!strip) return;
-  const picked = pickedDocMapNode();
-  strip.hidden = !picked;
-  if (!picked) return;
-  strip.setAttribute("aria-label", t("docmap_node_strip"));
-  strip.querySelector("strong").textContent = picked.title;
-  const detail = picked.quote || (picked.summary && picked.summary !== picked.title ? picked.summary : "");
-  const detailEl = strip.querySelector("span");
-  detailEl.textContent = detail;
-  detailEl.classList.toggle("is-quote", !!picked.quote);
-  const labels = { ask: "docmap_ask_branch", outline: "insert_as_outline", question: "send_to_question_sheet" };
-  strip.querySelectorAll("[data-docmap-node-command]").forEach((button) => {
-    button.textContent = t(labels[button.dataset.docmapNodeCommand]);
-  });
 }
 
 function fitDocMapCanvasToView() {
@@ -1769,13 +2046,13 @@ function restoreDocMapCanvasView() {
 function syncDocMapZoomDom() {
   const win = document.querySelector('[data-window="docMap"]');
   if (!win) return;
-  win.dataset.docmapZoom = docMapZoomMode || "fit";
+  /** @type {any} */ (win).dataset.docmapZoom = docMapZoomMode || "fit";
   const host = docMapTreeEl || win.querySelector(".docmap-canvas, #docmap-tree");
   if (host) host.dataset.docmapZoom = docMapZoomMode || "fit";
 }
 
 function docMapVisualFailedMarkup() {
-  return `<div class="empty-folder-note"${docMapMarkmapLoadFailed ? ' data-failed="1"' : ""}>${escapeHtml(t(docMapMarkmapLoadFailed ? "docmap_visual_failed" : "docmap_mapping"))}</div>`;
+  return `<div class="empty-folder-note"${docMapMarkmapLoadFailed ? ' data-failed="1"' : ""}>${escapeHtml(tr(docMapMarkmapLoadFailed ? "docmap_visual_failed" : "docmap_mapping"))}</div>`;
 }
 
 function zoomDocMapIn() {
@@ -1799,26 +2076,31 @@ function syncDocMapHandoffActions({ hasMap = false } = {}) {
     docMapCommandSummary.dataset.balloonHelpDisabled = needsMap;
     docMapCommandSummary.classList.toggle("is-disabled", !hasMap);
   }
-  docMapLayoutButtons?.forEach((button) => {
+  docMapLayoutButtons?.forEach((/** @type {any} */ button) => {
     button.dataset.balloonHelpDisabled = needsMap;
   });
   const askButton = document.querySelector("#docmap-ask-button");
-  if (askButton) askButton.dataset.balloonHelpDisabled = needsMap;
+  if (askButton) /** @type {any} */ (askButton).dataset.balloonHelpDisabled = needsMap;
   [
     [docMapSendQuestionButton, needsMap],
     [docMapAskHkrrButton, needsMap],
     [docMapInsertOutlineButton, needsMap],
     [docMapSaveButton, "balloon_docmap_save_disabled"],
     [docMapPrintPdfButton, needsMap],
-  ].forEach(([button, key]) => {
+  ].forEach((entry) => {
+    const [button, key] = /** @type {any} */ (entry);
     if (!button) return;
     button.dataset.balloonHelpDisabled = key;
   });
 }
 
+/**
+ * @param {any} [hasMap]
+ * @returns {any}
+ */
 function syncDocMapEmptyMarker(hasMap = false) {
-  const win = typeof getWindow === "function"
-    ? getWindow("docMap")
+  const win = typeof window.AISystem6WindowManager?.getWindow === "function"
+    ? AISystem6WindowManager.getWindow("docMap")
     : document.querySelector('[data-window="docMap"]');
   if (!win) return;
   // Goal #2: empty / pending DocMap marks data-empty so narrow CSS can calm
@@ -1827,302 +2109,28 @@ function syncDocMapEmptyMarker(hasMap = false) {
   else win.setAttribute("data-empty", "");
 }
 
-function renderDocMap() {
-  if (!docMapTreeEl) return;
-  const map = currentDocMap;
-  if (!map) {
-    if (docMapMarkmapInstance) {
-      docMapMarkmapInstance.destroy();
-      docMapMarkmapInstance = null;
-    }
-    const pending = activeDocMapTab()?.state?.pending || docMapPendingSource;
-    if (pending) {
-      const failed = pending.status === "error";
-      docMapTreeEl.setAttribute("aria-busy", failed ? "false" : "true");
-      docMapCountEl.textContent = failed
-        ? t("docmap_failed_status")
-        : t("docmap_pending_status", docMapRangeLabel(pending.rangeMode));
-      const note = failed
-        ? t("docmap_pending_failed", pending.message || t("docmap_model_quality_failed"))
-        : t("docmap_pending_note", pending.label || t("docmap"), docMapRangeLabel(pending.rangeMode), pending.chars || 0);
-      docMapTreeEl.innerHTML = html`<div class="empty-folder-note" data-docmap-state="${failed ? "failed" : "pending"}"><p>${note}</p>${html.raw(pending.retryable ? html`<button class="btn" type="button" data-action="docmap-retry-pending">${html.raw(t("docmap_retry"))}</button>` : "")}</div>`;
-    } else {
-      docMapTreeEl.removeAttribute("aria-busy");
-      docMapCountEl.textContent = t("docmap_nodes_count", 0);
-      // Goal #2/#6: idle DocMap offers Reader as the one next source step
-      // (retry already owns the pending/failed empty). Map remains honest —
-      // opening Reader never pretends a structure already exists.
-      docMapTreeEl.innerHTML = html`<div class="empty-folder-note" data-docmap-state="idle"><p>${html.raw(t("docmap_empty"))}</p><button class="btn default" type="button" data-action="open-reader">${html.raw(t("reader"))}</button></div>`;
-    }
-    if (docMapCommandMenu) {
-      docMapCommandMenu.classList.add("is-disabled");
-      docMapCommandMenu.removeAttribute("open");
-    }
-    if (docMapCommandSummary) docMapCommandSummary.setAttribute("aria-disabled", "true");
-    syncDocMapLayoutControls(null);
-    docMapLayoutButtons?.forEach((button) => { button.disabled = true; });
-    [docMapSendQuestionButton, docMapAskHkrrButton, docMapInsertOutlineButton, docMapSaveButton, docMapPrintPdfButton].forEach((button) => {
-      if (button) button.disabled = true;
-    });
-    syncDocMapHandoffActions({ hasMap: false });
-    syncDocMapEmptyMarker(false);
-    renderDocMapNodeStrip();
-    return;
-  }
-
-  const nodes = flattenDocMapNodes(map.nodes);
-  docMapTreeEl.removeAttribute("aria-busy");
-  if (map.kind !== "videoDocMap") map.layout = docMapLayoutFor(map);
-  if (!selectedDocMapNodeId) selectedDocMapNodeId = "central";
-  const node = selectedDocMapNode();
-  docMapCountEl.textContent = t("docmap_nodes_scope", nodes.length, docMapRangeLabel(map.sourceMeta?.rangeMode));
-  docMapTreeEl.innerHTML = renderDocMapTree(map);
-  if (!window.markmap?.Markmap || !window.markmap?.Transformer) {
-    ensureDocMapMarkmap().then((loaded) => {
-      if (currentDocMap !== map) return;
-      renderDocMap();
-    });
-  }
-  requestAnimationFrame(restoreDocMapCanvasView);
-  if (docMapCommandMenu) docMapCommandMenu.classList.remove("is-disabled");
-  if (docMapCommandSummary) docMapCommandSummary.setAttribute("aria-disabled", "false");
-  syncDocMapLayoutControls(map);
-  docMapLayoutButtons?.forEach((button) => { button.disabled = map.kind === "videoDocMap"; });
-  [docMapSendQuestionButton, docMapAskHkrrButton, docMapInsertOutlineButton, docMapSaveButton, docMapPrintPdfButton].forEach((button) => {
-    if (button) button.disabled = !node && button !== docMapSaveButton && button !== docMapAskHkrrButton;
-  });
-  if (docMapInsertOutlineButton && map.kind === "videoDocMap") {
-    docMapInsertOutlineButton.disabled = true;
-  }
-  syncDocMapHandoffActions({ hasMap: true });
-  syncDocMapEmptyMarker(true);
-  renderDocMapNodeStrip();
-}
-
-function activeDocMapTab() {
-  return typeof getActiveDocumentTab === "function" ? getActiveDocumentTab("docMap") : null;
-}
-
-function captureActiveDocMapTabState() {
-  const tab = activeDocMapTab();
-  if (!tab || !currentDocMap) return;
-  if (currentDocMap.kind === "videoDocMap" && currentDocMap.status !== "saved") return;
-  stampChanged(tab, () => {
-    tab.title = currentDocMap.title || tab.title || t("docmap");
-    tab.state = {
-      ...(tab.state || {}),
-      map: structuredClone(currentDocMap),
-      selectedNodeId: selectedDocMapNodeId || "central",
-      zoomMode: docMapZoomMode || "fit",
-    };
-  });
-}
-
-function renderDocMapTabs() {
-  if (!docMapTabsEl || typeof getDocumentTabs !== "function") return;
-  // The rail shows the window it sits in (§4.2): a tab moved to another window
-  // belongs to that window and stops rendering here.
-  const instance = documentTabInstanceOfRail(docMapTabsEl);
-  const tabs = getWindowDocumentTabs("docMap", getActiveProject(), instance);
-  const activeId = getActiveDocumentTab("docMap", getActiveProject(), instance)?.id;
-  renderTdiTabStrip(docMapTabsEl, tabs, {
-    activeId,
-    labelFor: (tab) => tab.title || t("docmap"),
-    compactLabelFor: (tab) => tab.title || t("docmap"),
-    sublabelFor: () => t("docmap"),
-    iconFor: () => "docMap",
-    onOpen: (tab) => openDocMapTab(tab.id, { ensureWindow: false }),
-    onClose: (tab) => closeDocMapTab(tab.id),
-    onMove: (tabId, targetTabId) => {
-      captureActiveDocMapTabState();
-      if (!moveDocumentTab("docMap", tabId, targetTabId)) return;
-      renderDocMapTabs();
-      saveDeskState();
-    },
-  });
-  setupTdiRailResize(docMapTabsEl.closest(".tdi-shell"), { storageKey: "aiSystem6.tdiRail.docMap" });
-}
-
-function openDocMapTab(tabId, { ensureWindow = true } = {}) {
-  captureActiveDocMapTabState();
-  const tab = typeof setActiveDocumentTab === "function" ? setActiveDocumentTab("docMap", tabId) : null;
-  if (!tab) return false;
-  currentDocMap = structuredClone(tab.state?.map || tab.map || null);
-  if (currentDocMap && currentDocMap.kind !== "videoDocMap") currentDocMap.layout = docMapLayoutFor(currentDocMap);
-  selectedDocMapNodeId = tab.state?.selectedNodeId || "central";
-  docMapZoomMode = tab.state?.zoomMode || "fit";
-  renderDocMapTabs();
-  renderDocMap();
-  const win = getWindow("docMap");
-  if (ensureWindow || win?.classList.contains("is-hidden")) openWindow("docMap");
-  saveDeskState();
-  return true;
-}
-
-function openDocMapWindowWithTabs() {
-  renderDocMapTabs();
-  const active = activeDocMapTab();
-  if (active && !currentDocMap) {
-    openDocMapTab(active.id);
-    return;
-  }
-  openWindow("docMap");
-}
-
-function closeDocMapTab(tabId) {
-  const project = getActiveProject();
-  if (!project) return false;
-  docMapPendingSources.delete(tabId);
-  captureActiveDocMapTabState();
-  const result = removeDocumentTab("docMap", tabId, project);
-  if (!result) return false;
-  if (result.wasActive) {
-    if (result.next) {
-      openDocMapTab(result.next.id);
-    } else {
-      currentDocMap = null;
-      selectedDocMapNodeId = null;
-      renderDocMapTabs();
-      renderDocMap();
-    }
-  } else {
-    renderDocMapTabs();
-  }
-  saveDeskState();
-  return true;
-}
-
-function docMapPendingRecord(source, status = "mapping", message = "") {
-  return {
-    status,
-    message,
-    label: source?.label || t("docmap"),
-    scope: source?.scope || "",
-    rangeMode: source?.rangeMode || "source",
-    chars: source?.text?.length || 0,
-    retryable: status === "error",
-  };
-}
-
-function beginPendingDocMap(source, existingTabId = "") {
-  captureActiveDocMapTabState();
-  const pending = docMapPendingRecord(source);
-  const pendingId = existingTabId || crypto.randomUUID();
-  const tab = typeof upsertDocumentTab === "function" ? upsertDocumentTab("docMap", "docmap", {
-    id: existingTabId || undefined,
-    title: source?.label || t("docmap"),
-    backing: { type: "docmapPending", id: pendingId },
-    state: {
-      map: null,
-      selectedNodeId: "central",
-      pending,
-      origin: {
-        app: source?.scope === "teachtext" ? "teachText" : source?.scope || "",
-        scope: source?.scope || "",
-        title: source?.label || t("docmap"),
-      },
-    },
-    forceNew: !existingTabId,
-  }) : null;
-  const key = tab?.id || "__window__";
-  docMapPendingSources.set(key, source);
-  docMapPendingSource = pending;
-  if (tab && typeof setActiveDocumentTab === "function") setActiveDocumentTab("docMap", tab.id);
-  currentDocMap = null;
-  selectedDocMapNodeId = null;
-  renderDocMapTabs();
-  renderDocMap();
-  openWindow("docMap");
-  focusWindow(getWindow("docMap"));
-  return tab?.id || "";
-}
-
-function failPendingDocMap(tabId, source, message) {
-  const pending = docMapPendingRecord(source, "error", message);
-  const tab = tabId && typeof getDocumentTabs === "function"
-    ? getDocumentTabs("docMap").find((item) => item.id === tabId)
-    : null;
-  if (tab) tab.state = { ...(tab.state || {}), map: null, pending };
-  docMapPendingSource = pending;
-  docMapPendingSources.set(tab?.id || "__window__", source);
-  currentDocMap = null;
-  selectedDocMapNodeId = null;
-  renderDocMapTabs();
-  renderDocMap();
-  openWindow("docMap");
-}
-
-function retryPendingDocMap() {
-  const tab = activeDocMapTab();
-  const source = docMapPendingSources.get(tab?.id || "__window__");
-  if (!source) {
-    setStatus(t("docmap_no_text"));
-    return;
-  }
-  return makeDocMapFromCurrentSource(source, {
-    rangeMode: source.rangeMode || "auto",
-    pendingTabId: tab?.id || "",
-  });
-}
-
-function ensureDocMapDocumentTab(map, options = {}) {
-  if (!map || typeof upsertDocumentTab !== "function") return null;
-  if (map.kind !== "videoDocMap") map.layout = docMapLayoutFor(map);
-  const sourceMeta = map.sourceMeta || {};
-  return upsertDocumentTab("docMap", "docmap", {
-    id: options.tabId || undefined,
-    title: map.title || t("docmap"),
-    backing: {
-      type: map.kind === "videoDocMap" ? "videoDocMap" : "docmap",
-      id: map.id || sourceMeta.sourceId || sourceMeta.fileName || crypto.randomUUID(),
-    },
-    state: {
-      map: structuredClone(map),
-      selectedNodeId: selectedDocMapNodeId || "central",
-      pending: null,
-      origin: {
-        app: map.sourceScope === "teachtext" ? "teachText" : map.sourceScope === "reader" || map.sourceScope === "fileDisk" || map.sourceScope === "videoTranscript" ? "reader" : map.sourceScope || "",
-        scope: map.sourceScope || "",
-        documentId: sourceMeta.fileId || "",
-        fileName: sourceMeta.fileName || "",
-        url: sourceMeta.url || "",
-        scrapIds: Array.isArray(sourceMeta.scrapIds) ? sourceMeta.scrapIds : [],
-        title: map.sourceLabel || map.title || "",
-      },
-    },
-    forceNew: !options.tabId,
-  });
-}
-
-function showDocMap(map, options = {}) {
-  captureActiveDocMapTabState();
-  if (map && map.kind !== "videoDocMap") map.layout = docMapLayoutFor(map);
-  const tab = ensureDocMapDocumentTab(map, { tabId: options.tabId || "" });
-  docMapPendingSources.delete(options.tabId || tab?.id || "__window__");
-  docMapPendingSource = null;
-  if (tab && typeof setActiveDocumentTab === "function") setActiveDocumentTab("docMap", tab.id);
-  currentDocMap = map;
-  selectedDocMapNodeId = "central";
-  docMapZoomMode = "fit";
-  renderDocMapTabs();
-  renderDocMap();
-  openWindow("docMap");
-  if (options.focus) focusWindow(getWindow("docMap"));
-  queueDocMapFitToView(10);
-  if (options.statusMessage) setStatus(options.statusMessage);
-}
-
+/**
+ * @param {any} [source]
+ * @param {any} [status]
+ * @param {any} [message]
+ * @returns {any}
+ */
+/**
+ * @param {any} [preferredContext]
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function makeDocMapFromCurrentSource(preferredContext = null, options = {}) {
   const readiness = options.readiness || resolveDocMapReadiness(preferredContext, options);
   const source = readiness.source;
   if (!source?.text) {
-    setStatus(t("docmap_no_text"));
-    openWindow("docMap");
+    setStatus(tr("docmap_no_text"));
+    window.AISystem6WindowManager.openWindow("docMap");
     renderDocMap();
     return false;
   }
   if (!readiness.ready) {
-    const message = t("docmap_too_short");
+    const message = tr("docmap_too_short");
     setDocMapSourceStatus(source, message);
     return false;
   }
@@ -2131,20 +2139,21 @@ async function makeDocMapFromCurrentSource(preferredContext = null, options = {}
   if (!beginLongTask("docmap", handoffMessage)) return false;
   setDocMapSourceStatus(source, handoffMessage);
   const pendingTabId = beginPendingDocMap(source, options.pendingTabId || "");
+  /** @type {any} */
   let map = null;
-  let statusMessage = t("docmap_ready");
+  let statusMessage = tr("docmap_ready");
   try {
     if (source.kind === "videoTranscript" || source.scope === "videoTranscript") {
-      await ensureVideoDocMapModule();
-      map = await buildVideoDocMapWithModel(source);
+      await window.AISystem6LazyLoader.ensureVideoDocMapModule();
+      map = await window.AISystem6VideoDocMap?.buildVideoDocMapWithModel?.(source);
       if (map.sourceMeta?.sourceId) temporaryVideoDocMaps.set(map.sourceMeta.sourceId, structuredClone(map));
     } else {
       map = await buildDocMapWithModel(source);
     }
   } catch (error) {
     if (isAbortError(error)) {
-      setDocMapSourceStatus(source, t("stopped"));
-      failPendingDocMap(pendingTabId, source, t("stopped"));
+      setDocMapSourceStatus(source, tr("stopped"));
+      failPendingDocMap(pendingTabId, source, tr("stopped"));
       endLongTask("docmap");
       return false;
     }
@@ -2160,11 +2169,11 @@ async function makeDocMapFromCurrentSource(preferredContext = null, options = {}
   const project = getActiveProject();
   if (project && map.kind !== "videoDocMap") {
     project.updatedAt = new Date().toISOString();
-    saveDeskState();
+    window.AISystem6DeskState.saveDeskState();
   }
   endLongTask("docmap");
   if (map.kind !== "videoDocMap") await ensureDocMapMarkmap();
-  setDocMapSourceStatus(source, t("docmap_handoff_complete", docMapRangeLabel(source.rangeMode)));
+  setDocMapSourceStatus(source, tr("docmap_handoff_complete", docMapRangeLabel(source.rangeMode)));
   showDocMap(map, { statusMessage, tabId: pendingTabId });
   // Say whether a map was actually drawn. The caller that reports a run — the
   // application registry's map intent — used to answer "ok" whatever happened
@@ -2177,39 +2186,39 @@ async function makeDocMapFromCurrentSource(preferredContext = null, options = {}
 async function sendDocMapNodeToQuestionSheet() {
   const node = selectedDocMapNode();
   if (!node) {
-    setStatus(t("docmap_no_node_selected"));
+    setStatus(tr("docmap_no_node_selected"));
     return;
   }
   const activeProject = typeof ensureTeachTextSurfaceProject === "function" ? ensureTeachTextSurfaceProject() : getActiveProject();
   if (!activeProject) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
   const targetProjectId = activeProject.id || null;
 
-  if (!beginLongTask("docmap-question-sheet", t("docmap_rewriting_question_sheet"))) return;
+  if (!beginLongTask("docmap-question-sheet", tr("docmap_rewriting_question_sheet"))) return;
   let sent = false;
   try {
     const rewritten = await rewriteDocMapNodeAsQuestionSheet(node);
     if (!rewritten) {
-      setStatus(t("docmap_model_failed", t("model_response_had_no_usable_content")));
+      setStatus(tr("docmap_model_failed", tr("model_response_had_no_usable_content")));
       return;
     }
     const nextQuestionSheet = rewritten.trim();
     if (!nextQuestionSheet) {
-      setStatus(t("docmap_model_failed", t("model_response_had_no_usable_content")));
+      setStatus(tr("docmap_model_failed", tr("model_response_had_no_usable_content")));
       return;
     }
 
     questionSheetBodyInput.value = nextQuestionSheet;
     activeProject.questionSheet = nextQuestionSheet;
     activeProject.updatedAt = new Date().toISOString();
-    savePipelineData();
-    renderPipeline();
-    refreshTeachTextSurfacePreview("questionSheet");
+    window.AISystem6WritingFlow?.savePipelineData?.();
+    window.AISystem6WritingFlow?.renderPipeline?.();
+    window.AISystem6WritingFlow?.refreshTeachTextSurfacePreview?.("questionSheet");
 
-    await openWindow("questionSheet");
+    await window.AISystem6WindowManager.openWindow("questionSheet");
 
     requestAnimationFrame(() => {
       const currentProject = getActiveProject();
@@ -2221,41 +2230,41 @@ async function sendDocMapNodeToQuestionSheet() {
       if (questionSheetBodyInput.value !== finalValue) {
         questionSheetBodyInput.value = finalValue;
       }
-      refreshTeachTextSurfacePreview("questionSheet");
+      window.AISystem6WritingFlow?.refreshTeachTextSurfacePreview?.("questionSheet");
       requestAnimationFrame(() => {
         questionSheetBodyInput.focus();
       });
     });
     sent = true;
-    setStatus(t("docmap_sent_questions"));
+    setStatus(tr("docmap_sent_questions"));
   } catch (error) {
     if (!isAbortError(error)) {
       console.error("DocMap question sheet rewrite failed", error);
-      setStatus(t("docmap_model_failed", friendlyErrorDetail(error)));
+      setStatus(tr("docmap_model_failed", friendlyErrorDetail(error)));
     }
   } finally {
-    if (!endLongTask("docmap-question-sheet") && !sent) setStatus(t("docmap_model_failed", t("rewrite_did_not_complete_please_retry")));
+    if (!endLongTask("docmap-question-sheet") && !sent) setStatus(tr("docmap_model_failed", tr("rewrite_did_not_complete_please_retry")));
   }
 }
 
 async function insertDocMapNodeAsOutline() {
   if (currentDocMap?.kind === "videoDocMap") {
-    setStatus(t("video_docmap_is_source_analysis_send"));
+    setStatus(tr("video_docmap_is_source_analysis_send"));
     return;
   }
   const node = selectedDocMapNode();
   if (!node) {
-    setStatus(t("docmap_no_node_selected"));
+    setStatus(tr("docmap_no_node_selected"));
     return;
   }
-  const result = await showSystemModal(t("replace_outline_confirm"), "confirm");
+  const result = await showSystemModal(tr("replace_outline_confirm"), "confirm");
   if (result !== "yes") return;
 
   const outlineMarkdown = docMapOutlineMarkdownFromNode(node);
   const sections = extractOutlineSections(outlineMarkdown || node.title);
   const project = getActiveProject();
   if (project) {
-    setProjectOutlineMarkdown(project, outlineMarkdown || serializeOutlineSections(sections));
+    window.AISystem6ProjectDisk.setProjectOutlineMarkdown(project, outlineMarkdown || serializeOutlineSections(sections));
     syncDraftsFromProjectOutline(project);
     syncDraftDomFromProject(project);
     syncLinkedTeachTextFromProject(project);
@@ -2263,21 +2272,21 @@ async function insertDocMapNodeAsOutline() {
   } else {
     outlineContentEl.value = outlineMarkdown || serializeOutlineSections(sections);
   }
-  renderPipeline();
+  window.AISystem6WritingFlow?.renderPipeline?.();
   // [lane-honesty] Don't claim the outline replacement landed unless the
   // save actually did — saveDeskState can refuse (write lease held
   // elsewhere, desk not writable).
-  const saved = await saveDeskState();
-  openWindow("outline");
-  setStatus(saved ? t("docmap_inserted_outline") : t("docmap_inserted_outline_unsaved"));
+  const saved = await window.AISystem6DeskState.saveDeskState();
+  window.AISystem6WindowManager.openWindow("outline");
+  setStatus(saved ? tr("docmap_inserted_outline") : tr("docmap_inserted_outline_unsaved"));
 }
 
 async function saveCurrentDocMap() {
   if (!currentDocMap) return;
   captureActiveDocMapTabState();
   if (!getActiveProject()) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
   const folder = ensureFolder("DocMaps", null);
@@ -2329,23 +2338,27 @@ async function saveCurrentDocMap() {
     tab.title = currentDocMap.title || tab.title;
     tab.state = { ...(tab.state || {}), map: structuredClone(currentDocMap), selectedNodeId: selectedDocMapNodeId || "central" };
   }
-  selectedFolderId = folder.id;
+  selectedFolderId = String(folder.id || "");
   renderDocuments();
   renderDocMap();
   // [lane-honesty] The DocMap file above is only in memory until the desk
   // save actually lands - don't claim "saved" over a refused write.
-  const saved = await saveDeskState();
-  setStatus(saved ? t("docmap_saved_file", name) : t("docmap_saved_file_unsaved", name));
+  const saved = await window.AISystem6DeskState.saveDeskState();
+  setStatus(saved ? tr("docmap_saved_file", name) : tr("docmap_saved_file_unsaved", name));
 }
 
+/**
+ * @param {any} [map]
+ * @returns {any}
+ */
 function docMapPrintTitle(map = currentDocMap) {
-  return `DocMap - ${map?.title || t("untitled")}`.trim();
+  return `DocMap - ${map?.title || tr("untitled")}`.trim();
 }
 
 function docMapPrintRootVariables() {
   const styles = getComputedStyle(document.documentElement);
   const variables = ["--paper", "--ink", "--text-font", "--system-readable-min"]
-    .map((name) => `${name}: ${styles.getPropertyValue(name).trim()};`)
+    .map((/** @type {any} */ name) => `${name}: ${styles.getPropertyValue(name).trim()};`)
     .join(" ");
   return `:root { ${variables} }`;
 }
@@ -2363,23 +2376,29 @@ function docMapPrintMarkmapCss() {
     "foreignObject",
   ];
   const styleRuleType = window.CSSRule?.STYLE_RULE || 1;
+  /** @type {any[]} */
   const rules = [];
-  Array.from(document.styleSheets || []).forEach((sheet) => {
+  Array.from(document.styleSheets || []).forEach((/** @type {any} */ sheet) => {
+    /** @type {any[]} */
     let cssRules = [];
     try {
       cssRules = Array.from(sheet.cssRules || []);
     } catch {
       return;
     }
-    cssRules.forEach((rule) => {
+    cssRules.forEach((/** @type {any} */ rule) => {
       if (rule.type !== styleRuleType) return;
       const cssText = rule.cssText || "";
-      if (selectors.some((selector) => cssText.includes(selector))) rules.push(cssText);
+      if (selectors.some((/** @type {any} */ selector) => cssText.includes(selector))) rules.push(cssText);
     });
   });
   return [docMapPrintRootVariables(), ...rules].join("\n");
 }
 
+/**
+ * @param {any} [svg]
+ * @returns {any}
+ */
 function docMapSvgFallbackViewportBox(svg) {
   const viewBox = svg?.viewBox?.baseVal;
   if (viewBox && viewBox.width > 0 && viewBox.height > 0) return viewBox;
@@ -2390,6 +2409,13 @@ function docMapSvgFallbackViewportBox(svg) {
   return { x: 0, y: 0, width: 1024, height: 768 };
 }
 
+/**
+ * @param {any} [svg]
+ * @param {any} [x]
+ * @param {any} [y]
+ * @param {any} [inverseMatrix]
+ * @returns {any}
+ */
 function docMapSvgPointFromScreen(svg, x, y, inverseMatrix) {
   if (!svg || !inverseMatrix) return null;
   if (typeof DOMPoint === "function") {
@@ -2402,6 +2428,12 @@ function docMapSvgPointFromScreen(svg, x, y, inverseMatrix) {
   return point.matrixTransform(inverseMatrix);
 }
 
+/**
+ * @param {any} [svg]
+ * @param {any} [rect]
+ * @param {any} [inverseMatrix]
+ * @returns {any}
+ */
 function docMapSvgScreenRectToUserBox(svg, rect, inverseMatrix) {
   if (!rect || rect.width <= 0 || rect.height <= 0) return null;
   const points = [
@@ -2411,8 +2443,8 @@ function docMapSvgScreenRectToUserBox(svg, rect, inverseMatrix) {
     docMapSvgPointFromScreen(svg, rect.left, rect.bottom, inverseMatrix),
   ].filter(Boolean);
   if (points.length < 4) return null;
-  const xs = points.map((point) => point.x);
-  const ys = points.map((point) => point.y);
+  const xs = points.map((/** @type {any} */ point) => point.x);
+  const ys = points.map((/** @type {any} */ point) => point.y);
   const x = Math.min(...xs);
   const y = Math.min(...ys);
   return {
@@ -2423,6 +2455,10 @@ function docMapSvgScreenRectToUserBox(svg, rect, inverseMatrix) {
   };
 }
 
+/**
+ * @param {any} [layout]
+ * @returns {any}
+ */
 function docMapPrintPageMetrics(layout = docMapLayoutFor()) {
   const balanced = layout === "balanced";
   return balanced
@@ -2450,7 +2486,13 @@ function docMapPrintPageMetrics(layout = docMapLayoutFor()) {
     };
 }
 
+/**
+ * @param {any} [svg]
+ * @param {any} [layout]
+ * @returns {any}
+ */
 function docMapSvgVisibleElementBox(svg, layout = docMapLayoutFor()) {
+  /** @type {any} */
   let inverseMatrix = null;
   try {
     inverseMatrix = svg?.getScreenCTM?.()?.inverse?.() || null;
@@ -2459,13 +2501,13 @@ function docMapSvgVisibleElementBox(svg, layout = docMapLayoutFor()) {
   }
   if (!inverseMatrix) return null;
   const contentBoxes = Array.from(svg.querySelectorAll(".markmap-node, .docmap-balanced-center-box, text, foreignObject, circle"))
-    .map((el) => docMapSvgScreenRectToUserBox(svg, el.getBoundingClientRect?.(), inverseMatrix))
-    .filter((box) => box && box.width > 0 && box.height > 0);
+    .map((/** @type {any} */ el) => docMapSvgScreenRectToUserBox(svg, el.getBoundingClientRect?.(), inverseMatrix))
+    .filter((/** @type {any} */ box) => box && box.width > 0 && box.height > 0);
   if (!contentBoxes.length) return null;
-  const left = Math.min(...contentBoxes.map((box) => box.x));
-  const top = Math.min(...contentBoxes.map((box) => box.y));
-  const right = Math.max(...contentBoxes.map((box) => box.x + box.width));
-  const bottom = Math.max(...contentBoxes.map((box) => box.y + box.height));
+  const left = Math.min(...contentBoxes.map((/** @type {any} */ box) => box.x));
+  const top = Math.min(...contentBoxes.map((/** @type {any} */ box) => box.y));
+  const right = Math.max(...contentBoxes.map((/** @type {any} */ box) => box.x + box.width));
+  const bottom = Math.max(...contentBoxes.map((/** @type {any} */ box) => box.y + box.height));
   const base = Math.max(1, Math.min(right - left, bottom - top));
   const balancedLayout = layout === "balanced";
   const leftPad = balancedLayout ? Math.max(48, base * 0.05) : Math.max(8, base * 0.01);
@@ -2508,16 +2550,20 @@ function prepareDocMapSvgForPrint() {
     : Promise.resolve();
   return ready.then(() => {
     docMapMarkmapInstance.fit();
-    return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return new Promise((/** @type {any} */ resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   });
 }
 
+/**
+ * @param {any} [map]
+ * @returns {any}
+ */
 function cloneDocMapSvgForPrint(map = currentDocMap) {
   const svg = docMapTreeEl?.querySelector(".docmap-markmap-svg");
   if (!svg) return "";
   const layout = docMapLayoutFor(map);
   const viewport = docMapSvgVisibleElementBox(svg, layout) || docMapSvgFallbackViewportBox(svg);
-  const clone = svg.cloneNode(true);
+  const clone = /** @type {any} */ (svg.cloneNode(true));
   clone.removeAttribute("style");
   clone.setAttribute("role", "img");
   clone.setAttribute("aria-label", docMapPrintTitle());
@@ -2528,6 +2574,10 @@ function cloneDocMapSvgForPrint(map = currentDocMap) {
   return clone.outerHTML;
 }
 
+/**
+ * @param {any} [map]
+ * @returns {any}
+ */
 function buildDocMapPrintHtml(map = currentDocMap) {
   const title = docMapPrintTitle(map);
   const svgHtml = cloneDocMapSvgForPrint(map);
@@ -2590,28 +2640,32 @@ async function printCurrentDocMapPdf() {
   const printMetrics = docMapPrintPageMetrics(docMapLayoutFor(currentDocMap));
   const printWindow = window.open("", "_blank", `width=${printMetrics.popupWidth},height=${printMetrics.popupHeight}`);
   if (!printWindow) {
-    setStatus(t("docmap_pdf_blocked"));
+    setStatus(tr("docmap_pdf_blocked"));
     return;
   }
   printWindow.document.open();
   printWindow.document.write(buildDocMapPrintHtml(currentDocMap));
   printWindow.document.close();
-  setStatus(t("docmap_pdf_printing", currentDocMap.title || t("docmap")));
+  setStatus(tr("docmap_pdf_printing", currentDocMap.title || tr("docmap")));
   setTimeout(() => {
     try {
       printWindow.focus();
       printWindow.print();
     } catch {
-      setStatus(t("docmap_pdf_blocked"));
+      setStatus(tr("docmap_pdf_blocked"));
     }
   }, 120);
 }
 
+/**
+ * @param {any} [file]
+ * @returns {any}
+ */
 function openSavedDocMapFile(file) {
   if (!file) return false;
   captureActiveDocMapTabState();
   const restoredMap = file.docMap || restoreDocMapFromMarkdown(file.body || "", {
-    label: file.name || t("docmap"),
+    label: file.name || tr("docmap"),
     scope: "documents",
     meta: { fileId: file.id },
     allowGeneric: /^DocMap\b/i.test(file.name || ""),
@@ -2621,22 +2675,22 @@ function openSavedDocMapFile(file) {
     file.docMap = structuredClone(restoredMap);
     file.updatedAt = new Date().toISOString();
     markDeskDirty("chatFiles", file.id);
-    saveDeskState();
+    window.AISystem6DeskState.saveDeskState();
   }
   const map = structuredClone(restoredMap);
   if (map.kind !== "videoDocMap") map.layout = docMapLayoutFor(map);
   map.status = "saved";
-  map.sourceLabel = map.sourceLabel || file.name || t("docmap");
+  map.sourceLabel = map.sourceLabel || file.name || tr("docmap");
   const origin = map.kind === "videoDocMap" && map.sourceMeta?.fileName
     ? {
       app: "reader",
       scope: "videoTranscript",
       fileName: map.sourceMeta.fileName,
-      title: map.sourceLabel || file.name || map.title || t("docmap"),
+      title: map.sourceLabel || file.name || map.title || tr("docmap"),
     }
-    : { app: "teachText", scope: "documents", documentId: file.id, title: file.name || map.title || t("docmap") };
+    : { app: "teachText", scope: "documents", documentId: file.id, title: file.name || map.title || tr("docmap") };
   const tab = typeof upsertDocumentTab === "function" ? upsertDocumentTab("docMap", "docmap", {
-    title: file.name || map.title || t("docmap"),
+    title: file.name || map.title || tr("docmap"),
     backing: { type: "projectText", id: file.id },
     state: {
       map: structuredClone(map),
@@ -2650,17 +2704,21 @@ function openSavedDocMapFile(file) {
   selectedDocMapNodeId = "central";
   renderDocMapTabs();
   renderDocMap();
-  openWindow("docMap");
-  setStatus(t("docmap_reopened", file.name || t("docmap")));
+  window.AISystem6WindowManager.openWindow("docMap");
+  setStatus(tr("docmap_reopened", file.name || tr("docmap")));
   return true;
 }
 
+/**
+ * @param {any} [event]
+ * @returns {Promise<any>}
+ */
 async function askDocMapQuestion(event) {
   event?.preventDefault();
   const question = (docMapQuestionInput?.value || "").trim();
   if (!question) return;
   if (!currentDocMap) {
-    setStatus(t("docmap_no_text"));
+    setStatus(tr("docmap_no_text"));
     return;
   }
 
@@ -2680,7 +2738,7 @@ async function askDocMapQuestion(event) {
       node.quote ? `${zh?"原文摘录":"Source quote"}: ${node.quote}` : "",
     ].filter(Boolean).join("\n") : "",
     "",
-    `${zh?"来源文件":"Source"}:\n${currentDocMap.sourceLabel || t("docmap_no_source")}`,
+    `${zh?"来源文件":"Source"}:\n${currentDocMap.sourceLabel || tr("docmap_no_source")}`,
     zh?"整张 DocMap（按预算裁剪）:":"Full Map (budget-clipped):",
     clipContextContent(formatDocMapMarkdown(currentDocMap), 9000),
   ].filter(Boolean).join("\n");
@@ -2689,10 +2747,14 @@ async function askDocMapQuestion(event) {
   if (!paired) return;
   docMapQuestionInput.value = "";
   markAskBarSent("docMap");
-  setStatus(t("docmap_question_sent"));
-  await submitUserText(prompt, { displayText: `${t("docmap")}: ${question}`, skipContext: true, taskKind: "docmap-question" });
+  setStatus(tr("docmap_question_sent"));
+  await submitUserText(prompt, { displayText: `${tr("docmap")}: ${question}`, skipContext: true, taskKind: "docmap-question" });
 }
 
+/**
+ * @param {any} [map]
+ * @returns {any}
+ */
 function docMapHkrrTheoryReviewPrompt(map = currentDocMap) {
   const zh = currentLanguage === "zh";
   const focusedNode = selectedDocMapNode();
@@ -2711,8 +2773,8 @@ function docMapHkrrTheoryReviewPrompt(map = currentDocMap) {
       "方向要写创作动作，例如补一个反直觉切入、增加具体画面、把知识点消化成一句人话、补一个情绪落点、增加停顿或短句断行。",
       "不要把 HKRR 解释成事实准确性检查；不要把它变成营销建议。",
       "",
-      `DocMap 标题：${map?.title || t("docmap")}`,
-      `来源文件：${map?.sourceLabel || t("docmap_no_source")}`,
+      `DocMap 标题：${map?.title || tr("docmap")}`,
+      `来源文件：${map?.sourceLabel || tr("docmap_no_source")}`,
       focusedBranch ? `当前聚焦分支：\n${clipContextContent(focusedBranch, 2200)}` : "",
       "",
       `DocMap：\n${clipContextContent(mapMarkdown, 7000)}`,
@@ -2730,8 +2792,8 @@ function docMapHkrrTheoryReviewPrompt(map = currentDocMap) {
     "Directions must be creative moves: add a counterintuitive hook, add a concrete image, digest a knowledge point into plain language, add an emotional landing, or create breathing room with short sentences.",
     "Do not treat HKRR as fact-checking or marketing advice.",
     "",
-    `DocMap title: ${map?.title || t("docmap")}`,
-    `Source file: ${map?.sourceLabel || t("docmap_no_source")}`,
+    `DocMap title: ${map?.title || tr("docmap")}`,
+    `Source file: ${map?.sourceLabel || tr("docmap_no_source")}`,
     focusedBranch ? `Focused branch:\n${clipContextContent(focusedBranch, 2200)}` : "",
     "",
     `DocMap:\n${clipContextContent(mapMarkdown, 7000)}`,
@@ -2740,13 +2802,13 @@ function docMapHkrrTheoryReviewPrompt(map = currentDocMap) {
 
 async function askDocMapHkrrTheoryReview() {
   if (!currentDocMap) {
-    setStatus(t("docmap_no_text"));
+    setStatus(tr("docmap_no_text"));
     return;
   }
   const prompt = docMapHkrrTheoryReviewPrompt(currentDocMap);
   const paired = await arrangeDocMapAssistantSplit();
   if (!paired) return;
-  setStatus(t("asking_cliotalk_to_review_this_map"));
+  setStatus(tr("asking_cliotalk_to_review_this_map"));
   await submitUserText(prompt, {
     displayText: currentLanguage === "zh" ? "用 HKRR 理论审视这张图" : "Review this map with HKRR theory",
     skipContext: true,
@@ -2775,6 +2837,10 @@ const DOCMAP_COMMAND_NAMES = [
   "focus-docmap-question",
 ];
 
+/**
+ * @param {any} [selector]
+ * @returns {any}
+ */
 function docMapControlEnabled(selector) {
   const control = document.querySelector(selector);
   return !!control && !control.disabled && !control.hidden && !control.classList.contains("is-disabled");
@@ -2794,7 +2860,7 @@ function docMapHistory() {
   if (!docMapHistories.has(key)) {
     docMapHistories.set(key, window.AISystem6EditHistory.createEditHistory({
       read: () => JSON.stringify({ central: currentDocMap.central, nodes: currentDocMap.nodes, edges: currentDocMap.edges }),
-      write: (snapshot) => {
+      write: (/** @type {any} */ snapshot) => {
         Object.assign(currentDocMap, JSON.parse(snapshot));
         docMapEdited();
       },
@@ -2811,18 +2877,23 @@ function docMapEdited() {
   delete currentDocMap.markdown;
   captureActiveDocMapTabState();
   const backing = activeDocMapTab()?.backing;
-  const file = backing?.type === "projectText" ? chatFiles.find((item) => item.id === backing.id) : null;
+  const file = backing?.type === "projectText" ? chatFiles.find((/** @type {any} */ item) => item.id === backing.id) : null;
   if (file?.docMap) {
     file.docMap = { ...structuredClone(currentDocMap), status: "saved" };
     file.body = docMapMarkdownForMarkmap(currentDocMap);
     file.updatedAt = new Date().toISOString();
     markDeskDirty("chatFiles", file.id);
-    saveDeskState();
+    window.AISystem6DeskState.saveDeskState();
   }
   renderDocMap();
   if (typeof updateMenuState === "function") updateMenuState();
 }
 
+/**
+ * @param {any} [label]
+ * @param {any} [mutate]
+ * @returns {any}
+ */
 function docMapEdit(label, mutate) {
   const history = docMapHistory();
   if (!history) return false;
@@ -2831,16 +2902,24 @@ function docMapEdit(label, mutate) {
   return true;
 }
 
+/**
+ * @param {any} [nodeId]
+ * @returns {any}
+ */
 function docMapIncomingEdge(nodeId) {
-  return (currentDocMap?.edges || []).find((edge) => edge.to === nodeId) || null;
+  return (currentDocMap?.edges || []).find((/** @type {any} */ edge) => edge.to === nodeId) || null;
 }
 
+/**
+ * @param {any} [action]
+ * @returns {any}
+ */
 function docMapCanMove(action) {
   const node = selectedDocMapNode();
   if (!node || node.id === "central") return false;
   if (action === "docmap-delete-branch") return true;
   const incoming = docMapIncomingEdge(node.id);
-  const siblings = incoming ? currentDocMap.edges.filter((edge) => edge.from === incoming.from && edge.to !== "central") : [];
+  const siblings = incoming ? currentDocMap.edges.filter((/** @type {any} */ edge) => edge.from === incoming.from && edge.to !== "central") : [];
   const at = siblings.indexOf(incoming);
   return action === "docmap-move-up" ? at > 0 : at >= 0 && at < siblings.length - 1;
 }
@@ -2848,7 +2927,7 @@ function docMapCanMove(action) {
 async function renameDocMapNode() {
   const node = selectedDocMapNode();
   if (!node) return false;
-  const value = await showInputDialog({ title: t("docmap_rename_node"), defaultValue: node.title || "" });
+  const value = await showInputDialog({ title: tr("docmap_rename_node"), defaultValue: node.title || "" });
   const title = String(value || "").replace(/\s+/g, " ").trim().slice(0, 90);
   if (!title || title === node.title) return false;
   return docMapEdit("edit_step_rename", () => {
@@ -2856,7 +2935,7 @@ async function renameDocMapNode() {
       currentDocMap.central.title = title;
       currentDocMap.title = title;
     } else {
-      const target = currentDocMap.nodes.find((item) => item.id === node.id);
+      const target = currentDocMap.nodes.find((/** @type {any} */ item) => item.id === node.id);
       if (target) target.title = title;
     }
   });
@@ -2869,14 +2948,14 @@ function deleteDocMapBranch() {
   let grew = true;
   while (grew) {
     grew = false;
-    currentDocMap.edges.forEach((edge) => {
+    currentDocMap.edges.forEach((/** @type {any} */ edge) => {
       if (doomed.has(edge.from) && !doomed.has(edge.to)) { doomed.add(edge.to); grew = true; }
     });
   }
   const parent = docMapIncomingEdge(node.id)?.from || "central";
   const done = docMapEdit("edit_step_delete", () => {
-    currentDocMap.nodes = currentDocMap.nodes.filter((item) => !doomed.has(item.id));
-    currentDocMap.edges = currentDocMap.edges.filter((edge) => !doomed.has(edge.to) && !doomed.has(edge.from));
+    currentDocMap.nodes = currentDocMap.nodes.filter((/** @type {any} */ item) => !doomed.has(item.id));
+    currentDocMap.edges = currentDocMap.edges.filter((/** @type {any} */ edge) => !doomed.has(edge.to) && !doomed.has(edge.from));
   });
   selectedDocMapNodeId = parent;
   renderDocMap();
@@ -2884,13 +2963,17 @@ function deleteDocMapBranch() {
 }
 
 // Siblings are drawn in the order of their incoming edges.
+/**
+ * @param {any} [step]
+ * @returns {any}
+ */
 function moveDocMapBranch(step) {
   const node = selectedDocMapNode();
   if (!node || !docMapCanMove(step < 0 ? "docmap-move-up" : "docmap-move-down")) return false;
   return docMapEdit("edit_step_move", () => {
     const edges = currentDocMap.edges;
     const incoming = docMapIncomingEdge(node.id);
-    const siblings = edges.filter((edge) => edge.from === incoming.from && edge.to !== "central");
+    const siblings = edges.filter((/** @type {any} */ edge) => edge.from === incoming.from && edge.to !== "central");
     const other = siblings[siblings.indexOf(incoming) + step];
     const a = edges.indexOf(incoming);
     const b = edges.indexOf(other);
@@ -2901,19 +2984,27 @@ function moveDocMapBranch(step) {
 // A branch as a ClioChart tree: each node a box carrying its source quote.
 // Pure over the map, so ClioStage can ask again later whether the branch has
 // changed since a slide copied it (the rev is computed over this output).
+/**
+ * @param {any} [map]
+ * @param {any} [rootId]
+ * @param {any} [limit]
+ * @returns {any}
+ */
 function docMapBranchDiagram(map, rootId = "central", limit = 24) {
   if (!map) return null;
-  const byId = new Map((map.nodes || []).map((node) => [node.id, node]));
+  const byId = new Map((map.nodes || []).map((/** @type {any} */ node) => [node.id, node]));
   const root = rootId === "central" ? map.central : byId.get(rootId);
   if (!root) return null;
+  /** @type {any[]} */
   const nodes = [];
+  /** @type {any[]} */
   const edges = [];
-  const visit = (node, parentBox, depth) => {
+  const visit = (/** @type {any} */ node, /** @type {any} */ parentBox, /** @type {any} */ depth) => {
     if (nodes.length >= limit || depth > 3) return;
     const id = `d${nodes.length + 1}`;
     nodes.push({ id, label: String(node.title || "").slice(0, 40), quote: String(node.quote || "").slice(0, 240), head: depth === 0 });
     if (parentBox) edges.push({ id: `e${edges.length + 1}`, from: parentBox, to: id, label: "" });
-    (map.edges || []).filter((edge) => edge.from === node.id && edge.to !== "central").forEach((edge) => {
+    (map.edges || []).filter((/** @type {any} */ edge) => edge.from === node.id && edge.to !== "central").forEach((/** @type {any} */ edge) => {
       const child = byId.get(edge.to);
       if (child) visit(child, id, depth + 1);
     });
@@ -2924,7 +3015,7 @@ function docMapBranchDiagram(map, rootId = "central", limit = 24) {
 
 function docMapSavedFileId() {
   const backing = activeDocMapTab()?.backing;
-  return backing?.type === "projectText" && chatFiles.some((file) => file.id === backing.id && file.docMap) ? backing.id : "";
+  return backing?.type === "projectText" && chatFiles.some((/** @type {any} */ file) => file.id === backing.id && file.docMap) ? backing.id : "";
 }
 
 async function sendDocMapBranchToChart() {
@@ -2935,37 +3026,41 @@ async function sendDocMapBranchToChart() {
   // The drawing is a copy; it remembers the branch it came from so a slide
   // that carries it can later say when the map changed.
   if (fileId && window.AISystem6EditEmbeds) diagram.origin = { app: "docMap", fileId, ref: node?.id || "central", rev: window.AISystem6EditEmbeds.contentRev(diagram) };
-  await ensureClioChartModule();
-  openWindow("clioChart");
+  await window.AISystem6LazyLoader.ensureClioChartModule();
+  window.AISystem6WindowManager.openWindow("clioChart");
   const chart = window.AISystem6ClioChart;
   const api = window.AISystem6ClioDiagram;
   if (!chart || !api) return false;
   chart.showDiagramMode?.();
-  api.onStatus = (message) => chart.setStatus?.(message);
-  api.load(diagram, { temporary: true, source: { label: currentDocMap.title || t("docmap"), text: currentDocMap.sourceText || "" } });
-  setStatus(t("docmap_branch_sent_chart", diagram.title));
+  api.onStatus = (/** @type {any} */ message) => chart.setStatus?.(message);
+  api.load(diagram, { temporary: true, source: { label: currentDocMap.title || tr("docmap"), text: currentDocMap.sourceText || "" } });
+  setStatus(tr("docmap_branch_sent_chart", diagram.title));
   return true;
 }
 
 // The map's structure as a deck, with no model call: a cover from the centre,
 // then for each top-level branch a divider and a page of its children. The
 // quotes ride along as speaker notes, so every line can be traced.
+/**
+ * @param {any} [map]
+ * @returns {any}
+ */
 function docMapDeckMarkdown(map) {
   const zh = currentLanguage === "zh";
-  const byId = new Map((map.nodes || []).map((node) => [node.id, node]));
-  const children = (id) => (map.edges || []).filter((edge) => edge.from === id && edge.to !== "central").map((edge) => byId.get(edge.to)).filter(Boolean);
-  const clean = (text) => String(text || "").replace(/\s+/g, " ").replace(/-->/g, "—>").trim();
+  const byId = new Map((map.nodes || []).map((/** @type {any} */ node) => [node.id, node]));
+  const children = (/** @type {any} */ id) => (map.edges || []).filter((/** @type {any} */ edge) => edge.from === id && edge.to !== "central").map((/** @type {any} */ edge) => byId.get(edge.to)).filter(Boolean);
+  const clean = (/** @type {any} */ text) => String(text || "").replace(/\s+/g, " ").replace(/-->/g, "—>").trim();
   const pages = [[
     "<!-- _class: cover -->", "", `# ${clean(map.central?.title || map.title)}`, "", clean(map.central?.summary), "", clean(map.sourceLabel),
   ].join("\n")];
-  children("central").forEach((branch, index) => {
+  children("central").forEach((/** @type {any} */ branch, /** @type {any} */ index) => {
     pages.push(["<!-- _class: divider -->", "", String(index + 1).padStart(2, "0"), "", `## ${clean(branch.title)}`].join("\n"));
     const items = children(branch.id);
     if (!items.length && !branch.summary) return;
-    const notes = [branch, ...items].filter((node) => node.quote).map((node) => (zh ? `出处：「${clean(node.quote)}」` : `Source: "${clean(node.quote)}"`));
+    const notes = [branch, ...items].filter((/** @type {any} */ node) => node.quote).map((/** @type {any} */ node) => (zh ? `出处：「${clean(node.quote)}」` : `Source: "${clean(node.quote)}"`));
     pages.push([
       `## ${clean(branch.title)}`, "",
-      ...(items.length ? items.map((item) => `- ${clean(item.title)}`) : [clean(branch.summary)]),
+      ...(items.length ? items.map((/** @type {any} */ item) => `- ${clean(item.title)}`) : [clean(branch.summary)]),
       ...(notes.length ? ["", `<!-- ${notes.join(" / ")} -->`] : []),
     ].join("\n"));
   });
@@ -2974,17 +3069,17 @@ function docMapDeckMarkdown(map) {
 
 async function sendDocMapToSlides() {
   if (!currentDocMap) return false;
-  await ensureClioStageModule();
+  await window.AISystem6LazyLoader.ensureClioStageModule();
   // An unsaved deck already in ClioStage is the writer's work: ask first.
   if (window.AISystem6ClioStage?.confirmDiscard && !(await window.AISystem6ClioStage.confirmDiscard())) return false;
   const opened = await window.AISystem6ClioStage?.open?.({
-    title: currentDocMap.title || t("docmap"),
+    title: currentDocMap.title || tr("docmap"),
     sourceKind: "generated",
     sourceText: currentDocMap.sourceText || "",
     temporary: true,
     markdown: docMapDeckMarkdown(currentDocMap),
   });
-  if (opened) setStatus(t("docmap_sent_slides", currentDocMap.title || t("docmap")));
+  if (opened) setStatus(tr("docmap_sent_slides", currentDocMap.title || tr("docmap")));
   return !!opened;
 }
 
@@ -2994,10 +3089,14 @@ window.AISystem6DocMapEmbeds = Object.freeze({ branchDiagram: docMapBranchDiagra
 // window surface — the lazy builder in docmap-instances.js renders through it.
 window.AISystem6DocMapView = Object.freeze({ render: renderDocMapReadOnly });
 
+/**
+ * @param {any} [action]
+ * @returns {any}
+ */
 function docMapCommandAvailable(action) {
   if (action === "open-docmap") return true;
   const activeWindow = document.querySelector(".window.is-active");
-  if (activeWindow?.dataset.window !== "docMap") return false;
+  if (/** @type {any} */ (activeWindow)?.dataset.window !== "docMap") return false;
   if (action === "docmap-retry-pending") {
     return !currentDocMap && !!activeDocMapTab()?.state?.pending?.retryable;
   }
@@ -3010,13 +3109,17 @@ function docMapCommandAvailable(action) {
   return !!currentDocMap;
 }
 
+/**
+ * @param {any} [action]
+ * @returns {any}
+ */
 function runDocMapRuntimeCommand(action) {
   if (action === "open-docmap") {
     if (typeof openDocMapWindowWithTabs === "function") {
       openDocMapWindowWithTabs();
       return;
     }
-    openWindow("docMap");
+    window.AISystem6WindowManager.openWindow("docMap");
     return;
   }
   if (action === "docmap-rename-node") return renameDocMapNode();
@@ -3033,8 +3136,8 @@ function runDocMapRuntimeCommand(action) {
   if (action === "docmap-layout-right") return setCurrentDocMapLayout("right");
   if (action === "docmap-layout-balanced") return setCurrentDocMapLayout("balanced");
   if (action === "docmap-fit-view") {
-    const docMapWindow = getWindow("docMap");
-    if (docMapWindow?.dataset.sideaskRestoreActive !== "true") maximizeWindow(docMapWindow);
+    const docMapWindow = AISystem6WindowManager.getWindow("docMap");
+    if (/** @type {any} */ (docMapWindow)?.dataset.sideaskRestoreActive !== "true") window.AISystem6WindowManager.maximizeWindow(/** @type {HTMLElement} */ (docMapWindow));
     requestAnimationFrame(() => fitDocMapCanvasToView());
     return;
   }
@@ -3048,7 +3151,7 @@ window.AISystem6Runtime?.registerApplication({
   id: "docMap",
   windowName: "docMap",
   commands: Object.fromEntries(
-    ["open-docmap", ...DOCMAP_COMMAND_NAMES].map((action) => [action, {
+    ["open-docmap", ...DOCMAP_COMMAND_NAMES].map((/** @type {any} */ action) => [action, {
       handler: () => runDocMapRuntimeCommand(action),
       isAvailable: () => docMapCommandAvailable(action),
     }])
@@ -3066,8 +3169,8 @@ window.AISystem6Runtime?.registerApplication({
 async function makeDocMapFromPicture() {
   const project = getActiveProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
   if (typeof openTransientFilePicker !== "function") return;
@@ -3085,8 +3188,8 @@ async function makeDocMapFromPicture() {
       if (!attachment) return;
       saveImageAttachments([attachment]);
 
-      openWindow("docMap");
-      setStatus(t("docmap_picture_reading", attachment.name || ""));
+      window.AISystem6WindowManager.openWindow("docMap");
+      setStatus(tr("docmap_picture_reading", attachment.name || ""));
       let reading = "";
       try {
         const result = await analyzeImageAttachment(attachment, {
@@ -3097,12 +3200,12 @@ async function makeDocMapFromPicture() {
         reading = result.text;
       } catch (error) {
         if (typeof isAbortError === "function" && isAbortError(error)) return;
-        setStatus(t("docmap_picture_failed", friendlyErrorDetail(error)));
+        setStatus(tr("docmap_picture_failed", friendlyErrorDetail(error)));
         return;
       }
 
       if (!String(reading || "").trim()) {
-        setStatus(t("docmap_picture_empty"));
+        setStatus(tr("docmap_picture_empty"));
         return;
       }
       // The map is not built yet. Every node anchors into this text, so a
@@ -3114,44 +3217,25 @@ async function makeDocMapFromPicture() {
   });
 }
 
-/** The picture whose reading is waiting on the writer, or null. */
-let docMapPictureProposal = null;
+// The picture-reading proposal UI (show / hide / map / discard) and its state
+// moved whole with the window into packages/desk-islands/src/windows/doc-map/.
+// This module keeps the model call that reads the picture (makeDocMapFromPicture)
+// and hands the reading to the window.
 
-function showDocMapPictureReading(attachment, reading) {
-  docMapPictureProposal = { picture: attachment, text: String(reading || "") };
-  const field = document.getElementById("docmap-picture-reading-text");
-  if (field) field.value = docMapPictureProposal.text;
-  document.getElementById("docmap-picture-reading")?.classList.remove("is-hidden");
-  setStatus(t("docmap_picture_reading_ready", attachment?.name || ""));
-  field?.focus();
-}
+// The proposal UI lives in the window module; nothing below this line builds it.
 
-function hideDocMapPictureReading() {
-  docMapPictureProposal = null;
-  document.getElementById("docmap-picture-reading")?.classList.add("is-hidden");
-  const field = document.getElementById("docmap-picture-reading-text");
-  if (field) field.value = "";
-}
-
-/** The writer read it, corrected it if they needed to, and asked for the map. */
-async function mapDocMapPictureReading() {
-  if (!docMapPictureProposal) return;
-  const field = document.getElementById("docmap-picture-reading-text");
-  // What the writer is looking at wins over what the model returned.
-  const text = String(field?.value ?? docMapPictureProposal.text).trim();
-  const source = text ? docMapSourceFromPicture(docMapPictureProposal.picture, text) : null;
-  if (!source) {
-    setStatus(t("docmap_picture_empty"));
-    return;
-  }
-  hideDocMapPictureReading();
-  await makeDocMapFromCurrentSource(null, {
-    readiness: { source, ready: true, reason: "picture" },
-  });
-}
-
-function discardDocMapPictureReading() {
-  if (!docMapPictureProposal) return;
-  hideDocMapPictureReading();
-  setStatus(t("docmap_picture_reading_discarded"));
-}
+// The DocMap coordination surface (P4 pre-B/B6). The module is lazy, so
+// callers reach it through the optional namespace.
+window.AISystem6DocMap = Object.freeze({
+  ensureDocMapMarkmap,
+  queueDocMapFitToView,
+  normalizeDocMapId,
+  parseDocMapMarkdown,
+  parseExportedDocMapMarkdown,
+  restoreDocMapFromMarkdown,
+  insertDocMapNodeAsOutline,
+  openSavedDocMapFile,
+  askDocMapQuestion,
+  makeDocMapFromPicture,
+});
+})();

@@ -4,6 +4,7 @@
 // same-upstream articles count as ONE lineage. Drives the REAL lazy module
 // with the reading bridge's real PassageRefs.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import * as contracts from "../../apps/desktop/app/vendor/unified-spec/contracts.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
@@ -26,7 +27,8 @@ context.clioRunHash = (text) => {
   }
   return hash.toString(36);
 };
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 vm.runInContext(bridgeSource, context, { filename: "reading-bridge.vm.js" });
 vm.runInContext(relationsSource, context, { filename: "reading-relations.vm.js" });
 const bridge = context.window.AISystem6ReadingBridge;

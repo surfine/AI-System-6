@@ -1,3 +1,4 @@
+// @ts-check
 // Lazy system dictionary and Help entries for AI System 6. Keep runtime behavior in app modules.
 window.AISystem6DictionaryData = (() => {
 const systemDictionaryEntries = [
@@ -559,14 +560,14 @@ const systemDictionaryEntries = [
   {
     id: "liquid-glass-appearance",
     term: "Appearance",
-    aliases: ["System 6", "Platinum", "Aqua", "Snow Leopard", "Yosemite", "Liquid Glass", "Appearance", "外观切换"],
+    aliases: ["System 6", "Platinum", "Aqua", "Snow Leopard", "Yosemite", "Dewfall", "白露", "Liquid Glass", "Appearance", "外观切换"],
     termZh: "外观",
     category: "desktop",
     icon: "controlPanel",
     language: "mixed",
     kind: "systemTerm",
-    definition: "A Macintosh-era selector for the same AI System 6 desktop, windows, commands, and saved state. Special → Appearance offers System 6, Platinum, Aqua, Snow Leopard, Yosemite, and Liquid Glass without opening a second workspace or replacing production files.",
-    definitionZh: "外观为同一套 AI System 6 桌面、窗口、命令与保存状态选择 Macintosh 时代。“特别 → 外观”提供 System 6、Platinum、Aqua、Snow Leopard、Yosemite 与 Liquid Glass；切换不会打开第二套工作区，也不会替换生产文件。",
+    definition: "A Macintosh-era selector for the same AI System 6 desktop, windows, commands, and saved state. Special → Appearance offers System 6, Platinum, Aqua, Snow Leopard, Yosemite, and Dewfall (AI System 6's own glass skin, not an Apple era) without opening a second workspace or replacing production files.",
+    definitionZh: "外观为同一套 AI System 6 桌面、窗口、命令与保存状态选择 Macintosh 时代。“特别 → 外观”提供 System 6、Platinum、Aqua、Snow Leopard、Yosemite 与白露（AI System 6 自己的玻璃皮肤，不是 Apple 的某个时代）；切换不会打开第二套工作区，也不会替换生产文件。",
     example: "Choose Special → Appearance → Aqua, then return to System 6; the same running workspace and files remain underneath.",
     exampleZh: "选择“特别 → 外观 → Aqua”，再切回 System 6；底下仍是同一个运行中的工作区与文件。",
     related: ["multifinder", "cover-glass", "control-panel"],

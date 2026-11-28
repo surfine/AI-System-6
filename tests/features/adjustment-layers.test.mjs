@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { join } from "node:path";
 // Quick Draft adjustment layers — pure data. 铭铭视角 / 落落接收 / HKRR 提亮
 // are layers with a switch and a strength parameter; the stack stays in the
@@ -17,7 +18,8 @@ test.assertNotIncludes(source, "activeProjectQuickDraft", "adjustment-layers nev
 test.assertNotIncludes(source, "t(\"", "adjustment-layers never touches translations");
 test.assertNotIncludes(source, "adjustmentStrengthPromptLine", "prompt copy stays beside the prompts that consume it");
 
-const context = vm.createContext({});
+const context = vm.createContext({})
+installTrBridge(context);;
 vm.runInContext(source, context);
 
 // Defaults: every layer present, off, standard strength, in stack order.

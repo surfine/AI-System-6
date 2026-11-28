@@ -16,13 +16,12 @@
     if (!win || !split) throw new Error('chart-adapter: clioChart window / #clio-chart-split missing');
     if (!hostWindow.AISystem6ClioChartLoaded) throw new Error('chart-adapter: ClioChart engine module not loaded');
 
-    // Engine bindings. clioChartState is a top-level const of the lazy module —
-    // a global LEXICAL binding, NOT a window property — so it must be read by
-    // its bare name (the fixture guarantees the module has loaded). The
-    // engine's functions are classic-script declarations, so those DO hang off
-    // the window.
+    // Engine bindings. The window is TypeScript now (stack plan P3), so the
+    // table state is read through the reader the window publishes instead of a
+    // bare name in a shared script scope. The engine's functions are still
+    // window properties, installed with the window.
     const engineState = () => {
-      try { return clioChartState; } catch (e) { return null; }
+      try { return window.AISystem6ClioChart?.state?.() || null; } catch (e) { return null; }
     };
     const engineHistory = () => engineState()?.history || null;
 

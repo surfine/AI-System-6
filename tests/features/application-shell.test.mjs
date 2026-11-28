@@ -1,4 +1,5 @@
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("application-shell");
@@ -32,7 +33,8 @@ const document = {
   querySelector: (selector) => selector === ".desktop" ? desktop : null,
   querySelectorAll: (selector) => selector === "[data-window]" ? windows : [],
 };
-const context = vm.createContext({ window: {}, document });
+const context = vm.createContext({ window: {}, document })
+installTrBridge(context);;
 vm.runInContext(source, context);
 
 const created = context.window.AISystem6ApplicationShell.createWindow({
@@ -58,13 +60,18 @@ test.assert(context.window.AISystem6ApplicationShell.createWindow({ windowName: 
 test.assertIncludes(manifest, '"app/core/application-shell.js"', "the shared shell loads before eager and lazy dynamic applications");
 
 for (const file of [
-  "app/features/sideask-pad.js",
+  "packages/desk-islands/src/windows/side-ask-pad/window.ts",
   "app/features/image-prompt-studio.js",
-  "app/features/micropolis.js",
-  "app/features/openttd.js",
-  "app/features/doom.js",
+  "app/features/extracted-apps.js",
 ]) {
   test.assertIncludes(read(file), "AISystem6ApplicationShell.createWindow", `${file} builds through the shared six-appearance shell`);
+}
+
+// Micropolis, OpenTTD and DOOM are extracted: each declares its window in its
+// app manifest and the generic host builds it through the same shell.
+for (const id of ["micropolis", "openttd", "doom"]) {
+  const declared = JSON.parse(read(`apps/desktop/apps/${id}/app.manifest.json`)).windows.some((entry) => entry.window === id && entry.windowClass);
+  test.assert(declared, `${id} declares its window in its manifest, which the generic host builds through the shared six-appearance shell`);
 }
 
 test.finish();

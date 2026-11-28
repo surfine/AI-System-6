@@ -2663,6 +2663,12 @@ input[type="checkbox"]:focus-visible {
   box-shadow: var(--control-choice-hover-shadow);
 }
 
+/* Held, a System 6 check box frame thickens to 2px (6.0.8, Get Info). An era
+   that names no held frame keeps the pointer's ring while it presses. */
+input[type="checkbox"]:active:not(:disabled) {
+  box-shadow: var(--choice-held-shadow, var(--control-choice-hover-shadow));
+}
+
 input[type="checkbox"]:checked {
   background-color: var(--choice-checked-bg);
   background-image:

@@ -121,17 +121,17 @@ const rootMenuLabels = async () => {
 vmw.run("menuOwnerAppId = 'writingStudio'; activeAppId = 'writingStudio';");
 const writingLabels = await rootMenuLabels();
 test.assert(
-  writingLabels.includes(vmw.run('t("nextstep_tools")')),
+  writingLabels.includes(vmw.run('tr("nextstep_tools")')),
   "Writing Studio's main menu carries a Tools submenu for the Writing Flow",
 );
 vmw.run("menuOwnerAppId = 'finder'; activeAppId = 'finder';");
 const finderLabels = await rootMenuLabels();
 test.assert(
-  !finderLabels.includes(vmw.run('t("nextstep_tools")')),
+  !finderLabels.includes(vmw.run('tr("nextstep_tools")')),
   "Finder's main menu carries no Tools row, because Finder is not a writing tool",
 );
 test.assert(
-  !vmw.run('[...document.querySelectorAll(".nextstep-menu-palette [role=\\"menuitem\\"]")].some((button) => button.textContent === t("nextstep_writing_flow_command") && !button.closest(".nextstep-menu-palette")?.contains(button))'),
+  !vmw.run('[...document.querySelectorAll(".nextstep-menu-palette [role=\\"menuitem\\"]")].some((button) => button.textContent === tr("nextstep_writing_flow_command") && !button.closest(".nextstep-menu-palette")?.contains(button))'),
   "the Writing Flow command is a submenu row, reached through Tools, not a flat row",
 );
 
@@ -142,13 +142,13 @@ await vmw.context.AISystem6NextstepMenus.sync();
 vmw.run(`(() => {
   const root = [...document.querySelectorAll(".nextstep-menu-palette")].find((node) => !node.dataset.detached);
   const workspace = [...(root?.querySelectorAll(":scope > [role=\\"menu\\"] > [role=\\"menuitem\\"]") || [])]
-    .find((button) => button.getAttribute("aria-haspopup") === "menu" && button.textContent === t("nextstep_workspace"));
+    .find((button) => button.getAttribute("aria-haspopup") === "menu" && button.textContent === tr("nextstep_workspace"));
   workspace?.dispatchEvent(new Event("click"));
 })()`);
 test.assert(
   vmw.run(`(() => {
     const rows = [...document.querySelectorAll(".nextstep-menu-palette [role=\\"menuitem\\"]")];
-    return rows.some((button) => button.textContent === t("nextstep_workspace")) && !rows.some((button) => button.textContent === t("show_writing_flow"));
+    return rows.some((button) => button.textContent === tr("nextstep_workspace")) && !rows.some((button) => button.textContent === tr("show_writing_flow"));
   })()`),
   "the Workspace submenu drops the Apple-menu's show-writing-flow row",
 );

@@ -89,7 +89,7 @@ const run = async () => {
   const row = vm.run('window.AISystem6Admissions.windowRecord("clioWrite")');
   test.assert(row && row.app === "clioWrite" && row.api === "AISystem6ClioWrite" && row.command === "open-clio-write" && row.applicationGroup === "create" && row.appIcon === "clioWrite",
     "one admission row: the clioWrite window, its opener, its global and its 创作 group");
-  test.assert(vm.run('typeof ensureClioWriteModule === "function"'), "config.js builds the loader the row names");
+  test.assert(vm.run('typeof AISystem6LazyLoader.ensureClioWriteModule === "function"'), "config.js builds the loader the row names");
   const createRow = vm.run('window.AISystem6Admissions.applicationItems("create").map((item) => item.action).join(",")');
   test.assert(/open-clio-chart.*open-clio-stage,open-clio-write/.test(createRow), `Applications ▸ 创作 lists ClioWrite right after ClioStage, beside ClioChart (${createRow})`);
   const icon = vm.run('renderSystemIcon("clioWrite", { size: "large" })');
@@ -98,15 +98,22 @@ const run = async () => {
   test.assert(!doc.querySelector('[data-window="clioWrite"]'), "before its module loads there is no clioWrite window (S11-C4)");
 
   // ---- the window, built by its module; the empty state ----
-  await vm.run("ensureClioWriteModule()");
+  await vm.run("AISystem6LazyLoader.ensureClioWriteModule()");
   test.assert(!!w.AISystem6ClioWrite && typeof w.AISystem6ClioWrite.open === "function", "the module loads through its own lazy loader");
   const win = doc.querySelector('[data-window="clioWrite"]');
-  test.assert(!!win && vm.run('getWindowRecord("clioWrite")?.builtByModule') === true && vm.run('registeredWindowAppId("clioWrite")') === "clioWrite",
+  test.assert(!!win && vm.run('window.AISystem6WindowRegistry.getWindowRecord("clioWrite")?.builtByModule') === true && vm.run('window.AISystem6WindowRegistry.registeredWindowAppId("clioWrite")') === "clioWrite",
     "the module builds the clioWrite window, and the registry knows it as built by its module");
-  vm.run('openWindow("clioWrite")');
+  vm.run('window.AISystem6WindowManager.openWindow("clioWrite")');
   await vm.waitFor(() => !win.classList.contains("is-hidden"));
   const empty = win.querySelector(".cw-empty");
   test.assert(!!empty && !empty.hidden && /clio_write_empty|docx|Word|文稿/.test(empty.textContent), "opened from Applications with no document: it says how a .docx gets here");
+  // The language switch redraws the empty state from the new language's table.
+  const emptySays = () => `${vm.run('tr("clio_write_empty_title")')}${vm.run('tr("clio_write_empty_body")')}`;
+  const langBefore = vm.run("currentLanguage");
+  await vm.run("switchLanguage()");
+  test.assert(vm.run("currentLanguage") !== langBefore && win.querySelector(".cw-empty").textContent === emptySays(),
+    "after a language switch the empty window speaks the new language");
+  await vm.run("switchLanguage()");
 
   // ---- mount a document ----
   w.ClioWorksQuireAdapter = { loadEditor: async () => stubEditorLayer() };
@@ -125,12 +132,18 @@ const run = async () => {
     const adapter = stubAdapter();
     const record = { liveAdapter: adapter, mountedName: name, fileName: name };
     const out = await w.AISystem6ClioWrite.open(record, {});
-    vm.run('focusWindow(getWindow("clioWrite"))');
-    vm.run('renderAppMenuBar("clioWrite", { force: true })');
+    vm.run('window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("clioWrite"))');
+    vm.run('AISystem6MenuInternals.renderAppMenuBar("clioWrite", { force: true })');
     refresh();
     return { adapter, out, record };
   };
   let { adapter, out, record } = await mount();
+  {
+    const held = win.querySelector(".cw-empty");
+    await vm.run("switchLanguage()");
+    test.assert(held.hidden && held.textContent === emptySays(), "the empty state held under an open document follows the language switch too");
+    await vm.run("switchLanguage()");
+  }
   test.assert(out.ok === true && w.AISystem6ClioWrite.current()?.mountedName === "旧书店搬家记.docx" && !("mode" in w.AISystem6ClioWrite.current()) && empty.hidden,
     "a docx mounts into the ClioWrite window, in its one editing mode (no mode to report)");
   const again = await w.AISystem6ClioWrite.open(record, {});
@@ -184,7 +197,7 @@ const run = async () => {
 
   // ---- the close box, Quit and switching project ----
   answers.push("cancel");
-  let closed = await vm.run('closeWindow("clioWrite")');
+  let closed = await vm.run('window.AISystem6WindowManager.closeWindow("clioWrite")');
   test.assert(closed === false && asked.length === 1 && asked[0].options?.confirmKey === "clio_stage_native_cmd_save" && asked[0].options?.altKey === "clio_stage_native_dont_save" && asked[0].options?.defaultAction === "cancel",
     "the close box over unsaved edits asks 存储 / 不存储 / 取消, default Cancel");
   test.assert(!!w.AISystem6ClioWrite.current(), "Cancel keeps the window and the document");
@@ -198,13 +211,13 @@ const run = async () => {
   test.assert(switched === false && asked.length === 3 && vm.run("activeProjectId") === activeBefore && !!w.AISystem6ClioWrite.current(), "switching project asks too; Cancel keeps the project and the document");
 
   answers.push("no");
-  await vm.run('closeWindow("clioWrite")');
+  await vm.run('window.AISystem6WindowManager.closeWindow("clioWrite")');
   test.assert(!w.AISystem6ClioWrite.current() && record.liveAdapter === null && !empty.hidden, "不存储 drops the in-memory edits and the window goes back to empty");
   test.assert(vm.run('editHistoryFor("clioWrite") === window.AISystem6DeskUndo'), "with nothing open, Edit › Undo has no ClioWrite history and falls to the desk");
 
   ({ adapter } = await mount());
   const askedBefore = asked.length;
-  closed = await vm.run('closeWindow("clioWrite")');
+  closed = await vm.run('window.AISystem6WindowManager.closeWindow("clioWrite")');
   test.assert(asked.length === askedBefore && !w.AISystem6ClioWrite.current(), "a clean document closes without a question");
 
   test.finish();

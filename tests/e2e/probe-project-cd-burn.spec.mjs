@@ -51,7 +51,7 @@ try {
   // belongs to the writing workspace, so the desk has to be there first.
   await enterWritingStudio(page);
   await page.evaluate(() => {
-    openWindow("projectCd");
+    window.AISystem6WindowManager.openWindow("projectCd");
     if (typeof renderProjectCd === "function") renderProjectCd();
   });
   await page.waitForTimeout(500);

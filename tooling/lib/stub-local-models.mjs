@@ -15,6 +15,10 @@ export async function stubLocalModels(context) {
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ models: [] }) }));
   await context.route(/\/api\/v1\/models(?:\?|$)/, (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ models: [] }) }));
+  // Since 7906cab68 the local desk asks LM Studio through /api/local-model;
+  // the marker header tells the client the proxy answered (not a static 404).
+  await context.route(/\/api\/local-model(?:\?|$)/, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", headers: { "x-ai-system6-local-model": "1" }, body: JSON.stringify({ models: [] }) }));
   await context.route(/\/api\/models(?:\?|$)/, (route) =>
     route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: "Model discovery failed", detail: "no local model during capture" }) }));
 }

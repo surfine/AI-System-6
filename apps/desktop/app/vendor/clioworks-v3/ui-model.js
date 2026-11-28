@@ -79,11 +79,29 @@
     if(selection?.embedded && selection.editable && !list.includes('embed.edit'))list.unshift('embed.edit');
     return list;
   }
+  // The selection label's words live in a table the host may overwrite with
+  // its own translations (setSelectionLabels, applied by the desk on attach
+  // and on a language change). The defaults keep the vendor self-consistent
+  // when no host has spoken yet.
+  const selectionLabels={
+    document:'文档',
+    mixed:(n)=>`已选 ${n} 个对象 · 只显示共同操作`,
+    kinds:{text:'文字',table:'表格',chart:'图表',image:'图片',shape:'形状',group:'组合',page:'页面',opaque:'仅保留对象'},
+    object:'对象',
+    embedded:'当前文档内的副本',
+  };
+  function setSelectionLabels(patch) {
+    if(!patch||typeof patch!=='object')throw err('INVALID_LABELS','setSelectionLabels expects a table');
+    if(patch.mixed!==undefined&&typeof patch.mixed!=='function')throw err('INVALID_LABELS','mixed must be a count renderer');
+    if(patch.kinds!==undefined&&(typeof patch.kinds!=='object'||patch.kinds===null))throw err('INVALID_LABELS','kinds must be a table');
+    if(patch.kinds)Object.assign(selectionLabels.kinds,patch.kinds);
+    for(const k of ['document','object','embedded'])if(patch[k]!==undefined)selectionLabels[k]=String(patch[k]);
+    if(patch.mixed!==undefined)selectionLabels.mixed=patch.mixed;
+  }
   function selectionLabel(s) {
-    if(!s||s.kind==='none')return '文档';
-    if(s.kind==='mixed')return `已选 ${s.ids.length} 个对象 · 只显示共同操作`;
-    const names={text:'文字',table:'表格',chart:'图表',image:'图片',shape:'形状',group:'组合',page:'页面',opaque:'仅保留对象'};
-    return `${names[s.kind]||'对象'}${s.label?' · '+s.label:''}${s.embedded?' · 当前文档内的副本':''}`;
+    if(!s||s.kind==='none')return selectionLabels.document;
+    if(s.kind==='mixed')return selectionLabels.mixed(s.ids.length);
+    return `${selectionLabels.kinds[s.kind]||selectionLabels.object}${s.label?' · '+s.label:''}${s.embedded?' · '+selectionLabels.embedded:''}`;
   }
   function layoutFor({width,height=700,panel='none',navigation=false,coarse=false}) {
     if(!Number.isFinite(width)||width<=0||!Number.isFinite(height)||height<=0)throw err('INVALID_SIZE');
@@ -103,5 +121,5 @@
   function sameTarget(a,b) {
     return !!a&&!!b&&['documentId','sessionId','generation','editRevision'].every(k=>a[k]!==undefined&&a[k]===b[k]);
   }
-  return freeze({CATALOG,TYPES,PANELS,validateContext,commandState,contextualItems,selectionLabel,layoutFor,createViewState,sameTarget});
+  return freeze({CATALOG,TYPES,PANELS,validateContext,commandState,contextualItems,selectionLabel,setSelectionLabels,layoutFor,createViewState,sameTarget});
 });

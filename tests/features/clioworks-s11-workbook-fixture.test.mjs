@@ -7,6 +7,7 @@
 //   save is the original bytes, an edited save is the preserving writer, the four-class
 //   first-save list counts silent upstream drops, and the frozen files match MANIFEST.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -242,12 +243,14 @@ const run = async () => {
     };
     probe.window = probe;
     probe.globalThis = probe;
-    vm.createContext(probe);
+    vm.createContext(probe)
+installTrBridge(probe);;
     vm.runInContext(read("app/vendor/clioworks-v3/fixture.js"), probe, { filename: "fixture.js" });
     test.assert(touched === 0 && probe.__CW3_FIXTURE__ === undefined, "with no fixture parameter the fixture file does nothing");
     const other = { ...probe, location: { search: "?fixture=other" } };
     other.window = other; other.globalThis = other;
-    vm.createContext(other);
+    vm.createContext(other)
+installTrBridge(other);;
     vm.runInContext(read("app/vendor/clioworks-v3/fixture.js"), other, { filename: "fixture.js" });
     test.assert(other.__CW3_FIXTURE__ === undefined, "an unrelated fixture name does nothing either");
   }

@@ -1,3 +1,4 @@
+// @ts-check
 // Feature module: clio-stage-audit (ClioWorks v4.2 D42-02/D42-03 + v4.1 G41-01).
 //
 // The current-page check measures the REAL rendered slide: every content block
@@ -30,18 +31,20 @@
   const DISTORT_TOLERANCE = 0.02;   // rendered vs natural aspect for pictures
   const OVERLAP_PX2 = 256;          // placed-block intersection area threshold
 
+  /** @type {any} */
   let adapterPromise = null;
   function loadAdapter() {
-    if (!adapterPromise) adapterPromise = import(ADAPTER_URL).then((m) => m);
+    if (!adapterPromise) adapterPromise = import(ADAPTER_URL).then((/** @type {any} */ m) => m);
     return adapterPromise;
   }
 
+  /** @type {any} */
   let workflowsPromise = null;
   /** The v4.2 workflow contracts (classic UMD) — adopt-path identity checks. */
   function loadWorkflows() {
     if (root.ClioWorks42) return Promise.resolve(root.ClioWorks42);
     if (!workflowsPromise) {
-      workflowsPromise = new Promise((resolve, reject) => {
+      workflowsPromise = new Promise((/** @type {any} */ resolve, /** @type {any} */ reject) => {
         const el = document.createElement('script');
         el.src = 'app/vendor/clioworks-v42/workflows.js';
         el.onload = () => (root.ClioWorks42 ? resolve(root.ClioWorks42) : reject(new Error('audit: workflows did not install')));
@@ -52,10 +55,14 @@
     return workflowsPromise;
   }
 
+  /**
+   * @param {any} [text]
+   * @returns {Promise<any>}
+   */
   async function sha256Hex(text) {
     const bytes = new TextEncoder().encode(String(text));
     const digest = await crypto.subtle.digest('SHA-256', bytes);
-    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    return [...new Uint8Array(digest)].map((/** @type {any} */ b) => b.toString(16).padStart(2, '0')).join('');
   }
 
   /** The stage's lexical state and slide context, via its public accessor. */
@@ -73,6 +80,11 @@
   }
 
   /** Measurements of one page, in canvas px: the only input the audit trusts. */
+  /**
+   * @param {any} [frame]
+   * @param {any} [context]
+   * @returns {any}
+   */
   function measureFrame(frame, context) {
     const blocks = Array.from(frame.querySelectorAll('[data-clio-block]'));
     const m = frameMetricsOf(frame);
@@ -97,7 +109,7 @@
         fontFamily: computed.fontFamily, fontSize: computed.fontSize, fontWeight: computed.fontWeight,
         textOverflowY: el.scrollHeight - el.clientHeight,
         textOverflowX: el.scrollWidth - el.clientWidth,
-        images: Array.from(el.querySelectorAll('img')).map((img) => ({
+        images: Array.from(el.querySelectorAll('img')).map((/** @type {any} */ img) => ({
           naturalAR: img.naturalWidth > 0 && img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : null,
           renderedAR: img.clientWidth > 0 && img.clientHeight > 0 ? img.clientWidth / img.clientHeight : null,
         })),
@@ -106,11 +118,20 @@
     return { boxes, unit: m, content: context ? context.content : null, placement: context ? context.placement : {} };
   }
 
+  /**
+   * @param {any} [frame]
+   * @returns {any}
+   */
   function frameMetricsOf(frame) {
     if (typeof root.clioStageFrameMetrics !== 'function') return null;
     try { return root.clioStageFrameMetrics(frame); } catch { return null; }
   }
 
+  /**
+   * @param {any} [box]
+   * @param {any} [canvas]
+   * @returns {any}
+   */
   function clampBox(box, canvas) {
     const w = Math.min(box.w, canvas.width);
     const h = Math.min(box.h, canvas.height);
@@ -121,22 +142,25 @@
     };
   }
 
-  const toPt = (px) => Math.round(px / PX_PER_PT * 100) / 100;
-  const toEmu = (px) => Math.round(px * EMU_PER_PX);
+  const toPt = (/** @type {any} */ px) => Math.round(px / PX_PER_PT * 100) / 100;
+  const toEmu = (/** @type {any} */ px) => Math.round(px * EMU_PER_PX);
 
   /**
    * Build the adapter's AuditInput from real measurements. Pure over its
    * inputs so the contract test can drive it with synthetic measurements.
-   * @param {{canvas:{width:number,height:number}, boxes:Map|Array, fontSetHash:string,
-   *          documentId:string, generation:number, editRevision:number, pageIndex:number,
-   *          pageMarkdown:string, fontsReady:boolean, editable:boolean}} input
+   * @param {{canvas?:{width:number,height:number}, boxes?:Map<any, any>|any[], fontSetHash?:string,
+   *          documentId?:string, generation?:number, editRevision?:number, pageIndex?:number,
+   *          pageMarkdown?:string, fontsReady?:boolean, editable?:boolean, [member: string]: any}} input
    */
   function buildAuditInput(input) {
-    const { canvas } = input;
-    const boxes = input.boxes instanceof Map ? [...input.boxes.entries()] : input.boxes;
+    const { canvas } = /** @type {any} */ (input);
+    const boxes = input.boxes instanceof Map ? [...input.boxes.entries()] : (input.boxes || []);
+    /** @type {any[]} */
     const bindings = [];
+    /** @type {any[]} */
     const findings = [];
-    const sourceIdOf = (at) => `p${input.pageIndex + 1}b${at}`;
+    const sourceIdOf = (/** @type {any} */ at) => `p${Number(input.pageIndex || 0) + 1}b${at}`;
+    /** @type {any[]} */
     const placed = [];
 
     for (const [at, measured] of boxes) {
@@ -231,6 +255,7 @@
 
   // --- the running check -------------------------------------------------------
 
+  /** @type {any} */
   const audit = {
     report: null, view: null, stamp: null, error: null, running: false,
     preview: null, measured: null,
@@ -249,7 +274,7 @@
     const measured = measureFrame(frame, context);
     if (!measured) return null;
     const fontsReady = document.fonts.status === 'loaded';
-    const fontKey = [...new Set([...measured.boxes.values()].map((b) => `${b.fontFamily}|${b.fontSize}`))].sort().join(';');
+    const fontKey = [...new Set([...measured.boxes.values()].map((/** @type {any} */ b) => `${b.fontFamily}|${b.fontSize}`))].sort().join(';');
     const fontSetHash = await sha256Hex(fontKey || 'none');
     const source = state.source;
     const documentId = String(source.sourceItemId || `stage:${source.title || 'deck'}`);
@@ -272,7 +297,7 @@
       adapter = await loadAdapter();
     } catch (error) {
       audit.report = null; audit.view = null; audit.stamp = null;
-      audit.error = `adapter:${String(error && error.message || error)}`;
+      audit.error = `adapter:${String(error && /** @type {any} */ (error).message || error)}`;
       return audit.error;
     }
     const collected = await collectPage();
@@ -303,7 +328,7 @@
       buildView();
     } catch (error) {
       audit.report = null; audit.view = null; audit.stamp = null;
-      audit.error = String(error && error.code ? error.code : error);
+      audit.error = String(error && /** @type {any} */ (error).code ? /** @type {any} */ (error).code : error);
     }
     return audit.error;
   }
@@ -314,14 +339,14 @@
     if (!report) return;
     const C42 = root.ClioWorks42;
     const status = C42 ? C42.auditStatus({ ...report, snapshot: { layoutResultId: report.snapshot.layoutResultId } }, audit.stamp.layoutResultId) : null;
-    const rows = report.findings.map((f) => ({
+    const rows = report.findings.map((/** @type {any} */ f) => ({
       findingId: f.id, code: f.code, level: f.level, message: f.message,
       objectId: f.objectId, blockIndex: f.objectId ? Number(f.objectId.split('b').pop()) : -1,
       canLocate: !!f.objectId, canPreview: !!f.repair, unavailable: f.repairUnavailable,
     }));
     audit.view = {
       status: status || { state: report.findings.length ? 'issues' : report.status === 'incomplete' ? 'partial' : 'clear' },
-      title: t('clioworks_audit_title', String(state.index + 1)),
+      title: tr('clioworks_audit_title', String(state.index + 1)),
       rows,
       coverage: report.coverage, metrics: report.metrics,
       count: report.findings.length,
@@ -340,9 +365,13 @@
     audit.preview = null;
   }
 
+  /**
+   * @param {any} [findingId]
+   * @returns {any}
+   */
   function previewFinding(findingId) {
     const adapterPromise2 = loadAdapter();
-    return adapterPromise2.then((adapter) => {
+    return adapterPromise2.then((/** @type {any} */ adapter) => {
       const proposal = adapter.prepareRepair(audit.report, findingId, audit.stamp);
       const index = Number(proposal.change.objectId.split('b').pop());
       const frame = pageFrame();
@@ -362,6 +391,10 @@
     });
   }
 
+  /**
+   * @param {any} [findingId]
+   * @returns {Promise<any>}
+   */
   async function adoptFinding(findingId) {
     const adapter = await loadAdapter();
     const C42 = await loadWorkflows();
@@ -385,7 +418,7 @@
         generation: Number(state.generation) || 1,
         editRevision: Number(state.editRevision) || 0, styleRevision: 0,
       });
-      const pt = (g) => ({ x: g.x, y: g.y, w: g.cx, h: g.cy });
+      const pt = (/** @type {any} */ g) => ({ x: g.x, y: g.y, w: g.cx, h: g.cy });
       C42.validateGeometryAccept(
         { kind: 'geometry', unit: 'pt', base: workflowStamp(), objectId: proposal.change.objectId,
           before: pt(proposal.change.before), after: pt(proposal.change.after) },
@@ -394,7 +427,7 @@
       );
     }
     const after = proposal.change.after;
-    const entry = { x: Math.round(after.x * PX_PER_PT), y: Math.round(after.y * PX_PER_PT) };
+    const entry = /** @type {any} */ ({ x: Math.round(after.x * PX_PER_PT), y: Math.round(after.y * PX_PER_PT) });
     if (proposal.change.before.cx !== after.cx) entry.w = Math.round(after.cx * PX_PER_PT);
     const placement = { ...context.placement, [index]: entry };
     // One undoable step through the stage's own edit path; failure keeps the
@@ -411,10 +444,11 @@
     const state = stageState();
     if (!state || !state.parsed || !state.source) return null;
     const back = state.index;
+    /** @type {any[]} */
     const pages = [];
     for (let i = 0; i < state.parsed.slides.length; i += 1) {
       showClioStageSlide(i);
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await new Promise((/** @type {any} */ resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       await document.fonts.ready;
       const context = auditContext()?.slideContext || null;
       const frame = pageFrame();
@@ -438,6 +472,12 @@
    * Build a real Lectern presentation from measured pages. Text becomes native
    * editable runs at the measured position; placed blocks keep their geometry;
    * notes become speaker notes. One save owner: the vendored pptx writer.
+   */
+  /**
+   * @param {any} [pages]
+   * @param {any} [canvas]
+   * @param {any} [title]
+   * @returns {any}
    */
   function buildPresentation(pages, canvas, title) {
     const L = root.L;
@@ -495,7 +535,9 @@
 
   // --- panel UI (host materials only) -------------------------------------------
 
+  /** @type {any} */
   let panelEl = null;
+  /** @type {any} */
   let panelObserver = null;
 
   /** The stage re-renders its shell on every applied edit (typing included);
@@ -534,51 +576,52 @@
     if (!panelEl) {
       panelEl = document.createElement('aside');
       panelEl.className = 'clio-stage-audit-panel';
-      panelEl.setAttribute('aria-label', t('clioworks_audit_panel_label'));
+      panelEl.setAttribute('aria-label', tr('clioworks_audit_panel_label'));
       shell.append(panelEl);
     }
     const view = audit.view;
     const rows = view ? view.rows : [];
+    /** @type {any[]} */
     const parts = [];
-    parts.push(`<h2>${escapeHtml(view ? view.title : t('clioworks_audit_title', ''))}</h2>`);
-    if (audit.error === 'no-page') parts.push(`<p>${escapeHtml(t('clioworks_audit_no_page'))}</p>`);
-    else if (audit.error) parts.push(`<p class="is-error">${escapeHtml(t('clioworks_audit_failed', audit.error))}</p>`);
+    parts.push(`<h2>${escapeHtml(view ? view.title : tr('clioworks_audit_title', ''))}</h2>`);
+    if (audit.error === 'no-page') parts.push(`<p>${escapeHtml(tr('clioworks_audit_no_page'))}</p>`);
+    else if (audit.error) parts.push(`<p class="is-error">${escapeHtml(tr('clioworks_audit_failed', audit.error))}</p>`);
     else if (view) {
-      parts.push(`<p class="clio-stage-audit-status" data-audit-status="${view.status.state}">${escapeHtml(view.status.label)} · ${escapeHtml(t('clioworks_audit_metrics', view.metrics))}</p>`);
+      parts.push(`<p class="clio-stage-audit-status" data-audit-status="${view.status.state}">${escapeHtml(view.status.label)} · ${escapeHtml(tr('clioworks_audit_metrics', view.metrics))}</p>`);
       if (!rows.length && view.status.state === 'clear') {
-        parts.push(`<p>${escapeHtml(t('clioworks_audit_clear'))}</p>`);
+        parts.push(`<p>${escapeHtml(tr('clioworks_audit_clear'))}</p>`);
       }
       parts.push('<ul class="clio-stage-audit-rows">');
-      rows.forEach((row) => {
+      rows.forEach((/** @type {any} */ row) => {
         parts.push(`<li class="clio-stage-audit-row" data-finding="${escapeHtml(row.findingId)}">
-          <span class="clio-stage-audit-row-title">${escapeHtml(t(`clioworks_audit_code_${row.code}`))}</span>
-          <span class="clio-stage-audit-row-detail">${escapeHtml(t('clioworks_audit_object', String(row.blockIndex + 1)))} · ${escapeHtml(row.message)}</span>
+          <span class="clio-stage-audit-row-title">${escapeHtml(tr(`clioworks_audit_code_${row.code}`))}</span>
+          <span class="clio-stage-audit-row-detail">${escapeHtml(tr('clioworks_audit_object', String(row.blockIndex + 1)))} · ${escapeHtml(row.message)}</span>
           <span class="clio-stage-audit-row-actions">
-            <button type="button" class="btn mini-btn" data-audit-locate="${escapeHtml(row.findingId)}" ${row.canLocate ? '' : 'disabled'}>${escapeHtml(t('clioworks_audit_locate'))}</button>
-            <button type="button" class="btn mini-btn" data-audit-preview="${escapeHtml(row.findingId)}" ${row.canPreview ? '' : 'disabled'} title="${escapeHtml(row.unavailable ? t('clioworks_audit_no_repair', row.unavailable) : '')}">${escapeHtml(t('clioworks_audit_preview'))}</button>
+            <button type="button" class="btn mini-btn" data-audit-locate="${escapeHtml(row.findingId)}" ${row.canLocate ? '' : 'disabled'}>${escapeHtml(tr('clioworks_audit_locate'))}</button>
+            <button type="button" class="btn mini-btn" data-audit-preview="${escapeHtml(row.findingId)}" ${row.canPreview ? '' : 'disabled'} title="${escapeHtml(row.unavailable ? tr('clioworks_audit_no_repair', row.unavailable) : '')}">${escapeHtml(tr('clioworks_audit_preview'))}</button>
           </span></li>`);
       });
       parts.push('</ul>');
     }
     parts.push(`<div class="clio-stage-audit-actions">
-      <button type="button" class="btn" data-audit-run>${escapeHtml(t('clioworks_audit_run'))}</button>
-      <button type="button" class="btn" data-audit-export>${escapeHtml(t('clioworks_audit_export'))}</button>
-      <button type="button" class="btn" data-audit-cancel-preview ${audit.preview ? '' : 'disabled'}>${escapeHtml(t('clioworks_audit_cancel_preview'))}</button>
-      <button type="button" class="btn default" data-audit-adopt ${audit.preview ? '' : 'disabled'}>${escapeHtml(t('clioworks_audit_adopt'))}</button>
+      <button type="button" class="btn" data-audit-run>${escapeHtml(tr('clioworks_audit_run'))}</button>
+      <button type="button" class="btn" data-audit-export>${escapeHtml(tr('clioworks_audit_export'))}</button>
+      <button type="button" class="btn" data-audit-cancel-preview ${audit.preview ? '' : 'disabled'}>${escapeHtml(tr('clioworks_audit_cancel_preview'))}</button>
+      <button type="button" class="btn default" data-audit-adopt ${audit.preview ? '' : 'disabled'}>${escapeHtml(tr('clioworks_audit_adopt'))}</button>
     </div>`);
     panelEl.innerHTML = parts.join('');
-    panelEl.querySelector('[data-audit-run]').addEventListener('click', async (event) => {
+    panelEl.querySelector('[data-audit-run]').addEventListener('click', async (/** @type {any} */ event) => {
       event.currentTarget.disabled = true;
       await runCheck();
       renderPanel();
     });
-    panelEl.querySelector('[data-audit-export]').addEventListener('click', async (event) => {
+    panelEl.querySelector('[data-audit-export]').addEventListener('click', async (/** @type {any} */ event) => {
       event.currentTarget.disabled = true;
       try {
         const result = await exportPptx();
-        if (typeof setStatus === 'function') setStatus(t('clioworks_audit_exported', `${result.name} (${result.byteLength})`));
+        if (typeof setStatus === 'function') setStatus(tr('clioworks_audit_exported', `${result.name} (${result.byteLength})`));
       } catch (error) {
-        if (typeof setStatus === 'function') setStatus(t('clioworks_audit_export_failed', String(error && error.message || error)));
+        if (typeof setStatus === 'function') setStatus(tr('clioworks_audit_export_failed', String(error && /** @type {any} */ (error).message || error)));
       }
       renderPanel();
     });
@@ -590,15 +633,15 @@
       adopt.disabled = true;
       try {
         await adoptFinding(audit.preview.findingId);
-        if (typeof setStatus === 'function') setStatus(t('clioworks_audit_adopted'));
+        if (typeof setStatus === 'function') setStatus(tr('clioworks_audit_adopted'));
       } catch (error) {
-        if (typeof setStatus === 'function') setStatus(t('clioworks_audit_adopt_failed', String(error && error.message || error)));
+        if (typeof setStatus === 'function') setStatus(tr('clioworks_audit_adopt_failed', String(error && /** @type {any} */ (error).message || error)));
       }
       renderPanel();
     });
-    panelEl.querySelectorAll('[data-audit-locate]').forEach((button) => {
+    panelEl.querySelectorAll('[data-audit-locate]').forEach((/** @type {any} */ button) => {
       button.addEventListener('click', () => {
-        const row = rows.find((r) => r.findingId === button.dataset.auditLocate);
+        const row = rows.find((/** @type {any} */ r) => r.findingId === button.dataset.auditLocate);
         if (!row || row.blockIndex < 0) return;
         const frame = pageFrame();
         if (frame && typeof clioStageSelectBlock === 'function') {
@@ -606,13 +649,13 @@
         }
       });
     });
-    panelEl.querySelectorAll('[data-audit-preview]').forEach((button) => {
+    panelEl.querySelectorAll('[data-audit-preview]').forEach((/** @type {any} */ button) => {
       button.addEventListener('click', async () => {
         try {
           await previewFinding(button.dataset.auditPreview);
           renderPanel();
         } catch (error) {
-          if (typeof setStatus === 'function') setStatus(t('clioworks_audit_adopt_failed', String(error && error.message || error)));
+          if (typeof setStatus === 'function') setStatus(tr('clioworks_audit_adopt_failed', String(error && /** @type {any} */ (error).message || error)));
         }
       });
     });
@@ -639,4 +682,4 @@
     state: () => ({ ...audit, report: audit.report, measured: null, preview: null }),
   });
   root.AISystem6ClioStageAuditLoaded = true;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(/** @type {any} */ (typeof window !== 'undefined' ? window : globalThis));

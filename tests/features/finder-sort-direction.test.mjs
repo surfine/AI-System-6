@@ -6,24 +6,36 @@
 // says which direction the column reads in.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("finder-sort-direction");
 const projectDisk = read("app/features/project-disk.js");
-const documentsChat = read("app/features/documents-chat.js");
-const printDirectory = read("app/features/print-directory.js");
 
 function readFunction(source, name) {
   const start = source.indexOf(`function ${name}(`);
   if (start < 0) return null;
-  // The body opens at ") {": a default parameter such as `reversed = false`
-  // would otherwise be taken for the body.
-  const bodyStart = source.indexOf(") {", start) + 2;
+  // Walk the parameter list's own parentheses, then take the first brace after
+  // it as the body: a default parameter such as `reversed = false` or a return
+  // type such as `: void` would otherwise be mistaken for the body's start.
   let depth = 0;
-  for (let index = bodyStart; index < source.length; index += 1) {
-    if (source[index] === "{") depth += 1;
-    if (source[index] === "}") depth -= 1;
-    if (depth === 0) return source.slice(start, index + 1);
+  let cursor = source.indexOf("(", start);
+  for (; cursor < source.length; cursor += 1) {
+    if (source[cursor] === "(") depth += 1;
+    if (source[cursor] === ")") {
+      depth -= 1;
+      if (depth === 0) break;
+    }
+  }
+  const bodyStart = source.indexOf("{", cursor);
+  if (bodyStart < 0) return null;
+  depth = 0;
+  for (cursor = bodyStart; cursor < source.length; cursor += 1) {
+    if (source[cursor] === "{") depth += 1;
+    if (source[cursor] === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(start, cursor + 1);
+    }
   }
   return null;
 }
@@ -53,7 +65,8 @@ function buildRuntime(store) {
     setItem: (key, value) => values.set(key, value),
   };
   // The functions run in their own VM context with only the globals they read.
-  const context = vm.createContext({ localStorage, currentLanguage: "en", t: (key) => key });
+  const context = vm.createContext({ localStorage, currentLanguage: "en", t: (key) => key })
+installTrBridge(context);;
   vm.runInContext(`${modeLine}\n${storageKeyLine}\n${sortFunctions}\n`
     + "globalThis.api = { sortFinderItemsForView, compareFinderItemsByMode, normalizeFinderViewMode, "
     + "isFinderListMode, finderSortedColumn, finderSortDirection, finderSortReversed, toggleFinderSortReversed };", context);
@@ -124,28 +137,125 @@ test.assert(
   "a corrupt stored value reads as not reversed",
 );
 
-// Behaviour above, wiring here: every list that shows or prints a window's
-// items passes that window's own reversal, and the header is one shared part.
-function callsIn(source, name, needle) {
-  const body = readFunction(source, name) || "";
-  return body.split(needle).length - 1;
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run(`
+    const now = "2026-11-20T00:00:00.000Z";
+    chatFiles.push(
+      { id: "pa", projectId: activeProjectId, type: "text", name: "Alpha.txt", body: "a", folderId: null, createdAt: now, updatedAt: now },
+      { id: "pz", projectId: activeProjectId, type: "text", name: "Zulu.txt", body: "z", folderId: null, createdAt: now, updatedAt: now },
+    );
+    isProjectMounted = true;
+    windowViewModes.projects = "name";
+    localStorage.setItem("ai-system-6-finder-sort-reversed", JSON.stringify({ projects: false }));
+    window.AISystem6WindowManager.openWindow("projects");
+    renderProjectDisks();
+  `);
+  for (let turn = 0; turn < 100; turn += 1) await Promise.resolve();
+  const projectNamesOf = () => vmw.run(`Array.from(document.querySelectorAll("#project-disk-grid .finder-list-row")).map((el) => {
+    const nameCell = el.querySelector(".finder-list-name-cell, .finder-item-label") || el.children[0];
+    return String(nameCell?.textContent || "").replace(/\\s+/g, " ").trim();
+  }).filter((name) => /Alpha|Zulu/.test(name))`);
+  const projectForward = projectNamesOf();
+  vmw.run(`toggleFinderSortReversed("projects"); renderProjectDisks();`);
+  for (let turn = 0; turn < 80; turn += 1) await Promise.resolve();
+  const projectReversed = projectNamesOf();
+  test.assert(
+    Array.isArray(projectForward) && projectForward.length >= 2
+      && Array.isArray(projectReversed) && projectReversed.length >= 2
+      && JSON.stringify(projectForward) !== JSON.stringify(projectReversed)
+      && vmw.run('!!document.querySelector("#project-disk-grid .finder-list-header")'),
+    "renderProjectDisks builds the shared header and sorts by the projects reversal",
+  );
 }
-
-test.assert(
-  callsIn(projectDisk, "renderProjectDisks", 'renderFinderListHeader("projects", mode') >= 1
-    && callsIn(projectDisk, "renderProjectDisks", 'sortFinderItemsForView(getProjectRootFinderItems(), mode, finderSortReversed("projects"))') === 1,
-  "renderProjectDisks builds the shared header and sorts by the projects reversal",
-);
-test.assert(
-  callsIn(documentsChat, "renderDocuments", 'renderFinderListHeader("documents", mode') >= 1
-    && callsIn(documentsChat, "renderDocuments", 'sortFinderItemsForView([...folderItems, ...fileItems], mode, finderSortReversed("documents"))') === 1,
-  "renderDocuments builds the shared header and sorts by the documents reversal",
-);
-test.assert(
-  callsIn(printDirectory, "getDocumentsPrintDirectoryItems", 'finderSortReversed("documents")') === 1
-    && callsIn(printDirectory, "buildPrintDirectorySnapshot", "finderSortReversed(activeName)") === 1
-    && callsIn(printDirectory, "buildPrintDirectorySnapshot", 'finderSortReversed("projects")') === 1,
-  "the printed directory carries each window's reversal",
-);
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run(`
+    projects.length = 0;
+    projects.push({
+      id: "doc-sort", name: "Docs", documentTabs: [], activeDocumentTabIds: {},
+      scraps: [], drafts: [], outline: "",
+    });
+    activeProjectId = "doc-sort"; isProjectMounted = true;
+    chatFiles.length = 0;
+    chatFolders.length = 0;
+    const now = "2026-11-20T00:00:00.000Z";
+    chatFiles.push(
+      { id: "a", projectId: "doc-sort", type: "text", name: "Alpha.txt", body: "a", folderId: null, createdAt: now, updatedAt: now },
+      { id: "z", projectId: "doc-sort", type: "text", name: "Zulu.txt", body: "z", folderId: null, createdAt: now, updatedAt: now },
+    );
+    selectedFolderId = "all";
+    windowViewModes.documents = "name";
+    localStorage.setItem("ai-system-6-finder-sort-reversed", JSON.stringify({ documents: false }));
+    window.AISystem6WindowManager.openWindow("documents");
+    renderDocuments();
+  `);
+  for (let turn = 0; turn < 100; turn += 1) await Promise.resolve();
+  const namesOf = () => vmw.run(`Array.from(document.querySelectorAll("#document-icon-grid .finder-list-row, #document-icon-grid .finder-item")).map((el) => {
+    const name = el.dataset.name || el.dataset.id || el.querySelector(".finder-item-name, .finder-list-name, span")?.textContent || "";
+    return String(name).trim();
+  }).filter(Boolean)`);
+  const forward = namesOf();
+  vmw.run(`toggleFinderSortReversed("documents"); renderDocuments();`);
+  for (let turn = 0; turn < 80; turn += 1) await Promise.resolve();
+  const reversed = namesOf();
+  test.assert(
+    Array.isArray(forward) && forward.length >= 2
+      && Array.isArray(reversed) && reversed.length >= 2
+      && JSON.stringify(forward) !== JSON.stringify(reversed)
+      && JSON.stringify([...forward].reverse()) === JSON.stringify(reversed),
+    "renderDocuments builds the shared header and sorts by the documents reversal",
+  );
+}
+{
+  // The printed directory carries each window's reversal: print a window, flip its sort direction,
+  // print again, and the rows come out in exactly the reverse order. Driven on the booted desk
+  // through Print Directory's own entry point, for the three kinds of window it prints from.
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  await vmw.run("AISystem6LazyLoader.ensurePrintDirectoryModule()");
+  vmw.run(`
+    const now = "2026-11-20T00:00:00.000Z";
+    projects.length = 0;
+    projects.push({ id: "print-sort", name: "Prints", documentTabs: [], activeDocumentTabIds: {}, scraps: [], drafts: [], outline: "" });
+    activeProjectId = "print-sort"; isProjectMounted = true;
+    chatFiles.length = 0; chatFolders.length = 0;
+    chatFiles.push(
+      { id: "pa", projectId: "print-sort", type: "text", name: "Alpha.txt", body: "a", folderId: null, createdAt: now, updatedAt: now },
+      { id: "pm", projectId: "print-sort", type: "text", name: "Mike.txt", body: "m", folderId: null, createdAt: now, updatedAt: now },
+      { id: "pz", projectId: "print-sort", type: "text", name: "Zulu.txt", body: "z", folderId: null, createdAt: now, updatedAt: now },
+    );
+    selectedFolderId = "all";
+    for (const name of ["documents", "projects", "finder"]) windowViewModes[name] = "name";
+    localStorage.setItem("ai-system-6-finder-sort-reversed", JSON.stringify({ documents: false, projects: false, finder: false }));
+  `);
+  const printed = async (windowName) => {
+    vmw.run(`(() => {
+      document.querySelectorAll(".window.is-active").forEach((win) => win.classList.remove("is-active"));
+      const win = window.AISystem6WindowManager.getWindow(${JSON.stringify(windowName)});
+      win.classList.remove("is-hidden");
+      win.classList.add("is-active");
+      openPrintDirectoryPreview();
+    })()`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return vmw.run('[...document.querySelectorAll("#print-directory-preview table tbody tr")].map((row) => row.children[0].textContent)');
+  };
+  for (const windowName of ["documents", "projects", "finder"]) {
+    const forward = await printed(windowName);
+    vmw.run(`toggleFinderSortReversed(${JSON.stringify(windowName)})`);
+    const reversed = await printed(windowName);
+    test.assert(
+      forward.length >= 3 && JSON.stringify([...forward].reverse()) === JSON.stringify(reversed) && JSON.stringify(forward) !== JSON.stringify(reversed),
+      `the printed directory carries the ${windowName} window's reversal (${forward.join("|")} -> ${reversed.join("|")})`,
+    );
+    vmw.run(`toggleFinderSortReversed(${JSON.stringify(windowName)})`);
+    test.assert(JSON.stringify(await printed(windowName)) === JSON.stringify(forward), `and flipping ${windowName} back prints the original order`);
+  }
+}
 
 test.finish();

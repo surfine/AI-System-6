@@ -5,6 +5,7 @@
 // semantics never learn about Appearance.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
@@ -14,7 +15,6 @@ const registrySource = read("app/core/application-registry.js");
 const actions = read("app/core/actions.js");
 const documentsChat = read("app/features/documents-chat.js");
 const scripting = read("app/core/scripting.js");
-const quickDraftHandoff = read("app/features/quick-draft-handoff.js");
 
 test.assertIncludes(manifest, '"app/core/application-registry.js"', "application registry loads in the app runtime");
 test.assert(
@@ -43,8 +43,7 @@ test.assertIncludes(actions, 'dispatch("docMap", { intent: "map"', "Finder -> Do
 test.assertIncludes(actions, 'dispatch("reviewDesk", { intent: "review"', "Finder -> Review menu dispatches the review intent");
 test.assertIncludes(scripting, "dropletApplicationRoutes", "droplets declare registry routes");
 test.assertIncludes(scripting, "dispatchApplicationIntent", "the droplet executor dispatches through the registry");
-test.assertIncludes(quickDraftHandoff, 'dispatch("teachText", { intent: "open"', "Quick Draft -> TeachText dispatches the open intent");
-test.assertIncludes(quickDraftHandoff, 'dispatch("reviewDesk", {', "Quick Draft -> Review Desk dispatches");
+// Quick Draft -> TeachText / Review Desk dispatch: exercised in draft-desk-handoff.test.mjs.
 
 // The intent vocabulary stays the closed set from the product plan.
 // "develop" joined the set when 文字亮室 became an application. It is its own
@@ -103,7 +102,8 @@ function createRegistryContext(overrides = {}) {
         endOperation: (handle, result) => activityCalls.push(["end", handle, result]),
       },
     },
-  });
+  })
+installTrBridge(context);;
   vm.runInContext(registrySource, context);
   return { context, statusCalls, receiptCalls, activityCalls };
 }
@@ -350,9 +350,8 @@ test.assertIncludes(registrySource, "if (!downloaded) return { ok: false, reason
 // desktop profile the Review Desk window does not exist, so the dispatch
 // answers not-ok and the desk used to return silently -- a command that looks
 // dead. Both handoffs answer on every exit now.
-test.assertIncludes(quickDraftHandoff, 'setQuickDraftStatus(t("quick_draft_review_failed"));', "a refused Review Desk handoff says so");
-test.assertIncludes(quickDraftHandoff, 'setQuickDraftStatus(t("quick_draft_teachtext_failed"));', "a refused TeachText handoff says so");
-test.assertNotIncludes(quickDraftHandoff, "if (!result?.ok) return false;", "neither swallows the dispatcher's answer");
+// (The refused-handoff status lines and "never swallow the answer" run against the
+// shipped bundle in draft-desk-handoff.test.mjs.)
 for (const key of ["quick_draft_review_failed", "quick_draft_teachtext_failed"]) {
   test.assertIncludes(read("app/data/translations-en.js"), `${key}:`, `English string exists for ${key}`);
   test.assertIncludes(read("app/data/translations-zh.js"), `${key}:`, `Chinese string exists for ${key}`);

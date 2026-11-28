@@ -1,16 +1,20 @@
+// @ts-check
 window.AISystem6LaunchIntent = {
   // The desk's own shareable links: `?open=scrapbook&id=<id>`, and the same
   // for a document, the projects view or the control panel. The named routes
   // below open a surface; a link to one *object* is what this adds, and it
   // resolves inside the mounted project only (see openDeepLink).
+  /** @param {string} [search] */
   deskIntent(search) {
     const params = new URLSearchParams(String(search || ""));
     const target = String(params.get("open") || "");
     if (!["scrapbook", "teachtext", "project", "settings"].includes(target)) return null;
     return { target, id: String(params.get("id") || "") };
   },
+  /** @param {string} [search] */
   parse(search) {
     const appearances = (window.AISystem6Theme?.themes || []).map(({ id }) => id);
+    /** @type {Record<string, string>} */
     const commands = {
       micropolis: "open-micropolis",
       teachtext: "open-teachtext",
@@ -28,6 +32,7 @@ window.AISystem6LaunchIntent = {
     // Standalone launch routes (1.0.52): human-readable route ids that are
     // safe to share in external links. Keep in sync with the server /go
     // redirect table and the macOS aisystem6:// allowlist.
+    /** @type {Record<string, { command: string, window: string, profile?: string }>} */
     const launchCommands = {
       "endfield-terminal": { command: "open-endfield-terminal", window: "endfieldTerminal" },
       "bonsai-city": { command: "open-bonsai-city", window: "bonsaiCity" },
@@ -92,6 +97,7 @@ window.AISystem6LaunchIntent = {
       // blog's own id), `p` the block to land on, `ask=1` opens SideAsk on it.
       "aaron-blog": { command: "open-aaron-blog", window: "aaronBlog" },
     };
+    /** @param {string} name @returns {string} */
     const param = (name) => {
       const match = String(search || "").match(new RegExp(`[?&]${name}=([^&#]+)`, "i"));
       return String(match ? match[1] : "").toLowerCase();
@@ -102,6 +108,7 @@ window.AISystem6LaunchIntent = {
     // id is either a number (a numbered set anybody can rebuild from the deck)
     // or a legacy random token. Anything else is dropped rather than passed on
     // to be refused later.
+    /** @param {string} name @returns {string} */
     const rawParam = (name) => {
       const match = String(search || "").match(new RegExp(`[?&]${name}=([^&#]+)`));
       try {
@@ -111,13 +118,19 @@ window.AISystem6LaunchIntent = {
       }
     };
     const set = rawParam("set");
+    // A CMF Studio outfit: a versioned code of base64url characters, case kept
+    // (packages/cmf-studio/src/model/outfit.ts). The studio decodes and checks it.
+    const outfit = rawParam("outfit");
     // The blog's ids are slugs (posts), long-<slug> and n-<date>-<slug>; a
     // block number is the page's id="pN". Anything else is dropped.
     const blogPost = rawParam("post").toLowerCase();
     const blogPara = rawParam("p");
     // An App Store shell names the apps its bundle leaves out (the GPL games);
     // a link to one opens the plain desk there.
-    const leftOut = new Set(window.AISystem6NativeShell?.excludedApps || []);
+    const leftOut = new Set(window.AISystem6OptionalApps?.withheld || window.AISystem6NativeShell?.excludedApps || []);
+    // An optional app that is not here yet can be got (Get More asks once and
+    // opens it); one the bundle leaves out cannot.
+    const gettable = (window.AISystem6OptionalApps?.ids || []).filter((id) => !(window.AISystem6NativeShell?.excludedApps || []).includes(id));
     const open = leftOut.has(param("open")) ? "" : param("open");
     const launch = leftOut.has(param("launch")) ? "" : param("launch");
     const appearance = param("appearance");
@@ -138,8 +151,14 @@ window.AISystem6LaunchIntent = {
           fullscreen: mode === "fullscreen",
         }
         : null,
+      // An app that is not built in (`/go/<id>` for a catalogue app): Get More
+      // gets it, asks for approval the first time, and opens it.
+      get: launch && !launchCommands[launch] && /^[a-z][a-z0-9-]{1,40}$/.test(launch)
+        ? launch
+        : (leftOut.has(param("launch")) && gettable.includes(param("launch")) ? param("launch") : ""),
       appearance: appearances.includes(appearance) ? appearance : "",
       tour: tour === "writing" ? "writing" : "",
+      outfit: launch === "cmf-studio" && /^[A-Za-z0-9_-]{2,96}$/.test(outfit) ? outfit : "",
       set: /^OMT\.\d{1,4}\.(?:\d{1,6}|[A-Za-z0-9_-]{6,22})(\.\d{1,3})?$/.test(set) ? set : "",
       blog: launch === "aaron-blog" && /^[a-z0-9][a-z0-9-]{0,119}$/.test(blogPost)
         ? { post: blogPost, para: /^\d{1,4}$/.test(blogPara) ? Number(blogPara) : -1, ask: param("ask") === "1" }

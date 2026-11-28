@@ -1,3 +1,4 @@
+// @ts-check
 /* ClioWorks second draft (must-fix 2): N6's show, extracted so the Markdown
  * ClioStage (features/clio-stage.js) and the native pptx surface
  * (features/clio-stage-native.js) drive ONE layer instead of two copies.
@@ -31,12 +32,14 @@
  * The page overview is the same story: overview(container, source) builds the
  * light table -- every page as a thumbnail, a click back to that page, 放映
  * from a card, and reordering one named step in the surface's own model. */
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
   if (root.AISystem6ClioStageShow) return;
 
-  const tr = (key, ...args) => (typeof root.t === "function" ? root.t(key, ...args) : key);
+  /** @param {any} [key] @param {...any} args */
+  const tr = (key, ...args) => (typeof root.tr === "function" ? root.tr(key, ...args) : key);
 
+  /** @param {any} [source] @param {any} [state] */
   function create(source, state) {
     // Not a second window: with a second screen the audience's page is
     // projected there automatically, and without one the console is the whole
@@ -56,12 +59,14 @@
     };
 
     const pages = () => Math.max(0, Number(source.count()) || 0);
+    /** @param {any} [at] */
     const atPage = (at) => Math.max(0, Math.min(pages() - 1, Number(at) || 0));
 
     function showProjector() {
       return show.root?.querySelector(".clio-stage-show-projector") || null;
     }
 
+    /** @param {any} [labelKey] @param {any} [run] @param {any} [arg2] */
     function showButton(labelKey, run, { pressed, titleKey } = {}) {
       const button = document.createElement("button");
       button.type = "button";
@@ -81,6 +86,7 @@
 
     // One control row, both faces: every button a touch point of at least 44px,
     // because a show is driven standing up, with a finger.
+    /** @param {any} [count] */
     function showControls(count) {
       const row = document.createElement("div");
       row.className = "clio-stage-show-controls";
@@ -104,6 +110,7 @@
       return row;
     }
 
+    /** @param {any} [className] */
     function showPageRoom(className) {
       const room = document.createElement("div");
       room.className = className;
@@ -125,6 +132,7 @@
       const index = show.index;
       face.className = `clio-stage-show-face${show.layout === "presenter" ? " clio-stage-show-face-presenter" : ""}`;
       face.replaceChildren();
+      /** @param {any} [host] @param {any} [at] */
       const mount = (host, at) => source.mount(host, at);
       if (show.layout === "presenter") {
         const head = document.createElement("div");
@@ -206,6 +214,7 @@
       node.textContent = `${minutes}:${seconds}`;
     }
 
+    /** @param {any} [delta] */
     function showStep(delta) {
       if (!show.active || pages() < 1) return false;
       const next = atPage(show.index + (Number(delta) || 0));
@@ -218,6 +227,7 @@
     // The keyboard a show answers: → and Space forward, ← back, Esc and ⌘. (the
     // desk's own "terminate an operation", the key the page view closes with) out.
     // The stops keep the desk's global keys from hearing what the layer handled.
+    /** @param {any} [event] */
     function showKeydown(event) {
       if (!show.active || event.isComposing) return;
       const forward = ["ArrowRight", " ", "Spacebar", "PageDown"].includes(event.key);
@@ -300,6 +310,7 @@
       }
     }
 
+    /** @param {any} [layout] */
     async function showSetLayout(layout) {
       if (!show.active) return false;
       const next = layout === "presenter" ? "presenter" : "audience";
@@ -350,9 +361,10 @@
 
     function showRescale() {
       if (!show.active || !show.root) return;
-      show.root.querySelectorAll(".clio-stage-page-host").forEach((host) => source.scale(host));
+      show.root.querySelectorAll(".clio-stage-page-host").forEach((/** @type {any} */ host) => source.scale(host));
     }
 
+    /** @param {any} [arg0] */
     async function start({ index } = {}) {
       const count = pages();
       if (count < 1 || show.active) return false;
@@ -451,23 +463,28 @@
   //   presentFrom(at)   the card's 放映 button: the show starts on that page
   //   move(from, to)    the deck model's own one-step move
   //   editable()        whether this deck's pages may be reordered at all
+  /** @param {any} [container] @param {any} [source] */
   function overview(container, source) {
     const doc = container.ownerDocument || document;
     const grid = doc.createElement("ol");
     grid.className = "clio-stage-overview-grid";
     grid.setAttribute("aria-label", tr("clio_stage_overview_label"));
+    /** @type {any} */
     let observer = null;
     let dragFrom = -1;
+    /** @type {any} */
     let items = [];
 
+    /** @param {any} [host] @param {any} [at] */
     function overviewThumb(host, at) {
       if (!host.isConnected || host.dataset.clioStageThumbMounted === "true") return;
       host.dataset.clioStageThumbMounted = "true";
       if (source.mount(host, at)) source.scale(host);
     }
 
+    /** @param {any} [at] */
     function markCurrent(at) {
-      items.forEach((item, index) => {
+      items.forEach((/** @type {any} */ item, /** @type {any} */ index) => {
         item.classList.toggle("is-current", index === at);
         const card = item.querySelector(".clio-stage-overview-card");
         if (!card) return;
@@ -520,23 +537,23 @@
         card.addEventListener("click", () => source.open(index));
         // Reorder: the deck model's own one-step move, for a keyboard.
         if (editable) {
-          card.addEventListener("keydown", (event) => {
+          card.addEventListener("keydown", (/** @type {any} */ event) => {
             if (!event.altKey || !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
             event.preventDefault();
             const to = index + (["ArrowUp", "ArrowLeft"].includes(event.key) ? -1 : 1);
             if (to >= 0 && to < count) source.move(index, to);
           });
           item.draggable = true;
-          item.addEventListener("dragstart", (event) => {
+          item.addEventListener("dragstart", (/** @type {any} */ event) => {
             dragFrom = index;
             event.dataTransfer?.setData("text/plain", String(index));
             if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
           });
           item.addEventListener("dragend", () => {
             dragFrom = -1;
-            grid.querySelectorAll(".is-drop-before, .is-drop-after").forEach((node) => node.classList.remove("is-drop-before", "is-drop-after"));
+            grid.querySelectorAll(".is-drop-before, .is-drop-after").forEach((/** @type {any} */ node) => node.classList.remove("is-drop-before", "is-drop-after"));
           });
-          item.addEventListener("dragover", (event) => {
+          item.addEventListener("dragover", (/** @type {any} */ event) => {
             if (dragFrom < 0) return;
             event.preventDefault();
             const box = item.getBoundingClientRect();
@@ -545,7 +562,7 @@
             item.classList.toggle("is-drop-before", !after);
           });
           item.addEventListener("dragleave", () => item.classList.remove("is-drop-before", "is-drop-after"));
-          item.addEventListener("drop", (event) => {
+          item.addEventListener("drop", (/** @type {any} */ event) => {
             if (dragFrom < 0) return;
             event.preventDefault();
             const from = dragFrom;
@@ -563,7 +580,7 @@
         present.className = "clio-stage-overview-present";
         present.textContent = tr("clio_stage_overview_present");
         present.setAttribute("aria-label", tr("clio_stage_overview_present_from", index + 1, title || tr("untitled")));
-        present.addEventListener("click", (event) => {
+        present.addEventListener("click", (/** @type {any} */ event) => {
           event.stopPropagation();
           source.presentFrom(index);
         });
@@ -578,7 +595,7 @@
       // (or a test) gets them all at once.
       if (typeof IntersectionObserver === "function") {
         observer = new IntersectionObserver((entries) => {
-          entries.forEach((entry) => {
+          entries.forEach((/** @type {any} */ entry) => {
             if (!entry.isIntersecting) return;
             observer.unobserve(entry.target);
             overviewThumb(entry.target, Number(entry.target.dataset.clioStageThumb) || 0);

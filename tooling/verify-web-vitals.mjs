@@ -469,7 +469,7 @@ async function measureKeyEcho(page) {
     if (!el) {
       // Nothing typable on the desk as it opened, so open the one accessory
       // that is a text field and nothing else.
-      try { openWindow("notePad"); } catch { /* reported as no field below */ }
+      try { window.AISystem6WindowManager.openWindow("notePad"); } catch { /* reported as no field below */ }
     }
     el = el || pick();
     if (!el) return null;
@@ -544,7 +544,7 @@ async function measureScroll(page) {
   // opens a surface that carries real product content past the bottom of the
   // window. System Help is 2368 px of list in a 208 px phone window.
   await page.evaluate(async () => {
-    try { openWindow("systemHelp"); } catch { /* the missing scroller is the refusal below */ }
+    try { window.AISystem6WindowManager.openWindow("systemHelp"); } catch { /* the missing scroller is the refusal below */ }
     await new Promise((done) => setTimeout(done, 1200));
   });
   const targets = await page.evaluate(async () => {
@@ -574,7 +574,7 @@ async function measureScroll(page) {
     (limit) => window.__ais6Vitals.scrollLongTasks.filter((task) => task.duration > limit).length,
     LONG_TASK_MS,
   );
-  await page.evaluate(() => { try { closeWindow("systemHelp"); } catch { /* left open costs nothing here */ } });
+  await page.evaluate(() => { try { window.AISystem6WindowManager.closeWindow("systemHelp"); } catch { /* left open costs nothing here */ } });
   if (!targets) {
     throw new Error(
       "Web vitals found nothing scrollable after opening System Help. The scroll metric "

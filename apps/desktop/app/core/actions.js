@@ -1,9 +1,40 @@
+// @ts-check
+(() => {
+  // Names other files still read as bare globals (see types/seam-exports.d.ts).
+  const seamBind = /** @type {any} */ (window).AISystem6SeamHoist ? /** @type {any} */ (window).AISystem6SeamHoist.bind : (/** @type {string} */ name, /** @type {Function} */ fn) => { /** @type {any} */ (window)[name] = fn; };
+  Object.defineProperty(window, "oc", { get: () => oc, configurable: true });
+  Object.defineProperty(window, "sel", { get: () => sel, configurable: true });
+  Object.defineProperty(window, "wg", { get: () => wg, configurable: true });
+  Object.defineProperty(window, "keyboardShortcutRegistry", { get: () => keyboardShortcutRegistry, configurable: true });
+  seamBind("finderCommand", finderCommand);
+  Object.defineProperty(window, "fclip", { get: () => fclip, configurable: true });
+  seamBind("shortcutUsesCommandKey", shortcutUsesCommandKey);
+  seamBind("shortcutDisplayLabel", shortcutDisplayLabel);
+  seamBind("writeShortcutRowLabel", writeShortcutRowLabel);
+  seamBind("shortcutRowText", shortcutRowText);
+  seamBind("syncKeyboardShortcutLabels", syncKeyboardShortcutLabels);
+  seamBind("toggleDockFromMenu", toggleDockFromMenu);
+  seamBind("makeClioChartForRange", makeClioChartForRange);
+  seamBind("makeClioStageDeckForRange", makeClioStageDeckForRange);
+  seamBind("makeDocMapForRange", makeDocMapForRange);
+  seamBind("reviewDeskReportMarkdown", reviewDeskReportMarkdown);
+  seamBind("exportReviewDeskReport", exportReviewDeskReport);
+  seamBind("openClioStageApp", openClioStageApp);
+  seamBind("getApplicationCommandRegistry", getApplicationCommandRegistry);
+  seamBind("closeMenus", closeMenus);
+  seamBind("closeTeachTextCommandMenus", closeTeachTextCommandMenus);
+  seamBind("runShortcut", runShortcut);
 // Core runtime module: actions.
 
 // Loaded before app.js as a classic script; shares the AI System 6 global scope.
 
-let reviewDeskMode = "style";
+// Short handles on the coordination namespaces whose members this file calls
+// many times (floppy budget); each still resolves through the namespace.
+const oc = window.AISystem6OutlineClaim;
+const sel = window.AISystem6SelectionServices;
+const wg = window.AISystem6WriterGuide;
 
+/** @type {any[]} */
 const keyboardShortcutRegistry = [
   { id: "new-document", key: "n", action: "new-document", display: "⌘N", labelKey: "new_document", keyCaps: true, scope: ["teachText", "quickDraft"] },
   { id: "new-folder", key: "n", shift: true, action: "new-folder", display: "⇧⌘N", labelKey: "new_folder", keyCaps: true, suppressInEditable: true, scope: ["finder"] },
@@ -81,7 +112,7 @@ const keyboardShortcutRegistry = [
   // keys itself (tooling/vendor/writing-editor/entry.mjs). Each row is the key,
   // then o for ⌥⌘ or s for ⇧⌘.
   ...Object.entries({ "heading-0": "0o", "heading-1": "1o", "heading-2": "2o", "heading-3": "3o", bold: "b", italic: "i", strike: "xs", code: "e", link: "k", quote: "'", bullet: "7s", numbered: "9s", task: "ls", indent: "]", outdent: "[", table: "to", "code-block": "co" })
-    .map(([id, [key, mod]]) => ({ id: `format-${id}`, key, display: (mod === "o" ? "⌥⌘" : mod ? "⇧⌘" : "⌘") + key.toUpperCase(), dispatch: false })),
+    .map(([id, [key = "", mod]]) => ({ id: `format-${id}`, key, display: (mod === "o" ? "⌥⌘" : mod ? "⇧⌘" : "⌘") + key.toUpperCase(), dispatch: false })),
   { id: "get-info", key: "i", action: "open-file-info", display: "⌘I", labelKey: "get_info", keyCaps: true, suppressInEditable: true, scope: ["finder"] },
   { id: "duplicate", key: "d", action: "duplicate-selection", display: "⌘D", labelKey: "duplicate", suppressInEditable: true, scope: ["finder"] },
   { id: "move-to-trash", key: "backspace", action: "move-file-trash", display: "⌘⌫", labelKey: "move_to_trash", suppressInEditable: true, scope: ["finder"] },
@@ -173,8 +204,12 @@ const writeRequiredActions = new Set([
   "dictionary-delete-word",
 ]);
 
-function finderCommand(name, ctx = {}) { return ensureFinderOpsModule().then(() => window.AISystem6FinderOps.run(name, ctx)); }
+/** @param {string} name @param {any} [ctx] @returns {Promise<any>} */
+function finderCommand(name, ctx = {}) { return ensureFinderOpsModule().then(() => window.AISystem6FinderOps?.run(name, ctx)); }
+/** @param {any} p @returns {any} */
+/** @param {any} [p] @returns {any} */
 const fclip = (p) => window.AISystem6FinderOps?.clipReady(p);
+/** @param {string} id @returns {any} */
 function keyboardShortcutById(id) {
   return keyboardShortcutRegistry.find((shortcut) => shortcut.id === id) || null;
 }
@@ -182,7 +217,7 @@ function keyboardShortcutById(id) {
 function shortcutUsesCommandKey() {
   const platform = String(
     (typeof navigator !== "undefined"
-      && (navigator.userAgentData?.platform || navigator.platform || ""))
+      && (/** @type {any} */ (navigator).userAgentData?.platform || navigator.platform || ""))
     || ""
   ).toLowerCase();
   return platform.includes("mac")
@@ -191,6 +226,7 @@ function shortcutUsesCommandKey() {
     || platform.includes("ipod");
 }
 
+/** @param {any} event @returns {boolean} */
 function shortcutModifierPressed(event) {
   // Exactly one modifier family passes on command-key platforms: ⌘-combos as
   // always, and ⌃-combos (⌃⇥ tab walking is macOS's own) — the registry
@@ -199,6 +235,7 @@ function shortcutModifierPressed(event) {
   return shortcutUsesCommandKey() ? event.metaKey !== event.ctrlKey : event.ctrlKey && !event.metaKey;
 }
 
+/** @param {any} shortcut @returns {string} */
 function shortcutDisplayLabel(shortcut) {
   const label = shortcut.menuDisplay || shortcut.display || "";
   return shortcutUsesCommandKey() ? label : label.replace(/⌘/g, "Ctrl");
@@ -210,6 +247,7 @@ function shortcutDisplayLabel(shortcut) {
 // from one shared writer. While only applyLanguage() painted it, the first
 // application switch replaced every row with plain text and the menu bar
 // stopped teaching its own keys until the next language switch.
+/** @param {any} element @param {string} text @returns {boolean} */
 function writeShortcutRowLabel(element, text) {
   const shortcut = element.dataset.shortcut;
   if (!shortcut) return false;
@@ -220,8 +258,9 @@ function writeShortcutRowLabel(element, text) {
   return true;
 }
 
+/** @param {any} element @returns {string} */
 function shortcutRowText(element) {
-  if (element.dataset.i18n && typeof t === "function") return t(element.dataset.i18n);
+  if (element.dataset.i18n && typeof tr === "function") return tr(element.dataset.i18n);
   const painted = element.querySelector(".shortcut");
   const own = painted ? element.firstChild?.textContent : element.textContent;
   return String(own || "").trim();
@@ -230,8 +269,10 @@ function shortcutRowText(element) {
 function syncKeyboardShortcutLabels() {
   const appId = activeAppId === "writingStudio" ? "teachText" : activeAppId;
   const commandFOwned = !!keyboardShortcutById("find-desk")?.unlessScope?.includes(appId);
-  document.querySelectorAll("[data-shortcut-id]").forEach((element) => {
-    const shortcutId = element.dataset.shortcutId === "find-desk" && commandFOwned ? "find-desk-owned" : element.dataset.shortcutId;
+  /** @type {NodeListOf<HTMLElement>} */
+  const shortcutNodes = document.querySelectorAll("[data-shortcut-id]");
+  shortcutNodes.forEach((element) => {
+    const shortcutId = element.dataset.shortcutId === "find-desk" && commandFOwned ? "find-desk-owned" : String(element.dataset.shortcutId || "");
     const shortcut = keyboardShortcutById(shortcutId);
     if (!shortcut) return;
     element.dataset.shortcut = shortcutDisplayLabel(shortcut);
@@ -253,54 +294,54 @@ async function toggleDockFromMenu() {
   const api = window.AISystem6WindowMinimize;
   if (!api?.setDockVisible) return false;
   const visible = api.setDockVisible(!api.dockVisible());
-  if (typeof setStatus === "function") setStatus(t(visible ? "dock_shown_status" : "dock_hidden_status"));
+  if (typeof setStatus === "function") setStatus(tr(visible ? "dock_shown_status" : "dock_hidden_status"));
   if (typeof updateMenuState === "function") updateMenuState();
   return true;
 }
 
 function createFolderFromMenu() {
   if (!isProjectMounted) {
-    openWindow("projects");
-    setStatus(t("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
+    setStatus(tr("no_project_mounted"));
     return;
   }
 
-  const active = document.querySelector(".window.is-active:not(.is-hidden)");
+  const active = /** @type {HTMLElement | null} */ (document.querySelector(".window.is-active:not(.is-hidden)"));
   const activeName = active?.dataset.window;
   const canCreateHere = activeName === "documents"
-    || getFinderVolumeCapabilities(activeName)?.canCreateFolder;
+    || getFinderVolumeCapabilities(String(activeName || ""))?.canCreateFolder;
   if (!canCreateHere) {
-    setStatus(t("new_folder_project_disk_only"));
+    setStatus(tr("new_folder_project_disk_only"));
     return;
   }
   const parentId = (activeName === "projects" || activeName === "documents")
     ? (selectedFolderId === "all" ? null : selectedFolderId)
     : null;
-  const folder = createFinderFolder(t("empty_folder_name"), parentId);
+  const folder = createFinderFolder(tr("empty_folder_name"), parentId);
   selectedChatFileId = null;
   selectedDocumentFolderId = folder.id;
   selectedProjectRootItemId = null;
   markDeskDirty("chatFolders", folder.id);
-  saveDeskState();
+  window.AISystem6DeskState.saveDeskState();
   if (activeName === "documents") {
     renderDocuments();
   } else {
-    openWindow("projects");
+    window.AISystem6WindowManager.openWindow("projects");
     renderProjectDisks();
   }
-  setStatus(t("folder_created", displayFolderName(folder.name)));
+  setStatus(tr("folder_created", window.AISystem6ProjectDisk.displayFolderName(folder.name)));
   finderCommand("begin-rename", { key: `folder:${folder.id}`, selectAll: true, created: true });
 }
 
 function openFinderMenuSelection() {
-  const active = document.querySelector(".window.is-active:not(.is-hidden)");
+  const active = /** @type {HTMLElement | null} */ (document.querySelector(".window.is-active:not(.is-hidden)"));
   const activeName = active?.dataset.window;
   const volume = typeof getFinderVolumeDefinition === "function"
-    ? getFinderVolumeDefinition(activeName)
+    ? getFinderVolumeDefinition(String(activeName || ""))
     : null;
 
   if (volume) {
-    const item = getFinderVolumeSelectedItem(activeName);
+    const item = getFinderVolumeSelectedItem(String(activeName || ""));
     if (typeof item?.open === "function") {
       item.open();
       return;
@@ -309,8 +350,8 @@ function openFinderMenuSelection() {
       handleAction(item.action);
       return;
     }
-  } else if (finderContainerWindowNames.includes(activeName)) {
-    const item = getSelectedStaticFinderItem(activeName);
+  } else if (finderContainerWindowNames.includes(String(activeName || ""))) {
+    const item = getSelectedStaticFinderItem(String(activeName || ""));
     if (item) {
       handleAction(item.action);
       return;
@@ -328,12 +369,12 @@ function openFinderMenuSelection() {
   }
 
   if (isProjectMounted) {
-    openWindow("projects");
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
-  openWindow("projects");
-  setStatus(t("no_project_mounted"));
+  window.AISystem6WindowManager.openWindow("projects");
+  setStatus(tr("no_project_mounted"));
 }
 
 function duplicateFinderMenuSelection() {
@@ -349,8 +390,8 @@ function getFinderSelectedTeachTextFile() {
 function openFinderSelectedTeachTextFile() {
   const file = getFinderSelectedTeachTextFile();
   if (!file) return false;
-  selectedChatFileId = file.id;
-  openTextFile(file.id);
+  selectedChatFileId = String(file.id || "");
+  openTextFile(String(file.id || ""));
   return true;
 }
 
@@ -361,22 +402,23 @@ function makeDocMapFromFinderOrCurrent() {
     if (typeof dispatch === "function") {
       return dispatch("docMap", { intent: "map", items: [file], sourceAppId: "finder" });
     }
-    return withDocMap(() => makeDocMapFromCurrentSource({
-      text: file.body.trim(),
+    return withDocMap(() => makeDocMapFromCurrentSource(/** @type {any} */ ({
+      text: String(file.body || "").trim(),
       label: file.name,
       scope: "documents",
       meta: { fileId: file.id, fileType: file.type },
       threshold: docMapMinDocumentChars,
-    }));
+    })));
   }
   return withDocMap(() => makeDocMapFromCurrentSource());
 }
 
 // ClioChart and ClioStage take text the way DocMap does: the same readiness
 // rules choose the selection or the whole source, then the lazy tool runs.
+/** @param {string} rangeMode @param {any} preferredContext @returns {any} */
 function oneClickSourceContext(rangeMode, preferredContext) {
   return preferredContext
-    || (rangeMode === "selection" ? (getSelectionServiceContext() || lastSelectionServiceContext) : null);
+    || (rangeMode === "selection" ? (sel.getSelectionServiceContext() || lastSelectionServiceContext) : null);
 }
 
 // The source is read at the click, before the tool loads: loading a module
@@ -385,28 +427,29 @@ function oneClickSourceContext(rangeMode, preferredContext) {
 async function makeClioChartForRange(rangeMode = "auto", preferredContext = null) {
   const context = oneClickSourceContext(rangeMode, preferredContext);
   const readiness = resolveDocMapReadiness(context, { rangeMode, minSelectionChars: clioChartMinSourceChars, minDocumentChars: clioChartMinSourceChars });
-  await ensureLazyModuleForUserAction(t("clio_chart_label"), ensureClioChartModule);
+  await ensureLazyModuleForUserAction(tr("clio_chart_label"), window.AISystem6LazyLoader.ensureClioChartModule);
   return window.AISystem6ClioChart?.makeFromSource?.(context, { rangeMode, readiness });
 }
 
 async function makeClioStageDeckForRange(rangeMode = "auto", preferredContext = null) {
   const context = oneClickSourceContext(rangeMode, preferredContext);
   const readiness = resolveDocMapReadiness(context, { rangeMode, minSelectionChars: clioStageMinSourceChars, minDocumentChars: clioStageMinSourceChars });
-  await ensureLazyModuleForUserAction(t("clio_stage_label"), ensureSlidesExportModule);
-  return makeClioStageDeckFromSource(context, { rangeMode, readiness });
+  await ensureLazyModuleForUserAction(tr("clio_stage_label"), window.AISystem6LazyLoader.ensureSlidesExportModule);
+  return window.AISystem6SlidesExport?.makeClioStageDeckFromSource?.(context, { rangeMode, readiness });
 }
 
 function makeDocMapForRange(rangeMode = "auto", preferredContext = null) {
   const context = preferredContext
     || (rangeMode === "selection"
-      ? (getSelectionServiceContext() || lastSelectionServiceContext)
+      ? (sel.getSelectionServiceContext() || lastSelectionServiceContext)
       : null);
-  return withDocMap(() => makeDocMapFromCurrentSource(context, { rangeMode }));
+  return withDocMap(() => makeDocMapFromCurrentSource(/** @type {any} */ (context), { rangeMode }));
 }
 
 // One key for "next stop" across the whole route. The Writing menu already
 // carries a per-surface advance command; this resolves which one applies from
 // the surface in front, so the writer does not have to remember five names.
+/** @type {Record<string, string>} */
 const writingRouteAdvanceActions = Object.freeze({
   questionSheet: "advance-question-to-outline",
   outline: "advance-outline-to-drafts",
@@ -423,7 +466,7 @@ function advanceWritingRouteFromCurrentStop() {
   if (active === "reviewDesk") {
     // The Review Desk is the last stop. Say so rather than doing something
     // adjacent and surprising.
-    setStatus(t("writing_route_last_stop"));
+    setStatus(tr("writing_route_last_stop"));
     return;
   }
   const action = writingRouteAdvanceActionForCurrentStop();
@@ -432,10 +475,10 @@ function advanceWritingRouteFromCurrentStop() {
     // needed it most: they WERE in TeachText, holding a scratch file, so the
     // stop resolver did not recognise the document and the product told them
     // to open a window they already had open. Name the real reason instead.
-    const frontmost = typeof getWindow === "function"
+    const frontmost = typeof window.AISystem6WindowManager?.getWindow === "function"
       && ["teachText", "questionSheet", "outline", "sectionDrafts", "reviewDesk"]
-        .find((name) => getWindow(name)?.classList.contains("is-active"));
-    setStatus(t(frontmost ? "writing_route_not_route_document" : "writing_route_no_stop"));
+        .find((name) => AISystem6WindowManager.getWindow(name)?.classList.contains("is-active"));
+    setStatus(tr(frontmost ? "writing_route_not_route_document" : "writing_route_no_stop"));
     return;
   }
   return handleAction(action);
@@ -443,8 +486,8 @@ function advanceWritingRouteFromCurrentStop() {
 
 function runStyleCheckFromMenu() {
   openFinderSelectedTeachTextFile();
-  openWindow("teachText");
-  runTeachTextStyleCheck();
+  window.AISystem6WindowManager.openWindow("teachText");
+  window.AISystem6Translation.runTeachTextStyleCheck();
 }
 
 function runClaimCheckFromMenu() {
@@ -455,683 +498,31 @@ function runClaimCheckFromMenu() {
     return;
   }
   openFinderSelectedTeachTextFile();
-  runClaimCheck();
+  oc?.runClaimCheck?.();
 }
 
-function normalizeReviewDeskLens(mode = "style") {
-  return ["facts", "hkrr", "guests", "comments", "mingming", "luoluo"].includes(mode) ? mode : "style";
-}
-
-function getReviewDeskLens() {
-  return normalizeReviewDeskLens(reviewDeskMode);
-}
-
-function reviewDeskLensCopyKeys(lens = getReviewDeskLens()) {
-  const table = {
-    style: {
-      title: "style_sheet",
-      hint: "review_lens_hint_style",
-      empty: "review_lens_empty_style",
-      balloon: "balloon_review_lens_style",
-      panelEmpty: "style_sheet_empty",
-    },
-    facts: {
-      title: "claim_check",
-      hint: "review_lens_hint_facts",
-      empty: "review_lens_empty_facts",
-      balloon: "balloon_review_lens_facts",
-      panelEmpty: "claim_check_empty",
-    },
-    hkrr: {
-      title: "quick_draft_chip_hkrr",
-      hint: "review_lens_hint_hkrr",
-      empty: "review_lens_empty_hkrr",
-      balloon: "balloon_review_lens_hkrr",
-      panelEmpty: "review_lens_empty_hkrr",
-    },
-    mingming: {
-      title: "quick_draft_chip_mingming",
-      hint: "review_lens_hint_mingming",
-      empty: "review_lens_empty_mingming",
-      balloon: "balloon_review_lens_mingming",
-      panelEmpty: "review_lens_empty_mingming",
-    },
-    luoluo: {
-      title: "quick_draft_chip_luoluo",
-      hint: "review_lens_hint_luoluo",
-      empty: "review_lens_empty_luoluo",
-      balloon: "balloon_review_lens_luoluo",
-      panelEmpty: "review_lens_empty_luoluo",
-    },
-    guests: {
-      title: "guest_reviews",
-      hint: "review_lens_hint_guests",
-      empty: "guest_reviews_empty",
-      balloon: "balloon_review_desk",
-      panelEmpty: "guest_reviews_empty",
-    },
-    comments: {
-      title: "review_comments",
-      hint: "review_lens_hint_comments",
-      empty: "review_comments_empty",
-      balloon: "balloon_review_desk",
-      panelEmpty: "review_comments_empty",
-    },
-  };
-  return table[normalizeReviewDeskLens(lens)] || table.style;
-}
-
-function reviewDeskResultPanelForLens(lens = getReviewDeskLens()) {
-  const normalized = normalizeReviewDeskLens(lens);
-  if (normalized === "style") return "style";
-  if (normalized === "guests") return "guests";
-  if (normalized === "comments") return "comments";
-  return "facts";
-}
-
-function syncReviewDeskLensEmptyPanel(panel, emptyKey) {
-  if (!panel) return;
-  const note = panel.querySelector(":scope > .empty-folder-note");
-  if (!note || panel.children.length !== 1) return;
-  note.dataset.i18n = emptyKey;
-  note.textContent = t(emptyKey);
-}
-
-function syncReviewDeskLensCopy(lens = getReviewDeskLens()) {
-  const normalized = normalizeReviewDeskLens(lens);
-  const keys = reviewDeskLensCopyKeys(normalized);
-  const win = typeof getWindow === "function" ? getWindow("reviewDesk") : document.querySelector('[data-window="reviewDesk"]');
-  win?.setAttribute("data-review-lens", normalized);
-
-  const select = document.querySelector("#review-lens");
-  if (select) {
-    // Guest Reviews and Comments stay Commands destinations; the closed-set
-    // select only carries the writer-facing lenses, so leave its value alone.
-    if (normalized !== "guests" && normalized !== "comments" && select.value !== normalized) select.value = normalized;
-    select.dataset.balloonHelp = keys.balloon;
-  }
-
-  const title = document.querySelector("#review-result-title");
-  if (title) {
-    title.dataset.i18n = keys.title;
-    title.textContent = t(keys.title);
-  }
-
-  const hint = document.querySelector("#review-lens-hint");
-  if (hint) {
-    hint.dataset.i18n = keys.hint;
-    hint.textContent = t(keys.hint);
-  }
-
-  const emptyFollow = document.querySelector("#review-lens-empty-follow");
-  if (emptyFollow) {
-    emptyFollow.dataset.i18n = keys.empty;
-    emptyFollow.textContent = t(keys.empty);
-  }
-
-  if (normalized === "style") {
-    syncReviewDeskLensEmptyPanel(styleSheetResultsEl, keys.panelEmpty);
-  } else if (normalized === "guests") {
-    syncReviewDeskLensEmptyPanel(document.querySelector("#guest-review-results"), keys.panelEmpty);
-  } else if (normalized === "comments") {
-    // The comments panel draws its own empty state (features/review-comments.js).
-  } else {
-    syncReviewDeskLensEmptyPanel(claimResultsEl, keys.panelEmpty);
-  }
-}
-
-function setReviewDeskMode(mode = "style") {
-  const normalizedMode = normalizeReviewDeskLens(mode);
-  reviewDeskMode = normalizedMode;
-  const resultMode = reviewDeskResultPanelForLens(normalizedMode);
-  document.querySelectorAll("[data-review-result]").forEach((panel) => {
-    panel.classList.toggle("is-hidden", panel.dataset.reviewResult !== resultMode);
-  });
-  syncReviewDeskLensCopy(normalizedMode);
-}
-
-function clearReviewFeedbackSlot(mode = getReviewDeskLens(), message = "") {
-  const lens = normalizeReviewDeskLens(mode);
-  const resultMode = reviewDeskResultPanelForLens(lens);
-  const emptyKey = reviewDeskLensCopyKeys(lens).panelEmpty;
-  setReviewDeskMode(lens);
-  if (styleSheetResultsEl) {
-    styleSheetResultsEl.innerHTML = resultMode === "style"
-      ? `<p class="empty-folder-note">${escapeHtml(message || t(emptyKey))}</p>`
-      : "";
-  }
-  if (claimResultsEl) {
-    claimResultsEl.innerHTML = resultMode === "facts"
-      ? `<p class="empty-folder-note">${escapeHtml(message || t(emptyKey))}</p>`
-      : "";
-  }
-}
-
-function updateReviewDeskStatusTitle() {
-  if (!reviewStatusTitleEl) return;
-  reviewStatusTitleEl.textContent = getTeachTextDocumentName({
-    fallback: teachTextNameInput?.value?.trim() || t("untitled"),
-  });
-}
-
-function formatReviewVoiceStats(text = "") {
-  const body = String(text || "").trim();
-  const words = countTextWords(body);
-  const seconds = typeof estimateVoiceoverSeconds === "function" ? estimateVoiceoverSeconds(body) : estimateBilibiliVoiceoverSeconds(body);
-  if (!words) return t("draft_voice_stats_empty");
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
-  if (minutes <= 0) return t("draft_voice_stats_seconds", words, seconds);
-  if (remainingSeconds === 0) return t("draft_voice_stats_minutes", words, minutes);
-  return t("draft_voice_stats_minutes_seconds", words, minutes, remainingSeconds);
-}
-
-function estimateBilibiliVoiceoverSeconds(text) {
-  const body = String(text || "");
-  const cjkCharsPerMinute = 240;
-  const latinWordsPerMinute = 150;
-  const cjk = body.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu)?.length || 0;
-  const latin = body
-    .replace(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu, " ")
-    .match(/[\p{L}\p{N}]+/gu)?.length || 0;
-  return Math.ceil((cjk / cjkCharsPerMinute + latin / latinWordsPerMinute) * 60);
-}
-
-function updateReviewDeskStats() {
-  if (!styleSheetCountEl) return;
-  const source = reviewDeskBodyInput?.value || "";
-  styleSheetCountEl.textContent = formatReviewVoiceStats(source);
-}
-
-function setReviewDeskSourceRatio(ratio = 0.5) {
-  const container = reviewDeskSplitterEl?.closest(".review-desk-results");
-  if (!container) return;
-  const next = Math.max(0.25, Math.min(0.75, Number(ratio) || 0.5));
-  container.style.setProperty("--review-source-ratio", String(next));
-}
-
-function startReviewDeskSplitterDrag(event) {
-  const container = reviewDeskSplitterEl?.closest(".review-desk-results");
-  if (!container || event.button > 0) return;
-  event.preventDefault();
-  event.stopPropagation();
-  container.classList.add("is-resizing");
-  reviewDeskSplitterEl.setPointerCapture?.(event.pointerId);
-
-  const update = (clientY) => {
-    const rect = container.getBoundingClientRect();
-    const splitter = reviewDeskSplitterEl?.getBoundingClientRect().height || 10;
-    const usableHeight = Math.max(1, rect.height - splitter);
-    setReviewDeskSourceRatio((clientY - rect.top - splitter / 2) / usableHeight);
-  };
-  const move = (moveEvent) => update(moveEvent.clientY);
-  const stop = () => {
-    container.classList.remove("is-resizing");
-    reviewDeskSplitterEl.releasePointerCapture?.(event.pointerId);
-    window.removeEventListener("pointermove", move);
-    window.removeEventListener("pointerup", stop);
-    window.removeEventListener("pointercancel", stop);
-  };
-
-  update(event.clientY);
-  window.addEventListener("pointermove", move);
-  window.addEventListener("pointerup", stop, { once: true });
-  window.addEventListener("pointercancel", stop, { once: true });
-}
-
-function isReviewDeskLinkedToFinal() {
-  return !!teachTextReviewLabel() && !!teachTextBodyInput?.value.trim();
-}
-
-// The Review Desk body has its own lock (nothing to review until the manuscript
-// is Final) and the instance may separately hold no write lease. Both are
-// reasons, registered in one place, so neither can unlock the other's surface.
-let reviewDeskBodyLocked = true;
-
-function setReviewDeskBodyLocked(locked) {
-  reviewDeskBodyLocked = locked !== false;
-  window.AISystem6WriteLease?.syncReadOnlySurface?.();
-}
-
-window.AISystem6WriteLease?.registerReadOnlyRule?.(
-  (element) => element === reviewDeskBodyInput && reviewDeskBodyLocked,
-);
-
-function syncReviewDeskAvailability() {
-  const ready = isReviewDeskLinkedToFinal();
-  const reviewWin = getWindow("reviewDesk");
-  reviewWin?.classList.toggle("is-review-locked", !ready);
-  // Goal #2 empty-next: locked desk marks one next step; lens chrome stays
-  // secondary until a final manuscript is linked.
-  if (ready) reviewWin?.removeAttribute("data-empty");
-  else reviewWin?.setAttribute("data-empty", "");
-  if (reviewDeskBodyInput) {
-    setReviewDeskBodyLocked(!ready);
-    reviewDeskBodyInput.classList.toggle("is-hidden", !ready);
-    if (!ready) {
-      reviewDeskBodyInput.value = "";
-      reviewDeskDirty = false;
-    }
-  }
-  reviewDeskPreviewEl?.classList.add("is-hidden");
-  reviewDeskEmptyNoteEl?.classList.toggle("is-hidden", ready);
-  reviewDeskEmptyNoteEl?.classList.add("empty-next-note");
-  if (reviewDeskEmptyNoteEl) reviewDeskEmptyNoteEl.dataset.emptyNext = ready ? "0" : "1";
-  const startButton = reviewDeskEmptyNoteEl?.querySelector("button");
-  const hasManuscript = typeof isTeachTextManuscriptRole === "function" && isTeachTextManuscriptRole() && !!teachTextBodyInput?.value.trim();
-  if (startButton) {
-    startButton.dataset.action = hasManuscript ? "advance-manuscript-to-review" : "open-teachtext";
-    startButton.dataset.i18n = hasManuscript ? "to_review" : "to_manuscript";
-    startButton.textContent = t(startButton.dataset.i18n);
-    startButton.classList.add("default");
-  }
-  const emptyMessage = reviewDeskEmptyNoteEl?.querySelector("p:not(.review-lens-empty-follow)");
-  if (emptyMessage) {
-    emptyMessage.dataset.i18n = hasManuscript ? "review_desk_requires_final" : "writing_review_needs_text";
-    emptyMessage.textContent = t(emptyMessage.dataset.i18n);
-  }
-  // A rebuild waiting for the writer shows through the lock; the guest tools
-  // draw its card, so they load only when one is waiting.
-  if (!ready && window.AISystem6RunReceipts?.queryReceipts?.({ projectId: activeProjectId, limit: 50, includeRunning: true })
-    ?.some((file) => file.rebuildPack && file.runReceipt?.checkpointState === "awaitingCommit")) {
-    ensureGuestToolsModule().then(() => window.AISystem6GuestTools?.renderGuestReviews?.()).catch(() => {});
-  }
-  updateReviewDeskStatusTitle();
-  updateReviewDeskStats();
-  syncReviewDeskLensCopy(getReviewDeskLens());
-  updateMenuState();
-}
-
-function syncReviewDeskFromTeachText({ force = false } = {}) {
-  if (!teachTextReviewLabel()) return;
-  if (!reviewDeskBodyInput || (!force && reviewDeskDirty)) return;
-  const section = currentReviewDeskSectionBlock();
-  const sectionText = section?.text || teachTextBodyInput.value || "";
-  if (reviewDeskBodyInput.value !== sectionText) {
-    reviewDeskBodyInput.value = sectionText;
-  }
-  reviewDeskDirty = false;
-  reviewDeskBodyInput.scrollTop = 0;
-  updateReviewDeskStats();
-  syncReviewDeskPreview({ force: true });
-}
-
-function appendReviewFeedbackToBody(markdown) {
-  const clean = stripRebuildMarkdownFence(String(markdown || "")).trim();
-  if (!clean) return;
-  // Keep the active lens (Reader's Eye / Listener's Ear / …); do not collapse
-  // it back to the shared facts panel label.
-  setReviewDeskMode(getReviewDeskLens());
-  const target = getReviewDeskMode() === "style" ? styleSheetResultsEl : claimResultsEl;
-  if (target) target.innerHTML = markdownToSystemHtml(clean);
-  updateMenuState();
-}
-
-function syncReviewDeskToTeachText() {
-  if (!teachTextReviewLabel()) {
-    setStatus(t("teachtext_review_requires_final"));
-    return false;
-  }
-  if (!reviewDeskBodyInput) return;
-  const fullText = teachTextBodyInput.value || "";
-  const section = currentReviewDeskSectionBlock(fullText);
-  const sectionText = reviewDeskBodyInput.value || "";
-  const start = Math.max(0, section?.offset || 0);
-  const end = section ? Math.min(fullText.length, start + section.text.length) : fullText.length;
-  const nextText = section
-    ? `${fullText.slice(0, start)}${sectionText}${fullText.slice(end)}`
-    : sectionText;
-  if (teachTextBodyInput.value !== nextText) {
-    teachTextBodyInput.value = nextText;
-  }
-  reviewDeskDirty = false;
-  markTeachTextModified();
-  if (typeof syncTeachTextToLinkedProjectMarkdown === "function") {
-    syncTeachTextToLinkedProjectMarkdown();
-  }
-  renderClaimCheckSections();
-  renderStyleCheckSections();
-  updateReviewDeskStatusTitle();
-  updateReviewDeskStats();
-  updateTeachTextBoundaries();
-  updateTeachTextTranslateButton();
-  updateTeachTextBilingualExportButton();
-  updateTeachTextDeskState();
-  scheduleTeachTextTabSave();
-  updateMenuState();
-  return true;
-}
-
-function currentReviewDeskSectionIndex(sections = getTeachTextSectionBlocks()) {
-  const activeIndex = Number.isFinite(selectedStyleSectionIndex) ? selectedStyleSectionIndex : selectedClaimSectionIndex;
-  return Math.max(0, Math.min(Math.max(0, sections.length - 1), Number(activeIndex) || 0));
-}
-
-function currentReviewDeskSectionBlock(body = teachTextBodyInput?.value || "") {
-  const sections = getTeachTextSectionBlocks(body);
-  if (!sections.length) return null;
-  return sections[currentReviewDeskSectionIndex(sections)] || sections[0];
-}
-
-function textareaLineHeight(element) {
-  if (!element) return 20;
-  const styles = window.getComputedStyle(element);
-  const parsedLineHeight = Number.parseFloat(styles.lineHeight);
-  const fontSize = Number.parseFloat(styles.fontSize) || 16;
-  return Number.isFinite(parsedLineHeight) ? parsedLineHeight : fontSize * 1.4;
-}
-
-function textareaOffsetForScroll(element) {
-  if (!element) return 0;
-  const lineIndex = Math.max(0, Math.floor(element.scrollTop / textareaLineHeight(element)));
-  const lines = String(element.value || "").split("\n");
-  let offset = 0;
-  for (let index = 0; index < Math.min(lineIndex, lines.length); index += 1) {
-    offset += lines[index].length + 1;
-  }
-  return Math.max(0, Math.min(String(element.value || "").length, offset));
-}
-
-function scrollTextareaToOffset(element, offset = 0) {
-  if (!element) return;
-  const source = String(element.value || "");
-  const target = Math.max(0, Math.min(source.length, Number(offset) || 0));
-  const lineIndex = source.slice(0, target).split("\n").length - 1;
-  element.scrollTop = Math.max(0, lineIndex * textareaLineHeight(element) - element.clientHeight * 0.18);
-}
-
-function sectionIndexForOffset(sections, offset = 0) {
-  if (!sections.length) return 0;
-  const target = Math.max(0, Number(offset) || 0);
-  let selected = 0;
-  sections.forEach((section, index) => {
-    if ((section.offset || 0) <= target) selected = index;
-  });
-  return selected;
-}
-
-function syncReviewDeskScrollFrom(element) {
-  if (reviewDeskScrollSyncing || !teachTextReviewLabel()) return;
-  if (!teachTextBodyInput || !reviewDeskBodyInput) return;
-  const sections = getTeachTextSectionBlocks(teachTextBodyInput.value || "");
-  if (!sections.length) return;
-
-  reviewDeskScrollSyncing = true;
-  if (element === teachTextBodyInput) {
-    const fullOffset = textareaOffsetForScroll(teachTextBodyInput);
-    const index = sectionIndexForOffset(sections, fullOffset);
-    const section = sections[index];
-    selectedStyleSectionIndex = index;
-    selectedClaimSectionIndex = index;
-    renderStyleCheckSections();
-    renderClaimCheckSections();
-    syncReviewDeskFromTeachText({ force: true });
-    scrollTextareaToOffset(reviewDeskBodyInput, Math.max(0, fullOffset - (section?.offset || 0)));
-  } else {
-    const section = currentReviewDeskSectionBlock(teachTextBodyInput.value || "");
-    const sectionOffset = (section?.offset || 0) + textareaOffsetForScroll(reviewDeskBodyInput);
-    scrollTextareaToOffset(teachTextBodyInput, sectionOffset);
-  }
-  requestAnimationFrame(() => {
-    reviewDeskScrollSyncing = false;
-  });
-}
-
-function syncReviewDeskPreview({ force = false } = {}) {
-  if (!reviewDeskPreviewEl || !reviewDeskBodyInput) return;
-  if (!force && reviewDeskPreviewEl.classList.contains("is-hidden")) return;
-  const value = reviewDeskBodyInput.value.trim();
-  reviewDeskPreviewEl.innerHTML = value
-    ? markdownToSystemHtml(resolveTeachTextImageMarkdown(reviewDeskBodyInput.value, { preview: true }))
-    : `<p class="empty-folder-note">${escapeHtml(t("teachtext_preview_empty"))}</p>`;
-}
-
-function toggleReviewDeskPreview() {
-  if (!reviewDeskBodyInput || !reviewDeskPreviewEl) return;
-  const showPreview = reviewDeskPreviewEl.classList.contains("is-hidden");
-  if (showPreview) {
-    syncReviewDeskPreview({ force: true });
-    reviewDeskPreviewEl.classList.remove("is-hidden");
-    enterPreviewAtCaret(reviewDeskBodyInput, reviewDeskPreviewEl);
-    reviewDeskBodyInput.classList.add("is-hidden");
-  } else {
-    leavePreviewToCaret(reviewDeskBodyInput, reviewDeskPreviewEl);
-    reviewDeskPreviewEl.classList.add("is-hidden");
-    reviewDeskBodyInput.classList.remove("is-hidden");
-    reviewDeskBodyInput.focus();
-  }
-}
-
-async function openReviewDesk(mode = "style") {
-  // Awaited so a caller that opens a companion window right after (the
-  // manuscript beside Review Desk) does not race this window's own open+focus
-  // sequence — two un-awaited openWindow calls settle their internal lazy
-  // loads in whichever order finishes first, so the "companion" can win focus
-  // instead of the surface the writer actually asked for.
-  await openWindow("reviewDesk");
-  if (ensureTeachTextReviewState({ promoteSavedFinal: true, openTeachText: false })) {
-    syncReviewDeskFromTeachText({ force: true });
-  } else {
-    setStatus(t("teachtext_review_requires_final"));
-  }
-  renderStyleCheckSections();
-  renderClaimCheckSections();
-  setReviewDeskMode(mode);
-  syncReviewDeskAvailability();
-}
-
-// The comments lens and the version compare share one panel. The module loads
-// the first time either is asked for; until then the Review Desk carries none
-// of it.
-async function openReviewComments(tab = "comments") {
-  await openReviewDesk("comments");
-  try {
-    await ensureLazyModuleForUserAction(t("review_comments"), ensureReviewCommentsModule);
-  } catch {
-    return;
-  }
-  // The threads need more of the window than the section text above them, the
-  // first time the writer comes here; a split they drag themselves is kept.
-  if (!reviewCommentsSplitSet) {
-    reviewCommentsSplitSet = true;
-    setReviewDeskSourceRatio(0.3);
-  }
-  return window.AISystem6ReviewDeskPanel?.show(tab);
-}
-let reviewCommentsSplitSet = false;
-
-async function openReviewDeskDocument({ documentId, mode = "facts" } = {}) {
-  const file = chatFiles.find((item) => item.id === documentId && item.type === "text" && isInActiveProject(item));
-  if (!file) return false;
-  window.AISystem6TeachText?.openDocument?.(documentId);
-  await openWindow("reviewDesk");
-  getWindow("reviewDesk")?.classList.remove("is-review-locked");
-  if (reviewDeskBodyInput) {
-    setReviewDeskBodyLocked(false);
-    reviewDeskBodyInput.classList.remove("is-hidden");
-    reviewDeskBodyInput.value = String(file.body || "");
-    reviewDeskBodyInput.scrollTop = 0;
-    reviewDeskDirty = true;
-  }
-  reviewDeskPreviewEl?.classList.add("is-hidden");
-  reviewDeskEmptyNoteEl?.classList.add("is-hidden");
-  setReviewDeskMode(mode);
-  updateReviewDeskStats();
-  updateReviewDeskStatusTitle();
-  renderStyleCheckSections();
-  renderClaimCheckSections();
-  updateMenuState();
-  return true;
-}
-
-window.AISystem6ReviewDesk = Object.freeze({
-  openDocument: openReviewDeskDocument,
-});
-
-function getReviewDeskMode() {
-  const lens = getReviewDeskLens();
-  if (lens === "style") return "style";
-  if (lens === "hkrr") return "hkrr";
-  if (lens === "guests") return "guests";
-  return "facts";
-}
-
-function runReviewDeskStyleSectionCheck() {
-  if (!isReviewDeskLinkedToFinal()) return syncReviewDeskAvailability();
-  if (!syncReviewDeskToTeachText()) return;
-  setReviewDeskMode("style");
-  clearReviewFeedbackSlot("style", t("checking_style"));
-  runTeachTextStyleCheck({ sectionOnly: true });
-}
-
-function runReviewDeskFactSectionCheck() {
-  if (!isReviewDeskLinkedToFinal()) return syncReviewDeskAvailability();
-  if (!syncReviewDeskToTeachText()) return;
-  setReviewDeskMode("facts");
-  clearReviewFeedbackSlot("facts", t("running_check"));
-  runClaimCheck({ sectionOnly: true });
-}
-
-function runReviewDeskHkrrSectionCheck() {
-  if (!isReviewDeskLinkedToFinal()) return syncReviewDeskAvailability();
-  if (!syncReviewDeskToTeachText()) return;
-  setReviewDeskMode("hkrr");
-  clearReviewFeedbackSlot("hkrr", currentLanguage === "zh" ? "正在用 HKRR 审视..." : "Reviewing with HKRR...");
-  // A load failure must not leave the panel stuck on "Reviewing..." forever
-  // with no trace — ensureLazyModuleForUserAction already offers the
-  // retry/cancel modal used for every other lazy command, and a cancel still
-  // needs the slot put back into an honest, readable state.
-  ensureLazyModuleForUserAction(t("quick_draft_chip_hkrr"), ensureHkrrReviewModule)
-    .then(() => runHkrrReview({ sectionOnly: true }))
-    .catch((error) => clearReviewFeedbackSlot("hkrr", t("lazy_load_failed", t("quick_draft_chip_hkrr"), error?.message || String(error))));
-}
-
-function runReviewDeskMingmingHandoffReview() {
-  if (!isReviewDeskLinkedToFinal()) return syncReviewDeskAvailability();
-  if (!syncReviewDeskToTeachText()) return;
-  setReviewDeskMode("luoluo");
-  clearReviewFeedbackSlot("luoluo", currentLanguage === "zh" ? "正在生成听者会怎么接..." : "Generating How a Listener Would Receive It...");
-  ensureLazyModuleForUserAction(t("review_mingming_handoff"), ensureMingmingHandoffReviewModule)
-    .then(() => runMingmingHandoffReview({ mode: "card", sectionOnly: true }))
-    .catch((error) => clearReviewFeedbackSlot("luoluo", t("lazy_load_failed", t("review_mingming_handoff"), error?.message || String(error))));
-}
-
-function runReviewDeskMingmingHandoffBackstageReview() {
-  if (!isReviewDeskLinkedToFinal()) return syncReviewDeskAvailability();
-  if (!syncReviewDeskToTeachText()) return;
-  setReviewDeskMode("facts");
-  clearReviewFeedbackSlot("facts", currentLanguage === "zh" ? "正在生成交付后台审校..." : "Generating backstage handoff review...");
-  ensureLazyModuleForUserAction(t("review_mingming_handoff_backstage"), ensureMingmingHandoffReviewModule)
-    .then(() => runMingmingHandoffReview({ mode: "backstage", sectionOnly: true }))
-    .catch((error) => clearReviewFeedbackSlot("facts", t("lazy_load_failed", t("review_mingming_handoff_backstage"), error?.message || String(error))));
-}
-
-async function viewReviewDeskManuscript({ edit = false } = {}) {
-  if (!ensureTeachTextReviewState({ promoteSavedFinal: true, openTeachText: false })) {
-    await openWindow("teachText");
-    setStatus(t("teachtext_review_requires_final"));
-    return;
-  }
-  syncReviewDeskToTeachText();
-  await openWindow("teachText");
-  await openWindow("reviewDesk");
-  syncReviewDeskFromTeachText({ force: true });
-  const section = currentReviewDeskSectionBlock(teachTextBodyInput.value || "");
-  if (section) {
-    scrollTextareaToOffset(teachTextBodyInput, section.offset || 0);
-  }
-  if (edit) {
-    showTeachTextEditor({ focus: false });
-    if (section) {
-      teachTextBodyInput.setSelectionRange(section.offset || 0, section.offset || 0);
-      scrollTextareaToOffset(teachTextBodyInput, section.offset || 0);
-    }
-    await openWindow("teachText");
-    teachTextBodyInput.focus();
-    return;
-  }
-  showTeachTextPreview({ focus: false, preserveScroll: false });
-  if (section && teachTextPreviewEl && typeof scrollRatioForElement === "function" && typeof setElementScrollRatio === "function") {
-    setElementScrollRatio(teachTextPreviewEl, scrollRatioForElement(teachTextBodyInput));
-  }
-  layoutReviewDeskWithManuscript();
-  requestAnimationFrame(layoutReviewDeskWithManuscript);
-  clearStatus();
-}
-
-function layoutReviewDeskWithManuscript() {
-  const teachWin = getWindow("teachText");
-  const reviewWin = getWindow("reviewDesk");
-  const desktop = document.querySelector(".desktop");
-  if (!teachWin || !reviewWin || !desktop) return;
-
-  const padding = 18;
-  const gap = 12;
-  const top = 28;
-  const bottom = 18;
-  const avoidance = typeof getDesktopAvoidanceInsets === "function"
-    ? getDesktopAvoidanceInsets({ margin: padding, iconGap: 48 })
-    : { left: padding, right: padding };
-  const iconColumn = document.querySelector(".icon-column");
-  const iconRect = iconColumn?.getBoundingClientRect();
-  const iconGutter = iconRect && iconRect.width > 0 ? iconRect.width + 48 : 0;
-  const availableWidth = Math.max(320, desktop.clientWidth - avoidance.left - avoidance.right - iconGutter - padding);
-  const availableHeight = Math.max(360, desktop.clientHeight - top - bottom);
-  const left = avoidance.left;
-  const sideBySide = availableWidth >= 980;
-
-  [teachWin, reviewWin].forEach((win) => {
-    win.classList.remove("is-collapsed");
-    win.style.right = "auto";
-    win.style.maxWidth = "";
-    win.style.maxHeight = "";
-    win.style.transform = "none";
-    win.dataset.zoomed = "false";
-  });
-
-  if (sideBySide) {
-    const width = Math.floor((availableWidth - gap) / 2);
-    Object.assign(teachWin.style, {
-      left: `${left}px`,
-      top: `${top}px`,
-      width: `${width}px`,
-      height: `${availableHeight}px`,
-    });
-    Object.assign(reviewWin.style, {
-      left: `${left + width + gap}px`,
-      top: `${top}px`,
-      width: `${width}px`,
-      height: `${availableHeight}px`,
-    });
-  } else {
-    const height = Math.floor((availableHeight - gap) / 2);
-    Object.assign(teachWin.style, {
-      left: `${left}px`,
-      top: `${top}px`,
-      width: `${availableWidth}px`,
-      height: `${height}px`,
-    });
-    Object.assign(reviewWin.style, {
-      left: `${left}px`,
-      top: `${top + height + gap}px`,
-      width: `${availableWidth}px`,
-      height: `${height}px`,
-    });
-  }
-}
+// The Review Desk window moved whole into TypeScript + Preact (stack plan P3):
+// its lens, empty-next state, body sync, section picker, splitter, preview,
+// manuscript layout and lens commands live in
+// packages/desk-islands/src/windows/review-desk/ and are installed by
+// app/islands/desk-review-desk.js, which the boot bundle runs right after this
+// file. What stays here: the Project CD export below (a command that burns a
+// file into another application, like the route commands writing-flow kept)
+// and the check engines it calls, which TeachText and the menus share.
 
 function reviewDeskReportMarkdown() {
   const markdown = (teachTextBodyInput.value || reviewDeskBodyInput?.value || "").trim();
   if (!markdown) return null;
-  const baseName = teachTextNameInput.value || markdownDocumentTitle(markdown) || t("review_desk");
+  const baseName = teachTextNameInput.value || markdownDocumentTitle(markdown) || tr("review_desk");
   return { markdown, name: `${baseName} Reviewed` };
 }
 
 // Every successful burn leaves a durable trace in System Messages, so the
 // finish survives the receipt window and a reload.
+/** @param {any} item */
 function receiptProjectCdBurn(item) {
   if (typeof pushSystemNotification !== "function" || !item) return;
-  pushSystemNotification(t("project_cd_burn_receipt", item.title), {
+  pushSystemNotification(tr("project_cd_burn_receipt", item.title), {
     state: "done",
     windowName: "projectCd",
     messageKey: "project_cd_burn_receipt",
@@ -1145,14 +536,14 @@ async function exportReviewDeskReport() {
       setTeachTextWorkflowState("final");
       syncTeachTextLabelControl();
     } else {
-      setStatus(t("review_export_empty"));
+      setStatus(tr("review_export_empty"));
       return;
     }
   }
   if (!syncReviewDeskToTeachText()) return;
   const report = reviewDeskReportMarkdown();
   if (!report) {
-    setStatus(t("review_export_empty"));
+    setStatus(tr("review_export_empty"));
     return;
   }
 
@@ -1163,8 +554,8 @@ async function exportReviewDeskReport() {
   if (!item) return;
   markTeachTextExported("markdown");
   receiptProjectCdBurn(item);
-  await openWindow("projectCd");
-  setStatus(t("export_saved", item.title));
+  await window.AISystem6WindowManager.openWindow("projectCd");
+  setStatus(tr("export_saved", item.title));
   await showFinishingReceiptForBurn(item);
 }
 
@@ -1179,12 +570,12 @@ async function exportTeachTextToProjectCd() {
     && !isTeachTextManuscriptRole()
     && !finalManuscript
   ) {
-    setStatus(t("teachtext_manuscript_required"));
+    setStatus(tr("teachtext_manuscript_required"));
     return;
   }
   const { markdown, name } = getTeachTextMarkdown({ originalImages: true });
   if (!markdown.trim()) {
-    setStatus(t("teachtext_empty"));
+    setStatus(tr("teachtext_empty"));
     return;
   }
   const item = await addProjectCdItem(markdown, name, {
@@ -1194,8 +585,8 @@ async function exportTeachTextToProjectCd() {
   if (!item) return;
   markTeachTextExported("markdown");
   receiptProjectCdBurn(item);
-  await openWindow("projectCd");
-  setStatus(t("export_saved", item.title));
+  await window.AISystem6WindowManager.openWindow("projectCd");
+  setStatus(tr("export_saved", item.title));
   // The writing route ends at the burn, so this is where the work is
   // receipted. The receipt opens last, on top of the disc it describes, and a
   // receipt that cannot be assembled leaves the finished burn alone.
@@ -1203,35 +594,36 @@ async function exportTeachTextToProjectCd() {
 }
 
 async function printMarkdownToSlidesFromMenu() {
-  await ensureSlidesExportModule();
-  await printSlidesWithSetup();
+  await window.AISystem6LazyLoader.ensureSlidesExportModule();
+  await window.AISystem6SlidesExport?.printSlidesWithSetup?.();
 }
 
 async function printMarkdownToSlidesAiFromMenu() {
-  await ensureSlidesExportModule();
-  printActiveMarkdownToSlidesAi();
+  await window.AISystem6LazyLoader.ensureSlidesExportModule();
+  window.AISystem6SlidesExport?.printActiveMarkdownToSlidesAi?.();
 }
 
 async function generateMarpAndOpenClioStageFromMenu() {
-  await ensureSlidesExportModule();
-  generateMarpMarkdownAndOpenClioStage();
+  await window.AISystem6LazyLoader.ensureSlidesExportModule();
+  window.AISystem6SlidesExport?.generateMarpMarkdownAndOpenClioStage?.();
 }
 
 async function openClioStageApp(source = null) {
-  await ensureClioStageModule();
+  await window.AISystem6LazyLoader.ensureClioStageModule();
+  /** @type {any} */
   let clioSource = source;
   if (!clioSource) {
-    const activeName = document.querySelector(".window.is-active:not(.is-hidden)")?.dataset.window || "";
+    const activeName = /** @type {HTMLElement | null} */ (document.querySelector(".window.is-active:not(.is-hidden)"))?.dataset.window || "";
     if (activeName === "teachText" && readerHasMarpFrontmatter(teachTextBodyInput?.value || "")) {
       clioSource = {
-        title: getTeachTextDocumentName({ fallback: t("clio_stage_label") }),
+        title: getTeachTextDocumentName({ fallback: tr("clio_stage_label") }),
         markdown: teachTextBodyInput.value,
         sourceKind: "teachText",
         sourceItemId: activeTextFileId || "",
       };
     } else if (activeName === "reader" && currentReaderPage?.text && readerHasMarpFrontmatter(currentReaderPage.text)) {
       clioSource = {
-        title: currentReaderPage.fileName || currentReaderPage.title || t("clio_stage_label"),
+        title: currentReaderPage.fileName || currentReaderPage.title || tr("clio_stage_label"),
         markdown: currentReaderPage.text,
         sourceKind: "reader",
         sourceItemId: currentReaderPage.fileName || currentReaderPage.url || "",
@@ -1251,13 +643,6 @@ async function openClioStageApp(source = null) {
   window.AISystem6ClioStage?.open(clioSource || null);
 }
 
-async function openMicropolisApp() {
-  if (typeof ensureMicropolisModule === "function") {
-    await ensureMicropolisModule();
-  }
-  await window.AISystem6Micropolis?.open?.();
-}
-
 async function openTextDocumentFromDisk() {
   if (typeof openTransientFilePicker !== "function" || typeof extractFileText !== "function") return;
   openTransientFilePicker({
@@ -1267,7 +652,7 @@ async function openTextDocumentFromDisk() {
       if (!file) return;
       const extracted = await extractFileText(file);
       await newTextDocument();
-      teachTextNameInput.value = file.name.replace(/\.(?:txt|text|md|markdown|mdown|mkd)$/i, "") || t("untitled");
+      teachTextNameInput.value = file.name.replace(/\.(?:txt|text|md|markdown|mdown|mkd)$/i, "") || tr("untitled");
       teachTextBodyInput.value = String(extracted?.text || extracted || "");
       refreshTeachTextDocumentState();
       setTeachTextStatus("modified");
@@ -1288,7 +673,7 @@ async function openTextDocumentFromDisk() {
 async function publishActiveManuscriptToBlog() {
   const win = document.querySelector('.window.is-active:not(.is-hidden)[data-window="teachText"]')
     || document.querySelector('.window:not(.is-hidden)[data-window="teachText"]');
-  const textarea = win?.querySelector(".mde-input") || win?.querySelector("textarea");
+  const textarea = /** @type {HTMLTextAreaElement | null} */ (win?.querySelector(".mde-input") || win?.querySelector("textarea") || null);
   const body = String(textarea?.value || "").trim();
   const dispatch = window.AISystem6ApplicationRegistry?.dispatchApplicationIntent;
   if (!body || typeof dispatch !== "function") {
@@ -1321,9 +706,9 @@ async function publishActiveManuscriptToBlog() {
 
 function cycleWritingFocusMode() {
   const active = document.activeElement;
-  const textarea = active?.classList?.contains("mde-input")
+  const textarea = /** @type {HTMLTextAreaElement | null} */ (active?.classList?.contains("mde-input")
     ? active
-    : document.querySelector(".window.is-active:not(.is-hidden) .mde-input:not(.is-hidden)");
+    : document.querySelector(".window.is-active:not(.is-hidden) .mde-input:not(.is-hidden)"));
   if (!textarea) return;
 
   const mode = mdeCycleFocusMode(textarea);
@@ -1336,12 +721,12 @@ function cycleWritingFocusMode() {
 // preference (ai-system6-writing-focus), so nothing here owns a second copy.
 function toggleWritingFocusMode() {
   const active = document.activeElement;
-  const textarea = active?.classList?.contains("mde-input")
+  const textarea = /** @type {HTMLTextAreaElement | null} */ (active?.classList?.contains("mde-input")
     ? active
-    : document.querySelector(".window.is-active:not(.is-hidden) .mde-input:not(.is-hidden)");
+    : document.querySelector(".window.is-active:not(.is-hidden) .mde-input:not(.is-hidden)"));
   if (!textarea) return;
 
-  const surface = textarea.closest(".mde-surface");
+  const surface = /** @type {HTMLElement | null} */ (textarea.closest(".mde-surface"));
   const current = surface?.dataset.mdeFocusMode || mdeStoredFocusMode();
   const mode = mdeSetFocusMode(textarea, current === "off" ? "sentence" : "off");
   window.AISystem6WritingFocus?.syncButtons?.(mode);
@@ -1350,7 +735,7 @@ function toggleWritingFocusMode() {
 }
 
 function toggleWritingPreviewForActiveWindow() {
-  const name = document.querySelector(".window.is-active:not(.is-hidden)")?.dataset.window;
+  const name = /** @type {HTMLElement | null} */ (document.querySelector(".window.is-active:not(.is-hidden)"))?.dataset.window;
   if (name === "quickDraft") return window.AISystem6QuickDraft?.togglePreview?.();
   if (name === "questionSheet") return toggleTeachTextSurfacePreview("questionSheet");
   if (name === "outline") return toggleTeachTextSurfacePreview("outline");
@@ -1361,33 +746,33 @@ function toggleWritingPreviewForActiveWindow() {
 
 async function openSystemConceptDocMap() {
   try {
-    setStatus(t("concept_docmap_opening"));
+    setStatus(tr("concept_docmap_opening"));
     const concepts = await ensureSystemConceptsData();
     await ensureDocMapModule();
-    await ensureDocMapMarkmap();
+    await window.AISystem6DocMap?.ensureDocMapMarkmap();
     if (typeof concepts.buildDocMap !== "function") throw new Error("concept_docmap_generator_missing");
     const map = await concepts.buildDocMap(currentLanguage);
     showDocMap(map, {
       focus: true,
-      statusMessage: t("concept_docmap_opened"),
+      statusMessage: tr("concept_docmap_opened"),
     });
   } catch (error) {
     console.warn("AI System 6 offline concept DocMap could not open", error);
-    setStatus(t("concept_docmap_unavailable"));
+    setStatus(tr("concept_docmap_unavailable"));
   }
 }
 
 async function openSystemConceptClioStage() {
   try {
-    setStatus(t("concept_slides_opening"));
+    setStatus(tr("concept_slides_opening"));
     const concepts = await ensureSystemConceptsData();
     if (typeof concepts.buildSlides !== "function") throw new Error("concept_slides_generator_missing");
     const slides = await concepts.buildSlides(currentLanguage);
     await openClioStageApp(slides);
-    setStatus(t("concept_slides_opened"));
+    setStatus(tr("concept_slides_opened"));
   } catch (error) {
     console.warn("AI System 6 offline concept slides could not open", error);
-    setStatus(t("concept_slides_unavailable"));
+    setStatus(tr("concept_slides_unavailable"));
   }
 }
 
@@ -1396,7 +781,7 @@ async function playWritingDemoFromGuide() {
   if (typeof activateWorkspaceProfile === "function") {
     await activateWorkspaceProfile(workspaceProfileWriting, { openDefault: false, persist: false });
   }
-  await ensureWritingDemoModule();
+  await window.AISystem6LazyLoader.ensureWritingDemoModule();
   await window.AISystem6WritingDemo?.play?.();
 }
 
@@ -1406,107 +791,108 @@ async function playWelcomeTour() {
   // files still have to arrive: a desk served from an offline cache that
   // lacks them says so instead of doing nothing.
   try {
-    await ensureWritingDemoModule();
+    await window.AISystem6LazyLoader.ensureWritingDemoModule();
   } catch {
-    setStatus(t("about_tour_offline"), { notify: true });
+    setStatus(tr("about_tour_offline"), { notify: true });
     return false;
   }
   await window.AISystem6WritingDemo?.playTeaser?.();
 }
 
 let applicationActionHandlersCache = null;
+/** @type {any} */
 let applicationCommandRegistryCache = null;
 let applicationCommandRegistryRuntimeCount = -1;
 
 function getApplicationActionHandlers() {
   return applicationActionHandlersCache ||= {
-    "close-about": () => closeWindow("about"),
-    "close-print-directory": () => closeWindow("printDirectory", true),
-    "close-page-setup": () => closeWindow("pageSetup", true),
+    "close-about": () => window.AISystem6WindowManager.closeWindow("about"),
+    "close-print-directory": () => window.AISystem6WindowManager.closeWindow("printDirectory", true),
+    "close-page-setup": () => window.AISystem6WindowManager.closeWindow("pageSetup", true),
     "page-setup": () => openPageSetup(),
-    "print-current": () => printCurrentTeachTextDocument(),
+    "print-current": () => window.AISystem6CdPrint?.printCurrentTeachTextDocument?.(),
     // Arrow-wrapped on purpose. Both names are lazy stubs that config.js
     // installs, and a bare reference here would capture the value the name
     // held when this table was built, which is undefined.
-    "export-document-word": () => exportActiveDocumentAsWord(),
+    "export-document-word": () => window.AISystem6CdPrint?.exportActiveDocumentAsWord?.(),
     // N14 来回: both halves load with the round-trip module, engine first.
     "send-manuscript-review": async () => {
-      await ensureLazyModuleForUserAction(t("send_manuscript_review"), ensureManuscriptRoundTripModule);
+      await ensureLazyModuleForUserAction(tr("send_manuscript_review"), window.AISystem6LazyLoader.ensureManuscriptRoundTripModule);
       return window.AISystem6ManuscriptRoundTripUI?.openSendReview?.();
     },
     "import-manuscript-return": async () => {
-      await ensureLazyModuleForUserAction(t("roundtrip_return_title"), ensureManuscriptRoundTripModule);
+      await ensureLazyModuleForUserAction(tr("roundtrip_return_title"), window.AISystem6LazyLoader.ensureManuscriptRoundTripModule);
       return window.AISystem6ManuscriptRoundTripUI?.openReturnImport?.();
     },
-    "export-project-cd-word": () => exportSelectedProjectCdItemAsWord(),
+    "export-project-cd-word": () => window.AISystem6CdPrint?.exportSelectedProjectCdItemAsWord?.(),
     "install-web-app": () => window.AISystem6WebPlatform?.installWebApp?.(),
     "export-project-backup": exportActiveProjectDisk,
     "reveal-active-chat-file": () => {
       const fileId = activeChatFileId || selectedChatFileId;
-      if (!fileId || !revealChatFileInFinder(fileId)) setStatus(t("no_project_mounted"));
+      if (!fileId || !revealChatFileInFinder(fileId)) setStatus(tr("no_project_mounted"));
     },
     "start-new-clio-chat": startNewClioTalkConversation,
-    "clio-search": () => window.AISystem6ClioTalkShell?.search(),
+    "clio-search": () => /** @type {any} */ (window.AISystem6ClioTalkShell)?.search?.(),
     "start-temporary-clio-chat": startTemporaryClioTalkConversation,
-    "replay-clio-introduction": () => openAboutFirstTime(),
-    "skip-clio-introduction": () => completeClioOnboarding("skipped"),
-    "use-this-window-for-clio": useThisWindowForClio,
+    "replay-clio-introduction": () => wg.openAboutFirstTime(),
+    "skip-clio-introduction": () => wg.completeClioOnboarding("skipped"),
+    "use-this-window-for-clio": () => wg.useThisWindowForClio(),
     "remember-chat-as-project-memory": async () => {
       const file = await createProjectMemoryDraft();
-      if (file) setStatus(t("project_memory_confirmed_and_saved"));
+      if (file) setStatus(tr("project_memory_confirmed_and_saved"));
     },
     "toggle-project-memory": () => {
-      if (!toggleSelectedProjectMemory()) setStatus(t("select_finder_item_first"));
+      if (!toggleSelectedProjectMemory()) setStatus(tr("select_finder_item_first"));
     },
     "attach-retrospective-next-task": () => {
-      if (!attachSelectedRetrospectiveToNextTask()) return setStatus(t("select_finder_item_first"));
-      setStatus(t("retrospective_attached_to_the_next_task"));
+      if (!attachSelectedRetrospectiveToNextTask()) return setStatus(tr("select_finder_item_first"));
+      setStatus(tr("retrospective_attached_to_the_next_task"));
     },
     "create-skill-draft-from-retrospective": async () => {
-      if (!selectedChatFileId) return setStatus(t("select_finder_item_first"));
+      if (!selectedChatFileId) return setStatus(tr("select_finder_item_first"));
       await createSkillDraftFromSelectedRetrospective();
     },
     "create-project-skill-from-draft": async () => {
-      if (!await createProjectSkillFromSelectedDraft()) setStatus(t("select_finder_item_first"));
+      if (!await createProjectSkillFromSelectedDraft()) setStatus(tr("select_finder_item_first"));
     },
     "toggle-project-skill": () => {
-      if (!toggleSelectedProjectSkill()) setStatus(t("select_finder_item_first"));
+      if (!toggleSelectedProjectSkill()) setStatus(tr("select_finder_item_first"));
     },
     "configure-skill-auto-call": async () => {
-      if (!await configureSkillAutoCall()) setStatus(t("no_project_mounted"));
+      if (!await configureSkillAutoCall()) setStatus(tr("no_project_mounted"));
     },
     "disable-auto-called-skill": async () => {
-      if (!await disableAutoCalledSkillFromSelectedReceipt()) setStatus(t("select_finder_item_first"));
+      if (!await disableAutoCalledSkillFromSelectedReceipt()) setStatus(tr("select_finder_item_first"));
     },
     "view-modification-suggestion-diff": async () => {
-      if (!await viewSelectedTeachTextModificationSuggestionDiff()) setStatus(t("select_finder_item_first"));
+      if (!await viewSelectedTeachTextModificationSuggestionDiff()) setStatus(tr("select_finder_item_first"));
     },
     "accept-modification-suggestion": async () => {
-      if (!await acceptSelectedTeachTextModificationSuggestion()) setStatus(t("select_finder_item_first"));
+      if (!await acceptSelectedTeachTextModificationSuggestion()) setStatus(tr("select_finder_item_first"));
     },
     "reject-modification-suggestion": () => {
-      if (!rejectSelectedTeachTextModificationSuggestion()) setStatus(t("select_finder_item_first"));
+      if (!rejectSelectedTeachTextModificationSuggestion()) setStatus(tr("select_finder_item_first"));
     },
     "create-task-config-from-draft": () => {
-      if (!createTaskConfigFromSelectedDraft()) setStatus(t("select_finder_item_first"));
+      if (!createTaskConfigFromSelectedDraft()) setStatus(tr("select_finder_item_first"));
     },
     "run-task-config": async () => {
-      if (!await runSelectedTaskConfig()) setStatus(t("task_config_is_invalid_missing_files"));
+      if (!await runSelectedTaskConfig()) setStatus(tr("task_config_is_invalid_missing_files"));
     },
-    "pause-task-config": () => { if (!setTaskConfigLifecycle("paused")) setStatus(t("select_finder_item_first")); },
+    "pause-task-config": () => { if (!setTaskConfigLifecycle("paused")) setStatus(tr("select_finder_item_first")); },
     "complete-task-config": async () => {
-      if (!setTaskConfigLifecycle("completed")) return setStatus(t("select_finder_item_first"));
+      if (!setTaskConfigLifecycle("completed")) return setStatus(tr("select_finder_item_first"));
       await saveClioTalkRetrospective();
     },
-    "resume-task-config": () => { if (!resumeSelectedTaskConfig()) setStatus(t("select_finder_item_first")); },
-    "cancel-task-config": () => { if (!setTaskConfigLifecycle("cancelled")) setStatus(t("select_finder_item_first")); },
-    "create-task-checkpoint": () => { if (!createTaskCheckpoint()) setStatus(t("select_finder_item_first")); },
-    "restore-task-checkpoint": async () => { if (!await restoreSelectedTaskCheckpoint()) setStatus(t("select_finder_item_first")); },
+    "resume-task-config": () => { if (!resumeSelectedTaskConfig()) setStatus(tr("select_finder_item_first")); },
+    "cancel-task-config": () => { if (!setTaskConfigLifecycle("cancelled")) setStatus(tr("select_finder_item_first")); },
+    "create-task-checkpoint": () => { if (!createTaskCheckpoint()) setStatus(tr("select_finder_item_first")); },
+    "restore-task-checkpoint": async () => { if (!await restoreSelectedTaskCheckpoint()) setStatus(tr("select_finder_item_first")); },
     "install-mounted-skill": async () => {
-      if (!await installMountedSkillPackage()) setStatus(t("skill_package_is_invalid_or_not"));
+      if (!await installMountedSkillPackage()) setStatus(tr("skill_package_is_invalid_or_not"));
     },
     "preview-mounted-skill": async () => {
-      if (!await previewMountedSkillPackage()) setStatus(t("skill_package_is_invalid_or_not"));
+      if (!await previewMountedSkillPackage()) setStatus(tr("skill_package_is_invalid_or_not"));
     },
     "eject-menu-selection": ejectMenuSelection,
     "set-startup-project": setStartupProjectFromSelection,
@@ -1519,7 +905,7 @@ function getApplicationActionHandlers() {
     "new-document": () => {
       // Draft Desk is a first-class application: its commands enter through
       // its public API, never through another app's internal functions.
-      const activeWin = document.querySelector(".window.is-active:not(.is-hidden)");
+      const activeWin = /** @type {HTMLElement | null} */ (document.querySelector(".window.is-active:not(.is-hidden)"));
       if (activeWin?.dataset.window === "quickDraft") {
         return window.AISystem6QuickDraft?.newDocument?.() || newTextDocument();
       }
@@ -1528,7 +914,7 @@ function getApplicationActionHandlers() {
     "new-folder": createFolderFromMenu,
     // N4: ⌘N/new dispatches eagerly so the key works before office-new loads;
     // the module takes the command over (with its own availability) once in.
-    "new-office-document": () => ensureLazyModuleForUserAction(t("new_office_document"), ensureOfficeNewModule).then(() => window.AISystem6OfficeNew.open()),
+    "new-office-document": () => ensureLazyModuleForUserAction(tr("new_office_document"), ensureOfficeNewModule).then(() => window.AISystem6OfficeNew.open()),
     "duplicate-selection": duplicateFinderMenuSelection,
     // The Apple menu's "Start Writing Route" carries its own id because
     // balloon help and the workspace-capability gate both address it by name.
@@ -1537,7 +923,7 @@ function getApplicationActionHandlers() {
     // markup and none of them pressed it.
     "guide-start-route": openWritingStudio,
     "minimize-window": () => {
-      const win = document.querySelector(".window.is-active[data-window]");
+      const win = /** @type {HTMLElement | null} */ (document.querySelector(".window.is-active[data-window]"));
       if (win) minimizeWindow(win);
     },
     // NeXTSTEP 3.3's three window verbs are runtime commands registered in
@@ -1548,7 +934,7 @@ function getApplicationActionHandlers() {
     // own engines (zoomWindow, window-fullscreen.js) and answer for themselves
     // in the availability map, so they register here beside Minimize.
     "zoom-window": () => {
-      const win = document.querySelector(".window.is-active[data-window]");
+      const win = /** @type {HTMLElement | null} */ (document.querySelector(".window.is-active[data-window]"));
       if (win) zoomWindow(win);
     },
     "toggle-full-screen-window": () => {
@@ -1576,13 +962,13 @@ function getApplicationActionHandlers() {
     // already names the place, so pressing it should land you in the sentence
     // and nowhere else. It still needs the lazy half, which owns the caret
     // restore, so the module is ensured rather than referenced bare.
-    "resume-my-place": async () => { await ensureTodoDaModule(); await resumeMyPlace(); },
+    "resume-my-place": async () => { await window.AISystem6LazyLoader.ensureTodoDaModule(); await resumeMyPlace(); },
     "clear-notifications": clearSystemNotifications,
     "run-rebuild-flow": () => runRebuildFlow(),
     "hand-in-rebuild-flow": () => handInRebuildFlow(),
     "rebuild-merge-section": () => mergeRebuildSection(),
     "rebuild-stop": () => stopRebuildFlow(),
-    "close-rebuild-flow": () => closeWindow("rebuildFlow", true),
+    "close-rebuild-flow": () => window.AISystem6WindowManager.closeWindow("rebuildFlow", true),
     "toggle-compose-tools": toggleComposeToolsMenu,
     "versions-compare": () => compareSelectedDocumentVersions(),
     "versions-restore": () => restoreSelectedDocumentVersion(),
@@ -1595,18 +981,18 @@ function getApplicationActionHandlers() {
     "hold-that-thought": () => holdThatThought(),
     // The menu's third row is the other moment: it goes straight to the pile
     // rather than catching something new.
-    "open-hold-thought": async () => { await ensureTodoDaModule(); await openStickies("held"); },
+    "open-hold-thought": async () => { await window.AISystem6LazyLoader.ensureTodoDaModule(); await openStickies("held"); },
     // Bare references to lazy-stubbed functions freeze whatever the name held
     // when this table was built, so the stub that loads the module never runs
     // and the command dies without a word. Call through the name instead.
-    "generate-outline": () => generateOutline(),
-    "organize-question-sheet": () => organizeQuestionSheet(),
+    "generate-outline": () => oc?.generateOutline?.(),
+    "organize-question-sheet": () => oc?.organizeQuestionSheet?.(),
     "toggle-writing-eli5": () => { void toggleWritingExplanationLens(); },
     "add-question-sheet-photo": () => addQuestionSheetPhotos(),
     "scrapbook-clip-picture": () => clipPictureToScrapbookFromPicker(),
     "scrapbook-read-picture": () => readSelectedScrapPicture(),
     // S03: only the user's acceptance moves an open question's status.
-    "scrapbook-mark-open-question": () => markSelectedScrapAsOpenQuestion(),
+    "scrapbook-mark-open-question": () => window.AISystem6Scrapbook.markSelectedScrapAsOpenQuestion(),
     "scrapbook-keep-reading": () => keepScrapReadingProposal(),
     "scrapbook-discard-reading": () => discardScrapReadingProposal(),
     "toggle-question-preview": () => toggleTeachTextSurfacePreview("questionSheet"),
@@ -1627,15 +1013,15 @@ function getApplicationActionHandlers() {
     "toggle-outline-cards": () => toggleOutlineCardsView(),
     "question-sheet-view-page": () => setQuestionSheetView("page"),
     "question-sheet-view-cards": () => setQuestionSheetView("cards"),
-    "outline-tree-up": () => outlineTreeCommand((tree, id) => outlineTreeMove(tree, id, -1)),
-    "outline-tree-down": () => outlineTreeCommand((tree, id) => outlineTreeMove(tree, id, 1)),
+    "outline-tree-up": () => outlineTreeCommand((/** @type {any} */ tree, /** @type {string} */ id) => outlineTreeMove(tree, id, -1)),
+    "outline-tree-down": () => outlineTreeCommand((/** @type {any} */ tree, /** @type {string} */ id) => outlineTreeMove(tree, id, 1)),
     "outline-tree-promote": () => outlineTreeCommand(outlineTreePromote),
     "outline-tree-demote": () => outlineTreeCommand(outlineTreeDemote),
     "outline-tree-write": () => writeSelectedOutlineSection(),
-    "expand-outline": () => expandOutline(),
-    "mingming-outline": () => runOutlineOperation("mingming"),
-    "reduce-outline": () => runOutlineOperation("reduce"),
-    "structure-outline": () => runOutlineOperation("structure"),
+    "expand-outline": () => oc?.expandOutline?.(),
+    "mingming-outline": () => oc?.runOutlineOperation?.("mingming"),
+    "reduce-outline": () => oc?.runOutlineOperation?.("reduce"),
+    "structure-outline": () => oc?.runOutlineOperation?.("structure"),
     "advance-outline-to-drafts": () => advanceOutlineToSectionDrafts(),
     "toggle-outline-preview": () => toggleTeachTextSurfacePreview("outline"),
     "draft-selected-section": () => draftSelectedOutlineSection(),
@@ -1643,30 +1029,30 @@ function getApplicationActionHandlers() {
     "toggle-draft-preview": () => toggleTeachTextSurfacePreview("sectionDrafts"),
     "previous-section-draft": () => showAdjacentSectionDraft(-1),
     "next-section-draft": () => showAdjacentSectionDraft(1),
-    "polish-draft": () => polishDraft(),
-    "suggest-draft": () => suggestDraft(),
+    "polish-draft": () => oc?.polishDraft?.(),
+    "suggest-draft": () => oc?.suggestDraft?.(),
     // Every other cross-module action awaits its lazy module before touching
     // the global it registers (find-change, docmap, …). These two skipped
     // that guard: if Section Drafts' window-registry lazy.ensure has not
     // resolved yet for any reason, window.AISystem6QuickDraftAI is
     // undefined and the optional-chain calls below silently do nothing.
     "eli5-rewrite-section": async () => {
-      if (typeof ensureWritingFlowModule === "function") await ensureWritingFlowModule();
+      if (typeof window.AISystem6LazyLoader?.ensureWritingFlowModule === "function") await window.AISystem6LazyLoader.ensureWritingFlowModule();
       if (typeof eli5RewriteSection === "function") return eli5RewriteSection();
       return window.AISystem6QuickDraftAI?.requestEli5Rewrite?.();
     },
     "eli5-review-section": async () => {
-      if (typeof ensureWritingFlowModule === "function") await ensureWritingFlowModule();
+      if (typeof window.AISystem6LazyLoader?.ensureWritingFlowModule === "function") await window.AISystem6LazyLoader.ensureWritingFlowModule();
       if (typeof eli5ReviewSection === "function") return eli5ReviewSection();
       return window.AISystem6QuickDraftAI?.requestEli5Review?.();
     },
     "one-sentence-rewrite-section": async () => {
-      if (typeof ensureWritingFlowModule === "function") await ensureWritingFlowModule();
+      if (typeof window.AISystem6LazyLoader?.ensureWritingFlowModule === "function") await window.AISystem6LazyLoader.ensureWritingFlowModule();
       if (typeof oneSentenceRewriteSection === "function") return oneSentenceRewriteSection();
       return window.oneSentenceRewriteSection?.();
     },
     "one-sentence-check-section": async () => {
-      if (typeof ensureWritingFlowModule === "function") await ensureWritingFlowModule();
+      if (typeof window.AISystem6LazyLoader?.ensureWritingFlowModule === "function") await window.AISystem6LazyLoader.ensureWritingFlowModule();
       if (typeof oneSentenceCheckSection === "function") return oneSentenceCheckSection();
       return window.oneSentenceCheckSection?.();
     },
@@ -1674,30 +1060,30 @@ function getApplicationActionHandlers() {
     // summon it from any writing surface; the panel itself reports what it can
     // act on rather than being greyed for a reason the writer cannot see.
     "open-find-change": async () => {
-      await ensureFindChangeModule();
+      await window.AISystem6LazyLoader.ensureFindChangeModule();
       return window.AISystem6FindChange?.open?.();
     },
     "find-change-next": async () => {
-      await ensureFindChangeModule();
+      await window.AISystem6LazyLoader.ensureFindChangeModule();
       return window.AISystem6FindChange?.next?.();
     },
     "find-change-current": async () => {
-      await ensureFindChangeModule();
+      await window.AISystem6LazyLoader.ensureFindChangeModule();
       return window.AISystem6FindChange?.changeCurrent?.();
     },
     "find-change-all": async () => {
-      await ensureFindChangeModule();
+      await window.AISystem6LazyLoader.ensureFindChangeModule();
       return window.AISystem6FindChange?.changeAll?.();
     },
     "advance-writing-route": advanceWritingRouteFromCurrentStop,
     "advance-drafts-to-manuscript": () => advanceDraftsToManuscript(),
     "advance-manuscript-to-review": () => advanceManuscriptToReview(),
     "return-document-to-section-drafts": () => returnDocumentToSectionDrafts(),
-    "run-claim-check-section": () => runClaimCheck({ sectionOnly: true }),
+    "run-claim-check-section": () => oc?.runClaimCheck?.({ sectionOnly: true }),
     "review-style-section": runReviewDeskStyleSectionCheck,
     "review-facts-section": runReviewDeskFactSectionCheck,
-    "review-facts-section-online": () => runClaimCheck({ sectionOnly: true, online: true }),
-    "review-facts-online": () => runClaimCheck({ online: true }),
+    "review-facts-section-online": () => oc?.runClaimCheck?.({ sectionOnly: true, online: true }),
+    "review-facts-online": () => oc?.runClaimCheck?.({ online: true }),
     "review-hkrr-section": runReviewDeskHkrrSectionCheck,
     "review-mingming-section": reviewSectionAsMingming,
     "review-mingming-handoff": runReviewDeskMingmingHandoffReview,
@@ -1709,7 +1095,7 @@ function getApplicationActionHandlers() {
     "open-review-compare": () => openReviewComments("compare"),
     "previous-claim-section": () => showAdjacentClaimCheckSection(-1),
     "next-claim-section": () => showAdjacentClaimCheckSection(1),
-    "ai-praise": () => getWindow("reviewDesk")?.classList.contains("is-active") ? praiseReviewDeskText() : printTeachTextToAi("praise"),
+    "ai-praise": () => AISystem6WindowManager.getWindow("reviewDesk")?.classList.contains("is-active") ? praiseReviewDeskText() : printTeachTextToAi("praise"),
     "ai-describe-change": () => printTeachTextToAi("describeChange"),
     "ai-proofread": () => printTeachTextToAi("proofread"),
     "ai-rewrite": () => printTeachTextToAi("rewrite"),
@@ -1733,46 +1119,51 @@ function getApplicationActionHandlers() {
     "export-teachtext-project-cd": exportTeachTextToProjectCd,
     // Handing a manuscript to 文字亮室 goes through the application registry, so
     // Writing Studio never calls into the darkroom directly.
-    "develop-in-lightroom": () => window.AISystem6Runtime?.dispatchCommand?.("develop-in-lightroom"),
-    "open-lightroom": () => openWindow("lightroom"),
+    // The command is registered by the lazy Quick Draft module: load it first,
+    // or a desk that never opened Quick Draft answers "unregistered" in silence.
+    "develop-in-lightroom": async () => {
+      await window.AISystem6LazyLoader?.ensureQuickDraftModule?.();
+      return window.AISystem6Runtime?.dispatchCommand?.("develop-in-lightroom");
+    },
+    "open-lightroom": () => window.AISystem6WindowManager.openWindow("lightroom"),
     "toggle-review-preview": toggleReviewDeskPreview,
     "translate-teachtext": () => {
-      openWindow("teachText");
-      translateTeachTextDocument();
+      window.AISystem6WindowManager.openWindow("teachText");
+      window.AISystem6Translation.translateTeachTextDocument();
     },
-    "selection-look-up": (context) => runSelectionServiceCommand("lookup", context?.selection),
-    "selection-find-sources": (context) => runSelectionServiceCommand("find", context?.selection),
-    "selection-clip": (context) => runSelectionServiceCommand("clip", context?.selection),
-    "selection-clip-file": (context) => runSelectionServiceCommand("clip-file", context?.selection),
-    "selection-translate": (context) => runSelectionServiceCommand("translate", context?.selection),
-    "make-alias": () => withFinderObjects(() => makeAliasForFinderSelection()),
+    "selection-look-up": (/** @type {any} */ context) => sel.runSelectionServiceCommand("lookup", context?.selection),
+    "selection-find-sources": (/** @type {any} */ context) => sel.runSelectionServiceCommand("find", context?.selection),
+    "selection-clip": (/** @type {any} */ context) => sel.runSelectionServiceCommand("clip", context?.selection),
+    "selection-clip-file": (/** @type {any} */ context) => sel.runSelectionServiceCommand("clip-file", context?.selection),
+    "selection-translate": (/** @type {any} */ context) => sel.runSelectionServiceCommand("translate", context?.selection),
+    "make-alias": () => withFinderObjects(() => window.AISystem6FinderObjects?.makeAliasForFinderSelection()),
     "make-docmap": makeDocMapFromFinderOrCurrent,
     // DocMap is lazy: resolve at click time, never as a bare reference.
-    "docmap-from-picture": () => withDocMap(() => makeDocMapFromPicture()),
+    "docmap-from-picture": () => withDocMap(() => window.AISystem6DocMap?.makeDocMapFromPicture()),
     "docmap-map-picture-reading": () => withDocMap(() => mapDocMapPictureReading()),
     "docmap-discard-picture-reading": () => withDocMap(() => discardDocMapPictureReading()),
-    "make-docmap-selection": (context) => makeDocMapForRange("selection", context?.selection || null),
+    "make-docmap-selection": (/** @type {any} */ context) => makeDocMapForRange("selection", context?.selection || null),
     "make-docmap-source": () => makeDocMapForRange("source"),
     "make-chart": () => makeClioChartForRange("auto"),
-    "make-chart-selection": (context) => makeClioChartForRange("selection", context?.selection || null),
+    "make-chart-selection": (/** @type {any} */ context) => makeClioChartForRange("selection", context?.selection || null),
     "make-slides": () => makeClioStageDeckForRange("auto"),
-    "make-slides-selection": (context) => makeClioStageDeckForRange("selection", context?.selection || null),
-    "style-check-section": () => runTeachTextStyleCheck({ sectionOnly: true }),
-    "style-check-manuscript": () => runTeachTextStyleCheck({ fullDocument: true }),
+    "make-slides-selection": (/** @type {any} */ context) => makeClioStageDeckForRange("selection", context?.selection || null),
+    "style-check-section": () => window.AISystem6Translation.runTeachTextStyleCheck({ sectionOnly: true }),
+    "style-check-manuscript": () => window.AISystem6Translation.runTeachTextStyleCheck({ fullDocument: true }),
     "previous-style-section": () => showAdjacentStyleCheckSection(-1),
     "next-style-section": () => showAdjacentStyleCheckSection(1),
     "clip-teachtext-selection": () => {
-      openWindow("teachText");
-      clipTeachTextSelectionToScrapbook();
+      window.AISystem6WindowManager.openWindow("teachText");
+      window.AISystem6Scrapbook.clipTeachTextSelectionToScrapbook();
     },
-    "copy-project-cd-markdown": copySelectedProjectCdMarkdown,
-    "share-project-cd-markdown": shareSelectedProjectCdMarkdown,
+    "copy-project-cd-markdown": window.AISystem6ExportImport.copySelectedProjectCdMarkdown,
+    "share-project-cd-markdown": window.AISystem6ExportImport.shareSelectedProjectCdMarkdown,
     // Download and Print to PDF reached their handlers through a bare click
     // listener on a button id, so nothing outside the Project CD window could
     // dispatch them and Get Info could not offer a burned item its own verbs.
     // Both handlers already refuse an empty selection with a status line.
-    "download-project-cd-item": () => downloadSelectedProjectCdItem(),
-    "print-project-cd-item": () => printSelectedProjectCdItem(),
+    "download-project-cd-item": () => window.AISystem6ExportImport.downloadSelectedProjectCdItem(),
+    "print-project-cd-item": () => window.AISystem6ExportImport.printSelectedProjectCdItem(),
     // Lazy module: the identifier must be resolved at dispatch time, not at
     // registry-build time, or the whole registry throws before first use.
     "retry-current-ai-action": () => (
@@ -1783,34 +1174,34 @@ function getApplicationActionHandlers() {
     // Searcher and Find File live in a lazy module, so every handler below has
     // to be an arrow that loads it first: a bare reference here is resolved
     // when this registry object is built at boot, and one ReferenceError takes
-    // the whole registry with it. openWindow does the loading and the paint.
+    // the whole registry with it. window.AISystem6WindowManager.openWindow does the loading and the paint.
     // Find… is desk-wide: the window's own loader brings the module in. ⇧⌘F is
     // the same verb for the windows that own ⌘F.
     "open-find-file": openDeskFind,
     "open-find-desk": openDeskFind,
     "reveal-selected-find-file": async () => {
-      await ensureDeskFindModule();
+      await window.AISystem6LazyLoader.ensureDeskFindModule();
       revealSelectedFindFileResult();
     },
     "clip-selected-find-path": async () => {
-      await ensureFindPathModule();
+      await window.AISystem6LazyLoader.ensureFindPathModule();
       clipSelectedFindPath();
     },
     "find-path-to-floppy": async () => {
-      await ensureFindPathModule();
+      await window.AISystem6LazyLoader.ensureFindPathModule();
       await putFindPathOnFileFloppy();
     },
     "focus-search-query": () => findPathQueryInput?.focus(),
     "synthesize-search-results": async () => {
-      await ensureFindPathModule();
+      await window.AISystem6LazyLoader.ensureFindPathModule();
       await synthesizeFindPath();
     },
     "copy-search-result-markdown": async () => {
-      await ensureFindPathModule();
+      await window.AISystem6LazyLoader.ensureFindPathModule();
       copySelectedFindPath();
     },
     "insert-search-result": async () => {
-      await ensureFindPathModule();
+      await window.AISystem6LazyLoader.ensureFindPathModule();
       insertFindPathIntoTeachText();
     },
     "save-current": saveCurrentWork,
@@ -1827,49 +1218,50 @@ function getApplicationActionHandlers() {
     "save-clio-harness": saveClioTalkHarness,
     "save-clio-skill": saveClioTalkSkillDraft,
     "use-project-skill-next-task": async () => {
-      if (!await selectProjectSkillForNextTask()) setStatus(t("no_enabled_project_skill_is_available"));
+      if (!await selectProjectSkillForNextTask()) setStatus(tr("no_enabled_project_skill_is_available"));
     },
     "suggest-project-skill": async () => {
       await confirmSuggestedProjectSkill(promptInput?.value || lastUserText || "");
     },
     "save-clio-retrospective": saveClioTalkRetrospective,
     "new-note": () => createScrap(null, ""),
-    "clip-last-reply": () => ensureTeachtextWritingModule().then(() => clipLastReplyToScrapbook()),
-    "insert-last-reply": () => ensureTeachtextWritingModule().then(() => insertLastReplyIntoTeachText()),
-    "clip-assistant-selection": clipAssistantSelection,
+    "clip-last-reply": () => window.AISystem6LazyLoader.ensureTeachtextWritingModule().then(() => window.AISystem6TeachtextWriting.clipLastReplyToScrapbook()),
+    "insert-last-reply": () => window.AISystem6LazyLoader.ensureTeachtextWritingModule().then(() => window.AISystem6TeachtextWriting.insertLastReplyIntoTeachText()),
+    "clip-assistant-selection": () => window.AISystem6Scrapbook.clipAssistantSelection(),
     "retry-last-message": () => {
       if (lastUserText) submitUserText(lastUserText);
     },
     "clear-attached-clips": () => {
       attachedClipIds.clear();
-      window.AISystem6ClioImages?.clear?.();
+      /** @type {any} */ (window.AISystem6ClioImages)?.clear?.();
       renderAttachedClips();
-      setStatus(t("context_cleared"));
+      setStatus(tr("context_cleared"));
     },
     "empty-trash": emptyActiveProjectTrash,
     "show-clipboard": () => handleAction("open-clipboard"),
-    "finder-clean-up": () => finderCommand("clean-up", { option: !!window.event?.altKey }),
+    "finder-clean-up": () => finderCommand("clean-up", { option: !!/** @type {any} */ (window.event)?.altKey }),
     "put-away": () => document.querySelector(".desktop-object.is-selected") ? finderCommand("put-away-desktop") : putAwaySelectedTrashItem(),
     "print-directory": () => openPrintDirectoryPreview(),
     "erase-disk": eraseSelectedProjectDisk,
     "reset-system": resetSystemStorage,
     "close-active-window": async () => {
-      const active = document.querySelector(".window.is-active:not(.is-hidden):not(.is-app-hidden)");
+      const active = /** @type {(HTMLElement & { dataset: { window: string, windowInstance?: string } }) | null} */ (document.querySelector(".window.is-active:not(.is-hidden):not(.is-app-hidden)"));
       if (active) {
         // ⌘W with a shown tab bar closes the CURRENT TAB (WINDOW-TABS-SPEC
         // §7B) — its own close button is the one path that knows the save
         // rules; a DISABLED one (non-closable tab) and every other case
         // closes the window as it always did.
-        const tabClose = window.AISystem6Theme?.hasCapability?.("window-tabs")
-          && active.querySelector(".tdi-tab.is-active .tdi-tab-close");
+        const tabClose = /** @type {HTMLButtonElement | null} */ (window.AISystem6Theme?.hasCapability?.("window-tabs")
+          ? active.querySelector(".tdi-tab.is-active .tdi-tab-close")
+          : null);
         if (tabClose && !tabClose.disabled) { tabClose.click(); return; }
-        const closed = await closeWindow(active.dataset.window, false, active.dataset.windowInstance);
+        const closed = await window.AISystem6WindowManager.closeWindow(active.dataset.window, false, active.dataset.windowInstance);
         // A blocked close (unsaved save prompt, failed flush) keeps the window
         // foreground; never hand focus to another window over it.
         if (closed === false) return;
         const next = Array.from(document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden)"))
-          .sort((a, b) => Number(b.style.zIndex) - Number(a.style.zIndex))[0];
-        if (next) focusWindow(next);
+          .sort((a, b) => Number(/** @type {HTMLElement} */ (b).style.zIndex) - Number(/** @type {HTMLElement} */ (a).style.zIndex))[0];
+        if (next) window.AISystem6WindowManager.focusWindow(/** @type {HTMLElement} */ (next));
       }
     },
     "save-copy": () => saveTextDocument({ asCopy: true }),
@@ -1882,8 +1274,8 @@ function getApplicationActionHandlers() {
     "clear-edit": () => runEditCommand("delete"),
     "select-all": () => runEditCommand("select-all"),
     "insert-text-disk": insertFileFloppyFromWindow,
-    "eject-text-disk": ejectTextDisk,
-    "add-text-disk-project": addMountedTextDiskToProject,
+    "eject-text-disk": () => window.AISystem6Floppy.ejectTextDisk(),
+    "add-text-disk-project": () => window.AISystem6Floppy.addMountedTextDiskToProject(),
     "switch-language": switchLanguage,
     "view-small-icons": () => setActiveViewMode("small-icon"),
     "view-icons": () => setActiveViewMode("icon"),
@@ -1903,18 +1295,18 @@ function getApplicationActionHandlers() {
     ...Object.fromEntries((window.AISystem6Theme.themes || window.AISystem6Theme.getReleaseReadyThemes() || []).map(({ id, releaseReady, polishPending }) => [
       `set-theme-${id}`, () => {
         if (releaseReady === false) {
-          if (typeof setStatus === "function") setStatus(typeof t === "function" ? t("appearance_not_ready") : "Not ready");
+          if (typeof setStatus === "function") setStatus(typeof tr === "function" ? tr("appearance_not_ready") : "Not ready");
           return false;
         }
         const applied = applyTheme(id);
         if (polishPending && typeof setStatus === "function") {
-          setStatus(typeof t === "function" ? t("appearance_polish_pending_status") : "Appearance applied; polish todos remain.");
+          setStatus(typeof tr === "function" ? tr("appearance_polish_pending_status") : "Appearance applied; polish todos remain.");
         }
         return applied;
       },
     ])),
     "toggle-balloon-help": toggleBalloonHelp,
-    "toggle-pocket-desk": () => window.AISystem6PocketDesk?.toggle?.(),
+    "toggle-pocket-desk": () => /** @type {any} */ (window.AISystem6PocketDesk)?.toggle?.(),
     "restart-system": restartSystem,
     "shut-down-system": shutDownSystem,
     "hide-active-app": () => hideApp(activeAppId),
@@ -1927,10 +1319,11 @@ function getApplicationActionHandlers() {
     // in front changes nothing, which is what restoreApplicationWindow already
     // reports, so the row reuses it rather than re-raising by hand.
     // windowName may be kind:instance; a bare kind is the main instance
-    // (getWindowInstance's own default).
+    // (AISystem6WindowManager.getWindowInstance's own default).
+    /** @param {{ windowName?: string }} [options] */
     "window-list-row": ({ windowName } = {}) => {
-      const [kind, instance] = windowName.split(":");
-      const win = getWindowInstance(kind, instance);
+      const [kind = "", instance] = String(windowName || "").split(":");
+      const win = AISystem6WindowManager.getWindowInstance(kind, instance);
       if (win) restoreApplicationWindow(win);
     },
     // The window half of the same question: ⌘` walks the application's own
@@ -1965,18 +1358,19 @@ function getApplicationCommandRegistry() {
       shortcut: () => keyboardShortcutRegistry.find((entry) => entry.action === action) || null,
     })])
   );
-  window.AISystem6Runtime?.forEachCommand?.((command, action) => applicationCommandRegistryCache.set(action, Object.freeze({ id: action, handler: (context) => command.handler(context), isAvailable: () => isWorkspaceActionAllowed(action) && command.isAvailable() !== false, shortcut: () => keyboardShortcutRegistry.find((entry) => entry.action === action) || null })));
+  window.AISystem6Runtime?.forEachCommand?.((/** @type {any} */ command, /** @type {any} */ action) => applicationCommandRegistryCache.set(action, Object.freeze({ id: action, handler: (/** @type {any} */ context) => command.handler(context), isAvailable: () => isWorkspaceActionAllowed(action) && command.isAvailable() !== false, shortcut: () => keyboardShortcutRegistry.find((entry) => entry.action === action) || null })));
   return applicationCommandRegistryCache;
 };
 
 // The window takes focus after it opens, so the field asks for it then.
 async function openDeskFind() {
-  await openWindow("findFile");
+  await window.AISystem6WindowManager.openWindow("findFile");
   const focusField = () => { findFileQueryInput?.focus?.(); findFileQueryInput?.select?.(); };
   focusField();
   requestAnimationFrame(focusField);
 }
 
+/** @param {string} action @param {any} [commandContext] @returns {Promise<any>} */
 async function handleAction(action, commandContext = {}) {
   if (String(action).startsWith("open-system-folder-path:")) {
     commandContext = { ...commandContext, systemFolderPath: String(action).slice("open-system-folder-path:".length) };
@@ -1989,6 +1383,12 @@ async function handleAction(action, commandContext = {}) {
   if (String(action).startsWith("open-applications-folder-path:")) {
     commandContext = { ...commandContext, applicationsFolderPath: String(action).slice("open-applications-folder-path:".length) };
     action = "open-applications-folder-path";
+  }
+  // A user app's Applications row names the app, not a desk window: the
+  // admission table knows which window that id opens (plan step 6).
+  if (String(action).startsWith("open-user-app:")) {
+    commandContext = { ...commandContext, userAppId: String(action).slice("open-user-app:".length) };
+    action = "open-user-app";
   }
   if (String(action).startsWith("open-system-prompt-file:")) {
     commandContext = { ...commandContext, promptId: String(action).slice("open-system-prompt-file:".length) };
@@ -2015,7 +1415,7 @@ async function handleAction(action, commandContext = {}) {
   if (/^lightroom-[a-z0-9-]+:/.test(String(action))) {
     const parts = String(action).split(":");
     commandContext = { ...commandContext, lightroomArgs: parts.slice(1) };
-    action = parts[0];
+    action = String(parts[0] || action);
   }
   if (String(action).startsWith("open-control-strip-module:")) {
     commandContext = { ...commandContext, controlStripModuleId: String(action).slice("open-control-strip-module:".length) };
@@ -2040,7 +1440,7 @@ async function handleAction(action, commandContext = {}) {
         // active.
         console.error(`AI System 6: lazy command "${action}" failed to load.`, error);
         const label = document.querySelector(`[data-action="${CSS.escape(action)}"]`)?.textContent?.trim() || action;
-        const message = t("lazy_load_failed", label, error?.message || String(error));
+        const message = tr("lazy_load_failed", label, error instanceof Error ? error.message : String(error));
         failedLazyCommandActions.set(action, message);
         if (typeof pushSystemNotification === "function") pushSystemNotification(message, { state: "failed" });
         updateMenuState();
@@ -2050,13 +1450,13 @@ async function handleAction(action, commandContext = {}) {
   }
   if (!command?.isAvailable() || commandContext.isCurrent?.() === false) {
     updateMenuState();
-    const reasonKey = typeof actionUnavailableReasonKey === "function"
-      ? actionUnavailableReasonKey(action)
+    const reasonKey = typeof window.AISystem6BalloonHelp?.actionUnavailableReasonKey === "function"
+      ? window.AISystem6BalloonHelp.actionUnavailableReasonKey(action)
       : "";
     // S4: one line naming the command, the reason and the way out; repeats
     // replace the earlier notification instead of stacking a count.
     if (typeof announceRefusedCommand === "function") announceRefusedCommand(action, reasonKey);
-    else if (reasonKey && typeof setStatus === "function") setStatus(t(reasonKey));
+    else if (reasonKey && typeof setStatus === "function") setStatus(tr(reasonKey));
     return;
   }
   // A write-required command used to have to win the lease first, and was
@@ -2091,6 +1491,7 @@ function closeTeachTextCommandMenus() {
   });
 }
 
+/** @param {any} event */
 function runShortcut(event) {
   if (event.defaultPrevented || eventIsTextComposition(event) || !shortcutModifierPressed(event)) return;
 
@@ -2131,20 +1532,20 @@ function runShortcut(event) {
 
 // Key Caps opens on the command sheet for the application behind it
 // (app/features/command-sheet.js).
-window.AISystem6Runtime?.registerApplication({id:"keyCaps",windowName:"keyCaps",commands:{"open-key-caps":{handler:()=>{openWindow("keyCaps");ensureCommandSheetModule().then(()=>window.AISystem6CommandSheet.render({focus:!0}),()=>{})},isAvailable:()=>!0}}});
+window.AISystem6Runtime?.registerApplication({id:"keyCaps",windowName:"keyCaps",commands:{"open-key-caps":{handler:()=>{window.AISystem6WindowManager.openWindow("keyCaps");window.AISystem6LazyLoader.ensureCommandSheetModule().then(()=>/** @type {any} */ (window.AISystem6CommandSheet).render({focus:!0}),()=>{})},isAvailable:()=>!0}}});
 window.AISystem6Runtime?.registerLazyCommand?.("open-window-instance",{ensure:()=>ensureLazySystemModule("app/core/window-instances.js","AISystem6WinInst")});
-window.AISystem6Runtime?.registerLazyCommand?.("see-as-chart",{ensure:ensureClioChartModule});
-window.AISystem6Runtime?.registerLazyCommand?.("clio-project-reset-layout",{ensure:ensureClioProjectModule});
+window.AISystem6Runtime?.registerLazyCommand?.("see-as-chart",{ensure:window.AISystem6LazyLoader.ensureClioChartModule});
+window.AISystem6Runtime?.registerLazyCommand?.("clio-project-reset-layout",{ensure:window.AISystem6LazyLoader.ensureClioProjectModule});
 // N4: the command registers itself when office-new.js loads (it is menu-only).
 window.AISystem6Runtime?.registerLazyCommand?.("office-save-as-stationery",{ensure:ensureOfficeNewModule});
 // N5b: the workbook tools register their real handlers when they load (menu-only rows).
 ["chart","paste-function","convert-text-number","convert-text-date","convert-number-text","chart-delete"].forEach((command)=>window.AISystem6Runtime?.registerLazyCommand?.(`clio-chart-workbook-${command}`,{ensure:ensureClioChartWorkbookToolsLoaded}));
-window.AISystem6Runtime?.registerCommand?.("peek-project-disk",{handler:async({peekProjectId=""}={})=>{await ensureProjectPeekModule();await openProjectPeek(peekProjectId);},isAvailable:()=>!0});
-window.AISystem6Runtime?.registerCommand?.("open-project-overview",{handler:async()=>{await ensureProjectPeekModule();await openProjectOverview();},isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("peek-project-disk",{handler:async({peekProjectId=""}={})=>{await window.AISystem6LazyLoader.ensureProjectPeekModule();await openProjectPeek(peekProjectId);},isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-project-overview",{handler:async()=>{await window.AISystem6LazyLoader.ensureProjectPeekModule();await openProjectOverview();},isAvailable:()=>!0});
 // Every lazy opener comes from one table (app/core/app-admissions.js): the
 // window, the command it answers to and the loader that opens it are declared
 // there, and this is the one call that puts them in the registry.
-window.AISystem6Admissions?.registerOpeners?.();
+/** @type {any} */ (window.AISystem6Admissions)?.registerOpeners?.();
 
 // A command whose whole job is to open a window is one shape, so it is one
 // registration loop rather than sixteen lines that differ only in their
@@ -2166,35 +1567,35 @@ Object.entries({
   "open-trash":"trash",
   "open-control":"control",
   "open-assistant":"assistant",
-}).forEach(([commandId,windowName])=>window.AISystem6Runtime?.registerCommand?.(commandId,{handler:()=>openWindow(windowName),isAvailable:()=>!0}));
+}).forEach(([commandId,windowName])=>window.AISystem6Runtime?.registerCommand?.(commandId,{handler:()=>window.AISystem6WindowManager.openWindow(windowName),isAvailable:()=>!0}));
 // The tok/s chip opens System Status at its Model Meter section.
-window.AISystem6Runtime?.registerCommand?.("open-model-meter",{handler:async()=>{await openWindow("systemStatus");document.getElementById("model-meter-section")?.scrollIntoView({block:"start"});},isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-model-meter",{handler:async()=>{await window.AISystem6WindowManager.openWindow("systemStatus");document.getElementById("model-meter-section")?.scrollIntoView({block:"start"});},isAvailable:()=>!0});
 // The Format menu: one command per Markdown edit, all acting on the writing
 // surface in front (markdown-editor.js decides which one that is).
 ["heading-0","heading-1","heading-2","heading-3","bold","italic","strike","code","link","quote","bullet","numbered","task","indent","outdent","table","rule","code-block"]
   .forEach((command)=>window.AISystem6Runtime?.registerCommand?.(`format-${command}`,{handler:()=>mdeRunFormat(command),isAvailable:()=>!!mdeFormatTarget()}));
 // N15a: 打开链接 —— Format 菜单的跟随动词。链接解析、白名单与 window.open
-// 都在懒载的 writing-safety 模块里（config.js 的 ensureWritingSafetyModule）；
+// 都在懒载的 writing-safety 模块里（config.js 的 window.AISystem6LazyLoader.ensureWritingSafetyModule）；
 // 这里只登记 lazy 命令，第一次点击把模块带进来后由模块注册真身接管。
 window.AISystem6Runtime?.registerLazyCommand?.("format-open-link",{
-  ensure:()=>ensureWritingSafetyModule(),
+  ensure:()=>window.AISystem6LazyLoader.ensureWritingSafetyModule(),
   isAvailable:()=>!!mdeFormatTarget(false),
 });
 window.AISystem6Runtime?.registerCommand?.("open-heading-navigator",{handler:mdeOpenHeadings,isAvailable:()=>!!mdeFormatTarget(false),unavailableReason:()=>"balloon_disabled_menu_headings"});
 window.AISystem6Runtime?.registerCommand?.("open-project-info",{handler:openProjectInfo,isAvailable:()=>!0});
 window.AISystem6Runtime?.registerCommand?.("open-file-info",{handler:openFileInfo,isAvailable:()=>!0});
-window.AISystem6Runtime?.registerCommand?.("open-project-disks",{handler:()=>{openWindow("projects");if(!isProjectMounted)setStatus(t("no_project_mounted"));},isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-project-disks",{handler:()=>{window.AISystem6WindowManager.openWindow("projects");if(!isProjectMounted)setStatus(tr("no_project_mounted"));},isAvailable:()=>!0});
 // open-rag is the Insert File Floppy window's old name; both open the one File Floppy window.
-window.AISystem6Runtime?.registerCommand?.("open-text-disk",{handler:()=>{renderMountedTextDisk();openWindow("textDisk");},isAvailable:()=>!0});
-window.AISystem6Runtime?.registerCommand?.("open-rag",{handler:()=>{renderMountedTextDisk();openWindow("textDisk");},isAvailable:()=>!0});
-window.AISystem6Runtime?.registerCommand?.("open-finder",{handler:()=>{openWindow("finder");navigateSystemFolderPath("");},isAvailable:()=>!0});
-window.AISystem6Runtime?.registerCommand?.("open-documents",{handler:()=>{renderDocuments();openWindow("documents");},isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-text-disk",{handler:()=>{renderMountedTextDisk();window.AISystem6WindowManager.openWindow("textDisk");},isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-rag",{handler:()=>{renderMountedTextDisk();window.AISystem6WindowManager.openWindow("textDisk");},isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-finder",{handler:()=>{window.AISystem6WindowManager.openWindow("finder");navigateSystemFolderPath("");},isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-documents",{handler:()=>{renderDocuments();window.AISystem6WindowManager.openWindow("documents");},isAvailable:()=>!0});
 window.AISystem6Runtime?.registerCommand?.("open-github-repo",{handler:()=>window.open("https://github.com/surfine/AI-System-6","_blank","noopener"),isAvailable:()=>!0});
-window.AISystem6Runtime?.registerCommand?.("open-project-site",{handler:async()=>{await ensureAboutModule();return window.AISystem6About.openProjectSite()},isAvailable:()=>!0});
-window.AISystem6Runtime?.registerCommand?.("open-guide-promo",{handler:async()=>{await ensureAboutModule();return window.AISystem6About.open({face:"overview",play:!0})},isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-project-site",{handler:async()=>{await window.AISystem6LazyLoader.ensureAboutModule();return /** @type {any} */ (window.AISystem6About).openProjectSite()},isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-guide-promo",{handler:async()=>{await window.AISystem6LazyLoader.ensureAboutModule();return /** @type {any} */ (window.AISystem6About).open({face:"overview",play:!0})},isAvailable:()=>!0});
 window.AISystem6Runtime?.registerCommand?.("open-about-multifinder",{handler:showAboutMultiFinder,isAvailable:()=>typeof isMultiFinderMode==="function"&&isMultiFinderMode(),unavailableReason:()=>"balloon_disabled_menu_multifinder"});
-window.AISystem6Runtime?.registerCommand?.("replay-clio-introduction",{handler:()=>openAboutFirstTime(),isAvailable:()=>!0});
-window.AISystem6Runtime?.registerCommand?.("open-clio-model-settings",{handler:openModelSettings,isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("replay-clio-introduction",{handler:()=>wg.openAboutFirstTime(),isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-clio-model-settings",{handler:()=>wg.openModelSettings(),isAvailable:()=>!0});
 // The 说明 folder's four documents are one shape — a key, an id, and the same
 // opener — so they are one registration rather than four near-identical lines.
 // "shared" is the demonstration-disk page the window's own button opens.
@@ -2221,8 +1622,9 @@ window.AISystem6Runtime?.registerCommand?.("open-teachtext",{handler:openTeachTe
 // is one entry") true of the boot payload too.
 "dtk ipad1 m5ipad iphone17e bongo glass ipad97 airbattery pm17 sympathy ceramic macpro19 pocket iphone6sp sleeve pm12 pm11 m5mba mbneo mini7 mkb sd ios19 ipada4 ip16p mgscrap t2nic airtrans ip4sdemo airact touch2 noport cdma4 iphone17 windowshade ipadpro18".split(" ").forEach((route)=>window.AISystem6Runtime?.registerCommand?.(`open-shared-disk-${route}`,{handler:()=>openSharedProjectDisk(route),isAvailable:()=>!0}));
 window.AISystem6Runtime?.registerCommand?.("open-finishing-receipt",{handler:()=>openFinishingReceiptForSelection(),isAvailable:()=>!0});
-window.AISystem6Runtime?.registerCommand?.("open-clio-attachment-picker",{handler:beginClioTalkAttachmentPicker,isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-clio-attachment-picker",{handler:window.AISystem6DocumentsChat.beginClioTalkAttachmentPicker,isAvailable:()=>!0});
 window.AISystem6Runtime?.registerCommand?.("open-clio-image-picker",{handler:openClioImagePicker,isAvailable:()=>!0});
+/** @param {any} enabled */
 function syncEndfieldSourceButton(enabled) {
   const button = document.getElementById("compose-endfield-source");
   const help = document.getElementById("compose-endfield-source-help");
@@ -2231,7 +1633,7 @@ function syncEndfieldSourceButton(enabled) {
   const key = enabled ? "compose_endfield_source_help_on" : "compose_endfield_source_help_off";
   if (help) {
     help.dataset.i18n = key;
-    help.textContent = t(key);
+    help.textContent = tr(key);
   }
 }
 window.AISystem6Runtime?.registerCommand?.("toggle-endfield-source",{
@@ -2243,19 +1645,19 @@ window.AISystem6Runtime?.registerCommand?.("toggle-endfield-source",{
     if (!api) return false;
     const enabled = api.setSourceEnabled(!api.isSourceEnabled());
     syncEndfieldSourceButton(enabled);
-    setStatus(t(enabled ? "endfield_source_on" : "endfield_source_off"));
+    setStatus(tr(enabled ? "endfield_source_on" : "endfield_source_off"));
     return enabled;
   },
   isAvailable: () => true,
 });
-window.AISystem6Runtime?.registerCommand?.("open-local-ai-settings",{handler:()=>{openWindow("control");if(typeof setControlTab==="function")setControlTab("local");return true;},isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-local-ai-settings",{handler:()=>{window.AISystem6WindowManager.openWindow("control");if(typeof setControlTab==="function")setControlTab("local");return true;},isAvailable:()=>!0});
 // The model popover offers a "Control Panel" row in every application's own
 // menu, and it was wired only to the popover's private click listener -- so
 // the row worked under the pointer and dispatched nothing through any other
 // path, in 26 application contexts at once. It answers by name now, like
 // every other command.
-window.AISystem6Runtime?.registerCommand?.("open-model-settings",{handler:()=>{openWindow("control");return true;},isAvailable:()=>!0});
-window.AISystem6Runtime?.registerCommand?.("open-cloud-ai-settings",{handler:()=>{openWindow("control");if(typeof setControlTab==="function")setControlTab("cloud");return true;},isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-model-settings",{handler:()=>{window.AISystem6WindowManager.openWindow("control");return true;},isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-cloud-ai-settings",{handler:()=>{window.AISystem6WindowManager.openWindow("control");if(typeof setControlTab==="function")setControlTab("cloud");return true;},isAvailable:()=>!0});
 window.AISystem6Runtime?.registerCommand?.("open-menu-selection",{handler:openFinderMenuSelection,isAvailable:()=>!0});
 window.AISystem6Runtime?.registerCommand?.("open-project-disk",{handler:openSelectedProject,isAvailable:()=>!0});
 window.AISystem6Runtime?.registerCommand?.("open-rebuild-flow",{handler:openRebuildFlow,isAvailable:()=>!0});
@@ -2263,39 +1665,45 @@ window.AISystem6Runtime?.registerCommand?.("open-review-desk",{handler:()=>openR
 // Review Desk is a writing-route surface: in the desktop profile it stays
 // unavailable, so the notification falls back to opening the receipt itself.
 // activate(): never toggles a restored 代理 off.
-window.AISystem6Runtime?.registerCommand?.("toggle-cliotalk-agent",{handler:async()=>{await ensureClioTalkAgentModule();await window.AISystem6ClioTalkAgent.activate();},isAvailable:()=>!0});
-window.AISystem6Runtime?.registerCommand?.("open-guest-reviews",{handler:async()=>{await openReviewDesk("guests");await ensureGuestToolsModule();window.AISystem6GuestTools?.renderGuestReviews?.();const win=getWindow("reviewDesk");if(win&&!win.classList.contains("is-hidden"))return;const latest=(window.AISystem6RunReceipts?.queryReceipts?.({limit:50,includeRunning:!0})||[]).find((file)=>String(file.runReceipt?.sourceAppId||"").startsWith("guest:"));if(latest)await window.AISystem6ApplicationRegistry?.openProjectObject?.(latest,"open");},isAvailable:()=>!0});
-window.AISystem6Runtime?.registerCommand?.("open-project-backup",{handler:openProjectBackupPanel,isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("toggle-cliotalk-agent",{handler:async()=>{await window.AISystem6LazyLoader.ensureClioTalkAgentModule();await window.AISystem6ClioTalkAgent.activate();},isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-guest-reviews",{handler:async()=>{await openReviewDesk("guests");await window.AISystem6LazyLoader.ensureGuestToolsModule();window.AISystem6GuestTools?.renderGuestReviews?.();const win=AISystem6WindowManager.getWindow("reviewDesk");if(win&&!win.classList.contains("is-hidden"))return;const latest=(window.AISystem6RunReceipts?.queryReceipts?.({limit:50,includeRunning:!0})||[]).find((file)=>String(file.runReceipt?.sourceAppId||"").startsWith("guest:"));if(latest)await window.AISystem6ApplicationRegistry?.openProjectObject?.(latest,"open");},isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-project-backup",{handler:window.AISystem6ExportImport.openProjectBackupPanel,isAvailable:()=>!0});
 // "open-project-disks" is already taken by the mounted Project Hard Disk, so
 // the demonstration list gets its own id rather than shadowing that row.
 // Saying "not openable" is the whole answer; it needs no OK button.
-window.AISystem6Runtime?.registerCommand?.("open-system-file-system",{handler:()=>setStatus(t("system_file_not_openable")),isAvailable:()=>!0});
-window.AISystem6Runtime?.registerCommand?.("open-system-file-finder",{handler:()=>setStatus(t("system_file_not_openable")),isAvailable:()=>!0});
-window.AISystem6Runtime?.registerCommand?.("open-system-file-multifinder",{handler:()=>setStatus(t("system_file_not_openable")),isAvailable:()=>!0});
-window.AISystem6Runtime?.registerCommand?.("open-system-file-da-handler",{handler:()=>setStatus(t("system_file_not_openable")),isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-system-file-system",{handler:()=>setStatus(tr("system_file_not_openable")),isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-system-file-finder",{handler:()=>setStatus(tr("system_file_not_openable")),isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-system-file-multifinder",{handler:()=>setStatus(tr("system_file_not_openable")),isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-system-file-da-handler",{handler:()=>setStatus(tr("system_file_not_openable")),isAvailable:()=>!0});
 window.AISystem6Runtime?.registerCommand?.("open-system-folder-path",{handler:({systemFolderPath=""}={})=>navigateSystemFolderPath(systemFolderPath),isAvailable:()=>!0});
 window.AISystem6Runtime?.registerCommand?.("open-applications-folder-path",{handler:({applicationsFolderPath=""}={})=>navigateApplicationsFolderPath(applicationsFolderPath),isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-user-app",{handler:({userAppId=""}={})=>{
+  const windowName = window.AISystem6Admissions?.windowForUserApp?.(userAppId);
+  if (!windowName) { setStatus(tr("get_more_app_missing")); return; }
+  return window.AISystem6WindowManager.openWindow(windowName);
+},isAvailable:()=>!0});
 window.AISystem6Runtime?.registerCommand?.("open-system-prompt-file",{
+  /** @param {{ promptId?: string }} [options] */
   handler:({promptId="writing-tools.proofread"}={})=>{
     const runtime=window.AISystem6PromptFilesRuntime;
     const systemDocument=runtime?.promptDocument?.(promptId,currentLanguage);
-    if(!systemDocument){setStatus(t("system_prompt_missing"));return}
+    if(!systemDocument){setStatus(tr("system_prompt_missing"));return}
     if(systemDocument.editable!=="project"){
-      openTeachTextStateInTab({
+      openTeachTextStateInTab(/** @type {any} */ ({
         title:systemDocument.name,
         backing:{type:"systemPrompt",id:systemDocument.promptId,locale:systemDocument.language},
         state:{name:systemDocument.name,folder:systemDocument.path,body:systemDocument.body,statusKey:"viewing_help"},
         helpDocument:true,
         preview:false,
-      });
+      }));
       teachTextBodyInput.readOnly=true;
-      setStatus(t("system_prompt_read_only_opened",systemDocument.name));
+      setStatus(tr("system_prompt_read_only_opened",systemDocument.name));
       return;
     }
-    if(!activeProjectId){setStatus(t("no_project_mounted"));openWindow("projects");return}
+    if(!activeProjectId){setStatus(tr("no_project_mounted"));window.AISystem6WindowManager.openWindow("projects");return}
     const file=runtime?.ensureProjectPromptOverrideForEditing(activeProjectId,promptId,currentLanguage);
-    if(!file){setStatus(t("system_prompt_missing"));return}
-    selectedChatFileId=file.id;activeTextFileId=file.id;openTextFile(file.id);saveDeskState?.();
+    if(!file){setStatus(tr("system_prompt_missing"));return}
+    selectedChatFileId=file.id;activeTextFileId=file.id;openTextFile(file.id);window.AISystem6DeskState?.saveDeskState?.();
   },
   isAvailable:()=>!0
 });
@@ -2317,10 +1725,21 @@ window.AISystem6Runtime?.registerCommand?.("open-chat-file",{
   },
 });
 // The explainer still has to be readable: it rides a notification instead.
-window.AISystem6Runtime?.registerCommand?.("open-droplet",{handler:({dropletId=""}={})=>{const command=typeof getScriptableCommand==="function"?getScriptableCommand(dropletId):null;const name=command&&typeof dropletName==="function"?dropletName(command):t("droplet");pushSystemNotification(t("droplet_open_explainer",name));},isAvailable:()=>!0});
-window.AISystem6Runtime?.registerCommand?.("open-control-strip-module",{handler:({controlStripModuleId})=>{ensureControlStripModule().then(()=>window.AISystem6ControlStrip?.openModuleOwner?.(controlStripModuleId)).catch(error=>console.warn("Control Strip unavailable.",error));},isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-droplet",{/** @param {{ dropletId?: string }} [options] */ handler:({dropletId=""}=/** @type {any} */ ({}))=>{const command=typeof getScriptableCommand==="function"?getScriptableCommand(dropletId):null;const name=command&&typeof dropletName==="function"?dropletName(command):tr("droplet");pushSystemNotification(tr("droplet_open_explainer",name));},isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-control-strip-module",{/** @param {{ controlStripModuleId?: string }} [options] */ handler:({controlStripModuleId}=/** @type {any} */ ({}))=>{window.AISystem6LazyLoader.ensureControlStripModule().then(()=>window.AISystem6ControlStrip?.openModuleOwner?.(controlStripModuleId)).catch((/** @type {any} */ error)=>console.warn("Control Strip unavailable.",error));},isAvailable:()=>!0});
 // The Control Strip Modules folder is the Control Panel's Control Strip tab now.
-window.AISystem6Runtime?.registerCommand?.("open-control-strip-modules",{handler:async()=>{await openWindow("control");if(typeof setControlTab==="function")setControlTab("strip");},isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-control-strip-modules",{handler:async()=>{await window.AISystem6WindowManager.openWindow("control");if(typeof setControlTab==="function")setControlTab("strip");},isAvailable:()=>!0});
 window.AISystem6Runtime?.registerCommand?.("open-ai-connection-settings",{handler:()=>handleAction("open-cloud-ai-settings"),isAvailable:()=>!0});
-window.AISystem6Runtime?.registerCommand?.("open-selected-find-file",{handler:async()=>{await ensureDeskFindModule();openSelectedFindFileResult();},isAvailable:()=>!0});
-window.AISystem6Runtime?.registerCommand?.("open-selected-in-reader",{handler:()=>{if(selectedFindPathIndex===null){setStatus(t("select_find_path_first"));return}const result=findPathResults[selectedFindPathIndex];if(!result?.url)return;readerUrlInput.value=result.url;openWindow("reader");fetchReaderPage();},isAvailable:()=>selectedFindPathIndex!==null&&!!findPathResults[selectedFindPathIndex]?.url});
+window.AISystem6Runtime?.registerCommand?.("open-selected-find-file",{handler:async()=>{await window.AISystem6LazyLoader.ensureDeskFindModule();openSelectedFindFileResult();},isAvailable:()=>!0});
+window.AISystem6Runtime?.registerCommand?.("open-selected-in-reader",{handler:()=>{if(selectedFindPathIndex===null){setStatus(tr("select_find_path_first"));return}const result=findPathResults[selectedFindPathIndex];if(!result?.url)return;readerUrlInput.value=result.url;window.AISystem6WindowManager.openWindow("reader");fetchReaderPage();},isAvailable:()=>selectedFindPathIndex!==null&&!!findPathResults[selectedFindPathIndex]?.url});
+
+// Actions coordination surface (P4 pre-B/B4). The desk, menus and features
+// dispatch through one named entry. handleAction delegates on globalThis at
+// call time, the same shape as the desk-state namespace, so a world or a
+// replacement that swaps the bare global is still heard; the handler table is
+// a direct reference because it is read, not replaced.
+window.AISystem6Actions = Object.freeze({
+  handleAction: (/** @type {any[]} */ ...args) => (/** @type {any} */ (globalThis).handleAction ?? handleAction)(...args),
+  getApplicationActionHandlers,
+});
+})();

@@ -7,13 +7,14 @@
 // and a screen recording through CDP Page.startScreencast assembled into a
 // constant-30-fps H.264 file. Page JavaScript is used only to READ: element
 // rectangles to aim at, on-screen text, and the games' read-only instrument
-// hooks (AISystem6BonsaiCity.debugState/checkpoint, AISystem6Joyride.debugState/
-// streetEvents, AISystem6Rootline.inspect/stationScreen). Nothing the player
-// does is done by script.
+// hooks inside each game's iframe (BonsaiCity.debugState/checkpoint,
+// Joyride.debugState/streetEvents, Rootline.inspect/stationScreen). Nothing
+// the player does is done by script. The desk still owns menus and windows;
+// game DOM and APIs live in apps/bonsai-city/{city,rootline,joyride}/ frames.
 //
 // The one exception is the profile fixture, written BEFORE the desk boots and
 // never afterwards: a same-origin blank document (served by a Playwright
-// route, so no app code runs) opens the app's IndexedDB "ai-system-6-db" at
+// route, so no app code runs) opens the app's IndexedDB "ai-system-6-store" at
 // version 1 with only its "keyval" store and puts the settings record the
 // desk itself reads at boot (persistence-status.js applySettings):
 //   { clioOnboardingCompleted: true, guideSeen: true, language: "zh",
@@ -114,17 +115,105 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const pad = (n) => String(n).padStart(2, "0");
 
 // --------------------------------------------------------------- in-page code
+// Desk helpers for same-origin game iframes. Each page.evaluate payload is
+// self-contained, so installPotHelpers() runs once after navigation and the
+// locate/probe functions also call ensurePotHelpers() defensively.
+function ensurePotHelpers() {
+  if (window.__pot) return window.__pot;
+  window.__pot = {
+    frame(name) { return document.querySelector(`.window[data-window="${name}"] iframe`) || null; },
+    win(name) { return this.frame(name)?.contentWindow || null; },
+    doc(name) { return this.frame(name)?.contentDocument || null; },
+    pageRect(el, iframe) {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      if (!iframe) return { left: r.left, top: r.top, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
+      const ir = iframe.getBoundingClientRect();
+      return { left: ir.left + r.left, top: ir.top + r.top, width: r.width, height: r.height, right: ir.left + r.right, bottom: ir.top + r.bottom };
+    },
+    resolveWithin(within) {
+      if (!within) return [{ root: document.body, ox: 0, oy: 0, win: null }];
+      const desk = [...document.querySelectorAll(within)];
+      if (desk.length) {
+        const out = desk.map((el) => ({ root: el, ox: 0, oy: 0, win: el.closest?.(".window") || null }));
+        for (const el of desk) {
+          const iframe = el.tagName === "IFRAME" ? el : el.querySelector?.("iframe");
+          const idoc = iframe?.contentDocument;
+          if (!idoc) continue;
+          const ir = iframe.getBoundingClientRect();
+          out.push({ root: idoc.body, ox: ir.left, oy: ir.top, win: el.closest?.(".window") || el, iframe });
+        }
+        return out;
+      }
+      const m = String(within).match(/^(\.window\[data-window="([^"]+)"\])\s*(.*)$/);
+      if (!m) return [];
+      const win = document.querySelector(m[1]);
+      const iframe = win?.querySelector("iframe");
+      const idoc = iframe?.contentDocument;
+      if (!idoc) return win ? [{ root: win, ox: 0, oy: 0, win }] : [];
+      const ir = iframe.getBoundingClientRect();
+      const innerSel = m[3];
+      const inners = innerSel ? [...idoc.querySelectorAll(innerSel)] : [idoc.body];
+      return inners.map((el) => ({ root: el, ox: ir.left, oy: ir.top, win, iframe }));
+    },
+  };
+  return window.__pot;
+}
+
 // Runs in the page, READ-ONLY: find the element a player would aim at and
 // return its rectangle. Matching is on what is on screen (innerText,
-// aria-label, title), with "…"/"..." treated alike.
+// aria-label, title), with "…"/"..." treated alike. Same-origin game iframes
+// are searched when `within` points at a desk window (or a selector under it).
 function locateInPage(spec) {
-  const norm = (s) => String(s ?? "").replace(/ /g, " ").replace(/\s+/g, " ").replace(/\.{3}|…+/g, "…").trim();
+  // Playwright serialises this function alone, so bootstrap helpers in-page.
+  if (!window.__pot) {
+    window.__pot = {
+      frame(name) { return document.querySelector(`.window[data-window="${name}"] iframe`) || null; },
+      win(name) { return this.frame(name)?.contentWindow || null; },
+      doc(name) { return this.frame(name)?.contentDocument || null; },
+      pageRect(el, iframe) {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        if (!iframe) return { left: r.left, top: r.top, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
+        const ir = iframe.getBoundingClientRect();
+        return { left: ir.left + r.left, top: ir.top + r.top, width: r.width, height: r.height, right: ir.left + r.right, bottom: ir.top + r.bottom };
+      },
+      resolveWithin(within) {
+        if (!within) return [{ root: document.body, ox: 0, oy: 0, win: null }];
+        const desk = [...document.querySelectorAll(within)];
+        if (desk.length) {
+          const out = desk.map((el) => ({ root: el, ox: 0, oy: 0, win: el.closest?.(".window") || null }));
+          for (const el of desk) {
+            const iframe = el.tagName === "IFRAME" ? el : el.querySelector?.("iframe");
+            const idoc = iframe?.contentDocument;
+            if (!idoc) continue;
+            const ir = iframe.getBoundingClientRect();
+            out.push({ root: idoc.body, ox: ir.left, oy: ir.top, win: el.closest?.(".window") || el, iframe });
+          }
+          return out;
+        }
+        const m = String(within).match(/^(\.window\[data-window="([^"]+)"\])\s*(.*)$/);
+        if (!m) return [];
+        const win = document.querySelector(m[1]);
+        const iframe = win?.querySelector("iframe");
+        const idoc = iframe?.contentDocument;
+        if (!idoc) return win ? [{ root: win, ox: 0, oy: 0, win }] : [];
+        const ir = iframe.getBoundingClientRect();
+        const innerSel = m[3];
+        const inners = innerSel ? [...idoc.querySelectorAll(innerSel)] : [idoc.body];
+        return inners.map((el) => ({ root: el, ox: ir.left, oy: ir.top, win, iframe }));
+      },
+    };
+  }
+  const pot = window.__pot;
+  const norm = (s) => String(s ?? "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").replace(/\.{3}|…+/g, "…").trim();
   const want = norm(spec.text);
-  const isVisible = (el) => {
+  const isVisible = (el, ox = 0, oy = 0) => {
     if (!el || !el.isConnected) return false;
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return false;
-    if (r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight) return false;
+    const left = ox + r.left; const top = oy + r.top; const right = ox + r.right; const bottom = oy + r.bottom;
+    if (right <= 0 || bottom <= 0 || left >= innerWidth || top >= innerHeight) return false;
     for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
       if (n.hidden) return false;
       const cs = getComputedStyle(n);
@@ -132,7 +221,7 @@ function locateInPage(spec) {
     }
     return true;
   };
-  const roots = spec.within ? [...document.querySelectorAll(spec.within)].filter(isVisible) : [document.body];
+  const roots = pot.resolveWithin(spec.within).filter((entry) => isVisible(entry.root, entry.ox, entry.oy) || entry.root === document.body || entry.root?.tagName === "BODY");
   if (!roots.length) return { error: `no visible container ${spec.within}` };
   const score = (el) => {
     const texts = [norm(el.innerText), norm(el.getAttribute?.("aria-label")), norm(el.getAttribute?.("title"))];
@@ -142,12 +231,14 @@ function locateInPage(spec) {
     return 0;
   };
   const hits = [];
-  for (const root of roots) {
-    for (const el of root.querySelectorAll(spec.selector || "*")) {
+  for (const entry of roots) {
+    const scope = entry.root;
+    const nodes = scope.querySelectorAll ? scope.querySelectorAll(spec.selector || "*") : [];
+    for (const el of nodes) {
       const cheap = `${el.textContent || ""} ${el.getAttribute("aria-label") || ""} ${el.getAttribute("title") || ""}`;
       if (!norm(cheap).includes(want)) continue;
       const s = score(el);
-      if (s) hits.push({ el, s, root });
+      if (s) hits.push({ el, s, root: scope, ox: entry.ox, oy: entry.oy, win: entry.win, iframe: entry.iframe });
     }
   }
   // Deepest match wins: drop an element whose descendant matched as well.
@@ -162,22 +253,28 @@ function locateInPage(spec) {
       ? h.el.closest(".desktop-icon, .finder-item, [data-finder-item], [data-app-id]")
       : (h.el.closest(clickable) || h.el);
     if (!target) continue;
-    if (!h.root.contains(target) && h.root !== document.body) target = h.el;
-    if (seen.has(target) || !isVisible(target)) continue;
+    if (!h.root.contains(target) && h.root !== document.body && h.root?.tagName !== "BODY") target = h.el;
+    if (seen.has(target) || !isVisible(target, h.ox, h.oy)) continue;
     seen.add(target);
     let aim = target;
     if (spec.icon) {
-      const glyph = [...target.querySelectorAll(".sys-icon, .finder-item-icon, img, svg, canvas")].find(isVisible);
+      const glyph = [...target.querySelectorAll(".sys-icon, .finder-item-icon, img, svg, canvas")].find((n) => isVisible(n, h.ox, h.oy));
       if (glyph) aim = glyph;
     }
     const r = aim.getBoundingClientRect();
-    const x = r.left + r.width / 2; const y = r.top + r.height / 2;
-    const top = document.elementFromPoint(x, y);
-    const hit = Boolean(top && (top === aim || aim.contains(top) || target.contains(top)));
-    const win = target.closest(".window");
-    const rank = (hit ? 100 : 0) + h.s * 10 + (win?.classList.contains("is-active") ? 5 : win ? 0 : 3);
+    const x = h.ox + r.left + r.width / 2; const y = h.oy + r.top + r.height / 2;
+    // A target inside a game frame is hit only when the desk shows that
+    // frame at the point (no desk window or menu over it) and the frame
+    // shows the target there; elementFromPoint does not see into iframes.
+    const pageTop = document.elementFromPoint(x, y);
+    const frameShown = !h.iframe || pageTop === h.iframe;
+    const topDoc = h.iframe?.contentDocument || document;
+    const top = topDoc.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const hit = frameShown && Boolean(top && (top === aim || aim.contains(top) || target.contains(top)));
+    const win = h.win || target.closest?.(".window") || null;
+    const rank = (hit ? 100 : 0) + h.s * 10 + (win?.classList?.contains("is-active") ? 5 : win ? 0 : 3);
     const tr = target.getBoundingClientRect();
-    cands.push({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, rect: [tr.left, tr.top, tr.width, tr.height].map(Math.round), area: tr.width * tr.height, hit, rank, tag: target.tagName.toLowerCase(), cls: String(target.className || "").slice(0, 60), text: norm(target.innerText).slice(0, 60), window: win?.dataset.window || "", covering: hit ? "" : (top ? `${top.tagName.toLowerCase()}.${String(top.className || "").slice(0, 40)}` : "") });
+    cands.push({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, rect: [h.ox + tr.left, h.oy + tr.top, tr.width, tr.height].map(Math.round), area: tr.width * tr.height, hit, rank, tag: target.tagName.toLowerCase(), cls: String(target.className || "").slice(0, 60), text: norm(target.innerText).slice(0, 60), window: win?.dataset?.window || "", covering: hit ? "" : (top ? `${top.tagName.toLowerCase()}.${String(top.className || "").slice(0, 40)}` : "") });
   }
   cands.sort((a, b) => b.rank - a.rank || a.area - b.area);
   if (!cands.length) return { error: `no visible element shows "${spec.text}"${spec.within ? ` inside ${spec.within}` : ""}` };
@@ -214,9 +311,15 @@ class Desk {
   }
 
   // ---- read-only evidence
-  read(fn, arg) { return this.page.evaluate(fn, arg); }
+  async readyHelpers() { await this.page.evaluate(ensurePotHelpers); }
+
+  async read(fn, arg) {
+    await this.readyHelpers();
+    return this.page.evaluate(fn, arg);
+  }
 
   async waitFor(label, fn, arg, { timeout = 15000, interval = 100 } = {}) {
+    await this.readyHelpers();
     const t0 = Date.now();
     try {
       const handle = await this.page.waitForFunction(fn, arg, { timeout, polling: interval });
@@ -231,6 +334,7 @@ class Desk {
   }
 
   async locate(spec, { timeout = 8000 } = {}) {
+    await this.readyHelpers();
     const t0 = Date.now();
     let last;
     while (Date.now() - t0 <= timeout) {
@@ -321,6 +425,23 @@ class Desk {
     return path;
   }
 
+  // Joyride listens on its own window. CDP keys follow the focused browsing
+  // context, so after a desk menu click the stage must take focus again.
+  async focusJoyrideStage() {
+    await this.readyHelpers();
+    const target = await this.read(() => {
+      const iframe = window.__pot.frame("joyride");
+      const stage = window.__pot.doc("joyride")?.querySelector("[data-joyride-stage]");
+      if (!stage || !iframe) return null;
+      stage.focus({ preventScroll: true });
+      const r = window.__pot.pageRect(stage, iframe);
+      return r ? { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } : null;
+    });
+    if (target) await this.click(target.x, target.y, { label: "focus joyride stage" });
+    await sleep(120);
+    return target;
+  }
+
   async keyDown(key, { autoRepeat = false } = {}) {
     const k = keyInfo(key);
     await this.cdp.send("Input.dispatchKeyEvent", { type: k.text ? "keyDown" : "rawKeyDown", key: k.key, code: k.code, windowsVirtualKeyCode: k.keyCode, nativeVirtualKeyCode: k.keyCode, text: k.text, unmodifiedText: k.text, autoRepeat });
@@ -394,8 +515,14 @@ class Desk {
   }
 
   async screenshot(file) {
-    await this.page.screenshot({ path: file });
-    this.act("screenshot", { file: relative(ROOT, file) });
+    // Best-effort: a game iframe that paints every frame can hang Playwright
+    // screenshots under SwiftShader. Step assertions do not depend on PNGs.
+    try {
+      await this.page.screenshot({ path: file, timeout: 8000, animations: "disabled" });
+      this.act("screenshot", { file: relative(ROOT, file) });
+    } catch (error) {
+      this.act("screenshot-missing", { file: relative(ROOT, file), error: String(error?.message || error).split("\n")[0] });
+    }
   }
 }
 
@@ -533,13 +660,20 @@ const probe = {
   }),
   life: (ids) => Object.fromEntries(ids.map((id) => [id, window.AISystem6ApplicationRegistry?.getApplicationLifecycleState?.(id) ?? null])),
   text: (selector) => {
+    const m = String(selector).match(/^(\.window\[data-window="([^"]+)"\])\s*(.*)$/);
+    if (m) {
+      const doc = window.__pot.doc(m[2]);
+      const el = doc && m[3] ? [...doc.querySelectorAll(m[3])].find((n) => n.getBoundingClientRect().width > 0) : null;
+      return el ? el.innerText.replace(/\s+/g, " ").trim() : null;
+    }
     const el = [...document.querySelectorAll(selector)].find((n) => n.getBoundingClientRect().width > 0);
     return el ? el.innerText.replace(/\s+/g, " ").trim() : null;
   },
   bonsai: async () => {
-    const api = window.AISystem6BonsaiCity;
+    const api = window.__pot.win("bonsaiCity")?.BonsaiCity;
     const w = document.querySelector('.window[data-window="bonsaiCity"]');
-    const on = (sel) => { const n = w?.querySelector(sel); return n && n.getBoundingClientRect().width > 0 ? n.textContent.trim() : null; };
+    const doc = window.__pot.doc("bonsaiCity");
+    const on = (sel) => { const n = doc?.querySelector(sel); return n && n.getBoundingClientRect().width > 0 ? n.textContent.trim() : null; };
     const s = api?.debugState?.();
     return {
       visible: Boolean(w && w.getBoundingClientRect().width > 0 && getComputedStyle(w).display !== "none" && !w.classList.contains("is-hidden")),
@@ -553,22 +687,23 @@ const probe = {
   // and the deterministic weather (bonsai-translations.js bonsai_pot_date /
   // bonsai_weather_detail).
   potClock: () => {
-    const w = document.querySelector('.window[data-window="bonsaiCity"]');
-    const date = w?.querySelector("[data-bonsai-date]")?.textContent.trim() || null;
-    const weather = w?.querySelector("[data-bonsai-weather]") || null;
+    const doc = window.__pot.doc("bonsaiCity");
+    const date = doc?.querySelector("[data-bonsai-date]")?.textContent.trim() || null;
+    const weather = doc?.querySelector("[data-bonsai-weather]") || null;
     return { date, weather: weather?.textContent.trim() || null, weatherTitle: weather?.getAttribute("title") || null };
   },
   // Rootline's chosen drawing mode (the M key and the mode control both land
   // in state.drawMode, which snapshot() exposes).
   rootlineMode: () => {
-    const snap = window.AISystem6Rootline?.snapshot?.() || null;
+    const snap = window.__pot.win("rootline")?.Rootline?.snapshot?.() || null;
     return { drawMode: snap?.drawMode ?? null, screen: snap?.screen ?? null, planning: snap?.planning ?? null };
   },
   joyride: () => {
-    const api = window.AISystem6Joyride;
+    const api = window.__pot.win("joyride")?.Joyride;
     const s = api?.debugState?.();
     const w = document.querySelector('.window[data-window="joyride"]');
-    const on = (sel) => { const n = w?.querySelector(sel); return n && n.getBoundingClientRect().width > 0 ? n.textContent.trim() : null; };
+    const doc = window.__pot.doc("joyride");
+    const on = (sel) => { const n = doc?.querySelector(sel); return n && n.getBoundingClientRect().width > 0 ? n.textContent.trim() : null; };
     return s ? {
       visible: Boolean(w && w.getBoundingClientRect().width > 0 && getComputedStyle(w).display !== "none"),
       phase: s.phase, intro: s.intro, town: s.town, area: s.area, camera: s.camera, style: s.style,
@@ -579,15 +714,15 @@ const probe = {
       menuBarHidden: document.body.classList.contains("joyride-driving"),
     } : { visible: Boolean(w), phase: null };
   },
-  // A passive per-frame reader: on every painted frame it reads Joyride's
-  // debugState() phase/intro and keeps the transitions plus frame counts.
+  // A passive per-frame reader: on every painted frame of the Joyride iframe
+  // it reads Joyride's debugState() phase/intro and keeps the transitions
+  // plus frame counts.
   frameSamplerStart: () => {
-    const box = { on: true, frames: 0, introFrames: 0, introFirst: null, introLast: null, introLongestGap: 0, lastIntroT: null, phases: [] };
+    const box = { on: true, frames: 0, introFrames: 0, introFirst: null, introLast: null, introLongestGap: 0, lastIntroT: null, phases: [], hooked: false };
     window.__onePotFrames = box;
-    const tick = (t) => {
-      if (!box.on) return;
+    const sample = (joy, t) => {
       box.frames += 1;
-      const s = window.AISystem6Joyride?.debugState?.();
+      const s = joy?.Joyride?.debugState?.();
       const key = s ? `${s.phase}${s.intro ? "+intro" : ""}` : "none";
       if (box.phases.at(-1)?.key !== key) box.phases.push({ key, t: Math.round(t) });
       if (s?.intro) {
@@ -596,9 +731,37 @@ const probe = {
         if (box.lastIntroT !== null) box.introLongestGap = Math.max(box.introLongestGap, t - box.lastIntroT);
         box.lastIntroT = t; box.introLast = t;
       }
-      requestAnimationFrame(tick);
     };
-    requestAnimationFrame(tick);
+    // Handoff creates the Joyride iframe after this starts. Hook its rAF as
+    // soon as the frame appears so the 2.6 s descent is not missed.
+    const hookJoy = () => {
+      if (box.hooked || !box.on) return false;
+      // Wait for the game API, not just the iframe: hooking the empty frame
+      // starts rAF before Joyride exists and can miss the whole descent.
+      const joy = window.__pot?.win("joyride");
+      if (!joy?.Joyride?.debugState) return false;
+      box.hooked = true;
+      const tick = (t) => {
+        if (!box.on) return;
+        sample(joy, t);
+        joy.requestAnimationFrame(tick);
+      };
+      joy.requestAnimationFrame(tick);
+      return true;
+    };
+    if (!hookJoy()) {
+      const mo = new MutationObserver(() => { if (hookJoy()) { mo.disconnect(); clearInterval(box.poll); } });
+      mo.observe(document.body, { childList: true, subtree: true });
+      box.mo = mo;
+      box.poll = setInterval(() => { if (hookJoy()) { mo.disconnect(); clearInterval(box.poll); } }, 16);
+      // Desk rAF keeps time until Joyride is ready; do not read it here.
+      const deskTick = () => {
+        if (!box.on || box.hooked) return;
+        box.frames += 1;
+        window.requestAnimationFrame(deskTick);
+      };
+      window.requestAnimationFrame(deskTick);
+    }
     return true;
   },
   frameSamplerPeek: () => ({ introFrames: window.__onePotFrames?.introFrames || 0 }),
@@ -606,18 +769,21 @@ const probe = {
     const box = window.__onePotFrames;
     if (!box) return null;
     box.on = false;
+    try { box.mo?.disconnect(); } catch {}
+    try { clearInterval(box.poll); } catch {}
     const t0 = box.phases[0]?.t || 0;
     return {
       frames: box.frames, introFrames: box.introFrames,
       introSpanMs: box.introFirst === null ? 0 : Math.round(box.introLast - box.introFirst),
       introLongestGapMs: Math.round(box.introLongestGap),
       phases: box.phases.map((p) => ({ key: p.key, ms: p.t - t0 })),
+      hooked: !!box.hooked,
     };
   },
   // A second passive per-frame sampler: it records requestAnimationFrame
   // timestamps only (no game reads at all) so a step can time an opening
-  // transition that runs on the page's own animation frames — the way the
-  // descent sampler times Joyride's.
+  // transition that runs on the Rootline frame's own animation frames —
+  // the way the descent sampler times Joyride's.
   transitionSamplerStart: () => {
     const box = { on: true, t0: null, frames: [], longestGap: 0, longestGapMs: 0 };
     window.__onePotTransition = box;
@@ -629,9 +795,11 @@ const probe = {
         if (dt > box.longestGap) { box.longestGap = dt; box.longestGapMs = Math.round(dt * 10) / 10; }
       }
       box.frames.push(t);
-      requestAnimationFrame(tick);
+      // Prefer the Rootline frame once it exists (handoff opens it mid-sample).
+      const root = window.__pot?.win("rootline") || window;
+      root.requestAnimationFrame(tick);
     };
-    requestAnimationFrame(tick);
+    (window.__pot?.win("rootline") || window).requestAnimationFrame(tick);
     return true;
   },
   transitionSamplerStop: (windowMs) => {
@@ -650,11 +818,12 @@ const probe = {
     };
   },
   rootline: () => {
-    const api = window.AISystem6Rootline;
+    const api = window.__pot.win("rootline")?.Rootline;
     const g = api?.inspect?.();
     const w = document.querySelector('.window[data-window="rootline"]');
-    const canvas = w?.querySelector("canvas");
-    const r = canvas?.getBoundingClientRect();
+    const iframe = window.__pot.frame("rootline");
+    const canvas = window.__pot.doc("rootline")?.querySelector("canvas");
+    const r = window.__pot.pageRect(canvas, iframe);
     return {
       visible: Boolean(w && getComputedStyle(w).display !== "none" && w.getBoundingClientRect().width > 0),
       screen: api?.snapshot?.()?.screen ?? null,
@@ -665,11 +834,18 @@ const probe = {
         const p = api.stationScreen(s.id);
         return { id: s.id, kind: s.kind, name: s.name || null, screen: p && r ? [Math.round((r.left + p.x) * 10) / 10, Math.round((r.top + p.y) * 10) / 10] : null };
       }),
-      overlay: w?.querySelector(".rootline-panel")?.innerText.replace(/\s+/g, " ").trim().slice(0, 300) || "",
-      hud: w ? w.innerText.replace(/\s+/g, " ").trim().slice(0, 200) : "",
+      overlay: (() => {
+        const panel = window.__pot.doc("rootline")?.querySelector(".rootline-panel");
+        return panel?.innerText.replace(/\s+/g, " ").trim().slice(0, 300) || "";
+      })(),
+      hud: (() => {
+        const doc = window.__pot.doc("rootline");
+        return doc ? doc.body.innerText.replace(/\s+/g, " ").trim().slice(0, 200) : "";
+      })(),
     };
   },
 };
+
 
 // ------------------------------------------------------------- scenarios
 // A step: { id, title, run(desk, step, memo) }. `step.expect(name, ok,
@@ -691,6 +867,10 @@ const POT_DATE = /^\d{4}年\d{1,2}月\d{1,2}日 周[一二三四五六日] · /;
 const PLAN_TRANSIT_ITEM = "在根线里规划线网……";
 
 const GAMES = ["盆景城市", "根线", "兜风"];
+// Applications root (app.js): Create + After Hours. Games used to be their own
+// folder; they now live in After Hours with the old Extras (path alias games →
+// afterHours). The Chinese label is 「下班后」.
+const GAMES_FOLDER = "下班后";
 
 // Read-only: the visible, unshaded window that lists all three games.
 function gamesWindowInPage(names) {
@@ -699,26 +879,26 @@ function gamesWindowInPage(names) {
   return { window: w.dataset.window || "", listed: [...w.querySelectorAll(".finder-item")].map((i) => (i.querySelector("span:not(.sys-icon)")?.innerText || i.innerText).trim()).filter(Boolean) };
 }
 
-// Desktop 「应用程序」 → 「游戏」, the way a player gets there. The Finder may
-// bring the Games window back by itself when 应用程序 opens (it did after a
-// game had been closed); then there is nothing more to double-click.
+// Desktop 「应用程序」 → 「下班后」, the way a player gets to the games. The
+// Finder may reopen After Hours itself when 应用程序 opens after a game was
+// closed; then there is nothing more to double-click.
 async function openGamesFolder(d) {
   let found = await d.read(gamesWindowInPage, GAMES);
   let route = "already open";
   if (!found) {
     await d.doubleClickIcon("应用程序", { within: ".desktop-icons, body" });
-    const which = await d.waitFor("Applications or Games window", (names) => {
+    const which = await d.waitFor("Applications or After Hours window", (names) => {
       const visible = (n) => n && n.getBoundingClientRect().height > 60 && getComputedStyle(n).display !== "none" && !n.classList.contains("is-hidden");
       const games = [...document.querySelectorAll(".window")].some((n) => visible(n) && names.every((x) => [...n.querySelectorAll(".finder-item")].some((i) => i.innerText.includes(x))));
       if (games) return "games";
       return visible(document.querySelector('.window[data-window="applications"]')) ? "applications" : false;
     }, GAMES, { timeout: 10000 });
     await sleep(400);
-    route = which === "games" ? "应用程序 (Finder reopened 游戏 itself)" : "应用程序 → 游戏";
+    route = which === "games" ? "应用程序 (Finder reopened 下班后 itself)" : `应用程序 → ${GAMES_FOLDER}`;
     if (which !== "games") {
-      await d.doubleClickIcon("游戏", { within: '.window[data-window="applications"]' });
+      await d.doubleClickIcon(GAMES_FOLDER, { within: '.window[data-window="applications"]' });
     }
-    found = await d.waitFor("Games folder lists the three games", gamesWindowInPage, GAMES, { timeout: 10000 });
+    found = await d.waitFor("After Hours lists the three games", gamesWindowInPage, GAMES, { timeout: 10000 });
     await sleep(400);
   }
   return { ...found, route, selector: found.window ? `.window[data-window="${found.window}"]` : "" };
@@ -736,7 +916,7 @@ const SHARED = {
       await d.waitFor("desk ready (menu bar + Applications icon in Chinese)", () => {
         const bar = document.querySelector(".menu-bar");
         const apps = document.querySelector('.desktop-icon[data-open="applications"]');
-        return Boolean(bar && bar.getBoundingClientRect().height > 0 && apps && apps.innerText.trim() === "应用程序" && typeof openWindow === "function");
+        return Boolean(bar && bar.getBoundingClientRect().height > 0 && apps && apps.innerText.trim() === "应用程序" && typeof window.AISystem6WindowManager?.openWindow === "function");
       }, null, { timeout: 60000 });
       await sleep(1200);
       const desk = await d.read(probe.desk);
@@ -754,27 +934,32 @@ const SHARED = {
   },
   "games-folder": {
     id: "games-folder",
-    title: "Desktop 「应用程序」 → 「游戏」 by double-clicking icons.",
+    title: "Desktop 「应用程序」 → 「下班后」 by double-clicking icons.",
     async run(d, s) {
       const games = await openGamesFolder(d);
       s.evidence.route = games.route; s.evidence.games = games.listed;
-      for (const name of GAMES) s.expect(`Games folder shows 「${name}」`, games.listed.includes(name), games.listed);
+      for (const name of GAMES) s.expect(`After Hours shows 「${name}」`, games.listed.includes(name), games.listed);
     },
   },
   "bonsai-open": {
     id: "bonsai-open",
-    title: "Double-click 「盆景城市」 in the Games folder.",
+    title: "Double-click 「盆景城市」 in After Hours.",
     async run(d, s) {
       await d.doubleClickIcon("盆景城市");
       await d.waitFor("Bonsai City window", (sel) => {
         const w = document.querySelector(sel);
-        return Boolean(w && w.getBoundingClientRect().width > 0 && getComputedStyle(w).display !== "none" && w.querySelector('[data-bonsai-action="open"]')?.getBoundingClientRect().width > 0);
+        const doc = w && window.__pot?.doc("bonsaiCity");
+        const open = doc?.querySelector('[data-bonsai-action="open"]');
+        return Boolean(w && w.getBoundingClientRect().width > 0 && getComputedStyle(w).display !== "none" && open?.getBoundingClientRect().width > 0);
       }, IN.bonsai, { timeout: 30000 });
       await sleep(1500);
       const b = await d.read(probe.bonsai);
       s.evidence.bonsai = b;
       s.expect("Bonsai City window is on screen", b.visible, b.visible);
-      s.expect("「打开城市……」 is offered", Boolean(await d.read(() => [...document.querySelectorAll('.window[data-window="bonsaiCity"] [data-bonsai-action="open"]')].some((n) => n.getBoundingClientRect().width > 0))), true);
+      s.expect("「打开城市……」 is offered", Boolean(await d.read(() => {
+        const open = window.__pot?.doc("bonsaiCity")?.querySelector('[data-bonsai-action="open"]');
+        return Boolean(open && open.getBoundingClientRect().width > 0);
+      })), true);
     },
   },
   // Require the selected example; a missing city must fail verification.
@@ -783,10 +968,10 @@ const SHARED = {
     title: "「打开城市……」 → example city, through Bonsai's own browser.",
     async run(d, s, memo, scenario) {
       await d.clickText("打开城市……", { within: IN.bonsai, selector: "button" });
-      await d.waitFor("city browser", (sel) => {
-        const b = document.querySelector(`${sel} [data-bonsai-city-browser]`);
+      await d.waitFor("city browser", () => {
+        const b = window.__pot?.doc("bonsaiCity")?.querySelector("[data-bonsai-city-browser]");
         return Boolean(b && !b.hidden && b.getBoundingClientRect().width > 0);
-      }, IN.bonsai, { timeout: 10000 });
+      }, null, { timeout: 10000 });
       await sleep(500);
       s.evidence.browser = await d.read(probe.text, `${IN.bonsai} [data-bonsai-city-browser]`);
       const wanted = scenario.example;
@@ -794,12 +979,12 @@ const SHARED = {
       memo.exampleUsed = example;
       s.evidence.example = { asked: wanted, used: example };
       await d.clickText(example, { within: `${IN.bonsai} [data-bonsai-city-browser]`, selector: "button" });
-      await d.waitFor("example city loaded", (sel) => {
-        const w = document.querySelector(sel);
-        const b = w?.querySelector("[data-bonsai-city-browser]");
-        const name = w?.querySelector("[data-bonsai-city-name]")?.textContent.trim();
-        return Boolean((!b || b.hidden) && name && name !== "—" && window.AISystem6BonsaiCity?.debugState?.().currentCityId);
-      }, IN.bonsai, { timeout: 20000 });
+      await d.waitFor("example city loaded", () => {
+        const doc = window.__pot?.doc("bonsaiCity");
+        const b = doc?.querySelector("[data-bonsai-city-browser]");
+        const name = doc?.querySelector("[data-bonsai-city-name]")?.textContent.trim();
+        return Boolean((!b || b.hidden) && name && name !== "—" && window.__pot?.win("bonsaiCity")?.BonsaiCity?.debugState?.().currentCityId);
+      }, null, { timeout: 20000 });
       await sleep(800);
       const b = await d.read(probe.bonsai);
       s.evidence.bonsai = b;
@@ -869,6 +1054,7 @@ const SHARED = {
     title: "Hold ↑ and steer (←, then →) for a few seconds.",
     async run(d, s, memo) {
       await sleep(300);
+      await d.focusJoyrideStage();
       const before = await d.read(probe.joyride);
       const samples = await d.keyTimeline([
         [0, "down", "ArrowUp"],
@@ -908,6 +1094,7 @@ const SHARED = {
     id: "joyride-close",
     title: "Esc (menu bar back) → 文件 → 关闭; does single-task Finder return to Bonsai?",
     async run(d, s, memo) {
+      await d.focusJoyrideStage();
       await d.pressKey("Escape", { label: "pause, show menu bar" });
       await sleep(500);
       await d.clickMenu("文件", "关闭");
@@ -931,7 +1118,7 @@ const SHARED = {
       const b = await d.read(probe.bonsai);
       // Then the clock must move on from where it stood at the return.
       const frozenTick = memo.frozen?.tick ?? null;
-      await d.waitFor("Bonsai clock moves on after the return", (t) => (window.AISystem6BonsaiCity?.debugState?.()?.hashInputSummary?.tick ?? -1) > t, b.tick ?? Number.MAX_SAFE_INTEGER, { timeout: 8000 }).catch(() => {});
+      await d.waitFor("Bonsai clock moves on after the return", (t) => (window.__pot?.win("bonsaiCity")?.BonsaiCity?.debugState?.()?.hashInputSummary?.tick ?? -1) > t, b.tick ?? Number.MAX_SAFE_INTEGER, { timeout: 8000 }).catch(() => {});
       const later = await d.read(probe.bonsai);
       s.evidence.desk = desk; s.evidence.lifecycle = life;
       s.evidence.bonsai = { ...b, checkpoint: b.checkpoint?.slice?.(0, 80) };
@@ -947,14 +1134,15 @@ const SHARED = {
   },
   "rootline-open": {
     id: "rootline-open",
-    title: "Open 「根线」 from the Games folder (应用程序 → 游戏 → 根线).",
+    title: "Open 「根线」 from After Hours (应用程序 → 下班后 → 根线).",
     async run(d, s, memo) {
       const games = await openGamesFolder(d);
       s.evidence.route = games.route;
       await d.doubleClickIcon("根线", { within: games.selector });
       await d.waitFor("Rootline start panel", (sel) => {
         const w = document.querySelector(sel);
-        return Boolean(w && getComputedStyle(w).display !== "none" && w.querySelector(".rootline-start")?.getBoundingClientRect().width > 0);
+        const start = window.__pot?.doc("rootline")?.querySelector(".rootline-start");
+        return Boolean(w && getComputedStyle(w).display !== "none" && start?.getBoundingClientRect().width > 0);
       }, IN.rootline, { timeout: 20000 });
       await sleep(1200);
       const r = await d.read(probe.rootline);
@@ -962,10 +1150,10 @@ const SHARED = {
       s.evidence.rootline = { ...r, stations: r.stations.length }; s.evidence.lifecycle = life;
       s.expect("Rootline window is on screen at the start panel", r.visible && r.screen === "start", { visible: r.visible, screen: r.screen });
       s.expect("start panel offers 「修第一条线」", r.overlay.includes("修第一条线"), r.overlay);
-      const shown = await d.read((sel) => {
-        const box = document.querySelector(`${sel} .rootline-start-city`);
+      const shown = await d.read(() => {
+        const box = window.__pot?.doc("rootline")?.querySelector(".rootline-start-city");
         return box ? { name: box.querySelector("strong")?.textContent.trim() || "", number: box.querySelector(".rootline-start-number")?.textContent.trim() || "" } : null;
-      }, IN.rootline);
+      });
       s.evidence.city = shown;
       s.observe("Rootline opens on the Bonsai city (plan L3: same name on screen)", shown?.name === memo.cityName, { rootline: shown?.name, bonsai: memo.cityName });
       s.observe("no seed number on screen (friction 4)", !shown?.number, shown?.number);
@@ -976,7 +1164,7 @@ const SHARED = {
     title: "「修第一条线」, then drag the first line through the stations (aimed with stationScreen).",
     async run(d, s) {
       await d.clickText("修第一条线", { within: IN.rootline, selector: "button" });
-      await d.waitFor("play screen", () => window.AISystem6Rootline?.snapshot?.()?.screen === "play", null, { timeout: 8000 });
+      await d.waitFor("play screen", () => window.__pot?.win("rootline")?.Rootline?.snapshot?.()?.screen === "play", null, { timeout: 8000 });
       // Let the camera settle: two reads 300 ms apart within 1.5 px.
       let r = await d.read(probe.rootline);
       const tickAtStart = r.tick;
@@ -1017,7 +1205,9 @@ const SHARED = {
 const SCENARIOS = {
   today: {
     description: "What exists now: Bonsai City example → Drive Its Streets → Joyride → close → Rootline first line.",
-    theme: "system-7",
+    // classic is the only appearance that still offers single-task Finder;
+    // system-7 and later fold MultiFinder in (multi-finder.js eraOffersSingleFinder).
+    theme: "classic",
     example: "开局小镇",
     steps: [
       SHARED.boot,
@@ -1038,7 +1228,8 @@ const SCENARIOS = {
   // its id and its clock intact.
   basin: {
     description: "One world: Bonsai City 鹤洲 → 到街上兜风 → drive → back → 在根线里规划线网 → metro + bus lines → back to the pot.",
-    theme: "system-7",
+    // classic keeps single-task Finder so the hand-offs suspend the other game.
+    theme: "classic",
     example: "鹤洲",
     steps: [
       SHARED.boot,
@@ -1050,7 +1241,7 @@ const SCENARIOS = {
         title: "选项 → 自动预算 keeps the year running during the cross-game journey.",
         async run(d, s) {
           await d.clickMenu("选项", "自动预算");
-          const enabled = await d.read(() => window.AISystem6BonsaiCity?.debugState?.().autoBudget);
+          const enabled = await d.read(() => window.__pot?.win("bonsaiCity")?.BonsaiCity?.debugState?.().autoBudget);
           s.expect("auto-budget was enabled through the menu", enabled === true, enabled);
         },
       },
@@ -1062,7 +1253,7 @@ const SCENARIOS = {
           const before = await d.read(probe.bonsai);
           await d.clickMenu("文件", "打开城市……");
           await d.clickText("鹤洲", { within: `${IN.bonsai} [data-bonsai-city-browser]`, selector: "button" });
-          await d.waitFor("saved example reopened", (sel) => document.querySelector(`${sel} [data-bonsai-city-browser]`)?.hidden === true, IN.bonsai);
+          await d.waitFor("saved example reopened", () => window.__pot?.doc("bonsaiCity")?.querySelector("[data-bonsai-city-browser]")?.hidden === true, null);
           const after = await d.read(probe.bonsai);
           s.evidence.before = before; s.evidence.after = after;
           s.expect("reopening keeps the example record id", after.cityId === memo.cityId && after.cityId === "example-hezhou-1952", after.cityId);
@@ -1142,6 +1333,7 @@ const SCENARIOS = {
         title: "Hold ↑ a few seconds: the car moves and the pot brings no wanted event.",
         async run(d, s, memo) {
           await sleep(300);
+          await d.focusJoyrideStage();
           const before = await d.read(probe.joyride);
           const samples = await d.keyTimeline([
             [0, "down", "ArrowUp"],
@@ -1183,6 +1375,7 @@ const SCENARIOS = {
         async run(d, s, memo) {
           const before = await d.read(probe.bonsai);
           // Closing Joyride invokes the real lifecycle return to Bonsai.
+          await d.focusJoyrideStage();
           await d.pressKey("Escape", { label: "pause, show menu bar" });
           await sleep(400);
           await d.clickMenu("文件", "关闭");
@@ -1205,7 +1398,7 @@ const SCENARIOS = {
           const b = await d.read(probe.bonsai);
           // The earlier driving step checked the frozen checkpoint. After
           // returning, allow normal pacing to resume before this read.
-          await d.waitFor("Bonsai clock moves on after the return", (t) => (window.AISystem6BonsaiCity?.debugState?.()?.hashInputSummary?.tick ?? -1) > t, b.tick ?? Number.MAX_SAFE_INTEGER, { timeout: 8000 }).catch(() => {});
+          await d.waitFor("Bonsai clock moves on after the return", (t) => (window.__pot?.win("bonsaiCity")?.BonsaiCity?.debugState?.()?.hashInputSummary?.tick ?? -1) > t, b.tick ?? Number.MAX_SAFE_INTEGER, { timeout: 8000 }).catch(() => {});
           const later = await d.read(probe.bonsai);
           s.evidence.desk = desk; s.evidence.lifecycle = life;
           s.evidence.bonsai = { ...b, checkpoint: b.checkpoint?.slice?.(0, 80) };
@@ -1232,7 +1425,7 @@ const SCENARIOS = {
           }, IN.rootline, { timeout: 15000 });
           // The transition is a two-and-a-half second opening: let it finish.
           const plays = await d.waitFor("the opening transition ends (Rootline is playing)", () => {
-            const r = window.AISystem6Rootline;
+            const r = window.__pot?.win("rootline")?.Rootline;
             const screen = r?.snapshot?.()?.screen;
             return screen === "play" || (Boolean(r?.inspect?.()) && screen !== "start");
           }, null, { timeout: 12000 }).then(() => true, () => false);
@@ -1417,7 +1610,7 @@ async function main() {
     selectedSteps: args.steps ? [...args.steps].sort((a, b) => a - b) : "all",
     environment: { viewport: VIEWPORT, deviceScaleFactor: SCALE, headless: !args.headed, node: process.version },
     server: null,
-    profile: { dir: relative(ROOT, profileDir), method: "pre-boot IndexedDB ai-system-6-db keyval/settings (opened at v1; the app upgrades to v5 itself)", settings },
+    profile: { dir: relative(ROOT, profileDir), method: "pre-boot IndexedDB ai-system-6-store v1 keyval/settings (the port's full schema, seeded before boot)", settings },
     steps: [], pageErrors: [], dialogs: [], video: null, result: "running", error: null,
   };
   const writeReport = () => writeFileSync(join(outDir, "steps.json"), `${JSON.stringify(report, null, 2)}\n`);
@@ -1516,8 +1709,27 @@ async function main() {
     await page.route(prepareUrl, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><meta charset=utf-8><title>profile</title>" }));
     await page.goto(prepareUrl);
     const stored = await page.evaluate((record) => new Promise((resolve, reject) => {
-      const req = indexedDB.open("ai-system-6-db", 1);
-      req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains("keyval")) req.result.createObjectStore("keyval"); };
+      // The fixture seeds the port's own schema (ai-system-6-store v1), because
+      // a database created at v1 with only `keyval` would never upgrade and the
+      // desk would meet missing stores.
+      const req = indexedDB.open("ai-system-6-store", 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        const stores = {
+          projects: { keyPath: "id" }, scraps: { keyPath: "id" }, trashItems: { autoIncrement: true },
+          chatFolders: { keyPath: "id" }, chatFiles: { keyPath: "id" },
+          projectReferences: { keyPath: "id", indexes: { projectId: "projectId" } },
+          imageAttachments: { keyPath: "id", indexes: { projectId: "projectId" } },
+          cities: { keyPath: "id" }, bonsaiCities: { keyPath: "id" },
+          transitPlans: { keyPath: "id", indexes: { cityId: "cityId" } },
+          nativeDocuments: { keyPath: "id" }, keyval: {},
+        };
+        for (const [name, options] of Object.entries(stores)) {
+          if (db.objectStoreNames.contains(name)) continue;
+          const store = db.createObjectStore(name, options);
+          for (const [index, keyPath] of Object.entries(options.indexes || {})) store.createIndex(index, keyPath, { unique: false });
+        }
+      };
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const db = req.result;

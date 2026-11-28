@@ -4,6 +4,7 @@
 // workbook surface, run receipts and desk globals are stubs, so the contract holds
 // whatever the other lanes do with their own halves.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
@@ -163,8 +164,9 @@ const run = async () => {
         forgetWindowFromRunningApps() {},
         switchToApp: () => { calls.switched += 1; },
         setStatus() {}, t: (k) => k, multiFinderAppLabels: {},
-        window: { AISystem6ClioChartWorkbook: workbook },
-      });
+        window: { AISystem6ClioChartWorkbook: workbook, AISystem6WorkingSession: { scheduleWorkingSessionSave() {} } },
+      })
+installTrBridge(ctx);;
       vm.runInContext(`${source.slice(start, end)}; globalThis.quit = quitApp;`, ctx);
       return { ctx, calls };
     };

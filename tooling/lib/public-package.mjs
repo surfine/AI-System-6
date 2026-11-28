@@ -42,7 +42,6 @@ export const publicScriptNames = new Set([
   "build",
   "prebuild:app",
   "build:app",
-  "build:cmf-renderer-vendor",
   "build:stream-markdown-vendor",
   // The HD atlas pipeline ships its tooling file, so the entry that runs it
   // belongs in the public surface too. Its contract reads package.json.

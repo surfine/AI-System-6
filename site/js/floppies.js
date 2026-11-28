@@ -32,7 +32,7 @@ export async function initFloppies(wall) {
     // Without the receipt the section still reads: two disks is the claim.
   }
   const desktopDisks = DESKTOP_BYTES / FLOPPY_BYTES;
-  wall.innerHTML = "";
+  wall.replaceChildren();
 
   const mine = document.createElement("div");
   mine.className = "floppy-side floppy-side-mine";

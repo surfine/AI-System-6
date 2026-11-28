@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -48,7 +49,8 @@ try {
     navigator: { serviceWorker: { getRegistrations: async () => [
       { active: { scriptURL: new URL("/sw.js?v=old", url).href }, unregister: async () => registrations.push("own") },
       { active: { scriptURL: new URL("/other-sw.js", url).href }, unregister: async () => registrations.push("other") },
-    ] } }, document: { body: {} } });
+    ] } }, document: { body: {} } })
+installTrBridge(context);;
   await vm.runInContext(await js.text(), context);
   assert.deepEqual(removed, ["ais6-old-boot"]); assert.deepEqual(registrations, ["own"]);
   assert.deepEqual(destinations, ["/"]);

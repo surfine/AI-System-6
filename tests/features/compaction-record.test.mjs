@@ -3,6 +3,7 @@
 // the user-role envelope, CAS-style coverage commit, and buildPayload that
 // assembles without advancing coverage.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("compaction-record");
@@ -61,7 +62,8 @@ context.clioRunHash = context.clioRunHash || ((text) => {
 context.messageRoleLabel = (role) => (role === "user" ? "用户" : "助手");
 context.clioTalkAssistantDisplayName = () => "助手";
 context.importantConversationLines = (content, limit) => String(content || "").split(/\n+/).filter(Boolean).slice(0, limit);
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 
 const fns = [];
 for (const name of [

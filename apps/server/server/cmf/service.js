@@ -11,6 +11,8 @@ const { execFile: execFileCallback, spawnSync } = require("node:child_process");
 const { promisify } = require("node:util");
 
 const { desktopRoot } = require("../lib/build-info.js");
+// The models ship inside the pinned CMF Studio app tree.
+const modelRoot = path.join(desktopRoot, "apps", "cmf-studio", "assets");
 
 const execFile = promisify(execFileCallback);
 const EXPORT_TIMEOUT_MS = 180000;
@@ -187,7 +189,7 @@ const MODELS = Object.freeze({
   "iphone-17-standard": {
     id: "iphone-17-standard",
     label: "iPhone 17",
-    asset: path.join(desktopRoot, "assets", "cmf", "iphone-17-standard.usdz"),
+    asset: path.join(modelRoot, "iphone-17-standard.usdz"),
     paletteMeta: IPHONE_17_PALETTE,
     defaultParts: {
       frame: "black17",
@@ -216,7 +218,7 @@ const MODELS = Object.freeze({
   "iphone-18-pro": {
     id: "iphone-18-pro",
     label: "iPhone 18 Pro",
-    asset: path.join(desktopRoot, "assets", "cmf", "iphone-18-pro.usdz"),
+    asset: path.join(modelRoot, "iphone-18-pro.usdz"),
     paletteMeta: {
       silver18Pro: { label: "Silver", hex: "#c4c4c4" },
       burgundy18Pro: { label: "Burgundy", hex: "#2e0f14" },
@@ -235,7 +237,7 @@ const MODELS = Object.freeze({
   "iphone-17-pro": {
     id: "iphone-17-pro",
     label: "iPhone 17 Pro",
-    asset: path.join(desktopRoot, "assets", "cmf", "iphone-17-pro.usdz"),
+    asset: path.join(modelRoot, "iphone-17-pro.usdz"),
     paletteMeta: IPHONE_17_PRO_PALETTE,
     // Apple's AR asset is the eSIM build, so this model has no SIM tray.
     defaultParts: {
@@ -255,7 +257,7 @@ const MODELS = Object.freeze({
   "iphone-17-pro-max": {
     id: "iphone-17-pro-max",
     label: "iPhone 17 Pro Max",
-    asset: path.join(desktopRoot, "assets", "cmf", "iphone-17-pro-max.usdz"),
+    asset: path.join(modelRoot, "iphone-17-pro-max.usdz"),
     paletteMeta: IPHONE_17_PRO_PALETTE,
     defaultParts: {
       frame: "cosmicOrange17Pro",
@@ -274,7 +276,7 @@ const MODELS = Object.freeze({
   "iphone-air": {
     id: "iphone-air",
     label: "iPhone Air",
-    asset: path.join(desktopRoot, "assets", "cmf", "iphone-air.usdz"),
+    asset: path.join(modelRoot, "iphone-air.usdz"),
     paletteMeta: IPHONE_AIR_PALETTE,
     // eSIM build, so no SIM tray.
     defaultParts: {
@@ -294,7 +296,7 @@ const MODELS = Object.freeze({
   "iphone-17e": {
     id: "iphone-17e",
     label: "iPhone 17e",
-    asset: path.join(desktopRoot, "assets", "cmf", "iphone-17e.usdz"),
+    asset: path.join(modelRoot, "iphone-17e.usdz"),
     paletteMeta: IPHONE_17E_PALETTE,
     // eSIM build, and this model has no Camera Control at all.
     defaultParts: {
@@ -320,12 +322,12 @@ const MODELS = Object.freeze({
       {
         id: "closed",
         label: "Closed",
-        asset: path.join(desktopRoot, "assets", "cmf", "macbook-neo-closed.usdz"),
+        asset: path.join(modelRoot, "macbook-neo-closed.usdz"),
       },
       {
         id: "open",
         label: "Open",
-        asset: path.join(desktopRoot, "assets", "cmf", "macbook-neo-open.usdz"),
+        asset: path.join(modelRoot, "macbook-neo-open.usdz"),
       },
     ],
     paletteMeta: MACBOOK_NEO_PALETTE,

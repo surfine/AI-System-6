@@ -15,11 +15,9 @@
     if (!win || !viewport) throw new Error('stage-adapter: clioStage window / #clio-stage-viewport missing');
     if (!hostWindow.AISystem6ClioStageLoaded) throw new Error('stage-adapter: ClioStage engine module not loaded');
 
-    // clioStageState is a global LEXICAL binding (top-level const of the lazy
-    // module), not a window property; functions are classic declarations.
-    const engineState = () => {
-      try { return clioStageState; } catch (e) { return null; }
-    };
+    // The window is TypeScript now (stack plan P3): its deck state is read
+    // through the reader it publishes. Functions are still window properties.
+    const engineState = () => window.AISystem6ClioStage?.auditContext?.()?.state || null;
 
     let disposed = false;
     let mounted = false;

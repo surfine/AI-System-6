@@ -105,17 +105,6 @@ export const lazyStyleBundles = [
     loader: "app/core/config.js",
     sources: ["styles/93-clioworks-audit.css"],
   },
-  // Endfield Terminal is a standalone lab surface: verify:css already classifies
-  // it as one, its module has always been lazy, and every selector is scoped to
-  // .endfield-* (the only others are keyframe steps). 9.7 KB that no boot needs.
-  {
-    id: "endfield-terminal",
-    output: "styles.endfield-terminal.css",
-    loader: "app/core/config.js",
-    sources: ["styles/90-endfield-terminal.css"],
-  },
-  // The Bureaucracy meme generator is a standalone joke surface with a lazy
-  // module; every selector is .bureaucracy-* or #bureaucracy-*.
   // Stickies (To Do + Note Pad notes + held thoughts, 2026-10-31): the window
   // and the pinned desk stickies are both summoned by the lazy module, and every
   // selector is .stickies-*, .sticky-* or .desk-sticky*.
@@ -124,12 +113,6 @@ export const lazyStyleBundles = [
     output: "styles.stickies.css",
     loader: "app/core/config.js",
     sources: ["styles/80-stickies.css"],
-  },
-  {
-    id: "bureaucracy-meme",
-    output: "styles.bureaucracy-meme.css",
-    loader: "app/core/config.js",
-    sources: ["styles/80-bureaucracy-meme.css"],
   },
   // Reader's original-page view is summoned by a PDF, not resident: its module
   // is lazy and every selector is .reader-pages* or .reader-page-*.
@@ -186,32 +169,14 @@ export const lazyStyleBundles = [
     sources: ["styles/87-clio-chart.css", "styles/84-clio-chart-workbook.css", "styles/84-windoid.css", "styles/84-clio-stage-native.css", "styles/84-clio-write.css", "styles/84-clio-stage-show.css"],
   },
   {
-    id: "micropolis",
-    output: "styles.micropolis.css",
-    loader: "app/core/config.js",
-    sources: ["styles/92-micropolis.css"],
+    id: "extracted-apps",
+    output: "styles.extracted-apps.css",
+    // The framed-window rules every extracted app's window wears. The game
+    // loaders that asked for them are gone; the generic host asks itself.
+    loader: "app/features/extracted-apps.js",
+    sources: ["styles/93-extracted-apps.css"],
   },
-  {
-    id: "openttd",
-    output: "styles.openttd.css",
-    loader: "app/core/config.js",
-    sources: ["styles/93-openttd.css"],
-  },
-  {
-    id: "bonsai",
-    output: "styles.bonsai.css",
-    loader: "app/core/config.js",
-    sources: ["styles/94-bonsai.css"],
-  },
-  // CMF Studio is a creative lab whose module was already lazy while its sheet
-  // still rode every boot. Every selector in it is scoped to .cmf-*, so the
-  // sheet can travel with the window it dresses.
-  {
-    id: "cmf-studio",
-    output: "styles.cmf-studio.css",
-    loader: "app/core/config.js",
-    sources: ["styles/86-cmf-studio.css"],
-  },
+
   // Soundscape is a summoned player whose module was already lazy. Its shared
   // level controls moved to styles/30-surfaces.css first, so every selector
   // left in the sheet is scoped to the window it dresses.
@@ -247,29 +212,6 @@ export const lazyStyleBundles = [
     loader: "app/core/config.js",
     sources: ["styles/96-clio-paint.css"],
   },
-  // One More Tune is lazy for the same reason: a deck nobody has opened yet
-  // should not spend boot bytes, and every selector is scoped to
-  // .one-more-tune-*.
-  {
-    id: "one-more-tune",
-    output: "styles.one-more-tune.css",
-    loader: "app/core/config.js",
-    sources: ["styles/97-one-more-tune.css"],
-  },
-  // One More Take, the sibling quiz: lazy for the same reason, scoped to
-  // .one-more-take-*.
-  {
-    id: "one-more-take",
-    output: "styles.one-more-take.css",
-    loader: "app/core/config.js",
-    sources: ["styles/97-one-more-take.css"],
-  },
-  {
-    id: "aaron-blog",
-    output: "styles.aaron-blog.css",
-    loader: "app/core/config.js",
-    sources: ["styles/94-aaron-blog.css"],
-  },
   // 文思泉涌, the blog writing studio: the module is lazy (admission row with
   // an `api`) and the shell in index.html is a stub, so every selector is
   // scoped to .wensi-quanyong-window / .wensi-* and no boot pays for the sheet.
@@ -278,22 +220,6 @@ export const lazyStyleBundles = [
     output: "styles.wensi-quanyong.css",
     loader: "app/core/config.js",
     sources: ["styles/95-wensi-quanyong.css"],
-  },
-  // Rootline builds its own window like the other games, and every selector
-  // is scoped to .rootline-*.
-  {
-    id: "rootline",
-    output: "styles.rootline.css",
-    loader: "app/core/config.js",
-    sources: ["styles/99-rootline.css"],
-  },
-  // Joyride builds its own window and scopes every selector to .joyride-*,
-  // plus the one body state it sets while driving.
-  {
-    id: "joyride",
-    output: "styles.joyride.css",
-    loader: "app/core/config.js",
-    sources: ["styles/99-joyride.css"],
   },
   // The demonstration-disk window is built at runtime by the panel that rides
   // the generated shared-disks module, so its geometry follows the module:
@@ -385,6 +311,15 @@ export const lazyStyleBundles = [
     loader: "app/core/config.js",
     sources: ["styles/62-duo-pocket-desk.css"],
   },
+  // Get More: Applications' installed/available view. Loaded by
+  // ensureGetMoreModule with the module; every selector is scoped to
+  // .get-more-*, so no other window can lose its styling.
+  {
+    id: "get-more",
+    output: "styles.get-more.css",
+    loader: "app/core/config.js",
+    sources: ["styles/97-get-more.css"],
+  },
 ];
 
 // Every stylesheet the product ships, eager or lazy. Checks that reason about
@@ -426,12 +361,10 @@ export const styleLayerByPath = Object.freeze({
   "styles/69-nextstep-appearance.css": "nextstep-appearance",
   "styles/nextstep-shell.css": "nextstep-shell",
   "styles/70-liquid-glass.css": "liquid-glass",
-  "styles/80-bureaucracy-meme.css": "bureaucracy-meme",
   "styles/80-stickies.css": "stickies",
   "styles/80-reader-pages.css": "reader-pages",
   "styles/85-liquid-cover.css": "liquid-cover",
   "styles/95-image-prompt-studio.css": "image-prompt-studio",
-  "styles/86-cmf-studio.css": "cmf-studio",
   "styles/87-clio-chart.css": "clio-chart",
   "styles/84-clio-chart-workbook.css": "clio-chart-workbook",
   "styles/84-windoid.css": "windoid",
@@ -441,7 +374,6 @@ export const styleLayerByPath = Object.freeze({
   "styles/88-soundscape.css": "soundscape",
   "styles/89-control-strip.css": "control-strip",
   "styles/89-finder-spatial.css": "finder-spatial",
-  "styles/90-endfield-terminal.css": "endfield-terminal",
   "styles/91-draft-desk.css": "draft-desk",
   "styles/92-clioworks-native.css": "clioworks-native",
   "styles/93-clioworks-audit.css": "clio-stage-audit",
@@ -450,20 +382,16 @@ export const styleLayerByPath = Object.freeze({
   // wins ties against everything already loaded); the 66- number of Theme Lab
   // does NOT put its layer between 65 and 67.
   "styles/66-theme-lab.css": "theme-lab",
-  "styles/92-micropolis.css": "micropolis",
-  "styles/93-openttd.css": "openttd",
-  "styles/94-bonsai.css": "bonsai",
-  "styles/94-aaron-blog.css": "aaron-blog",
+  "styles/93-extracted-apps.css": "extracted-apps",
+
   "styles/95-wensi-quanyong.css": "wensi-quanyong",
   "styles/96-clio-paint.css": "clio-paint",
-  "styles/97-one-more-tune.css": "one-more-tune",
-  "styles/97-one-more-take.css": "one-more-take",
   "styles/98-project-disks.css": "project-disks",
   "styles/99-clio-project.css": "clio-project",
   "styles/99-edit-kernel.css": "edit-kernel",
   "styles/99-review-comments.css": "edit-kernel",
-  "styles/99-rootline.css": "rootline",
-  "styles/99-joyride.css": "joyride",
+
+
   "styles/99-about-desk.css": "about",
   "styles/99-extensions.css": "extensions",
   "styles/99-about-this-mac.css": "about-this-mac",
@@ -471,6 +399,7 @@ export const styleLayerByPath = Object.freeze({
   "styles/99-cliotalk-shell.css": "cliotalk-shell",
   "styles/99-chooser-book.css": "chooser-book",
   "styles/62-duo-pocket-desk.css": "pocket-desk",
+  "styles/97-get-more.css": "get-more",
 });
 
 // Layer order = eager files in bundle order, then lazy sheets in declaration

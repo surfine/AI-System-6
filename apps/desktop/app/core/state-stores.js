@@ -1,4 +1,7 @@
 // @ts-check
+
+// A local handle on the desk-state save (floppy budget).
+const saveSS = () => window.AISystem6DeskState.saveDeskState();
 /**
  * State boundary stores.
  *
@@ -265,7 +268,7 @@ function revertDeskDraftChanges(changes) {
  */
 function persistDeskStateForCommit() {
   if (typeof persistDeskState === "function") return persistDeskState();
-  return saveDeskState();
+  return saveSS();
 }
 
 // The Writing updater is handed the project record; the smallest honest
@@ -463,7 +466,7 @@ window.AISystem6StateStores = Object.freeze({
         // may not put the records back, and it may not turn a committed save
         // into a failure.
         try {
-          renderPipeline?.();
+          window.AISystem6WritingFlow?.renderPipeline?.();
         } catch (error) {
           console.warn("The workspace could not repaint after a committed project save.", error);
         }
@@ -477,7 +480,7 @@ window.AISystem6StateStores = Object.freeze({
   writing: {
     project: () => (typeof getActiveProject === "function" ? getActiveProject() : null),
     questionSheet: () => (typeof questionSheetBodyInput !== "undefined" ? questionSheetBodyInput?.value || "" : ""),
-    outline: () => (typeof currentOutlineMarkdown === "function" && typeof getActiveProject === "function" ? currentOutlineMarkdown(getActiveProject()) : ""),
+    outline: () => (typeof window.AISystem6WritingFlow?.currentOutlineMarkdown === "function" && typeof getActiveProject === "function" ? window.AISystem6WritingFlow?.currentOutlineMarkdown?.(getActiveProject()) : ""),
     drafts: () => {
       const project = typeof getActiveProject === "function" ? getActiveProject() : null;
       return project?.drafts || [];
@@ -513,7 +516,7 @@ window.AISystem6StateStores = Object.freeze({
         // is an interface problem. The writing is saved, so neither may be
         // reported as a failed save, and neither may roll the record back.
         try {
-          renderPipeline?.();
+          window.AISystem6WritingFlow?.renderPipeline?.();
         } catch (error) {
           console.warn("The writing route could not repaint after a committed save.", error);
         }
@@ -559,7 +562,7 @@ window.AISystem6StateStores = Object.freeze({
       const snapshot = snapshotDesktopState();
       try {
         updater({ environment: runtimeEnvironment });
-        const saved = await saveDeskState();
+        const saved = await saveSS();
         if (!saved) throw storePersistError();
         updateMenuState?.();
         desktopStoreBus.emit({ environment: runtimeEnvironment });

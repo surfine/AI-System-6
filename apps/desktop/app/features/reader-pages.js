@@ -1,5 +1,6 @@
+// @ts-check
 // Reader's original-page view for PDFs (ClioWorks N1). Lazy: the loader is
-// ensureReaderPagesModule in core/config.js and the sheet is
+// window.AISystem6LazyLoader.ensureReaderPagesModule in core/config.js and the sheet is
 // styles.reader-pages.css. The page renders as the original on a canvas with
 // pdf.js's text layer over it, so selection, clipping and find all read the
 // same glyphs the reader sees. The text view stays the extracted text.
@@ -13,12 +14,20 @@
   const ZOOM_VALUES = ["fit", "75", "100", "150", "200"];
 
   /** One PDF stays parsed while the writer flips between the two views. */
+  /** @type {any} */
   let loaded = null;
   /** What the writer last chose, per file: view, page and zoom. */
   const choices = new Map();
+  /** @type {any} */
   let session = null;
   let showTicket = 0;
 
+  /**
+   * @param {any} [tag]
+   * @param {any} [className]
+   * @param {any} [text]
+   * @returns {any}
+   */
   function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -26,6 +35,12 @@
     return node;
   }
 
+  /**
+   * @param {any} [label]
+   * @param {any} [onClick]
+   * @param {any} [extra]
+   * @returns {any}
+   */
   function button(label, onClick, extra = {}) {
     const node = el("button", "btn", label);
     node.type = "button";
@@ -35,16 +50,20 @@
     return node;
   }
 
+  /**
+   * @param {any} [file]
+   * @returns {Promise<any>}
+   */
   async function openDocument(file) {
     if (loaded && loaded.file === file) return loaded.promise;
     if (loaded) {
       const previous = loaded.promise;
-      previous.then((entry) => entry.pdf.destroy()).catch(() => {});
+      previous.then((/** @type {any} */ entry) => entry.pdf.destroy()).catch(() => {});
     }
     const promise = (async () => {
-      const pdfjs = await getBrowserPdfJs();
+      const pdfjs = await window.AISystem6ExportImport.getBrowserPdfJs();
       const data = new Uint8Array(await file.arrayBuffer());
-      const pdf = await pdfjs.getDocument(pdfJsDocumentOptions(data)).promise;
+      const pdf = await pdfjs.getDocument(window.AISystem6ExportImport.pdfJsDocumentOptions(data)).promise;
       return { pdfjs, pdf };
     })();
     loaded = { file, promise };
@@ -71,16 +90,22 @@
   }
 
   // The view switch: three buttons, shown above every view of a PDF.
+  /**
+   * @param {any} [file]
+   * @param {any} [view]
+   * @param {any} [onSwitch]
+   * @returns {any}
+   */
   function buildViewSwitch(file, view, onSwitch) {
     const group = el("div", "reader-pages-group");
     group.setAttribute("role", "group");
-    group.setAttribute("aria-label", t("reader_pages_views"));
+    group.setAttribute("aria-label", tr("reader_pages_views"));
     for (const [id, key] of [
       ["pages", "reader_pages_view_pages"],
       ["organize", "reader_pages_view_organize"],
       ["text", "reader_pages_view_text"],
     ]) {
-      const node = button(t(key), () => {
+      const node = button(tr(String(key || "")), () => {
         if (id !== view) onSwitch(id);
       });
       node.setAttribute("aria-pressed", String(id === view));
@@ -89,6 +114,10 @@
     return group;
   }
 
+  /**
+   * @param {any} [fileName]
+   * @returns {any}
+   */
   function saved(fileName) {
     if (!choices.has(fileName)) choices.set(fileName, { view: "pages", page: 1, zoom: "fit" });
     return choices.get(fileName);
@@ -96,13 +125,14 @@
 
   /**
    * Draw the PDF's view into the Reader content element.
-   * @param {File} file the PDF the writer opened
-   * @param {object} page Reader's currentReaderPage
-   * @param {object|null} source a Scrapbook clip's source: bring the reader back to its page
+   * @param {any} file the PDF the writer opened
+   * @param {any} page Reader's currentReaderPage
+   * @param {any} [source] a Scrapbook clip's source: bring the reader back to its page
+   * @returns {Promise<any>}
    */
   async function show(file, page, source) {
     const host = readerContentEl;
-    const renderText = () => renderReaderDocumentView();
+    const renderText = () => window.AISystem6Reader.renderReaderDocumentView();
     const jump = source && source.fileName === page.fileName && source.page > 0
       ? { page: source.page, position: source.pagePosition }
       : null;
@@ -111,7 +141,7 @@
     await whenLanguageReady();
     teardown();
     const ticket = ++showTicket;
-    const switchTo = (view) => {
+    const switchTo = (/** @type {any} */ view) => {
       choice.view = view;
       show(file, page);
     };
@@ -123,9 +153,9 @@
       return;
     }
     if (choice.view === "organize") {
-      host.replaceChildren(el("div", "reader-pages-note", t("reader_organize_opening")));
+      host.replaceChildren(el("div", "reader-pages-note", tr("reader_organize_opening")));
       try {
-        await ensureReaderOrganizeModule();
+        await window.AISystem6LazyLoader.ensureReaderOrganizeModule();
       } catch {
         choice.view = "pages";
         show(file, page);
@@ -133,7 +163,7 @@
       }
       // A newer show() took the content element while the module loaded.
       if (ticket !== showTicket) return;
-      const makeBar = (view) => {
+      const makeBar = (/** @type {any} */ view) => {
         const bar = el("div", "reader-pages-bar");
         bar.append(buildViewSwitch(file, view, switchTo));
         return bar;
@@ -143,7 +173,7 @@
     }
     host.replaceChildren();
     host.classList.add("has-pages");
-    host.append(el("div", "reader-pages-note", t("reader_pages_opening")));
+    host.append(el("div", "reader-pages-note", tr("reader_pages_opening")));
     let entry;
     try {
       entry = await openDocument(file);
@@ -152,7 +182,7 @@
       host.classList.remove("has-pages");
       renderText();
       const bar = el("div", "reader-pages-bar");
-      bar.append(el("span", "", t("reader_pages_failed")));
+      bar.append(el("span", "", tr("reader_pages_failed")));
       host.prepend(bar);
       return;
     }
@@ -161,8 +191,10 @@
     build({ host, file, page, entry, choice, switchTo, jump });
   }
 
+  /** @param {{ host?: any, file?: any, page?: any, entry?: any, choice?: any, switchTo?: any, jump?: any }} args @returns {any} */
   function build({ host, file, page, entry, choice, switchTo, jump }) {
     const { pdf, pdfjs } = entry;
+    /** @type {any} */
     const s = {
       host, pdf, pdfjs, file, choice, fileName: page.fileName,
       pages: [], dead: false, chain: Promise.resolve(), thumbChain: Promise.resolve(),
@@ -177,16 +209,16 @@
     const number = el("input", "reader-pages-number");
     number.type = "text";
     number.inputMode = "numeric";
-    number.setAttribute("aria-label", t("reader_pages_goto"));
+    number.setAttribute("aria-label", tr("reader_pages_goto"));
     const counter = el("span", "reader-pages-counter");
     nav.append(number, counter);
 
     const zoomGroup = el("div", "reader-pages-group");
     const zoomWrap = el("span", "select-wrap");
     const zoomSelect = el("select");
-    zoomSelect.setAttribute("aria-label", t("reader_pages_zoom"));
+    zoomSelect.setAttribute("aria-label", tr("reader_pages_zoom"));
     for (const value of ZOOM_VALUES) {
-      const option = el("option", "", value === "fit" ? t("reader_pages_zoom_fit") : `${value}%`);
+      const option = el("option", "", value === "fit" ? tr("reader_pages_zoom_fit") : `${value}%`);
       option.value = value;
       zoomSelect.append(option);
     }
@@ -197,23 +229,23 @@
     const findGroup = el("div", "reader-pages-group");
     const findInput = el("input", "reader-pages-find");
     findInput.type = "search";
-    findInput.placeholder = t("reader_pages_find");
-    findInput.setAttribute("aria-label", t("reader_pages_find"));
-    const findPrev = button("↑", () => stepHit(s, -1), { aria: t("reader_pages_find_prev"), title: t("reader_pages_find_prev") });
-    const findNext = button("↓", () => stepHit(s, 1), { aria: t("reader_pages_find_next"), title: t("reader_pages_find_next") });
+    findInput.placeholder = tr("reader_pages_find");
+    findInput.setAttribute("aria-label", tr("reader_pages_find"));
+    const findPrev = button("↑", () => stepHit(s, -1), { aria: tr("reader_pages_find_prev"), title: tr("reader_pages_find_prev") });
+    const findNext = button("↓", () => stepHit(s, 1), { aria: tr("reader_pages_find_next"), title: tr("reader_pages_find_next") });
     const findCount = el("span", "reader-pages-find-count");
     findCount.setAttribute("aria-live", "polite");
     findGroup.append(findInput, findPrev, findNext, findCount);
-    const extractButton = button(t("reader_pages_table_extract"), () => toggleExtraction(s, extractButton), { title: t("reader_pages_table_extract_hint") });
+    const extractButton = button(tr("reader_pages_table_extract"), () => toggleExtraction(s, extractButton), { title: tr("reader_pages_table_extract_hint") });
     extractButton.setAttribute("aria-pressed", "false");
     bar.append(nav, zoomGroup, findGroup, extractButton);
 
     const body = el("div", "reader-pages-body");
     const thumbs = el("ul", "reader-pages-thumbs");
-    thumbs.setAttribute("aria-label", t("reader_pages_thumbs"));
+    thumbs.setAttribute("aria-label", tr("reader_pages_thumbs"));
     const scroll = el("div", "reader-pages-scroll");
     scroll.setAttribute("role", "document");
-    scroll.setAttribute("aria-label", t("reader_pages_scroll"));
+    scroll.setAttribute("aria-label", tr("reader_pages_scroll"));
     body.append(thumbs, scroll);
     host.replaceChildren(bar, body);
     if (typeof initSystemSelectControls === "function") initSystemSelectControls();
@@ -236,7 +268,7 @@
     }
 
     // One page ahead and one behind the visible ones, then they let go.
-    s.observer = new IntersectionObserver((entries) => {
+    s.observer = new IntersectionObserver((/** @type {any} */ entries) => {
       for (const entry of entries) {
         const record = s.pages[Number(entry.target.dataset.page) - 1];
         record.wanted = entry.isIntersecting;
@@ -244,7 +276,7 @@
         else releasePage(record);
       }
     }, { root: scroll, rootMargin: "100% 0px 100% 0px" });
-    s.thumbObserver = new IntersectionObserver((entries) => {
+    s.thumbObserver = new IntersectionObserver((/** @type {any} */ entries) => {
       for (const entry of entries) {
         const record = s.pages[Number(entry.target.dataset.page) - 1];
         if (entry.isIntersecting) queueThumb(s, record);
@@ -268,7 +300,7 @@
         updateCurrent(s);
       });
     });
-    number.addEventListener("keydown", (event) => {
+    number.addEventListener("keydown", (/** @type {any} */ event) => {
       if (event.key !== "Enter") return;
       const wanted = Number.parseInt(number.value, 10);
       if (wanted >= 1 && wanted <= total) goToPage(s, wanted, null);
@@ -279,7 +311,7 @@
       choice.zoom = s.zoom;
       relayout(s);
     });
-    findInput.addEventListener("keydown", (event) => {
+    findInput.addEventListener("keydown", (/** @type {any} */ event) => {
       if (event.key === "Enter") {
         event.preventDefault();
         if (s.search && s.search.query === findInput.value.trim()) stepHit(s, event.shiftKey ? -1 : 1);
@@ -306,6 +338,11 @@
 
   // --- layout -------------------------------------------------------------
 
+  /**
+   * @param {any} [s]
+   * @param {any} [record]
+   * @returns {Promise<any>}
+   */
   async function pageBase(s, record) {
     if (record.base) return record.base;
     const pdfPage = await s.pdf.getPage(record.n);
@@ -314,6 +351,11 @@
     return record.base;
   }
 
+  /**
+   * @param {any} [s]
+   * @param {any} [baseWidth]
+   * @returns {any}
+   */
   function cssScaleFor(s, baseWidth) {
     if (s.zoom === "fit") {
       s.fitWidth = s.scroll.clientWidth;
@@ -323,6 +365,11 @@
     return (Number(s.zoom) / 100) * PDF_POINT_TO_CSS;
   }
 
+  /**
+   * @param {any} [s]
+   * @param {any} [record]
+   * @returns {any}
+   */
   function sizePlaceholder(s, record) {
     const base = record.base || s.estimate;
     const scale = cssScaleFor(s, base.width);
@@ -332,14 +379,23 @@
     record.el.style.setProperty("--total-scale-factor", String(scale));
   }
 
+  /**
+   * @param {any} [s]
+   * @param {any} [anchor]
+   * @returns {Promise<any>}
+   */
   async function layoutAll(s, anchor) {
     s.estimate = await pageBase(s, s.pages[0]);
     if (s.dead) return;
     for (const record of s.pages) sizePlaceholder(s, record);
-    s.counter.textContent = t("reader_pages_counter", s.current || 1, s.pages.length);
+    s.counter.textContent = tr("reader_pages_counter", s.current || 1, s.pages.length);
     if (anchor) restoreAnchor(s, anchor);
   }
 
+  /**
+   * @param {any} [s]
+   * @returns {any}
+   */
   function currentAnchor(s) {
     const record = s.pages[(s.current || 1) - 1];
     if (!record || !record.el.offsetHeight) return null;
@@ -347,11 +403,20 @@
     return { n: record.n, fraction: into / record.el.offsetHeight };
   }
 
+  /**
+   * @param {any} [s]
+   * @param {any} [anchor]
+   * @returns {any}
+   */
   function restoreAnchor(s, anchor) {
     const record = s.pages[anchor.n - 1];
     s.scroll.scrollTop = record.el.offsetTop + anchor.fraction * record.el.offsetHeight;
   }
 
+  /**
+   * @param {any} [s]
+   * @returns {any}
+   */
   function relayout(s) {
     const anchor = currentAnchor(s);
     for (const record of s.pages) releasePage(record);
@@ -367,12 +432,22 @@
 
   // --- page rendering -------------------------------------------------------
 
+  /**
+   * @param {any} [s]
+   * @param {any} [record]
+   * @returns {any}
+   */
   function queueRender(s, record) {
     if (record.state !== "idle") return;
     record.state = "queued";
     s.chain = s.chain.then(() => renderPage(s, record)).catch(() => {});
   }
 
+  /**
+   * @param {any} [s]
+   * @param {any} [record]
+   * @returns {Promise<any>}
+   */
   async function renderPage(s, record) {
     if (s.dead || !record.wanted || record.state !== "queued") {
       if (record.state === "queued") record.state = "idle";
@@ -409,10 +484,14 @@
       record.state = "done";
       applyHits(record);
     } catch (error) {
-      if (error?.name !== "RenderingCancelledException") record.state = "idle";
+      if (/** @type {any} */ (error)?.name !== "RenderingCancelledException") record.state = "idle";
     }
   }
 
+  /**
+   * @param {any} [record]
+   * @returns {any}
+   */
   function releasePage(record) {
     record.wanted = false;
     if (record.task) {
@@ -426,6 +505,11 @@
     record.state = "idle";
   }
 
+  /**
+   * @param {any} [s]
+   * @param {any} [record]
+   * @returns {any}
+   */
   function queueThumb(s, record) {
     if (record.thumbState !== "idle") return;
     record.thumbState = "queued";
@@ -453,6 +537,11 @@
   // The rectangle itself is Reader-Organize's (features/reader-organize.js);
   // this is only the arming switch on the original-page bar.
 
+  /**
+   * @param {any} [s]
+   * @param {any} [extractButton]
+   * @returns {any}
+   */
   function toggleExtraction(s, extractButton) {
     const disarm = () => {
       extractButton.setAttribute("aria-pressed", "false");
@@ -470,6 +559,10 @@
 
   // --- navigation ---------------------------------------------------------
 
+  /**
+   * @param {any} [s]
+   * @returns {any}
+   */
   function updateCurrent(s) {
     const top = s.scroll.scrollTop + s.scroll.clientHeight / 3;
     let current = 1;
@@ -480,7 +573,7 @@
     if (current === s.current && s.counter.textContent) return;
     s.current = current;
     s.choice.page = current;
-    s.counter.textContent = t("reader_pages_counter", current, s.pages.length);
+    s.counter.textContent = tr("reader_pages_counter", current, s.pages.length);
     s.number.value = String(current);
     for (const record of s.pages) {
       if (record.n === current) record.thumb.setAttribute("aria-current", "true");
@@ -493,6 +586,13 @@
     }
   }
 
+  /**
+   * @param {any} [s]
+   * @param {any} [n]
+   * @param {any} [position]
+   * @param {any} [smooth]
+   * @returns {any}
+   */
   function goToPage(s, n, position, smooth = true) {
     const record = s.pages[Math.min(Math.max(1, n), s.pages.length) - 1];
     if (!record) return;
@@ -505,15 +605,24 @@
 
   // --- find ---------------------------------------------------------------
 
+  /**
+   * @param {any} [s]
+   * @returns {any}
+   */
   function clearSearch(s) {
     for (const record of s.pages) {
       record.hits = [];
-      record.layer?.textDivs.forEach((div) => div.classList.remove("reader-page-hit", "is-current"));
+      record.layer?.textDivs.forEach((/** @type {any} */ div) => div.classList.remove("reader-page-hit", "is-current"));
     }
     s.search = null;
     s.findCount.textContent = "";
   }
 
+  /**
+   * @param {any} [s]
+   * @param {any} [rawQuery]
+   * @returns {Promise<any>}
+   */
   async function runSearch(s, rawQuery) {
     const query = rawQuery.trim();
     clearSearch(s);
@@ -523,10 +632,10 @@
     const needle = query.toLocaleLowerCase();
     for (const record of s.pages) {
       if (s.dead || s.search !== token) return;
-      s.findCount.textContent = t("reader_pages_find_working", record.n);
+      s.findCount.textContent = tr("reader_pages_find_working", record.n);
       const pdfPage = await s.pdf.getPage(record.n);
       const content = await pdfPage.getTextContent();
-      const strings = content.items.map((item) => item.str ?? "");
+      const strings = content.items.map((/** @type {any} */ item) => item.str ?? "");
       const offsets = [];
       let joined = "";
       for (const str of strings) { offsets.push(joined.length); joined += str; }
@@ -538,14 +647,15 @@
         const at = haystack.indexOf(needle, from);
         if (at < 0) break;
         const end = at + needle.length;
+        /** @type {number[]} */
         const items = [];
         for (let i = 0; i < strings.length; i += 1) {
-          if (offsets[i] < end && offsets[i] + strings[i].length > at) items.push(i);
+          if (Number(offsets[i]) < end && Number(offsets[i]) + String(strings[i] || "").length > at) items.push(i);
         }
         if (items.length) {
           const hit = { page: record.n, items };
-          record.hits.push(hit);
-          token.hits.push(hit);
+          /** @type {any[]} */ (record.hits).push(/** @type {any} */ (hit));
+          /** @type {any[]} */ (token.hits).push(/** @type {any} */ (hit));
         }
         from = at + Math.max(1, needle.length);
       }
@@ -560,12 +670,22 @@
     updateFindCount(s, token);
   }
 
+  /**
+   * @param {any} [s]
+   * @param {any} [token]
+   * @returns {any}
+   */
   function updateFindCount(s, token) {
     if (s.search !== token) return;
-    if (!token.hits.length) s.findCount.textContent = token.done ? t("reader_pages_find_none") : s.findCount.textContent;
-    else s.findCount.textContent = t("reader_pages_find_count", token.index + 1, token.hits.length);
+    if (!token.hits.length) s.findCount.textContent = token.done ? tr("reader_pages_find_none") : s.findCount.textContent;
+    else s.findCount.textContent = tr("reader_pages_find_count", token.index + 1, token.hits.length);
   }
 
+  /**
+   * @param {any} [s]
+   * @param {any} [direction]
+   * @returns {any}
+   */
   function stepHit(s, direction) {
     const token = s.search;
     if (!token || !token.hits.length) return;
@@ -574,11 +694,16 @@
     updateFindCount(s, token);
   }
 
+  /**
+   * @param {any} [s]
+   * @param {any} [token]
+   * @returns {any}
+   */
   function showHit(s, token) {
     const hit = token.hits[token.index];
     if (!hit) return;
     for (const record of s.pages) {
-      record.layer?.textDivs.forEach((div) => div.classList.remove("is-current"));
+      record.layer?.textDivs.forEach((/** @type {any} */ div) => div.classList.remove("is-current"));
     }
     goToPage(s, hit.page, null);
     const mark = () => {
@@ -599,6 +724,10 @@
     }, 100);
   }
 
+  /**
+   * @param {any} [record]
+   * @returns {any}
+   */
   function applyHits(record) {
     const divs = record.layer?.textDivs;
     if (!divs) return;
@@ -613,6 +742,10 @@
    * Which page the current selection starts on, and where on it, as fractions
    * of the page box. A clip carries this so it can bring the reader back.
    */
+  /**
+   * @param {any} [selection]
+   * @returns {any}
+   */
   function selectionPage(selection) {
     if (!session || !selection?.rangeCount) return null;
     const range = selection.getRangeAt(0);
@@ -621,7 +754,7 @@
     if (!holder || !session.scroll.contains(holder)) return null;
     const box = holder.getBoundingClientRect();
     const rect = range.getBoundingClientRect();
-    const round = (value) => Math.round(Math.min(Math.max(value, 0), 1) * 1000) / 1000;
+    const round = (/** @type {any} */ value) => Math.round(Math.min(Math.max(value, 0), 1) * 1000) / 1000;
     return {
       page: Number(holder.dataset.page),
       pageCount: session.pages.length,
@@ -638,17 +771,21 @@
   function resetClipLabel() {
     const node = clipButton();
     if (node?.dataset.pageLabel) {
-      node.textContent = t("clip");
+      node.textContent = tr("clip");
       delete node.dataset.pageLabel;
     }
   }
 
+  /**
+   * @param {any} [s]
+   * @returns {any}
+   */
   function syncClipLabel(s) {
     const node = clipButton();
     if (!node || s.dead) return;
     const info = selectionPage(window.getSelection());
-    if (info && window.getSelection().toString().trim()) {
-      node.textContent = t("reader_clip_with_page", info.page);
+    if (info && (window.getSelection()?.toString() || "").trim()) {
+      node.textContent = tr("reader_clip_with_page", info.page);
       node.dataset.pageLabel = String(info.page);
     } else {
       resetClipLabel();
@@ -656,6 +793,11 @@
   }
 
   /** Scroll the open view to a clip's page. Returns false when no PDF view is open for it. */
+  /**
+   * @param {any} [fileName]
+   * @param {any} [jump]
+   * @returns {any}
+   */
   function goTo(fileName, jump) {
     if (!session || session.fileName !== fileName || !jump?.page) return false;
     goToPage(session, jump.page, jump.position || null);

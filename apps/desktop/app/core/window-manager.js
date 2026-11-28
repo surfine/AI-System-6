@@ -1,9 +1,23 @@
+// @ts-check
 // Core runtime module: window-manager.
 
 // Loaded before app.js as a classic script; shares the AI System 6 global scope.
 
+// A local handle on the desk-state save (floppy budget).
+const saveWM = window.AISystem6DeskState.saveDeskState;
+
 
 // The mounted project as this module reads it, in one place.
+// The desk root, in one spelling; every place that measures against the
+// desktop goes through here.
+/**
+ * The desk is a static element of index.html, so it is always found.
+ * @returns {HTMLElement}
+ */
+function deskRoot() {
+  return /** @type {HTMLElement} */ (document.querySelector(".desktop"));
+}
+
 function windowManagerProject() {
   return typeof getActiveProject === "function" ? getActiveProject() : null;
 }
@@ -23,22 +37,56 @@ function shouldPromptForTeachTextFileSave() {
 
 function teachTextUnsavedChangesMessage() {
   const name = typeof getTeachTextDocumentName === "function"
-    ? getTeachTextDocumentName({ fallback: teachTextNameInput?.value?.trim() || t("untitled") })
-    : t("untitled");
-  return t("unsaved_changes", name);
+    ? getTeachTextDocumentName({ fallback: teachTextNameInput?.value?.trim() || tr("untitled") })
+    : tr("untitled");
+  return tr("unsaved_changes", name);
 }
 
 // A name is a kind; the element without data-window-instance is its main
 // (second-instance machinery: lazy window-instances.js).
-function getWindow(name) {
-  return document.querySelector(`[data-window="${currentWindowName(name)}"]:not([data-window-instance])`);
+/**
+ * @param {string} name
+ * @returns {HTMLElement | null}
+ */
+function windowManagerGetWindow(name) {
+  return document.querySelector(`[data-window="${window.AISystem6WindowRegistry.currentWindowName(name)}"]:not([data-window-instance])`);
 }
-function getWindowInstance(name, instance = "main") {
-  return instance === "main" ? getWindow(name)
+/**
+ * @param {string} name
+ * @param {string} [instance]
+ * @returns {HTMLElement | null}
+ */
+function windowManagerGetWindowInstance(name, instance = "main") {
+  return instance === "main" ? windowManagerGetWindow(name)
     : document.querySelector(`[data-window="${name}"][data-window-instance="${instance}"]`);
 }
 
+// The read face of the window manager (P4 pre-B). Callers ask this object
+// instead of the bare globals; the bare names stay beside it until the last
+// call site moves (see tooling/verify-imports.mjs and the design doc).
+window.AISystem6WindowManager = Object.freeze({
+  getWindow: windowManagerGetWindow,
+  getWindowInstance: windowManagerGetWindowInstance,
+  focusWindow: windowManagerFocusWindow,
+  closeWindow: windowManagerCloseWindow,
+  maximizeWindow: windowManagerMaximizeWindow,
+  openWindow: windowManagerOpenWindow,
+  isOpen(name) {
+    const win = windowManagerGetWindow(name);
+    if (!win) return false;
+    return !win.classList.contains("is-hidden") && !win.classList.contains("is-app-hidden");
+  },
+  list() {
+    return Array.from(/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden)")));
+  },
+});
+
+/** @type {Set<unknown>} */
+// Window-name tables: asked about names that may be undefined (a window without data-window).
+/** @type {Set<string | undefined>} */
 const writerModeCssOwnedWindows = new Set(["teachText", "assistant", "findPath", "contextPanel"]);
+// Window-name tables: asked about names that may be undefined (a window without data-window).
+/** @type {Set<string | undefined>} */
 const writerModeCompatibleAppIds = new Set(["writingStudio", "teachText", "clioTalk", "accessories"]);
 // Windows the narrow non-writer work-area CSS does NOT own: dialogs, system
 // pages, and Desk Accessories keep their own overlay vocabulary, so they keep
@@ -46,14 +94,21 @@ const writerModeCompatibleAppIds = new Set(["writingStudio", "teachText", "clioT
 // body:not(.is-writer-mode) .window work-area rule (60-responsive.css).
 // Which windows keep their own overlay geometry on a narrow screen is a
 // property of the window, so it lives in the registry with the rest.
+/**
+ * @param {HTMLElement | string | null | undefined} winOrName
+ */
 function isCenteredSystemWindow(winOrName) {
   const name = typeof winOrName === "string" ? winOrName : winOrName?.dataset.window;
-  return isCenteredWindow(name);
+  return window.AISystem6WindowRegistry.isCenteredWindow(name);
 }
 
 // The accessory ladder lives in 00-foundation.css. Reading it here keeps one
 // source for a width that both the stylesheet and this map have to agree on.
 // Function declarations hoist, so the map above may call this.
+/**
+ * @param {string} name
+ * @param {number} fallback
+ */
 function readPixelToken(name, fallback) {
   // body, not html: an era answers a width on its body block (Liquid Glass
   // widens the Clipboard there), and body still inherits every :root default.
@@ -62,6 +117,10 @@ function readPixelToken(name, fallback) {
   return Number.isFinite(value) ? value : fallback;
 }
 
+/**
+ * @param {string} name
+ * @param {number} fallback
+ */
 function readZLayerToken(name, fallback) {
   const raw = getComputedStyle(document.documentElement).getPropertyValue(name);
   const value = Number.parseInt(raw, 10);
@@ -82,7 +141,11 @@ let pinnedTopZ = windowPinnedZ;
 // its own scrim; the pinned-window layer is below it.
 const systemModalZ = readZLayerToken("--z-system-modal", 9510);
 const windowSaveZ = readZLayerToken("--z-window-save", 8500);
+// Window-name tables: asked about names that may be undefined (a window without data-window).
+/** @type {Set<string | undefined>} */
 const writingLayoutWindowNames = new Set(["questionSheet", "outline", "sectionDrafts", "teachText", "reviewDesk"]);
+// Window-name tables: asked about names that may be undefined (a window without data-window).
+/** @type {Set<string | undefined>} */
 const finderCascadeWindowNames = new Set([
   "disk",
   "helpFolder",
@@ -94,18 +157,27 @@ const finderCascadeWindowNames = new Set([
   "trash",
   "textDisk",
 ]);
+/** @type {{ parent: ParentNode | null, nextSibling: ChildNode | null } | null} */
 let quickDraftAssistantHome = null;
 let closingQuickDraftAssistantPair = false;
 
+/** @returns {HTMLElement[]} */
 function visibleLayeredWindows() {
-  return Array.from(document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)"));
+  // Every .window is an HTML section.
+  return Array.from(/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)")));
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function isWindowPinned(win) {
   return !!win && win.dataset.windowPinned === "true";
 }
 
 // normal / pinned / system-modal ownership — one place for focus, raise, hide.
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function windowStackLayer(win) {
   if (!win) return "normal";
   if (isWindowPinned(win)) return "pinned";
@@ -116,6 +188,9 @@ function windowStackLayer(win) {
 // --z-local-popover): an inline z-index would override those tokens and stack
 // the panes above menus and popovers. One predicate so focus, compaction and
 // reservation all agree on which windows the core must not touch.
+/**
+ * @param {HTMLElement} win
+ */
 function windowUsesCssLayer(win) {
   return writerMode
     && (writerModeCssOwnedWindows.has(win.dataset.window) || win.dataset.window === "systemHelp");
@@ -125,6 +200,9 @@ function windowUsesCssLayer(win) {
 // alone never grants an ordinary window permission to cross menus or modals.
 // About and the save sheet own system bands; a full-screen window owns the
 // priority band; a phone shade and a mobile system page own the pinned band.
+/**
+ * @param {HTMLElement} win
+ */
 function reservedWindowLayerZ(win) {
   if (win.dataset.window === "saveChat") return windowSaveZ;
   if (win.classList.contains("is-fullscreen")) return windowPriorityZ;
@@ -152,7 +230,8 @@ function compactWindowLayerStack() {
     throw new RangeError("The ordinary window layer is full.");
   }
   ordinary.forEach((win, index) => {
-    win.style.zIndex = windowLayerCompactBaseZ + index;
+    // CSSOM stringifies the number.
+    win.style.zIndex = /** @type {string} */ (/** @type {unknown} */ (windowLayerCompactBaseZ + index));
   });
   topZ = Math.min(windowLayerMaxZ, windowLayerCompactBaseZ + ordinary.length);
 }
@@ -161,7 +240,8 @@ function compactPinnedWindowLayerStack() {
   pinnedLayerWindows()
     .sort((a, b) => Number(a.style.zIndex || 0) - Number(b.style.zIndex || 0))
     .forEach((win, index) => {
-      win.style.zIndex = windowPinnedZ + index;
+      // CSSOM stringifies the number.
+      win.style.zIndex = /** @type {string} */ (/** @type {unknown} */ (windowPinnedZ + index));
     });
   pinnedTopZ = windowPinnedZ + pinnedLayerWindows().length - 1;
   if (pinnedTopZ < windowPinnedZ) pinnedTopZ = windowPinnedZ;
@@ -179,6 +259,10 @@ function nextPinnedWindowLayerZ(minimum = windowPinnedZ) {
   return pinnedTopZ;
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ * @param {unknown} value
+ */
 function setWindowLayerZ(win, value) {
   if (!win) return windowLayerBaseZ;
   // Writing-mode split panes are CSS-owned layers (--z-local-base /
@@ -192,7 +276,8 @@ function setWindowLayerZ(win, value) {
   // range. Set the declared layer rather than trusting whatever was inline.
   const reserved = reservedWindowLayerZ(win);
   if (reserved !== null) {
-    win.style.zIndex = reserved;
+    // CSSOM stringifies the number.
+    win.style.zIndex = /** @type {string} */ (/** @type {unknown} */ (reserved));
     return reserved;
   }
   const numeric = Number(value);
@@ -200,18 +285,23 @@ function setWindowLayerZ(win, value) {
     const z = Number.isFinite(numeric)
       ? Math.min(windowPinnedMaxZ, Math.max(windowPinnedZ, numeric))
       : nextPinnedWindowLayerZ();
-    win.style.zIndex = z;
+    // CSSOM stringifies the number.
+    win.style.zIndex = /** @type {string} */ (/** @type {unknown} */ (z));
     pinnedTopZ = Math.min(windowPinnedMaxZ, Math.max(Number(pinnedTopZ || windowPinnedZ), z));
     return z;
   }
   const z = Number.isFinite(numeric)
     ? Math.min(windowLayerMaxZ, Math.max(windowLayerBaseZ, numeric))
     : nextWindowLayerZ();
-  win.style.zIndex = z;
+  // CSSOM stringifies the number.
+  win.style.zIndex = /** @type {string} */ (/** @type {unknown} */ (z));
   topZ = Math.min(windowLayerMaxZ, Math.max(Number(topZ || windowLayerBaseZ), z));
   return z;
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function canPinWindow(win) {
   if (!win?.isConnected || !win.matches?.(".window[data-window]")) return false;
   if (win.matches(".is-hidden, .is-fullscreen, .is-mobile-fullscreen")) return false;
@@ -221,6 +311,10 @@ function canPinWindow(win) {
   return true;
 }
 
+/**
+ * @param {HTMLElement} win
+ * @param {boolean} [pinned]
+ */
 function setWindowPinned(win, pinned = true) {
   if (!canPinWindow(win)) return false;
   window.AISystem6WindowPinControls?.changed(win);
@@ -238,21 +332,30 @@ function setWindowPinned(win, pinned = true) {
   }
   if (typeof updateMenuState === "function") updateMenuState();
   if (typeof renderMultiFinderMenu === "function") renderMultiFinderMenu();
-  scheduleWorkingSessionSave?.();
+  window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
   return true;
 }
 
+/**
+ * @param {HTMLElement | string | null | undefined} nameOrWin
+ */
 function windowLayoutGroup(nameOrWin) {
   const name = typeof nameOrWin === "string" ? nameOrWin : nameOrWin?.dataset.window || "";
   if (writingLayoutWindowNames.has(name)) return "writing-flow";
   return getWindowAppId(nameOrWin);
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function setWindowLayoutMetadata(win) {
   if (!win) return;
   win.dataset.layoutGroup = windowLayoutGroup(win);
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function markWindowUserPositioned(win) {
   if (!win) return;
   // The writer owns this frame now: any title alignment scheduled against the
@@ -267,12 +370,18 @@ function markWindowUserPositioned(win) {
 // generation the explicit-layout writers use; the delayed 80/220ms callbacks
 // then no-op instead of yanking a window the writer is dragging. Cancelling the
 // drag must not revive that expired alignment, so this only ever increments.
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function invalidateWindowAutoLayout(win) {
   if (!win) return;
   explicitLayoutGeneration.set(win, (explicitLayoutGeneration.get(win) || 0) + 1);
 }
 window.AISystem6InvalidateWindowAutoLayout = invalidateWindowAutoLayout;
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function markWindowSystemPositioned(win) {
   if (!win) return;
   if (win.dataset.userPositioned !== "true") {
@@ -281,6 +390,20 @@ function markWindowSystemPositioned(win) {
   setWindowLayoutMetadata(win);
 }
 
+/**
+ * @overload
+ * @param {HTMLElement} win
+ * @returns {WindowFrame}
+ */
+/**
+ * @overload
+ * @param {HTMLElement | null | undefined} win
+ * @returns {WindowFrame | null}
+ */
+/**
+ * @param {HTMLElement | null | undefined} win
+ * @returns {WindowFrame | null}
+ */
 function windowFrame(win) {
   if (!win) return null;
   const rect = win.getBoundingClientRect();
@@ -295,6 +418,10 @@ function windowFrame(win) {
   };
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ * @param {Partial<WindowFrame> | null} [frame]
+ */
 function applyWindowFrame(win, frame = {}) {
   if (!win || !frame) return;
   setInlineStyleValue(win, "left", frame.left || "");
@@ -310,6 +437,9 @@ function applyWindowFrame(win, frame = {}) {
 // frame left behind by an earlier placement, boot-time spine reflow, or a
 // previous non-writer session would override the non-!important CSS rules.
 // Drop the stale geometry so the stylesheet owns the layout again.
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function clearWindowInlineGeometry(win) {
   if (!win?.style) return;
   for (const property of [
@@ -319,10 +449,13 @@ function clearWindowInlineGeometry(win) {
   }
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function isMobileWorkAreaCssOwnedWindow(win) {
   if (!win || writerMode) return false;
   const name = win.dataset.window;
-  if (isMobileOverlayWindow(name)) return false;
+  if (window.AISystem6WindowRegistry.isMobileOverlayWindow(name)) return false;
   if (
     win.classList.contains("is-mobile-fullscreen")
     || win.classList.contains("is-mobile-dialog")
@@ -331,10 +464,16 @@ function isMobileWorkAreaCssOwnedWindow(win) {
   return true;
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function isMobileWorkAreaCssOwned(win) {
   return isMobileWorkAreaCssOwnedWindow(win) && isNarrowViewport();
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function snapshotMobileWorkAreaFrame(win) {
   if (!win) return;
   // Only the inline frame matters here: computed fallbacks (e.g. a hidden or
@@ -350,6 +489,9 @@ function snapshotMobileWorkAreaFrame(win) {
   win.dataset.mobileWorkAreaSnapshot = "true";
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function restoreMobileWorkAreaFrame(win) {
   if (!win) return;
   setInlineStyleValue(win, "left", win.dataset.mobileWorkAreaRestoreLeft || "");
@@ -379,7 +521,7 @@ function syncMobileWorkAreaFrames() {
   // Managed windows only: a `.window` with no data-window was never opened by
   // the manager. Theme Lab shows real windows as specimens so the era paints
   // them, and a sweep that hides or re-frames one empties the board.
-  document.querySelectorAll(".window[data-window]").forEach((win) => {
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]")).forEach((win) => {
     if (!isMobileWorkAreaCssOwnedWindow(win)) return;
     if (win.classList.contains("is-hidden") || win.classList.contains("is-app-hidden")) return;
     if (narrow) {
@@ -393,6 +535,10 @@ function syncMobileWorkAreaFrames() {
   });
 }
 
+/**
+ * @param {unknown} value
+ * @param {string} [fallback]
+ */
 function windowFrameValue(value, fallback = "") {
   if (typeof value === "number" && Number.isFinite(value)) return `${Math.round(value)}px`;
   if (typeof value === "string") return value;
@@ -403,6 +549,11 @@ function windowFrameValue(value, fallback = "") {
 // alignment scheduled before that write belongs to the frame it replaced.
 const explicitLayoutGeneration = new WeakMap();
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ * @param {Partial<Record<keyof WindowFrame, string | number>>} [frame] numbers are pixels
+ * @param {{ userPositioned?: boolean }} [options]
+ */
 function placeWindowForExplicitLayout(win, frame = {}, options = {}) {
   if (!win) return;
   explicitLayoutGeneration.set(win, (explicitLayoutGeneration.get(win) || 0) + 1);
@@ -434,6 +585,10 @@ function keyboardInsetValue() {
 // a phone's full-screen page: the shell's CSS owns that frame, and a height
 // written here mid-rotation outlived the turn and pushed the page's bottom
 // controls off the screen.
+/**
+ * @param {HTMLElement | null | undefined} win
+ * @param {number} [margin]
+ */
 function clampWindowToViewport(win, margin = 16) {
   if (!win || win.dataset.userPositioned === "true" || win.classList?.contains("is-mobile-fullscreen")) return;
   let r = win.getBoundingClientRect();
@@ -471,17 +626,24 @@ function clampWindowToViewport(win, margin = 16) {
 }
 
 function reconcileVisibleSystemWindowsToViewport() {
-  document.querySelectorAll(".window[data-window]:not(.is-hidden)").forEach((win) => clampWindowToViewport(win));
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]:not(.is-hidden)")).forEach((win) => clampWindowToViewport(win));
 }
 
+/**
+ * @param {HTMLElement} win
+ */
 function saveKeyboardWindowFrame(win) {
   const frame = windowFrame(win);
   for (const [key, value] of Object.entries(frame)) {
-    win.dataset[`keyboardRestore${key[0].toUpperCase()}${key.slice(1)}`] = value;
+    // Object.entries yields non-empty keys.
+    win.dataset[`keyboardRestore${/** @type {string} */ (key[0]).toUpperCase()}${key.slice(1)}`] = value;
   }
   win.dataset.keyboardRestoreActive = "true";
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function restoreKeyboardWindowFrame(win) {
   if (!win || win.dataset.keyboardRestoreActive !== "true") return;
   applyWindowFrame(win, {
@@ -502,7 +664,9 @@ function restoreKeyboardWindowFrame(win) {
 // CSS-owned roles and user-dragged windows are left alone.
 function syncKeyboardWindowFrame() {
   const inset = keyboardInsetValue();
+  /** @type {HTMLElement | null} */
   const current = document.activeElement?.closest?.(".window") || null;
+  /** @type {HTMLElement | null} */
   const adjusted = document.querySelector('.window[data-keyboard-restore-active="true"]');
   if (!inset) { if (adjusted) restoreKeyboardWindowFrame(adjusted); return; }
   if (!current) return;
@@ -518,6 +682,7 @@ function syncKeyboardWindowFrame() {
 function syncKeyboardPortraitDeskAccessories() {
   if (typeof isPortraitDocumentFlow !== "function" || !isPortraitDocumentFlow()) return;
   if (!document.querySelector(".window.is-mobile-da-arranged:not(.is-hidden)")) return;
+  /** @type {HTMLElement | null} */
   const front = document.activeElement?.closest?.(".window") || null;
   arrangePortraitDeskAccessories(front);
 }
@@ -530,16 +695,19 @@ function syncKeyboardPortraitDeskAccessories() {
 // an ancestor of the textarea that holds focus). Every clipping box above it
 // (pane, surface, window) limits what can be seen, not only the one scrolled.
 function revealFocusedFieldAboveKeyboard() {
-  const el = document.activeElement;
+  // The matches() test below admits only inputs, textareas and contenteditable HTML.
+  const el = /** @type {HTMLTextAreaElement | null} */ (document.activeElement);
   const vv = window.visualViewport;
   if (!vv || !keyboardInsetValue() || !el?.matches?.("input, textarea, [contenteditable]")) return;
   // A textarea resized by the keys keeps its old scroll: the end stays the end.
   if (el.selectionEnd === el.value?.length) el.scrollTop = el.scrollHeight;
   const view = window.AISystem6WritingEditor?.viewFor?.(el);
   const pos = view?.state.selection.main.head;
-  const sel = getSelection();
+  // getSelection() is null only in a frame without a browsing context; this is the top document.
+  const sel = /** @type {Selection} */ (getSelection());
   const rects = el.isContentEditable && sel.rangeCount ? sel.getRangeAt(0).getClientRects() : [];
-  const at = view?.coordsAtPos(pos) || rects[rects.length - 1] || el.getBoundingClientRect();
+  // With a view, pos is its caret head.
+  const at = view?.coordsAtPos(/** @type {number} */ (pos)) || rects[rects.length - 1] || el.getBoundingClientRect();
   let { top, bottom } = at;
   let clipTop = vv.offsetTop;
   let clipBottom = vv.offsetTop + vv.height;
@@ -562,6 +730,9 @@ function revealFocusedFieldAboveKeyboard() {
   }
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function saveSideAskRestoreFrame(win) {
   if (!win || win.dataset.sideaskRestoreActive === "true") return;
   const frame = windowFrame(win);
@@ -576,6 +747,9 @@ function saveSideAskRestoreFrame(win) {
   win.dataset.sideaskRestoreZoomed = win.dataset.zoomed || "false";
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function restoreSideAskFrame(win) {
   if (!win || win.dataset.sideaskRestoreActive !== "true") return;
   applyWindowFrame(win, {
@@ -599,15 +773,20 @@ function restoreSideAskFrame(win) {
   delete win.dataset.sideaskRestoreZoomed;
   // The DocMap window just changed size back from its SideAsk pane; refit the
   // canvas so the map fills the restored window instead of the old pane.
-  if (win.dataset.window === "docMap" && typeof queueDocMapFitToView === "function") {
-    queueDocMapFitToView(8);
+  if (win.dataset.window === "docMap" && typeof window.AISystem6DocMap?.queueDocMapFitToView === "function") {
+    window.AISystem6DocMap?.queueDocMapFitToView(8);
   }
 }
 
 function restoreSideAskFrames() {
-  document.querySelectorAll(".window[data-sideask-restore-active='true']").forEach(restoreSideAskFrame);
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-sideask-restore-active='true']")).forEach(restoreSideAskFrame);
 }
 
+/**
+ * @param {DOMRect | { left: number, top: number, right: number, bottom: number }} a
+ * @param {DOMRect | { left: number, top: number, right: number, bottom: number }} b
+ * @param {number} [gap]
+ */
 function rectsOverlap(a, b, gap = 10) {
   if (!a || !b) return false;
   return !(
@@ -618,6 +797,10 @@ function rectsOverlap(a, b, gap = 10) {
   );
 }
 
+/**
+ * @param {string} property
+ * @param {number} fallback
+ */
 function windowPlacementMetric(property, fallback) {
   const value = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(property));
   return Number.isFinite(value) && value >= 0 ? value : fallback;
@@ -641,10 +824,8 @@ function controlStripPlacementReserve() {
 // Dock, as on the Mac.
 function deskDockReserve() {
   // The Duo's deck owns the flat half: the work area stops at the fold.
-  if (document.body?.classList.contains("duo-pocket-desk")) {
-    const fold = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--duo-fold-y"));
-    if (Number.isFinite(fold)) return Math.max(0, (window.innerHeight || 0) - fold);
-  }
+  const screenBottom = (/** @type {{ AISystem6PocketDeskSurface?: { screenBottom?: () => number | undefined } }} */ (/** @type {unknown} */ (globalThis))).AISystem6PocketDeskSurface?.screenBottom?.();
+  if (typeof screenBottom === "number" && Number.isFinite(screenBottom)) return Math.max(0, (window.innerHeight || 0) - screenBottom);
   if (!document.body?.classList.contains("desk-dock-shown")) return 0;
   const value = Number.parseFloat(getComputedStyle(document.body).getPropertyValue("--desk-dock-reserve"));
   return Number.isFinite(value) && value > 0 ? value : 0;
@@ -656,12 +837,24 @@ function deskBottomReserve() {
   return Math.max(controlStripPlacementReserve(), deskDockReserve());
 }
 
+/**
+ * @param {EdgeRect} rect
+ * @param {EdgeRect} obstacle
+ * @param {number} [gap]
+ */
 function windowPlacementOverlapArea(rect, obstacle, gap = 0) {
   const width = Math.max(0, Math.min(rect.right, obstacle.right + gap) - Math.max(rect.left, obstacle.left - gap));
   const height = Math.max(0, Math.min(rect.bottom, obstacle.bottom + gap) - Math.max(rect.top, obstacle.top - gap));
   return width * height;
 }
 
+/**
+ * @param {number} left
+ * @param {number} top
+ * @param {number} width
+ * @param {number} height
+ * @param {DOMRect | { left: number, top: number, width: number, height: number }} desktopRect
+ */
 function windowPlacementRect(left, top, width, height, desktopRect) {
   return {
     left: desktopRect.left + left,
@@ -671,6 +864,9 @@ function windowPlacementRect(left, top, width, height, desktopRect) {
   };
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function windowHasOwnedPlacement(win) {
   const name = win?.dataset.window || "";
   return !win
@@ -689,11 +885,14 @@ function windowHasOwnedPlacement(win) {
 // down-right staircase from the frontmost old window so every title remains
 // reachable. Full-work-area surfaces keep their authored placement because no
 // alternative frame of the same size can reduce their overlap.
+/**
+ * @param {HTMLElement} win
+ */
 function placeNewWindowAvoidingVisibleWindows(win) {
   if (windowHasOwnedPlacement(win) || win.dataset.userPositioned === "true") return false;
   if (writerMode && writerModeCssOwnedWindows.has(win.dataset.window)) return false;
   if (writerMode && win.dataset.window === "systemHelp") return false;
-  const desktop = document.querySelector(".desktop");
+  const desktop = deskRoot();
   const desktopRect = desktop?.getBoundingClientRect();
   if (!desktopRect) return false;
 
@@ -714,7 +913,7 @@ function placeNewWindowAvoidingVisibleWindows(win) {
   const workHeight = maxTop - minTop + height;
   if (width + gap >= workWidth || height + gap >= workHeight) return false;
 
-  const peers = Array.from(document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized):not(.is-collapsed)"))
+  const peers = Array.from(/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized):not(.is-collapsed)")))
     .filter((peer) => peer !== win)
     .map((peer) => ({ peer, rect: peer.getBoundingClientRect() }))
     .filter(({ rect: peerRect }) => peerRect.width > 0 && peerRect.height > 0)
@@ -725,8 +924,10 @@ function placeNewWindowAvoidingVisibleWindows(win) {
     left: Math.round(clampNumber(rect.left - desktopRect.left, minLeft, maxLeft)),
     top: Math.round(clampNumber(rect.top - desktopRect.top, minTop, maxTop)),
   };
+  /** @type {{ left: number, top: number }[]} */
   const candidates = [];
   const candidateKeys = new Set();
+  /** @param {number} left @param {number} top */
   const addCandidate = (left, top) => {
     const candidate = {
       left: Math.round(clampNumber(left, minLeft, maxLeft)),
@@ -763,7 +964,8 @@ function placeNewWindowAvoidingVisibleWindows(win) {
   });
 
   if (!placement) {
-    const frontRect = peers[0].rect;
+    // peers was checked non-empty above.
+    const frontRect = /** @type {{ rect: DOMRect }} */ (peers[0]).rect;
     const originLeft = clampNumber(frontRect.left - desktopRect.left, minLeft, maxLeft);
     const originTop = clampNumber(frontRect.top - desktopRect.top, minTop, maxTop);
     const columns = Math.max(1, Math.floor((maxLeft - minLeft) / stepX) + 1);
@@ -797,6 +999,9 @@ function placeNewWindowAvoidingVisibleWindows(win) {
   return true;
 }
 
+/**
+ * @param {string} appId
+ */
 async function prepareFinderModeForApp(appId) {
   if (isMultiFinderMode()) return true;
   // NeXTSTEP is a multitasking system: launching an application never quits
@@ -807,14 +1012,14 @@ async function prepareFinderModeForApp(appId) {
   if (writerMode && !writerModeCompatible) {
     // Awaited: leaving defers itself behind a transition that is still in
     // flight, and the rest of this function reads writerMode.
-    await leaveWriterMode();
+    await window.AISystem6WriterGuide.leaveWriterMode();
   } else if (writerMode) {
     return true;
   }
   if(appId==="accessories")return true;
   const allowSideAskPair = sideAskEnabled && isSideAskPairApp(appId);
   if (sideAskEnabled && !isSideAskPairApp(appId)) clearSideAskMode();
-  const windowsToHide = Array.from(document.querySelectorAll(".window[data-window]:not(.is-hidden)"))
+  const windowsToHide = Array.from(/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]:not(.is-hidden)")))
     .filter((win) => {
       // On a phone the foregrounded app is the full-screen backdrop, so a modal,
       // system window, or desk accessory floats over it instead of replacing it.
@@ -864,8 +1069,8 @@ async function prepareFinderModeForApp(appId) {
 }
 
 function updateQuickDraftFocusChrome() {
-  const quickDraft = getWindow("quickDraft");
-  const lightroom = getWindow("lightroom");
+  const quickDraft = windowManagerGetWindow("quickDraft");
+  const lightroom = windowManagerGetWindow("lightroom");
   const visible = !isMultiFinderMode()
     && (
       (quickDraft
@@ -905,56 +1110,64 @@ function clearSideAskMode() {
 function sideAskSourceDisplayLabel(appId = sideAskAnchorAppId) {
   if (appId === "teachText") {
     const title = typeof getTeachTextDocumentName === "function"
-      ? getTeachTextDocumentName({ fallback: teachTextNameInput?.value?.trim() || t("teachtext_label") })
-      : t("teachtext_label");
-    return `${t("teachtext_label")} / ${title}`;
+      ? getTeachTextDocumentName({ fallback: teachTextNameInput?.value?.trim() || tr("teachtext_label") })
+      : tr("teachtext_label");
+    return `${tr("teachtext_label")} / ${title}`;
   }
-  if (appId === "quickDraft") return t("quick_draft_label");
-  if (appId === "lightroom") return t("lightroom_title");
+  if (appId === "quickDraft") return tr("quick_draft_label");
+  if (appId === "lightroom") return tr("lightroom_title");
   if (appId === "reader") return currentReaderPage?.title
-    ? `${t("reader")} / ${currentReaderPage.title}`
-    : t("reader");
-  if (appId === "scrapbook") return t("scrapbook");
+    ? `${tr("reader")} / ${currentReaderPage.title}`
+    : tr("reader");
+  if (appId === "scrapbook") return tr("scrapbook");
   if (appId === "docMap") return currentDocMap?.sourceLabel
-    ? `${t("docmap")} / ${currentDocMap.sourceLabel}`
-    : t("docmap");
-  if (appId === "clioStage") return typeof clioStageState !== "undefined" && clioStageState?.source?.title
-    ? `${t("clio_stage_label")} / ${clioStageState.source.title}`
-    : t("clio_stage_label");
+    ? `${tr("docmap")} / ${currentDocMap.sourceLabel}`
+    : tr("docmap");
+  if (appId === "clioStage") {
+    // The deck's state is the window's own; the reader is its one door.
+    const deck = window.AISystem6ClioStage?.auditContext?.().state;
+    return deck?.source?.title ? `${tr("clio_stage_label")} / ${deck.source.title}` : tr("clio_stage_label");
+  }
   if (appId === "clioChart") {
     const drawing = window.AISystem6ClioDiagram?.current?.();
-    return drawing?.title ? `${t("clio_chart_label")} / ${drawing.title}` : t("clio_chart_label");
+    return drawing?.title ? `${tr("clio_chart_label")} / ${drawing.title}` : tr("clio_chart_label");
   }
   if (appId === "timeMachine") {
     const page = typeof currentTimeMachinePage !== "undefined" ? currentTimeMachinePage : null;
     const title = page?.reader?.title || page?.title || "";
-    return title ? `${t("time_machine")} / ${title}` : t("time_machine");
+    return title ? `${tr("time_machine")} / ${title}` : tr("time_machine");
   }
-  if (appId === "imagePromptStudio") return t("image_prompt_studio_label");
+  if (appId === "imagePromptStudio") return tr("image_prompt_studio_label");
   const anchor = window.AISystem6SideAskAnchors?.[appId];
   if (anchor) return anchor.label();
   if (appId === "endfieldTerminal") {
-    const ctx = window.AISystem6EndfieldSideAsk;
-    return ctx?.query
-      ? `${t("endfield_terminal_label")} / ${ctx.query}`
-      : t("endfield_terminal_label");
+    // Null-safe: the bridge host may not be loaded yet; empty publish clears.
+    const ctx = window.AISystem6AppBridgeHost?.publishedContext?.("endfieldTerminal") || null;
+    const query = String(ctx?.query || "").trim();
+    return query
+      ? `${tr("endfield_terminal_label")} / ${query}`
+      : tr("endfield_terminal_label");
   }
-  return t("sideask");
+  return tr("sideask");
 }
 
 // Paired with ClioStage or a ClioChart drawing, SideAsk can also change what
 // it reads: this button sends the message as an edit request instead of a
 // question. The window shows the result side by side and nothing lands until
 // the writer accepts it there.
+/** @returns {{ proposeEdit?: (text: string) => unknown } | null} */
 function sideAskEditTarget() {
   if (sideAskAnchorAppId === "clioStage") return window.AISystem6ClioStage?.proposeEdit ? window.AISystem6ClioStage : null;
   if (sideAskAnchorAppId === "clioChart" && window.AISystem6ClioChart?.mode?.() === "diagram") return window.AISystem6ClioDiagram || null;
   return null;
 }
 
+/**
+ * @param {boolean} sideAskActive
+ */
 function syncSideAskApplyEdit(sideAskActive) {
   const target = sideAskActive ? sideAskEditTarget() : null;
-  let button = document.getElementById("sideask-apply-edit");
+  let button = /** @type {HTMLButtonElement | null} */ (document.getElementById("sideask-apply-edit"));
   if (!button && target) {
     button = document.createElement("button");
     button.type = "button";
@@ -967,14 +1180,16 @@ function syncSideAskApplyEdit(sideAskActive) {
       promptInput.value = "";
       promptInput.dispatchEvent(new Event("input", { bubbles: true }));
       focusSideAskSource();
-      editor.proposeEdit(text);
+      // Both edit targets carry proposeEdit (clio-stage.js, clio-diagram.js).
+      /** @type {(text: string) => unknown} */ (editor.proposeEdit)(text);
     });
+    /** @type {HTMLElement | null} */
     const row = document.querySelector("#chat-form .composer-action-row");
     row?.insertBefore(button, row.querySelector('button[type="submit"]'));
   }
   if (!button) return;
   button.hidden = !target;
-  button.textContent = t(sideAskAnchorAppId === "clioChart" ? "sideask_apply_edit_drawing" : "sideask_apply_edit_page");
+  button.textContent = tr(sideAskAnchorAppId === "clioChart" ? "sideask_apply_edit_drawing" : "sideask_apply_edit_page");
 }
 
 function focusSideAskSource() {
@@ -992,8 +1207,8 @@ function focusSideAskSource() {
     endfieldTerminal: "endfieldTerminal",
     aaronBlog: "aaronBlog",
   }[sideAskAnchorAppId];
-  const sourceWindow = windowName ? getWindow(windowName) : null;
-  if (sourceWindow) focusWindow(sourceWindow);
+  const sourceWindow = windowName ? windowManagerGetWindow(windowName) : null;
+  if (sourceWindow) windowManagerFocusWindow(sourceWindow);
   // On a phone the pair cannot share a screen; returning to the source must
   // also re-foreground it in the single full-screen app shell.
   if (isPortraitDocumentFlow() || isNarrowViewport()) {
@@ -1002,6 +1217,7 @@ function focusSideAskSource() {
 }
 
 function updateSideAskSourceChrome() {
+  /** @type {Record<string, HTMLElement | null | undefined>} */
   const askForms = {
     reader: readerAskForm,
     scrapbook: scrapbookAskForm,
@@ -1018,14 +1234,14 @@ function updateSideAskSourceChrome() {
   const quickDraftSideAsk = !isMultiFinderMode() && sideAskEnabled && sideAskAnchorAppId === "quickDraft";
   const sideAskActive = !isMultiFinderMode() && sideAskEnabled;
   if (!quickDraftSideAsk) restoreQuickDraftIntegratedAssistant();
-  const assistant = getWindow("assistant");
+  const assistant = windowManagerGetWindow("assistant");
   assistant?.classList.toggle("is-sideask", sideAskActive);
   if (assistant) assistant.dataset.sideaskAnchor = sideAskActive ? sideAskAnchorAppId : "";
   const modeStrip = document.getElementById("sideask-mode-strip");
   if (modeStrip) modeStrip.hidden = !sideAskActive;
   const sourceName = document.getElementById("sideask-source-name");
   if (sourceName && sideAskActive) {
-    sourceName.textContent = t("sideask_paired_with", sideAskSourceDisplayLabel());
+    sourceName.textContent = tr("sideask_paired_with", sideAskSourceDisplayLabel());
   }
   syncSideAskApplyEdit(sideAskActive);
   const quickDraftHint = document.getElementById("quick-draft-cliotalk-hint");
@@ -1039,20 +1255,20 @@ function updateSideAskSourceChrome() {
     const labelKey = quickDraftSideAsk ? "quick_draft_return_sideask" : "quick_draft_show_sideask";
     quickDraftReturnSideAsk.classList.remove("is-hidden");
     quickDraftReturnSideAsk.dataset.i18n = labelKey;
-    quickDraftReturnSideAsk.textContent = t(labelKey);
+    quickDraftReturnSideAsk.textContent = tr(labelKey);
     const unavailable = isMultiFinderMode() || (typeof canUseSideAsk === "function" && !canUseSideAsk());
-    quickDraftReturnSideAsk.disabled = unavailable;
+    /** @type {HTMLButtonElement} */ (quickDraftReturnSideAsk).disabled = unavailable;
     quickDraftReturnSideAsk.dataset.balloonHelpDisabled = "sideask_unavailable";
   }
   const composeToolsToggle = document.getElementById("compose-tools-toggle");
-  if (composeToolsToggle && typeof t === "function") {
-    composeToolsToggle.setAttribute("aria-label", t("compose_tools"));
-    composeToolsToggle.title = t("compose_tools");
+  if (composeToolsToggle && typeof tr === "function") {
+    composeToolsToggle.setAttribute("aria-label", tr("compose_tools"));
+    composeToolsToggle.title = tr("compose_tools");
   }
   if (typeof syncPromptPlaceholder === "function") syncPromptPlaceholder();
   const assistantTitle = document.getElementById("assistant-title");
-  if (assistantTitle && typeof t === "function") {
-    assistantTitle.textContent = sideAskActive ? t("sideask_title") : t("assistant_title");
+  if (assistantTitle && typeof tr === "function") {
+    assistantTitle.textContent = sideAskActive ? tr("sideask_title") : tr("assistant_title");
   }
 }
 
@@ -1061,19 +1277,20 @@ function quickDraftClioTalkSlot() {
 }
 
 function restoreQuickDraftIntegratedAssistant() {
-  const assistant = getWindow("assistant");
+  const assistant = windowManagerGetWindow("assistant");
   const slot = quickDraftClioTalkSlot();
-  const pane = getWindow("quickDraft")?.querySelector(".draft-desk-pane");
+  /** @type {HTMLElement | null | undefined} */
+  const pane = windowManagerGetWindow("quickDraft")?.querySelector(".draft-desk-pane");
   pane?.classList.remove("has-integrated-cliotalk");
   assistant?.classList.remove("is-quick-draft-integrated");
   if (!assistant || assistant.parentElement !== slot) return;
   const home = quickDraftAssistantHome;
   quickDraftAssistantHome = null;
   if (home?.parent?.isConnected) home.parent.insertBefore(assistant, home.nextSibling?.isConnected ? home.nextSibling : null);
-  else document.querySelector(".desktop")?.prepend(assistant);
+  else deskRoot()?.prepend(assistant);
 }
 
-function resetAssistantForStandalonePlacement(win = getWindow("assistant")) {
+function resetAssistantForStandalonePlacement(win = windowManagerGetWindow("assistant")) {
   if (!win) return;
   win.dataset.userPositioned = "false";
   markWindowSystemPositioned(win);
@@ -1088,7 +1305,7 @@ function resetAssistantForStandalonePlacement(win = getWindow("assistant")) {
 
 async function toggleSideAsk() {
   if (!canUseSideAsk()) {
-    setStatus(t("sideask_unavailable"));
+    setStatus(tr("sideask_unavailable"));
     return;
   }
 
@@ -1100,36 +1317,36 @@ async function toggleSideAsk() {
     const source = (typeof currentWritingRouteStop === "function" && currentWritingRouteStop()) || "teachText";
     const canOpen = await arrangeWindowAssistantSplit(source);
     if (!canOpen) return;
-    setStatus(t("sideask_on"));
+    setStatus(tr("sideask_on"));
   } else {
     const sourceWindowName = sideAskAnchorAppId;
     const returningToQuickDraft = sourceWindowName === "quickDraft";
     clearSideAskMode();
-    const sourceWindow = getWindow(sourceWindowName);
-    if (sourceWindow) focusWindow(sourceWindow);
+    const sourceWindow = windowManagerGetWindow(sourceWindowName);
+    if (sourceWindow) windowManagerFocusWindow(sourceWindow);
     if (returningToQuickDraft) {
-      window.AISystem6QuickDraftRuntime?.setQuickDraftStatus?.(t("quick_draft_ready"), { live: false });
+      window.AISystem6QuickDraftRuntime?.setQuickDraftStatus?.(tr("quick_draft_ready"), { live: false });
     }
-    setStatus(t("sideask_off"));
+    setStatus(tr("sideask_off"));
   }
   updateMenuState();
 }
 
 async function toggleQuickDraftSideAsk() {
   if (!canUseSideAsk()) {
-    window.AISystem6QuickDraftRuntime?.setQuickDraftStatus?.(t("sideask_unavailable"));
+    window.AISystem6QuickDraftRuntime?.setQuickDraftStatus?.(tr("sideask_unavailable"));
     return false;
   }
   const active = sideAskEnabled && sideAskAnchorAppId === "quickDraft";
   if (active) {
     clearSideAskMode();
-    const assistantWindow = getWindow("assistant");
+    const assistantWindow = windowManagerGetWindow("assistant");
     if (assistantWindow && !assistantWindow.classList.contains("is-hidden")) {
-      await closeWindow("assistant", true);
+      await windowManagerCloseWindow("assistant", true);
     }
-    const sourceWindow = getWindow("quickDraft");
-    if (sourceWindow) focusWindow(sourceWindow);
-    window.AISystem6QuickDraftRuntime?.setQuickDraftStatus?.(t("quick_draft_ready"), { live: false });
+    const sourceWindow = windowManagerGetWindow("quickDraft");
+    if (sourceWindow) windowManagerFocusWindow(sourceWindow);
+    window.AISystem6QuickDraftRuntime?.setQuickDraftStatus?.(tr("quick_draft_ready"), { live: false });
   } else {
     const paired = await arrangeWindowAssistantSplit("quickDraft");
     if (!paired) return false;
@@ -1160,33 +1377,18 @@ async function quitApp(appId = activeAppId) {
   const native = { clioChart: window.AISystem6ClioChartWorkbook, clioStage: window.AISystem6ClioStageNative, clioWrite: window.AISystem6ClioWrite }[appId];
   if (native?.current?.() && await native.close() === "cancelled") return;
 
+  // An app in a frame is asked first, window by window, as a close asks it:
+  // one that cannot let go (a game whose city did not save) keeps Quit from
+  // tearing its frame down.
+  for (const win of windowsForApp(appId)) {
+    const name = win.dataset.window;
+    if (!window.AISystem6Admissions?.windowRecord?.(/** @type {string} */ (name))?.extracted) continue;
+    if (await window.AISystem6AppFrames?.beforeClose?.(name) === false) return;
+  }
+
   // Quitting is the total release: an application that declared onDispose
-  // frees its engine, canvas, timers and audio here. The explicit game calls
-  // below stay as the floor for a build whose lifecycle never registered.
-  const lifecycleDisposed = await (window.AISystem6ApplicationRegistry?.disposeApplication?.(appId, "quit") || false);
-
-  if (appId === "openttd") {
-    // Flush the game's browser-side storage, then tear the iframe down so
-    // the wasm main loop and its memory actually stop.
-    window.AISystem6OpenTTD?.handleQuit?.();
-  }
-
-  if (appId === "doom") {
-    // The iframe owns IDBFS. Ask it to release held input and flush storage;
-    // an acknowledgement or bounded timeout then reclaims the Wasm instance.
-    window.AISystem6Doom?.handleQuit?.();
-  }
-
-  if (appId === "bonsaiCity" && !lifecycleDisposed) {
-    // Bonsai City saves through the shared write fence on quit; the shell
-    // also stops its pacing loop so a closed window never keeps ticking. This
-    // fallback is used only when the lifecycle was not registered; otherwise
-    // the awaited onDispose above already performed the same total release.
-    const detached = await window.AISystem6BonsaiCity?.detach?.();
-    if (detached === false) return;
-  }
-
-
+  // frees its engine, canvas, timers and audio here.
+  await window.AISystem6ApplicationRegistry?.disposeApplication?.(appId, "quit");
 
   windowsForApp(appId).forEach((win) => {
     win.classList.add("is-hidden");
@@ -1199,13 +1401,13 @@ async function quitApp(appId = activeAppId) {
   activeAppId = "finder";
   updateQuickDraftFocusChrome();
   switchToApp("finder");
-  setStatus(t("app_quit", multiFinderAppLabels[appId] || appId));
-  scheduleWorkingSessionSave?.();
+  setStatus(tr("app_quit", multiFinderAppLabels[appId] || appId));
+  window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
 }
 
 function resetDesktopScrollOffset() {
   if (isPortraitDocumentFlow()) return;
-  const desktop = document.querySelector(".desktop");
+  const desktop = deskRoot();
   if (!desktop) return;
   const reset = () => {
     desktop.scrollLeft = 0;
@@ -1216,7 +1418,7 @@ function resetDesktopScrollOffset() {
 }
 
 function installDesktopScrollLock() {
-  const desktop = document.querySelector(".desktop");
+  const desktop = deskRoot();
   if (!desktop || desktop.dataset.scrollLockInstalled === "true") return;
   desktop.dataset.scrollLockInstalled = "true";
   desktop.addEventListener("scroll", resetDesktopScrollOffset, { passive: true });
@@ -1238,6 +1440,8 @@ function installDesktopScrollLock() {
  * behind it, and nothing starts typing — or opens a phone keyboard — that the
  * person did not ask for. A window that already holds the focus keeps it:
  * raising a window someone is typing in must not steal the caret.
+ *
+ * @param {HTMLElement | null | undefined} win
  */
 function focusIntoWindow(win) {
   if (!win?.focus || win.contains(document.activeElement)) return;
@@ -1247,7 +1451,7 @@ function focusIntoWindow(win) {
 
 // ---- Miniaturize, and the way back --------------------------------------
 //
-// `is-minimized` is the desk's window state: focusWindow clears it, the
+// `is-minimized` is the desk's window state: windowManagerFocusWindow clears it, the
 // application switcher lists it, and the working session stores it. The window
 // that is put away is the same element that comes back.
 //
@@ -1257,29 +1461,42 @@ function focusIntoWindow(win) {
 // capability `minimize-lamp`, plus the NeXTSTEP shell that drives it). That is
 // what the floppy budget asks for: an era whose windows never had the button
 // pays nothing at startup for it. What stays here are the guards the boot path
-// needs -- focusWindow, the switcher and the title-bar wiring -- each one a
+// needs -- windowManagerFocusWindow, the switcher and the title-bar wiring -- each one a
 // call through the module when it is there and a no-op when it is not.
+/**
+ * @param {HTMLElement} win
+ */
 function minimizeWindow(win) {
   return window.AISystem6WindowMinimize?.minimize(win) ?? false;
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ * @param {unknown} [options]
+ */
 function restoreMinimizedWindow(win, options) {
   if (window.AISystem6WindowMinimize) return window.AISystem6WindowMinimize.restore(win, options);
   // A session saved in NeXTSTEP can reopen into an era that never loads the
   // module; MultiFinder still lists the window, so its row has to work.
   if (!win?.classList.contains("is-minimized")) return false;
   unhideApp(getWindowAppId(win));
-  focusWindow(win);
+  windowManagerFocusWindow(win);
   syncMobileAppForeground();
   renderMultiFinderMenu();
-  scheduleWorkingSessionSave();
+  window.AISystem6WorkingSession.scheduleWorkingSessionSave();
   return true;
 }
 
+/**
+ * @param {HTMLElement} win
+ */
 function restoreWindowFocus(win) {
   window.AISystem6WindowMinimize?.restoreFocus(win);
 }
 
+/**
+ * @param {HTMLElement} win
+ */
 function syncWindowMinimizeLamp(win) {
   window.AISystem6WindowMinimize?.syncLamp(win);
 }
@@ -1305,6 +1522,7 @@ function appearanceHoldsMiniwindows() {
 
 function releaseOrphanedMiniwindows() {
   if (appearanceHoldsMiniwindows()) return;
+  /** @type {NodeListOf<HTMLElement>} */
   const orphans = document.querySelectorAll(".window.is-minimized");
   if (!orphans.length) return;
   orphans.forEach((win) => {
@@ -1322,7 +1540,7 @@ function releaseOrphanedMiniwindows() {
   });
   syncMobileAppForeground();
   renderMultiFinderMenu();
-  scheduleWorkingSessionSave?.();
+  window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
 }
 
 document.addEventListener("ai-system6-themechange", releaseOrphanedMiniwindows);
@@ -1344,11 +1562,18 @@ document.addEventListener("ai-system6-themechange", () => {
 // reorder the window walk; the walk keeps following true last-used order.
 const windowFocusRanks = new WeakMap();
 let windowFocusRankCounter = 0;
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function windowFocusRank(win) {
   return (win && windowFocusRanks.get(win)) || 0;
 }
 
-function focusWindow(win, reveal=false) {
+/**
+ * @param {HTMLElement | null | undefined} win
+ * @param {boolean | number} [reveal]
+ */
+function windowManagerFocusWindow(win, reveal=false) {
   if (win?.classList.contains("is-slide-hidden")) { window.AISystem6WindowShade?.slideVisibility(win, false); return; }
   if (!win) return;
   const restoredMiniwindow = win.classList.contains("is-minimized");
@@ -1366,7 +1591,7 @@ function focusWindow(win, reveal=false) {
   // leaves alone is a `.window` nobody opened -- Theme Lab's chrome specimen,
   // which is a real window element precisely so the era paints it, and whose
   // active and inactive states are the specimen rather than the focus order.
-  document.querySelectorAll(".window[data-window]").forEach((item) => {
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]")).forEach((item) => {
     item.classList.remove("is-active");
   });
   win.classList.add("is-active");
@@ -1393,18 +1618,20 @@ function focusWindow(win, reveal=false) {
   syncReviewDeskFocusQuiet(win);
 
   if (win.dataset.window === "saveChat") {
-    win.style.zIndex = windowSaveZ;
+    // CSSOM stringifies the number.
+    win.style.zIndex = /** @type {string} */ (/** @type {unknown} */ (windowSaveZ));
     updateMenuState();
     renderMultiFinderMenu();
-    scheduleWorkingSessionSave?.();
+    window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
     return;
   }
 
   if (isPortraitDocumentFlow() && mobileWindowPresentation(win) === "system-page") {
-    win.style.zIndex = windowPinnedZ;
+    // CSSOM stringifies the number.
+    win.style.zIndex = /** @type {string} */ (/** @type {unknown} */ (windowPinnedZ));
     updateMenuState();
     renderMultiFinderMenu();
-    scheduleWorkingSessionSave?.();
+    window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
     return;
   }
 
@@ -1422,12 +1649,15 @@ function focusWindow(win, reveal=false) {
   }
   updateMenuState();
   renderMultiFinderMenu();
-  scheduleWorkingSessionSave?.();
+  window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
 }
 
 // Harvest: when Review Desk is the key window, quiet desktop icons the same
 // way writing Focus / 文字亮室 deep mode do — without inventing a new Focus menu.
-function syncReviewDeskFocusQuiet(win = document.querySelector(".window[data-window].is-active")) {
+/**
+ * @param {HTMLElement | null} [win]
+ */
+function syncReviewDeskFocusQuiet(win = /** @type {HTMLElement | null} */ (document.querySelector(".window[data-window].is-active"))) {
   const reviewFront = win?.dataset?.window === "reviewDesk"
     && !win.classList.contains("is-hidden")
     && !win.classList.contains("is-collapsed");
@@ -1478,6 +1708,8 @@ function isLandscapeDocumentFlow() {
 // own the phone work area; dialogs, system pages, and Desk Accessories retain a
 // separate overlay vocabulary. Keeping this taxonomy declarative makes a new
 // production window fail the mobile coverage test until its role is deliberate.
+// Window-name tables: asked about names that may be undefined (a window without data-window).
+/** @type {Set<string | undefined>} */
 const mobileFullScreenAppIds = new Set([
   "clioTalk",
   "quickDraft",
@@ -1494,7 +1726,6 @@ const mobileFullScreenAppIds = new Set([
   "clioWrite",
   "clioProject",
   "liquidCover",
-  "cmfStudio",
   // The Image Prompt Studio built its window but never declared a phone role,
   // so it stayed a 348px floating panel sitting on top of the desktop icons
   // while every sibling lab took the shell.
@@ -1502,7 +1733,6 @@ const mobileFullScreenAppIds = new Set([
   "soundscape",
   "themeLab",
   "scrapbook",
-  "bureaucracyMeme",
   // Apps declared whole in the admission table carry their role there.
   ...window.AISystem6Admissions.phoneApps(),
 ]);
@@ -1514,6 +1744,9 @@ const mobileFullScreenAppIds = new Set([
 // app keeps the portrait-only figure.
 const mobileImmersiveAppIds = new Set(window.AISystem6Admissions.phoneApps(2));
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function isMobileImmersiveWindow(win) {
   return !!win && mobileImmersiveAppIds.has(getWindowAppId(win));
 }
@@ -1524,6 +1757,8 @@ function isMobileImmersiveWindow(win) {
 // window; the old Insert File Floppy window ("rag") is a retired name for it.
 // It is a real Finder page, so opening any other Finder page does not hide the
 // writer's material intake, which the writing route needs in hand while writing.
+// Window-name tables: asked about names that may be undefined (a window without data-window).
+/** @type {Set<string | undefined>} */
 const mobileFinderPageWindowNames = new Set([
   "textDisk",
   "finder",
@@ -1542,6 +1777,7 @@ const mobileFinderPageWindowNames = new Set([
 // implementations remain deliberately different (durable project data,
 // temporary mounted sources, and handoff media), but Finder should not need
 // three parallel ideas of selection, Get Info, Open, or Eject.
+/** @type {Map<string, FinderVolume>} */
 const finderVolumeDefinitions = new Map([
   ["disk", {
     kind: "startup",
@@ -1577,10 +1813,16 @@ const finderVolumeDefinitions = new Map([
   }],
 ]);
 
+/**
+ * @param {string} windowName
+ */
 function getFinderVolumeDefinition(windowName) {
   return finderVolumeDefinitions.get(windowName) || null;
 }
 
+/**
+ * @param {string} windowName
+ */
 function getFinderVolumeRootItem(windowName) {
   const volume = getFinderVolumeDefinition(windowName);
   if (!volume) return null;
@@ -1595,13 +1837,13 @@ function getFinderVolumeRootItem(windowName) {
         : (typeof getStaticFinderItems === "function" ? getStaticFinderItems("disk").length : 0);
   const label = windowName === "projects" && project
     ? projectDisplayName(project)
-    : t(volume.labelKey);
+    : tr(volume.labelKey);
   return {
     id: `finder-volume:${windowName}`,
     type: "finder-volume",
     name: label,
     title: label,
-    kindLabel: t(volume.labelKey),
+    kindLabel: tr(volume.labelKey),
     iconClass: {
       startup: "hard-disk-icon",
       "hard-disk": "project-disk-icon",
@@ -1616,8 +1858,8 @@ function getFinderVolumeRootItem(windowName) {
     }[volume.kind] || "startupDisk",
     itemCount,
     sizeValue: itemCount,
-    sizeLabel: t("items_count", itemCount),
-    location: t("finder_location"),
+    sizeLabel: tr("items_count", itemCount),
+    location: tr("finder_location"),
     projectId: windowName === "disk" ? "" : activeProjectId,
     virtual: false,
     readOnly: !volume.writable,
@@ -1628,6 +1870,9 @@ function getFinderVolumeRootItem(windowName) {
   };
 }
 
+/**
+ * @param {string} windowName
+ */
 function getFinderVolumeSelectedItem(windowName) {
   if (windowName === "projects") {
     return typeof getSelectedProjectFinderItem === "function" ? getSelectedProjectFinderItem() : null;
@@ -1635,7 +1880,8 @@ function getFinderVolumeSelectedItem(windowName) {
   if (windowName === "textDisk") {
     const name = selectedMountedFileNames?.values?.().next?.().value || selectedMountedFile;
     if (!name || !mountedTextDisk?.files?.includes(name)) return null;
-    const report = typeof mountedFileDiagnostic === "function" ? mountedFileDiagnostic(name) : null;
+    /** @type {{ kind?: string, bytes?: number } | null} */
+    const report = typeof window.AISystem6Floppy?.mountedFileDiagnostic === "function" ? window.AISystem6Floppy.mountedFileDiagnostic(name) : null;
     const body = mountedTextDisk.fileBodies?.[name] || "";
     return {
       id: name,
@@ -1643,14 +1889,14 @@ function getFinderVolumeSelectedItem(windowName) {
       name,
       title: name,
       body,
-      kindLabel: report && typeof fileDiskKindLabel === "function"
-        ? fileDiskKindLabel(report.kind)
-        : t("mounted_text_disk"),
+      kindLabel: report && typeof window.AISystem6Floppy?.fileDiskKindLabel === "function"
+        ? window.AISystem6Floppy.fileDiskKindLabel(report.kind)
+        : tr("mounted_text_disk"),
       iconClass: "doc-icon",
       iconId: "document",
       sizeValue: Number(report?.bytes || body.length || 0),
       sizeLabel: `${Number(report?.bytes || body.length || 0)} bytes`,
-      location: t("mounted_text_disk"),
+      location: tr("mounted_text_disk"),
       projectId: activeProjectId,
       readOnly: true,
       canOpen: true,
@@ -1667,12 +1913,12 @@ function getFinderVolumeSelectedItem(windowName) {
       ...item,
       type: "projectCdItem",
       name: item.title,
-      kindLabel: t("project_cd"),
+      kindLabel: tr("project_cd"),
       iconClass: "doc-icon",
       iconId: "document",
       sizeValue: String(item.body || "").length,
       sizeLabel: `${String(item.body || "").length} bytes`,
-      location: t("project_cd"),
+      location: tr("project_cd"),
       readOnly: true,
       canOpen: true,
       canDuplicate: false,
@@ -1689,6 +1935,9 @@ function getFinderVolumeSelectedItem(windowName) {
   return null;
 }
 
+/**
+ * @param {string} windowName
+ */
 function getFinderVolumeCapabilities(windowName) {
   const volume = getFinderVolumeDefinition(windowName);
   if (!volume) return null;
@@ -1711,8 +1960,11 @@ function getFinderVolumeCapabilities(windowName) {
   };
 }
 
+/**
+ * @param {HTMLElement | string | null | undefined} winOrName
+ */
 function syncFinderVolumeSemantics(winOrName) {
-  const win = typeof winOrName === "string" ? getWindow(winOrName) : winOrName;
+  const win = typeof winOrName === "string" ? windowManagerGetWindow(winOrName) : winOrName;
   const volume = getFinderVolumeDefinition(win?.dataset.window || "");
   if (!win || !volume) return;
   win.classList.add("finder-volume-window");
@@ -1727,7 +1979,7 @@ function syncFinderVolumeSemantics(winOrName) {
 // strip, the Finder navigation bar — are chrome; what is left under them is
 // the content area, which is the whole reason a Finder page opens. A frame
 // with no content area has nothing to hand over: the target inherits the
-// strip, and openWindow skips fitFinderWindowToContents whenever a frame is
+// strip, and windowManagerOpenWindow skips fitFinderWindowToContents whenever a frame is
 // reused, so nothing measures the target again. The strip then lays its own
 // frame lane over its Zoom and close boxes, and no control inside the window
 // can get it back.
@@ -1738,20 +1990,29 @@ function syncFinderVolumeSemantics(winOrName) {
 // over 80px of chrome, and the tallest is Project Hard Disk at 514px over
 // the same 80px; a WindowShade stub is a ~20px title bar with a 1px seam
 // under it, which is why "taller than its chrome" was not enough.
+/**
+ * @param {HTMLElement | null | undefined} win
+ * @param {Partial<WindowFrame> | null | undefined} frame
+ */
 function finderFrameHasContentRoom(win, frame) {
-  const height = Number.parseFloat(frame?.height);
+  // parseFloat(undefined) is NaN, which the next line rejects.
+  const height = Number.parseFloat(/** @type {string} */ (frame?.height));
   if (!win || !Number.isFinite(height)) return false;
   // The strips' extent, not the sum of their heights: a toolbar window lays
   // them side by side in one row, where a sum would count that row three times.
-  const strips = [...win.children]
+  /** @type {HTMLElement[]} */
+  const strips = /** @type {HTMLElement[]} */ ([...win.children])
     .filter((el) => el.matches(".title-bar, .details-bar, .finder-navigation-bar"));
   const chrome = strips.length
     ? Math.max(...strips.map((el) => el.offsetTop + el.offsetHeight)) - Math.min(...strips.map((el) => el.offsetTop))
     : 0;
-  const titleBar = win.querySelector(":scope > .title-bar")?.offsetHeight || 0;
+  const titleBar = /** @type {HTMLElement | null | undefined} */ (win.querySelector(":scope > .title-bar"))?.offsetHeight || 0;
   return height - chrome >= titleBar;
 }
 
+/**
+ * @param {string} targetWindowName
+ */
 function replaceVisibleFinderLocation(targetWindowName) {
   if (!mobileFinderPageWindowNames.has(targetWindowName)) return null;
   // A WindowShade-collapsed source is a title bar, not a place to continue
@@ -1762,8 +2023,8 @@ function replaceVisibleFinderLocation(targetWindowName) {
   // title bar. Skipping collapsed candidates here falls through to the
   // normal fit-to-content placement instead.
   const candidates = [
-    ...Array.from(document.querySelectorAll(".window[data-window].is-active:not(.is-hidden):not(.is-app-hidden):not(.is-minimized):not(.is-collapsed)")),
-    ...Array.from(document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized):not(.is-collapsed)")),
+    ...Array.from(/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window].is-active:not(.is-hidden):not(.is-app-hidden):not(.is-minimized):not(.is-collapsed)"))),
+    ...Array.from(/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized):not(.is-collapsed)"))),
   ].filter((win) => mobileFinderPageWindowNames.has(win.dataset.window) && win.dataset.window !== targetWindowName);
 
   // The narrow work area holds exactly one page, so there a new location
@@ -1779,7 +2040,7 @@ function replaceVisibleFinderLocation(targetWindowName) {
   const narrowPageFlow = isPortraitDocumentFlow();
   const source = narrowPageFlow
     ? candidates[0] || null
-    : candidates.find((win) => isFinderLocationStep(win.dataset.window, targetWindowName)) || null;
+    : candidates.find((win) => isFinderLocationStep(/** @type {string} */ (win.dataset.window), targetWindowName)) || null;
   // WindowShade is checked by class above because that is the case the code
   // reads for; the class is not the invariant. Judge the frame itself, so a
   // source left short by anything else -- a restored session that saved a
@@ -1789,7 +2050,7 @@ function replaceVisibleFinderLocation(targetWindowName) {
     : null;
   const frame = finderFrameHasContentRoom(source, candidateFrame) ? candidateFrame : null;
 
-  document.querySelectorAll(".window").forEach((win) => {
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window")).forEach((win) => {
     if (!mobileFinderPageWindowNames.has(win.dataset.window) || win.dataset.window === targetWindowName) return;
     if (!narrowPageFlow && win !== source) return;
     win.classList.add("is-hidden");
@@ -1799,6 +2060,7 @@ function replaceVisibleFinderLocation(targetWindowName) {
   return frame;
 }
 
+/** @type {Map<string, string>} */
 const finderParentWindowNames = new Map([
   ["finder", "disk"],
   ["helpFolder", "disk"],
@@ -1808,20 +2070,25 @@ const finderParentWindowNames = new Map([
   ["importUtility", "disk"],
   ["trash", "disk"],
   ["printDirectory", "disk"],
-  ...Array.from(finderVolumeDefinitions.entries())
+  .../** @type {[string, string][]} */ (Array.from(finderVolumeDefinitions.entries())
     .filter(([, volume]) => volume.parentWindowName)
-    .map(([windowName, volume]) => [windowName, volume.parentWindowName]),
+    .map(([windowName, volume]) => [windowName, volume.parentWindowName])),
 ]);
 
 // One step up or down the Finder location tree. This is the only move the
 // path bar, the Back button and navigateFinderUp() can make, so it is the
 // only move browse-in-place may answer by replacing a window.
+/**
+ * @param {string} sourceWindowName
+ * @param {string} targetWindowName
+ */
 function isFinderLocationStep(sourceWindowName, targetWindowName) {
   if (!sourceWindowName || !targetWindowName) return false;
   return finderParentWindowNames.get(targetWindowName) === sourceWindowName
     || finderParentWindowNames.get(sourceWindowName) === targetWindowName;
 }
 
+/** @type {Map<string, string>} */
 const finderLocationLabelKeys = new Map([
   ["finder", "system_folder"],
   ["helpFolder", "help_folder"],
@@ -1830,10 +2097,12 @@ const finderLocationLabelKeys = new Map([
   ["importUtility", "import_utility"],
   ["trash", "trash"],
   ["printDirectory", "print_directory"],
-  ...Array.from(finderVolumeDefinitions.entries())
-    .map(([windowName, volume]) => [windowName, volume.labelKey]),
+  .../** @type {[string, string][]} */ (Array.from(finderVolumeDefinitions.entries())
+    .map(([windowName, volume]) => [windowName, volume.labelKey])),
 ]);
 
+// Window-name tables: asked about names that may be undefined (a window without data-window).
+/** @type {Set<string | undefined>} */
 const mobileDialogWindowNames = new Set([
   "pageSetup",
   // Write to Project Hard Disk is a task dialog -- choose files, preview,
@@ -1846,6 +2115,8 @@ const mobileDialogWindowNames = new Set([
   "finishingReceipt",
 ]);
 
+// Window-name tables: asked about names that may be undefined (a window without data-window).
+/** @type {Set<string | undefined>} */
 const mobileSystemPageWindowNames = new Set(["systemHelp", "themeLab", "about"]);
 
 const mobilePresentationClassNames = [
@@ -1858,47 +2129,57 @@ const mobilePresentationClassNames = [
 
 let mobileFinderDesktopPreferred = false;
 
+/**
+ * @param {string} folderId
+ */
 function finderFolderTrail(folderId) {
   if (!folderId || typeof getProjectFolders !== "function") return [];
   const folders = getProjectFolders();
   const byId = new Map(folders.map((folder) => [folder.id, folder]));
+  /** @type {{ folderId: string, label: string }[]} */
   const trail = [];
   const seen = new Set();
+  /** @type {DeskRecord | null | undefined} */
   let folder = byId.get(folderId);
   while (folder && !seen.has(folder.id)) {
     seen.add(folder.id);
     trail.unshift({
-      folderId: folder.id,
-      label: typeof displayFolderName === "function"
-        ? displayFolderName(folder.name)
+      folderId: /** @type {string} */ (folder.id),
+      label: typeof window.AISystem6ProjectDisk.displayFolderName === "function"
+        ? window.AISystem6ProjectDisk.displayFolderName(folder.name)
         : folder.name,
     });
-    folder = folder.parentId ? byId.get(folder.parentId) : null;
+    folder = folder.parentId ? byId.get(/** @type {string} */ (folder.parentId)) : null;
   }
   return trail;
 }
 
+/**
+ * @param {string} windowName
+ * @returns {FinderSegment[]}
+ */
 function finderNavigationSegments(windowName) {
   const labelKey = finderLocationLabelKeys.get(windowName);
-  const currentLabel = labelKey ? t(labelKey) : (
-    getWindow(windowName)?.querySelector(":scope > .title-bar h1, :scope > .title-bar h2")?.textContent
+  const currentLabel = labelKey ? tr(labelKey) : (
+    windowManagerGetWindow(windowName)?.querySelector(":scope > .title-bar h1, :scope > .title-bar h2")?.textContent
     || windowName
   );
   if (windowName === "disk") {
     return [{ windowName, folderId: "", label: currentLabel }];
   }
 
-  const segments = [{ windowName: "disk", folderId: "", label: t("startup_disk") }];
+  /** @type {FinderSegment[]} */
+  const segments = [{ windowName: "disk", folderId: "", label: tr("startup_disk") }];
   if (windowName === "finder") {
-    segments.push({ windowName, folderId: "", systemFolderPath: "", label: t("system_folder") });
-    (typeof systemFolderPathTrail === "function" ? systemFolderPathTrail() : []).forEach((entry) => {
+    segments.push({ windowName, folderId: "", systemFolderPath: "", label: tr("system_folder") });
+    (typeof systemFolderPathTrail === "function" ? systemFolderPathTrail() : []).forEach((/** @type {any} */ entry) => {
       segments.push({ windowName, folderId: "", systemFolderPath: entry.path, label: entry.label });
     });
     return segments;
   }
   if (windowName === "applications") {
     segments.push({ windowName, folderId: "", applicationsFolderPath: "", label: currentLabel });
-    (typeof applicationsFolderPathTrail === "function" ? applicationsFolderPathTrail() : []).forEach((entry) => {
+    (typeof applicationsFolderPathTrail === "function" ? applicationsFolderPathTrail() : []).forEach((/** @type {any} */ entry) => {
       segments.push({ windowName, folderId: "", applicationsFolderPath: entry.path, label: entry.label });
     });
     return segments;
@@ -1923,18 +2204,29 @@ function resetFinderSelectionForNavigation() {
   if (typeof clearDocumentSelection === "function") clearDocumentSelection();
 }
 
+/**
+ * @param {string} windowName
+ * @param {string} [folderId]
+ */
 function navigateFinderFolderLocation(windowName, folderId = "") {
   selectedFolderId = folderId || "all";
   resetFinderSelectionForNavigation();
   if (windowName === "projects") renderProjectDisks();
   if (windowName === "documents") renderDocuments();
-  const win = getWindow(windowName);
+  const win = windowManagerGetWindow(windowName);
   if (win) {
     renderFinderNavigationBar(win);
-    focusWindow(win);
+    windowManagerFocusWindow(win);
   }
 }
 
+/**
+ * @param {string} sourceWindowName
+ * @param {string} targetWindowName
+ * @param {string} [folderId]
+ * @param {string} [systemFolderPath]
+ * @param {string} [applicationsFolderPath]
+ */
 async function navigateFinderLocation(
   sourceWindowName,
   targetWindowName,
@@ -1950,18 +2242,18 @@ async function navigateFinderLocation(
   if (targetWindowName === "finder") {
     resetFinderSelectionForNavigation();
     mobileFinderDesktopPreferred = false;
-    if (sourceWindowName !== "finder") await openWindow("finder");
+    if (sourceWindowName !== "finder") await windowManagerOpenWindow("finder");
     navigateSystemFolderPath(systemFolderPath);
-    focusWindow(getWindow("finder"));
+    windowManagerFocusWindow(windowManagerGetWindow("finder"));
     return;
   }
 
   if (targetWindowName === "applications") {
     resetFinderSelectionForNavigation();
     mobileFinderDesktopPreferred = false;
-    if (sourceWindowName !== "applications") await openWindow("applications");
+    if (sourceWindowName !== "applications") await windowManagerOpenWindow("applications");
     if (typeof navigateApplicationsFolderPath === "function") navigateApplicationsFolderPath(applicationsFolderPath);
-    focusWindow(getWindow("applications"));
+    windowManagerFocusWindow(windowManagerGetWindow("applications"));
     return;
   }
 
@@ -1970,17 +2262,20 @@ async function navigateFinderLocation(
     resetFinderSelectionForNavigation();
   }
   mobileFinderDesktopPreferred = false;
-  await openWindow(targetWindowName);
+  await windowManagerOpenWindow(targetWindowName);
   if (targetWindowName === "projects") renderProjectDisks();
   if (targetWindowName === "documents") renderDocuments();
 }
 
+/**
+ * @param {string} windowName
+ */
 async function navigateFinderUp(windowName) {
   if (windowName === "finder" && typeof getSystemFolderPathDefinition === "function") {
     const definition = getSystemFolderPathDefinition();
     if (definition) {
       navigateSystemFolderPath(definition.parentPath || "");
-      focusWindow(getWindow("finder"));
+      windowManagerFocusWindow(windowManagerGetWindow("finder"));
       return;
     }
   }
@@ -1988,7 +2283,7 @@ async function navigateFinderUp(windowName) {
   if (["projects", "documents"].includes(windowName)) {
     const folder = typeof getSelectedFolder === "function" ? getSelectedFolder() : null;
     if (folder) {
-      navigateFinderFolderLocation(windowName, folder.parentId || "");
+      navigateFinderFolderLocation(windowName, /** @type {string} */ (folder.parentId || ""));
       return;
     }
   }
@@ -1999,7 +2294,7 @@ async function navigateFinderUp(windowName) {
     // window, the way it does everywhere else.
     if (definition && "parentPath" in definition) {
       navigateApplicationsFolderPath(definition.parentPath || "");
-      focusWindow(getWindow("applications"));
+      windowManagerFocusWindow(windowManagerGetWindow("applications"));
       return;
     }
   }
@@ -2010,7 +2305,7 @@ async function navigateFinderUp(windowName) {
     return;
   }
 
-  await closeWindow(windowName);
+  await windowManagerCloseWindow(windowName);
   if (isPortraitDocumentFlow()) {
     mobileFinderDesktopPreferred = true;
     activeAppId = "finder";
@@ -2019,12 +2314,16 @@ async function navigateFinderUp(windowName) {
   }
 }
 
+/**
+ * @param {HTMLElement | string | null | undefined} winOrName
+ */
 function renderFinderNavigationBar(winOrName) {
-  const win = typeof winOrName === "string" ? getWindow(winOrName) : winOrName;
+  const win = typeof winOrName === "string" ? windowManagerGetWindow(winOrName) : winOrName;
   const windowName = win?.dataset.window || "";
   if (!win || !mobileFinderPageWindowNames.has(windowName)) return;
   syncFinderVolumeSemantics(win);
 
+  /** @type {HTMLElement | null} */
   let nav = win.querySelector(":scope > .finder-navigation-bar");
   if (!nav) {
     nav = document.createElement("nav");
@@ -2039,7 +2338,9 @@ function renderFinderNavigationBar(winOrName) {
     const breadcrumbs = document.createElement("div");
     breadcrumbs.className = "finder-breadcrumbs";
     nav.append(back, breadcrumbs);
+    /** @type {HTMLElement | null} */
     const details = win.querySelector(":scope > .details-bar");
+    /** @type {HTMLElement | null} */
     const title = win.querySelector(":scope > .title-bar");
     (details || title)?.after(nav);
   }
@@ -2049,17 +2350,19 @@ function renderFinderNavigationBar(winOrName) {
   win.classList.add("is-toolbar-window");
   renderFinderSidebar(win, windowName);
 
-  nav.setAttribute("aria-label", t("finder_location"));
+  nav.setAttribute("aria-label", tr("finder_location"));
+  /** @type {HTMLElement | null} */
   const back = nav.querySelector(".finder-navigation-back");
   if (back) {
     back.textContent = "‹";
-    back.setAttribute("aria-label", t("up_one_level"));
-    back.title = t("up_one_level");
+    back.setAttribute("aria-label", tr("up_one_level"));
+    back.title = tr("up_one_level");
   }
 
-  if (back) back.dataset.toolbarLabel = t("back");
-  win.querySelector(":scope > .details-bar .view-controls")?.setAttribute("data-toolbar-label", t("menu_view"));
+  if (back) back.dataset.toolbarLabel = tr("back");
+  win.querySelector(":scope > .details-bar .view-controls")?.setAttribute("data-toolbar-label", tr("menu_view"));
   renderFinderToolbarPlaces(nav, win, windowName);
+  /** @type {HTMLElement | null} */
   const breadcrumbs = nav.querySelector(".finder-breadcrumbs");
   if (!breadcrumbs) return;
   breadcrumbs.replaceChildren();
@@ -2108,8 +2411,11 @@ function renderFinderNavigationBar(winOrName) {
 // Its places are the desktop's own objects and it navigates the way the
 // breadcrumb does. System 6, Platinum, NeXTSTEP and Aqua 10.0 stay spatial:
 // their tokens leave the rail undisplayed (--finder-sidebar-display).
+/** @type {[string, string][]} */
 const finderSidebarPlaces = [["applications", "applications"], ["documents", "folder"]];
+/** @type {[string, string][]} */
 const finderSidebarDisks = [["disk", "startupDisk"], ["projects", "projectDisk"], ["textDisk", "fileFloppy"], ["trash", "trash"]];
+/** @type {[string, [string, string][]][]} */
 const finderSidebarSections = [
   ["finder_sidebar_favorites", finderSidebarPlaces],
   ["finder_sidebar_locations", finderSidebarDisks],
@@ -2120,6 +2426,7 @@ const finderSidebarSections = [
 // 10-6-Snow-Leopard-Finder-Home); 10.10 put Favorites first and the disks
 // under Devices (10-10-Yosemite-Finder-Home). Big Sur and Liquid Glass have
 // no in-repo capture of the sidebar, so they keep Favorites / Locations.
+/** @returns {[string, [string, string][]][]} */
 function finderSidebarSectionsForEra() {
   const body = document.body;
   const lineage = String(body?.dataset.lineage || "").split(/\s+/);
@@ -2134,20 +2441,25 @@ function finderSidebarSectionsForEra() {
   return finderSidebarSections;
 }
 
+/**
+ * @param {HTMLElement} win
+ * @param {string} windowName
+ */
 function renderFinderSidebar(win, windowName) {
+  /** @type {HTMLElement | null} */
   let rail = win.querySelector(":scope > .finder-sidebar");
   if (!rail) {
     rail = document.createElement("nav");
     rail.className = "tdi-rail tdi-source-rail finder-sidebar";
     (win.querySelector(":scope > .finder-navigation-bar") || win.querySelector(":scope > .title-bar"))?.after(rail);
   }
-  rail.setAttribute("aria-label", t("finder_sidebar"));
+  rail.setAttribute("aria-label", tr("finder_sidebar"));
   const floppyMounted = typeof getMountedTextDiskChunks === "function" && getMountedTextDiskChunks().length > 0;
   rail.replaceChildren();
   finderSidebarSectionsForEra().forEach(([headingKey, places]) => {
     const heading = document.createElement("div");
     heading.className = "tdi-source-rail-label";
-    heading.textContent = t(headingKey);
+    heading.textContent = tr(headingKey);
     rail.append(heading);
     places.forEach(([target, iconId]) => {
       if (target === "textDisk" && !floppyMounted) return;
@@ -2156,7 +2468,7 @@ function renderFinderSidebar(win, windowName) {
       row.type = "button";
       row.className = here ? "tdi-tab is-active" : "tdi-tab";
       if (here) row.setAttribute("aria-current", "page");
-      row.innerHTML = html`${html.raw(renderSystemIcon(iconId, { className: "tdi-tab-icon" }))}<span class="tdi-tab-copy"><span>${html.raw(t(finderLocationLabelKeys.get(target)))}</span></span>`;
+      row.innerHTML = html`${html.raw(renderSystemIcon(iconId, { className: "tdi-tab-icon" }))}<span class="tdi-tab-copy"><span>${html.raw(tr(finderLocationLabelKeys.get(target) || ""))}</span></span>`;
       row.addEventListener("click", (event) => {
         event.stopPropagation();
         if (!here) navigateFinderLocation(windowName, target);
@@ -2171,19 +2483,26 @@ function renderFinderSidebar(win, windowName) {
 // Computer, Home, Favorites, Applications). The group is the sidebar's own
 // places, so it navigates the same way; every era but Aqua leaves it
 // undisplayed (--finder-toolbar-places-display).
+/** @type {[string, string][]} */
 const finderToolbarPlaces = [["disk", "startupDisk"], ["projects", "projectDisk"], ["applications", "applications"]];
 
+/**
+ * @param {HTMLElement} nav
+ * @param {HTMLElement} win
+ * @param {string} windowName
+ */
 function renderFinderToolbarPlaces(nav, win, windowName) {
+  /** @type {HTMLElement | null} */
   let group = nav.querySelector(":scope > .finder-toolbar-places");
   if (!group) {
     group = document.createElement("div");
     group.className = "finder-toolbar-places";
     nav.append(group);
   }
-  group.setAttribute("aria-label", t("finder_sidebar"));
+  group.setAttribute("aria-label", tr("finder_sidebar"));
   group.replaceChildren(...finderToolbarPlaces.map(([target, iconId]) => {
     const here = target === windowName;
-    const label = t(finderLocationLabelKeys.get(target));
+    const label = tr(/** @type {string} */ (finderLocationLabelKeys.get(target)));
     const button = document.createElement("button");
     button.type = "button";
     button.className = here ? "finder-toolbar-place is-active" : "finder-toolbar-place";
@@ -2202,6 +2521,9 @@ function renderAllFinderNavigationBars() {
   mobileFinderPageWindowNames.forEach((name) => renderFinderNavigationBar(name));
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function mobileWindowPresentation(win) {
   const name = win?.dataset.window || "";
   if (mobileDialogWindowNames.has(name)) return "dialog";
@@ -2218,7 +2540,7 @@ function syncMobileWindowPresentationClasses() {
   // Managed windows only: a `.window` with no data-window was never opened by
   // the manager. Theme Lab shows real windows as specimens so the era paints
   // them, and a sweep that hides or re-frames one empties the board.
-  document.querySelectorAll(".window[data-window]").forEach((win) => {
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]")).forEach((win) => {
     mobilePresentationClassNames.forEach((className) => win.classList.remove(className));
     win.classList.remove("is-mobile-work-area");
     // The mobile work-area CSS owns one shared frame for app pages and Finder
@@ -2243,6 +2565,9 @@ function syncMobileWindowPresentationClasses() {
   );
 }
 
+/**
+ * @param {HTMLElement} win
+ */
 function mobileWindowCanFillScreen(win) {
   const role = mobileWindowPresentation(win);
   return role === "app-page" || (
@@ -2259,7 +2584,7 @@ function mobileFullScreenTarget() {
   // this a maximize rather than a lock. So every app page takes it.
   if (!isPortraitDocumentFlow() && !isLandscapeDocumentFlow()) return null;
   const wins = Array.from(
-    document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized):not(.is-collapsed)")
+    /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized):not(.is-collapsed)"))
   ).filter((win) => (
     mobileWindowCanFillScreen(win)
     // Zooming or dragging the grow box restores a window down; it then stays a
@@ -2276,7 +2601,7 @@ function mobileFullScreenTarget() {
 function syncMobileAppForeground() {
   syncMobileWindowPresentationClasses();
   const target = mobileFullScreenTarget();
-  document.querySelectorAll(".window.is-mobile-fullscreen").forEach((win) => {
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window.is-mobile-fullscreen")).forEach((win) => {
     if (win !== target) win.classList.remove("is-mobile-fullscreen");
   });
   if (target) {
@@ -2285,6 +2610,7 @@ function syncMobileAppForeground() {
     // windows, and inline styles outrank the shell's rules. Drop that geometry
     // so the maximized frame is the CSS shell's, not a stale desktop frame.
     ["left", "top", "right", "bottom", "width", "height", "maxHeight", "transform", "order"]
+      // @ts-expect-error -- these are all CSSStyleDeclaration properties (the line is held verbatim by the mobile-app-shell contract).
       .forEach((prop) => { target.style[prop] = ""; });
   }
   document.body.classList.toggle("mobile-app-foreground", !!target);
@@ -2305,67 +2631,68 @@ function syncMobileAppForeground() {
   syncPocketDesk();
 }
 
-// iPhone Duo folded: the deck, the book page and the shut lid. All of it lives
-// in app/features/duo-pocket-desk.js; this side only decides whether to ask.
-const pocketDeskQuery = "(device-posture: folded) and (vertical-viewport-segments: 2)";
-const pocketBookQuery = "(device-posture: folded) and (horizontal-viewport-segments: 2)";
+// iPhone Duo: the pose and everything drawn for it live in
+// app/features/duo-pocket-desk.js; this side only decides whether to ask. The
+// row is always listed (Device Hub drives the Duo with a fine pointer) and is
+// dimmed where the browser reports no viewport segments.
+/** @type {string | null} */
 let pocketDeskPreference = null;
-let duoLidPreference = false;
-try {
-  pocketDeskPreference = localStorage.getItem("ais6-pocket-desk");
-  duoLidPreference = localStorage.getItem("ais6-duo-lid") === "on";
-} catch {}
-let pocketDeskEngaged = false;
-let pocketDeskWatchingPosture = false;
+try { pocketDeskPreference = localStorage.getItem("ais6-pocket-desk"); } catch {}
 
-function pocketDeskMatches(query) {
-  return typeof matchMedia === "function" && matchMedia(query).matches;
-}
-
-function pocketDeskIsOn() {
-  return pocketDeskPreference !== "off"
-    && (pocketDeskMatches(pocketDeskQuery) || pocketDeskPreference === "on");
-}
-
-function pocketMenuRow(selector, shown, checked) {
-  const row = document.querySelector(selector);
-  if (!row) return;
-  row.classList.toggle("is-hidden", !shown);
-  row.classList.toggle("is-checked", checked);
-  row.setAttribute("aria-pressed", checked ? "true" : "false");
+function pocketDeskSegmentsKnown() {
+  return !!window.viewport && "segments" in window.viewport;
 }
 
 function syncPocketDesk() {
-  if (!pocketDeskWatchingPosture) {
-    pocketDeskWatchingPosture = true;
-    navigator.devicePosture?.addEventListener?.("change", () => syncPocketDesk());
+  /** @type {HTMLElement | null} */
+  const row = document.querySelector("[data-pocket-desk-menu]");
+  const known = pocketDeskSegmentsKnown();
+  if (row) {
+    row.classList.remove("is-hidden");
+    row.classList.toggle("is-checked", known && pocketDeskPreference !== "off");
+    row.classList.toggle("is-disabled", !known);
+    row.setAttribute("aria-disabled", known ? "false" : "true");
+    // A dimmed row with no explanation is a dead end. The same sentence the
+    // Control Panel carries becomes the row's tooltip, and tapping it opens
+    // that sentence in an alert (setPocketDesk below).
+    const flags = known ? "" : tr("pocket_desk_flags");
+    row.title = flags;
+    if (flags) row.setAttribute("aria-description", flags);
+    else row.removeAttribute("aria-description");
   }
-  const on = pocketDeskIsOn() || pocketDeskMatches(pocketBookQuery) || duoLidPreference;
-  pocketMenuRow("[data-pocket-desk-menu]", on || pocketDeskMatches("(pointer: coarse)"), pocketDeskIsOn());
-  if (!on) {
-    pocketDeskEngaged = false;
-    // sync, not unmount: leaving a pose has to clear whichever class the pose
-    // set, including the book's, which no deck ever owned.
-    window.AISystem6PocketDeskSurface?.sync?.();
-    return;
+  const flagLine = document.querySelector("#control-panel-general [data-pocket-desk-flags]");
+  if (!known && !flagLine) {
+    const line = document.createElement("p");
+    line.className = "hint";
+    line.dataset.pocketDeskFlags = "";
+    line.dataset.i18n = "pocket_desk_flags";
+    line.textContent = tr("pocket_desk_flags");
+    document.querySelector("#control-panel-general")?.append(line);
   }
-  const first = !pocketDeskEngaged;
-  pocketDeskEngaged = true;
-  const apply = () => { if (pocketDeskEngaged) window.AISystem6PocketDeskSurface?.sync?.(); };
-  if (first) ensurePocketDeskModule().then(apply).catch(() => console.warn("Pocket Desk unavailable"));
-  else apply();
+  if (window.AISystem6PocketDeskLoaded) window.AISystem6PocketDeskSurface?.sync?.();
+  else if (window.viewport?.segments?.length === 2) {
+    window.AISystem6LazyLoader.ensurePocketDeskModule().then(() => window.AISystem6PocketDeskSurface?.sync?.()).catch(() => console.warn("Pocket Desk unavailable"));
+  }
 }
 
+/**
+ * @param {boolean} force
+ */
 function setPocketDesk(force) {
-  pocketDeskPreference = (typeof force === "boolean" ? force : !pocketDeskIsOn()) ? "on" : "off";
+  if (!pocketDeskSegmentsKnown()) {
+    if (typeof showSystemModal === "function") showSystemModal(tr("pocket_desk_flags"), "alert");
+    return false;
+  }
+  pocketDeskPreference = (typeof force === "boolean" ? force : pocketDeskPreference === "off") ? "on" : "off";
   try { localStorage.setItem("ais6-pocket-desk", pocketDeskPreference); } catch {}
   syncPocketDesk();
+  return true;
 }
 
 window.AISystem6PocketDesk = Object.freeze({
-  toggle: () => setPocketDesk(!pocketDeskIsOn()),
+  toggle: () => setPocketDesk(pocketDeskPreference === "off"),
   set: setPocketDesk,
-  isOn: pocketDeskIsOn,
+  preference: () => pocketDeskPreference,
 });
 
 // A phone has one stable Desk Accessory axis. Reflow every visible accessory
@@ -2373,7 +2700,7 @@ window.AISystem6PocketDesk = Object.freeze({
 // clears that temporary arrangement and restores normal desktop ownership.
 function repairPortraitDeskAccessoryGeometry() {
   if (!isPortraitDocumentFlow()) {
-    document.querySelectorAll(".window.is-mobile-da-arranged")
+    /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window.is-mobile-da-arranged"))
       .forEach(clearPortraitDeskAccessoryPlacement);
     return;
   }
@@ -2388,7 +2715,7 @@ function repairPortraitDeskAccessoryGeometry() {
 // running app to full-screen instead of revealing the desktop.
 function mobileHomeToDesktop() {
   const appIds = new Set();
-  document.querySelectorAll(".window[data-window]:not(.is-hidden)").forEach((win) => {
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]:not(.is-hidden)")).forEach((win) => {
     const appId = getWindowAppId(win);
     if (mobileFullScreenAppIds.has(appId)) appIds.add(appId);
   });
@@ -2401,13 +2728,16 @@ function mobileHomeToDesktop() {
 }
 
 // Re-foreground a running app full-screen from the mobile switcher.
+/**
+ * @param {string} appId
+ */
 function foregroundMobileApp(appId) {
   if (appId === "finder") {
     mobileHomeToDesktop();
     return;
   }
   const name = runningApps.get(appId)?.lastWindowName;
-  if (name) openWindow(name);
+  if (name) windowManagerOpenWindow(name);
   else syncMobileAppForeground();
 }
 
@@ -2416,12 +2746,16 @@ function foregroundMobileApp(appId) {
 // it nor aligned to it. The column the desk keeps free on the left is then the
 // main menu's. nextstep-shell.js sets the attribute only while the panel
 // floats, so every other era reads the palette as the desk column it is.
+/**
+ * @param {HTMLElement | null | undefined} spine
+ */
 function writingSpineFloats(spine) {
   return Boolean(spine?.hasAttribute?.("data-nextstep-panel"));
 }
 
 function writingSpineAlignedTop(fallback = 18) {
-  const desktop = document.querySelector(".desktop");
+  const desktop = deskRoot();
+  /** @type {HTMLElement | null} */
   const spine = document.querySelector(".writing-spine-panel") || document.querySelector(".spine-flow-toolbox");
   if (writingSpineFloats(spine)) return fallback;
   const titleBar = spine?.querySelector?.(".spine-title-row, .title-bar");
@@ -2439,8 +2773,13 @@ function writingSpineAlignedTop(fallback = 18) {
   return fallback;
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ * @param {number} [fallback]
+ */
 function writingSpineAlignedTopForWindow(win, fallback = 18) {
-  const desktop = document.querySelector(".desktop");
+  const desktop = deskRoot();
+  /** @type {HTMLElement | null} */
   const spine = document.querySelector(".writing-spine-panel") || document.querySelector(".spine-flow-toolbox");
   if (writingSpineFloats(spine)) return fallback;
   const spineTitle = spine?.querySelector?.(".spine-title-row, .title-bar");
@@ -2451,7 +2790,7 @@ function writingSpineAlignedTopForWindow(win, fallback = 18) {
   const spineRect = (
     spineDividerRect
     && spineDividerRect.height > 0
-    && getComputedStyle(spineDivider).display !== "none"
+    && getComputedStyle(/** @type {Element} */ (spineDivider)).display !== "none"
   )
     ? spineDividerRect
     : spineTitle?.getBoundingClientRect?.();
@@ -2483,6 +2822,9 @@ function writingSpineAlignedTopForWindow(win, fallback = 18) {
   return writingSpineAlignedTop(fallback);
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function alignWindowTitleBottomToWritingSpine(win) {
   // WM0: a window the writer has positioned (or one already detached by a close
   // / project switch) must not be pulled back to the spine by a late callback.
@@ -2497,6 +2839,9 @@ function alignWindowTitleBottomToWritingSpine(win) {
   win.style.top = `${writingSpineAlignedTopForWindow(win, parsePositiveInteger(win.style.top) || 18)}px`;
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function scheduleWritingSpineTitleAlignment(win) {
   // `isConnected === false` is the detached case; a stand-in object without the
   // property is treated as attached, and the writer re-checks it before moving.
@@ -2540,6 +2885,9 @@ function scheduleWritingSpineTitleAlignment(win) {
   window.setTimeout(align, 220);
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function useNarrowWindowFlow(win) {
   if (!win || !isNarrowViewport() || writerMode) return false;
   if (getWindowAppId(win) === "accessories") return false;
@@ -2557,11 +2905,17 @@ function useNarrowWindowFlow(win) {
   return true;
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function clearPortraitWindowSize(win) {
   win?.style.removeProperty("--portrait-window-width");
   win?.style.removeProperty("--portrait-window-height");
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function revealWindowTitleInPortraitFlow(win) {
   if (!win || !isPortraitDocumentFlow()) return;
   const reveal = () => {
@@ -2577,6 +2931,9 @@ function revealWindowTitleInPortraitFlow(win) {
   window.setTimeout(reveal, 120);
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function placeCenteredSystemWindow(win) {
   if (!win) return;
   win.classList.remove("is-collapsed", "is-desklet");
@@ -2613,6 +2970,9 @@ function placeCenteredSystemWindow(win) {
 // second double-click that should have unrolled the shade landed on the desk.
 // Resolve the centred result to a plain corner once, then let the window be
 // positioned like every other one.
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function pinWindowTransformToCorner(win) {
   if (!win || getComputedStyle(win).transform === "none") return;
   const rect = win.getBoundingClientRect();
@@ -2624,7 +2984,7 @@ function pinWindowTransformToCorner(win) {
 }
 
 function placeSaveChatWindow() {
-  const win = getWindow("saveChat");
+  const win = windowManagerGetWindow("saveChat");
   if (!win) return;
   if (isPortraitDocumentFlow()) {
     ["left", "top", "right", "width", "height", "max-height", "transform"]
@@ -2643,9 +3003,12 @@ function placeSaveChatWindow() {
   win.querySelector(".save-chat-pane")?.scrollTo?.({ top: 0 });
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function placeClioStageDefaultWindow(win) {
   if (!win || writerMode || isPortraitDocumentFlow()) return false;
-  const desktop = document.querySelector(".desktop");
+  const desktop = deskRoot();
   const desktopRect = desktop?.getBoundingClientRect();
   if (!desktopRect) return false;
 
@@ -2671,11 +3034,16 @@ function placeClioStageDefaultWindow(win) {
   return true;
 }
 
+/**
+ * @param {HTMLElement | string | null | undefined} winOrName
+ */
 function isFinderCascadeWindow(winOrName) {
   const name = typeof winOrName === "string" ? winOrName : winOrName?.dataset.window;
   return finderCascadeWindowNames.has(name);
 }
 
+// Window-name tables: asked about names that may be undefined (a window without data-window).
+/** @type {Set<string | undefined>} */
 const finderContentFitWindowNames = new Set([
   "finder",
   "helpFolder",
@@ -2689,11 +3057,18 @@ const finderContentFitWindowNames = new Set([
   "trash",
 ]);
 
+/**
+ * @param {HTMLElement | string | null | undefined} winOrName
+ */
 function isFinderContentWindow(winOrName) {
   const name = typeof winOrName === "string" ? winOrName : winOrName?.dataset.window;
   return finderContentFitWindowNames.has(name);
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ * @param {FinderFitOptions} [options]
+ */
 function clearFinderContentFit(win, options = {}) {
   if (!win?.classList.contains("is-finder-content-fit")) return false;
   const rect = options.preserveSize ? win.getBoundingClientRect() : null;
@@ -2717,6 +3092,10 @@ function clearFinderContentFit(win, options = {}) {
 const FINDER_FIT_FLOOR_WIDTH = 560;
 const FINDER_FIT_FLOOR_HEIGHT = 420;
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ * @param {FinderFitOptions} [options]
+ */
 function fitFinderWindowToContents(win, options = {}) {
   if (
     !win
@@ -2725,12 +3104,13 @@ function fitFinderWindowToContents(win, options = {}) {
     || isNarrowViewport()
   ) return false;
 
+  /** @type {HTMLElement | null} */
   const scroller = win.querySelector(".window-frame-scroller");
-  const desktop = document.querySelector(".desktop");
+  const desktop = deskRoot();
   const desktopRect = desktop?.getBoundingClientRect();
   if (!scroller || !desktopRect) return false;
 
-  // openWindow calls this synchronously, one frame before the scheduled
+  // windowManagerOpenWindow calls this synchronously, one frame before the scheduled
   // "projectDisks"/"documents"/etc. render task paints real Finder items into
   // the scroller (scheduleRenderTask batches to the next requestAnimationFrame).
   // Fitting against an empty scroller here computes a title-bar-only height
@@ -2764,6 +3144,7 @@ function fitFinderWindowToContents(win, options = {}) {
   win.style.removeProperty("--finder-fit-height");
   win.style.setProperty("--finder-fit-max-height", `${Math.round(maxHeight)}px`);
 
+  /** @type {HTMLElement | null} */
   const icon = scroller.querySelector(".finder-item");
   const gridStyle = getComputedStyle(scroller);
   const columnGap = Number.parseFloat(gridStyle.columnGap) || 0;
@@ -2800,6 +3181,9 @@ function fitFinderWindowToContents(win, options = {}) {
 // an empty scroller (see fitFinderWindowToContents); an ordinary content
 // update on an already-settled window is left alone, matching the "fit once
 // at open, then respect the user's own resize" contract.
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function settlePendingFinderFit(win) {
   if (!win || win.dataset.finderFitPending !== "true") return false;
   delete win.dataset.finderFitPending;
@@ -2807,9 +3191,13 @@ function settlePendingFinderFit(win) {
   return fitFinderWindowToContents(win);
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ * @param {FinderFitOptions} [options]
+ */
 function placeFinderCascadeWindow(win, options = {}) {
   if (!win) return false;
-  const desktop = document.querySelector(".desktop");
+  const desktop = deskRoot();
   const desktopRect = desktop?.getBoundingClientRect();
   if (!desktopRect) return false;
 
@@ -2818,9 +3206,10 @@ function placeFinderCascadeWindow(win, options = {}) {
   const width = rect.width || 520;
   const height = rect.height || 360;
   const margin = 24;
-  const baseLeft = Math.max(avoidance.left, margin);
+  // getDesktopAvoidanceInsets fills all four edges.
+  const baseLeft = Math.max(/** @type {number} */ (avoidance.left), margin);
   const baseTop = options.baseTop || writingSpineAlignedTopForWindow(win, 18);
-  const workRight = Math.max(baseLeft + width, desktopRect.width - avoidance.right - margin);
+  const workRight = Math.max(baseLeft + width, desktopRect.width - /** @type {number} */ (avoidance.right) - margin);
   const workBottom = Math.max(baseTop + height, desktopRect.height - deskDockReserve() - margin);
   const maxLeft = Math.max(baseLeft, workRight - width);
   const maxTop = Math.max(baseTop, workBottom - height);
@@ -2828,7 +3217,7 @@ function placeFinderCascadeWindow(win, options = {}) {
   const verticalStep = 26;
   const rowStep = 92;
   const columns = Math.max(1, Math.floor((maxLeft - baseLeft) / horizontalStep) + 1);
-  const openFinderWindows = Array.from(document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)"))
+  const openFinderWindows = Array.from(/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)")))
     .filter((item) => item !== win && isFinderCascadeWindow(item));
   const index = openFinderWindows.length;
   const column = index % columns;
@@ -2852,7 +3241,9 @@ function placeFinderCascadeWindow(win, options = {}) {
 // the control looks enabled and finds nothing to act on. Exposed so
 // getActiveEditableElement() (documents-chat.js) can agree with the menu
 // it is wired to.
+/** @returns {HTMLElement | null} */
 function resolveMenuContextWindow() {
+  /** @type {HTMLElement | null} */
   const activeWin = document.querySelector(".window.is-active");
   const focusedAppId = activeWin ? getWindowAppId(activeWin) : "finder";
   if (["accessories", "system"].includes(focusedAppId)) {
@@ -2867,10 +3258,14 @@ function resolveMenuContextWindow() {
 // menu all follow the registered history when no text field is the target. An
 // entry may be a function, for an editor whose history depends on its mode.
 const editHistories = new Map();
+/**
+ * @param {string} windowName
+ * @param {{ undo?: () => unknown, redo?: () => unknown, canUndo?: () => boolean, canRedo?: () => boolean }} history
+ */
 function registerEditHistory(windowName, history) {
   editHistories.set(windowName, history);
 }
-function editHistoryFor(windowName = resolveMenuContextWindow()?.dataset.window) {
+function editHistoryFor(windowName = /** @type {HTMLElement | null | undefined} */ (resolveMenuContextWindow())?.dataset.window) {
   const entry = windowName && editHistories.get(windowName);
   const own = (typeof entry === "function" ? entry() : entry) || null;
   // With nothing of its own to take back, the window hands Undo to the desk.
@@ -2887,13 +3282,17 @@ function syncEditStepLabels() {
     // label's args, so the translation renders the number the step was named with.
     const args = typeof history?.[`${command}LabelArgs`] === "function" ? history[`${command}LabelArgs`]() : [];
     // An app whose Edit menu keeps its own Undo row marks it data-edit-step.
-    document.querySelectorAll(`[data-action="${command}"][data-i18n], [data-edit-step="${command}"][data-i18n]`).forEach((row) => {
-      const text = step ? t(`${command}_step`, t(step, ...args)) : t(row.dataset.i18n);
+    /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(`[data-action="${command}"][data-i18n], [data-edit-step="${command}"][data-i18n]`)).forEach((row) => {
+      const text = step ? tr(`${command}_step`, tr(step, ...args)) : tr(row.dataset.i18n || "");
       if (!writeShortcutRowLabel(row, text)) row.textContent = text;
     });
   });
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ * @param {string} action
+ */
 function isWindowArrangementActionAvailable(win, action) {
   if (["slideLeft", "slideRight", "splitChoose", "peek", "pinList", "pinSuspend", "pinClear", "pinRestore", "slideShow", "slideHide", "slideExit"].includes(action)) {
     if (window.AISystem6WindowShade) return window.AISystem6WindowShade.available(win, action);
@@ -2917,6 +3316,7 @@ function isWindowArrangementActionAvailable(win, action) {
 }
 
 function getActionAvailability() {
+  /** @type {HTMLElement | null} */
   const activeWin = document.querySelector(".window.is-active");
   const menuContextWin = resolveMenuContextWindow();
   const showResetSystemMenu = showResetSystemMenuInput ? showResetSystemMenuInput.checked : true;
@@ -2934,7 +3334,7 @@ function getActionAvailability() {
   // counts as the body even when the desk's own draft is empty.
   const lightroomHasBody = Boolean(lightroomApi?.hasSubjectBody?.() ?? lightroomApi?.hasBody?.());
   const lightroomView = String(lightroomApi?.displayMode?.() || "");
-  const teachTextWin = getWindow("teachText");
+  const teachTextWin = windowManagerGetWindow("teachText");
   const teachTextVisible = teachTextWin && !teachTextWin.classList.contains("is-hidden");
   const hasTeachTextBody = teachTextVisible && !!teachTextBodyInput.value.trim();
   // The writing route is a set of views onto one mounted project.
@@ -2958,23 +3358,25 @@ function getActionAvailability() {
   const isAssistant = winName === "assistant";
   // Every window whose paper is a Markdown editor: it can be turned over, and
   // the light can be narrowed on it. One list, so the two cannot drift apart.
-  const isWritingPaper = ["quickDraft", "questionSheet", "outline", "sectionDrafts", "reviewDesk", "teachText"].includes(winName);
+  const isWritingPaper = /** @type {readonly unknown[]} */ (["quickDraft", "questionSheet", "outline", "sectionDrafts", "reviewDesk", "teachText"]).includes(winName);
   const isTeachText = winName === "teachText" && teachTextVisible;
-  const isChatFile = winName === "chatFile" && !menuContextWin.classList.contains("is-hidden");
+  // winName came from menuContextWin, so a "chatFile" name means it exists.
+  const isChatFile = winName === "chatFile" && !/** @type {HTMLElement} */ (menuContextWin).classList.contains("is-hidden");
   const hasDocumentFileSelection = winName === "documents" && !!selectedChatFileId;
   const hasDocumentFolderSelection = winName === "documents" && !!selectedDocumentFolderId;
   const projectFinderItem = winName === "projects" ? getSelectedProjectFinderItem() : null;
   const currentFinderSelection = getCurrentFinderSelection();
-  const finderVolumeCapabilities = getFinderVolumeCapabilities(winName);
-  const isFinderWindow = ["projects", "documents"].includes(winName);
-  const isClioWorks = /^clio(Write|Chart|Stage)$/.test(winName);
+  const finderVolumeCapabilities = getFinderVolumeCapabilities(/** @type {string} */ (winName));
+  const isFinderWindow = /** @type {readonly unknown[]} */ (["projects", "documents"]).includes(winName);
+  // test(undefined) tests the string "undefined", which matches nothing here.
+  const isClioWorks = /^clio(Write|Chart|Stage)$/.test(/** @type {string} */ (winName));
   const hasFinderTextFileSelection = isFinderWindow && currentFinderSelection?.type === "text" && !!(currentFinderSelection.body || "").trim();
   const hasProjectFinderRename = !!projectFinderItem && projectFinderItem.canRename !== false && projectFinderItem.virtual !== true;
   const hasProjectFinderTrash = !!projectFinderItem && projectFinderItem.canTrash !== false && projectFinderItem.virtual !== true;
   const selectedTrashItem = winName === "trash" ? getSelectedTrashItem() : null;
-  const canPrintDirectory = printableDirectoryWindowNames.has(winName);
+  const canPrintDirectory = printableDirectoryWindowNames.has(/** @type {string} */ (winName));
   const canUsePageSetup = winName === "projectCd" || winName === "pageSetup" || isTeachText;
-  const teachTextSelection = isTeachText ? getTeachTextSelectionInfo() : { text: "" };
+  const teachTextSelection = isTeachText ? window.AISystem6Translation.getTeachTextSelectionInfo() : { text: "" };
   const hasTeachTextSelection = !!teachTextSelection.text;
   const teachTextIsManuscript = typeof activeTeachTextAllows === "function"
     ? activeTeachTextAllows("writingFlow")
@@ -2983,8 +3385,8 @@ function getActionAvailability() {
     ? activeTeachTextAllows("projectCdExport")
     : teachTextIsManuscript;
   const teachTextIsSlides = hasTeachTextBody && typeof readerHasMarpFrontmatter === "function" && readerHasMarpFrontmatter(teachTextBodyInput.value || "");
-  const teachTextCanBurnProjectCd = typeof projectCdBurnIsAvailable === "function"
-    ? projectCdBurnIsAvailable()
+  const teachTextCanBurnProjectCd = typeof window.AISystem6ExportImport.projectCdBurnIsAvailable === "function"
+    ? window.AISystem6ExportImport.projectCdBurnIsAvailable()
     : !!getActiveProject() && hasTeachTextBody && (
       teachTextCanExport
       || teachTextIsSlides
@@ -2994,12 +3396,12 @@ function getActionAvailability() {
     : teachTextIsManuscript;
   let selectionContext = null;
   try {
-    selectionContext = getSelectionServiceContext() || lastSelectionServiceContext;
+    selectionContext = window.AISystem6SelectionServices.getSelectionServiceContext() || lastSelectionServiceContext;
   } catch {
     selectionContext = null;
   }
   const hasSelectionServiceText = !!selectionContext?.text;
-  const selectedTextLength = selectionContext?.text?.length || 0;
+  const selectedTextLength = /** @type {string | undefined} */ (selectionContext?.text)?.length || 0;
   const docMapReadiness = resolveDocMapReadiness(selectionContext);
   const canMakeDocMap = isFinderWindow && currentFinderSelection
     ? !!currentFinderSelection.canMakeDocMap
@@ -3007,6 +3409,7 @@ function getActionAvailability() {
   const canMakeDocMapSelection = docMapReadiness?.selectionReady;
   // A chart needs less text than a map, read off the same two candidates
   // rather than a second walk over every source.
+  /** @param {{ text?: string, threshold?: number } | null | undefined} source @param {number} min */
   const sourceReadyAt = (source, min) => (source?.text?.length || 0) >= Math.min(source?.threshold ?? Infinity, min);
   const canMakeChartSelection = sourceReadyAt(docMapReadiness?.selectionSource, clioChartMinSourceChars);
   const canMakeChart = canMakeChartSelection || sourceReadyAt(docMapReadiness?.wholeSource, clioChartMinSourceChars);
@@ -3017,16 +3420,17 @@ function getActionAvailability() {
     : docMapReadiness?.wholeReady;
   const readerDocMapReadiness = winName === "reader" ? docMapReadinessForSurface("reader") : null;
   const activeEditable = getActiveEditableElement();
-  const hasEditableText = !!String(activeEditable?.value || activeEditable?.textContent || "").trim();
+  const hasEditableText = !!String(/** @type {HTMLTextAreaElement | null} */ (activeEditable)?.value || activeEditable?.textContent || "").trim();
   const canUseWritingTools = hasEditableText || (hasTeachTextBody && teachTextIsManuscript) || hasSelectionServiceText;
+  /** @param {string} mode */
   const writingToolPromptReady = (mode) => window.AISystem6PromptFilesRuntime
-    ?.resolvePromptFile(`writing-tools.${({ describeChange: "describe-change", keyPoints: "key-points" })[mode] || mode}`, activeProjectId, currentLanguage)?.status === "ready";
+    ?.resolvePromptFile(`writing-tools.${/** @type {Record<string, string>} */ ({ describeChange: "describe-change", keyPoints: "key-points" })[mode] || mode}`, activeProjectId, currentLanguage)?.status === "ready";
   const hasTeachTextTranslation = hasTeachTextBody && !!(
-    (teachTextSelection.text && getTeachTextTranslationTarget(teachTextSelection.text))
-      || getTeachTextTranslationTarget(teachTextBodyInput.value)
+    (teachTextSelection.text && window.AISystem6Translation.getTeachTextTranslationTarget(teachTextSelection.text))
+      || window.AISystem6Translation.getTeachTextTranslationTarget(teachTextBodyInput.value)
   );
   const hasOpenFile = (isTeachText && activeTextFileId) || (isChatFile && selectedChatFileId) || hasDocumentFileSelection;
-  const hasProjectCdSelection = winName === "projectCd" && !!getSelectedProjectCdItems().length;
+  const hasProjectCdSelection = winName === "projectCd" && !!window.AISystem6ExportImport.getSelectedProjectCdItems().length;
   const hasMountedFileSelection = winName === "textDisk" && (!!selectedMountedFile || selectedMountedFileNames.size > 0);
   const hasEditableFocus = !!activeEditable;
   // Cut/Copy/Clear act on a selection, not on a caret. hasEditableFocus alone
@@ -3041,8 +3445,8 @@ function getActionAvailability() {
   // real reason (balloon_disabled_menu_selection) instead of a control that
   // is enabled and does nothing.
   const hasEditableSelectionRange = !!activeEditable && (
-    typeof activeEditable.selectionStart === "number"
-      ? activeEditable.selectionStart !== activeEditable.selectionEnd
+    typeof /** @type {HTMLTextAreaElement} */ (activeEditable).selectionStart === "number"
+      ? /** @type {HTMLTextAreaElement} */ (activeEditable).selectionStart !== /** @type {HTMLTextAreaElement} */ (activeEditable).selectionEnd
       : (activeEditable.isContentEditable ? !window.getSelection()?.isCollapsed : false)
   );
   const selectedProject = getSelectedProject();
@@ -3062,7 +3466,9 @@ function getActionAvailability() {
   // mirrors that availability onto the shared `is-disabled` class, so reading
   // the mirrored class back here latches the action disabled forever after one
   // pass while the window is inactive.
+  /** @param {string} selector */
   const activeOwnedControlEnabled = (selector) => {
+    /** @type {HTMLButtonElement | null} */
     const control = document.querySelector(selector);
     return !!control && !control.disabled && !control.hidden;
   };
@@ -3072,15 +3478,19 @@ function getActionAvailability() {
   // from this map entirely, which meant updateMenuState() left them enabled
   // forever and clicking one only printed "select an item first" — a menu row
   // that looks live and is not. Contract: tests/features/menu-availability.
+  /** @typedef {DeskRecord & { artifactKind?: string, taskLifecycle?: { state?: string, chatId?: string }, autoSkillIds?: unknown[], suggestion?: { status?: string } }} SelectedArtifact */
+  /** @type {SelectedArtifact | null | undefined} */
   const selectedArtifact = typeof getProjectFiles === "function" && selectedChatFileId
     ? getProjectFiles().find((item) => item.id === selectedChatFileId)
     : null;
+  /** @param {string} kind */
   const selectedArtifactIs = (kind) => selectedArtifact?.artifactKind === kind;
   const hasMountedSkillPackage = typeof parseMountedSkillPackage === "function"
     && !!selectedMountedFile
     && parseMountedSkillPackage().valid === true;
   const selectedTaskLifecycle = selectedArtifactIs("task-config")
-    ? String(selectedArtifact.taskLifecycle?.state || "")
+    // selectedArtifactIs() was true, so the artifact exists.
+    ? String(/** @type {SelectedArtifact} */ (selectedArtifact).taskLifecycle?.state || "")
     : "";
 
   // The Window menu (Mac OS X and later) is era-gated and front-window gated.
@@ -3090,11 +3500,12 @@ function getActionAvailability() {
   // stay reachable — the first use loads it, and windowshade-entry.js re-checks
   // on the click. Geometry stays in the engine; this never recreates it.
   const windowMenuEra = window.AISystem6Theme?.hasCapability?.("window-menu") === true;
-  const windowMenuFrontWindow = document.querySelector(
+  const windowMenuFrontWindow = /** @type {HTMLElement | null} */ (document.querySelector(
     ".window[data-window].is-active:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)"
-  );
+  ));
   const windowMenuAvailable = windowMenuEra && !isNarrowViewport();
   const windowMenuBrowseAvailable = !!document.querySelector(".window[data-window]:not(.is-hidden)");
+  /** @param {string} action */
   const arrangementAvailable = (action) => isWindowArrangementActionAvailable(windowMenuFrontWindow, action);
   const nextstepEra = window.AISystem6Theme?.getCurrentTheme?.() === "nextstep";
   // The era's title bar carries its own miniaturize button and no
@@ -3107,6 +3518,8 @@ function getActionAvailability() {
     && windowMenuFrontWindow.dataset.window !== "saveChat"
     && !!windowMenuFrontWindow.querySelector(".title-bar .close-box");
 
+  // Truthy means available; several rows hand over the value that decides it.
+  /** @type {Record<string, unknown>} */
   const availability = {
     // Both open a scratch document, which never touches the project — that is
     // why they are not gated on isProjectMounted the way the neighbouring
@@ -3167,23 +3580,23 @@ function getActionAvailability() {
     "toggle-project-skill": selectedArtifactIs("ai-skill"),
     "configure-skill-auto-call": isProjectMounted,
     "disable-auto-called-skill": selectedArtifactIs("skill-auto-call-receipt")
-      && !!selectedArtifact.autoSkillIds?.length,
+      && !!/** @type {SelectedArtifact} */ (selectedArtifact).autoSkillIds?.length,
     "attach-retrospective-next-task": selectedArtifactIs("retrospective"),
     "create-skill-draft-from-retrospective": selectedArtifactIs("retrospective"),
     "create-project-skill-from-draft": selectedArtifactIs("skill-draft"),
     "view-modification-suggestion-diff": selectedArtifactIs("teachtext-modification-suggestion")
-      && selectedArtifact.suggestion?.status === "pending",
+      && /** @type {SelectedArtifact} */ (selectedArtifact).suggestion?.status === "pending",
     "accept-modification-suggestion": selectedArtifactIs("teachtext-modification-suggestion")
-      && selectedArtifact.suggestion?.status === "pending",
+      && /** @type {SelectedArtifact} */ (selectedArtifact).suggestion?.status === "pending",
     "reject-modification-suggestion": selectedArtifactIs("teachtext-modification-suggestion")
-      && selectedArtifact.suggestion?.status === "pending",
+      && /** @type {SelectedArtifact} */ (selectedArtifact).suggestion?.status === "pending",
     "create-task-config-from-draft": selectedArtifactIs("task-config-draft"),
     "run-task-config": selectedArtifactIs("task-config"),
     // Lifecycle verbs are mutually exclusive on purpose: their grey/black
     // pattern is what tells you which step the task is on.
     "pause-task-config": selectedTaskLifecycle === "running",
     "resume-task-config": selectedTaskLifecycle === "paused"
-      && !!selectedArtifact.taskLifecycle?.chatId,
+      && !!/** @type {SelectedArtifact} */ (selectedArtifact).taskLifecycle?.chatId,
     "complete-task-config": ["running", "paused"].includes(selectedTaskLifecycle),
     "cancel-task-config": ["running", "paused"].includes(selectedTaskLifecycle),
     "create-task-checkpoint": selectedArtifactIs("task-config"),
@@ -3221,7 +3634,7 @@ function getActionAvailability() {
     // They are views onto the same mounted document, so they can hand it over
     // too. Gated on routeWinName, never the frontmost window: route commands
     // fire after blur, and asking who is in front rewrites the previous stop.
-    "develop-in-lightroom": ["outline", "sectionDrafts", "teachText"].includes(routeWinName)
+    "develop-in-lightroom": /** @type {readonly unknown[]} */ (["outline", "sectionDrafts", "teachText"]).includes(routeWinName)
       && hasDevelopableDocument,
     "open-document-versions": isTeachText && hasTeachTextBody,
     "versions-compare": isTeachText && hasTeachTextBody,
@@ -3247,11 +3660,11 @@ function getActionAvailability() {
     // one with nothing selected used to just repeat the same "select a
     // section first" status line, in place, with no other visible sign the
     // row was ever live.
-    "outline-tree-up": routeWinName === "outline" && outlineTreeIsOpen() && !!outlineTreeSelectedId,
-    "outline-tree-down": routeWinName === "outline" && outlineTreeIsOpen() && !!outlineTreeSelectedId,
-    "outline-tree-promote": routeWinName === "outline" && outlineTreeIsOpen() && !!outlineTreeSelectedId,
-    "outline-tree-demote": routeWinName === "outline" && outlineTreeIsOpen() && !!outlineTreeSelectedId,
-    "outline-tree-write": routeWinName === "outline" && outlineTreeIsOpen() && !!outlineTreeSelectedId,
+    "outline-tree-up": routeWinName === "outline" && outlineTreeIsOpen() && !!outlineTreeSelection(),
+    "outline-tree-down": routeWinName === "outline" && outlineTreeIsOpen() && !!outlineTreeSelection(),
+    "outline-tree-promote": routeWinName === "outline" && outlineTreeIsOpen() && !!outlineTreeSelection(),
+    "outline-tree-demote": routeWinName === "outline" && outlineTreeIsOpen() && !!outlineTreeSelection(),
+    "outline-tree-write": routeWinName === "outline" && outlineTreeIsOpen() && !!outlineTreeSelection(),
     // Empty Outline greys structure / Reader's Eye tools with a reason —
     // same honesty as To Section Drafts (Goal #2 batch A / v245).
     "mingming-outline": routeWinName === "outline" && hasMeaningfulOutline,
@@ -3290,8 +3703,8 @@ function getActionAvailability() {
       && hasMeaningfulOutline
       && hasSectionDraftBody,
     "return-document-to-section-drafts": routeWinName === "sectionDrafts"
-      && typeof manuscriptPhase === "function" && manuscriptPhase() === "manuscript",
-    "advance-manuscript-to-review": ["teachText", "reviewDesk"].includes(routeWinName) && routeHasProject && !!teachTextBodyInput?.value.trim()
+      && typeof window.AISystem6WritingFlow?.manuscriptPhase === "function" && window.AISystem6WritingFlow?.manuscriptPhase?.() === "manuscript",
+    "advance-manuscript-to-review": /** @type {readonly unknown[]} */ (["teachText", "reviewDesk"]).includes(routeWinName) && routeHasProject && !!teachTextBodyInput?.value.trim()
       && typeof isTeachTextManuscriptRole === "function" && isTeachTextManuscriptRole(),
     "translate-teachtext": hasTeachTextTranslation,
     "clip-teachtext-selection": hasTeachTextSelection,
@@ -3324,7 +3737,8 @@ function getActionAvailability() {
     "undo": hasEditableFocus || isTeachText || isAssistant || !!editHistoryFor(winName)?.canUndo(),
     "redo": hasEditableFocus || (editHistoryFor(winName) ? editHistoryFor(winName).canRedo() : true),
     "cut": hasEditableSelectionRange,
-    "copy": !!window.getSelection().toString() || hasEditableSelectionRange || fclip(),
+    // This is the top document, where getSelection() is never null.
+    "copy": !!/** @type {Selection} */ (window.getSelection()).toString() || hasEditableSelectionRange || fclip(),
     "paste": hasEditableFocus || isTeachText || isAssistant || fclip(1),
     "clear-edit": hasEditableSelectionRange,
     // Select All takes the whole field, and an empty field has nothing to
@@ -3360,7 +3774,7 @@ function getActionAvailability() {
     "start-temporary-clio-chat": isAssistant && !clioTalkTemporaryMode,
     "reveal-active-chat-file": isAssistant && !clioTalkTemporaryMode && !!activeChatFileId,
     "remember-chat-as-project-memory": isAssistant && !clioTalkTemporaryMode && !!activeChatFileId,
-    "clip-assistant-selection": isAssistant && !!window.getSelection().toString().trim(),
+    "clip-assistant-selection": isAssistant && !!/** @type {Selection} */ (window.getSelection()).toString().trim(),
     "retry-last-message": isAssistant && !!lastUserText && !activeAbortController,
     "empty-trash": getProjectTrashItems().length > 0,
     "finder-clean-up": window.AISystem6FinderOps?.cleanUpState().ok ?? true,
@@ -3451,7 +3865,7 @@ function getActionAvailability() {
     // N15a: 打开链接在光标落在 Markdown 链接内时可用。解析器是懒载的
     // （writing-safety.js）：模块就位后按真实链接作答；未就位时按「写作面
     // 在前」作答，命令加载后自己再解释（Time Machine 行同款边界）。
-    "format-open-link": !!MDE_FORMAT_SURFACES[winName]
+    "format-open-link": !!MDE_FORMAT_SURFACES[/** @type {string} */ (winName)]
       && (window.AISystem6WritingSafety?.canFollowLink?.() ?? true),
     "open-rag": true,
     "open-text-disk": true,
@@ -3487,6 +3901,8 @@ function getActionAvailability() {
     "minimize-window": (window.AISystem6WindowMinimize?.lampEnabled?.() === true || nextstepMiniaturizeWindow)
       && !!visibleWindowsForApp(activeAppId).length,
     "zoom-window": (() => {
+      /** @type {HTMLElement | null} */
+      /** @type {HTMLElement | null} */
       const win = document.querySelector(".window.is-active[data-window]");
       return !!win && isZoomableWindow(win);
     })(),
@@ -3519,6 +3935,7 @@ function getActionAvailability() {
     "quick-draft-menu": winName === "quickDraft",
     // Format belongs to the writing surfaces, so it is on the bar only while
     // one of them is in front.
+    // @ts-expect-error -- an undefined winName indexes nothing and reads false (the line is held verbatim by the writing-editor contract).
     "writing-format-menu": !!MDE_FORMAT_SURFACES[winName],
     // The stack menu stands down while the paper is being listened to, so the
     // darkroom's two contextual menus never both apply and the bar stays at
@@ -3549,7 +3966,7 @@ function getActionAvailability() {
     // and the suggestions waiting for them decide (the same files and scopes the
     // window's count providers read in extensions-library.js).
     "extensions-has-content": typeof chatFiles !== "undefined" && chatFiles.some((file) => (
-      file && ["ai-skill", "ai-skill-pending", "project-memory", "project-memory-pending"].includes(file.artifactKind)
+      file && /** @type {readonly unknown[]} */ (["ai-skill", "ai-skill-pending", "project-memory", "project-memory-pending"]).includes(file.artifactKind)
       && (file.projectId === "desktop" || (!!activeProjectId && file.projectId === activeProjectId))
     )),
     "window-browse-special": isNarrowViewport() || getCurrentTheme() !== "nextstep",
@@ -3577,7 +3994,7 @@ function getActionAvailability() {
   // map does not need a hand-written `true` beside every one of them (seven of
   // them used to live above). Filled only where nothing has answered yet, so an
   // eager command's own isAvailable and every conditional row above keep theirs.
-  window.AISystem6Admissions?.commands?.forEach((command) => {
+  window.AISystem6Admissions?.commands?.forEach((/** @type {any} */ command) => {
     if (availability[command] === undefined) availability[command] = true;
   });
   // Explicit runtime commands supply their own availability. Reader has moved
@@ -3603,12 +4020,12 @@ let cachedMenuActionElements = null;
 let cachedSubmenuActionElements = null;
 
 function menuActionElements() {
-  cachedMenuActionElements ||= [...document.querySelectorAll("[data-action]")];
+  cachedMenuActionElements ||= [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-action]"))];
   return cachedMenuActionElements;
 }
 
 function submenuActionElements() {
-  cachedSubmenuActionElements ||= [...document.querySelectorAll("[data-submenu-action]")];
+  cachedSubmenuActionElements ||= [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-submenu-action]"))];
   return cachedSubmenuActionElements;
 }
 
@@ -3619,14 +4036,15 @@ function invalidateMenuActionCache() {
 
 function updateMenuState() {
   window.AISystem6NextstepMenus?.sync();
-  if (typeof renderAppMenuBar === "function") renderAppMenuBar(menuOwnerAppId || activeAppId);
+  if (typeof window.AISystem6MenuInternals?.renderAppMenuBar === "function") window.AISystem6MenuInternals.renderAppMenuBar(menuOwnerAppId || activeAppId);
   renderWritingSpineState();
   // Converges the status line on the writer after programmatic focus moves,
   // which fire no focusin. It is a parent check and at most one append.
   if (typeof syncStatusHost === "function") syncStatusHost();
   const state = getActionAvailability();
   syncEditStepLabels();
-  if (typeof syncProjectCdBurnActionVisibility === "function") syncProjectCdBurnActionVisibility();
+  if (typeof window.AISystem6ExportImport.syncProjectCdBurnActionVisibility === "function") window.AISystem6ExportImport.syncProjectCdBurnActionVisibility();
+  /** @type {HTMLElement | null} */
   const activeWin = document.querySelector(".window.is-active:not(.is-hidden)");
   // 文字亮室 is a second front window onto the same drafting API. Asking only
   // for quickDraft left every view checkmark and every panel label in the
@@ -3636,15 +4054,16 @@ function updateMenuState() {
     : null;
   const quickDraftDisplayMode = activeQuickDraftApi?.displayMode?.() || "body";
   const quickDraftSideAskActive = sideAskEnabled && sideAskAnchorAppId === "quickDraft";
-  const activeViewWindow = viewWindowNames.includes(activeWin?.dataset.window) ? activeWin.dataset.window : null;
+  // includes() of the name implies activeWin exists.
+  const activeViewWindow = /** @type {readonly unknown[]} */ (viewWindowNames).includes(activeWin?.dataset.window) ? /** @type {HTMLElement} */ (activeWin).dataset.window : null;
   const viewTargetIsWritingTools = !activeViewWindow && writingToolsAreViewTarget();
   const activeViewMode = viewTargetIsWritingTools
     ? normalizeFinderViewMode(writingToolsViewMode)
     : normalizeFinderViewMode(windowViewModes[activeViewWindow || "finder"]);
   document.querySelectorAll(".apple-multifinder-about-item, .apple-multifinder-about-separator")
     .forEach((item) => item.classList.toggle("is-hidden", !isMultiFinderMode()));
-  document.querySelectorAll("[data-menu-condition]").forEach((element) => {
-    element.classList.toggle("is-hidden", !state[element.dataset.menuCondition]);
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-menu-condition]")).forEach((element) => {
+    element.classList.toggle("is-hidden", !state[/** @type {string} */ (element.dataset.menuCondition)]);
   });
   // Writing-route command submenus follow the active writing surface: the
   // Writing menu shows only the commands that apply to the window in front,
@@ -3653,14 +4072,15 @@ function updateMenuState() {
   // submenus collapse and only "Go To" navigation remains. The manuscript is a
   // route stop of its own now, so it carries its own one-command submenu.
   const activeWritingSurface = (typeof currentWritingRouteStop === "function" && currentWritingRouteStop())
-    || document.querySelector(".window.is-active:not(.is-hidden)")?.dataset.window
+    || /** @type {HTMLElement | null | undefined} */ (document.querySelector(".window.is-active:not(.is-hidden)"))?.dataset.window
     || "";
-  document.querySelectorAll("[data-menu-surface]").forEach((element) => {
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-menu-surface]")).forEach((element) => {
     element.classList.toggle("is-hidden", element.dataset.menuSurface !== activeWritingSurface);
   });
 
-  menuActionElements().forEach(btn => {
-    const action = btn.dataset.action;
+  menuActionElements().forEach((/** @type {HTMLButtonElement} */ btn) => {
+    // menuActionElements() lists [data-action] elements only.
+    const action = /** @type {string} */ (btn.dataset.action);
     const isMenuButton = !!btn.closest(".menu-popover, .menu-submenu-popover, .menu-sub-popover");
     if (btn.closest("[data-action-availability='independent']")) {
       btn.classList.remove("is-disabled");
@@ -3693,7 +4113,7 @@ function updateMenuState() {
       if (btn.hasAttribute("aria-pressed")) btn.setAttribute("aria-pressed", String(checked));
     }
     if (action === "toggle-writing-eli5") {
-      const lensOn = getActiveProject()?.explanationLens?.enabled !== false;
+      const lensOn = /** @type {{ enabled?: boolean } | undefined} */ (getActiveProject()?.explanationLens)?.enabled !== false;
       btn.classList.toggle("is-checked", lensOn);
       if (btn.hasAttribute("aria-pressed")) btn.setAttribute("aria-pressed", String(lensOn));
     }
@@ -3712,13 +4132,13 @@ function updateMenuState() {
         ? (visible ? "quick_draft_hide_materials" : "quick_draft_show_materials")
         : (visible ? "quick_draft_hide_adjustments" : "quick_draft_show_adjustments");
       btn.dataset.i18n = labelKey;
-      btn.textContent = t(labelKey);
+      btn.textContent = tr(labelKey);
       btn.classList.toggle("is-checked", visible);
     }
     if (action === "quick-draft-toggle-sideask") {
       const labelKey = quickDraftSideAskActive ? "quick_draft_hide_sideask" : "quick_draft_show_sideask";
       btn.dataset.i18n = labelKey;
-      btn.textContent = t(labelKey);
+      btn.textContent = tr(labelKey);
       btn.classList.toggle("is-checked", quickDraftSideAskActive);
     }
     if (["window-shade", "window-expand", "window-pin", "window-unpin"].includes(action)) {
@@ -3738,7 +4158,7 @@ function updateMenuState() {
               : !window.AISystem6WindowPinControls?.isSuspended();
       btn.classList.toggle("is-hidden", hidden);
     }
-    if (action === "finder-clean-up") btn.textContent = t(btn.dataset.i18n = window.AISystem6FinderOps?.cleanUpState().label || "clean_up_desktop");
+    if (action === "finder-clean-up") btn.textContent = tr(btn.dataset.i18n = window.AISystem6FinderOps?.cleanUpState().label || "clean_up_desktop");
     if (action === "tile-windows") {
       btn.classList.toggle("is-hidden", isPortraitDocumentFlow());
     }
@@ -3763,7 +4183,7 @@ function updateMenuState() {
     // every writing surface write through mdeSetFocusMode, so the checkmark
     // answers "is any focus state on right now", not "what did this row do".
     if (action === "toggle-writing-focus") {
-      const surfaceMode = document.querySelector(".window.is-active:not(.is-hidden) .mde-surface")?.dataset.mdeFocusMode;
+      const surfaceMode = /** @type {HTMLElement | null | undefined} */ (document.querySelector(".window.is-active:not(.is-hidden) .mde-surface"))?.dataset.mdeFocusMode;
       const focused = (surfaceMode || mdeStoredFocusMode()) !== "off";
       btn.classList.toggle("is-checked", focused);
       if (btn.hasAttribute("aria-pressed")) btn.setAttribute("aria-pressed", String(focused));
@@ -3774,18 +4194,19 @@ function updateMenuState() {
       btn.classList.toggle("is-checked", !!currentDocMap && btn.dataset.layoutChoice === docMapLayoutFor(currentDocMap));
     }
     if (action === "toggle-balloon-help") {
-      btn.textContent = t(balloonHelpEnabled ? "hide_balloon_help" : "show_balloon_help");
+      btn.textContent = tr(balloonHelpEnabled ? "hide_balloon_help" : "show_balloon_help");
       btn.classList.remove("is-checked");
     }
     if (action === "window-toggle-dock") {
-      btn.textContent = t(window.AISystem6WindowMinimize?.dockVisible?.() ? "hide_dock" : "show_dock");
+      btn.textContent = tr(window.AISystem6WindowMinimize?.dockVisible?.() ? "hide_dock" : "show_dock");
     }
     // Full screen is one row that names where it goes next, the way the Dock
     // switch above reads Show or Hide: macOS shows Exit Full Screen while the
     // window is already there.
     if (action === "toggle-full-screen-window") {
+      /** @type {HTMLElement | null} */
       const front = document.querySelector(".window.is-active[data-window]");
-      btn.textContent = t(front?.classList.contains("is-fullscreen") ? "window_exit_full_screen" : "window_full_screen");
+      btn.textContent = tr(front?.classList.contains("is-fullscreen") ? "window_exit_full_screen" : "window_full_screen");
     }
     if (action === "reset-system") {
       btn.classList.toggle("is-hidden", !state[action]);
@@ -3810,19 +4231,11 @@ function updateMenuState() {
       const kind = window.AISystem6Soundscape?.currentShuffleKind?.();
       btn.classList.toggle("is-checked", Boolean(kind) && btn.dataset.shuffleKind === kind);
     }
-    // Radio-style rows in the labs and the games. Each one names a choice its
-    // own module holds; the module answers with the choice in force, and an
-    // unloaded module answers with nothing, so the rows stay unmarked rather
-    // than claiming a default the module never set. Same shape as the
-    // Soundscape rows below.
-    if (btn.dataset.micropolisSpeed) {
-      const speed = window.AISystem6Micropolis?.currentSpeedName?.() || "";
-      btn.classList.toggle("is-checked", !!speed && btn.dataset.micropolisSpeed === speed);
-    }
     // Open Recent is the same kind of set: the conversations are alternatives
     // and at most one of them is the transcript on screen. With the viewer
     // closed no row is marked, because then none of them is showing.
     if (btn.dataset.chatFileChoice) {
+      /** @type {HTMLElement | null} */
       const viewer = document.querySelector('.window[data-window="chatFile"]');
       const viewerOpen = !!viewer && !viewer.classList.contains("is-hidden");
       const showing = viewerOpen && typeof selectedChatFileId !== "undefined"
@@ -3830,19 +4243,11 @@ function updateMenuState() {
         : "";
       btn.classList.toggle("is-checked", !!showing && btn.dataset.chatFileChoice === showing);
     }
-    if (btn.dataset.bonsaiSpeedChoice) {
-      const speed = window.AISystem6BonsaiCity?.currentSpeed?.() || "";
-      btn.classList.toggle("is-checked", !!speed && btn.dataset.bonsaiSpeedChoice === speed);
-    }
     if (btn.dataset.clioPaintCheck) {
       btn.classList.toggle("is-checked", window.AISystem6ClioPaint?.menuChecked?.(btn.dataset.clioPaintCheck) === true);
     }
-    if (btn.dataset.mingwenCheck) {
-      btn.classList.toggle("is-checked", window.AISystem6Mingwen?.menuChecked?.(btn.dataset.mingwenCheck) === true);
-    }
-    if (btn.dataset.cmfViewChoice) {
-      const view = window.AISystem6CMFStudio?.currentView?.() || "";
-      btn.classList.toggle("is-checked", !!view && btn.dataset.cmfViewChoice === view);
+    if (btn.dataset.appCheck) {
+      btn.classList.toggle("is-checked", window.AISystem6AppFrames?.checked(btn.dataset.action) === true);
     }
     if (btn.dataset.clioProjectView) {
       btn.classList.toggle("is-checked", window.AISystem6ClioProjectWindow?.currentView?.() === btn.dataset.clioProjectView);
@@ -3863,14 +4268,15 @@ function updateMenuState() {
   // not in the availability map above. Run before the submenu pass below, or a
   // submenu whose rows are all grey would still read as live.
   window.AISystem6QuickDraft?.syncMenuState?.();
-  document.querySelectorAll(".menu-submenu").forEach((sub) => {
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".menu-submenu")).forEach((sub) => {
     const children = [...sub.querySelectorAll(".menu-submenu-popover [data-action]")];
     const enabled = children.some((button) => !button.classList.contains("is-disabled"));
     sub.classList.toggle("is-disabled", !enabled);
     sub.querySelector(":scope > .menu-submenu-trigger")?.classList.toggle("is-disabled", !enabled);
   });
-  submenuActionElements().forEach((btn) => {
-    const action = btn.dataset.submenuAction;
+  submenuActionElements().forEach((/** @type {HTMLButtonElement} */ btn) => {
+    // submenuActionElements() lists [data-submenu-action] elements only.
+    const action = /** @type {string} */ (btn.dataset.submenuAction);
     if (action === "ask-cliotalk") {
       const disabled = !state["print-to-ai"];
       btn.classList.toggle("is-disabled", disabled);
@@ -3880,14 +4286,17 @@ function updateMenuState() {
   renderMultiFinderMenu();
   // A lazy surface re-marks its own checked rows after the bar is rebuilt.
   window.AISystem6MenuMarks?.();
-  if (typeof syncDisabledMenuBalloonHelp === "function") syncDisabledMenuBalloonHelp();
+  if (typeof window.AISystem6BalloonHelp.syncDisabledMenuBalloonHelp === "function") window.AISystem6BalloonHelp.syncDisabledMenuBalloonHelp();
   // Whether a window has anything to ask about is action availability like any
   // other, so the ask bars recompute on the same pass.
   refreshAskBars();
 }
 
+/**
+ * @param {string} name
+ */
 async function loadLazyWindowModule(name) {
-  const entry = lazyWindowRecord(name);
+  const entry = window.AISystem6WindowRegistry.lazyWindowRecord(name);
   if (!entry || typeof entry.ensure !== "function") return;
   await entry.ensure();
   entry.attach?.();
@@ -3896,6 +4305,8 @@ async function loadLazyWindowModule(name) {
   // size its content needs. Bonsai City measured 1000px wide at x=182 on an
   // iPad in landscape, two pixels past the right edge, because the clamp had
   // already run against a window that had not yet decided how big it was.
+  /** @type {HTMLElement | null} */
+  /** @type {HTMLElement | null} */
   const win = document.querySelector(`.window[data-window="${name}"]`);
   if (win && !win.classList.contains("is-hidden")) clampWindowToViewport(win);
 }
@@ -3904,12 +4315,15 @@ async function loadLazyWindowModule(name) {
 // game engine, iframe, timer, or model task. Most lazy game modules install
 // their frame as the script loads; the two exceptions declare a bounded shell
 // attach above. Ordinary open/restore continues through loadLazyWindowModule.
+/**
+ * @param {string} name
+ */
 async function loadLazyWindowAppearanceShell(name) {
-  const entry = lazyWindowRecord(name);
-  if (!entry || typeof entry.ensure !== "function") return Boolean(getWindow(name));
+  const entry = window.AISystem6WindowRegistry.lazyWindowRecord(name);
+  if (!entry || typeof entry.ensure !== "function") return Boolean(windowManagerGetWindow(name));
   await entry.ensure();
-  if (!getWindow(name)) await entry.appearanceAttach?.();
-  return Boolean(getWindow(name));
+  if (!windowManagerGetWindow(name)) await entry.appearanceAttach?.();
+  return Boolean(windowManagerGetWindow(name));
 }
 
 // Mount the application that owns this window.
@@ -3931,11 +4345,17 @@ async function loadLazyWindowAppearanceShell(name) {
 // Accessory is registered by window name and a multi-window application (Quick
 // Draft, TeachText) by app id. The runtime mounts once and reports
 // "unregistered" cheaply, so the second try costs nothing.
+/**
+ * @param {string} name
+ * @param {{ reentrant?: boolean }} [options]
+ * @returns {Promise<{ ok?: boolean, status?: string, error?: { message?: string } }>}
+ */
 async function mountWindowApplication(name, { reentrant = false } = {}) {
   const runtime = window.AISystem6Runtime;
   if (typeof runtime?.mountApplication !== "function") return { ok: true, status: "ok" };
-  const byWindow = await runtime.mountApplication(name, { windowName: name, reentrant });
-  if (byWindow?.status !== "unregistered") return byWindow;
+  // The runtime answers a mount with { ok, status, error } (core/runtime.js mountApplication).
+  const byWindow = /** @type {{ ok?: boolean, status?: string, error?: { message?: string } } | undefined} */ (await runtime.mountApplication(name, { windowName: name, reentrant }));
+  if (byWindow?.status !== "unregistered") return /** @type {{ ok?: boolean, status?: string, error?: { message?: string } }} */ (byWindow);
   // Unregistered by window name: the desk's window metadata may still name an
   // application id (legacy windows predate per-window registration).
   const byAppId = await runtime.mountApplication(getWindowAppId(name), { windowName: name, reentrant });
@@ -3943,7 +4363,7 @@ async function mountWindowApplication(name, { reentrant = false } = {}) {
 }
 
 // Windows whose open is on the stack right now. A module may build its own
-// window and register `mount: open`, so the mount below calls openWindow() on
+// window and register `mount: open`, so the mount below calls windowManagerOpenWindow() on
 // the window that is already opening: the nested open is told it is nested, and
 // the runtime answers its mount instead of handing it the promise it is already
 // inside. Without the mark, that promise waits on itself and the app never
@@ -3964,12 +4384,19 @@ function takeWindowPresentationTicket() {
   return windowPresentationEpoch;
 }
 
+/**
+ * @param {unknown} ticket
+ */
 function windowPresentationIsCurrent(ticket) {
   return ticket === windowPresentationEpoch;
 }
 
-async function openWindow(name, options = {}) {
-  name = currentWindowName(name);
+/**
+ * @param {string} name
+ * @param {OpenWindowOptions} [options]
+ */
+async function windowManagerOpenWindow(name, options = {}) {
+  name = window.AISystem6WindowRegistry.currentWindowName(name);
   // The in-flight key is the identity: two instances of one kind opening
   // concurrently must not read each other's nesting (kind ids never contain
   // ":", so main's bare name never collides with an instance's key). A call
@@ -3991,6 +4418,11 @@ async function openWindow(name, options = {}) {
   }
 }
 
+/**
+ * @param {string} name
+ * @param {OpenWindowOptions} [options]
+ * @param {boolean} [nestedOpen]
+ */
 async function openWindowInner(name, options = {}, nestedOpen = false) {
   if (!isWorkspaceWindowAllowed(name)) {
     updateMenuState();
@@ -4018,8 +4450,8 @@ async function openWindowInner(name, options = {}, nestedOpen = false) {
     await openReviewDesk(name === "claimCheck" ? "facts" : "style");
     return;
   }
-  if (name === "liquidCover" && !skipLiquidCoverEntrypoint && typeof ensureLiquidCoverModule === "function") {
-    await ensureLiquidCoverModule();
+  if (name === "liquidCover" && !skipLiquidCoverEntrypoint && typeof window.AISystem6LazyLoader.ensureLiquidCoverModule === "function") {
+    await window.AISystem6LazyLoader.ensureLiquidCoverModule();
     if (typeof window.AISystem6LiquidCover?.open === "function") {
       await window.AISystem6LiquidCover.open({ skipFinderMode, skipPlacement, skipFocus });
       return;
@@ -4029,8 +4461,8 @@ async function openWindowInner(name, options = {}, nestedOpen = false) {
   // has to be loaded here rather than only on the click path — otherwise a
   // restored desk comes back with an empty DocMap window.
   if (name === "docMap" && typeof ensureDocMapModule === "function") await ensureDocMapModule();
-  if (name === "quickDraft" && !skipQuickDraftEntrypoint && typeof ensureQuickDraftModule === "function") {
-    await ensureQuickDraftModule();
+  if (name === "quickDraft" && !skipQuickDraftEntrypoint && typeof window.AISystem6LazyLoader.ensureQuickDraftModule === "function") {
+    await window.AISystem6LazyLoader.ensureQuickDraftModule();
     if (typeof window.AISystem6QuickDraft?.open === "function") {
       await window.AISystem6QuickDraft.open({ skipFinderMode, skipPlacement, skipFocus, skipSideAsk });
       return;
@@ -4039,8 +4471,8 @@ async function openWindowInner(name, options = {}, nestedOpen = false) {
   // The lightroom shares the Quick Draft module, so a cold open of the darkroom
   // alone — a desk icon click, or a restored desk where Quick Draft is closed —
   // has to load and render it here, or the window comes back an empty frame.
-  if (name === "lightroom" && !skipQuickDraftEntrypoint && typeof ensureQuickDraftModule === "function") {
-    await ensureQuickDraftModule();
+  if (name === "lightroom" && !skipQuickDraftEntrypoint && typeof window.AISystem6LazyLoader.ensureQuickDraftModule === "function") {
+    await window.AISystem6LazyLoader.ensureQuickDraftModule();
     if (typeof window.AISystem6QuickDraft?.openLightroom === "function") {
       await window.AISystem6QuickDraft.openLightroom();
       return;
@@ -4049,13 +4481,13 @@ async function openWindowInner(name, options = {}, nestedOpen = false) {
   // A large optional application may install its window frame with the same
   // lazy module that owns its interior. This keeps unopened games off the
   // startup disk while preserving the ordinary window-manager contract.
-  if (!getWindow(name) && lazyWindowRecord(name)) await loadLazyWindowModule(name);
+  if (!windowManagerGetWindow(name) && window.AISystem6WindowRegistry.lazyWindowRecord(name)) await loadLazyWindowModule(name);
   // A second instance's element is built by the kind's own builder through the
   // lazy identity layer; every step below — chrome, placement, focus, hooks,
   // the session record — is the one path the main instance takes.
   // An instance's element is built by the identity layer BEFORE it calls this
   // path, so the lookup is all that is needed here.
-  const win = getWindowInstance(name, options.instance);
+  const win = windowManagerGetWindowInstance(name, options.instance);
   // ADHD journey shell: summoning Hold / notify / bell / todo closes the other
   // journey accessories so the chain does not stack-open (harvest O / v228).
   if (
@@ -4075,6 +4507,7 @@ async function openWindowInner(name, options = {}, nestedOpen = false) {
   installGrowBoxes();
   if (!win) return;
   const wasAlreadyOpen = !win.classList.contains("is-hidden") && !win.classList.contains("is-app-hidden");
+  /** @type {HTMLElement | null} */
   const sourceWindowForSingleTask = !isMultiFinderMode() && !skipFinderMode
     ? document.querySelector(".window.is-active:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)")
     : null;
@@ -4082,7 +4515,7 @@ async function openWindowInner(name, options = {}, nestedOpen = false) {
   // W01: what the Finder-mode transition hides must come back if the open
   // later fails — a refused open is not allowed to leave the desk blank.
   const singleTaskHiddenWindows = !isMultiFinderMode() && !skipFinderMode
-    ? Array.from(document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)"))
+    ? Array.from(/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)")))
         .filter((item) => getWindowAppId(item.dataset.window || item) !== targetAppId)
     : [];
   const canOpen = skipFinderMode ? true : await prepareFinderModeForApp(targetAppId);
@@ -4125,11 +4558,11 @@ async function openWindowInner(name, options = {}, nestedOpen = false) {
     if (singleTaskHiddenWindows.some((item) => item.classList.contains("is-active"))) {
       // The transition also moved .is-active; give it back to the first
       // restored window so the keyboard returns where the user left it.
-      focusWindow(singleTaskHiddenWindows.find((item) => item.classList.contains("is-active")) || singleTaskHiddenWindows[0]);
+      windowManagerFocusWindow(singleTaskHiddenWindows.find((item) => item.classList.contains("is-active")) || singleTaskHiddenWindows[0]);
     }
     if (!nestedOpen && typeof setStatus === "function") {
       const detail = mountResult.error?.message || mountResult.status || "initialization failed";
-      setStatus(t("window_mount_failed", name, detail));
+      setStatus(tr("window_mount_failed", name, detail));
     }
     if (typeof playSystemSound === "function" && !nestedOpen) playSystemSound("error");
     return { ok: false, status: mountResult.status || "mount-failed", error: mountResult.error };
@@ -4138,7 +4571,7 @@ async function openWindowInner(name, options = {}, nestedOpen = false) {
   // user has since superseded. The window stays mounted (the initialization
   // work is done and reusable) but does not reveal or focus.
   if (presentationStale()) return;
-  runWindowHook(name, "onOpen", { win, wasAlreadyOpen });
+  window.AISystem6WindowRegistry.runWindowHook(name, "onOpen", { win, wasAlreadyOpen });
   // Reopening a window that was shaded must restore the size the shade saved
   // before the collapsed class comes off, or Expand would measure the stub.
   if (win.classList.contains("is-collapsed")) restoreWindowShadeDimensions(win);
@@ -4152,7 +4585,7 @@ async function openWindowInner(name, options = {}, nestedOpen = false) {
   if (isCenteredSystemWindow(name)) {
     placeCenteredSystemWindow(win);
   }
-  runWindowHook(name, "onReveal", { win, wasAlreadyOpen });
+  window.AISystem6WindowRegistry.runWindowHook(name, "onReveal", { win, wasAlreadyOpen });
   // Anything the desk deferred while this window was hidden is due now: the
   // records moved, the repaint waited, and this is the moment it can be seen.
   window.AISystem6Runtime?.flushDeferredRenderTasks?.(name);
@@ -4194,7 +4627,7 @@ async function openWindowInner(name, options = {}, nestedOpen = false) {
   if (shouldPlaceWindow && !isCenteredSystemWindow(name) && name !== "saveChat"
       && !(writerMode && writerModeCssOwnedWindows.has(name))) {
     if (!useNarrowWindowFlow(win)) {
-      const desktop = document.querySelector(".desktop");
+      const desktop = deskRoot();
       const desktopRect = desktop?.getBoundingClientRect();
       const avoidance = getDesktopAvoidanceInsets({ margin: 24, spineGap: 18, iconGap: 48 });
       const baseLeft = writerMode ? 24 : avoidance.left;
@@ -4225,13 +4658,13 @@ async function openWindowInner(name, options = {}, nestedOpen = false) {
         win.style.top = `${baseTop}px`;
         win.style.right = "auto";
         win.style.transform = "none";
-        maximizeWindow(win, { top: baseTop });
+        windowManagerMaximizeWindow(win, { top: baseTop });
       } else if (name === "docMap" && !writerMode) {
         win.style.left = `${avoidance.left}px`;
         win.style.top = `${baseTop}px`;
         win.style.right = "auto";
         win.style.transform = "none";
-        maximizeWindow(win, { top: baseTop });
+        windowManagerMaximizeWindow(win, { top: baseTop });
         requestAnimationFrame(() => {
           withDocMap(() => {
             renderDocMap();
@@ -4274,7 +4707,7 @@ async function openWindowInner(name, options = {}, nestedOpen = false) {
     // W03 final checkpoint: focus is the one effect that cannot be taken back
     // politely, so it re-checks the ticket at the last moment.
     if (presentationStale()) return;
-    focusWindow(win);
+    windowManagerFocusWindow(win);
     // …and put the keyboard in it, so Tab continues inside the window the person
     // just opened instead of walking the desk behind it. skipFocus is what a
     // session restore passes, so a restored desk still opens with nothing focused.
@@ -4315,18 +4748,18 @@ async function openWindowInner(name, options = {}, nestedOpen = false) {
   // class flips the observer watches. Reconcile once here so a restored window
   // comes back running instead of waiting for the next unrelated flip.
   scheduleApplicationLifecycleRefresh?.("open-window");
-  scheduleWorkingSessionSave?.();
+  window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
 }
 
 function arrangeOutlineTeachTextSplit() {
-  const outline = getWindow("outline");
-  const teachText = getWindow("teachText");
+  const outline = windowManagerGetWindow("outline");
+  const teachText = windowManagerGetWindow("teachText");
   if (!outline || !teachText) return;
   if (outline.classList.contains("is-hidden") || teachText.classList.contains("is-hidden")) return;
   if (writerMode) return;
   if (outline.dataset.userPositioned === "true" || teachText.dataset.userPositioned === "true") return;
 
-  const desktop = document.querySelector(".desktop");
+  const desktop = deskRoot();
   const desktopRect = desktop?.getBoundingClientRect?.();
   const avoidance = getDesktopAvoidanceInsets({ margin: 18, spineGap: 18, iconGap: 132 });
   const gap = 16;
@@ -4336,7 +4769,10 @@ function arrangeOutlineTeachTextSplit() {
   const totalWidth = Math.max(620, (desktopRect?.width || window.innerWidth) - left - right - gap);
   const totalHeight = Math.max(420, (desktopRect?.height || window.innerHeight) - deskDockReserve() - top - 36);
   const stacked = window.matchMedia("(orientation: portrait), (max-width: 980px)").matches;
+  /** @param {number} value @param {number} min @param {number} max */
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+  /** @param {HTMLElement | null} win @param {Partial<Record<keyof WindowFrame, string | number>>} frame */
 
   const applyFrame = (win, frame) => {
     placeWindowForExplicitLayout(win, {
@@ -4380,14 +4816,18 @@ function arrangeOutlineTeachTextSplit() {
 // measure, so the pairing is responsive: side-by-side only when two paper widths
 // fit, otherwise stacked vertically (still one workspace). Invoked by an explicit
 // "advance" action, so it re-arranges even a previously user-positioned pair.
+/**
+ * @param {string} leftName
+ * @param {string} rightName
+ */
 function arrangeWritingPairSplit(leftName, rightName) {
-  const leftWin = getWindow(leftName);
-  const rightWin = getWindow(rightName);
+  const leftWin = windowManagerGetWindow(leftName);
+  const rightWin = windowManagerGetWindow(rightName);
   if (!leftWin || !rightWin) return;
   if (leftWin.classList.contains("is-hidden") || rightWin.classList.contains("is-hidden")) return;
   if (writerMode) return;
 
-  const desktop = document.querySelector(".desktop");
+  const desktop = deskRoot();
   const desktopRect = desktop?.getBoundingClientRect?.();
   const avoidance = getDesktopAvoidanceInsets({ margin: 18, spineGap: 18, iconGap: 132 });
   const gap = 16;
@@ -4405,6 +4845,7 @@ function arrangeWritingPairSplit(leftName, rightName) {
   );
   const portrait = window.matchMedia("(orientation: portrait)").matches;
   const canSideBySide = !portrait && available >= (minW * 2 + gap);
+  /** @param {HTMLElement | null} win @param {Partial<Record<keyof WindowFrame, string | number>>} frame */
   const applyFrame = (win, frame) => placeWindowForExplicitLayout(win, {
     left: frame.left,
     top: frame.top,
@@ -4428,7 +4869,7 @@ function arrangeWritingPairSplit(leftName, rightName) {
 
 // 起草台: Section Drafts (editable owner) beside the read-only draft manuscript.
 function arrangeDraftingWorkspaceSplit() {
-  arrangeWritingPairSplit("sectionDrafts", "teachText", 0.42);
+  arrangeWritingPairSplit("sectionDrafts", "teachText");
 }
 
 // 审校台: Review Desk beside the finalized manuscript (editable owner under review).
@@ -4437,7 +4878,7 @@ function arrangeReviewWorkspaceSplit() {
 }
 
 // Does the phone/tablet single-foreground model own the writing route right
-// now? One answer, in one place, because openWindow's tail asks it too: the
+// now? One answer, in one place, because windowManagerOpenWindow's tail asks it too: the
 // foreground pass is a presentation decision and must run on every route open,
 // while the desktop splits below stay a placement decision.
 function mobileWritingForegroundOwnsRoute() {
@@ -4445,7 +4886,7 @@ function mobileWritingForegroundOwnsRoute() {
 }
 
 // Arrange whichever phase workspace is currently open as a manuscript pair. Called
-// from openWindow's placement tail (so it runs after default cascade placement and
+// from windowManagerOpenWindow's placement tail (so it runs after default cascade placement and
 // sticks). Priority follows the route: review > drafting > legacy outline split.
 function arrangeActiveWritingWorkspace() {
   // On a phone each writing phase is one full-screen app, so pairing two paper
@@ -4457,8 +4898,9 @@ function arrangeActiveWritingWorkspace() {
     arrangeMobileWritingForeground();
     return;
   }
+  /** @param {string} name */
   const isOpen = (name) => {
-    const win = getWindow(name);
+    const win = windowManagerGetWindow(name);
     return win && !win.classList.contains("is-hidden");
   };
   const reviewPhase = typeof teachTextReviewLabel === "function" && teachTextReviewLabel();
@@ -4497,6 +4939,7 @@ function arrangeActiveWritingWorkspace() {
 // the wrong stop as current, and hand ⇧⌘→ "Mark Final?" while the writer was
 // still filling in the Question Sheet. Same reason resolvePipelineSourceSurface
 // refuses to trust document.activeElement alone.
+/** @type {Readonly<Record<string, string>>} */
 const writingRouteSurfaceStops = Object.freeze({
   "question-sheet-body": "questionSheet",
   "outline-content": "outline",
@@ -4508,10 +4951,10 @@ const writingRouteSurfaceStops = Object.freeze({
 function currentWritingRouteStop() {
   const caret = writingRouteSurfaceStops[document.activeElement?.id || ""] || "";
   if (caret) {
-    const win = getWindow(caret);
+    const win = windowManagerGetWindow(caret);
     if (win && !win.classList.contains("is-hidden")) return caret;
   }
-  const active = document.querySelector(".window.is-active:not(.is-hidden)")?.dataset.window || "";
+  const active = /** @type {HTMLElement | null | undefined} */ (document.querySelector(".window.is-active:not(.is-hidden)"))?.dataset.window || "";
   return Object.values(writingRouteSurfaceStops).includes(active) ? active : "";
 }
 
@@ -4522,6 +4965,7 @@ function currentWritingRouteStop() {
 //     (where the pen is),
 //   - a small diamond appears on stops that hold content, the way the classic
 //     Application menu marked an application with open windows.
+/** @type {Readonly<Record<string, string>>} */
 const writingSpineStops = Object.freeze({
   "open-question-sheet": "questionSheet",
   "open-outline": "outline",
@@ -4530,6 +4974,9 @@ const writingSpineStops = Object.freeze({
   "open-review-desk": "reviewDesk",
 });
 
+/**
+ * @param {string} markdown
+ */
 function writingMarkdownHasWork(markdown) {
   const text = String(markdown || "").trim();
   if (!text) return false;
@@ -4541,7 +4988,12 @@ function writingMarkdownHasWork(markdown) {
   return !/^#{1,6}\s*(New Section|新章节)\s*\d*$/i.test(text);
 }
 
+/**
+ * @param {string} name
+ * @param {ProjectRecord | null | undefined} project
+ */
 function writingSpineStopHasContent(name, project) {
+  /** @param {{ value?: string } | null | undefined} element @param {unknown} [fallback] */
   const live = (element, fallback) => String(element?.value ?? fallback ?? "").trim();
   switch (name) {
     case "questionSheet":
@@ -4566,20 +5018,24 @@ function writingSpineStopHasContent(name, project) {
 // Which stop currently owns the route document. This mirrors the locks the
 // write lease actually enforces, so the mark cannot disagree with what the
 // writer can type into.
+/**
+ * @param {string} name
+ */
 function writingSpineStopHoldsPen(name) {
-  const phase = typeof manuscriptPhase === "function" ? manuscriptPhase() : "drafting";
+  const phase = typeof window.AISystem6WritingFlow?.manuscriptPhase === "function" ? window.AISystem6WritingFlow?.manuscriptPhase?.() : "drafting";
   return phase === "drafting" ? name === "sectionDrafts" : name === "teachText";
 }
 
 function renderWritingSpineState() {
+  /** @type {NodeListOf<HTMLButtonElement>} */
   const buttons = document.querySelectorAll(".spine-section-main button[data-action]");
   if (!buttons.length) return;
   const project = windowManagerProject();
   const activeName = currentWritingRouteStop()
-    || document.querySelector(".window.is-active:not(.is-hidden)")?.dataset.window
+    || /** @type {HTMLElement | null | undefined} */ (document.querySelector(".window.is-active:not(.is-hidden)"))?.dataset.window
     || "";
   buttons.forEach((button) => {
-    const name = writingSpineStops[button.dataset.action];
+    const name = writingSpineStops[/** @type {string} */ (button.dataset.action)];
     if (!name) return;
     const current = name === activeName;
     const pen = writingSpineStopHoldsPen(name);
@@ -4595,9 +5051,9 @@ function renderWritingSpineState() {
     button.classList.toggle("has-content", content);
     button.setAttribute("aria-current", current ? "true" : "false");
     const marks = [
-      current ? t("writing_spine_here") : "",
-      pen ? t("writing_spine_pen") : "",
-      content ? t("writing_spine_has_content") : "",
+      current ? tr("writing_spine_here") : "",
+      pen ? tr("writing_spine_pen") : "",
+      content ? tr("writing_spine_has_content") : "",
     ].filter(Boolean);
     const label = button.querySelector("b")?.textContent?.trim() || name;
     button.title = marks.length ? `${label} — ${marks.join(" · ")}` : label;
@@ -4607,19 +5063,20 @@ function renderWritingSpineState() {
 function arrangeSoloWritingWindow() {
   if (writerMode) return;
   const order = ["reviewDesk", "teachText", "sectionDrafts", "outline", "questionSheet"];
-  const activeName = document.querySelector(".window.is-active:not(.is-hidden)")?.dataset.window || "";
+  const activeName = /** @type {HTMLElement | null | undefined} */ (document.querySelector(".window.is-active:not(.is-hidden)"))?.dataset.window || "";
+  /** @param {string} name */
   const isOpen = (name) => {
-    const win = getWindow(name);
+    const win = windowManagerGetWindow(name);
     return win && !win.classList.contains("is-hidden");
   };
   const name = order.includes(activeName) && isOpen(activeName)
     ? activeName
     : order.find(isOpen);
-  const win = name ? getWindow(name) : null;
+  const win = name ? windowManagerGetWindow(name) : null;
   if (!win) return;
   if (win.dataset.userPositioned === "true") return;
 
-  const desktop = document.querySelector(".desktop");
+  const desktop = deskRoot();
   const desktopRect = desktop?.getBoundingClientRect?.();
   const avoidance = getDesktopAvoidanceInsets({ margin: 18, spineGap: 18, iconGap: 132 });
   const left = Math.max(18, avoidance.left || 18);
@@ -4658,8 +5115,9 @@ let mobileManuscriptForegroundRequested = false;
  * that the drafting flow raises must never cover Section Drafts.
  */
 function arrangeMobileWritingForeground() {
+  /** @param {string} name */
   const isOpen = (name) => {
-    const win = getWindow(name);
+    const win = windowManagerGetWindow(name);
     return win && !win.classList.contains("is-hidden");
   };
   const isManuscript = typeof isTeachTextManuscriptRole === "function"
@@ -4677,9 +5135,10 @@ function arrangeMobileWritingForeground() {
   const candidates = [...openSurfaces, ...(teachTextEligible ? ["teachText"] : [])];
   if (!candidates.length) return;
 
-  const foreground = candidates
-    .map((name) => ({ name, z: Number(getComputedStyle(getWindow(name)).zIndex || 0) }))
-    .sort((a, b) => b.z - a.z)[0].name;
+  // Every candidate is an open route window, and the list is not empty (checked above).
+  const foreground = /** @type {{ name: string }} */ (candidates
+    .map((name) => ({ name, z: Number(getComputedStyle(/** @type {HTMLElement} */ (windowManagerGetWindow(name))).zIndex || 0) }))
+    .sort((a, b) => b.z - a.z)[0]).name;
 
   // A request for the manuscript is cleared when it is HONOURED, not when it is
   // first read. A route command sets the request and then opens the manuscript,
@@ -4689,26 +5148,30 @@ function arrangeMobileWritingForeground() {
   // the drafts into the manuscript stayed in Section Drafts. Holding the
   // request until the manuscript actually has the screen makes the order of
   // those two opens stop mattering. Opening any other route stop with focus
-  // cancels it (see openWindow), so it cannot outlive the move that asked.
+  // cancels it (see windowManagerOpenWindow), so it cannot outlive the move that asked.
   if (foreground === "teachText") mobileManuscriptForegroundRequested = false;
 
   candidates.forEach((name) => {
-    const win = getWindow(name);
+    const win = /** @type {HTMLElement} */ (windowManagerGetWindow(name));
     win.classList.toggle("is-hidden", name !== foreground);
   });
   if (foreground) {
-    const foregroundWin = getWindow(foreground);
-    if (foregroundWin) focusWindow(foregroundWin);
+    const foregroundWin = windowManagerGetWindow(foreground);
+    if (foregroundWin) windowManagerFocusWindow(foregroundWin);
   }
 }
 
+/**
+ * @param {string} name
+ * @param {HTMLElement} win
+ */
 function placeUtilityWindow(name, win) {
   const margin = 16;
   const menuHeight = 25;
   const iconGutter = 112;
-  const assistant = getWindow("assistant");
+  const assistant = windowManagerGetWindow("assistant");
   const pairName = name === "findPath" ? "contextPanel" : "findPath";
-  const pair = getWindow(pairName);
+  const pair = windowManagerGetWindow(pairName);
   const width = win.offsetWidth || (name === "findPath" ? 420 : 380);
   const height = win.offsetHeight || (name === "findPath" ? 620 : 520);
   const maxLeft = Math.max(margin, window.innerWidth - width - margin);
@@ -4754,15 +5217,18 @@ function placeUtilityWindow(name, win) {
 }
 
 function visibleDeskAccessories() {
-  return Array.from(document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)"))
+  return Array.from(/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)")))
     .filter(isDeskAccessoryPlacementWindow);
 }
 
 function visiblePortraitDeskAccessories() {
-  return Array.from(document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized):not(.is-collapsed)"))
+  return Array.from(/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized):not(.is-collapsed)")))
     .filter((win) => getWindowAppId(win) === "accessories");
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function clearPortraitDeskAccessoryPlacement(win) {
   if (!win) return;
   portraitDeskAccessoryResizeObserver?.unobserve(win);
@@ -4787,8 +5253,12 @@ function mobileSafeAreaBottom() {
 // slid past the screen edge, stranding the buttons on that pane off-screen with
 // nothing to scroll. Re-centre whenever an arranged DA reports a new height.
 const portraitDeskAccessoryHeights = new WeakMap();
+/** @type {ResizeObserver | null} */
 let portraitDeskAccessoryResizeObserver = null;
 
+/**
+ * @param {HTMLElement} win
+ */
 function watchPortraitDeskAccessoryHeight(win) {
   if (typeof ResizeObserver !== "function") return;
   if (!portraitDeskAccessoryResizeObserver) {
@@ -4806,6 +5276,9 @@ function watchPortraitDeskAccessoryHeight(win) {
   portraitDeskAccessoryResizeObserver.observe(win);
 }
 
+/**
+ * @param {HTMLElement | null} [frontWin]
+ */
 function arrangePortraitDeskAccessories(frontWin = null) {
   const margin = 12;
   const gap = 10;
@@ -4813,7 +5286,12 @@ function arrangePortraitDeskAccessories(frontWin = null) {
   const viewportHeight = Math.round(window.visualViewport?.height || window.innerHeight);
   const safeAreaBottom = mobileSafeAreaBottom();
   const topMin = Math.round(menuBottom + margin);
-  const bottomMax = Math.max(topMin + 1, viewportHeight - safeAreaBottom - margin);
+  let bottomMax = Math.max(topMin + 1, viewportHeight - safeAreaBottom - margin);
+  // The pocket desk's screen ends at the fold; the deck owns everything below
+  // it, so the rail stacks above the hinge (a sticky centred in the full
+  // viewport otherwise opens half-buried under the keyboard).
+  const pocketBottom = (/** @type {{ AISystem6PocketDeskSurface?: { screenBottom?: () => number | undefined } }} */ (/** @type {unknown} */ (globalThis))).AISystem6PocketDeskSurface?.screenBottom?.();
+  if (typeof pocketBottom === "number" && Number.isFinite(pocketBottom)) bottomMax = Math.min(bottomMax, Math.round(pocketBottom - margin));
   const availableHeight = Math.max(1, bottomMax - topMin);
   const ordered = visiblePortraitDeskAccessories()
     .sort((a, b) => Number(a.style.zIndex || 0) - Number(b.style.zIndex || 0))
@@ -4859,15 +5337,16 @@ function arrangePortraitDeskAccessories(frontWin = null) {
   // fills the rail reads as "off-center" when lifted (the dictionary window
   // is capped at 440px against a ~700px rail), so keep tall single windows
   // truly centered instead.
-  const singleTallWindow = ordered.length === 1 && heights[0] > availableHeight * 0.6;
+  const singleTallWindow = ordered.length === 1 && /** @type {number} */ (heights[0]) > availableHeight * 0.6;
   const visualLift = singleTallWindow ? 0 : Math.min(60, Math.round(availableHeight * 0.08));
   let top = topMin + Math.max(0, Math.round((availableHeight - stackHeight) / 2) - visualLift);
 
   ordered.forEach((candidate, index) => {
     candidate.style.setProperty("--mobile-da-top", `${Math.round(top)}px`);
-    top += heights[index] + gap;
+    // heights has one entry per ordered window.
+    top += /** @type {number} */ (heights[index]) + gap;
     setWindowLayerZ(candidate, nextWindowLayerZ(8100 + index));
-    portraitDeskAccessoryHeights.set(candidate, Math.round(heights[index]));
+    portraitDeskAccessoryHeights.set(candidate, Math.round(/** @type {number} */ (heights[index])));
     watchPortraitDeskAccessoryHeight(candidate);
   });
 }
@@ -4875,7 +5354,7 @@ function arrangePortraitDeskAccessories(frontWin = null) {
 function getTileCandidateWindows() {
   if (writerMode) return [];
   if (isNarrowViewport()) return [];
-  return Array.from(document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)"))
+  return Array.from(/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)")))
     .filter((win) => {
       if (win.dataset.window === "saveChat") return false;
       if (isCenteredSystemWindow(win) || applicationWindowPresentation(win) !== "open") return false;
@@ -4891,6 +5370,9 @@ function canTileWindows() {
   return getTileCandidateWindows().some((win) => tileableWindowNames.has(win.dataset.window));
 }
 
+/**
+ * @param {HTMLElement | null | undefined} candidate
+ */
 function visibleWindowOrNull(candidate) {
   return candidate
     && !candidate.classList.contains("is-hidden")
@@ -4900,56 +5382,80 @@ function visibleWindowOrNull(candidate) {
     : null;
 }
 
+/**
+ * @param {HTMLElement | string | null | undefined} winOrName
+ */
 function isDeskAccessorySidecar(winOrName) {
   const name = typeof winOrName === "string" ? winOrName : winOrName?.dataset.window;
   return name === "dictation" || name === "translationPad" || name === "sideAskPad";
 }
 
+/**
+ * @param {HTMLElement | string | null | undefined} winOrName
+ */
 function isFixedDeskAccessoryWindow(winOrName) {
   return getWindowAppId(winOrName) === "accessories" && !isDeskAccessorySidecar(winOrName);
 }
 
+/**
+ * @param {HTMLElement | string | null | undefined} winOrName
+ */
 function isDeskAccessoryPlacementWindow(winOrName) {
   return isFixedDeskAccessoryWindow(winOrName);
 }
 
+/** @returns {HTMLElement[]} */
 function visibleDeskAccessorySidecars() {
-  return ["dictation", "translationPad", "sideAskPad"]
-    .map(getWindow)
-    .filter(visibleWindowOrNull);
+  // filter(visibleWindowOrNull) drops the windows that are absent.
+  return /** @type {HTMLElement[]} */ (["dictation", "translationPad", "sideAskPad"]
+    .map(windowManagerGetWindow)
+    .filter(visibleWindowOrNull));
 }
 
+/**
+ * @param {HTMLElement | null} [frontWin]
+ */
 function raiseVisibleDeskAccessorySidecars(frontWin = null) {
   const ordered = visibleDeskAccessorySidecars()
     .sort((a, b) => Number(a.style.zIndex || 0) - Number(b.style.zIndex || 0))
     .filter((candidate) => candidate !== frontWin);
-  if (isDeskAccessorySidecar(frontWin) && visibleWindowOrNull(frontWin)) ordered.push(frontWin);
+  // visibleWindowOrNull(frontWin) is truthy only for an existing window.
+  if (isDeskAccessorySidecar(frontWin) && visibleWindowOrNull(frontWin)) ordered.push(/** @type {HTMLElement} */ (frontWin));
   ordered.forEach((candidate) => {
     setWindowLayerZ(candidate, nextWindowLayerZ());
   });
 }
 
+/**
+ * @param {HTMLElement | null} [frontWin]
+ * @returns {HTMLElement | null}
+ */
 function deskAccessorySourceWindow(frontWin) {
-  return document.querySelector(".window.is-active:not(.is-hidden):not(.is-app-hidden):not(.is-minimized):not(.is-collapsed)")
-    || visibleWindowOrNull(getWindow("assistant"));
+  return /** @type {HTMLElement | null} */ (document.querySelector(".window.is-active:not(.is-hidden):not(.is-app-hidden):not(.is-minimized):not(.is-collapsed)"))
+    || visibleWindowOrNull(windowManagerGetWindow("assistant"));
 }
 
 function ensureWritingSpineCollapsedForPortraitDA() {
   if (!isPortraitDocumentFlow() || writerMode) return;
+  /** @type {HTMLElement | null} */
   const spine = document.querySelector(".writing-spine-panel") || document.querySelector(".spine-flow-toolbox");
   if (!spine || spine.classList.contains("is-shaded")) return;
   spine.classList.add("is-shaded");
   if (typeof syncWritingToolsShadeToggle === "function") syncWritingToolsShadeToggle();
 }
 
+/**
+ * @param {HTMLElement | null} [frontWin]
+ */
 function arrangeDeskAccessories(frontWin = null) {
   if (isPortraitDocumentFlow()) {
     arrangePortraitDeskAccessories(frontWin);
     return;
   }
   visiblePortraitDeskAccessories().forEach(clearPortraitDeskAccessoryPlacement);
-  const desktop = document.querySelector(".desktop");
+  const desktop = deskRoot();
   const desktopRect = desktop?.getBoundingClientRect();
+  /** @type {HTMLElement | null} */
   const spine = document.querySelector(".writing-spine-panel") || document.querySelector(".spine-flow-toolbox");
   const spineRect = spine?.getBoundingClientRect?.();
   const margin = 16;
@@ -4976,7 +5482,7 @@ function arrangeDeskAccessories(frontWin = null) {
     clearPortraitWindowSize(candidate);
     candidate.style.height = "";
     candidate.style.maxHeight = "";
-    const preferredWidth = registeredWindowWidth(candidate.dataset.window) || candidate.offsetWidth || 360;
+    const preferredWidth = window.AISystem6WindowRegistry.registeredWindowWidth(candidate.dataset.window) || candidate.offsetWidth || 360;
     const width = Math.min(preferredWidth, rightMax - leftMin);
     const height = Math.min(candidate.offsetHeight || 320, bottomMax - topMin);
     return { candidate, width, height };
@@ -5018,7 +5524,8 @@ function arrangeDeskAccessories(frontWin = null) {
     ];
     const slot = slots.find((candidate) => candidate[0]);
     if (slot) {
-      [, startX, startY] = slot;
+      // A slot is [fits, left, top].
+      [, startX, startY] = /** @type {[boolean, number, number]} */ (slot);
       foundSourceSlot = true;
     }
   }
@@ -5052,6 +5559,9 @@ function arrangeDeskAccessories(frontWin = null) {
   });
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function placeDA(win) {
   ensureWritingSpineCollapsedForPortraitDA();
   if (win?.dataset.userPositioned === "true" && !isPortraitDocumentFlow()) {
@@ -5063,11 +5573,14 @@ function placeDA(win) {
 
 function hasOpenAssistantSidecar() {
   return [...assistantSidecarWindowNames].some((name) => {
-    const win = getWindow(name);
+    const win = windowManagerGetWindow(name);
     return win && !win.classList.contains("is-hidden");
   });
 }
 
+/**
+ * @param {HTMLElement | null} assistant
+ */
 function storeAssistantFrameForSidecar(assistant) {
   if (!assistant || assistant.dataset.sidecarAdjusted === "true") return;
   assistant.dataset.sidecarAdjusted = "true";
@@ -5079,8 +5592,9 @@ function storeAssistantFrameForSidecar(assistant) {
   assistant.dataset.sidecarRestoreTransform = assistant.style.transform || "";
 }
 
+/** @param {{ force?: boolean }} [options] */
 function restoreAssistantAfterSidecar(options = {}) {
-  const assistant = getWindow("assistant");
+  const assistant = windowManagerGetWindow("assistant");
   if (!assistant || assistant.dataset.sidecarAdjusted !== "true") return;
   if (!options.force && hasOpenAssistantSidecar()) return;
 
@@ -5100,6 +5614,9 @@ function restoreAssistantAfterSidecar(options = {}) {
   delete assistant.dataset.sidecarRestoreTransform;
 }
 
+/**
+ * @param {string} name
+ */
 function getAssistantSidecarDefaults(name) {
   return {
     dictation: { width: 380, height: 520, minAssistantWidth: 420 },
@@ -5109,30 +5626,44 @@ function getAssistantSidecarDefaults(name) {
   }[name] || { width: 380, height: 480, minAssistantWidth: 420 };
 }
 
+/**
+ * @param {HTMLElement | string | null | undefined} winOrName
+ */
 function isAssistantSidecarWindow(winOrName) {
   const name = typeof winOrName === "string" ? winOrName : winOrName?.dataset.window;
   return assistantSidecarWindowNames.has(name);
 }
 
+/**
+ * @param {HTMLElement | null | undefined} candidate
+ */
 function visibleSidecarAnchor(candidate) {
   return visibleWindowOrNull(candidate);
 }
 
+/**
+ * @param {string} name
+ */
 function getPreferredAssistantSidecarSource(name) {
+  /** @type {HTMLElement | null} */
   const active = document.querySelector(".window.is-active:not(.is-hidden):not(.is-app-hidden):not(.is-minimized):not(.is-collapsed)");
   if (name === "importUtility") {
-    return visibleSidecarAnchor(getWindow("projects"))
-      || visibleSidecarAnchor(getWindow("assistant"))
+    return visibleSidecarAnchor(windowManagerGetWindow("projects"))
+      || visibleSidecarAnchor(windowManagerGetWindow("assistant"))
       || (active && !isAssistantSidecarWindow(active) ? active : null);
   }
   return active && !isAssistantSidecarWindow(active) ? active : null;
 }
 
+/**
+ * @param {string} name
+ * @param {HTMLElement} win
+ */
 function placeAssistantSidecarWindow(name, win) {
   const margin = 16;
   const gap = 12;
   const mobile = isNarrowViewport();
-  const desktop = document.querySelector(".desktop");
+  const desktop = deskRoot();
   const desktopRect = desktop?.getBoundingClientRect();
   const avoidance = getDesktopAvoidanceInsets({ margin, spineGap: 18, iconGap: 48 });
   const desktopWidth = desktopRect?.width || window.innerWidth;
@@ -5151,9 +5682,10 @@ function placeAssistantSidecarWindow(name, win) {
     ? dictationInputTarget
     : name === "translationPad"
       // The pad owns this, and it is a lazy module: a sidecar placement that
-      // somehow ran before the pad loaded would otherwise be a ReferenceError.
-      ? (typeof translationPadInputTarget === "undefined" ? null : translationPadInputTarget)
+      // somehow ran before the pad loaded would otherwise have no reader yet.
+      ? (typeof translationPadInputTargetElement === "function" ? translationPadInputTargetElement() : null)
       : null;
+  /** @type {HTMLElement | null | undefined} */
   const targetWindow = sidecarInputTarget?.closest?.(".window");
   const sourceWindow = (
     targetWindow && !isAssistantSidecarWindow(targetWindow)
@@ -5161,7 +5693,7 @@ function placeAssistantSidecarWindow(name, win) {
       : null
   )
     || getPreferredAssistantSidecarSource(name)
-    || visibleSidecarAnchor(getWindow("assistant"));
+    || visibleSidecarAnchor(windowManagerGetWindow("assistant"));
 
   win.style.width = `${width}px`;
   win.style.maxHeight = `${height}px`;
@@ -5215,7 +5747,7 @@ function placeAssistantSidecarWindow(name, win) {
   ];
   const openSidecarOffset = [...assistantSidecarWindowNames]
     .filter((sidecarName) => sidecarName !== name)
-    .map(getWindow)
+    .map(windowManagerGetWindow)
     .filter(visibleSidecarAnchor)
     .length * 18;
   const candidate = candidates.find((item) => item.fits);
@@ -5249,9 +5781,12 @@ function placeAssistantSidecarWindow(name, win) {
   win.style.top = `${clampNumber(topMin + openSidecarOffset, topMin, topMax)}px`;
 }
 
+/**
+ * @param {{ surface?: string } | null | undefined} context
+ */
 function sourceWindowForAssistantContext(context) {
   if (!context) return null;
-  if (["teachtext", "fileDisk"].includes(context.surface)) return "teachText";
+  if (/** @type {readonly unknown[]} */ (["teachtext", "fileDisk"]).includes(context.surface)) return "teachText";
   if (context.surface === "assistant") return null;
   const bySurface = {
     reader: "reader",
@@ -5267,13 +5802,15 @@ function sourceWindowForAssistantContext(context) {
     systemHelp: "systemHelp",
     notePad: "notePad",
   };
-  return bySurface[context.surface] || null;
+  return /** @type {Record<string, string>} */ (bySurface)[/** @type {string} */ (context.surface)] || null;
 }
 
+/** @param {string | null} [sourceName] */
 async function openAssistantAvoidingWindow(sourceName = "teachText") {
-  await openWindow("assistant");
-  const assistant = getWindow("assistant");
-  const sourceWindow = sourceName ? getWindow(sourceName) : null;
+  await windowManagerOpenWindow("assistant");
+  // Typed present: the next lines return when it is missing, before applyFrame can run.
+  const assistant = /** @type {HTMLElement} */ (windowManagerGetWindow("assistant"));
+  const sourceWindow = sourceName ? windowManagerGetWindow(sourceName) : null;
   if (!assistant) return;
   if (writerMode) {
     setAssistantDesklet(true);
@@ -5301,11 +5838,18 @@ async function openAssistantAvoidingWindow(sourceName = "teachText") {
   assistant.style.maxHeight = `${desiredHeight}px`;
   assistant.style.height = `${desiredHeight}px`;
 
+  /**
+   * @param {number} left
+   * @param {number} top
+   * @param {number} width
+   * @param {number} [height]
+   */
   function applyFrame(left, top, width, height = desiredHeight) {
     const clampedWidth = Math.max(minWidth, Math.min(width, viewportWidth - margin * 2));
     const clampedHeight = Math.max(240, Math.min(height, viewportHeight - topMin - margin));
     const leftMax = Math.max(margin, viewportWidth - clampedWidth - margin);
     const topMax = Math.max(topMin, viewportHeight - clampedHeight - margin);
+    // The caller returned early without an assistant window.
     assistant.style.left = `${clampNumber(left, margin, leftMax)}px`;
     assistant.style.top = `${clampNumber(top, topMin, topMax)}px`;
     assistant.style.width = `${clampedWidth}px`;
@@ -5364,9 +5908,13 @@ async function arrangeClioStageAssistantSplit() {
   return arrangeWindowAssistantSplit("clioStage");
 }
 
+/**
+ * @param {string} sourceWindowName
+ * @param {{ onSplitApplied?: (assistant: HTMLElement | null, source: HTMLElement | null) => void }} [options]
+ */
 async function arrangeWindowAssistantSplit(sourceWindowName, options = {}) {
-  const sourceWindow = getWindow(sourceWindowName);
-  const assistant = getWindow("assistant");
+  const sourceWindow = windowManagerGetWindow(sourceWindowName);
+  const assistant = windowManagerGetWindow("assistant");
   if (!sourceWindow || !assistant) return false;
 
   const sourceAppId = getWindowAppId(sourceWindow);
@@ -5391,8 +5939,8 @@ async function arrangeWindowAssistantSplit(sourceWindowName, options = {}) {
     setSideAskAnchorApp(sourceAnchorId, sourceAppId);
   }
 
-  await openWindow("assistant", { skipFinderMode: true, skipPlacement: true, skipFocus: true });
-  const refreshedAssistant = getWindow("assistant") || assistant;
+  await windowManagerOpenWindow("assistant", { skipFinderMode: true, skipPlacement: true, skipFocus: true });
+  const refreshedAssistant = windowManagerGetWindow("assistant") || assistant;
   if (!isMultiFinderMode() && typeof enterSideAskClioTalkSession === "function") {
     enterSideAskClioTalkSession(sourceAnchorId);
   } else if (!isMultiFinderMode() && sourceAnchorId === "quickDraft" && typeof enterQuickDraftClioTalkSession === "function") {
@@ -5410,14 +5958,14 @@ async function arrangeWindowAssistantSplit(sourceWindowName, options = {}) {
   // sideask-mode-strip ("Paired with TeachText" + End SideAsk) is the bridge
   // back to the writing surface.
   if (isPortraitDocumentFlow() || isNarrowViewport()) {
-    focusWindow(refreshedAssistant);
+    windowManagerFocusWindow(refreshedAssistant);
   }
   if (isPortraitDocumentFlow() || isNarrowViewport()) {
     syncMobileAppForeground();
     return true;
   }
 
-  const desktop = document.querySelector(".desktop");
+  const desktop = deskRoot();
   const desktopRect = desktop.getBoundingClientRect();
   const margin = 18;
   const gap = 14;
@@ -5437,6 +5985,8 @@ async function arrangeWindowAssistantSplit(sourceWindowName, options = {}) {
   saveSideAskRestoreFrame(refreshedAssistant);
   sourceWindow.classList.remove("is-collapsed", "is-desklet", "is-hidden");
   refreshedAssistant.classList.remove("is-collapsed", "is-desklet", "is-hidden");
+
+  /** @param {HTMLElement | null} win @param {Partial<Record<keyof WindowFrame, string | number>>} frame */
 
   const applyFrame = (win, frame) => placeWindowForExplicitLayout(win, {
     left: frame.left,
@@ -5479,7 +6029,7 @@ async function arrangeWindowAssistantSplit(sourceWindowName, options = {}) {
 
   setWindowLayerZ(sourceWindow, nextWindowLayerZ());
   setWindowLayerZ(refreshedAssistant, nextWindowLayerZ());
-  focusWindow(refreshedAssistant);
+  windowManagerFocusWindow(refreshedAssistant);
 
   if (typeof options.onSplitApplied === "function") {
     options.onSplitApplied(refreshedAssistant, sourceWindow);
@@ -5498,7 +6048,7 @@ function quietStartup() {
   // Managed windows only: a `.window` with no data-window was never opened by
   // the manager. Theme Lab shows real windows as specimens so the era paints
   // them, and a sweep that hides or re-frames one empties the board.
-  document.querySelectorAll(".window[data-window]").forEach((win) => {
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]")).forEach((win) => {
     if (win.dataset.window !== "assistant") {
       win.classList.add("is-hidden");
     }
@@ -5509,13 +6059,13 @@ function quietStartup() {
 function showAboutMultiFinder() {
   // About text is something to read, not something to answer. The balloon
   // carries the same paragraph and leaves the desk usable.
-  pushSystemNotification(t("about_multifinder_body"));
+  pushSystemNotification(tr("about_multifinder_body"));
 }
 
 async function restartSystem() {
   let saveFailed = false;
   try {
-    await saveDeskState();
+    await saveWM();
     await clearWorkingSession();
   } catch (error) {
     // lane-errors: this used to log to the console only, then reload the
@@ -5527,9 +6077,9 @@ async function restartSystem() {
     saveFailed = true;
   }
   if (saveFailed) {
-    const proceed = await showSystemModal(t("restart_save_failed_confirm"), "confirm", { defaultAction: "cancel" });
+    const proceed = await showSystemModal(tr("restart_save_failed_confirm"), "confirm", { defaultAction: "cancel" });
     if (proceed !== "yes") {
-      setStatus(t("restart_save_failed_cancelled"));
+      setStatus(tr("restart_save_failed_cancelled"));
       return;
     }
   }
@@ -5538,7 +6088,7 @@ async function restartSystem() {
   if (typeof clearSessionBootSeen === "function") clearSessionBootSeen();
   closeMenus();
   document.body.classList.add("is-shutting-down");
-  setStatus(t("restart_starting"));
+  setStatus(tr("restart_starting"));
   playSystemSound("save");
   window.setTimeout(() => window.location.reload(), 220);
 }
@@ -5549,7 +6099,7 @@ async function shutDownSystem() {
   // actually happened, including a save that failed.
   let saveFailed = false;
   try {
-    await saveDeskState();
+    await saveWM();
     await clearWorkingSession();
   } catch (error) {
     // lane-errors: this used to log to the console only, then still show
@@ -5564,16 +6114,19 @@ async function shutDownSystem() {
   // Managed windows only: a `.window` with no data-window was never opened by
   // the manager. Theme Lab shows real windows as specimens so the era paints
   // them, and a sweep that hides or re-frames one empties the board.
-  document.querySelectorAll(".window[data-window]").forEach((win) => win.classList.add("is-hidden"));
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]")).forEach((win) => win.classList.add("is-hidden"));
   document.querySelector("#shutdown-screen")?.classList.remove("is-hidden");
   modalScrim.classList.add("is-hidden");
-  setStatus(saveFailed ? t("shutdown_save_failed") : t("shutdown_message"));
+  setStatus(saveFailed ? tr("shutdown_save_failed") : tr("shutdown_message"));
   playSystemSound("shutdown");
   renderMultiFinderMenu();
 }
 
+/**
+ * @param {boolean} enabled
+ */
 function setAssistantDesklet(enabled) {
-  const assistant = getWindow("assistant");
+  const assistant = windowManagerGetWindow("assistant");
   if (!assistant) return;
 
   assistant.classList.toggle("is-desklet", enabled);
@@ -5598,6 +6151,9 @@ function setAssistantDesklet(enabled) {
 // The user verb: a deliberate click on the temporary peek surface unrolls the
 // shade for real. The toggle lives HERE, with the shade it changes; the peek
 // state machine itself (begin/end/isWindowPeeking) is the lazy peek module's.
+/**
+ * @param {HTMLElement | null} [win]
+ */
 function commitPeek(win = null) {
   const peeking = window.AISystem6WindowPeek;
   const target = win || peeking?.shadePeekWindow?.() || null;
@@ -5609,15 +6165,20 @@ function commitPeek(win = null) {
   return true;
 }
 
-async function closeWindow(name, force = false, instance) {
-  const win = getWindowInstance(name, instance);
+/**
+ * @param {string} name
+ * @param {boolean} [force]
+ * @param {string} [instance]
+ */
+async function windowManagerCloseWindow(name, force = false, instance) {
+  const win = windowManagerGetWindowInstance(name, instance);
   if (!win) return false;
 
   if (name === "about") await window.AISystem6About?.closing?.();
 
   if (name === "assistant" && clioTalkTemporaryMode) {
     if (activeAbortController && !force) {
-      setStatus(t("task_already_running", localModelState.task || t("working_locally")));
+      setStatus(tr("task_already_running", localModelState.task || tr("working_locally")));
       return false;
     }
     if (!force && !await confirmDiscardTemporaryClioTalkConversation()) return false;
@@ -5645,23 +6206,30 @@ async function closeWindow(name, force = false, instance) {
   // window open with a Modified receipt. Never close silently over unsaved
   // durable state.
   if (name === "quickDraft" && !force) {
-    const workspace = typeof activeProjectQuickDraft === "function"
-      ? activeProjectQuickDraft({ create: false })?.record?.workspace
+    const workspace = typeof window.AISystem6DraftDesk?.activeProjectQuickDraft === "function"
+      ? window.AISystem6DraftDesk?.activeProjectQuickDraft({ create: false })?.record?.workspace
       : null;
     const pendingCommit = typeof pendingQuickDraftCommit !== "undefined" && pendingQuickDraftCommit;
     if (pendingCommit || workspace?.savedStatus === "modified") {
-      const result = typeof commitQuickDraft === "function"
-        ? await commitQuickDraft({})
+      const result = typeof window.AISystem6DraftDesk?.commitQuickDraft === "function"
+        ? await window.AISystem6DraftDesk?.commitQuickDraft({})
         : null;
       if (!result || result.ok !== true) {
         window.AISystem6QuickDraftRuntime?.setSaveState?.("modified");
-        window.AISystem6QuickDraftRuntime?.setQuickDraftStatus?.(t("quick_draft_save_failed"));
+        window.AISystem6QuickDraftRuntime?.setQuickDraftStatus?.(tr("quick_draft_save_failed"));
         return false;
       }
     }
   }
 
   if (name === "themeLab") window.AISystem6ThemeLab?.cleanup?.();
+  // An extracted app is told before its window goes (suspend, waited for up
+  // to the bridge's grace period): the close box, File → Close and ⌘W all
+  // end here, and Quit disposes the frame through its lifecycle instead.
+  // beforeClose returns false when the app refuses with keepOpen.
+  if (window.AISystem6Admissions?.windowRecord?.(name)?.extracted) {
+    if (await window.AISystem6AppFrames?.beforeClose?.(name) === false) return false;
+  }
   // A closed window must not be moved by a callback scheduled before the close.
   invalidateWindowAutoLayout(win);
   window.AISystem6WindowPeek?.endPeek?.(win);
@@ -5685,12 +6253,6 @@ async function closeWindow(name, force = false, instance) {
   if (name === "memoryCards") {
     pauseMemoryCardsGame();
   }
-  // Stop any in-flight USDZ render and model refresh timer before the window
-  // hides, so a closed CMF Studio never finishes parsing a model nobody can
-  // see. (Guarded: the module is only present once the window has opened.)
-  if (name === "cmfStudio" && window.AISystem6CMFStudio) {
-    window.AISystem6CMFStudio.cancelRender?.();
-  }
   delete win.dataset.appHiddenCollapsed;
   playSystemSound("close");
   if (name === "findPath") {
@@ -5703,10 +6265,10 @@ async function closeWindow(name, force = false, instance) {
     clioTalkAttachmentPickerActive = false;
   }
   if (name === "quickDraft" && sideAskEnabled && sideAskAnchorAppId === "quickDraft") {
-    const assistantWindow = getWindow("assistant");
+    const assistantWindow = windowManagerGetWindow("assistant");
     if (!closingQuickDraftAssistantPair && assistantWindow && !assistantWindow.classList.contains("is-hidden") && !assistantWindow.classList.contains("is-app-hidden")) {
       closingQuickDraftAssistantPair = true;
-      await closeWindow("assistant", true);
+      await windowManagerCloseWindow("assistant", true);
       closingQuickDraftAssistantPair = false;
     }
     clearSideAskMode();
@@ -5714,7 +6276,7 @@ async function closeWindow(name, force = false, instance) {
   }
   if (name !== "assistant" && name !== "quickDraft" && sideAskEnabled && getWindowAppId(win) === sideAskAnchorAppId) {
     clearSideAskMode();
-    resetAssistantForStandalonePlacement(getWindow("assistant"));
+    resetAssistantForStandalonePlacement(windowManagerGetWindow("assistant"));
   }
   updateQuickDraftFocusChrome();
   if (assistantSidecarWindowNames.has(name)) {
@@ -5726,10 +6288,10 @@ async function closeWindow(name, force = false, instance) {
   }
   if (name === "assistant") {
     if (!closingQuickDraftAssistantPair && sideAskEnabled && sideAskAnchorAppId === "quickDraft") {
-      const quickDraftWindow = getWindow("quickDraft");
+      const quickDraftWindow = windowManagerGetWindow("quickDraft");
       if (quickDraftWindow && !quickDraftWindow.classList.contains("is-hidden") && !quickDraftWindow.classList.contains("is-app-hidden")) {
         closingQuickDraftAssistantPair = true;
-        await closeWindow("quickDraft", true);
+        await windowManagerCloseWindow("quickDraft", true);
         closingQuickDraftAssistantPair = false;
       }
     }
@@ -5738,7 +6300,7 @@ async function closeWindow(name, force = false, instance) {
       document.body.classList.remove("is-writer-mode");
       setAssistantDesklet(false);
       applyLanguage();
-      saveDeskState();
+      saveWM();
     }
     clearSideAskMode();
   }
@@ -5748,7 +6310,7 @@ async function closeWindow(name, force = false, instance) {
   let restoredSource = null;
   const returnWindowName = !isMultiFinderMode() ? (win.dataset.returnWindowName || "") : "";
   if (returnWindowName) {
-    const returnWindow = getWindow(returnWindowName);
+    const returnWindow = windowManagerGetWindow(returnWindowName);
     if (
       returnWindow
       && returnWindow !== win
@@ -5768,24 +6330,25 @@ async function closeWindow(name, force = false, instance) {
   // the window that takes over gets it, and with no window left the desk does,
   // so the next Tab resumes where the person is looking.
   if (restoredSource) {
-    focusWindow(restoredSource, true);
+    windowManagerFocusWindow(restoredSource, true);
     focusIntoWindow(restoredSource);
     activeAppId = getWindowAppId(restoredSource);
   } else {
-    const next = document.querySelector(".window.is-active:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)")
-      || Array.from(document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)"))
+    /** @type {HTMLElement | undefined} */
+    const next = /** @type {HTMLElement | null} */ (document.querySelector(".window.is-active:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)"))
+      || Array.from(/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)")))
         .sort((a, b) => Number(b.style.zIndex || 0) - Number(a.style.zIndex || 0))[0];
     if (next) {
-      focusWindow(next);
+      windowManagerFocusWindow(next);
       focusIntoWindow(next);
     } else {
       activeAppId = "finder";
-      document.activeElement?.blur?.();
+      /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.();
     }
   }
   syncMobileAppForeground();
   renderMultiFinderMenu();
-  scheduleWorkingSessionSave?.();
+  window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
   return true;
 }
 
@@ -5794,6 +6357,9 @@ async function closeWindow(name, force = false, instance) {
 // release and reopening an already-open shaded window, so all three restore the
 // saved dimensions the same way. An empty string is intentional CSS ownership,
 // not a missing value.
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function restoreWindowShadeDimensions(win) {
   if (!win) return;
   setInlineStyleValue(win, "--window-shade-width", "");
@@ -5807,6 +6373,9 @@ function restoreWindowShadeDimensions(win) {
 // window is on screen now, so pressing again reverses it without a jump.
 // endShadeRoll settles a roll onto its real end state; the transition itself
 // is only presentation.
+/**
+ * @param {HTMLElement} win
+ */
 function endShadeRoll(win) {
   const roll = win._shadeRoll;
   if (!roll) return;
@@ -5819,10 +6388,15 @@ function endShadeRoll(win) {
   setInlineStyleValue(win, "height", roll.final);
 }
 
+/**
+ * @param {HTMLElement} win
+ * @param {number} from
+ */
 function rollShade(win, from) {
   const to = win.getBoundingClientRect().height;
   if (!(from > 0) || Math.abs(to - from) < 2) return;
-  const roll = { final: inlineStyleValue(win, "height") };
+  // timer and done are set below, before the roll is used.
+  const roll = /** @type {{ final: string, timer: ReturnType<typeof setTimeout>, done: (event?: TransitionEvent) => void }} */ ({ final: inlineStyleValue(win, "height") });
   roll.done = (event) => { if (!event || (event.target === win && event.propertyName === "height")) endShadeRoll(win); };
   win._shadeRoll = roll;
   win.classList.add("is-shading");
@@ -5836,6 +6410,10 @@ function rollShade(win, from) {
   roll.timer = setTimeout(roll.done, 260);
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ * @param {boolean} [animate]
+ */
 function toggleCollapsed(win, animate = false) {
   if (!win?.isConnected) return;
   const liveHeight = win._shadeRoll ? win.getBoundingClientRect().height : 0;
@@ -5874,7 +6452,7 @@ function toggleCollapsed(win, animate = false) {
     // Expanding must reclaim the foreground: another window may have taken
     // the phone's full-screen shell while this one was shaded. Focus raises
     // the z-index so the following foreground sync picks this window again.
-    focusWindow(win);
+    windowManagerFocusWindow(win);
   }
   keepWindowCornerAfterShade(win, before);
   if (animate && fluidMotion() && !isPortraitDocumentFlow() && !isNarrowViewport()) rollShade(win, liveHeight || before.height);
@@ -5884,7 +6462,7 @@ function toggleCollapsed(win, animate = false) {
   // The mobile CSS keeps the collapsed shade visible and above the foreground
   // app (60-responsive.css), so the second double-click always finds it.
   syncMobileAppForeground();
-  scheduleWorkingSessionSave?.();
+  window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
 }
 
 
@@ -5894,6 +6472,10 @@ function toggleCollapsed(win, animate = false) {
 // desk, so hiding the pane moved the title bar out from under the pointer: the
 // second double-click landed on the desk instead, and the shade could never be
 // unrolled. Whatever the stylesheet did, put the corner back where it was.
+/**
+ * @param {HTMLElement} win
+ * @param {{ left: number, top: number, width: number, height: number }} before
+ */
 function keepWindowCornerAfterShade(win, before) {
   if (!before.width && !before.height) return;
   const after = win.getBoundingClientRect();
@@ -5911,6 +6493,9 @@ function keepWindowCornerAfterShade(win, before) {
   }
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function isResizableWindow(win) {
   if (!win || !resizableWindowNames.has(win.dataset.window)) return false;
   const appId = getWindowAppId(win);
@@ -5920,21 +6505,36 @@ function isResizableWindow(win) {
 // The System 6 Zoom box and grow box are separate actions even when a full app
 // exposes both. The title-bar control is authoritative: fixed system windows
 // and Desk Accessories omit it. `.resize-box` is the legacy DOM class name.
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function isZoomableWindow(win) {
   if (!win?.querySelector(":scope > .title-bar > .resize-box:not([disabled])")) return false;
   const appId = getWindowAppId(win);
   return !(writerMode && sideAskEnabled && isSideAskPairApp(appId));
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function isAspectLockedWindow(win) {
   return win?.dataset.window === "clioStage";
 }
 
+/**
+ * @param {HTMLElement | null | undefined} win
+ */
 function aspectRatioForWindow(win) {
   if (win?.dataset.window === "clioStage") return 16 / 9;
   return 0;
 }
 
+/**
+ * @param {HTMLElement} win
+ * @param {number} width
+ * @param {number} height
+ * @param {{ minWidth?: number, minHeight?: number, maxWidth?: number, maxHeight?: number }} [constraints]
+ */
 function lockedAspectSize(win, width, height, constraints = {}) {
   const aspect = aspectRatioForWindow(win);
   if (!aspect) {
@@ -5973,6 +6573,9 @@ function lockedAspectSize(win, width, height, constraints = {}) {
   };
 }
 
+/**
+ * @param {HTMLElement} win
+ */
 function rememberWindowFrame(win) {
   const rect = win.getBoundingClientRect();
   win.dataset.restoreLeft = win.style.left || `${rect.left}px`;
@@ -5982,10 +6585,12 @@ function rememberWindowFrame(win) {
 }
 
 function getDesktopAvoidanceInsets({ margin = 18, spineGap = 18, iconGap = 34 } = {}) {
-  const desktop = document.querySelector(".desktop");
+  const desktop = deskRoot();
   const desktopRect = desktop?.getBoundingClientRect();
+  /** @type {HTMLElement | null} */
   const spine = document.querySelector(".writing-spine-panel") || document.querySelector(".spine-flow-toolbox");
   const spineRect = spine?.getBoundingClientRect();
+  /** @type {HTMLElement | null} */
   const iconColumn = document.querySelector(".nextstep-dock") || document.querySelector(".icon-column");
   const iconRect = iconColumn?.classList.contains("is-spatial")
     ? window.AISystem6FinderDesk?.iconsRect?.()
@@ -6011,8 +6616,9 @@ function getDesktopAvoidanceInsets({ margin = 18, spineGap = 18, iconGap = 34 } 
   return {
     left: spineVisible
       ? Math.max(margin, Math.ceil(spineRect.right - (desktopRect?.left || 0) + spineGap))
-      : menuRect?.width > 0
-        ? Math.max(margin, Math.ceil(menuRect.right - (desktopRect?.left || 0) + spineGap))
+      : /** @type {number} */ (menuRect?.width) > 0
+        // The width test above passed, so the rect exists.
+        ? Math.max(margin, Math.ceil(/** @type {DOMRect} */ (menuRect).right - (desktopRect?.left || 0) + spineGap))
         : margin,
     // Measured from where the column IS, not from how wide it is. The two were
     // the same number while the column was glued to the display's right edge;
@@ -6031,6 +6637,10 @@ function getDesktopAvoidanceInsets({ margin = 18, spineGap = 18, iconGap = 34 } 
 // windows already use getDesktopAvoidanceInsets(), but a Finder replacement,
 // restored session, or window dragged before Writing Studio opens can retain a
 // frame underneath it. Keep one collision rule for all of those entry paths.
+/**
+ * @param {HTMLElement | null | undefined} win
+ * @param {{ gap?: number }} [options]
+ */
 function avoidWritingSpineOverlap(win, { gap = 18 } = {}) {
   if (
     !win
@@ -6041,7 +6651,8 @@ function avoidWritingSpineOverlap(win, { gap = 18 } = {}) {
     || win.dataset.window === "saveChat"
   ) return false;
 
-  const desktop = document.querySelector(".desktop");
+  const desktop = deskRoot();
+  /** @type {HTMLElement | null} */
   const spine = document.querySelector(".writing-spine-panel") || document.querySelector(".spine-flow-toolbox");
   if (writingSpineFloats(spine)) return false;
   const desktopRect = desktop?.getBoundingClientRect();
@@ -6075,6 +6686,10 @@ function avoidWritingSpineOverlap(win, { gap = 18 } = {}) {
 // whichever menu sat at the other end of its row. One nudge, applied to
 // whatever opens, ends the family: the panel still belongs to its button, it
 // just stops crossing the edge.
+/**
+ * @param {HTMLElement | null | undefined} panel
+ * @param {number} [margin]
+ */
 function clampCommandPopoverIntoView(panel, margin = 8) {
   if (!panel) return;
   panel.style.removeProperty("transform");
@@ -6097,8 +6712,10 @@ function clampCommandPopoverIntoView(panel, margin = 8) {
 document.addEventListener("toggle", (event) => {
   const menu = event.target;
   if (!(menu instanceof HTMLElement) || !menu.classList?.contains("teachtext-command-menu")) return;
+  /** @type {NodeListOf<HTMLElement>} */
   const panels = menu.querySelectorAll(".teachtext-command-popover, .teachtext-command-subpopover");
-  if (!menu.open) {
+  // .teachtext-command-menu is a <details> element.
+  if (!/** @type {HTMLDetailsElement} */ (menu).open) {
     panels.forEach((panel) => panel.style.removeProperty("transform"));
     return;
   }
@@ -6107,10 +6724,10 @@ document.addEventListener("toggle", (event) => {
 
 function reflowWindowsAroundWritingSpine() {
   let changed = false;
-  document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)").forEach((win) => {
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)")).forEach((win) => {
     changed = avoidWritingSpineOverlap(win) || changed;
   });
-  if (changed) scheduleWorkingSessionSave?.();
+  if (changed) window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
   return changed;
 }
 
@@ -6119,6 +6736,9 @@ function scheduleWritingSpineAvoidance() {
   requestAnimationFrame(() => reflowWindowsAroundWritingSpine());
 }
 
+/**
+ * @param {HTMLElement} win
+ */
 function zoomWindow(win) {
   if (!isZoomableWindow(win)) return;
   playSystemSound("zoom");
@@ -6131,7 +6751,7 @@ function zoomWindow(win) {
     if (mobileWindowCanFillScreen(win)) {
       win.dataset.mobileRestored = win.dataset.mobileRestored === "true" ? "false" : "true";
       syncMobileAppForeground();
-      focusWindow(win, 1);
+      windowManagerFocusWindow(win, 1);
       return;
     }
   }
@@ -6140,7 +6760,7 @@ function zoomWindow(win) {
   if (isMobileWorkAreaCssOwned(win)) return;
   if (writerMode && writerModeCssOwnedWindows.has(win.dataset.window)) return;
 
-  const desktop = document.querySelector(".desktop");
+  const desktop = deskRoot();
   const desktopRect = desktop.getBoundingClientRect();
   const margin = 18;
   const avoidance = getDesktopAvoidanceInsets({ margin });
@@ -6154,7 +6774,7 @@ function zoomWindow(win) {
     win.style.height = win.dataset.restoreHeight || win.style.height;
     if (isAspectLockedWindow(win)) {
       const rect = win.getBoundingClientRect();
-      const desktopRect = document.querySelector(".desktop")?.getBoundingClientRect();
+      const desktopRect = deskRoot()?.getBoundingClientRect();
       const minWidth = Number.parseInt(getComputedStyle(win).minWidth, 10) || 300;
       const size = lockedAspectSize(win, rect.width, rect.height, {
         minWidth,
@@ -6170,7 +6790,7 @@ function zoomWindow(win) {
     win.dataset.zoomed = "false";
     avoidWritingSpineOverlap(win);
     if(win.dataset.window==="docMap"&&window.AISystem6DocMapLoaded)requestAnimationFrame(() => restoreDocMapCanvasView());
-    scheduleWorkingSessionSave?.();
+    window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
     return;
   }
 
@@ -6179,7 +6799,7 @@ function zoomWindow(win) {
     win.classList.remove("is-collapsed", "is-desklet");
     if (fitFinderWindowToContents(win, { force: true })) {
       win.dataset.zoomed = "true";
-      scheduleWorkingSessionSave?.();
+      window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
       return;
     }
   }
@@ -6206,22 +6826,26 @@ function zoomWindow(win) {
   win.style.transform = "none";
   win.dataset.zoomed = "true";
   if(win.dataset.window==="docMap"&&window.AISystem6DocMapLoaded)requestAnimationFrame(() => restoreDocMapCanvasView());
-  scheduleWorkingSessionSave?.();
+  window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
 }
 
-function maximizeWindow(win, options = {}) {
+/**
+ * @param {HTMLElement} win
+ * @param {{ top?: unknown }} [options]
+ */
+function windowManagerMaximizeWindow(win, options = {}) {
   if (!isResizableWindow(win)) return;
   if (isNarrowViewport()) {
     win.classList.remove("is-collapsed");
     win.dataset.zoomed="true";
-    focusWindow(win,1);
-    scheduleWorkingSessionSave?.();
+    windowManagerFocusWindow(win,1);
+    window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
     return;
   }
   if (writerMode && writerModeCssOwnedWindows.has(win.dataset.window)) return;
   if (isNarrowViewport()) return;
 
-  const desktop = document.querySelector(".desktop");
+  const desktop = deskRoot();
   const desktopRect = desktop.getBoundingClientRect();
   const margin = 18;
   const avoidance = getDesktopAvoidanceInsets({ margin });
@@ -6244,14 +6868,24 @@ function maximizeWindow(win, options = {}) {
   win.style.right = "auto";
   win.style.transform = "none";
   win.dataset.zoomed = "true";
-  scheduleWorkingSessionSave?.();
+  window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
 }
 
+/**
+ * @param {HTMLElement} outline
+ * @param {number} left
+ * @param {number} top
+ */
 function positionWindowOutline(outline, left, top) {
   outline.style.setProperty("--outline-left", `${Math.round(left)}px`);
   outline.style.setProperty("--outline-top", `${Math.round(top)}px`);
 }
 
+/**
+ * @param {HTMLElement} outline
+ * @param {number} width
+ * @param {number} height
+ */
 function sizeWindowOutline(outline, width, height) {
   outline.style.setProperty("--outline-width", `${Math.round(width)}px`);
   outline.style.setProperty("--outline-height", `${Math.round(height)}px`);
@@ -6260,10 +6894,15 @@ function sizeWindowOutline(outline, width, height) {
 // `win` turns the ghost into a frame preview: System 6's grow image shows the
 // title bar seam and the scroll bar lanes, so the corner cell being dragged is
 // part of the ghost. Moving a window shows the plain outline instead.
+/**
+ * @param {DOMRect | { left: number, top: number, width: number, height: number }} rect
+ * @param {HTMLElement | null} [win]
+ */
 function createWindowOutline(rect, win = null) {
   const outline = document.createElement("div");
   outline.className = win ? "window-outline is-frame" : "window-outline";
   if (win) {
+    /** @type {HTMLElement | null} */
     const titleBar = win.querySelector(":scope > .title-bar");
     outline.style.setProperty("--outline-titlebar", `${Math.round(titleBar?.offsetHeight || 0)}px`);
     // Only a framed content area has lanes to preview.
@@ -6277,6 +6916,11 @@ function createWindowOutline(rect, win = null) {
   return outline;
 }
 
+/**
+ * @param {WindowResizeInput & { preventDefault: () => void, stopPropagation: () => void }} event
+ * @param {HTMLElement} win
+ * @param {string} [edge]
+ */
 function startWindowResize(event, win, edge = "right") {
   const originalStyle = win.getAttribute("style");
   const originalZoom = win.dataset.zoomed;
@@ -6288,7 +6932,7 @@ function startWindowResize(event, win, edge = "right") {
 
   event.preventDefault();
   event.stopPropagation();
-  focusWindow(win);
+  windowManagerFocusWindow(win);
   invalidateWindowAutoLayout(win);
   clearFinderContentFit(win, { preserveSize: true });
   // The grow box performs manual sizing, while the Zoom box chooses the
@@ -6312,7 +6956,9 @@ function startWindowResize(event, win, edge = "right") {
   rememberWindowFrame(win);
   win.dataset.zoomed = "false";
 
-  const handle = event.currentTarget;
+  // The grow box (or the element the gesture started on) is the event's target element.
+  // The grow box (or the element the gesture started on) is the event's target element.
+  const handle = /** @type {HTMLElement} */ (event.currentTarget);
   const rect = win.getBoundingClientRect();
   const startX = event.clientX;
   const startY = event.clientY;
@@ -6320,7 +6966,7 @@ function startWindowResize(event, win, edge = "right") {
   const startHeight = rect.height;
   const minWidth = Number.parseInt(getComputedStyle(win).minWidth, 10) || 300;
   const minHeight = 160;
-  const desktop = document.querySelector(".desktop");
+  const desktop = deskRoot();
   const desktopRect = desktop.getBoundingClientRect();
   const maxWidth = portraitFlow
     ? Math.max(minWidth, Math.min(desktopRect.width - 36, window.innerWidth - 36))
@@ -6346,6 +6992,10 @@ function startWindowResize(event, win, edge = "right") {
   let pendingWidth = startWidth;
   let pendingHeight = startHeight;
 
+  /**
+   * @param {number} width
+   * @param {number} height
+   */
   function applyWindowSize(width, height) {
     if (portraitFlow) {
       win.style.setProperty("--portrait-window-width", `${Math.round(width)}px`);
@@ -6357,6 +7007,10 @@ function startWindowResize(event, win, edge = "right") {
     }
   }
 
+  /**
+   * @param {PointerEvent} moveEvent
+   */
+  /** @param {WindowResizeInput} moveEvent */
   function resizeWindow(moveEvent) {
     if (event.pointerId != null && moveEvent.pointerId != null && event.pointerId !== moveEvent.pointerId) return;
     const dx = edge === "center" ? 0 : (moveEvent.clientX - startX) * (edge === "left" ? -1 : 1);
@@ -6376,16 +7030,19 @@ function startWindowResize(event, win, edge = "right") {
     applyWindowSize(width, height);
   }
 
+  /**
+   * @param {Partial<WindowResizeInput>} [stopEvent]
+   */
   function stopResize(stopEvent) {
     if (event.pointerId != null && stopEvent?.pointerId != null && event.pointerId !== stopEvent.pointerId) return;
-    window.removeEventListener("pointermove", resizeWindow);
-    window.removeEventListener("pointerup", stopResize);
-    window.removeEventListener("pointercancel", stopResize);
-    window.removeEventListener("blur", stopResize);
-    document.removeEventListener("ai-system6-themechange", stopResize);
-    window.removeEventListener("mousemove", resizeWindow);
-    window.removeEventListener("mouseup", stopResize);
-    if (["pointercancel", "blur", "ai-system6-themechange"].includes(stopEvent?.type)) {
+    window.removeEventListener("pointermove", /** @type {EventListener} */ (/** @type {unknown} */ (resizeWindow)));
+    window.removeEventListener("pointerup", /** @type {EventListener} */ (/** @type {unknown} */ (stopResize)));
+    window.removeEventListener("pointercancel", /** @type {EventListener} */ (/** @type {unknown} */ (stopResize)));
+    window.removeEventListener("blur", /** @type {EventListener} */ (/** @type {unknown} */ (stopResize)));
+    document.removeEventListener("ai-system6-themechange", /** @type {EventListener} */ (/** @type {unknown} */ (stopResize)));
+    window.removeEventListener("mousemove", /** @type {EventListener} */ (/** @type {unknown} */ (resizeWindow)));
+    window.removeEventListener("mouseup", /** @type {EventListener} */ (/** @type {unknown} */ (stopResize)));
+    if (/** @type {readonly unknown[]} */ (["pointercancel", "blur", "ai-system6-themechange"]).includes(stopEvent?.type)) {
       outline?.remove();
       if (originalStyle === null) win.removeAttribute("style");
       else win.setAttribute("style", originalStyle);
@@ -6396,7 +7053,7 @@ function startWindowResize(event, win, edge = "right") {
     // A drag that emitted no move event still has to land where it was released.
     if ((stopEvent?.type === "pointerup" || stopEvent?.type === "mouseup")
       && typeof stopEvent.clientX === "number") {
-      resizeWindow(stopEvent);
+      resizeWindow(/** @type {WindowResizeInput} */ (stopEvent));
     }
     if (outline) {
       outline.remove();
@@ -6404,16 +7061,16 @@ function startWindowResize(event, win, edge = "right") {
     }
     markWindowUserPositioned(win);
     if(win.dataset.window==="docMap"&&window.AISystem6DocMapLoaded)requestAnimationFrame(() => restoreDocMapCanvasView());
-    scheduleWorkingSessionSave?.();
+    window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
   }
 
-  window.addEventListener("pointermove", resizeWindow);
-  window.addEventListener("pointerup", stopResize);
-  window.addEventListener("pointercancel", stopResize);
-  window.addEventListener("blur", stopResize);
-  document.addEventListener("ai-system6-themechange", stopResize);
-  window.addEventListener("mousemove", resizeWindow);
-  window.addEventListener("mouseup", stopResize);
+  window.addEventListener("pointermove", /** @type {EventListener} */ (/** @type {unknown} */ (resizeWindow)));
+  window.addEventListener("pointerup", /** @type {EventListener} */ (/** @type {unknown} */ (stopResize)));
+  window.addEventListener("pointercancel", /** @type {EventListener} */ (/** @type {unknown} */ (stopResize)));
+  window.addEventListener("blur", /** @type {EventListener} */ (/** @type {unknown} */ (stopResize)));
+  document.addEventListener("ai-system6-themechange", /** @type {EventListener} */ (/** @type {unknown} */ (stopResize)));
+  window.addEventListener("mousemove", /** @type {EventListener} */ (/** @type {unknown} */ (resizeWindow)));
+  window.addEventListener("mouseup", /** @type {EventListener} */ (/** @type {unknown} */ (stopResize)));
   return { move: resizeWindow, stop: stopResize };
 }
 
@@ -6447,20 +7104,20 @@ function syncIconColumnDensity() {
 }
 
 function installGrowBoxes() {
-  document.querySelectorAll(".window").forEach((win) => {
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".window")).forEach((win) => {
     if (!isResizableWindow(win) || win.querySelector(".grow-box")) return;
 
     const growBox = document.createElement("button");
     growBox.className = "grow-box";
     growBox.type = "button";
     growBox.setAttribute("data-i18n-aria-label", "grow_box_aria");
-    growBox.setAttribute("aria-label", typeof t === "function" ? t("grow_box_aria") : "Resize window");
+    growBox.setAttribute("aria-label", typeof tr === "function" ? tr("grow_box_aria") : "Resize window");
     growBox.dataset.balloonHelp = "balloon_grow_box";
     growBox.addEventListener("pointerdown", (event) => startWindowResize(event, win));
     growBox.addEventListener("mousedown", (event) => startWindowResize(event, win));
     // Keyboard: arrows on the focused grow box size the window (Shift: x4), through the drag's own clamps.
     growBox.onkeydown = (e) => {
-      const s = e.shiftKey ? 64 : 16, d = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key];
+      const s = e.shiftKey ? 64 : 16, d = /** @type {Record<string, [number, number]>} */ ({ ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] })[e.key];
       const r = d && startWindowResize({ preventDefault() {}, stopPropagation() {}, currentTarget: growBox, clientX: 0, clientY: 0 }, win);
       if (!r) return;
       e.preventDefault();
@@ -6472,29 +7129,35 @@ function installGrowBoxes() {
 }
 
 let tileRequest = 0;
+/**
+ * @param {HTMLElement[] | null} [candidateWindows]
+ */
 async function tileWindows(candidateWindows = null) {
   const ticket = ++tileRequest;
   const candidates = getTileCandidateWindows();
   const windows = Array.isArray(candidateWindows)
     ? candidates.filter((win) => candidateWindows.includes(win)) : candidates;
   if (!windows.length) return false;
+  /** @type {[HTMLElement, string | null, string][]} */
   const before = windows.map((win) => [win, win.getAttribute("style"), win.className]);
   try {
     await ensureLazySystemModule("app/core/windowshade.js", "AISystem6WindowShadeLoaded");
     if (ticket !== tileRequest || before.some(([win, style, classes]) => !win.isConnected
       || win.getAttribute("style") !== style || win.className !== classes)) return false;
-    return window.AISystem6WindowShade.tile(windows).ok;
+    // ensureLazySystemModule resolved, so the WindowShade module is installed.
+    return /** @type {{ ok?: boolean }} */ (/** @type {NonNullable<Window["AISystem6WindowShade"]>} */ (window.AISystem6WindowShade).tile(windows)).ok;
   } catch (error) {
     console.warn("Window tiling could not load", error);
-    setStatus(t("windows_tile_no_room"));
+    setStatus(tr("windows_tile_no_room"));
     return false;
   }
 }
 
 function hideSidebars() {
-  sidebarWindowNames().forEach((name) => closeWindow(name, true));
-  openWindow("assistant");
-  if (!getWindow("teachText").classList.contains("is-hidden")) {
-    focusWindow(getWindow("teachText"));
+  window.AISystem6WindowRegistry.sidebarWindowNames().forEach((name) => windowManagerCloseWindow(name, true));
+  windowManagerOpenWindow("assistant");
+  // TeachText is a static window in index.html.
+  if (!/** @type {HTMLElement} */ (windowManagerGetWindow("teachText")).classList.contains("is-hidden")) {
+    windowManagerFocusWindow(windowManagerGetWindow("teachText"));
   }
 }

@@ -4,12 +4,14 @@
 // on behaviour rather than on source text.
 
 import assert from "node:assert/strict";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { test } from "node:test";
 
 const load = (path) => readFileSync(new URL(`../../apps/desktop/app/${path}`, import.meta.url), "utf8");
-const context = vm.createContext({});
+const context = vm.createContext({})
+installTrBridge(context);;
 vm.runInContext(load("features/liquid-cover-model.js"), context);
 vm.runInContext(load("core/edit-assets.js"), context);
 const M = context.AISystem6CoverModel;
@@ -195,7 +197,8 @@ function cutoutFixture() {
     caches: { open: async () => cache, delete: async () => true },
     document: {},
   };
-  const ctx = vm.createContext(sandbox);
+  const ctx = vm.createContext(sandbox)
+installTrBridge(ctx);;
   vm.runInContext(load("features/liquid-cover-cutout.js"), ctx);
   return { api: sandbox.window.AISystem6CoverCutout, stored, ctx };
 }

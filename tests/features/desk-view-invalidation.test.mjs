@@ -7,7 +7,17 @@ import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
 
 const test = createFeatureTest("desk-view-invalidation");
 
-const vmw = createAppBootVm();
+// The record change feed is a private function of persistence-status.js; its one
+// public door is the "desk-records" message another window broadcasts on the
+// live-progress channel. A BroadcastChannel stand-in lets the test be that window.
+const channels = [];
+class FakeBroadcastChannel {
+  constructor(name) { this.name = name; this.listeners = []; channels.push(this); }
+  addEventListener(type, handler) { if (type === "message") this.listeners.push(handler); }
+  postMessage() {}
+  close() {}
+}
+const vmw = createAppBootVm({ BroadcastChannel: FakeBroadcastChannel });
 const run = (code) => vmw.run(code);
 
 // Record what would be scheduled, and drive the flush by hand.
@@ -38,6 +48,10 @@ run(`
   window.AISystem6StorageTransactions = Object.assign({}, window.AISystem6StorageTransactions, {
     transactionDone: async () => {},
   });
+  window.AISystem6StoragePort = Object.assign({}, window.AISystem6StoragePort, {
+    readBatch: async (ops) => ops.map((op) => ({ op, ok: true, value: window.__stored.get(op.key) ?? null })),
+    get: async (store, key) => window.__stored.get(key) ?? null,
+  });
   chatFiles.length = 0;
   scraps.length = 0;
   trashItems.length = 0;
@@ -54,7 +68,9 @@ const scheduleFor = async (changes, deletes = []) => {
     });
   `);
   run("window.__scheduled = []");
-  await run(`applyDeskRecordChanges(${JSON.stringify({ changes, deletes })})`);
+  const message = { from: "another-window", type: "desk-records", changes, deletes };
+  channels.forEach((channel) => channel.listeners.forEach((listener) => listener({ data: message })));
+  await new Promise((resolve) => setTimeout(resolve, 25));
   return run("window.__scheduled.slice()");
 };
 

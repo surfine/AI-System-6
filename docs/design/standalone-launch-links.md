@@ -43,7 +43,7 @@ of the desktop stays one obvious step away.
 | Zoom state | same module + `apps/desktop/app/core/working-session.js` — windows persist `dataset.zoomed`; the title-bar zoom box toggles it | Fullscreen can be the existing zoom, persisted like a normal window state |
 | Lazy app loading | `window.AISystem6Runtime.registerLazyCommand(...)` | Cold links don’t pay for loading unopened games |
 | Boot query parsing | `apps/desktop/app.js` already reads `window.location.search` at boot (e.g. `debugTheme`) | A boot-time `launch=` param fits the existing pattern |
-| Separate feature page | `apps/desktop/endfield-terminal.html` ships as its own published page | Web fallback/landing options already exist |
+| Separate feature page | Extracted apps have their own page under `/apps/<id>/` (Endfield Terminal: `/apps/endfield-terminal/terminal/`) | Web fallback/landing options already exist |
 | macOS shell | `platform/macos/shell/macos-webview/Sources/AISystem6Shell/main.swift` (currently CLI args only) | Needs URL-scheme registration to become a link target |
 | Mobile immersive states | `apps/desktop/styles/60-responsive.css` (`is-mobile-fullscreen`, `mobile-immersive-landscape`) | Phone links can hand the whole screen to the app |
 

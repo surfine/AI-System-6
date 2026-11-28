@@ -1,3 +1,4 @@
+// @ts-check
 // First-party Control Strip module descriptors.
 //
 // This file is the single source for the eleven built-in modules. It installs
@@ -34,7 +35,7 @@ function controlStripCurrentModelStatus() {
     ready = true;
     name = typeof getLocalModelDisplayName === "function"
       ? getLocalModelDisplayName()
-      : t("local_model");
+      : tr("local_model");
     mode = "local";
   }
   return { ready, name, mode };
@@ -60,10 +61,11 @@ function controlStripVolumeLevel() {
 }
 
 function controlStripEnsureSoundscapeRuntime() {
-  if (typeof ensureSoundscapeModule !== "function") return Promise.resolve(true);
-  return ensureSoundscapeModule().then(() => window.AISystem6Soundscape?.ensureRuntime?.());
+  if (typeof window.AISystem6LazyLoader.ensureSoundscapeModule !== "function") return Promise.resolve(true);
+  return window.AISystem6LazyLoader.ensureSoundscapeModule().then(() => window.AISystem6Soundscape?.ensureRuntime?.());
 }
 
+/** @param {any} [listener] */
 function controlStripSubscribeSoundscape(listener) {
   if (typeof window.AISystem6Soundscape?.subscribePlayer === "function") {
     return window.AISystem6Soundscape.subscribePlayer(listener);
@@ -73,6 +75,7 @@ function controlStripSubscribeSoundscape(listener) {
   return null;
 }
 
+/** @param {any} [listener] */
 function controlStripSubscribeClock(listener) {
   // The desk already ticks its clock once per displayed minute; a second,
   // one-second hand here refreshed the same minute sixty times over for one
@@ -83,6 +86,7 @@ function controlStripSubscribeClock(listener) {
   return () => window.clearInterval(timer);
 }
 
+/** @param {any} [listener] */
 function controlStripSubscribeNotifications(listener) {
   const indicator = document.querySelector("#notification-center-button");
   if (!indicator || typeof MutationObserver === "undefined") return null;
@@ -94,21 +98,24 @@ function controlStripSubscribeNotifications(listener) {
 // Whether the desk would actually run a command right now, read from the one
 // map the menu rows already use. Mirroring the conditions here would let the
 // tile offer a command the menu knows is unavailable.
+/** @param {any} [action] */
 function controlStripActionAvailable(action) {
   if (typeof getActionAvailability !== "function") return true;
   return getActionAvailability()[action] !== false;
 }
 
+/** @param {any} [source] */
 function controlStripSoundscapeSourceLabel(source) {
-  if (source === "system") return t("soundscape_system_source");
-  if (source === "local") return t("soundscape_local_source");
-  return t("soundscape_no_source");
+  if (source === "system") return tr("soundscape_system_source");
+  if (source === "local") return tr("soundscape_local_source");
+  return tr("soundscape_no_source");
 }
 
 const controlStripBuiltinModules = Object.freeze([
   {
     id: "soundscape",
     labelKey: "control_strip_soundscape",
+    /** @param {any} [state] */
     icon: (state) => (state.isPlaying ? "pause" : "play"),
     finderIcon: "soundscape",
     miniPlayer: true,
@@ -136,46 +143,46 @@ const controlStripBuiltinModules = Object.freeze([
       const items = [];
       items.push({
         type: "label",
-        label: snap.currentTitle || t("control_strip_soundscape_no_track"),
+        label: snap.currentTitle || tr("control_strip_soundscape_no_track"),
       });
       items.push({ type: "label", label: controlStripSoundscapeSourceLabel(snap.source) });
       items.push({ type: "separator" });
       items.push({
         type: "action",
-        label: t("control_strip_soundscape_previous"),
+        label: tr("control_strip_soundscape_previous"),
         run: () => window.AISystem6Soundscape?.runMenuCommand?.("previous"),
       });
       items.push({
         type: "action",
-        label: t(snap.isPlaying ? "control_strip_soundscape_pause" : "control_strip_soundscape_play"),
+        label: tr(snap.isPlaying ? "control_strip_soundscape_pause" : "control_strip_soundscape_play"),
         run: () => window.AISystem6Soundscape?.runMenuCommand?.("toggle-play"),
       });
       items.push({
         type: "action",
-        label: t("control_strip_soundscape_next"),
+        label: tr("control_strip_soundscape_next"),
         run: () => window.AISystem6Soundscape?.runMenuCommand?.("next"),
       });
       items.push({ type: "separator" });
       items.push({
         type: "action",
-        label: t("control_strip_soundscape_shuffle"),
+        label: tr("control_strip_soundscape_shuffle"),
         checked: snap.shuffle === true,
         run: () => window.AISystem6Soundscape?.runMenuCommand?.("shuffle"),
       });
       items.push({
         type: "action",
-        label: t("control_strip_soundscape_repeat"),
+        label: tr("control_strip_soundscape_repeat"),
         checked: snap.repeat !== undefined && snap.repeat !== "off",
         run: () => window.AISystem6Soundscape?.runMenuCommand?.("repeat"),
       });
       items.push({
         type: "action",
-        label: t("control_strip_soundscape_mute"),
+        label: tr("control_strip_soundscape_mute"),
         checked: volume?.muted === true,
         run: () => window.AISystem6Soundscape?.runMenuCommand?.("toggle-mute"),
       });
       items.push({ type: "separator" });
-      items.push({ type: "action", label: t("control_strip_open_soundscape"), run: () => openWindow("soundscape") });
+      items.push({ type: "action", label: tr("control_strip_open_soundscape"), run: () => window.AISystem6WindowManager.openWindow("soundscape") });
       return items;
     },
   },
@@ -194,11 +201,13 @@ const controlStripBuiltinModules = Object.freeze([
         ? { state: "ready", detail: project.name, source: "project-disk" }
         : { state: "unknown", detail: "", source: "project-disk" };
     },
+    /** @param {any} [popover] */
     renderMenu: (popover) => renderProjectSwitcher(popover),
   },
   {
     id: "model",
     labelKey: "control_strip_model",
+    /** @param {any} [state] */
     icon: (state) => (state.state === "ready" ? "cloudModel" : "cloudModelOff"),
     finderIcon: "cloudModel",
     defaultOrder: 2,
@@ -209,8 +218,9 @@ const controlStripBuiltinModules = Object.freeze([
       const status = controlStripCurrentModelStatus();
       return status.ready
         ? { state: "ready", detail: status.name, source: "model-config", mode: status.mode }
-        : { state: "idle", detail: t("control_strip_model_not_ready"), source: "model-config" };
+        : { state: "idle", detail: tr("control_strip_model_not_ready"), source: "model-config" };
     },
+    /** @param {any} [popover] */
     renderMenu: (popover) => window.renderCloudModelPopover?.(popover),
   },
   {
@@ -225,20 +235,20 @@ const controlStripBuiltinModules = Object.freeze([
       if (typeof writingBellRunning === "undefined") return { state: "unknown", detail: "", source: "writing-bell" };
       return {
         state: "ready",
-        detail: writingBellRunning ? t("bell_running", writingBellModeLabel()) : t("bell_ready"),
+        detail: writingBellRunning ? tr("bell_running", writingBellModeLabel()) : tr("bell_ready"),
         source: "writing-bell",
       };
     },
     menu: () => [
       {
         type: "action",
-        label: t("control_strip_writing_bell_on"),
+        label: tr("control_strip_writing_bell_on"),
         checked: writingBellRunning === true,
         run: () => startWritingBell(),
       },
       {
         type: "action",
-        label: t("control_strip_writing_bell_off"),
+        label: tr("control_strip_writing_bell_off"),
         checked: writingBellRunning !== true,
         run: () => pauseWritingBell(),
       },
@@ -262,13 +272,13 @@ const controlStripBuiltinModules = Object.freeze([
       const theme = window.AISystem6Theme?.getTheme?.(getCurrentTheme());
       return {
         state: "ready",
-        detail: t(theme?.labelKey || "theme_classic"),
+        detail: tr(theme?.labelKey || "theme_classic"),
         source: "appearance",
       };
     },
     menu: () => (window.AISystem6Theme?.getReleaseReadyThemes?.() || window.AISystem6Theme?.themes || []).map((theme) => ({
       type: "action",
-      label: t(theme.labelKey),
+      label: tr(theme.labelKey),
       checked: theme.id === getCurrentTheme(),
       run: () => applyTheme(theme.id),
     })),
@@ -287,20 +297,20 @@ const controlStripBuiltinModules = Object.freeze([
       }
       return {
         state: "ready",
-        detail: t(balloonHelpEnabled ? "control_strip_balloon_help_on" : "control_strip_balloon_help_off"),
+        detail: tr(balloonHelpEnabled ? "control_strip_balloon_help_on" : "control_strip_balloon_help_off"),
         source: "balloon-help",
       };
     },
     menu: () => [
       {
         type: "action",
-        label: t("control_strip_balloon_help_on"),
+        label: tr("control_strip_balloon_help_on"),
         checked: balloonHelpEnabled === true,
         run: () => setBalloonHelpEnabled(true),
       },
       {
         type: "action",
-        label: t("control_strip_balloon_help_off"),
+        label: tr("control_strip_balloon_help_off"),
         checked: balloonHelpEnabled !== true,
         run: () => setBalloonHelpEnabled(false),
       },
@@ -320,6 +330,7 @@ const controlStripBuiltinModules = Object.freeze([
     // so a silent desk still shows no player.
     id: "nowPlaying",
     labelKey: "control_strip_now_playing",
+    /** @param {any} [state] */
     icon: (state) => (state.playing ? "play" : "speaker"),
     finderIcon: "soundscape",
     defaultOrder: 6,
@@ -327,6 +338,7 @@ const controlStripBuiltinModules = Object.freeze([
     openOwner: "soundscape",
     ensureRuntime: controlStripEnsureSoundscapeRuntime,
     subscribe: controlStripSubscribeSoundscape,
+    /** @param {any} [state] */
     gauge: (state) => (state.state === "ready" ? { ratio: (state.level || 0) / 7 } : null),
     state: () => {
       const player = controlStripPlayerSnapshot();
@@ -339,13 +351,13 @@ const controlStripBuiltinModules = Object.freeze([
         state: "ready",
         // Say what is sounding, not what could sound. A muted desk is not
         // playing, whatever the transport thinks.
-        detail: !title ? t("control_strip_now_playing_idle")
+        detail: !title ? tr("control_strip_now_playing_idle")
           : playing && level > 0 ? title
           // Muted is not paused. The transport is still running; it is the
           // desk that has been turned down, and saying "paused" would report
           // the wrong thing about the player.
-          : playing ? t("control_strip_now_playing_muted", title)
-          : t("control_strip_now_playing_paused", title),
+          : playing ? tr("control_strip_now_playing_muted", title)
+          : tr("control_strip_now_playing_paused", title),
         source: "soundscape",
         level,
         playing: playing && level > 0,
@@ -357,25 +369,25 @@ const controlStripBuiltinModules = Object.freeze([
       if (player?.queue?.length) {
         items.push({
           type: "action",
-          label: player.isPlaying ? t("control_strip_pause") : t("control_strip_play"),
+          label: player.isPlaying ? tr("control_strip_pause") : tr("control_strip_play"),
           run: () => window.AISystem6Soundscape?.runMenuCommand?.("toggle-play"),
         });
-        items.push({ type: "action", label: t("control_strip_previous"), run: () => window.AISystem6Soundscape?.runMenuCommand?.("previous") });
-        items.push({ type: "action", label: t("control_strip_next"), run: () => window.AISystem6Soundscape?.runMenuCommand?.("next") });
+        items.push({ type: "action", label: tr("control_strip_previous"), run: () => window.AISystem6Soundscape?.runMenuCommand?.("previous") });
+        items.push({ type: "action", label: tr("control_strip_next"), run: () => window.AISystem6Soundscape?.runMenuCommand?.("next") });
         items.push({ type: "separator" });
       }
       const level = controlStripVolumeLevel();
-      items.push({ type: "section-label", label: t("control_strip_desk_sound") });
+      items.push({ type: "section-label", label: tr("control_strip_desk_sound") });
       for (let index = 0; index < 8; index += 1) {
         items.push({
           type: "action",
-          label: index === 0 ? t("control_strip_volume_off") : t("control_strip_volume_level", index),
+          label: index === 0 ? tr("control_strip_volume_off") : tr("control_strip_volume_level", index),
           checked: level === index,
           run: () => window.AISystem6Soundscape?.setVolumeLevel?.(index),
         });
       }
       items.push({ type: "separator" });
-      items.push({ type: "action", label: t("control_strip_open_soundscape"), run: () => openWindow("soundscape") });
+      items.push({ type: "action", label: tr("control_strip_open_soundscape"), run: () => window.AISystem6WindowManager.openWindow("soundscape") });
       return items;
     },
   },
@@ -393,12 +405,12 @@ const controlStripBuiltinModules = Object.freeze([
     defaultEnabled: true,
     state: () => ({
       state: "ready",
-      detail: t(isMultiFinderMode() ? "multifinder" : "finder"),
+      detail: tr(isMultiFinderMode() ? "multifinder" : "finder"),
       source: "finder-environment",
     }),
     menu: () => [
-      { type: "action", label: t("finder_environment_single_label"), checked: !isMultiFinderMode(), run: () => setFinderEnvironment("finder") },
-      { type: "action", label: t("finder_environment_multi_label"), checked: isMultiFinderMode(), run: () => setFinderEnvironment("multifinder") },
+      { type: "action", label: tr("finder_environment_single_label"), checked: !isMultiFinderMode(), run: () => setFinderEnvironment("finder") },
+      { type: "action", label: tr("finder_environment_multi_label"), checked: isMultiFinderMode(), run: () => setFinderEnvironment("multifinder") },
     ],
   },
   {
@@ -419,12 +431,12 @@ const controlStripBuiltinModules = Object.freeze([
     state: () => ({
       state: "ready",
       detail: unreadSystemNotifications > 0
-        ? t("notification_center_unread", unreadSystemNotifications)
-        : t("notifications_empty"),
+        ? tr("notification_center_unread", unreadSystemNotifications)
+        : tr("notifications_empty"),
       source: "system-notifications",
     }),
     menu: () => [
-      { type: "action", label: t("notification_center"), run: () => openWindow("notificationCenter") },
+      { type: "action", label: tr("notification_center"), run: () => window.AISystem6WindowManager.openWindow("notificationCenter") },
     ],
   },
   {
@@ -444,8 +456,8 @@ const controlStripBuiltinModules = Object.freeze([
     subscribe: controlStripSubscribeClock,
     state: () => ({ state: "ready", detail: formatSystemClockTime(), source: "system-clock" }),
     menu: () => [
-      { type: "action", label: t("alarm_clock"), run: () => openWindow("alarmClock") },
-      { type: "action", label: t("system_status"), run: () => openWindow("systemStatus") },
+      { type: "action", label: tr("alarm_clock"), run: () => window.AISystem6WindowManager.openWindow("alarmClock") },
+      { type: "action", label: tr("system_status"), run: () => window.AISystem6WindowManager.openWindow("systemStatus") },
     ],
   },
   {
@@ -470,6 +482,7 @@ const controlStripBuiltinModules = Object.freeze([
     // is the classic stand-in that points back at where the real item lives
     // (System 7 evidence, adopted as a metaphor only), and an unmarked page is
     // a desk holding nothing.
+    /** @param {any} [state] */
     icon: (state) => (state.state === "ready" ? "alias" : "document"),
     finderIcon: "alias",
     defaultOrder: 10,
@@ -482,26 +495,26 @@ const controlStripBuiltinModules = Object.freeze([
       // How long ago stays off the tile: a strip button that rewrites itself
       // every minute is movement without news. The menu says it on arrival.
       return hasHeldPlace()
-        ? { state: "ready", detail: t("control_strip_held_place_at", heldPlaceWhere()), source: "held-place" }
-        : { state: "idle", detail: t("control_strip_held_place_none"), source: "held-place" };
+        ? { state: "ready", detail: tr("control_strip_held_place_at", heldPlaceWhere()), source: "held-place" }
+        : { state: "idle", detail: tr("control_strip_held_place_none"), source: "held-place" };
     },
     menu: () => {
       const held = typeof hasHeldPlace === "function" && hasHeldPlace();
       const items = [];
-      if (held) items.push({ type: "label", label: t("control_strip_held_place_since", heldPlaceAgo()) });
+      if (held) items.push({ type: "label", label: tr("control_strip_held_place_since", heldPlaceAgo()) });
       // The rows never move with the state. Only the middle row's own label
       // changes, and only because it names the place it would take you back to.
       items.push({
         type: "action",
-        label: t("hold_that_thought"),
+        label: tr("hold_that_thought"),
         disabled: !controlStripActionAvailable("hold-that-thought"),
-        run: () => handleAction("hold-that-thought"),
+        run: () => window.AISystem6Actions.handleAction("hold-that-thought"),
       });
       items.push({
         type: "action",
         label: heldPlaceResumeLabel(),
         disabled: !held,
-        run: () => handleAction("resume-my-place"),
+        run: () => window.AISystem6Actions.handleAction("resume-my-place"),
       });
       return items;
     },

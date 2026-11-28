@@ -1,0 +1,32 @@
+{
+  "id": "hostile-app",
+  "version": "1.0.0",
+  "protocol": 1,
+  "kit": ">=1 <2",
+  "windows": [
+    {
+      "window": "hostileApp",
+      "app": "hostileApp",
+      "entry": "index.html",
+      "titleKey": "hostile_title",
+      "size": { "width": "560px", "height": "520px" },
+      "capabilities": ["state"],
+      "menus": []
+    }
+  ],
+  "intents": [],
+  "strings": {
+    "en": {
+      "hostile_title": "Hostile Test App",
+      "hostile_intro": "This app tries to reach the desk outside the bridge, then writes down what happened.",
+      "hostile_connecting": "Connecting through the bridge…",
+      "hostile_done": "Attempts finished."
+    },
+    "zh": {
+      "hostile_title": "惡意測試應用",
+      "hostile_intro": "這個應用會繞過橋接去碰桌面，然後把結果寫下來。",
+      "hostile_connecting": "正在透過橋接連線…",
+      "hostile_done": "嘗試已完成。"
+    }
+  }
+}

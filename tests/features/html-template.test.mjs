@@ -70,14 +70,64 @@ const returnsMarkup = (fn) => {
   });
   return found;
 };
-const markupFunctions = new Set(["renderSystemIcon"]);
-for (const { ast } of parsed) {
+// Functions that return markup, resolved by name. The classic scripts share one
+// global scope, so a helper defined in one file is callable from another. A
+// generated bundle (app/islands/*.js) is its own module with minified local
+// names: `function r()` in one bundle is not the `r` of another, and treating
+// them as one name flagged `mountedFileMeta` in desk-text-disk.js because
+// desk-finder.js happened to minify its markup builder to `r` (ticket 2,
+// batch 5). Bundle definitions are therefore collected per file; classic ones
+// stay global.
+const isGeneratedBundle = (path) => path.startsWith("app/islands/");
+// A name that a file declares more than once, or uses as a parameter, may mean
+// two different things at two places (minified bundles reuse short names, and a
+// callback parameter shadows a top-level helper). Such a name is not trusted as
+// "returns markup": the analysis skips it instead of guessing, so a local
+// string like the clipping's escaped source label is not read as owned markup.
+const ambiguityFor = (ast) => {
+  const counts = new Map();
+  const params = new Set();
   visitAll(ast, (node) => {
-    if (node.type === "FunctionDeclaration" && node.id && returnsMarkup(node)) markupFunctions.add(node.id.name);
-    if (node.type === "VariableDeclarator" && node.id.type === "Identifier"
-      && /FunctionExpression$/.test(node.init?.type ?? "") && returnsMarkup(node.init)) markupFunctions.add(node.id.name);
+    if (node.type === "FunctionDeclaration" || node.type === "FunctionExpression" || node.type === "ArrowFunctionExpression") {
+      for (const param of node.params ?? []) if (param.type === "Identifier") params.add(param.name);
+    }
+    if (node.type === "CatchClause" && node.param?.type === "Identifier") params.add(node.param.name);
+    if (node.type === "FunctionDeclaration" && node.id) counts.set(node.id.name, (counts.get(node.id.name) || 0) + 1);
+    if (node.type === "VariableDeclarator" && node.id.type === "Identifier") counts.set(node.id.name, (counts.get(node.id.name) || 0) + 1);
   });
+  return (name) => (counts.get(name) || 0) <= 1 && !params.has(name);
+};
+const collectMarkupFunctions = (ast, target) => {
+  visitAll(ast, (node) => {
+    if (node.type === "FunctionDeclaration" && node.id && returnsMarkup(node)) target.add(node.id.name);
+    if (node.type === "VariableDeclarator" && node.id.type === "Identifier"
+      && /FunctionExpression$/.test(node.init?.type ?? "") && returnsMarkup(node.init)) target.add(node.id.name);
+  });
+};
+const globalMarkupFunctions = new Set(["renderSystemIcon"]);
+for (const { path, ast } of parsed) {
+  if (isGeneratedBundle(path)) continue;
+  const declared = new Set();
+  collectMarkupFunctions(ast, declared);
+  const isUnambiguous = ambiguityFor(ast);
+  for (const name of declared) if (isUnambiguous(name)) globalMarkupFunctions.add(name);
 }
+// Each file resolves against the classic globals minus the names it shadows,
+// plus its own unambiguous markup declarations.
+const bundleMarkupFunctions = new Map();
+const fileAmbiguity = new Map();
+for (const { path, ast } of parsed) {
+  const isUnambiguous = ambiguityFor(ast);
+  fileAmbiguity.set(path, isUnambiguous);
+  const set = new Set([...globalMarkupFunctions].filter(isUnambiguous));
+  if (isGeneratedBundle(path)) {
+    const declared = new Set();
+    collectMarkupFunctions(ast, declared);
+    for (const name of declared) if (isUnambiguous(name)) set.add(name);
+  }
+  bundleMarkupFunctions.set(path, set);
+}
+let markupFunctions = bundleMarkupFunctions.get(parsed[0]?.path) || globalMarkupFunctions;
 // What an interpolation hands html``: follow the value, not every subexpression.
 function markupValues(node, out) {
   if (!node || isRaw(node)) return out;
@@ -106,9 +156,11 @@ const unescapedMarkup = [];
 const shadowed = [];
 for (const { path, source, ast } of parsed) {
   const line = (node) => source.slice(0, node.start).split("\n").length;
+  const isUnambiguous = fileAmbiguity.get(path) || (() => true);
+  markupFunctions = bundleMarkupFunctions.get(path) || globalMarkupFunctions;
   markupVariables = new Set();
   visitAll(ast, (node) => {
-    if (node.type === "VariableDeclarator" && node.id.type === "Identifier" && node.init && markupValues(node.init, []).length) markupVariables.add(node.id.name);
+    if (node.type === "VariableDeclarator" && node.id.type === "Identifier" && node.init && isUnambiguous(node.id.name) && markupValues(node.init, []).length) markupVariables.add(node.id.name);
   });
   visitAll(ast, (node) => {
     if (isHtmlTag(node)) {
@@ -128,6 +180,6 @@ for (const { path, source, ast } of parsed) {
 }
 test.assert(unescapedMarkup.length === 0, `owned markup enters html\`\` through html.raw: ${unescapedMarkup.join(" | ")}`);
 test.assert(shadowed.length === 0, `no scope that uses html\`\` declares its own html: ${shadowed.join(" | ")}`);
-test.assert(markupFunctions.size > 20, `the markup-helper census found the helpers it guards (${markupFunctions.size})`);
+test.assert(globalMarkupFunctions.size > 20, `the markup-helper census found the helpers it guards (${globalMarkupFunctions.size})`);
 
 test.finish();

@@ -2,6 +2,7 @@
 // handover — range capture through the REAL Ledger adapter, blank ≠ zero,
 // hidden sheets out by default, declared-span application, embed source state.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 
@@ -26,7 +27,8 @@ function makeContext() {
     body: { appendChild() {}, removeChild() {} }, documentElement: { style: { setProperty() {} } },
     head: { appendChild(el) { queueMicrotask(() => { try { vm.runInContext(read(el.src), context, { filename: el.src }); el.onload(); } catch (error) { el.onerror(new Error(String(error && error.message || error))); } }); } },
   };
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
   return context;
 }
 

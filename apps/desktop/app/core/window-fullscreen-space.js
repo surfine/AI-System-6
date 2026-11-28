@@ -1,3 +1,4 @@
+// @ts-check
 // The full-screen space: how a window gets there and back, and what the
 // display's edges do while it is there. Loaded by window-fullscreen.js only in
 // an era that has full screen; that module owns the state (frame, owner,
@@ -25,14 +26,17 @@
   if (window.AISystem6FullscreenSpaceLoaded) return;
 
   const duration = 500;
+  /** @type {any} */
   let running = null;
+  /** @type {any} */
   let dockZone = null;
+  /** @type {any} */
   let exitButton = null;
 
   const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
 
   function stop() {
-    running?.forEach((animation) => animation.cancel());
+    running?.forEach((/** @type {any} */ animation) => animation.cancel());
     running = null;
     document.body.classList.remove("fullscreen-space-moving");
   }
@@ -41,6 +45,7 @@
   // carries the opposite offset and only its own growth shows on the display.
   // `from` is where the window was before the state changed; its present rect
   // is where it lands. Both transforms share one easing, so the sum is exact.
+  /** @param {any} [win] @param {any} [from] @param {any} [entering] */
   function play(win, from, entering) {
     stop();
     const desk = win.closest(".desktop");
@@ -73,12 +78,14 @@
   }
 
   // ---- The bottom edge: the Dock ------------------------------------------
+  /** @param {any} [on] */
   function revealDock(on) {
     if (document.body.classList.contains("fullscreen-dock-revealed") === on) return;
     document.body.classList.toggle("fullscreen-dock-revealed", on);
     window.AISystem6DeskDock?.sync?.();
   }
 
+  /** @param {any} [event] */
   function onPointerOver(event) {
     if (!document.body.classList.contains("fullscreen-dock-revealed")) return;
     if (event.target.closest?.(".desk-dock, .desk-dock-menu, .fullscreen-dock-reveal")) return;
@@ -86,6 +93,7 @@
   }
 
   // ---- Lion's exit button in the menu bar ---------------------------------
+  /** @param {any} [win] */
   function showExitButton(win) {
     if (window.AISystem6Theme?.getCurrentTheme?.() !== "lion") return;
     const bar = document.querySelector(".menu-bar");
@@ -94,11 +102,12 @@
     exitButton.type = "button";
     exitButton.className = "fullscreen-exit-button";
     exitButton.dataset.i18nAriaLabel = "window_exit_full_screen";
-    exitButton.setAttribute("aria-label", t("window_exit_full_screen"));
+    exitButton.setAttribute("aria-label", tr("window_exit_full_screen"));
     exitButton.addEventListener("click", () => window.AISystem6WindowFullscreen?.exit(win));
     bar.append(exitButton);
   }
 
+  /** @param {any} [win] @param {any} [from] */
   function entered(win, from) {
     dockZone ||= Object.assign(document.createElement("div"), { className: "fullscreen-dock-reveal" });
     dockZone.setAttribute("aria-hidden", "true");
@@ -109,6 +118,7 @@
     play(win, from, true);
   }
 
+  /** @param {any} [win] @param {any} [from] */
   function exited(win, from) {
     dockZone?.remove();
     document.removeEventListener("pointerover", onPointerOver);

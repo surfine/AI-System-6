@@ -64,12 +64,16 @@ const budget = JSON.parse(readFileSync(budgetPath, "utf8"));
 // runs the shipped code, unlike the classic scripts a text `read()` only
 // spells. agent-runtime.test.mjs was executing two shared runtimes through
 // createRequire and counted as static because this signal could not see it.
-const executingSignal = /node:vm|boot-vm\.mjs|draft-desk-vm\.mjs|write-lease-vm\.mjs|backup-vm\.mjs|app-boot-vm\.mjs|^\.\.\/\.\.\/(?:functions\/(?:_lib|api)|workers|apps\/server|apps\/desktop\/app|platform\/macos\/tinyjs\/src\/node)\//;
+const executingSignal = /node:vm|boot-vm\.mjs|draft-desk-vm\.mjs|write-lease-vm\.mjs|backup-vm\.mjs|app-boot-vm\.mjs|^\.\.\/\.\.\/(?:functions\/(?:_lib|api)|workers|apps\/server|apps\/desktop\/app|packages\/ais6-app|platform\/macos\/tinyjs\/src\/node)\//;
 const suiteInfrastructure = new Set([
   "static-contract-ratchet.test.mjs",
   "gate-self-proof.test.mjs",
   "development-feedback.test.mjs",
   "generated-assets-cache.test.mjs",
+  // Runs the real SDK site and catalogue generators and compares their output;
+  // a claim about generated documentation and a generated catalogue, not about
+  // app code a VM harness could boot.
+  "app-sdk.test.mjs",
   // Executes the snapshot retry helper and checks its wiring: tooling
   // infrastructure, like the generator-cache contract above.
   "appearance-snapshot-retry.test.mjs",

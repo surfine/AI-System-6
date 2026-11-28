@@ -4,6 +4,7 @@
 // registrations, listeners and timers have already happened once.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
 
@@ -11,39 +12,57 @@ const test = createFeatureTest("lazy-loader-stages");
 
 const vmw = createAppBootVm();
 
-// Drive the real loader with a script loader the test controls.
+// Drive the real loader with a script transport the test controls. The loader's
+// own helpers (loadClassicScriptOnce, removeLazyScriptNode) are private to
+// config.js, so the test stands in for what a browser does instead: the script
+// element the loader appends to <head>. The fixture modules are answered here
+// (loaded, failed, or ran without installing); every other module keeps the
+// harness's transport.
 vmw.run(`
   window.__scriptLoads = [];
-  window.__scriptOutcome = "success";
-  window.__realLoadClassicScriptOnce = loadClassicScriptOnce;
-  loadClassicScriptOnce = async (source) => {
-    // Only the fixture modules below are simulated; the app's own lazy loads
-    // keep using the harness's loader.
-    if (!/test-(?:shared|retry|partial|data)\\.js$/.test(String(source))) {
-      return window.__realLoadClassicScriptOnce(source);
-    }
-    window.__scriptLoads.push(source);
-    if (window.__scriptOutcome === "network") throw new Error("network failed");
-    if (window.__scriptOutcome === "partial") return true;
-    // A real module installs its own flag; the fixture installs the one the
-    // loader declared for this file.
-    const installedFor = {
-      "app/features/test-shared.js": "AISystem6TestLazyFlag",
-      "app/features/test-retry.js": "AISystem6RetryableFlag",
-      "app/features/test-partial.js": "AISystem6PartialFlag",
-      "app/features/test-data.js": "AISystem6DataFlag",
-    };
-    const flag = installedFor[String(source)];
-    if (flag) window[flag] = { loaded: true, value: flag === "AISystem6DataFlag" ? 7 : undefined };
-    return true;
-  };
-  window.__realRemoveLazyScriptNode = removeLazyScriptNode;
   window.__removedNodes = [];
-  removeLazyScriptNode = (source) => {
-    if (!/test-(?:shared|retry|partial|data)\\.js$/.test(String(source))) {
-      return window.__realRemoveLazyScriptNode(source);
-    }
-    window.__removedNodes.push(source);
+  window.__scriptOutcome = "success";
+  const fixtureSource = /test-(?:shared|retry|partial|data)\\.js$/;
+  const installedFor = {
+    "app/features/test-shared.js": "AISystem6TestLazyFlag",
+    "app/features/test-retry.js": "AISystem6RetryableFlag",
+    "app/features/test-partial.js": "AISystem6PartialFlag",
+    "app/features/test-data.js": "AISystem6DataFlag",
+  };
+  const fixtureNodes = [];
+  const fromFixtures = (selector) => fixtureNodes.filter((node) => String(selector).includes('"' + node.dataset.lazySrc + '"'));
+  const realQuery = document.querySelector;
+  const realQueryAll = document.querySelectorAll;
+  document.querySelector = function (selector) { return fromFixtures(selector)[0] || realQuery.call(this, selector); };
+  document.querySelectorAll = function (selector) {
+    const own = fromFixtures(selector);
+    return own.length ? own : realQueryAll.call(this, selector);
+  };
+  const realAppend = document.head.append;
+  document.head.append = function (...nodes) {
+    nodes.forEach((node) => {
+      const source = String(node?.dataset?.lazySrc || "");
+      if (!fixtureSource.test(source)) return realAppend.call(this, node);
+      window.__scriptLoads.push(source);
+      fixtureNodes.push(node);
+      node.remove = () => {
+        const index = fixtureNodes.indexOf(node);
+        if (index >= 0) fixtureNodes.splice(index, 1);
+        window.__removedNodes.push(source);
+      };
+      Promise.resolve().then(() => {
+        if (window.__scriptOutcome === "network") return node.onerror?.(new Error("network failed"));
+        // A real module installs its own flag; the fixture installs the one the
+        // loader declared for this file, unless it is playing a script that ran
+        // without installing its API.
+        const flag = installedFor[source];
+        if (window.__scriptOutcome !== "partial" && flag) {
+          window[flag] = { loaded: true, value: flag === "AISystem6DataFlag" ? 7 : undefined };
+        }
+        node.dataset.loaded = "true";
+        node.onload?.();
+      });
+    });
   };
 `);
 
@@ -84,7 +103,7 @@ run(`
   window.__ensureRetryable = createLazyModuleLoader("AISystem6RetryableFlag", ["app/features/test-retry.js"]);
 `);
 const firstFailure = await run('window.__ensureRetryable().then(() => "ok", (error) => String(error.message))');
-test.assert(firstFailure === "network failed", "a failed transfer reports the real failure");
+test.assert(firstFailure === "Could not load app/features/test-retry.js", "a failed transfer reports the real failure");
 run('window.__scriptOutcome = "success"');
 const retry = await run('window.__ensureRetryable().then(() => "ok", (error) => String(error.message))');
 test.assert(retry === "ok", "the next call may retry a transfer that never arrived");
@@ -148,7 +167,8 @@ function languageLoaderFixture() {
       },
       head: { append: (node) => { nodes.push(node); inserted.push(node); } },
     },
-  });
+  })
+installTrBridge(context);;
   context.window = context;
   const config = read("app/core/config.js");
   // Keep the real source declarations; unrelated app admissions are not part

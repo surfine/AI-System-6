@@ -123,8 +123,20 @@ test.assert(surfaceStyles.indexOf("\n.window-status-strip {") >= 0 && surfaceSty
   "a strip hosted in a bar refines the strip rule, after it in the same sheet");
 test.assertIncludes(surfaceStyles, ".scrapbook-details-bar > .window-status-strip {\n  box-sizing: border-box;\n  flex: 1 1 auto;\n  padding-block: 1px;", "a strip inside an existing bar measures its frame, so a receipt never shoves the row");
 
-const soundscapeSource = read("app/features/soundscape.js");
-test.assertIncludes(soundscapeSource, "function setStatus(message)", "Soundscape prints into its own bar, which is why it needs no host");
+{
+  // Soundscape writes its receipts into a bar of its own, so it hosts no shared status line: an action's
+  // receipt lands in #soundscape-status inside the window and never goes through the shared channel.
+  const { audioFile, bootSoundscapeDesk } = await import("../helpers/soundscape-desk.mjs");
+  const desk = await bootSoundscapeDesk();
+  const win = desk.doc.querySelector('[data-window="soundscape"]');
+  test.assert(win.querySelectorAll("[data-status-host]").length === 0, "Soundscape hosts no shared status line");
+  desk.vm.run("window.__shared = []; var __realSetStatus = setStatus; setStatus = (...args) => { window.__shared.push(String(args[0])); return __realSetStatus(...args); };");
+  await desk.chooseLocal([audioFile("a.mp3")]);
+  await desk.click("soundscape-clear-queue");
+  const own = desk.ui("soundscape-status");
+  test.assert(win.contains(own) && /Queue cleared/.test(own.textContent), `Soundscape prints into its own bar (${own.textContent})`);
+  test.assert(desk.vm.run("window.__shared").every((line) => !/Queue cleared/.test(line)), "which is why it needs no host: the shared channel never carried the receipt");
+}
 
 // A receipt in a window's strip steps back after a few seconds (owner decision
 // D2, 2026-09-25); ClioTalk's home line and running long tasks keep theirs.

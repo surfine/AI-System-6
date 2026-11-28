@@ -29,7 +29,7 @@ try {
   await dismissGuide(page);
   for (const era of ERAS) {
     await page.evaluate((name) => applyTheme(name), era);
-    await page.evaluate(() => openWindow("assistant"));
+    await page.evaluate(() => window.AISystem6WindowManager.openWindow("assistant"));
     await page.waitForTimeout(250);
     await page.evaluate(() => {
       if (document.querySelector("#compose-tools-menu")?.classList.contains("is-hidden")) {

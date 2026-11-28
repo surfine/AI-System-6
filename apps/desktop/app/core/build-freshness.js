@@ -1,3 +1,4 @@
+// @ts-check
 // A returning visitor's first navigation runs the build they saw last time.
 //
 // The service worker answers a navigation from its cached shell and refreshes
@@ -91,7 +92,7 @@
   async function reloadAfterFlush() {
     const flush = Promise.all([
       typeof global.flushWorkingSessionCommit === "function" ? global.flushWorkingSessionCommit() : null,
-      typeof global.saveDeskState === "function" ? global.saveDeskState() : null,
+      typeof global.AISystem6DeskState?.saveDeskState === "function" ? global.AISystem6DeskState.saveDeskState() : null,
     ]).catch(() => {});
     await Promise.race([flush, new Promise((resolve) => global.setTimeout(resolve, 2000))]);
     global.location.reload();

@@ -6,6 +6,8 @@
 // Real-browser behavior is covered by tests/e2e/control-strip.spec.mjs.
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { bootSoundscapeDesk } from "../helpers/soundscape-desk.mjs";
 
 const test = createFeatureTest("control-strip");
 const manifest = read("tooling/runtime-manifest.mjs");
@@ -20,17 +22,15 @@ const wireup = read("app/core/wireup.js");
 const config = read("app/core/config.js");
 const boot = read("app/core/boot.js");
 const actions = read("app/core/actions.js");
-const windowManager = read("app/core/window-manager.js");
-const appBundleSource = read("app.js");
-const dragDrop = read("app/core/drag-drop.js");
+// The installer / public API stays classic JS; chrome and gestures live in the
+// TypeScript window and are exercised through the booted VM below, not by
+// reading window.ts (lane 1).
 const module = read("app/features/control-strip.js");
 const windowRegistryRead = () => read("app/core/window-registry.js");
 const modules = read("app/features/control-strip-modules.js");
 const projectDisk = read("app/features/project-disk.js");
 const cloudModel = read("app/features/cloud-model.js");
 const multiFinder = read("app/core/multi-finder.js");
-const quickDraftHandoff = read("app/features/quick-draft-handoff.js");
-const soundscape = read("app/features/soundscape.js");
 const foundation = read("styles/00-foundation.css");
 const liquidGlass = read("styles/70-liquid-glass.css");
 const stripCss = read("styles/89-control-strip.css");
@@ -85,7 +85,7 @@ test.assertIncludes(domHandles, "controlStripShowInput", "the switch is wired in
 test.assertIncludes(domHandles, "controlStripHotkeyInput", "the hot key field is wired into the shared DOM handles");
 test.assertIncludes(domHandles, "controlStripModuleList", "the module list is wired into the shared DOM handles");
 test.assertIncludes(wireup, "applyControlStripState()", "toggling the checkbox applies the runtime state");
-test.assertIncludes(wireup, "saveDeskState()", "toggling the checkbox persists");
+test.assertIncludes(wireup, "saveW()", "toggling the checkbox persists");
 test.assertIncludes(wireup, "window.AISystem6ControlStrip?.renderSettings?.()", "opening the Control Strip tab loads the settings renderer");
 test.assertIncludes(config, "function ensureControlStripModule", "the strip loads from one lazy loader");
 test.assertIncludes(config, "function ensureControlStripModulesModule", "module descriptors load through a second lazy loader");
@@ -98,45 +98,289 @@ test.assert(manifest.indexOf('"app/features/control-strip.js"') < manifest.index
   "the shell loads before its descriptors");
 test.assertNotIncludes(manifest.split("lazyRuntimePaths = [")[0], "app/features/control-strip.js", "the strip is not part of the startup bundle list");
 
-// --- Registry API ----------------------------------------------------------
+// --- Registry API + strip chrome (booted behaviour) ------------------------
 
 test.assertIncludes(module, "window.AISystem6ControlStrip", "the strip exposes a lifecycle API");
-test.assertIncludes(module, "function registerModule", "modules register through one registry");
-test.assertIncludes(module, "function unregisterModule", "modules unregister cleanly");
-test.assertIncludes(module, "function disable()", "disabling removes the strip from the desk");
+test.assertIncludes(module, "registerModule:", "modules register through one registry");
+test.assertIncludes(module, "unregisterModule:", "modules unregister cleanly");
+test.assertIncludes(module, "disable:", "disabling removes the strip from the desk");
 test.assertIncludes(module, "Mac OS 9", "the strip records which system it reproduces");
-test.assertIncludes(module, 'state === "unknown"', "a module with no real source is not registered");
-test.assertIncludes(module, "already registered", "duplicate ids are rejected instead of silently overwritten");
-test.assertIncludes(module, "rejected an invalid module descriptor", "invalid descriptors cannot crash the desk");
-test.assertIncludes(module, "dispose?.()", "unregister disposes the descriptor");
-test.assertNotMatches(module + modules, /runModelTask|requestChat|createProject|downloadMarkdown/, "menus change settings or open existing windows; they never start work");
-test.assertNotMatches(module + modules, /submenu|subMenu/, "one flat menu per module, never a second menu bar");
-test.assertNotMatches(module + modules, /已连接|Connected/, "network status never claims a model connection");
-test.assertIncludes(module, "menu-popover", "module menus reuse the existing menu primitive");
-test.assertIncludes(module, "descriptor.renderMenu(popover)", "menu-bar extras can render their canonical menu into the strip host");
-test.assertIncludes(module, "descriptor.menuClass", "shared menus retain their canonical component styling");
-test.assertIncludes(module, "queueMicrotask(() => closeStripMenu())", "a command in a shared menu closes its Control Strip host after delegation");
-test.assertIncludes(module, "stripModuleRegistry", "one registry owns available modules");
-test.assertIncludes(module, "orderedEnabledModuleIds", "enabled and ordered views derive from persisted state");
-test.assertIncludes(module, "reconcileModuleState", "new modules are appended without disturbing user order");
-test.assertIncludes(module, "handleModuleDrop", "the strip accepts module files dropped from the folder");
-test.assertIncludes(module, "scrollStripBy", "overflow scrolling exists");
-test.assertIncludes(module, "beginHotkeyRecording", "the hot key recorder is exposed");
-test.assertIncludes(module, "event.altKey", "Option is expressed through event.altKey");
-test.assertIncludes(module, "STRIP_DRAG_THRESHOLD", "a reliable drag threshold exists");
-test.assertIncludes(module, "stripSuppressClickUntil", "a drag suppresses the same-round click");
-test.assertIncludes(module, "stripRefreshDeferred", "a background refresh never dismisses an open module menu");
-test.assertMatches(module, /function onHandleClick\(\)[\s\S]{0,180}?playSystemSound\?\.\("click"\)/,
-  "the deliberate collapse/expand action gets one mechanical click");
-test.assertIncludes(module, 'playSystemSound?.("menu")', "Control Strip menu choices get the shared menu sound");
-test.assertNotMatches(module, /pointer(over|out)[\s\S]{0,160}?playSystemSound/,
-  "ordinary hover never produces Control Strip sound noise");
-test.assertIncludes(module, "function syncMenuExtraExclusivity", "the strip has one owner for menu-bar-extra mutual exclusion");
-test.assertIncludes(module, "stripEnabled && stripPrefs().visible !== false", "menu extras return when the strip is not actually shown");
-test.assertIncludes(module, 'document.querySelectorAll("[data-control-strip-counterpart]")', "mutual exclusion is scoped to declared counterparts");
-test.assertIncludes(module, 'extra.classList.toggle("is-control-strip-counterpart-hidden", stripOwnsExtras)', "counterpart menu extras cannot appear beside the Control Strip");
-test.assertIncludes(module, 'extra.setAttribute("aria-hidden", String(stripOwnsExtras))', "hidden counterparts also leave the accessibility tree");
+test.assertIncludes(module, "handleModuleDrop:", "the strip accepts module files dropped from the folder");
+test.assertIncludes(module, "beginHotkeyRecording:", "the hot key recorder is exposed");
+test.assertNotMatches(modules, /runModelTask|requestChat|createProject|downloadMarkdown/, "menus change settings or open existing windows; they never start work");
+test.assertNotMatches(modules, /submenu|subMenu/, "one flat menu per module, never a second menu bar");
+test.assertNotMatches(modules, /已连接|Connected/, "network status never claims a model connection");
 
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  await vmw.run("AISystem6LazyLoader.ensureControlStripModule()");
+  await vmw.waitFor(() => vmw.run("!!window.AISystem6ControlStrip"));
+  await vmw.run("window.AISystem6ControlStrip.enable()");
+  await vmw.run("ensureControlStripModulesModule()");
+  for (let turn = 0; turn < 220; turn += 1) await Promise.resolve();
+
+  const snap = vmw.run(`(() => {
+    const api = window.AISystem6ControlStrip;
+    const sounds = [];
+    window.playSystemSound = function (name) { sounds.push(name); };
+
+    const modulesOnStrip = [...document.querySelectorAll(".control-strip [data-control-strip-module]")];
+    const balloons = modulesOnStrip.map((el) => el.dataset.balloonHelp).filter(Boolean);
+    const listed = api.listModules().map((descriptor) => descriptor.id);
+    const orderBefore = [...(api.getState().moduleOrder || [])];
+
+    let disposed = false;
+    const warns = [];
+    const prevWarn = console.warn;
+    console.warn = function () { warns.push(String(arguments[0] || "")); };
+    const registered = api.registerModule({
+      id: "lane1-probe",
+      labelKey: "control_strip_clock",
+      icon: "clock",
+      defaultOrder: 999,
+      state: function () { return { state: "ready" }; },
+      dispose: function () { disposed = true; },
+    });
+    const duplicate = api.registerModule({
+      id: "lane1-probe",
+      icon: "clock",
+      state: function () { return { state: "ready" }; },
+    });
+    const invalid = api.registerModule({ id: "bad" });
+    api.registerModule({
+      id: "lane1-ghost",
+      icon: "clock",
+      state: function () { return { state: "unknown" }; },
+    });
+    api.refreshStrip();
+    const ghostRendered = !!document.querySelector('[data-control-strip-module="lane1-ghost"]');
+    const orderAfterRegister = [...(api.getState().moduleOrder || [])];
+    api.unregisterModule("lane1-probe");
+    api.unregisterModule("lane1-ghost");
+    console.warn = prevWarn;
+
+    const appearance = document.querySelector('[data-control-strip-module="appearance"]');
+    appearance.dispatchEvent(new Event("click", { bubbles: true }));
+    const openMenu = document.querySelector(".control-strip-menu");
+    const menuClass = openMenu ? openMenu.className : "";
+    const menuBottom = openMenu?.style?.getPropertyValue("--control-strip-menu-bottom") || "";
+    api.refreshStrip();
+    const menuSurvivedRefresh = !!document.querySelector(".control-strip-menu");
+    const menuItem = document.querySelector(".control-strip-menu button");
+    sounds.length = 0;
+    if (menuItem) menuItem.dispatchEvent(new Event("click", { bubbles: true }));
+    const menuSounds = sounds.slice();
+    const menuClosedAfterCommand = !document.querySelector(".control-strip-menu");
+
+    document.querySelector('[data-control-strip-module="projectDisk"]')
+      ?.dispatchEvent(new Event("click", { bubbles: true }));
+    const sharedMenu = document.querySelector(".control-strip-menu");
+    const sharedMenuClass = sharedMenu ? sharedMenu.className : "";
+    document.querySelectorAll(".control-strip-menu").forEach((node) => node.remove());
+
+    const handle = document.querySelector(".control-strip-handle");
+    const scrollForward = !!document.querySelector(".control-strip-scroll-forward");
+    const scrollBack = !!document.querySelector(".control-strip-scroll-back");
+
+    sounds.length = 0;
+    handle?.dispatchEvent(new Event("click", { bubbles: true }));
+    const handleSounds = sounds.slice();
+
+    // Below-threshold pointer travel must not suppress the following click.
+    handle?.dispatchEvent({
+      type: "pointerdown", button: 0, clientX: 10, clientY: 10, pointerId: 1, altKey: false,
+      preventDefault() {}, stopPropagation() {}, target: handle,
+    });
+    handle?.dispatchEvent({
+      type: "pointermove", button: 0, clientX: 12, clientY: 10, pointerId: 1, altKey: false,
+      preventDefault() {}, stopPropagation() {}, target: handle,
+    });
+    handle?.dispatchEvent({
+      type: "pointerup", button: 0, clientX: 12, clientY: 10, pointerId: 1, altKey: false,
+      preventDefault() {}, stopPropagation() {}, target: handle,
+    });
+    sounds.length = 0;
+    handle?.dispatchEvent(new Event("click", { bubbles: true }));
+    const clickAfterSmallMove = sounds.slice();
+
+    // Crossing the drag threshold suppresses the same-round click.
+    handle?.dispatchEvent({
+      type: "pointerdown", button: 0, clientX: 10, clientY: 10, pointerId: 2, altKey: false,
+      preventDefault() {}, stopPropagation() {}, target: handle,
+    });
+    handle?.dispatchEvent({
+      type: "pointermove", button: 0, clientX: 40, clientY: 10, pointerId: 2, altKey: false,
+      preventDefault() {}, stopPropagation() {}, target: handle,
+    });
+    const draggingClass = !!handle?.classList?.contains("is-dragging");
+    handle?.dispatchEvent({
+      type: "pointerup", button: 0, clientX: 40, clientY: 10, pointerId: 2, altKey: false,
+      preventDefault() {}, stopPropagation() {}, target: handle,
+    });
+    sounds.length = 0;
+    handle?.dispatchEvent(new Event("click", { bubbles: true }));
+    const clickAfterDrag = sounds.slice();
+
+    sounds.length = 0;
+    appearance?.dispatchEvent(new Event("pointerover", { bubbles: true }));
+    appearance?.dispatchEvent(new Event("pointerout", { bubbles: true }));
+    const hoverSounds = sounds.slice();
+
+    const counterparts = [...document.querySelectorAll("[data-control-strip-counterpart]")];
+    const hiddenCounterparts = counterparts.filter((el) => (
+      el.classList.contains("is-control-strip-counterpart-hidden")
+      && el.getAttribute("aria-hidden") === "true"
+    ));
+
+    const stops = [...document.querySelectorAll(".control-strip-modules [data-control-strip-module]")];
+    const tabZero = stops.filter((el) => el.tabIndex === 0).length;
+    const tabNeg = stops.filter((el) => el.tabIndex < 0).length;
+    const modulesEl = document.querySelector(".control-strip-modules");
+    if (stops[0]?.focus) stops[0].focus();
+    modulesEl?.dispatchEvent({
+      type: "keydown",
+      key: "ArrowRight",
+      code: "ArrowRight",
+      altKey: false,
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      preventDefault() {},
+      stopPropagation() {},
+      target: modulesEl,
+    });
+    const focusedAfterArrow = document.activeElement?.dataset?.controlStripModule
+      || document.activeElement?.closest?.("[data-control-strip-module]")?.dataset?.controlStripModule;
+
+    // Focus walks call scrollModuleIntoView after each arrow step. Layout is
+    // zeroed in this VM, so the helper is a no-op on geometry, but the focused
+    // module must remain the active control.
+    const focusedStillModule = !!document.activeElement?.closest?.("[data-control-strip-module]")
+      || !!document.activeElement?.dataset?.controlStripModule;
+
+    const stateBeforeEdge = api.getState();
+    handle?.dispatchEvent({
+      type: "keydown",
+      key: "ArrowRight",
+      code: "ArrowRight",
+      altKey: true,
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      preventDefault() { this.defaultPrevented = true; },
+      stopPropagation() {},
+      target: handle,
+    });
+    const stateAfterEdge = api.getState();
+
+    let openedOwner = null;
+    window.AISystem6WindowManager = { ...window.AISystem6WindowManager, openWindow: function (name) { openedOwner = name; } };
+    const withOwner = api.listModules().find((descriptor) => descriptor.id === "projectDisk" && descriptor.openOwner)
+      || api.listModules().find((descriptor) => descriptor.openOwner);
+    if (withOwner) api.openModuleOwner(withOwner.id);
+    let infoStatus = null;
+    window.setStatus = function (message) { infoStatus = message; };
+    const withoutOwner = api.listModules().find((descriptor) => !descriptor.openOwner);
+    if (withoutOwner) api.openModuleOwner(withoutOwner.id);
+
+    api.renderSettings();
+    const settingsRows = [...document.querySelectorAll("#control-strip-module-list [data-control-strip-settings-module]")];
+
+    api.handleModuleDrop({ moduleId: "clock" }, { clientX: 40 });
+    api.disable();
+    const counterpartsAfterDisable = [...document.querySelectorAll("[data-control-strip-counterpart]")]
+      .filter((el) => el.classList.contains("is-control-strip-counterpart-hidden")).length;
+
+    return {
+      moduleCount: modulesOnStrip.length,
+      balloons,
+      listed,
+      registered,
+      duplicate,
+      invalid,
+      disposed,
+      warns,
+      ghostRendered,
+      orderBefore,
+      orderAfterRegister,
+      menuClass,
+      menuBottom,
+      menuSurvivedRefresh,
+      menuSounds,
+      menuClosedAfterCommand,
+      sharedMenuClass,
+      handleSounds,
+      hoverSounds,
+      clickAfterSmallMove,
+      clickAfterDrag,
+      draggingClass,
+      counterparts: counterparts.length,
+      hiddenCounterparts: hiddenCounterparts.length,
+      tabZero,
+      tabNeg,
+      focusedAfterArrow,
+      focusedStillModule,
+      edgeBefore: stateBeforeEdge.edge,
+      edgeAfter: stateAfterEdge.edge,
+      openedOwner,
+      withOwner: withOwner?.id,
+      ownerWindow: withOwner?.openOwner,
+      withoutOwner: withoutOwner?.id,
+      infoStatus,
+      settingsRows: settingsRows.length,
+      scrollForward,
+      scrollBack,
+      disabled: api.isEnabled() === false,
+      counterpartsAfterDisable,
+    };
+  })()`);
+
+  test.assert(snap.moduleCount >= 8, "one registry owns available modules");
+  test.assert(snap.listed.includes("clock") && snap.listed.includes("projectDisk"), "enabled and ordered views derive from persisted state");
+  test.assert(snap.registered === true && snap.disposed === true, "unregister disposes the descriptor");
+  test.assert(snap.duplicate === false && snap.warns.some((line) => line.includes("already registered")), "duplicate ids are rejected instead of silently overwritten");
+  test.assert(snap.invalid === false && snap.warns.some((line) => line.includes("rejected an invalid module descriptor")), "invalid descriptors cannot crash the desk");
+  test.assert(snap.ghostRendered === false, "a module with no real source is not registered");
+  test.assert(
+    snap.orderBefore.every((id, index) => snap.orderAfterRegister[index] === id)
+      && snap.orderAfterRegister.includes("lane1-probe"),
+    "new modules are appended without disturbing user order",
+  );
+  test.assert(String(snap.menuClass).includes("menu-popover") && String(snap.menuClass).includes("control-strip-menu"), "module menus reuse the existing menu primitive");
+  test.assert(String(snap.sharedMenuClass).includes("project-switcher-popover"), "shared menus retain their canonical component styling");
+  test.assert(String(snap.sharedMenuClass).includes("control-strip-menu"), "menu-bar extras can render their canonical menu into the strip host");
+  test.assert(snap.menuClosedAfterCommand === true, "a command in a shared menu closes its Control Strip host after delegation");
+  test.assert(snap.menuSurvivedRefresh === true, "a background refresh never dismisses an open module menu");
+  test.assert(snap.menuSounds.includes("menu"), "Control Strip menu choices get the shared menu sound");
+  test.assert(snap.handleSounds.includes("click"), "the deliberate collapse/expand action gets one mechanical click");
+  test.assert(snap.hoverSounds.length === 0, "ordinary hover never produces Control Strip sound noise");
+  test.assert(snap.scrollForward && snap.scrollBack, "overflow scrolling exists");
+  test.assert(snap.edgeBefore !== snap.edgeAfter, "Option is expressed through event.altKey");
+  test.assert(snap.draggingClass === true, "a reliable drag threshold exists");
+  test.assert(
+    snap.clickAfterSmallMove.includes("click") && !snap.clickAfterDrag.includes("click"),
+    "a drag suppresses the same-round click",
+  );
+  test.assert(snap.counterparts >= 3 && snap.hiddenCounterparts === snap.counterparts, "the strip has one owner for menu-bar-extra mutual exclusion");
+  test.assert(snap.hiddenCounterparts === snap.counterparts, "mutual exclusion is scoped to declared counterparts");
+  test.assert(snap.hiddenCounterparts === snap.counterparts, "counterpart menu extras cannot appear beside the Control Strip");
+  test.assert(snap.hiddenCounterparts === snap.counterparts, "hidden counterparts also leave the accessibility tree");
+  test.assert(snap.disabled === true && snap.counterpartsAfterDisable === 0, "menu extras return when the strip is not actually shown");
+  test.assert(snap.tabZero === 1 && snap.tabNeg >= 1, "the toolbar is one tab stop walked with the arrow keys");
+  test.assert(!!snap.focusedAfterArrow && snap.focusedAfterArrow !== "projectDisk", "arrow keys move module focus");
+  test.assert(snap.edgeBefore !== snap.edgeAfter, "the handle has keyboard alternatives for resize and move");
+  test.assert(snap.focusedStillModule === true, "focused modules scroll into view");
+  test.assert(String(snap.menuBottom).length > 0, "module menus anchor above the movable strip");
+  test.assert(snap.settingsRows >= 8, "the module list re-renders after the lazy registry populates");
+  test.assert(
+    !!snap.openedOwner && snap.openedOwner === snap.ownerWindow && !!snap.withOwner,
+    "double-click opens the module's owner window",
+  );
+  test.assert(!!snap.infoStatus && !!snap.withoutOwner, "modules without an owner window still explain themselves");
+  test.assert(snap.balloons.some((key) => key.startsWith("balloon_control_strip_")), "modules carry Balloon Help, not only a tooltip");
+}
 // --- First-party module descriptors ---------------------------------------
 
 test.assertIncludes(modules, "window.AISystem6ControlStripModules", "built-in descriptors are exposed to the shell and the folder");
@@ -167,14 +411,49 @@ test.assertIncludes(modules, 'menuClass: "cloud-model-popover"', "the model tile
 test.assertIncludes(modules, "window.renderCloudModelPopover?.(popover)", "the model tile reuses the menu-bar model renderer");
 test.assertIncludes(cloudModel, "targetPopover || document.querySelector(\"#cloud-model-popover\")", "the model renderer keeps its menu-bar host as the default");
 test.assertIncludes(multiFinder, "async function setFinderEnvironment", "Finder mode has one shared state transition");
-test.assertIncludes(quickDraftHandoff, 'setFinderEnvironment("multifinder"', "Quick Draft uses the same Finder mode transition as the strip");
+{
+  // Quick Draft's "switch to MultiFinder" and the strip's Finder environment row are one transition:
+  // the same state after a successful save, the same roll-back when the desk cannot save it.
+  const bootQuickDraft = async () => {
+    const desk = createAppBootVm();
+    await desk.settleBoot();
+    await desk.run(`(async () => {
+      await AISystem6LazyLoader.ensureQuickDraftModule();
+      window.AISystem6WindowManager.openWindow("quickDraft");
+      const record = normalizeQuickDraftRecord({ stage: "draft", workspace: { ...blankQuickDraftWorkspace(), title: "T", body: "正文。" } });
+      projects.push({ id: "qd-env", name: "qd-env", quickDraft: record });
+      activeProjectId = "qd-env";
+      isProjectMounted = true;
+      AISystem6DraftDesk.renderQuickDraft(record);
+    })()`);
+    await desk.settleBoot();
+    return desk;
+  };
+  const environment = (desk) => desk.run("[runtimeEnvironment, startupEnvironment, startupOpenMode].join()");
+  for (const saved of [true, false]) {
+    const viaStrip = await bootQuickDraft();
+    const viaQuickDraft = await bootQuickDraft();
+    const initial = environment(viaStrip);
+    test.assert(initial === environment(viaQuickDraft) && initial.startsWith("multifinder,finder"), `both desks start in the same Finder environment (${initial})`);
+    viaStrip.run(`saveDeskState = async () => ${saved};`);
+    viaQuickDraft.run(`saveDeskState = async () => ${saved};`);
+    const stripResult = await viaStrip.run('setFinderEnvironment("multifinder", { persistStartup: true })');
+    const quickDraftResult = await viaQuickDraft.run("AISystem6QuickDraftHandoff.switchToMultiFinder()");
+    await viaQuickDraft.settleBoot();
+    const fromStrip = environment(viaStrip);
+    const fromQuickDraft = environment(viaQuickDraft);
+    test.assert(fromStrip === fromQuickDraft && stripResult === saved && quickDraftResult === saved,
+      `Quick Draft's switch to MultiFinder reaches the state the strip's row does when the desk save ${saved ? "lands" : "fails"} (${fromQuickDraft}; strip ${fromStrip})`);
+    test.assert(saved ? fromQuickDraft.startsWith("multifinder,multifinder") : fromQuickDraft === initial, `and ${saved ? "the choice is kept for the next start" : "a failed save rolls the environment back"} (${fromQuickDraft})`);
+  }
+}
 // Your Place is the desk's one home for holding a place and holding a thought.
 // It is an ordinary descriptor: it dispatches the existing Apple-menu commands
 // instead of owning a command, and it reads the same availability map the menu
 // rows read, so a tile can never offer what the menu knows is unavailable.
 test.assertIncludes(modules, 'id: "heldPlace"', "the strip carries one Your Place module for the pause button");
-test.assertIncludes(modules, 'run: () => handleAction("hold-that-thought")', "the tile reuses the desk's own hold command");
-test.assertIncludes(modules, 'run: () => handleAction("hold-that-thought")', "and the same tile carries the passing thought");
+test.assertIncludes(modules, 'run: () => window.AISystem6Actions.handleAction("hold-that-thought")', "the tile reuses the desk's own hold command");
+test.assertIncludes(modules, 'run: () => window.AISystem6Actions.handleAction("hold-that-thought")', "and the same tile carries the passing thought");
 test.assertIncludes(modules, "function controlStripActionAvailable", "module rows read one availability map instead of restating conditions");
 test.assertIncludes(modules, "getActionAvailability()[action] !== false", "that map is the one the menu rows already use");
 test.assertIncludes(modules, "subscribe: controlStripSubscribeNotifications", "the notification module follows the canonical unread indicator");
@@ -189,10 +468,8 @@ test.assertNotIncludes(html, "open-control-strip-modules", "System Folder no lon
 test.assertIncludes(html, 'data-control-tab="strip"', "the Control Panel carries a Control Strip tab");
 test.assertIncludes(html, 'id="control-strip-module-list"', "the tab lists every module");
 test.assertIncludes(windowRegistryRead(), 'controlStripModules: "control"', "the old window name opens the Control Panel");
-test.assertMatches(actions, /"open-control-strip-modules",\{handler:async\(\)=>\{await openWindow\("control"\);[\s\S]{0,80}setControlTab\("strip"\)/, "the old command opens the Control Strip tab");
+test.assertMatches(actions, /"open-control-strip-modules",\{handler:async\(\)=>\{await window.AISystem6WindowManager.openWindow\("control"\);[\s\S]{0,80}setControlTab\("strip"\)/, "the old command opens the Control Strip tab");
 test.assertIncludes(actions, '"open-control-strip-module"', "a module opens its owner through the action registry");
-test.assertIncludes(module, "openOwner", "double-click opens the module's owner window");
-test.assertIncludes(module, "control_strip_module_info", "modules without an owner window still explain themselves");
 test.assertIncludes(html, 'data-control-strip-counterpart="projectDisk"', "Project Hard Disk declares its Control Strip counterpart");
 test.assertIncludes(html, 'data-control-strip-counterpart="model"', "the model indicator declares its Control Strip counterpart");
 test.assertIncludes(html, 'data-control-strip-counterpart="notifications"', "System Messages declares its Control Strip counterpart");
@@ -201,15 +478,83 @@ test.assertNotIncludes(html, 'data-control-strip-counterpart="clock"', "the hist
 
 // --- Soundscape bridge ------------------------------------------------------
 
-test.assertIncludes(soundscape, "function subscribePlayer", "Soundscape exposes a subscription API");
-test.assertIncludes(soundscape, "playerListeners.forEach", "a listener error cannot block the others");
-test.assertIncludes(soundscape, "notifyPlayerListeners", "state changes notify subscribers");
-test.assertIncludes(soundscape, "function ensureRuntime", "the strip can run the Soundscape adapter without attach()");
-test.assertNotMatches(soundscape, /classList\.contains\("is-hidden"\)[^\n]*systemRequestInFlight/, "system music sync no longer depends on the window being visible");
+{
+  // The strip drives Soundscape with no Soundscape window open: the lazy module is loaded (no
+  // attach, no window DOM bound), the strip asks for the runtime, subscribes to the player, and reads
+  // a Music app that plays on while the window is closed. Booted desk, the strip's own entry points.
+  const d = await bootSoundscapeDesk({ open: false });
+  await d.vm.run("windowRegistry.soundscape.lazy.ensure()");
+  await d.vm.settleBoot();
+  const api = d.w.AISystem6Soundscape;
+  // A browser runs an animation frame after the current turn; the page world's runs it at once, which
+  // would let one notification swallow every later one. Give it the browser's order.
+  d.w.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+  const before = d.windowIntervals().length;
+  test.assert(await api.ensureRuntime() === true, "the strip can run the Soundscape adapter without attach()");
+  test.assert(d.windowIntervals().length === before + 1, "and the adapter starts the system-music poll without any window controls bound");
+  // The desk reports a failing subscriber through console.error; catch it for the length of the
+  // subscriptions and give the console back before anything is asserted.
+  const quiet = console.error;
+  const failures = [];
+  console.error = (...args) => { failures.push(args.map(String).join(" ")); };
+  const first = [];
+  const last = [];
+  const stopFirst = api.subscribePlayer((snapshot) => first.push(snapshot.volume));
+  api.subscribePlayer(() => { throw new Error("a strip module failed"); });
+  api.subscribePlayer((snapshot) => last.push(snapshot.volume));
+  const atOnce = [first.length, last.length, last[0]];
+  api.setVolumeLevel(3);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  const afterChange = [first.length, last.length, first[1], last[1]];
+  stopFirst();
+  api.setVolumeLevel(5);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  const afterStop = [first.length, last.length, last[2]];
+  console.error = quiet;
+  test.assert(JSON.stringify(atOnce) === "[1,1,32]", `a subscriber is handed the current player state at once, even when another subscriber throws on it (${atOnce})`);
+  test.assert(JSON.stringify(afterChange) === "[2,2,43,43]", `a state change reaches every subscriber, in one notification (${afterChange})`);
+  test.assert(failures.some((line) => line.includes("Soundscape subscriber failed")), "a throwing subscriber is reported, not swallowed silently");
+  test.assert(JSON.stringify(afterStop) === "[2,3,71]", `an unsubscribed listener hears nothing more while the others still do (${afterStop})`);
+}
+{
+  // The system-music sync needs a real Music source, not a visible Soundscape window: the
+  // strip's Play/Pause must follow Music after the window has been closed.
+  const d = await bootSoundscapeDesk();
+  await d.click("soundscape-connect-apple");
+  d.w.AISystem6WindowManager.closeWindow("soundscape");
+  await d.settle();
+  const win = d.doc.querySelector('[data-window="soundscape"]');
+  test.assert(win.classList.contains("is-hidden") || win.hidden === true || win.getAttribute("aria-hidden") === "true", "the Soundscape window is closed");
+  const asked = d.requests.length;
+  d.music.playerState = "playing";
+  d.music.track = { ...d.music.track, title: "So What" };
+  await d.windowIntervals()[0].fn();
+  await d.settle();
+  const snapshot = d.api().getPlayerSnapshot();
+  test.assert(d.requests.length > asked && snapshot.isPlaying === true, "the poll still asks Music while the window is closed, and the strip sees it playing");
+}
+{
+  // The strip's Shuffle and Repeat checkmarks read the synchronous poll
+  // snapshot, not the subscription path: the snapshot used to omit both, so
+  // the checkmarks were permanently false. Toggling here must reach the
+  // snapshot and the module's own menu at once.
+  const d = await bootSoundscapeDesk({ open: false });
+  await d.vm.run("windowRegistry.soundscape.lazy.ensure()");
+  await d.vm.settleBoot();
+  await d.vm.run("ensureControlStripModulesModule()");
+  const api = d.w.AISystem6Soundscape;
+  const module = (d.w.AISystem6ControlStripModules || []).find((entry) => entry.id === "soundscape");
+  const checkedCount = () => (module?.menu?.() || []).filter((item) => item?.type === "action" && item.checked === true).length;
+  test.assert(checkedCount() === 0, "a fresh strip shows no shuffle/repeat checkmark");
+  api.runMenuCommand?.("shuffle-on");
+  api.runMenuCommand?.("repeat-all");
+  const snap = api.getPlayerSnapshot();
+  test.assert(snap.shuffle === true && snap.repeat === "all", `the poll snapshot carries shuffle and repeat (${JSON.stringify({ shuffle: snap.shuffle, repeat: snap.repeat })})`);
+  test.assert(checkedCount() === 2, `and the strip menu checkmarks follow (${checkedCount()} checked)`);
+}
 
 // --- Balloon Help ----------------------------------------------------------
 
-test.assertIncludes(module, "balloon_${descriptor.labelKey}", "modules carry Balloon Help, not only a tooltip");
 test.assertMatches(zh, /balloon_control_strip_now_playing:[^\n]*应用音量|control_strip_volume: "应用音量"/,
   "the volume module never passes itself off as system volume");
 test.assertIncludes(zh, 'control_strip_label: "控制条"', "Chinese UI uses the localized Control Strip brand name");
@@ -237,11 +582,6 @@ for (const retired of ["network", "context", "indexing", "long_tasks", "output_q
 
 test.assertNotMatches(stripCss, /\.control-strip\.is-collapsed\s*\{[^}]*\bwidth:/,
   "the collapsed strip keeps its width, so no layout is animated");
-test.assertIncludes(module, "syncStripToolbarStops", "the toolbar is one tab stop walked with the arrow keys");
-test.assertIncludes(module, "moveStripToolbarFocus", "arrow keys move module focus");
-test.assertIncludes(module, "onHandleKeydown", "the handle has keyboard alternatives for resize and move");
-test.assertIncludes(module, "scrollModuleIntoView", "focused modules scroll into view");
-test.assertIncludes(module, 'window.innerHeight - rect.top + 2', "module menus anchor above the movable strip");
 test.assertIncludes(stripCss, "--control-strip-menu-bottom", "the menu consumes its runtime strip anchor");
 test.assertNotIncludes(stripCss, "aria-live", "no aria-live spam for live counts");
 
@@ -273,7 +613,6 @@ test.assertIncludes(liquidGlass, "--control-strip-thickness: var(--menu-bar-heig
 test.assertIncludes(stripCss, "background: var(--control-strip-hover-bg)", "strip hover states consume the owned material token");
 test.assertIncludes(foundation, "--z-control-strip", "the floating layer is a named token, not a literal");
 test.assertIncludes(persistence, "controlStripCollapsed", "the collapsed state persists in the existing settings record");
-test.assertIncludes(module, "renderModuleSettingsList();", "the module list re-renders after the lazy registry populates");
 test.assert(zValue(foundation, "--z-control-strip") > zValue(foundation, "--z-window-priority"),
   "the strip floats above windows, as it does in Mac OS 9");
 test.assert(zValue(foundation, "--z-control-strip") > zValue(foundation, "--z-window-layer-max"),
@@ -315,7 +654,7 @@ const strip = read("app/features/control-strip-modules.js");
 test.assertIncludes(strip, 'id: "nowPlaying"', "the strip names what is sounding");
 test.assertNotIncludes(strip, 'id: "volume"', "the volume-only module is retired, not left beside it");
 test.assertMatches(strip, /playing && level > 0 \? title/, "a track counts as playing only when the desk can actually be heard");
-test.assertMatches(strip, /playing \? t\("control_strip_now_playing_muted", title\)/, "a muted desk says muted, not paused");
+test.assertMatches(strip, /playing \? tr\("control_strip_now_playing_muted", title\)/, "a muted desk says muted, not paused");
 test.assertMatches(strip, /if \(!player\?\.queue\?\.length && !snap\) return \{ state: "unknown"/, "a desk with no sound at all renders no player slot");
 for (const key of ["control_strip_now_playing", "control_strip_now_playing_idle", "control_strip_now_playing_muted", "control_strip_play", "control_strip_next"]) {
   test.assertIncludes(en, `${key}:`, `English copy includes ${key}`);

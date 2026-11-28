@@ -1,13 +1,50 @@
-import { existsSync, readFileSync } from "node:fs";
+// The desk's i18n shorthand is a hoisted function in the browser bundle. A
+// contract that imports an app module directly in Node needs the same binding;
+// it delegates to a test-provided global t, and returns the key when none was
+// provided.
+if (typeof globalThis.tr !== "function") {
+  globalThis.tr = (key, ...args) => (typeof globalThis.t === "function" ? globalThis.t(key, ...args) : String(key));
+}
+import vm from "node:vm";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "acorn";
+
+// Every VM world this suite creates gets the desk's i18n shorthand: `tr`
+// resolves the world's own `t` at call time (or returns the key). Worlds that
+// need a different binding can still overwrite it.
+const installTrBridgeOnCreateContext = () => {
+  const base = vm.createContext;
+  vm.createContext = function patchedCreateContext(context, options) {
+    const created = base.call(this, context, options);
+    if (typeof created.tr !== "function") {
+      created.tr = (key, ...args) => (typeof created.t === "function" ? created.t(key, ...args) : String(key));
+    }
+    if (created.window && typeof created.window === "object" && created.window !== created && typeof created.window.tr !== "function") {
+      created.window.tr = created.tr;
+    }
+    return created;
+  };
+};
+installTrBridgeOnCreateContext();
+
+// runInNewContext bypasses createContext; give its sandbox the same shorthand.
+const baseRunInNewContext = vm.runInNewContext;
+vm.runInNewContext = function patchedRunInNewContext(code, sandbox, options) {
+  if (sandbox && typeof sandbox === "object" && typeof sandbox.tr !== "function") {
+    sandbox.tr = (key, ...args) => (typeof sandbox.t === "function" ? sandbox.t(key, ...args) : String(key));
+  }
+  return baseRunInNewContext.call(this, code, sandbox, options);
+};
 
 // Static contracts that read the shape of the app source parse it here.
 //
 // The parser is Acorn, not the TypeScript compiler API. TypeScript 7 is a
 // native port whose main entry publishes only its version, and it offers an
 // AST solely through an export named "unstable". A release gate must not
+
+
 // stand on an API that says it can move.
 
 /** Parse app source. The app files are classic scripts; a module parse is the fallback. */
@@ -37,7 +74,6 @@ export const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 export const desktopRoot = join(root, "apps", "desktop");
 const desktopEntries = new Set([
   "index.html",
-  "endfield-terminal.html",
   "app.js",
   "app.bundle.js",
   "styles.css",
@@ -60,6 +96,86 @@ export function read(path) {
 }
 
 /**
+ * An extracted app's pinned build: every file under apps/desktop/apps/<id>/assets
+ * with the extension, joined in name order. The build is minified, so a contract
+ * reading it pins what survives minification (string literals, class names,
+ * selectors, CSS declarations), never local identifiers. Missing assets throw,
+ * so a contract cannot pass by reading nothing.
+ */
+export function readAppBuild(id, extension) {
+  const dir = join(desktopRoot, "apps", id, "assets");
+  const files = readdirSync(dir).filter((name) => name.endsWith(`.${extension}`)).sort();
+  if (!files.length) throw new Error(`apps/desktop/apps/${id}/assets has no .${extension} file`);
+  return files.map((name) => readFileSync(join(dir, name), "utf8")).join("\n");
+}
+
+/**
+ * One page's own entry chunk in an extracted app's pinned build: the file the
+ * page's <script type="module" src="../assets/..."> names. A fact about one
+ * page is read from its own entry, not from every chunk joined, so a string
+ * that only some other page or a shared chunk carries cannot answer for it.
+ * Missing pages or entries throw.
+ */
+export function readAppEntry(id, page) {
+  const html = readFileSync(join(desktopRoot, "apps", id, page, "index.html"), "utf8");
+  const src = /<script type="module"[^>]*\ssrc="\.\.\/(assets\/[^"]+\.js)"/.exec(html)?.[1];
+  if (!src) throw new Error(`apps/desktop/apps/${id}/${page}/index.html names no module entry`);
+  return readFileSync(join(desktopRoot, "apps", id, src), "utf8");
+}
+
+/**
+ * An extracted app's string tables as its pinned build carries them: the
+ * object literal holding `key: \`value\`` for a key whose value differs by
+ * language (for Bonsai City, bonsai_city_title "Bonsai City" / "盆景城市"),
+ * cut out of the joined chunks with a JavaScript-aware brace scan and
+ * evaluated alone. Returns { en, zh } as plain objects; a table that cannot be
+ * found throws, so a contract cannot pass by reading nothing.
+ */
+export function readAppStrings(id, key, values) {
+  const build = readAppBuild(id, "js");
+  const tables = {};
+  for (const [language, value] of Object.entries(values)) {
+    const at = build.indexOf(`${key}:\`${value}\``);
+    if (at < 0) throw new Error(`apps/desktop/apps/${id}: no ${language} table carries ${key}`);
+    tables[language] = vm.runInNewContext(`(${enclosingObject(build, at)})`, {});
+  }
+  return tables;
+}
+
+// The object literal around index `at`: scan from the start of the chunk,
+// tracking strings, template literals (with nested \${}) and braces, and keep
+// the innermost { that is still open at `at`.
+function enclosingObject(source, at) {
+  const stack = [];
+  const modes = ["code"];
+  let open = -1;
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i];
+    const mode = modes[modes.length - 1];
+    if (i === at) open = stack[stack.length - 1];
+    if (mode === "'" || mode === '"') {
+      if (ch === "\\") i += 1;
+      else if (ch === mode) modes.pop();
+      continue;
+    }
+    if (mode === "`") {
+      if (ch === "\\") i += 1;
+      else if (ch === "`") modes.pop();
+      else if (ch === "$" && source[i + 1] === "{") { modes.push("code"); stack.push({ template: true, at: i }); i += 1; }
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === "`") modes.push(ch);
+    else if (ch === "{") stack.push({ template: false, at: i });
+    else if (ch === "}") {
+      const top = stack.pop();
+      if (top?.template) modes.pop();
+      if (open && top === open) return source.slice(open.at, i + 1);
+    }
+  }
+  throw new Error("no enclosing object literal");
+}
+
+/**
  * A module's source with its comments removed: what the file DOES, without what
  * its banner SAYS. The boot bundle strips comments, so a contract about a code
  * fact ("this view registers no data-action surface") must not be answered by a
@@ -77,6 +193,16 @@ export function codeOnly(source) {
 
 export function exists(path) {
   return existsSync(resolveProjectPath(path));
+}
+
+// The TeachText window, TypeScript since stack plan P3: its sources, read
+// together as the one file the classic teachtext-accessories.js half (and the
+// editor/preview and export functions of documents-chat.js) used to be.
+export const teachTextWindowPaths = ["model.ts", "view.tsx", "window.ts"]
+  .map((file) => `packages/desk-islands/src/windows/teachtext/${file}`);
+
+export function readTeachTextWindow() {
+  return teachTextWindowPaths.map((path) => read(path)).join("\n");
 }
 
 // The window registry, read as data rather than grepped as text.
@@ -177,17 +303,22 @@ export function admissionRows() {
       const key = field.key.name || field.key.value;
       if (field.value.type === "Literal") row[key] = field.value.value;
       else if (field.value.type === "Identifier") row[key] = field.value.name;
+      else if (field.value.type === "MemberExpression" && field.value.object?.type === "MemberExpression"
+        && field.value.object.object?.name === "window"
+        && field.value.object.property?.name === "AISystem6LazyLoader") {
+        row[key] = `window.AISystem6LazyLoader.${field.value.property?.name || ""}`;
+      }
     }
     rows[property.key.name || property.key.value] = row;
   }
   return rows;
 }
 
-/** The window records the admission table derives for its rows with an `api`. */
+/** The window records the admission table derives for its rows with an `api` or an `extracted` group. */
 export function admittedWindowRecords() {
   const records = {};
   for (const [name, row] of Object.entries(admissionRows())) {
-    if (!row.api) continue;
+    if (!row.api && !row.extracted) continue;
     const attach = `() => window.${row.api}?.attach?.()`;
     records[name] = {
       app: row.app,
@@ -240,10 +371,21 @@ export function createFeatureTest(feature) {
     console.log(`OK  ${feature}: ${message}`);
   }
 
+  // An assertion without a message used to print "undefined", which named
+  // neither the claim nor its location; the site is the useful part.
+  function describeFailure(message) {
+    if (message !== undefined && message !== null && String(message).trim()) return String(message);
+    const frame = String(new Error().stack || "")
+      .split("\n")
+      .slice(1)
+      .find((line) => line.includes("at ") && !line.includes("feature-test-harness.mjs"));
+    return `(no message) ${String(frame || "").trim()}`;
+  }
+
   function fail(message) {
     assertions += 1;
-    failures.push(message);
-    console.error(`NO  ${feature}: ${message}`);
+    failures.push(describeFailure(message));
+    console.error(`NO  ${feature}: ${describeFailure(message)}`);
   }
 
   function assert(condition, message) {
@@ -306,6 +448,7 @@ export function readAppSurface(paths = []) {
     "app/features/file-disk.js",
     "app/features/reader.js",
     "app/features/teachtext-accessories.js",
+    ...teachTextWindowPaths,
     "app/features/documents-chat.js",
     "app/features/writing-flow.js",
     "tooling/runtime-manifest.mjs",

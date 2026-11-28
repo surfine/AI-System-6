@@ -1,15 +1,18 @@
+// @ts-check
 // Classic-era Finder menus (lazy): the System 6.0.8 Finder rows (owner
 // decision 10), with Get Privileges left out (no AppleShare) and the product's
 // own commands in a trailing group. menus.js asks for this module the first
 // time a classic era draws the Finder's menu bar and keeps finderMenus until it
 // is in. It reads the shared menu helpers and rows from menus.js.
 (function () {
+  /** @param {any} [menuIndex] @param {...any} actions */
   const rows = (menuIndex, ...actions) => actions.map((action) => (
-    action === "-" ? menuSeparator : finderMenus[menuIndex].items.find((row) => row.action === action)
+    action === "-" ? menuSeparator : /** @type {any[]} */ (finderMenus)[menuIndex].items.find((/** @type {any} */ row) => row.action === action)
   ));
   // Print Directory… and Erase Disk… carry the System 6 ellipsis; the modern
   // Finder rows keep their own labels.
-  const relabel = (labelKeys) => (row) => (labelKeys[row.action] ? { ...row, labelKey: labelKeys[row.action] } : row);
+  /** @param {any} [labelKeys] */
+  const relabel = (labelKeys) => (/** @type {any} */ row) => (labelKeys[row.action] ? { ...row, labelKey: labelKeys[row.action] } : row);
   const finderClassicMenus = [
     menu("file", "menu_file", [
       menuItem("new-folder", "new_folder", "new-folder-classic"),

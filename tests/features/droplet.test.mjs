@@ -9,6 +9,7 @@
 // the run before any handler is invoked.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
@@ -40,7 +41,7 @@ test.assertIncludes(scripting, "alias_broken", "a broken alias blocks the run wi
 // The refusal is a translation key now rather than an inline ternary, so the
 // check follows it to the table: the call site names the key, and the key
 // still carries the Chinese wording this contract has always pinned.
-test.assertIncludes(scripting, 't("this_droplet_accepts_documents_only")',
+test.assertIncludes(scripting, 'tr("this_droplet_accepts_documents_only")',
   "a non-document alias blocks the run with the existing droplet refusal");
 test.assertIncludes(zh, "只接受文稿", "and that refusal still reads the same in Chinese");
 test.assertNotIncludes(scripting, "describeScriptableCommand", "no scripting-UI helper survives without a caller");
@@ -57,10 +58,53 @@ test.assert(
 test.assertIncludes(scripting, "function getDropletItems", "droplets are declared as Application-folder items");
 test.assertIncludes(scripting, "dropletAction:", "each droplet carries its command id for drops");
 test.assertNotIncludes(app, "getDropletItems()", "Droplets stay drop tools, not top-level applications");
-test.assertIncludes(app, 'data-drop-target="droplet"', "droplet icons accept file drops");
-test.assertIncludes(app, 'data-balloon-help="balloon_droplet"', "droplet icons explain themselves through Balloon Help");
-test.assertIncludes(app, 't("droplets_section")', "the Applications folder groups droplets under a visible section label");
-test.assertIncludes(app, "function splitApplicationsSections", "applications split into apps and droplets for the section label");
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  // Droplets are not top-level Applications rows; seed one specimen so the
+  // Finder view's drop / balloon / section path is exercised live.
+  vmw.run(`
+    const prior = getStaticFinderItems;
+    getStaticFinderItems = (winName) => {
+      const items = prior(winName);
+      if (winName !== "applications") return items;
+      return [
+        ...items,
+        {
+          name: "Specimen Droplet",
+          iconId: "docMap",
+          action: "open-droplet:droplet-docmap",
+          dropletAction: "droplet-docmap",
+          type: "droplet",
+          kind: "Droplet",
+        },
+      ];
+    };
+    window.AISystem6WindowManager.openWindow("applications");
+    renderStaticFinderWindow("applications");
+  `);
+  for (let turn = 0; turn < 100; turn += 1) await Promise.resolve();
+  const drawn = vmw.run(`(() => {
+    const win = window.AISystem6WindowManager.getWindow("applications");
+    const droplet = win.querySelector('[data-drop-target="droplet"]');
+    const section = [...win.querySelectorAll(".finder-list-group, .finder-section-label")].map((el) => el.textContent).join(" ");
+    return {
+      drop: droplet?.dataset?.dropTarget || "",
+      balloon: droplet?.dataset?.balloonHelp || "",
+      section,
+      sectionLabel: tr("droplets_section"),
+    };
+  })()`);
+  test.assert(drawn.drop === "droplet", "droplet icons accept file drops");
+  test.assert(drawn.balloon === "balloon_droplet", "droplet icons explain themselves through Balloon Help");
+  test.assert(
+    String(drawn.section).includes(String(drawn.sectionLabel)),
+    "the Applications folder groups droplets under a visible section label",
+  );
+  test.assert(drawn.drop === "droplet" && String(drawn.section).includes(String(drawn.sectionLabel)),
+    "applications split into apps and droplets for the section label");
+}
 test.assertIncludes(actions, '"open-droplet"', "opening a droplet shows an explanation instead of doing nothing");
 test.assertIncludes(actions, 'startsWith("open-droplet:")', "droplet open actions reach the shared explainer");
 test.assertIncludes(en, "droplets_section:", "English names the droplet section");
@@ -128,7 +172,7 @@ const scrapAlias = {
 
 const context = vm.createContext({
   crypto: webcrypto,
-  window: {},
+  window: { AISystem6WindowManager: { openWindow: () => {} } },
   structuredClone,
   chatFiles: [original, alias, brokenAlias, scrapAlias],
   scraps: [scrap],
@@ -139,6 +183,7 @@ const context = vm.createContext({
   ensureFinderObjectsModule: async () => true,
   getActiveProject: () => ({ id: projectId }),
   openWindow: () => {},
+  AISystem6WindowManager: { openWindow: () => {} },
   setStatus: (message) => statusCalls.push(message),
   t: (key) => `t:${key}`,
   saveDeskState: () => {},
@@ -162,7 +207,8 @@ const context = vm.createContext({
   runClaimCheck: async () => {},
   downloadMarkdown: () => {},
   createClippingFile: () => null,
-});
+})
+installTrBridge(context);;
 vm.runInContext(finderObjects, context);
 vm.runInContext(scripting, context);
 const scriptingApi = context.window.AISystem6Scripting;

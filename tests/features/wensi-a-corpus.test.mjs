@@ -9,6 +9,7 @@
 // SideAsk's and 潮汐信笺's existing calls do not move.
 
 import { createRequire } from "node:module";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -167,7 +168,8 @@ function makeGrounding(requestService) {
   context.window = context;
   context.globalThis = context;
   context.AISystem6Capabilities = { requestService };
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
   vm.runInContext(read("app/core/aaron-blog-grounding.js"), context, { filename: "aaron-blog-grounding.vm.js" });
   return { grounding: context.window.AISystem6AaronBlogGrounding, context };
 }
@@ -191,10 +193,10 @@ const okResponse = { ok: true, json: async () => ({ results: [{ id: "post-1", ti
   test.assert(sent.params.corpus === "appscope", "a named corpus travels as ?corpus=");
 
   // The offline fallback ranks 潮汐信笺's own pack; another corpus's failed
-  // search must not reach it. The spy is the reader's ragPack — the only door
-  // to that pack.
+  // search must not reach it. The spy is the bridge host's readState('tidal-letters',
+  // 'pack:rag') — the only door to that pack.
   const offlinePack = { schema: 1, kind: "aaronlau-rag", generatedAt: "g", docs: [], chunks: [] };
-  const makeFailing = () => {
+  const makeFailing = (stored = true) => {
     let offlineAsked = 0;
     const { grounding, context } = makeGrounding(async () => ({ ok: false, status: 500, json: async () => ({}) }));
     context.AISystem6BlogRagRuntime = {
@@ -205,10 +207,13 @@ const okResponse = { ok: true, json: async () => ({ results: [{ id: "post-1", ti
       evidenceNotes: () => [],
       citationUrl: (r) => r?.url || "",
     };
-    context.AISystem6AaronBlog = {
-      ragPack: async () => {
+    // 潮汐信笺 is an extracted app: its cached pack is bridge state in the desk's
+    // apps database, read by the desk with readState(group, "pack:rag").
+    context.AISystem6AppBridgeHost = {
+      readState: async (groupId, key) => {
+        if (groupId !== "tidal-letters" || key !== "pack:rag") return undefined;
         offlineAsked += 1;
-        return offlinePack;
+        return stored ? offlinePack : undefined;
       },
     };
     return { grounding, asked: () => offlineAsked };
@@ -220,6 +225,11 @@ const okResponse = { ok: true, json: async () => ({ results: [{ id: "post-1", ti
   await appscopeCase.grounding.setCorpus("appscope");
   await appscopeCase.grounding.prepare("苹果的预测");
   test.assert(appscopeCase.asked() === 0, "a non-aaronlau corpus never falls back to the aaronlau offline pack");
+  // A profile whose group state holds no pack (the reader never synced): the
+  // grounding keeps its existing "no corpus" answer instead of inventing one.
+  const emptyCase = makeFailing(false);
+  const empty = await emptyCase.grounding.prepare("苹果的预测");
+  test.assert(emptyCase.asked() > 0 && empty.offline === false && /offline-pack-unavailable/.test(empty.error), "with no pack in the group's state the offline fallback reports offline-pack-unavailable");
 }
 
 test.finish();

@@ -404,7 +404,7 @@ function installProbe() {
       let handlerSettled = false;
       const running = (async () => {
         try {
-          await handleAction(rawAction);
+          await window.AISystem6Actions.handleAction(rawAction);
         } catch (invokeError) {
           threw = String(invokeError && invokeError.message || invokeError);
         }
@@ -641,7 +641,7 @@ async function main() {
       for (const appId of [...new Set(appIds)]) {
         await page.evaluate((id) => {
           activeAppId = id;
-          if (typeof renderAppMenuBar === "function") renderAppMenuBar(id, { force: true });
+          if (typeof window.AISystem6MenuInternals?.renderAppMenuBar === "function") window.AISystem6MenuInternals.renderAppMenuBar(id, { force: true });
           if (typeof updateMenuState === "function") updateMenuState();
         }, appId);
         absorbSites(await page.evaluate(collectSites));
@@ -705,7 +705,7 @@ async function main() {
         // falls through and the action is scored instead of stalling the walk.
         await boundedEvaluate(page, (id) => {
           activeAppId = id;
-          if (typeof renderAppMenuBar === "function") renderAppMenuBar(id, { force: true });
+          if (typeof window.AISystem6MenuInternals?.renderAppMenuBar === "function") window.AISystem6MenuInternals.renderAppMenuBar(id, { force: true });
         }, owningApp).catch(() => {});
       }
     }

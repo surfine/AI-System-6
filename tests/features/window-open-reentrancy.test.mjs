@@ -29,7 +29,7 @@ const reentrant = await vmw.run(`(async () => {
     async mount() {
       log.push("mount-start");
       // The pattern Cover Glass/Quick Draft use: the mount opens its own window.
-      await window.openWindow("w02Reentrant");
+      await window.AISystem6WindowManager.openWindow("w02Reentrant");
       log.push("mount-end");
       return { opened: true };
     },
@@ -40,7 +40,7 @@ const reentrant = await vmw.run(`(async () => {
   section.dataset.app = "w02-reentrant-app";
   section.innerHTML = '<div class="title-bar"><h2>W02</h2></div>';
   document.querySelector(".desktop").append(section);
-  const outcome = await window.openWindow("w02Reentrant");
+  const outcome = await window.AISystem6WindowManager.openWindow("w02Reentrant");
   return { log, outcome, visible: !document.querySelector('[data-window="w02Reentrant"]')?.classList.contains("is-hidden") };
 })()`);
 
@@ -62,8 +62,8 @@ const sequential = await vmw.run(`(async () => {
   section.dataset.app = "w02-counting-app";
   section.innerHTML = '<div class="title-bar"><h2>W02b</h2></div>';
   document.querySelector(".desktop").append(section);
-  const first = await window.openWindow("w02Counting");
-  const second = await window.openWindow("w02Counting");
+  const first = await window.AISystem6WindowManager.openWindow("w02Counting");
+  const second = await window.AISystem6WindowManager.openWindow("w02Counting");
   return { calls, first, second, visible: !document.querySelector('[data-window="w02Counting"]')?.classList.contains("is-hidden") };
 })()`);
 
@@ -92,11 +92,11 @@ const overlapping = await vmw.run(`(async () => {
   section.dataset.app = "w02-slow-app";
   section.innerHTML = '<div class="title-bar"><h2>W02c</h2></div>';
   document.querySelector(".desktop").append(section);
-  const first = window.openWindow("w02Slow").then((r) => { marks.push("first:" + (r && r.ok ? "ok" : (r && r.status) || "none")); return r; });
+  const first = window.AISystem6WindowManager.openWindow("w02Slow").then((r) => { marks.push("first:" + (r && r.ok ? "ok" : (r && r.status) || "none")); return r; });
   // The VM's setTimeout is deliberately inert; yield microtasks so the first
   // mount reaches its gate before the second open begins.
   await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
-  const second = window.openWindow("w02Slow").then((r) => { marks.push("second:" + (r && r.ok ? "ok" : (r && r.status) || "none")); return r; });
+  const second = window.AISystem6WindowManager.openWindow("w02Slow").then((r) => { marks.push("second:" + (r && r.ok ? "ok" : (r && r.status) || "none")); return r; });
   // While the first mount is gated, the second open must NOT report ready.
   const earlyState = {
     firstDone: marks.some((m) => m.startsWith("first:")),

@@ -1,3 +1,4 @@
+// @ts-check
 // Image attachments — one picture object, shared by every surface.
 //
 // TeachText's Picture Album invented this record first and kept it inside the
@@ -31,7 +32,7 @@ const CLIO_IMAGE_PROJECT_CHAR_BUDGET = 48 * 1024 * 1024;
  * @returns {File[]}
  */
 function imageFilesFromList(files) {
-  return [...(files || [])].filter((file) => /^image\//i.test(file?.type || "")
+  return [...(/** @type {any} */ (files) || [])].filter((/** @type {any} */ file) => /^image\//i.test(file?.type || "")
     || IMAGE_ATTACHMENT_NAME_PATTERN.test(file?.name || ""));
 }
 
@@ -43,14 +44,18 @@ function imageFilesFromList(files) {
 function normalizeImageAttachments(attachments = [], limit = IMAGE_ATTACHMENT_DEFAULT_LIMIT) {
   return Array.isArray(attachments)
     ? attachments
-        .filter((item) => item && item.id)
+        .filter((/** @type {any} */ item) => item && item.id)
         .slice(0, limit)
-        .map((item) => ({ ...item }))
+        .map((/** @type {any} */ item) => ({ ...item }))
     : [];
 }
 
+/**
+ * @param {any} [file]
+ * @returns {any}
+ */
 function readImageAttachmentFile(file) {
-  return new Promise((resolve, reject) => {
+  return new Promise((/** @type {any} */ resolve, /** @type {any} */ reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
     reader.onerror = () => reject(reader.error || new Error("Could not read image."));
@@ -58,8 +63,12 @@ function readImageAttachmentFile(file) {
   });
 }
 
+/**
+ * @param {any} [dataUrl]
+ * @returns {any}
+ */
 function loadImageFromDataUrl(dataUrl) {
-  return new Promise((resolve, reject) => {
+  return new Promise((/** @type {any} */ resolve, /** @type {any} */ reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
     image.onerror = () => reject(new Error("Could not decode image."));
@@ -67,39 +76,51 @@ function loadImageFromDataUrl(dataUrl) {
   });
 }
 
+/**
+ * @param {any} [dataUrl]
+ * @returns {any}
+ */
 function clioInlineDataUrlParts(dataUrl = "") {
   const match = String(dataUrl || "").match(/^data:(image\/(?:jpeg|png|gif|webp));base64,([a-z0-9+/=\s]+)$/i);
   if (!match) return null;
-  const encoded = match[2].replace(/\s+/g, "");
+  const encoded = String(match[2] || "").replace(/\s+/g, "");
   if (!encoded || encoded.length % 4 !== 0
     || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) {
     return null;
   }
   const padding = encoded.endsWith("==") ? 2 : encoded.endsWith("=") ? 1 : 0;
   return {
-    mimeType: match[1].toLowerCase(),
+    mimeType: String(match[1] || "").toLowerCase(),
     encoded,
     decodedBytes: Math.max(0, Math.floor((encoded.length * 3) / 4) - padding),
   };
 }
 
+/**
+ * @param {any} [dataUrl]
+ * @returns {any}
+ */
 function imageDataUrlDecodedBytes(dataUrl = "") {
   return clioInlineDataUrlParts(dataUrl)?.decodedBytes || 0;
 }
 
+/**
+ * @param {any} [dataUrl]
+ * @returns {any}
+ */
 function clioInlineDataUrlMimeType(dataUrl = "") {
   const parts = clioInlineDataUrlParts(dataUrl);
   if (!parts) return "";
   let sample;
   try {
     const decoded = atob(parts.encoded.slice(0, 24));
-    sample = Uint8Array.from(decoded, character => character.charCodeAt(0));
+    sample = Uint8Array.from(decoded, (/** @type {any} */ character) => character.charCodeAt(0));
   } catch {
     return "";
   }
   const jpeg = sample.length >= 3 && sample[0] === 0xff && sample[1] === 0xd8 && sample[2] === 0xff;
   const png = sample.length >= 8 && [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
-    .every((byte, index) => sample[index] === byte);
+    .every((/** @type {any} */ byte, /** @type {any} */ index) => sample[index] === byte);
   const prefix = new TextDecoder("latin1").decode(sample);
   const gif = prefix.startsWith("GIF87a") || prefix.startsWith("GIF89a");
   const webp = prefix.slice(0, 4) === "RIFF" && prefix.slice(8, 12) === "WEBP";
@@ -107,35 +128,53 @@ function clioInlineDataUrlMimeType(dataUrl = "") {
   return detected === parts.mimeType ? detected : "";
 }
 
+/**
+ * @param {any} [dataUrl]
+ * @returns {any}
+ */
 function imageDataUrlToBlob(dataUrl = "") {
   const value = String(dataUrl || "");
   const match = value.match(/^data:([^;,]+);base64,(.+)$/s);
   if (!match) return null;
-  const bytes = atob(match[2]);
+  const bytes = atob(String(match[2] || ""));
   const data = new Uint8Array(bytes.length);
   for (let index = 0; index < bytes.length; index += 1) data[index] = bytes.charCodeAt(index);
   return new Blob([data], { type: match[1] || "image/jpeg" });
 }
 
+/**
+ * @param {any} [signal]
+ * @returns {any}
+ */
 function throwIfClioImageAborted(signal) {
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
 }
 
+/**
+ * @param {any} [signal]
+ * @returns {Promise<any>}
+ */
 async function yieldForClioImageWork(signal) {
   throwIfClioImageAborted(signal);
   if (typeof globalThis.scheduler?.yield === "function") {
     await globalThis.scheduler.yield();
   } else if (typeof requestAnimationFrame === "function" && !document.hidden) {
-    await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+    await new Promise((/** @type {any} */ resolve) => requestAnimationFrame(() => resolve()));
   } else {
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((/** @type {any} */ resolve) => setTimeout(resolve, 0));
   }
   throwIfClioImageAborted(signal);
 }
 
+/**
+ * @param {any} [file]
+ * @param {any} [signal]
+ * @returns {Promise<any>}
+ */
 async function loadClioImageDrawable(file, signal) {
   throwIfClioImageAborted(signal);
   if (typeof createImageBitmap === "function") {
+    /** @type {any} */
     let bitmap = null;
     try {
       bitmap = await createImageBitmap(file);
@@ -148,7 +187,7 @@ async function loadClioImageDrawable(file, signal) {
       };
     } catch (error) {
       bitmap?.close?.();
-      if (error?.name === "AbortError") throw error;
+      if (/** @type {any} */ (error)?.name === "AbortError") throw error;
     }
   }
 
@@ -171,6 +210,11 @@ async function loadClioImageDrawable(file, signal) {
   }
 }
 
+/**
+ * @param {any} [width]
+ * @param {any} [height]
+ * @returns {any}
+ */
 function createClioImageCanvas(width, height) {
   const canvas = typeof OffscreenCanvas === "function"
     ? new OffscreenCanvas(width, height)
@@ -180,13 +224,18 @@ function createClioImageCanvas(width, height) {
   return canvas;
 }
 
+/**
+ * @param {any} [canvas]
+ * @param {any} [quality]
+ * @returns {Promise<any>}
+ */
 async function encodeClioCanvasJpeg(canvas, quality) {
   if (typeof canvas.convertToBlob === "function") {
     return canvas.convertToBlob({ type: "image/jpeg", quality });
   }
   if (typeof canvas.toBlob === "function") {
-    return new Promise((resolve, reject) => {
-      canvas.toBlob((blob) => {
+    return new Promise((/** @type {any} */ resolve, /** @type {any} */ reject) => {
+      canvas.toBlob((/** @type {any} */ blob) => {
         if (blob) resolve(blob);
         else reject(new Error("clio_image_encode_failed"));
       }, "image/jpeg", quality);
@@ -198,6 +247,10 @@ async function encodeClioCanvasJpeg(canvas, quality) {
   return blob;
 }
 
+/**
+ * @param {any} [file]
+ * @returns {Promise<any>}
+ */
 async function clioImageFileLooksAnimated(file) {
   const type = clioVisionFileType(file);
   if (!/image\/(?:gif|webp)/.test(type)) return false;
@@ -215,8 +268,12 @@ async function clioImageFileLooksAnimated(file) {
   }
 }
 
+/**
+ * @param {any} [file]
+ * @returns {any}
+ */
 function clioVisionFileType(file) {
-  const declared = String(file?.type || "").toLowerCase().split(";", 1)[0].trim();
+  const declared = String(file?.type || "").toLowerCase().split(";", 1)[0]?.trim() || "";
   if (["image/jpeg", "image/png", "image/gif", "image/webp"].includes(declared)) return declared;
   const name = String(file?.name || "").toLowerCase();
   if (/\.jpe?g$/.test(name)) return "image/jpeg";
@@ -226,10 +283,14 @@ function clioVisionFileType(file) {
   return "";
 }
 
+/**
+ * @param {any} [files]
+ * @returns {any}
+ */
 function clioVisionImageFilesFromList(files) {
   return [...(files || [])]
-    .map((file) => ({ file, type: clioVisionFileType(file) }))
-    .filter((entry) => entry.type);
+    .map((/** @type {any} */ file) => ({ file, type: clioVisionFileType(file) }))
+    .filter((/** @type {any} */ entry) => entry.type);
 }
 
 function currentModelSupportsImageInputs() {
@@ -239,7 +300,7 @@ function currentModelSupportsImageInputs() {
   if (typeof window.AISystem6LocalLMStudio?.models !== "function") return true;
   const modelName = typeof getLocalModelRequestName === "function" ? getLocalModelRequestName() : "";
   const current = window.AISystem6LocalLMStudio.models()
-    .find((model) => model.id === modelName || model.name === modelName);
+    .find((/** @type {any} */ model) => model.id === modelName || model.name === modelName);
   return !current || current.vision !== false;
 }
 
@@ -249,12 +310,18 @@ function currentModelSupportsImageInputs() {
  * base64 string. Animated GIF/WebP inputs deliberately become their first
  * rendered frame here; the Files path keeps the original animation instead.
  */
+/**
+ * @param {any} [file]
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function prepareClioImageInline(file, options = {}) {
   const maxPixels = options.detail === "low" ? CLIO_IMAGE_LOW_MAX_PIXELS : CLIO_IMAGE_MAX_PIXELS;
   const maxEdge = options.detail === "low" ? CLIO_IMAGE_LOW_MAX_EDGE : CLIO_IMAGE_MAX_EDGE;
   const signal = options.signal || null;
   const animationPromise = clioImageFileLooksAnimated(file);
   const source = await loadClioImageDrawable(file, signal);
+  /** @type {any} */
   let canvas = null;
   try {
     const sourceWidth = source.width;
@@ -269,6 +336,7 @@ async function prepareClioImageInline(file, options = {}) {
     let height = Math.max(1, Math.floor(sourceHeight * scale));
     canvas = createClioImageCanvas(width, height);
     const qualities = [0.82, 0.64, 0.46];
+    /** @type {any} */
     let inlineBlob = null;
 
     for (let pass = 0; pass < 6; pass += 1) {
@@ -316,6 +384,11 @@ async function prepareClioImageInline(file, options = {}) {
   }
 }
 
+/**
+ * @param {any} [dataUrl]
+ * @param {any} [maxEdge]
+ * @returns {Promise<any>}
+ */
 async function compressImageAttachmentDataUrl(dataUrl, maxEdge = 960) {
   const image = await loadImageFromDataUrl(dataUrl);
   const width = image.naturalWidth || image.width || 1;
@@ -327,7 +400,7 @@ async function compressImageAttachmentDataUrl(dataUrl, maxEdge = 960) {
   const canvas = document.createElement("canvas");
   canvas.width = previewWidth;
   canvas.height = previewHeight;
-  const context = canvas.getContext("2d");
+  const context = /** @type {any} */ (canvas.getContext("2d"));
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, previewWidth, previewHeight);
   context.drawImage(image, 0, 0, previewWidth, previewHeight);
@@ -350,11 +423,12 @@ async function compressImageAttachmentDataUrl(dataUrl, maxEdge = 960) {
  * @param {{ projectId: string, surface?: string, limit?: number, maxEdge?: number }} options
  * @returns {Promise<any[]>}
  */
-async function buildImageAttachments(files, options = {}) {
+async function buildImageAttachments(files, options = /** @type {any} */ ({})) {
   const incoming = imageFilesFromList(files);
   const limit = Number.isFinite(options.limit) ? Number(options.limit) : IMAGE_ATTACHMENT_DEFAULT_LIMIT;
   const selected = incoming.slice(0, Math.max(0, limit));
   const now = new Date().toISOString();
+  /** @type {any[]} */
   const built = [];
 
   for (const file of selected) {
@@ -372,7 +446,7 @@ async function buildImageAttachments(files, options = {}) {
         previewSize: Math.ceil((originalDataUrl.length * 3) / 4),
       };
     }
-    const label = file.name || (typeof t === "function" ? t("image_attachment") : "Image");
+    const label = file.name || (typeof tr === "function" ? tr("image_attachment") : "Image");
     built.push({
       id: crypto.randomUUID(),
       projectId: String(options.projectId || ""),
@@ -409,10 +483,10 @@ function imageAttachmentsForProject(projectId, options = {}) {
   if (!id) return [];
   const surface = options.surface ? String(options.surface) : "";
   return imageAttachments
-    .filter((item) => item && item.projectId === id && (!surface || item.surface === surface) && (item.status !== "staged" || options.includeStaged)
+    .filter((/** @type {any} */ item) => item && item.projectId === id && (!surface || item.surface === surface) && (item.status !== "staged" || options.includeStaged)
       // A layered sketch is its composite here; its layers are parts of it.
       && (options.includeParts || !["sketch-layer", "sketch-tracing", "cutout-mask"].includes(item.role)))
-    .sort((left, right) => String(right.createdAt || "").localeCompare(String(left.createdAt || "")))
+    .sort((/** @type {any} */ left, /** @type {any} */ right) => String(right.createdAt || "").localeCompare(String(left.createdAt || "")))
     .slice(0, Number.isFinite(options.limit) ? Number(options.limit) : IMAGE_ATTACHMENT_DEFAULT_LIMIT);
 }
 
@@ -422,16 +496,16 @@ function imageAttachmentsForProject(projectId, options = {}) {
  */
 function imageAttachmentById(id) {
   const key = String(id || "");
-  return key ? imageAttachments.find((item) => item && item.id === key) || null : null;
+  return key ? imageAttachments.find((/** @type {any} */ item) => item && item.id === key) || null : null;
 }
 
 /**
  * @param {any[]} records
  */
 function saveImageAttachments(records) {
-  (Array.isArray(records) ? records : []).forEach((record) => {
+  (Array.isArray(records) ? records : []).forEach((/** @type {any} */ record) => {
     if (!record || !record.id) return;
-    const index = imageAttachments.findIndex((item) => item && item.id === record.id);
+    const index = imageAttachments.findIndex((/** @type {any} */ item) => item && item.id === record.id);
     if (index >= 0) imageAttachments.splice(index, 1, record);
     else imageAttachments.unshift(record);
     // Pictures are their own collection, and saving one twice replaces a
@@ -447,7 +521,7 @@ function saveImageAttachments(records) {
  * @returns {boolean}
  */
 function removeImageAttachment(id) {
-  const index = imageAttachments.findIndex((item) => item && item.id === String(id || ""));
+  const index = imageAttachments.findIndex((/** @type {any} */ item) => item && item.id === String(id || ""));
   if (index < 0) return false;
   imageAttachments.splice(index, 1);
   markDeskDeleted("imageAttachments", id);
@@ -463,7 +537,7 @@ function removeImageAttachment(id) {
  */
 function migrateLegacyProjectImageAttachments(project) {
   if (!project || !Array.isArray(project.imageAttachments) || !project.imageAttachments.length) return 0;
-  const moved = normalizeImageAttachments(project.imageAttachments).map((record) => ({
+  const moved = normalizeImageAttachments(project.imageAttachments).map((/** @type {any} */ record) => ({
     ...record,
     projectId: record.projectId || project.id,
     surface: record.surface || "teachtext",
@@ -481,6 +555,11 @@ function imageAttachmentVisionDataUrl(attachment) {
   return attachment?.previewDataUrl || attachment?.dataUrl || attachment?.originalDataUrl || "";
 }
 
+/**
+ * @param {any} [input]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function normalizeClioImageInput(input = {}, options = {}) {
   const inlineDataUrl = typeof input.inlineDataUrl === "string" ? input.inlineDataUrl : "";
   const decodedBytes = imageDataUrlDecodedBytes(inlineDataUrl);
@@ -489,6 +568,7 @@ function normalizeClioImageInput(input = {}, options = {}) {
   }
   const clientId = String(input.clientId || input.id || "").trim();
   if (!clientId) return null;
+  /** @type {any} */
   const normalized = {
     clientId,
     kind: "image",
@@ -520,8 +600,14 @@ function normalizeClioImageInput(input = {}, options = {}) {
   return normalized;
 }
 
+/**
+ * @param {any} [inputs]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function normalizeClioImageInputs(inputs = [], options = {}) {
   const seen = new Set();
+  /** @type {any[]} */
   const result = [];
   for (const input of Array.isArray(inputs) ? inputs : []) {
     const normalized = normalizeClioImageInput(input, options);
@@ -542,7 +628,7 @@ function attachmentsAsImageBlocks(attachments, options = {}) {
   const limit = Number.isFinite(options.limit) ? Number(options.limit) : IMAGE_ATTACHMENT_MODEL_LIMIT;
   return (Array.isArray(attachments) ? attachments : [])
     .slice(0, Math.max(0, limit))
-    .map((attachment) => {
+    .map((/** @type {any} */ attachment) => {
       if (attachment?.fileToken && Number(attachment.fileExpiresAt || 0) > Date.now()) {
         return { type: "file", file_id: String(attachment.fileToken) };
       }
@@ -634,10 +720,10 @@ async function analyzeImageAttachment(attachment, options = {}) {
  * @returns {string}
  */
 function imageAttachmentEvidenceMarkdown(attachment, options = {}) {
-  const name = attachment?.name || (typeof t === "function" ? t("image_attachment") : "Image");
+  const name = attachment?.name || (typeof tr === "function" ? tr("image_attachment") : "Image");
   const model = String(options.model || "").trim();
   const label = options.mode === "ocr"
-    ? (typeof t === "function" ? t("image_vision_ocr_title", name) : `Text in ${name}`)
-    : (typeof t === "function" ? t("image_vision_notes_title", name) : `Notes on ${name}`);
+    ? (typeof tr === "function" ? tr("image_vision_ocr_title", name) : `Text in ${name}`)
+    : (typeof tr === "function" ? tr("image_vision_notes_title", name) : `Notes on ${name}`);
   return model ? `${label} — ${model}` : label;
 }

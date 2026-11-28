@@ -24,6 +24,15 @@ const path = require("node:path");
 const { send } = require("./lib/http.js");
 const { desktopRoot, repoRoot, appBuild, appSourceCommit } = require("./lib/build-info.js");
 const { shellOwned } = require("./shell-session.js");
+const { BASE_POLICY, extractedAppFor, devOverrides } = require("./lib/extracted-apps.js");
+const { isUserApp, pinnedAppPath, userAppsDir } = require("./lib/user-apps.js");
+const { isPublicDeployment } = require("./runtime-profile.js");
+const { shipShellHtml, injectNativeShellScript } = require("./lib/shell-html.js");
+
+// Extracted apps are vendored under apps/desktop/apps/<id>/ and described by
+// this lock; the lock is the only place their versions and policies live.
+const appsLockPath = path.join(desktopRoot, "apps.lock.json");
+const appDevOverrides = devOverrides(process.env, { shellOwned });
 
 /**
  * Extension -> Content-Type. Same five entries as root. Anything
@@ -64,10 +73,7 @@ const exactPublicFiles = new Set([
   "styles.draft-desk.css",
   "styles.control-strip.css",
   "styles.finder-spatial.css",
-  "styles.micropolis.css",
-  "styles.openttd.css",
-  "styles.bonsai.css",
-  "styles.cmf-studio.css",
+  "styles.extracted-apps.css",
   "styles.endfield-terminal.css",
   "styles.bureaucracy-meme.css",
   "styles.stickies.css",
@@ -78,10 +84,8 @@ const exactPublicFiles = new Set([
   "styles.clio-chart.css",
   "styles.clio-paint.css",
   "styles.one-more-tune.css", "styles.one-more-take.css", "styles.aaron-blog.css", "styles.wensi-quanyong.css",
-  "styles.rootline.css",
-  "styles.joyride.css",
   "styles.project-disks.css",
-  "styles.clio-project.css", "styles.edit-kernel.css", "styles.about.css", "styles.about-this-mac.css", "styles.extensions.css", "styles.cliotalk-agent.css", "styles.cliotalk-shell.css", "styles.chooser-book.css",
+  "styles.clio-project.css", "styles.edit-kernel.css", "styles.about.css", "styles.about-this-mac.css", "styles.extensions.css", "styles.cliotalk-agent.css", "styles.cliotalk-shell.css", "styles.chooser-book.css", "styles.get-more.css",
   "styles.pocket-desk.css",
   "styles.big-sur.css",
   "styles.tiger.css",
@@ -98,7 +102,6 @@ const exactPublicFiles = new Set([
   "styles.image-prompt-studio.css",
   "styles.clioworks-native.css",
   "styles.clio-stage-audit.css",
-  "endfield-terminal.html",
 ]);
 
 // Browser dependencies use stable app-owned URLs. Development and packaged
@@ -114,20 +117,39 @@ const publicFileAliases = new Map([
   ["app/vendor/pdfjs-wasm/openjpeg.wasm", "node_modules/pdfjs-dist/wasm/openjpeg.wasm"],
   ["app/vendor/pdfjs-wasm/openjpeg_nowasm_fallback.js", "node_modules/pdfjs-dist/wasm/openjpeg_nowasm_fallback.js"],
   ["app/vendor/pdfjs-wasm/qcms_bg.wasm", "node_modules/pdfjs-dist/wasm/qcms_bg.wasm"],
+  // Endfield Terminal moved its background into its app tree; the old URL
+  // still answers for one release (desk theme tokens and cached pages).
+  ["assets/endfield-background.svg", "apps/endfield-terminal/assets/endfield-background.svg"],
 ]);
 
 // pdf.js reads CJK character maps and the 14 standard fonts on demand, one
 // file at a time, when a page needs them. They are never in the boot floppy.
+// The novel moved from assets/mingwen/ to its pinned tree on 2026-11-11,
+// DOOM and OpenTTD from assets/doom/ and assets/openttd/ on 2026-11-12, and
+// Bonsai City art from assets/bonsai/ into apps/bonsai-city/assets/ with 4.5b.
+// Installed service workers and cached pages still name the old URLs, so they
+// answer from the new trees, framed by the trees' lock entries, for one release.
 const publicDirectoryAliases = [
   ["app/vendor/pdfjs-cmaps/", "node_modules/pdfjs-dist/cmaps/"],
   ["app/vendor/pdfjs-standard-fonts/", "node_modules/pdfjs-dist/standard_fonts/"],
+  ["assets/mingwen/", "apps/plaintext/"],
+  ["assets/doom/", "apps/doom/"],
+  ["assets/openttd/", "apps/openttd/"],
+  ["assets/bonsai/", "apps/bonsai-city/assets/"],
+  ["assets/bureaucracy/", "apps/bureaucracy-meme/assets/"],
+  // CMF Studio models and scenes moved into its app tree; the old URL answers for one release.
+  ["assets/cmf/", "apps/cmf-studio/assets/"],
 ];
 
+// `apps/` here resolves to apps/desktop/apps/, the vendored extracted apps.
+// It must never be a repository prefix: under the repository root it would
+// publish apps/server/.
 const desktopPublicPrefixes = [
   "app/",
   "go/",
   "assets/",
   "data/",
+  "apps/",
 ];
 
 const repositoryPublicPrefixes = [
@@ -167,6 +189,16 @@ function publicRelativePath(pathname) {
   for (const [prefix, target] of repositoryPublicAliases) {
     if (normalized.startsWith(prefix) && normalized.length > prefix.length) return target + normalized.slice(prefix.length);
   }
+  // /apps/<id>/ is public only for a pinned id, a host-owned tree, or an
+  // installed user app; any other apps/ path (apps/server/…, an unpinned id)
+  // is not a public path at all. User apps exist only on the local desk: the
+  // public profile never serves the writer's folder.
+  if (normalized.startsWith("apps/")) {
+    if (extractedAppFor(normalized, appsLockPath)) return normalized;
+    const userApp = /^apps\/([^/]+)\/./.exec(normalized);
+    if (userApp && !isPublicDeployment && isUserApp(userApp[1])) return normalized;
+    return "";
+  }
   if (desktopPublicPrefixes.some((prefix) => normalized.startsWith(prefix))) return normalized;
   if (repositoryPublicPrefixes.some((prefix) => normalized.startsWith(prefix))) return normalized;
   return "";
@@ -183,7 +215,49 @@ function resolvePublicFile(relative) {
   if (repositoryPublicTargets.some((prefix) => relative.startsWith(prefix))) {
     return path.resolve(repoRoot, relative);
   }
+  const devApp = /^apps\/([^/]+)\/(.+)$/.exec(relative);
+  if (devApp && appDevOverrides.has(devApp[1])) {
+    const base = appDevOverrides.get(devApp[1]);
+    const resolved = path.resolve(base, devApp[2]);
+    return resolved.startsWith(`${base}${path.sep}`) ? resolved : "";
+  }
+  // A user app is served from the writer's own folder, never the repository.
+  if (devApp && !isPublicDeployment && isUserApp(devApp[1])) {
+    const base = path.join(userAppsDir(), devApp[1]);
+    const resolved = path.resolve(base, devApp[2]);
+    return resolved.startsWith(`${base}${path.sep}`) ? resolved : "";
+  }
+  // An optional pinned app (ruling S17) the bundle leaves out is served from
+  // the tree Get More downloaded and checked against the lock's hash. The
+  // bundle's own copy wins when it is there.
+  if (devApp && !isPublicDeployment && !fs.existsSync(path.join(desktopRoot, "apps", devApp[1]))) {
+    const base = pinnedAppPath(userAppsDir(), devApp[1]);
+    if (base && fs.existsSync(base)) {
+      const resolved = path.resolve(base, devApp[2]);
+      return resolved.startsWith(`${base}${path.sep}`) ? resolved : "";
+    }
+  }
   return path.resolve(desktopRoot, relative);
+}
+
+// Every /apps/<id>/ tree runs in the desk's iframe. A pinned built-in keeps
+// its lock policy; an app the writer installed through Get More is sandboxed
+// on every response (so even opening /apps/<id>/ directly is an opaque
+// origin) and gets CORS so its own scripts, styles, images and fetches can
+// load from that opaque origin. Everything else keeps the global policy
+// (frame-ancestors 'none'). Returns the framed CSP, or "" for a path that is
+// not framed. publicRelativePath has already refused an unpinned or
+// non-installed /apps/ id and mapped the legacy asset URLs. A user app's
+// manifest can never widen the base policy.
+const USER_APP_SANDBOX = "sandbox allow-scripts allow-downloads allow-forms";
+const USER_APP_POLICY = `${BASE_POLICY}; ${USER_APP_SANDBOX}`;
+function framedPolicy(relative) {
+  if (!relative.startsWith("apps/")) return "";
+  const pinned = extractedAppFor(relative, appsLockPath);
+  if (pinned) return pinned.csp || "";
+  const userApp = /^apps\/([^/]+)\//.exec(relative);
+  if (userApp && !isPublicDeployment && isUserApp(userApp[1])) return USER_APP_POLICY;
+  return "";
 }
 
 // The Mac application replaces its payload in place while WebKit's HTTP cache
@@ -210,6 +284,26 @@ function cacheHeaders(relative, ext, url, { pinned = true } = {}) {
  * @param {import("node:http").IncomingMessage} req
  * @param {import("node:http").ServerResponse} res
  */
+// The shell page goes out in its shipped form (lib/shell-html.js): the same
+// bytes a release puts on disk, so a desk served from source and a released
+// desk boot the same page. One transform per change of the file.
+let shellPage = { key: "", body: Buffer.alloc(0) };
+// The Mac shell opts into the native storage bridge by setting this env; the
+// page then advertises it before app.bundle.js. Unset (browser/web) → the page
+// is byte-identical to today's.
+const nativeStorageBridge = Boolean(String(process.env.AISYSTEM6_NATIVE_STORAGE_ROOT || "").trim());
+async function shippedShellPage(filePath, stat) {
+  const key = `${filePath}:${stat.size}:${stat.mtimeMs}:${nativeStorageBridge}`;
+  if (shellPage.key !== key) {
+    const shipped = shipShellHtml(await fsPromises.readFile(filePath, "utf8"));
+    shellPage = {
+      key,
+      body: Buffer.from(injectNativeShellScript(shipped, nativeStorageBridge), "utf8"),
+    };
+  }
+  return shellPage.body;
+}
+
 async function handleStatic(req, res) {
   const url = new URL(req.url || "/", `http://${req.headers.host}`);
   // Only the root serves the shell. `/cmf-studio` served it too until
@@ -222,8 +316,16 @@ async function handleStatic(req, res) {
     return;
   }
 
+  const framed = framedPolicy(relative);
   const filePath = resolvePublicFile(relative);
-  if (filePath !== repoRoot && !filePath.startsWith(`${repoRoot}${path.sep}`)) {
+  const devServed = Boolean(filePath) && /^apps\/([^/]+)\//.test(relative) && appDevOverrides.has(relative.split("/")[1]);
+  const userServed = Boolean(filePath) && /^apps\/([^/]+)\//.test(relative)
+    && !isPublicDeployment && isUserApp(relative.split("/")[1]);
+  // An optional pinned app the bundle leaves out: its checked tree is in the
+  // writer's folder, under .pinned/<id>/ (resolvePublicFile chose it).
+  const pinnedBase = /^apps\/([^/]+)\//.test(relative) && !isPublicDeployment ? pinnedAppPath(userAppsDir(), relative.split("/")[1]) : "";
+  const pinnedServed = Boolean(filePath && pinnedBase) && filePath.startsWith(`${pinnedBase}${path.sep}`);
+  if (!filePath || (!devServed && !userServed && !pinnedServed && filePath !== repoRoot && !filePath.startsWith(`${repoRoot}${path.sep}`))) {
     send(res, 404, "Not found", { "Content-Type": "text/plain" });
     return;
   }
@@ -235,31 +337,43 @@ async function handleStatic(req, res) {
     const contentType = mimeTypes[ext] || "application/octet-stream";
     const payload = shellOwned ? `-${appBuild}-${String(appSourceCommit || "").slice(0, 12)}` : "";
     const etag = `W/"${stat.size.toString(16)}-${Math.trunc(stat.mtimeMs).toString(16)}${payload}"`;
+    const shell = relative === "index.html" ? await shippedShellPage(filePath, stat) : null;
     const headers = {
       "Content-Type": contentType,
-      "Content-Length": stat.size,
+      "Content-Length": shell ? shell.length : stat.size,
       "ETag": etag,
       ...cacheHeaders(relative, ext, url, { pinned: !shellOwned }),
     };
-    if (relative.startsWith("assets/openttd/") || relative.startsWith("assets/doom/") || relative.startsWith("assets/mingwen/")) {
-      // Game shells (OpenTTD and DOOM in wasm, 明文 as a plain static page) run
-      // inside the desktop's same-origin iframe; the wasm ones also need
-      // 'wasm-unsafe-eval' to compile. The global policy
-      // (frame-ancestors 'none', no wasm) stays in force everywhere else;
-      // foreign origins still cannot embed the game.
+    if (framed) {
+      // Extracted apps (the wasm games among them) run inside the desktop's
+      // iframe; the wasm ones also need 'wasm-unsafe-eval' to compile. The
+      // global policy (frame-ancestors 'none', no wasm) stays in force
+      // everywhere else; foreign origins still cannot embed them. A built-in's
+      // extra sources come from apps.lock.json (lib/extracted-apps.js). A user
+      // app's policy adds the sandbox flags and the CORS/CORP headers its
+      // opaque origin needs (the server's global CORP is same-origin, which
+      // would block even a classic script from that origin); its files are
+      // not secret, so both say cross-origin for these files only.
       headers["X-Frame-Options"] = "SAMEORIGIN";
-      headers["Content-Security-Policy"] = [
-        "default-src 'self'",
-        "script-src 'self' 'wasm-unsafe-eval'",
-        "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: blob:",
-        "font-src 'self' data:",
-        "connect-src 'self'",
-        "worker-src 'self' blob:",
-        "object-src 'none'",
-        "base-uri 'none'",
-        "frame-ancestors 'self'",
-      ].join("; ");
+      headers["Content-Security-Policy"] = framed;
+      if (userServed) {
+        headers["Access-Control-Allow-Origin"] = "*";
+        headers["Cross-Origin-Resource-Policy"] = "cross-origin";
+      }
+      // The appearance kit stylesheet is host-owned and public: a sandboxed
+      // user app's opaque origin loads it, and the server's global
+      // same-origin CORP would otherwise block it. No CORS header is needed
+      // for a stylesheet. Built-ins are same-origin and unaffected.
+      if (relative.startsWith("apps/_kit/")) headers["Cross-Origin-Resource-Policy"] = "cross-origin";
+    }
+    // The desk hands every app its @font-face rules (app-bridge-host.js
+    // deskFontFaces) so the app wears the era's type. A sandboxed app loads
+    // those fonts from an opaque origin: fonts are CORS-mode requests, so the
+    // public font files need the header, and the global same-origin CORP
+    // would block them too. Only font files, nothing else.
+    if ([".woff", ".woff2", ".ttf", ".otf"].includes(ext)) {
+      headers["Access-Control-Allow-Origin"] = "*";
+      headers["Cross-Origin-Resource-Policy"] = "cross-origin";
     }
     if (req.headers["if-none-match"] === etag) {
       res.writeHead(304, headers);
@@ -273,6 +387,10 @@ async function handleStatic(req, res) {
     }
 
     res.writeHead(200, headers);
+    if (shell) {
+      res.end(shell);
+      return;
+    }
     const stream = fs.createReadStream(filePath);
     stream.on("error", () => {
       if (!res.headersSent) {
@@ -287,4 +405,4 @@ async function handleStatic(req, res) {
   }
 }
 
-module.exports = { cacheHeaders, handleStatic, mimeTypes, publicRelativePath, resolvePublicFile };
+module.exports = { USER_APP_POLICY, cacheHeaders, handleStatic, mimeTypes, publicRelativePath, resolvePublicFile };

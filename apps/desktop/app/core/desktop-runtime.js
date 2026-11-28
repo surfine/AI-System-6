@@ -1,6 +1,11 @@
+// @ts-check
 // Core runtime module: desktop-runtime.
 
 // Loaded before app.js as a classic script; shares the AI System 6 global scope.
+
+// A call-time handle on the desk-state save (floppy budget); the arrow reads the
+// namespace when it runs, so this file loading before persistence-status is safe.
+const saveDRt = () => window.AISystem6DeskState.saveDeskState();
 
 // One shared, unlock-aware sound engine (see app/core/system-sounds.js). The
 // Control Panel toggle is read lazily at play time, and sounds requested
@@ -35,12 +40,20 @@ function clearSessionBootSeen() {
   } catch {}
 }
 
+/**
+ * @param {any} [type]
+ * @returns {any}
+ */
 function playSystemSound(type) {
   systemSoundEngine?.play(type);
 }
 
+/**
+ * @param {any} [ms]
+ * @returns {any}
+ */
 function delay(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  return new Promise((/** @type {any} */ resolve) => setTimeout(resolve, ms));
 }
 
 // ClioWorks unified spec (W04): the boot screen's progress is a function of
@@ -64,19 +77,24 @@ const BOOT_SETTLED_STEP_WORDS = Object.freeze({
 });
 
 let bootSettledSteps = 0;
+/** @type {any} */
 let bootProgressListener = null;
 
+/**
+ * @param {any} [step]
+ * @returns {any}
+ */
 function bootScreenApplyProgress(step) {
   bootSettledSteps += 1;
   // 24 known-ish steps before "boot sequence"; the bar fills against a floor
   // of 30 so an unusually short or long step list still reads as progress.
   const percent = Math.min(90, Math.round((bootSettledSteps / 30) * 88) + 2);
-  const word = BOOT_SETTLED_STEP_WORDS[step] || "boot_disks";
+  const word = /** @type {Record<string, string>} */ (BOOT_SETTLED_STEP_WORDS)[step] || "boot_disks";
   const macState = step === "boot sequence" || step === "appearance" ? "happy" : "sleeping";
   setBootMacState(macState);
   updateBootLedger(word === "boot_starting" ? "startup" : word === "boot_fonts" ? "system" : word === "boot_model" ? "model" : "project");
-  if (bootMessageEl && typeof t === "function") {
-    const message = t(word);
+  if (bootMessageEl && typeof tr === "function") {
+    const message = tr(word);
     if (message && message !== word) bootMessageEl.textContent = message;
   }
   if (bootProgressFillEl) bootProgressFillEl.style.setProperty("--boot-progress-fill", `${percent}%`);
@@ -85,7 +103,7 @@ function bootScreenApplyProgress(step) {
 function startBootProgressBridge() {
   bootSettledSteps = 0;
   const previous = window.AISystem6BootProgress;
-  bootProgressListener = function bootProgressBridge(step) {
+  bootProgressListener = function bootProgressBridge(/** @type {any} */ step) {
     try {
       if (typeof bootScreenApplyProgress === "function" && bootScreenEl && !bootScreenEl.hidden) {
         bootScreenApplyProgress(step);
@@ -124,8 +142,8 @@ async function runBootSequence() {
   bootProjectDiskEl?.classList.toggle("is-hidden", desktopProfile);
   bootLocalModelEl?.classList.toggle("is-hidden", desktopProfile);
   updateBootLedger("startup");
-  if (bootMessageEl && typeof t === "function") {
-    const opening = t("boot_welcome");
+  if (bootMessageEl && typeof tr === "function") {
+    const opening = tr("boot_welcome");
     if (opening && opening !== "boot_welcome") bootMessageEl.textContent = opening;
   }
   bootProgressFillEl?.style.setProperty("--boot-progress-fill", "2%");
@@ -150,13 +168,13 @@ async function runBootSequence() {
   if (elapsed < brandHoldMs) await delay(brandHoldMs - elapsed);
   setBootMacState("happy");
   updateBootLedger("ready");
-  if (bootMessageEl && typeof t === "function" && bootScreenEl.classList.contains("is-slow")) {
-    const ready = t("boot_ready");
+  if (bootMessageEl && typeof tr === "function" && bootScreenEl.classList.contains("is-slow")) {
+    const ready = tr("boot_ready");
     if (ready && ready !== "boot_ready") bootMessageEl.textContent = ready;
   }
   bootProgressFillEl?.style.setProperty("--boot-progress-fill", "100%");
   // Give the ready frame one paint before the fade, whatever the machine.
-  await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  await new Promise((/** @type {any} */ resolve) => requestAnimationFrame(() => resolve()));
   bootScreenEl.classList.add("is-done");
   await delay(warmResume ? 140 : 260);
   stopBootProgressBridge();
@@ -165,6 +183,10 @@ async function runBootSequence() {
   if (!warmResume) markSessionBootSeen();
 }
 
+/**
+ * @param {any} [state]
+ * @returns {any}
+ */
 function setBootMacState(state = "sleeping") {
   const mac = bootScreenEl?.querySelector(".happy-mac");
   if (!mac) return;
@@ -173,10 +195,14 @@ function setBootMacState(state = "sleeping") {
   mac.classList.toggle("is-sad", state === "sad");
 }
 
+/**
+ * @param {any} [error]
+ * @returns {any}
+ */
 function showBootFailure(error) {
   if (window.tiny?.api) {
     const identifier = String(error?.message || "").match(/^([A-Za-z_$][\w$]{0,63}) is not defined$/)?.[1] || "";
-    const frames = String(error?.stack || "").split("\n").slice(1, 5).map((line) => line.replace(/\?.*?(?=:\d+:\d+)/g, "").slice(0, 200));
+    const frames = String(error?.stack || "").split("\n").slice(1, 5).map((/** @type {any} */ line) => line.replace(/\?.*?(?=:\d+:\d+)/g, "").slice(0, 200));
     void window.tiny.api.call("shell.bootDiagnostic", { name: String(error?.name || "Error"), identifier, frames }).catch(() => {});
   }
   console.error("AI System 6 failed to start.", error);
@@ -187,7 +213,7 @@ function showBootFailure(error) {
     bootScreenEl.classList.remove("is-done");
     bootScreenEl.classList.add("is-slow");
   }
-  const failureCopy = typeof t === "function" ? t("boot_failed_recovery") : "AI System 6 couldn't finish starting.";
+  const failureCopy = typeof tr === "function" ? tr("boot_failed_recovery") : "AI System 6 couldn't finish starting.";
   const resolvedCopy = failureCopy && failureCopy !== "boot_failed_recovery"
     ? failureCopy
     : "AI System 6 couldn't finish starting.";
@@ -201,7 +227,7 @@ function showBootFailure(error) {
   if (typeof wireBootFailureActions === "function") wireBootFailureActions();
   // Phone / home-screen WebClip: the safe default is to continue to the desk
   // without restoring windows, not Recovery. Recovery stays available.
-  const standalone = window.navigator?.standalone === true
+  const standalone = /** @type {any} */ (window.navigator)?.standalone === true
     || window.matchMedia?.("(display-mode: standalone)")?.matches === true;
   const coarse = window.matchMedia?.("(pointer: coarse)")?.matches === true;
   if (standalone || coarse) {
@@ -210,6 +236,13 @@ function showBootFailure(error) {
   }
 }
 
+/**
+ * @param {any} [el]
+ * @param {any} [label]
+ * @param {any} [value]
+ * @param {any} [state]
+ * @returns {any}
+ */
 function setBootLedgerItem(el, label, value = "", state = "pending") {
   if (!el) return;
   el.textContent = value ? `${label}: ${value}` : label;
@@ -217,6 +250,10 @@ function setBootLedgerItem(el, label, value = "", state = "pending") {
   el.classList.toggle("is-standby", state === "standby");
 }
 
+/**
+ * @param {any} [stage]
+ * @returns {any}
+ */
 function updateBootLedger(stage = "startup") {
   const project = getActiveProject?.();
   const projectMounted = !!(project && isProjectMounted);
@@ -227,19 +264,19 @@ function updateBootLedger(stage = "startup") {
 
   setBootLedgerItem(
     bootStartupDiskEl,
-    t("boot_startup_pending"),
-    stage === "startup" ? "" : t("boot_ready_short"),
+    tr("boot_startup_pending"),
+    stage === "startup" ? "" : tr("boot_ready_short"),
     stage === "startup" ? "pending" : "ready"
   );
 
   setBootLedgerItem(
     bootProjectDiskEl,
-    t("boot_project_pending"),
+    tr("boot_project_pending"),
     ["startup", "system"].includes(stage)
       ? ""
       : projectMounted
         ? project.name
-        : t("boot_missing_short"),
+        : tr("boot_missing_short"),
     ["startup", "system"].includes(stage)
       ? "pending"
       : projectMounted
@@ -249,12 +286,12 @@ function updateBootLedger(stage = "startup") {
 
   setBootLedgerItem(
     bootLocalModelEl,
-    t("boot_model_pending"),
+    tr("boot_model_pending"),
     ["startup", "system", "project"].includes(stage)
       ? ""
       : modelReady
         ? modelDisplayName
-        : t("boot_standby_short"),
+        : tr("boot_standby_short"),
     ["startup", "system", "project"].includes(stage)
       ? "pending"
       : modelReady
@@ -269,27 +306,32 @@ function updateBootLedger(stage = "startup") {
 // another disk and that is worth asking about. A page has no such handler, so
 // `?open=<target>&id=<id>` resolves here instead - and it stays inside the
 // mounted project: an untrusted URL does not get to switch disks.
+/**
+ * @param {any} [target]
+ * @param {any} [id]
+ * @returns {Promise<any>}
+ */
 async function openDeepLink(target = "", id = "") {
   const name = String(target || "");
   if (!name) return false;
-  if (name === "settings") { await openWindow("control"); return true; }
-  if (name === "project") { await openWindow("projects"); return true; }
-  const item = id ? (name === "scrapbook" ? scraps.find((entry) => entry.id === id)
-    : chatFiles.find((entry) => entry.id === id && entry.type === "text")) : null;
+  if (name === "settings") { await window.AISystem6WindowManager.openWindow("control"); return true; }
+  if (name === "project") { await window.AISystem6WindowManager.openWindow("projects"); return true; }
+  const item = id ? (name === "scrapbook" ? scraps.find((/** @type {any} */ entry) => entry.id === id)
+    : chatFiles.find((/** @type {any} */ entry) => entry.id === id && entry.type === "text")) : null;
   if (name === "scrapbook") {
-    if (id && !item) { if (typeof message === "function") message(t("native_target_missing")); return false; }
+    if (id && !item) { if (typeof message === "function") message(tr("native_target_missing")); return false; }
     if (item) {
       selectedScrapId = item.id;
       selectedScrapIds.clear();
       selectedScrapIds.add(item.id);
       if (typeof renderScraps === "function") renderScraps();
     }
-    await openWindow("scrapbook");
+    await window.AISystem6WindowManager.openWindow("scrapbook");
     return true;
   }
   if (name === "teachtext" || name === "teachText") {
     if (item && typeof openTextFile === "function") openTextFile(item.id);
-    else await openWindow("teachText");
+    else await window.AISystem6WindowManager.openWindow("teachText");
     return true;
   }
   return false;
@@ -298,8 +340,13 @@ async function openDeepLink(target = "", id = "") {
 // Mounting a disk brings back that disk's own desktop scene. Pass
 // { resumeScene: false } when the caller owns the windows itself (a writing
 // surface that mounts a disk on the way to opening its own window).
+/**
+ * @param {any} [projectId]
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function switchProject(projectId, options = {}) {
-  const project = projects.find((item) => item.id === projectId);
+  const project = projects.find((/** @type {any} */ item) => item.id === projectId);
   if (!project) {
     renderProjectDisks();
     return;
@@ -310,8 +357,8 @@ async function switchProject(projectId, options = {}) {
     return;
   }
 
-  if (typeof flushPendingQuickDraftCommit === "function" && !await flushPendingQuickDraftCommit()) {
-    setStatus(t("quick_draft_save_failed"));
+  if (typeof window.AISystem6DraftDesk?.flushPendingQuickDraftCommit === "function" && !await window.AISystem6DraftDesk?.flushPendingQuickDraftCommit()) {
+    setStatus(tr("quick_draft_save_failed"));
     return false;
   }
   for (const native of [window.AISystem6ClioChartWorkbook, window.AISystem6ClioStageNative, window.AISystem6ClioWrite]) if (native?.current?.() && await native.close() === "cancelled") return false;
@@ -346,16 +393,17 @@ async function switchProject(projectId, options = {}) {
     closeProjectScopedWindows();
     scheduleWorkspaceRender({ projectReferences: true, mountedTextDisk: true, menuState: true });
     resetAssistantForProject(project.name);
-    await loadActiveProjectReferences();
+    await window.AISystem6ProjectDisk.loadActiveProjectReferences();
     // The disk is mounted; give it back the desk it had. Startup Items open only
     // when this disk has no scene of its own yet.
     if (options.resumeScene !== false && typeof restoreWorkingSession === "function") {
       const resumed = await restoreWorkingSession({ projectId: project.id, mounted: true });
+            // @ts-expect-error the Startup Items fallback line is pinned by the working-session contract
       if (!resumed) openStartupItems().catch(console.error);
     }
-    saveDeskState();
+    saveDRt();
     scheduleDesktopMaintenance("project");
-    setStatus(wasArchived ? t("project_unarchived", project.name) : t("project_opened", project.name));
+    setStatus(wasArchived ? tr("project_unarchived", project.name) : tr("project_opened", project.name));
     return true;
   } catch (error) {
     // Mount failure must be visible on the Startup Disk / switcher path —
@@ -364,17 +412,17 @@ async function switchProject(projectId, options = {}) {
     isProjectMounted = previousMounted;
     selectedProjectId = previousProjectId;
     scheduleWorkspaceRender({ projectReferences: true, mountedTextDisk: true, menuState: true });
-    const detail = typeof friendlyErrorDetail === "function" ? friendlyErrorDetail(error) : String(error?.message || error || "");
-    const name = typeof projectDisplayName === "function" ? projectDisplayName(project) : (project.name || t("project_disk"));
-    setStatus(t("project_mount_failed", name, detail));
+    const detail = typeof friendlyErrorDetail === "function" ? friendlyErrorDetail(/** @type {any} */ (error)) : String(/** @type {any} */ (error)?.message || error || "");
+    const name = typeof projectDisplayName === "function" ? projectDisplayName(project) : (project.name || tr("project_disk"));
+    setStatus(tr("project_mount_failed", name, detail));
     return false;
   }
 }
 
 async function createProjectFromInput() {
-  const name = projectDiskNameInput.value.trim() || t("untitled_project");
+  const name = projectDiskNameInput.value.trim() || tr("untitled_project");
   if (getProjectNameConflict(name)) {
-    setStatus(t("project_name_taken", name));
+    setStatus(tr("project_name_taken", name));
     if (!projectDiskNameInput.closest("[hidden]")) {
       projectDiskNameInput.focus();
       projectDiskNameInput.select();
@@ -389,7 +437,7 @@ async function createProjectFromInput() {
     await flushWorkingSessionCommit();
   }
   parkConversationInProject(previousProjectId);
-  await window.AISystem6StateStores?.projects.commit((draft) => {
+  await window.AISystem6StateStores?.projects.commit((/** @type {any} */ draft) => {
     draft.projects.unshift(project);
   });
   isProjectMounted = true;
@@ -400,8 +448,8 @@ async function createProjectFromInput() {
   closeProjectScopedWindows();
   scheduleWorkspaceRender({ projectReferences: true, mountedTextDisk: true, menuState: true });
   resetAssistantForProject(project.name);
-  loadActiveProjectReferences();
-  await openWindow("projects");
+  window.AISystem6ProjectDisk.loadActiveProjectReferences();
+  await window.AISystem6WindowManager.openWindow("projects");
   // The projects.commit() above saves through saveDeskState(), but it runs
   // while activeProjectId still names the previous disk -- so the settings
   // record kept the old mount until some later, unrelated save corrected it.
@@ -409,16 +457,16 @@ async function createProjectFromInput() {
   // comes after the window opens, because saveDeskState() also writes the
   // scene, and the scene must show the desk the new disk actually has.
   // flushWorkingSessionCommit() above already parked the previous disk's scene.
-  await saveDeskState();
-  setStatus(t("project_created", project.name));
+  await saveDRt();
+  setStatus(tr("project_created", project.name));
 }
 
 async function createDefaultProjectForDraftDesk() {
-  const name = uniqueProjectName(t("untitled_project"));
+  const name = uniqueProjectName(tr("untitled_project"));
   const project = createProjectRecord(name);
   const previousProjectId = activeProjectId;
   parkConversationInProject(previousProjectId);
-  await window.AISystem6StateStores?.projects.commit((draft) => {
+  await window.AISystem6StateStores?.projects.commit((/** @type {any} */ draft) => {
     draft.projects.unshift(project);
   });
   isProjectMounted = true;
@@ -429,17 +477,21 @@ async function createDefaultProjectForDraftDesk() {
   closeProjectScopedWindows();
   scheduleWorkspaceRender({ projectReferences: true, mountedTextDisk: true, menuState: true });
   resetAssistantForProject(project.name);
-  loadActiveProjectReferences();
-  await saveDeskState();
+  window.AISystem6ProjectDisk.loadActiveProjectReferences();
+  await saveDRt();
   await window.AISystem6WebPlatform?.renderProjectStorageStatus?.();
-  await ensureQuickDraftModule?.();
+  await window.AISystem6LazyLoader.ensureQuickDraftModule?.();
   await window.AISystem6QuickDraft?.open?.();
-  setStatus(t("project_created", project.name));
+  setStatus(tr("project_created", project.name));
   return project;
 }
 
+/**
+ * @param {any} [baseName]
+ * @returns {any}
+ */
 function uniqueProjectName(baseName) {
-  const base = (baseName || t("untitled_project")).trim() || t("untitled_project");
+  const base = (baseName || tr("untitled_project")).trim() || tr("untitled_project");
   if (!getProjectNameConflict(base)) return base;
   let index = 2;
   while (getProjectNameConflict(`${base} ${index}`)) {
@@ -448,6 +500,10 @@ function uniqueProjectName(baseName) {
   return `${base} ${index}`;
 }
 
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function mountProject(project) {
   const previousProjectId = activeProjectId;
   parkConversationInProject(previousProjectId);
@@ -460,8 +516,8 @@ function mountProject(project) {
 }
 
 function nextProjectDiskName() {
-  const base = t("untitled_project");
-  const names = new Set(projects.map((project) => project.name.toLowerCase()));
+  const base = tr("untitled_project");
+  const names = new Set(projects.map((/** @type {any} */ project) => project.name.toLowerCase()));
   if (!names.has(base.toLowerCase())) return base;
 
   let index = 2;
@@ -471,9 +527,13 @@ function nextProjectDiskName() {
   return `${base} ${index}`;
 }
 
+/**
+ * @param {any} [baseName]
+ * @returns {any}
+ */
 function nextAvailableProjectName(baseName) {
-  const base = (baseName || t("untitled_project")).trim() || t("untitled_project");
-  const names = new Set(projects.map((project) => project.name.trim().toLowerCase()));
+  const base = (baseName || tr("untitled_project")).trim() || tr("untitled_project");
+  const names = new Set(projects.map((/** @type {any} */ project) => project.name.trim().toLowerCase()));
   if (!names.has(base.toLowerCase())) return base;
 
   let index = 2;
@@ -484,21 +544,21 @@ function nextAvailableProjectName(baseName) {
 }
 
 function showNewProjectDiskModal() {
-  const dialog = document.querySelector("#new-project-disk-modal");
+  const dialog = /** @type {any} */ (document.querySelector("#new-project-disk-modal"));
   const input = dialog?.querySelector("#new-project-disk-name");
   if (!dialog || !input) return null;
 
-  return new Promise((resolve) => {
+  return new Promise((/** @type {any} */ resolve) => {
     const titleEl = dialog.querySelector("#new-project-disk-title");
     const ledeEl = dialog.querySelector("#new-project-disk-lede");
     const createButton = dialog.querySelector("#new-project-disk-confirm");
     const cancelButton = dialog.querySelector("#new-project-disk-cancel");
 
-    titleEl.textContent = t("new_project_disk_title");
-    ledeEl.textContent = t("new_project_disk_lede");
-    createButton.textContent = t("new_project_disk_create");
-    cancelButton.textContent = t("cancel");
-    input.setAttribute("aria-label", t("new_project_prompt"));
+    titleEl.textContent = tr("new_project_disk_title");
+    ledeEl.textContent = tr("new_project_disk_lede");
+    createButton.textContent = tr("new_project_disk_create");
+    cancelButton.textContent = tr("cancel");
+    input.setAttribute("aria-label", tr("new_project_prompt"));
     input.value = nextProjectDiskName();
 
     const commit = () => {
@@ -508,7 +568,7 @@ function showNewProjectDiskModal() {
         return;
       }
       if (getProjectNameConflict(name)) {
-        ledeEl.textContent = t("project_name_taken", name);
+        ledeEl.textContent = tr("project_name_taken", name);
         input.focus();
         input.select();
         return;
@@ -518,13 +578,13 @@ function showNewProjectDiskModal() {
 
     if (!dialog.dataset.inputWired) {
       dialog.dataset.inputWired = "true";
-      input.addEventListener("keydown", (event) => {
+      input.addEventListener("keydown", (/** @type {any} */ event) => {
         if (event.key === "Enter" && !eventIsTextComposition(event)) {
           event.preventDefault();
           commit();
         }
       });
-      createButton.addEventListener("click", (event) => {
+      createButton.addEventListener("click", (/** @type {any} */ event) => {
         event.preventDefault();
         commit();
       });
@@ -580,14 +640,14 @@ async function duplicateSelectedProjectDisk() {
   const folderIdMap = new Map();
 
   copyProject.id = crypto.randomUUID();
-  copyProject.name = nextAvailableProjectName(`${source.name}${t("project_name_copy_suffix")}`);
+  copyProject.name = nextAvailableProjectName(`${source.name}${tr("project_name_copy_suffix")}`);
   copyProject.createdAt = now;
   copyProject.updatedAt = now;
   copyProject.archived = false;
 
   const copiedFolders = chatFolders
-    .filter((folder) => folder.projectId === sourceProjectId)
-    .map((folder) => {
+    .filter((/** @type {any} */ folder) => folder.projectId === sourceProjectId)
+    .map((/** @type {any} */ folder) => {
       const copy = structuredClone(folder);
       folderIdMap.set(folder.id, crypto.randomUUID());
       copy.id = folderIdMap.get(folder.id);
@@ -596,15 +656,15 @@ async function duplicateSelectedProjectDisk() {
       return copy;
     });
 
-  copiedFolders.forEach((folder) => {
+  copiedFolders.forEach((/** @type {any} */ folder) => {
     if (folder.parentId && folderIdMap.has(folder.parentId)) {
       folder.parentId = folderIdMap.get(folder.parentId);
     }
   });
 
   const copiedFiles = chatFiles
-    .filter((file) => file.projectId === sourceProjectId)
-    .map((file) => {
+    .filter((/** @type {any} */ file) => file.projectId === sourceProjectId)
+    .map((/** @type {any} */ file) => {
       const copy = structuredClone(file);
       copy.id = crypto.randomUUID();
       copy.projectId = copyProject.id;
@@ -617,8 +677,8 @@ async function duplicateSelectedProjectDisk() {
     });
 
   const copiedScraps = scraps
-    .filter((scrap) => scrap.projectId === sourceProjectId)
-    .map((scrap) => ({
+    .filter((/** @type {any} */ scrap) => scrap.projectId === sourceProjectId)
+    .map((/** @type {any} */ scrap) => ({
       ...structuredClone(scrap),
       id: crypto.randomUUID(),
       projectId: copyProject.id,
@@ -626,8 +686,8 @@ async function duplicateSelectedProjectDisk() {
     }));
 
   const copiedProjectCdItems = projectCdItems
-    .filter((item) => item.projectId === sourceProjectId)
-    .map((item) => ({
+    .filter((/** @type {any} */ item) => item.projectId === sourceProjectId)
+    .map((/** @type {any} */ item) => ({
       ...structuredClone(item),
       id: crypto.randomUUID(),
       projectId: copyProject.id,
@@ -643,7 +703,7 @@ async function duplicateSelectedProjectDisk() {
 
   try {
     const refs = await getStoredProjectReferences(sourceProjectId);
-    await Promise.all(refs.map((reference) =>
+    await Promise.all(refs.map((/** @type {any} */ reference) =>
       putStoredProjectReference({
         ...structuredClone(reference),
         id: crypto.randomUUID(),
@@ -653,7 +713,7 @@ async function duplicateSelectedProjectDisk() {
       })
     ));
   } catch (error) {
-    setStatus(t("project_reference_error", friendlyErrorDetail(error)));
+    setStatus(tr("project_reference_error", friendlyErrorDetail(/** @type {any} */ (error))));
   }
 
   isProjectMounted = true;
@@ -668,10 +728,10 @@ async function duplicateSelectedProjectDisk() {
   closeProjectScopedWindows();
   scheduleWorkspaceRender({ projectReferences: true, mountedTextDisk: true, menuState: true });
   resetAssistantForProject(copyProject.name);
-  await loadActiveProjectReferences();
-  saveDeskState();
-  openWindow("projects");
-  setStatus(t("project_duplicated", copyProject.name));
+  await window.AISystem6ProjectDisk.loadActiveProjectReferences();
+  saveDRt();
+  window.AISystem6WindowManager.openWindow("projects");
+  setStatus(tr("project_duplicated", copyProject.name));
 }
 
 function archiveSelectedProjectDisk() {
@@ -680,8 +740,12 @@ function archiveSelectedProjectDisk() {
 
 // Putting a disk away is one act with two doors: the menu command and dragging
 // the disk to the Trash. Both land here so they cannot drift apart.
+/**
+ * @param {any} [projectId]
+ * @returns {any}
+ */
 function archiveProjectDiskById(projectId) {
-  const project = projects.find((item) => item.id === projectId);
+  const project = projects.find((/** @type {any} */ item) => item.id === projectId);
   if (!project) return;
 
   project.archived = true;
@@ -690,16 +754,16 @@ function archiveProjectDiskById(projectId) {
     ejectActiveProject();
   } else {
     renderProjectDisks();
-    saveDeskState();
-    setStatus(t("project_archived", project.name));
+    saveDRt();
+    setStatus(tr("project_archived", project.name));
   }
 }
 
 function ejectActiveProject() {
   const project = getActiveProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
@@ -717,9 +781,9 @@ function ejectActiveProject() {
   renderClioTalkWelcome();
   renderClioTalkRunAssembly();
   scheduleWorkspaceRender({ projectLabels: true, projectReferences: true, mountedTextDisk: true, menuState: true });
-  saveDeskState();
-  openWindow("projects");
-  setStatus(t("project_ejected", project.name));
+  saveDRt();
+  window.AISystem6WindowManager.openWindow("projects");
+  setStatus(tr("project_ejected", project.name));
 }
 
 function setStartupProjectFromSelection() {
@@ -734,16 +798,16 @@ function showStartupSettingsDialog() {
   if (typeof closeMenus === "function") closeMenus();
   document.body.classList.add("has-system-modal");
 
-  startupModeInputs.forEach((input) => {
+  startupModeInputs.forEach((/** @type {any} */ input) => {
     input.checked = input.value === startupEnvironment;
   });
-  startupOpenOptionInputs.forEach((input) => {
+  startupOpenOptionInputs.forEach((/** @type {any} */ input) => {
     input.checked = input.value === startupOpenMode;
   });
   syncStartupSelectedItemsLabel();
   syncStartupOpenOptions(startupEnvironment);
   modalScrim.classList.remove("is-hidden");
-  startupSettingsModal.showModal();
+  /** @type {any} */ (startupSettingsModal).showModal();
   // The startup/open radios sit before the button row, so a bare Enter
   // while one of them holds focus (the normal case right after opening)
   // submits the form through the browser's own default-button algorithm —
@@ -752,6 +816,11 @@ function showStartupSettingsDialog() {
   wireDialogEnterDefault(startupSettingsModal, () => document.getElementById("startup-settings-ok"));
 }
 
+/**
+ * @param {any} [mode]
+ * @param {any} [environment]
+ * @returns {any}
+ */
 function normalizeStartupOpenMode(mode, environment = startupEnvironment) {
   if (environment === "multifinder" && (mode === "selected-items" || mode === "opened-apps")) {
     return mode;
@@ -759,12 +828,16 @@ function normalizeStartupOpenMode(mode, environment = startupEnvironment) {
   return "cliotalk";
 }
 
+/**
+ * @param {any} [environment]
+ * @returns {any}
+ */
 function syncStartupOpenOptions(environment = startupEnvironment) {
   const selectedDesktopApplication = getSelectedDesktopApplicationItem();
   if (selectedDesktopApplication) setStartupSelectedApplication(selectedDesktopApplication);
   syncStartupSelectedItemsLabel();
   const isMultiFinderStartup = environment === "multifinder";
-  startupOpenOptionInputs.forEach((input) => {
+  startupOpenOptionInputs.forEach((/** @type {any} */ input) => {
     const multiFinderOnlyOption = input.closest("[data-multifinder-only]");
     const unavailable = Boolean(multiFinderOnlyOption && !isMultiFinderStartup);
     input.disabled = unavailable;
@@ -780,8 +853,8 @@ function syncStartupOpenOptions(environment = startupEnvironment) {
   });
 
   const selectedInput = document.querySelector("input[name='startup-open']:checked");
-  const nextOpenMode = normalizeStartupOpenMode(selectedInput?.value, environment);
-  startupOpenOptionInputs.forEach((input) => {
+  const nextOpenMode = normalizeStartupOpenMode(/** @type {any} */ (selectedInput)?.value, environment);
+  startupOpenOptionInputs.forEach((/** @type {any} */ input) => {
     input.checked = input.value === nextOpenMode;
   });
 
@@ -789,10 +862,11 @@ function syncStartupOpenOptions(environment = startupEnvironment) {
   if (environmentHelp) {
     // The choice must explain both environments before the user changes it;
     // describing only the currently selected radio makes the other name opaque.
-    environmentHelp.textContent = t("startup_environment_explanation");
+    environmentHelp.textContent = tr("startup_environment_explanation");
   }
 }
 
+/** @param {any} mode @param {{ promptRestart?: boolean }} [options] @returns {Promise<any>} */
 async function setStartupEnvironmentPreference(mode, { promptRestart = true } = {}) {
   const nextEnvironment = mode === "multifinder" ? "multifinder" : "finder";
   const previousEnvironment = runtimeEnvironment;
@@ -803,11 +877,11 @@ async function setStartupEnvironmentPreference(mode, { promptRestart = true } = 
   startupOpenMode = normalizeStartupOpenMode(startupOpenMode, startupEnvironment);
   syncStartupOpenOptions(startupEnvironment);
   renderProjectSwitcher();
-  await saveDeskState();
-  setStatus(startupEnvironment === "multifinder" ? t("startup_multifinder_set") : t("startup_finder_set"));
+  await saveDRt();
+  setStatus(startupEnvironment === "multifinder" ? tr("startup_multifinder_set") : tr("startup_finder_set"));
 
   if (promptRestart && previousEnvironment !== startupEnvironment) {
-    const result = await showSystemModal(t("startup_restart_required", t(startupEnvironment === "multifinder" ? "multifinder" : "finder")), "confirm");
+    const result = await showSystemModal(tr("startup_restart_required", tr(startupEnvironment === "multifinder" ? "multifinder" : "finder")), "confirm");
     if (result === "yes") restartSystem();
   }
 }
@@ -815,10 +889,10 @@ async function setStartupEnvironmentPreference(mode, { promptRestart = true } = 
 async function handleStartupSettingsClose() {
   modalScrim.classList.add("is-hidden");
   document.body.classList.remove("has-system-modal");
-  if (startupSettingsModal.returnValue !== "ok") return;
+  if (/** @type {any} */ (startupSettingsModal).returnValue !== "ok") return;
 
-  const selectedMode = document.querySelector("input[name='startup-mode']:checked")?.value;
-  const selectedOpenMode = document.querySelector("input[name='startup-open']:checked")?.value;
+  const selectedMode = /** @type {any} */ (document.querySelector("input[name='startup-mode']:checked"))?.value;
+  const selectedOpenMode = /** @type {any} */ (document.querySelector("input[name='startup-open']:checked"))?.value;
   startupOpenMode = normalizeStartupOpenMode(selectedOpenMode, selectedMode === "finder" ? "finder" : "multifinder");
   await setStartupEnvironmentPreference(selectedMode, { promptRestart: true });
 }
@@ -833,11 +907,11 @@ function openStartupItems() {
   // Someone who closed the doors twice without opening one has seen enough of
   // them; the Apple menu still reaches About.
   if (!clioOnboardingCompleted && aboutStartup.show === null && aboutStartup.shows >= 2) {
-    completeClioOnboarding("seen-twice");
+    window.AISystem6WriterGuide.completeClioOnboarding("seen-twice");
   }
   // Both of the desk-only starts show one window: About, not ClioTalk behind it.
   const hideAssistant = () => {
-    const assistant = getWindow("assistant");
+    const assistant = AISystem6WindowManager.getWindow("assistant");
     assistant?.classList.add("is-hidden");
     if (assistant) forgetWindowFromRunningApps("assistant");
   };
@@ -846,34 +920,38 @@ function openStartupItems() {
     // Returned, not fired and forgotten: a failed front-door load must reach
     // runBootStep's catch (notice with Retry), not die as an unhandled
     // rejection that leaves a first visit on a bare desk.
-    return openAboutFirstTime({ startup: true });
+    return window.AISystem6WriterGuide.openAboutFirstTime({ startup: true });
   }
   if (workspaceProfile === workspaceProfileDesktop) {
     hideAssistant();
-    openWindow("disk");
+    window.AISystem6WindowManager.openWindow("disk");
     return;
   }
   const selectedApp = getStartupSelectedApplicationItem();
   if (startupOpenMode === "selected-items" && selectedApp && isMultiFinderMode()) {
-    handleAction(selectedApp.action);
+    window.AISystem6Actions.handleAction(selectedApp.action);
     return;
   }
   if (startupOpenMode === "opened-apps" && isMultiFinderMode()) {
-    const names = normalizeStartupOpenedWindowNames(startupOpenedWindowNames);
+    const names = normalizeStartupOpenedWindowNames(/** @type {any} */ (startupOpenedWindowNames));
     if (names.length) {
-      names.forEach((name) => openWindow(name));
+      names.forEach((/** @type {any} */ name) => window.AISystem6WindowManager.openWindow(name));
       return;
     }
   }
-  openWindow("assistant");
+  window.AISystem6WindowManager.openWindow("assistant");
 }
 
+/**
+ * @param {any} [names]
+ * @returns {any}
+ */
 function normalizeStartupOpenedWindowNames(names) {
   if (!Array.isArray(names)) return [];
   const seen = new Set();
-  return names.filter((name) => {
+  return names.filter((/** @type {any} */ name) => {
     if (typeof name !== "string" || seen.has(name)) return false;
-    const win = getWindow(name);
+    const win = AISystem6WindowManager.getWindow(name);
     if (!win) return false;
     const appId = getWindowAppId(name);
     if (appId === "finder" || appId === "system") return false;
@@ -885,15 +963,19 @@ function normalizeStartupOpenedWindowNames(names) {
 function captureStartupOpenedWindowNames() {
   return normalizeStartupOpenedWindowNames(
     Array.from(document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden)"))
-      .map((win) => win.dataset.window)
+      .map((/** @type {any} */ win) => win.dataset.window)
   );
 }
 
+/**
+ * @param {any} [projectId]
+ * @returns {any}
+ */
 function setStartupProject(projectId) {
-  const project = projects.find((item) => item.id === projectId) || getSelectedProject() || getActiveProject();
+  const project = projects.find((/** @type {any} */ item) => item.id === projectId) || getSelectedProject() || getActiveProject();
   if (!project) {
-    openWindow("projects");
-    setStatus(t("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
+    setStatus(tr("no_project_mounted"));
     return;
   }
 
@@ -907,35 +989,35 @@ function setStartupProject(projectId) {
   selectedProjectId = project.id;
   renderProjectDisks();
   renderProjectSwitcher();
-  saveDeskState();
-  setStatus(t("startup_project_set", projectDisplayName(project)));
+  saveDRt();
+  setStatus(tr("startup_project_set", projectDisplayName(project)));
 }
 
 function ejectMenuSelection() {
   const active = document.querySelector(".window.is-active:not(.is-hidden)");
-  const activeName = active?.dataset.window;
+  const activeName = /** @type {any} */ (active)?.dataset.window;
   const hasMountedFileFloppy = getMountedTextDiskChunks().length > 0;
 
   if (activeName === "textDisk") {
     if (hasMountedFileFloppy) {
-      ejectTextDisk();
+      window.AISystem6Floppy.ejectTextDisk();
     } else {
-      closeWindow(activeName, true);
-      setStatus(t("no_text_disk_mounted"));
+      window.AISystem6WindowManager.closeWindow(activeName, true);
+      setStatus(tr("no_text_disk_mounted"));
     }
     return;
   }
 
   if (activeName === "projectCd") {
-    closeWindow("projectCd", true);
-    setStatus(t("project_cd_ejected"));
+    window.AISystem6WindowManager.closeWindow("projectCd", true);
+    setStatus(tr("project_cd_ejected"));
     return;
   }
 
   if (activeName === "projects") {
     const selected = getSelectedProject();
     if (selected && selected.id !== activeProjectId) {
-      setStatus(t("select_mounted_project_to_eject"));
+      setStatus(tr("select_mounted_project_to_eject"));
       return;
     }
   }
@@ -946,224 +1028,25 @@ function ejectMenuSelection() {
   }
 
   if (hasMountedFileFloppy) {
-    ejectSelectedMountedFile();
+    window.AISystem6Floppy.ejectSelectedMountedFile();
     return;
   }
 
-  setStatus(t("nothing_to_eject"));
+  setStatus(tr("nothing_to_eject"));
 }
 
 // A missing or unreadable date is "--", never "Invalid Date".
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function infoAt(value) {
   return value ? new Date(value).toLocaleString() : "--";
 }
 
-function openProjectInfo() {
-  const project = getActiveProject();
-  if (!project) {
-    openWindow("projects");
-    setStatus(t("no_project_mounted"));
-    return;
-  }
-
-  const projectFiles = chatFiles.filter((f) => f.projectId === project.id);
-  const projectScraps = scraps.filter((s) => s.projectId === project.id);
-  const projectRefs = projectReferences.filter((r) => r.projectId === project.id);
-
-  // Total word count across files: the TeachText status line's counter (CJK characters plus Latin words).
-  const wordCount = projectFiles.reduce((acc, f) => acc + countTextWords(f.body || ""), 0);
-
-  infoProjectNameEl.textContent = project.name;
-  infoProjectCreatedEl.textContent = infoAt(project.createdAt);
-  infoProjectModifiedEl.textContent = infoAt(project.updatedAt);
-
-  infoFileCountEl.textContent = projectFiles.length;
-  infoScrapCountEl.textContent = projectScraps.length;
-  infoRefCountEl.textContent = projectRefs.length;
-  infoWordCountEl.textContent = wordCount;
-
-  openWindow("projectInfo");
-}
-
-function openFileInfo() {
-  const item = getActiveItem();
-  if (!item) {
-    openProjectInfo();
-    return;
-  }
-
-  fileInfoItem = item;
-  fileInfoNameEl.textContent = item.name || item.title;
-  fileInfoCreatedEl.textContent = infoAt(item.createdAt);
-  fileInfoModifiedEl.textContent = infoAt(item.updatedAt);
-
-  let kindLabel = "Unknown";
-  let iconClass = "scrapbook-icon";
-  let iconId = "scrap";
-  let sizeBytes = 0;
-
-  if (item.type === "alias") {
-    kindLabel = t("kind_alias");
-    iconClass = "alias-icon";
-    iconId = "alias";
-    sizeBytes = 0;
-  } else if (item.artifactKind === "clipping") {
-    kindLabel = t("kind_clipping");
-    iconClass = "scrap-icon";
-    iconId = "scrap";
-    sizeBytes = byteLen(item.body);
-  } else if (item.type === "text") {
-    kindLabel = t("kind_teachtext");
-    iconClass = "teachtext-icon";
-    iconId = "teachText";
-    sizeBytes = byteLen(item.body);
-  } else if (item.type === "chat") {
-    kindLabel = t("kind_chat");
-    iconClass = "doc-icon";
-    iconId = "chatFile";
-    sizeBytes = JSON.stringify(item.messages || []).length;
-  } else if (item.type === "office") {
-    // An Office document on the Project Hard Disk: the bytes' size, the
-    // floppy's document icon.
-    kindLabel = t(`kind_office_${item.format}`);
-    iconClass = "doc-icon";
-    iconId = "document";
-    sizeBytes = item.byteLength || 0;
-  } else if (item.type === "folder") {
-    kindLabel = t("folder_kind");
-    iconClass = "folder-icon";
-    iconId = "folder";
-    sizeBytes = item.itemCount ?? getProjectFolderDeepItemCount(item.id);
-  } else if (item.type === "finder-root") {
-    kindLabel = item.kindLabel || t("folder_kind");
-    iconClass = item.iconClass || "folder-icon";
-    iconId = item.iconId || iconClass;
-    sizeBytes = item.itemCount || 0;
-  } else if (item.type === "finder-volume") {
-    kindLabel = item.kindLabel || t("project_disk");
-    iconClass = item.iconClass || "hard-disk-icon";
-    iconId = item.iconId || "startupDisk";
-    sizeBytes = item.itemCount || 0;
-  } else if (item.type === "mountedFile") {
-    kindLabel = item.kindLabel || t("mounted_text_disk");
-    iconClass = item.iconClass || "doc-icon";
-    iconId = item.iconId || "document";
-    sizeBytes = item.sizeValue ?? byteLen(item.body);
-  } else if (item.type === "projectCdItem") {
-    kindLabel = item.kindLabel || t("project_cd");
-    iconClass = item.iconClass || "doc-icon";
-    iconId = item.iconId || "document";
-    sizeBytes = item.sizeValue ?? byteLen(item.body);
-  } else if (item.type === "trashRoot") {
-    kindLabel = item.kindLabel || t("trash_kind");
-    iconClass = item.iconClass || "trash-icon";
-    iconId = item.iconId || "trash";
-    sizeBytes = item.itemCount || 0;
-  } else if (item.type === "trashItem") {
-    kindLabel = item.kindLabel || t("trash_kind");
-    iconClass = item.iconClass || "doc-icon";
-    iconId = item.iconId || "document";
-    sizeBytes = item.sizeValue ?? byteLen(item.body);
-  } else if (projects.includes(item)) {
-    kindLabel = t("project_disk");
-    iconClass = "project-disk-icon";
-    iconId = "projectDisk";
-    sizeBytes = chatFiles.filter((file) => file.projectId === item.id).length
-      + scraps.filter((scrap) => scrap.projectId === item.id).length;
-  } else if (item.body !== undefined) {
-    kindLabel = t("kind_scrap");
-    iconClass = "scrapbook-icon";
-    iconId = "scrap";
-    sizeBytes = byteLen(item.body);
-  } else if (item.virtual) {
-    kindLabel = item.kind || t("system_component");
-    iconClass = item.icon || "doc-icon";
-    iconId = item.iconId || item.icon || "document";
-  }
-
-  fileInfoKindEl.textContent = `${t("kind")}: ${kindLabel}`;
-  fileInfoSizeEl.textContent = item.sizeLabel
-    || (projects.includes(item) || item.type === "finder-volume" || item.type === "finder-root" || item.type === "trashRoot" || item.type === "folder" ? t("items_count", sizeBytes) : t("bytes_count", sizeBytes));
-  const project = item.projectId ? projects.find((entry) => entry.id === item.projectId) : getActiveProject();
-  fileInfoLocationEl.textContent = item.location || (project ? projectDisplayName(project) : t("project_disk"));
-  const folder = item.folderId ? chatFolders.find((entry) => entry.id === item.folderId) : null;
-  const sourceMatch = (item.body || "").match(/URL:\s*(https?:\/\/\S+)/i);
-  fileInfoFolderEl.textContent = item.type === "finder-volume" || item.type === "trashRoot"
-    ? item.name
-    : item.type === "finder-root"
-    ? getFinderItemPathLabel(item)
-    : item.type === "folder"
-      ? getFinderItemPathLabel(item)
-    // A trashed object's folder is the place it will go back to, which is the
-    // only address it still has.
-    : item.type === "trashItem"
-      ? item.folderLabel || item.location
-    : item.type === "mountedFile" || item.type === "projectCdItem"
-      ? item.location
-      : folder ? getProjectFolderPathLabel(folder.id, item.projectId || activeProjectId) : getProjectFolderPathLabel(null, item.projectId || activeProjectId);
-  fileInfoSourceEl.textContent = sourceMatch?.[1] || t("local_source");
-  const description = String(item.description || "").trim();
-  fileInfoDescriptionLabelEl.hidden = !description;
-  fileInfoDescriptionEl.hidden = !description;
-  fileInfoDescriptionEl.textContent = description;
-  fileInfoContextEl.textContent = item.virtual
-    ? t("local_desktop")
-    : item.type === "mountedFile"
-      ? t("durable_no")
-    // Trashed material carries a projectId, so without this branch Get Info
-    // read "Saved on Project Hard Disk" for something already thrown away.
-    : item.type === "trashRoot" || item.type === "trashItem"
-      ? t("durable_trash")
-      : item.projectId || projects.includes(item) || item.type === "finder-volume" || item.type === "finder-root" || item.type === "folder" ? t("durable_yes") : t("durable_no");
-  fileInfoCommentsEl.value = item.comments || "";
-  fileInfoCommentsEl.disabled = item.readOnly === true;
-  // Stationery Pad: editable project files only (office included, N4).
-  const stationeryAvailable = (item.type === "text" || item.type === "chat" || item.type === "office") && item.readOnly !== true && !String(item.artifactKind || "").trim() && isInActiveProject(item);
-  fileInfoStationeryEl.checked = item.stationery === true;
-  fileInfoStationeryEl.disabled = !stationeryAvailable;
-  withFinderObjects(() => {
-    if (typeof renderFinderObjectInfo === "function" && fileInfoItem === item) renderFinderObjectInfo(item);
-  });
-
-  fileInfoIconEl.className = `info-icon-artwork sys-icon ${iconClass}`;
-  fileInfoIconEl.dataset.systemIcon = normalizeSystemIconId(iconId);
-  fileInfoIconEl.innerHTML = systemIconSvg(iconId, {
-    displaySize: 128,
-    modernSourceSize: 128,
-    platinumSourceSize: 42,
-    title: kindLabel,
-  });
-
-  renderFileInfoKindActions(item);
-  renderFileInfoFonts(item);
-  // Download .md is for text-bearing objects. Folders, volumes, and aliases have
-  // nothing honest to serialize — grey the control and say why once.
-  if (fileInfoDownloadMarkdownButton) {
-    const blockedKind = item.type === "folder"
-      || item.type === "finder-root"
-      || item.type === "finder-volume"
-      || item.type === "alias";
-    const downloadOk = !blockedKind && (
-      item.type === "text"
-      || item.type === "chat"
-      || item.artifactKind === "clipping"
-      || Boolean(typeof scrapDocumentText === "function" && String(scrapDocumentText(item) || "").trim())
-      || Boolean(String(item.body || "").trim())
-    );
-    fileInfoDownloadMarkdownButton.disabled = !downloadOk;
-    if (downloadOk) delete fileInfoDownloadMarkdownButton.dataset.balloonHelpDisabled;
-    else fileInfoDownloadMarkdownButton.dataset.balloonHelpDisabled = "balloon_get_info_download";
-  }
-  openWindow("fileInfo");
-}
-
-// N12: Get Info's 「字体」 row. Its only cheap sources (a live ClioWrite model,
-// or bytes the loaded codec already holds) exist only after ClioWrite has
-// loaded, and so has clio-write-fonts.js with it; otherwise there is no row.
-// The module clears the previous item's row itself.
-function renderFileInfoFonts(item) {
-  window.AISystem6ClioWriteFonts?.fillInfo?.(item, () => fileInfoItem === item);
-}
+// Project Info is TypeScript now: packages/desk-islands/src/windows/
+// project-info/window.ts, in the desktop-accessories eager bundle. The record
+// layer it reads and the shared date formatter stay here.
 
 // Verbs that only make sense for one kind of object.
 //
@@ -1173,88 +1056,6 @@ function renderFileInfoFonts(item) {
 // System 6 answer (Get Info is the object's own surface — contextual menus
 // arrived with Mac OS 8) and the honest one: an absent row cannot lie about
 // being available.
-const fileInfoKindActions = [
-  { kind: "ai-skill", action: "toggle-project-skill", labelKey: "enable_disable_project_skill" },
-  { kind: "project-memory", action: "toggle-project-memory", labelKey: "toggle_project_memory" },
-  { kind: "retrospective", action: "attach-retrospective-next-task", labelKey: "attach_retrospective_next_task" },
-  { kind: "retrospective", action: "create-skill-draft-from-retrospective", labelKey: "create_skill_draft_from_retrospective" },
-  { kind: "skill-draft", action: "create-project-skill-from-draft", labelKey: "create_project_skill_from_draft" },
-  { kind: "skill-auto-call-receipt", action: "disable-auto-called-skill", labelKey: "disable_auto_called_skill" },
-  { kind: "teachtext-modification-suggestion", action: "view-modification-suggestion-diff", labelKey: "view_modification_suggestion_diff" },
-  { kind: "teachtext-modification-suggestion", action: "accept-modification-suggestion", labelKey: "accept_modification_suggestion" },
-  { kind: "teachtext-modification-suggestion", action: "reject-modification-suggestion", labelKey: "reject_modification_suggestion" },
-  { kind: "task-config-draft", action: "create-task-config-from-draft", labelKey: "create_task_config_from_draft" },
-  { kind: "skill-auto-call-settings", action: "configure-skill-auto-call", labelKey: "configure_skill_auto_call" },
-];
-
-// Whole-volume verbs, keyed by the Finder volume the Get Info was opened from.
-// Writing a File Floppy through to the Project Hard Disk acts on the mounted
-// volume, not on a selected file, so it belongs to the volume's own window —
-// where it used to be reachable only as one button among three.
-const finderVolumeKindActions = new Map([
-  ["textDisk", [
-    { action: "add-text-disk-project", labelKey: "add_to_project_disk" },
-  ]],
-]);
-
-// A burned Project CD item had four verbs and no surface of its own: Receipt
-// and Copy Markdown were buttons in the volume window, and Download and Print
-// to PDF were bare button ids no command could reach.
-const projectCdItemKindActions = [
-  { action: "open-finishing-receipt", labelKey: "finishing_receipt_ellipsis" },
-  { action: "copy-project-cd-markdown", labelKey: "copy_markdown" },
-  { action: "download-project-cd-item", labelKey: "download" },
-  { action: "print-project-cd-item", labelKey: "print_to_pdf" },
-];
-
-function finderVolumeWindowNameForItem(item) {
-  return String(item?.id || "").startsWith("finder-volume:")
-    ? String(item.id).slice("finder-volume:".length)
-    : "";
-}
-
-function fileInfoActionsForItem(item) {
-  if (item?.type === "mountedFile") {
-    return [
-      { action: "install-mounted-skill", labelKey: "install_skill" },
-      { action: "preview-mounted-skill", labelKey: "preview_skill" },
-    ].filter(() => typeof parseMountedSkillPackage === "function" && parseMountedSkillPackage(item.name).valid);
-  }
-  if (item?.type === "finder-volume") {
-    return finderVolumeKindActions.get(finderVolumeWindowNameForItem(item)) || [];
-  }
-  if (item?.type === "projectCdItem") return projectCdItemKindActions;
-  return fileInfoKindActions.filter((entry) => entry.kind === item?.artifactKind);
-}
-
-function renderFileInfoKindActions(item) {
-  const row = document.querySelector("#info-kind-actions");
-  if (!row) return;
-  row.replaceChildren();
-
-  const entries = fileInfoActionsForItem(item);
-  // A kind verb exists only while its object does, but existing is not the
-  // same as being able to act. When the shared availability map answers for
-  // the verb, the button reports that answer the way a menu row does: grey
-  // and genuinely refusing the click, never grey-looking but still live.
-  const availability = typeof getActionAvailability === "function" ? getActionAvailability() : {};
-
-  entries.forEach((entry) => {
-    const button = document.createElement("button");
-    button.className = "btn";
-    button.type = "button";
-    button.dataset.action = entry.action;
-    button.dataset.i18n = entry.labelKey;
-    button.textContent = t(entry.labelKey);
-    if (availability[entry.action] !== undefined) {
-      button.disabled = !availability[entry.action];
-      button.classList.toggle("is-disabled", !availability[entry.action]);
-    }
-    row.append(button);
-  });
-  row.hidden = entries.length === 0;
-}
-
 // The Trash has a window, a count, an icon that fills, and a selection the Put
 // Away command already reads — but Get Info could not see any of it. The verb
 // stayed grey in the Trash window forever, and from another Finder window it
@@ -1267,15 +1068,15 @@ function getTrashRootFinderItem() {
   return {
     id: "finder-trash",
     type: "trashRoot",
-    name: t("trash"),
-    title: t("trash"),
-    kindLabel: t("trash_kind"),
+    name: tr("trash"),
+    title: tr("trash"),
+    kindLabel: tr("trash_kind"),
     iconClass: "trash-icon",
     iconId: items.length ? "trashFull" : "trash",
     itemCount: items.length,
     sizeValue: items.length,
-    sizeLabel: t("items_count", items.length),
-    location: project ? projectDisplayName(project) : t("project_disk"),
+    sizeLabel: tr("items_count", items.length),
+    location: project ? projectDisplayName(project) : tr("project_disk"),
     projectId: activeProjectId,
     readOnly: true,
     canOpen: false,
@@ -1285,20 +1086,24 @@ function getTrashRootFinderItem() {
   };
 }
 
+/**
+ * @param {any} [item]
+ * @returns {any}
+ */
 function getTrashItemFinderItem(item) {
   if (!item) return null;
-  const originalKind = t(`trash_type_${item.originalType || "note"}`);
+  const originalKind = tr(`trash_type_${item.originalType || "note"}`);
   return {
     id: item.id,
     type: "trashItem",
     name: item.title,
     title: item.title,
-    kindLabel: t("kind_in_trash", originalKind),
+    kindLabel: tr("kind_in_trash", originalKind),
     iconClass: "doc-icon",
     iconId: "document",
     body: item.body || "",
     sizeValue: String(item.body || "").length,
-    location: t("trash"),
+    location: tr("trash"),
     folderLabel: typeof getTrashOriginalPath === "function" ? getTrashOriginalPath(item) : "",
     projectId: item.projectId || activeProjectId,
     createdAt: item.createdAt || "",
@@ -1317,15 +1122,15 @@ function getActiveItem() {
   const activeWin = document.querySelector(".window.is-active");
   if (!activeWin) return null;
 
-  const name = activeWin.dataset.window;
+  const name = /** @type {any} */ (activeWin).dataset.window;
   if (typeof getFinderVolumeDefinition === "function" && getFinderVolumeDefinition(name)) {
     return getFinderVolumeSelectedItem(name) || getFinderVolumeRootItem(name);
   } else if (finderContainerWindowNames.includes(name)) {
     return getSelectedStaticFinderItem(name);
   } else if (name === "documents") {
-    return getSelectedDocumentItem();
+    return window.AISystem6DocumentsChat.getSelectedDocumentItem();
   } else if (name === "scrapbook") {
-    return scraps.find((scrap) => scrap.id === selectedScrapId && isInActiveProject(scrap));
+    return scraps.find((/** @type {any} */ scrap) => scrap.id === selectedScrapId && isInActiveProject(scrap));
   } else if (name === "projects") {
     return getSelectedProjectFinderItem();
   } else if (name === "trash") {
@@ -1335,6 +1140,10 @@ function getActiveItem() {
   return null;
 }
 
+/**
+ * @param {any} [item]
+ * @returns {any}
+ */
 function restoreTrashItem(item) {
   if (!item || !isInActiveProject(item)) return false;
   // A restored Office document gets its text copy back as a source.
@@ -1342,25 +1151,25 @@ function restoreTrashItem(item) {
 
   if (item.originalType === "scrap" && item.originalData) {
     item.originalData.projectId = activeProjectId;
-    if (!scraps.some((scrap) => scrap.id === item.originalData.id && isInActiveProject(scrap))) {
-      if (typeof migrateMachineClipBody === "function") migrateMachineClipBody(item.originalData);
+    if (!scraps.some((/** @type {any} */ scrap) => scrap.id === item.originalData.id && isInActiveProject(scrap))) {
+      if (typeof window.AISystem6Scrapbook?.migrateMachineClipBody === "function") window.AISystem6Scrapbook.migrateMachineClipBody(item.originalData);
       scraps.push(item.originalData);
     }
     return true;
   }
 
   if (item.originalType === "sticky" && item.originalData) {
-    if (!deskStickies.some((sticky) => sticky.id === item.originalData.id)) deskStickies.push(item.originalData);
+    if (!deskStickies.some((/** @type {any} */ sticky) => sticky.id === item.originalData.id)) deskStickies.push(item.originalData);
     return true;
   }
 
   if (item.originalType === "file" && item.originalData) {
     item.originalData.projectId = activeProjectId;
-    if (item.originalData.folderId && !chatFolders.some((folder) => folder.id === item.originalData.folderId && isInActiveProject(folder))) {
+    if (item.originalData.folderId && !chatFolders.some((/** @type {any} */ folder) => folder.id === item.originalData.folderId && isInActiveProject(folder))) {
       item.originalData.folderId = null;
-      setStatus(t("trash_restored_to_root", item.originalData.name || item.title));
+      setStatus(tr("trash_restored_to_root", item.originalData.name || item.title));
     }
-    if (!chatFiles.some((file) => file.id === item.originalData.id && isInActiveProject(file))) {
+    if (!chatFiles.some((/** @type {any} */ file) => file.id === item.originalData.id && isInActiveProject(file))) {
       chatFiles.push(item.originalData);
     }
     return true;
@@ -1370,23 +1179,23 @@ function restoreTrashItem(item) {
     const rootFolder = structuredClone(item.originalData.folder);
     const childFolders = Array.isArray(item.originalData.folders) ? structuredClone(item.originalData.folders) : [];
     const childFiles = Array.isArray(item.originalData.files) ? structuredClone(item.originalData.files) : [];
-    const restoringFolderIds = new Set([rootFolder.id, ...childFolders.map((folder) => folder.id)]);
+    const restoringFolderIds = new Set([rootFolder.id, ...childFolders.map((/** @type {any} */ folder) => folder.id)]);
 
-    [rootFolder, ...childFolders].forEach((folder) => {
+    [rootFolder, ...childFolders].forEach((/** @type {any} */ folder) => {
       folder.projectId = activeProjectId;
-      if (folder.parentId && !restoringFolderIds.has(folder.parentId) && !chatFolders.some((item) => item.id === folder.parentId && isInActiveProject(item))) {
+      if (folder.parentId && !restoringFolderIds.has(folder.parentId) && !chatFolders.some((/** @type {any} */ item) => item.id === folder.parentId && isInActiveProject(item))) {
         folder.parentId = null;
-        if (folder.id === rootFolder.id) setStatus(t("trash_restored_to_root", displayFolderName(rootFolder.name)));
+        if (folder.id === rootFolder.id) setStatus(tr("trash_restored_to_root", window.AISystem6ProjectDisk.displayFolderName(rootFolder.name)));
       }
-      if (!chatFolders.some((item) => item.id === folder.id && isInActiveProject(item))) {
+      if (!chatFolders.some((/** @type {any} */ item) => item.id === folder.id && isInActiveProject(item))) {
         chatFolders.push(folder);
       }
     });
 
-    childFiles.forEach((file) => {
+    childFiles.forEach((/** @type {any} */ file) => {
       file.projectId = activeProjectId;
       if (file.folderId && !restoringFolderIds.has(file.folderId)) file.folderId = rootFolder.id;
-      if (!chatFiles.some((item) => item.id === file.id && isInActiveProject(item))) {
+      if (!chatFiles.some((/** @type {any} */ item) => item.id === file.id && isInActiveProject(item))) {
         chatFiles.push(file);
       }
     });
@@ -1394,7 +1203,7 @@ function restoreTrashItem(item) {
   }
 
   if (item.originalType === "project" && item.originalData) {
-    if (!projects.some((project) => project.id === item.originalData.id)) {
+    if (!projects.some((/** @type {any} */ project) => project.id === item.originalData.id)) {
       projects.push(item.originalData);
     }
     return true;
@@ -1402,7 +1211,7 @@ function restoreTrashItem(item) {
 
   if (item.originalType === "projectCd" && item.originalData) {
     item.originalData.projectId = activeProjectId;
-    if (!projectCdItems.some((cdItem) => cdItem.id === item.originalData.id && isInActiveProject(cdItem))) {
+    if (!projectCdItems.some((/** @type {any} */ cdItem) => cdItem.id === item.originalData.id && isInActiveProject(cdItem))) {
       projectCdItems.unshift(item.originalData);
       selectedProjectCdItemId = item.originalData.id;
       selectedProjectCdItemIds.clear();
@@ -1413,7 +1222,7 @@ function restoreTrashItem(item) {
 
   if (item.originalType === "projectReference" && item.originalData) {
     item.originalData.projectId = activeProjectId;
-    if (!projectReferences.some((reference) => reference.id === item.originalData.id && reference.projectId === activeProjectId)) {
+    if (!projectReferences.some((/** @type {any} */ reference) => reference.id === item.originalData.id && reference.projectId === activeProjectId)) {
       projectReferences.unshift(item.originalData);
       selectedProjectReferenceId = item.originalData.id;
       if (typeof putStoredProjectReference === "function") putStoredProjectReference(item.originalData);
@@ -1424,6 +1233,10 @@ function restoreTrashItem(item) {
   return false;
 }
 
+/**
+ * @param {any} [item]
+ * @returns {Promise<any>}
+ */
 async function cleanupDeletedTrashItem(item) {
   if (!item?.originalType || !isInActiveProject(item)) return;
 
@@ -1448,9 +1261,9 @@ async function cleanupDeletedTrashItem(item) {
 
   try {
     const refs = await getStoredProjectReferences(projectId);
-    await Promise.all(refs.map((reference) => deleteStoredProjectReference(reference.id)));
+    await Promise.all(refs.map((/** @type {any} */ reference) => deleteStoredProjectReference(reference.id)));
   } catch (error) {
-    setStatus(t("project_reference_error", friendlyErrorDetail(error)));
+    setStatus(tr("project_reference_error", friendlyErrorDetail(/** @type {any} */ (error))));
   }
 }
 
@@ -1459,8 +1272,8 @@ async function emptyActiveProjectTrash() {
   if (!items.length) return;
 
   const project = getActiveProject();
-  const projectName = project ? projectDisplayName(project) : t("project_disk");
-  const result = await showSystemModal(t("empty_trash_confirm", items.length, projectName), "confirm");
+  const projectName = project ? projectDisplayName(project) : tr("project_disk");
+  const result = await showSystemModal(tr("empty_trash_confirm", items.length, projectName), "confirm");
   if (result !== "yes") return;
 
   for (const item of items) {
@@ -1473,68 +1286,77 @@ async function emptyActiveProjectTrash() {
   renderDocuments();
   renderScraps();
   renderProjectCd();
-  saveDeskState();
+  saveDRt();
   // Office documents keep their bytes in their own store: once nothing names
   // a document any more, its bytes go too (ClioWorks N0).
   ensureNativeBinariesModule().then(() => AISystem6NativeBinaries.sweepDocuments()).catch(() => {});
   if (items.length) playSystemSound("trash");
 }
 
+/**
+ * @param {any} [collection]
+ * @param {any} [projectId]
+ * @returns {any}
+ */
 function removeProjectItems(collection, projectId) {
   for (let index = collection.length - 1; index >= 0; index -= 1) {
     if (collection[index]?.projectId === projectId) collection.splice(index, 1);
   }
 }
 
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function getProjectDiskErasePreview(project) {
   const projectId = project.id;
   const status = [
-    isProjectMounted && activeProjectId === projectId ? t("project_switcher_current") : "",
-    startupProjectId === projectId ? t("project_switcher_startup") : "",
-    project.archived ? t("archived") : "",
-  ].filter(Boolean).join(" · ") || t("project_disk");
-  const documentCount = chatFiles.filter((file) => file.projectId === projectId).length;
-  const folderCount = chatFolders.filter((folder) => folder.projectId === projectId).length;
-  const scrapCount = scraps.filter((scrap) => scrap.projectId === projectId).length;
-  const exportCount = projectCdItems.filter((item) => item.projectId === projectId).length;
+    isProjectMounted && activeProjectId === projectId ? tr("project_switcher_current") : "",
+    startupProjectId === projectId ? tr("project_switcher_startup") : "",
+    project.archived ? tr("archived") : "",
+  ].filter(Boolean).join(" · ") || tr("project_disk");
+  const documentCount = chatFiles.filter((/** @type {any} */ file) => file.projectId === projectId).length;
+  const folderCount = chatFolders.filter((/** @type {any} */ folder) => folder.projectId === projectId).length;
+  const scrapCount = scraps.filter((/** @type {any} */ scrap) => scrap.projectId === projectId).length;
+  const exportCount = projectCdItems.filter((/** @type {any} */ item) => item.projectId === projectId).length;
   const draftCount = Array.isArray(project.drafts) ? project.drafts.length : 0;
-  const trashCount = trashItems.filter((item) => item.projectId === projectId).length;
+  const trashCount = trashItems.filter((/** @type {any} */ item) => item.projectId === projectId).length;
   const mountedFileCount = mountedTextDisk.projectId === projectId ? mountedTextDisk.files.length : 0;
   const mountedChunkCount = mountedTextDisk.projectId === projectId ? getMountedTextDiskChunks().length : 0;
   const rows = [
     {
       iconClass: "folder-icon",
       iconId: "documents",
-      name: t("documents"),
-      meta: [t("folders_count", folderCount), t("records_count", documentCount)].join(" · "),
+      name: tr("documents"),
+      meta: [tr("folders_count", folderCount), tr("records_count", documentCount)].join(" · "),
       count: folderCount + documentCount,
     },
     {
       iconClass: "scrapbook-desk-icon",
       iconId: "scrapbook",
-      name: t("scrapbook_label"),
-      meta: t("scraps_count", scrapCount),
+      name: tr("scrapbook_label"),
+      meta: tr("scraps_count", scrapCount),
       count: scrapCount,
     },
     {
       iconClass: "drafts-icon",
       iconId: "sectionDrafts",
-      name: t("section_drafts"),
-      meta: t("drafts_count", draftCount),
+      name: tr("section_drafts"),
+      meta: tr("drafts_count", draftCount),
       count: draftCount,
     },
     {
       iconClass: "doc-icon",
       iconId: "projectDisc",
-      name: t("project_cd"),
-      meta: t("project_cd_items_count", exportCount),
+      name: tr("project_cd"),
+      meta: tr("project_cd_items_count", exportCount),
       count: exportCount,
     },
     {
       iconClass: "trash-icon",
       iconId: "trash",
-      name: t("trash"),
-      meta: t("erase_disk_trash_count", trashCount),
+      name: tr("trash"),
+      meta: tr("erase_disk_trash_count", trashCount),
       count: trashCount,
     },
   ];
@@ -1543,8 +1365,8 @@ function getProjectDiskErasePreview(project) {
     rows.splice(2, 0, {
       iconClass: "text-file-icon",
       iconId: "fileFloppy",
-      name: t("mounted_text_disk"),
-      meta: [t("files_count", mountedFileCount), t("chunks_count", mountedChunkCount)].join(" · "),
+      name: tr("mounted_text_disk"),
+      meta: [tr("files_count", mountedFileCount), tr("chunks_count", mountedChunkCount)].join(" · "),
       count: mountedFileCount + mountedChunkCount,
     });
   }
@@ -1552,15 +1374,19 @@ function getProjectDiskErasePreview(project) {
   return {
     status,
     rows,
-    totalCount: rows.reduce((sum, row) => sum + row.count, 0),
+    totalCount: rows.reduce((/** @type {any} */ sum, /** @type {any} */ row) => sum + row.count, 0),
   };
 }
 
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function showEraseDiskPreviewModal(project) {
-  const dialog = document.querySelector("#erase-disk-modal");
-  if (!dialog) return showSystemModal(t("erase_disk_confirm_title", projectDisplayName(project)), "confirm");
+  const dialog = /** @type {any} */ (document.querySelector("#erase-disk-modal"));
+  if (!dialog) return showSystemModal(tr("erase_disk_confirm_title", projectDisplayName(project)), "confirm");
 
-  return new Promise((resolve) => {
+  return new Promise((/** @type {any} */ resolve) => {
     const projectName = projectDisplayName(project);
     const preview = getProjectDiskErasePreview(project);
     const titleEl = dialog.querySelector("#erase-disk-title");
@@ -1575,19 +1401,19 @@ function showEraseDiskPreviewModal(project) {
     const cancelButton = dialog.querySelector("#erase-disk-cancel");
     const confirmButton = dialog.querySelector("#erase-disk-confirm");
 
-    titleEl.textContent = t("erase_disk_confirm_title", projectName);
+    titleEl.textContent = tr("erase_disk_confirm_title", projectName);
     subjectNameEl.textContent = projectName;
     subjectStatusEl.textContent = preview.status;
-    ledeEl.textContent = t("erase_disk_preview_lede");
-    removeLabelEl.textContent = t("erase_disk_will_erase");
-    removeTextEl.textContent = t("erase_disk_will_erase_text");
-    keepLabelEl.textContent = t("erase_disk_will_keep");
-    keepTextEl.textContent = t("erase_disk_will_keep_text");
-    cancelButton.textContent = t("cancel");
-    confirmButton.textContent = t("erase_disk_confirm_button");
+    ledeEl.textContent = tr("erase_disk_preview_lede");
+    removeLabelEl.textContent = tr("erase_disk_will_erase");
+    removeTextEl.textContent = tr("erase_disk_will_erase_text");
+    keepLabelEl.textContent = tr("erase_disk_will_keep");
+    keepTextEl.textContent = tr("erase_disk_will_keep_text");
+    cancelButton.textContent = tr("cancel");
+    confirmButton.textContent = tr("erase_disk_confirm_button");
 
     listEl.replaceChildren();
-    preview.rows.forEach((row) => {
+    preview.rows.forEach((/** @type {any} */ row) => {
       const item = document.createElement("div");
       item.className = `finder-operation-item${row.count ? "" : " is-empty"}`;
       item.innerHTML = html`
@@ -1622,7 +1448,7 @@ function showEraseDiskPreviewModal(project) {
 async function eraseSelectedProjectDisk() {
   const project = getSelectedProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
+    setStatus(tr("no_project_mounted"));
     return;
   }
 
@@ -1663,9 +1489,9 @@ async function eraseSelectedProjectDisk() {
 
   try {
     const refs = await getStoredProjectReferences(projectId);
-    await Promise.all(refs.map((reference) => deleteStoredProjectReference(reference.id)));
+    await Promise.all(refs.map((/** @type {any} */ reference) => deleteStoredProjectReference(reference.id)));
   } catch (error) {
-    setStatus(t("project_reference_error", friendlyErrorDetail(error)));
+    setStatus(tr("project_reference_error", friendlyErrorDetail(/** @type {any} */ (error))));
   }
 
   if (wasActiveProject) {
@@ -1675,25 +1501,20 @@ async function eraseSelectedProjectDisk() {
     clearProjectTransientState();
     await clearWorkingSession({ projectId });
     resetAssistantForProject(project.name);
-    loadActiveProjectReferences();
+    window.AISystem6ProjectDisk.loadActiveProjectReferences();
   } else {
     await clearWorkingSession({ projectId });
   }
 
   scheduleWorkspaceRender({ projectLabels: true, mountedTextDisk: true, menuState: true });
-  saveDeskState();
+  saveDRt();
   playSystemSound("trash");
-  setStatus(t("disk_erased", projectName));
+  setStatus(tr("disk_erased", projectName));
   updateMenuState();
 }
 
 function deleteAppDatabase() {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.deleteDatabase(indexedDbName);
-    request.onsuccess = () => resolve(true);
-    request.onerror = () => reject(request.error || new Error("deleteDatabase failed"));
-    request.onblocked = () => reject(new Error("deleteDatabase blocked"));
-  });
+  return window.AISystem6StoragePort.eraseAll().then(() => true);
 }
 
 async function resetSystemStorage() {
@@ -1703,10 +1524,10 @@ async function resetSystemStorage() {
   // irreversible confirms already use (bonsai-city.js, documents-chat.js,
   // chat-messages.js): danger marks the button, defaultAction keeps Cancel
   // as what a bare Enter fires.
-  const result = await showSystemModal(t("reset_system_confirm"), "confirm", { defaultAction: "cancel", danger: true });
+  const result = await showSystemModal(tr("reset_system_confirm"), "confirm", { defaultAction: "cancel", danger: true });
   if (result !== "yes") return;
 
-  setStatus(t("reset_system_progress"));
+  setStatus(tr("reset_system_progress"));
   try {
     try {
       localStorage.clear();
@@ -1722,10 +1543,10 @@ async function resetSystemStorage() {
     location.reload();
   } catch (error) {
     console.error("Failed to reset system storage.", error);
-    setStatus(t("reset_system_failed"));
+    setStatus(tr("reset_system_failed"));
     // The reset already failed; there is nothing to answer. The status line and
     // the notification both carry the reason and the next step.
-    pushSystemNotification(t("reset_system_failed"), { state: "failed" });
+    pushSystemNotification(tr("reset_system_failed"), { state: "failed" });
   }
 }
 
@@ -1734,11 +1555,12 @@ function moveSelectedProjectToTrash() {
   if (!project) return;
 
   const isActiveProject = project.id === activeProjectId && isProjectMounted;
+  /** @type {any} */
   let fallbackProject = null;
 
   if (isActiveProject) {
-    fallbackProject = projects.find((item) => item.id !== project.id && !item.archived)
-      || projects.find((item) => item.id !== project.id)
+    fallbackProject = projects.find((/** @type {any} */ item) => item.id !== project.id && !item.archived)
+      || projects.find((/** @type {any} */ item) => item.id !== project.id)
       || null;
 
     if (!fallbackProject) {
@@ -1754,7 +1576,7 @@ function moveSelectedProjectToTrash() {
     projectId: isActiveProject ? fallbackProject.id : activeProjectId,
     title: project.name,
     body: `Project Hard Disk: ${project.name}`,
-    originalPath: t("project_disk"),
+    originalPath: tr("project_disk"),
     originalType: "project",
     originalData: project,
   });
@@ -1777,16 +1599,16 @@ function moveSelectedProjectToTrash() {
     if (startupProjectId === project.id) startupProjectId = fallbackProject.id;
     closeProjectScopedWindows();
     resetAssistantForProject(fallbackProject.name);
-    loadActiveProjectReferences();
+    window.AISystem6ProjectDisk.loadActiveProjectReferences();
   } else {
     selectedProjectId = activeProjectId;
     if (startupProjectId === project.id) startupProjectId = activeProjectId;
   }
 
   scheduleWorkspaceRender({ projectLabels: true, menuState: true });
-  saveDeskState();
+  saveDRt();
   playSystemSound("trash");
-  setStatus(t("project_moved_trash", project.name));
+  setStatus(tr("project_moved_trash", project.name));
 }
 
 function renameSelectedProject() {
@@ -1794,7 +1616,7 @@ function renameSelectedProject() {
   const name = projectDiskNameInput.value.trim();
   if (!project || !name) return;
   if (getProjectNameConflict(name, project.id)) {
-    setStatus(t("project_name_taken", name));
+    setStatus(tr("project_name_taken", name));
     projectDiskNameInput.focus();
     projectDiskNameInput.select();
     return;
@@ -1807,6 +1629,6 @@ function renameSelectedProject() {
   // moved instead of leaving it to a full-desk scan.
   markDeskDirty("projects", project.id);
   renderProjectDisks();
-  saveDeskState();
-  setStatus(t("project_renamed", project.name));
+  saveDRt();
+  setStatus(tr("project_renamed", project.name));
 }

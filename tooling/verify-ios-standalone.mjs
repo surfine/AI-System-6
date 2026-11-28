@@ -1932,7 +1932,7 @@ async function geometryPhase({ url, deviceName, screen, scratch, summary, failur
         content: `:root{--safe-area-top:${orientation.box.top}px;--safe-area-bottom:${orientation.box.bottom}px;`
           + `--safe-area-left:${orientation.box.left}px;--safe-area-right:${orientation.box.right}px;}`,
       });
-      await page.evaluate(() => handleAction("open-assistant"));
+      await page.evaluate(() => window.AISystem6Actions.handleAction("open-assistant"));
       await page.waitForTimeout(700);
 
       const audit = (box) => page.evaluate((insetBox) => {
@@ -2027,7 +2027,7 @@ async function geometryPhase({ url, deviceName, screen, scratch, summary, failur
         };
       }, box);
 
-      await page.evaluate(() => handleAction("open-one-more-tune"));
+      await page.evaluate(() => window.AISystem6Actions.handleAction("open-one-more-tune"));
       await page.waitForSelector('[data-one-more-tune-view="challenge"]', { state: "attached", timeout: 60000 });
       await page.evaluate(() => {
         const tab = document.querySelector('[data-one-more-tune-view="challenge"]');

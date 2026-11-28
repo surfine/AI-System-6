@@ -1,3 +1,4 @@
+// @ts-check
 // DocMap entry layer.
 //
 // DocMap itself (markmap render, tabs, print, model calls) is a lazy module:
@@ -29,13 +30,18 @@ function docMapLayoutFor(map = currentDocMap) {
   return map?.layout === "balanced" ? "balanced" : "right";
 }
 
+// A short handle on the selection-services namespace (floppy budget).
+const selD = window.AISystem6SelectionServices;
+
+/** @param {any} [blocks] @param {any} [maxChars] */
 function joinDocMapSourceBlocks(blocks, maxChars = 24000) {
+  /** @type {any} */
   const parts = [];
   let total = 0;
-  blocks.forEach(({ title, text }) => {
+  blocks.forEach((/** @type {any} */ { title, text }) => {
     const body = String(text || "").trim();
     if (!body) return;
-    const block = [`## ${title || t("untitled")}`, body].join("\n\n");
+    const block = [`## ${title || tr("untitled")}`, body].join("\n\n");
     if (parts.length && total + block.length > maxChars) return;
     parts.push(block);
     total += block.length;
@@ -48,10 +54,10 @@ function docMapSourceFromScrapbook() {
   if (!selected.length) return null;
   return {
     text: joinDocMapSourceBlocks(selected.map((scrap, index) => ({
-      title: `${index + 1}. ${scrap.title || t("scrapbook")}`,
+      title: `${index + 1}. ${scrap.title || tr("scrapbook")}`,
       text: scrap.body || scrap.selectedText || "",
     }))),
-    label: `${t("scrapbook")} · ${t("scraps_count", selected.length)}`,
+    label: `${tr("scrapbook")} · ${tr("scraps_count", selected.length)}`,
     scope: "scrapbook",
     threshold: docMapMinSelectionChars,
     meta: { scrapIds: selected.map((scrap) => scrap.id) },
@@ -63,7 +69,7 @@ function docMapSourceFromSelectedDocument() {
   if (!file?.body?.trim()) return null;
   return {
     text: file.body.trim(),
-    label: file.name || t("documents"),
+    label: file.name || tr("documents"),
     scope: "documents",
     threshold: docMapMinDocumentChars,
     meta: { fileId: file.id, fileType: file.type || "" },
@@ -90,7 +96,7 @@ function docMapSourceFromFileFloppy() {
   if (!text) return null;
   return {
     text,
-    label: fileNames.length === 1 ? fileNames[0] : t("mounted_text_disk"),
+    label: fileNames.length === 1 ? fileNames[0] : tr("mounted_text_disk"),
     scope: "fileDisk",
     threshold: docMapMinDocumentChars,
     meta: { fileName: fileNames.length === 1 ? fileNames[0] : "", fileNames },
@@ -115,7 +121,7 @@ function docMapSourceFromPicture(attachment, reading) {
   if (!attachment || !text) return null;
   return {
     text,
-    label: attachment.name || t("image_attachment"),
+    label: attachment.name || tr("image_attachment"),
     scope: "picture",
     threshold: 0,
     images: [attachment.id],
@@ -130,21 +136,23 @@ function docMapSourceFromProjectCd() {
   if (!text) return null;
   return {
     text,
-    label: `Project CD: ${item.title || t("project_cd")}`,
+    label: `Project CD: ${item.title || tr("project_cd")}`,
     scope: "projectCd",
     threshold: docMapMinDocumentChars,
     meta: { projectCdItemId: item.id || "", title: item.title || "" },
   };
 }
 
+/** @param {any} [raw] @param {any} [fileName] */
 function normalizeDocMapVideoSource(raw, fileName = "") {
   const normalizer = window.AISystem6VideoTranscript?.normalizeVideoTranscriptSource;
   return typeof normalizer === "function" ? normalizer(raw, fileName) : raw;
 }
 
+/** @param {any} [transcript] */
 function docMapVideoTranscriptText(transcript) {
   return (transcript?.paragraphs || [])
-    .map((paragraph) => [
+    .map((/** @type {any} */ paragraph) => [
       `[${paragraph.timeStart || paragraph.start} --> ${paragraph.timeEnd || paragraph.end}]`,
       paragraph.text,
       `Blocks: ${(paragraph.blockIds || []).join(", ")}`,
@@ -153,7 +161,9 @@ function docMapVideoTranscriptText(transcript) {
     .trim();
 }
 
+/** @param {any} [fileName] */
 function docMapSourceFromVideoTranscript(fileName) {
+  /** @type {any} */
   const raw = mountedTextDisk.fileSources?.[fileName];
   if (!raw || raw.type !== "video_transcript") return null;
   const transcript = normalizeDocMapVideoSource(raw, fileName);
@@ -174,6 +184,7 @@ function docMapSourceFromVideoTranscript(fileName) {
   };
 }
 
+/** @param {any} [context] */
 function docMapCanUseSelectionContext(context) {
   if (!context?.text || context.docMapEligible === false) return false;
   return [
@@ -190,6 +201,7 @@ function docMapCanUseSelectionContext(context) {
   ].includes(context.surface);
 }
 
+/** @param {any} [source] @param {any} [rangeMode] @param {any} [extraMeta] */
 function docMapSourceWithRange(source, rangeMode = "source", extraMeta = {}) {
   if (!source?.text) return null;
   const text = String(source.text || "").trim();
@@ -210,13 +222,14 @@ function docMapSourceWithRange(source, rangeMode = "source", extraMeta = {}) {
   };
 }
 
+/** @param {any} [context] */
 function docMapSelectionSourceFromContext(context) {
   if (!docMapCanUseSelectionContext(context)) return null;
   const text = String(context.text || "").trim();
   if (!text) return null;
   return docMapSourceWithRange({
     text,
-    label: selectionLabelForContext(context) || t("selection_services"),
+    label: selD.selectionLabelForContext(context) || tr("selection_services"),
     scope: context.surface,
     context,
     threshold: docMapMinSelectionChars,
@@ -238,7 +251,7 @@ function docMapSourceFromReaderPage() {
   if (currentReaderPage.videoTranscript?.type === "video_transcript") {
     return docMapSourceWithRange({
       text: docMapVideoTranscriptText(currentReaderPage.videoTranscript),
-      label: currentReaderPage.title || currentReaderPage.fileName || t("reader"),
+      label: currentReaderPage.title || currentReaderPage.fileName || tr("reader"),
       scope: "videoTranscript",
       threshold: Math.min(docMapMinDocumentChars, 240),
       kind: "videoTranscript",
@@ -253,7 +266,7 @@ function docMapSourceFromReaderPage() {
   }
   return docMapSourceWithRange({
     text,
-    label: currentReaderPage.title || t("reader"),
+    label: currentReaderPage.title || tr("reader"),
     scope: "reader",
     threshold: docMapMinDocumentChars,
     meta: { url: currentReaderPage.url || "" },
@@ -267,7 +280,7 @@ function docMapWholeSourceForSurface(surface = "") {
     const text = String(teachTextBodyInput.value || "").trim();
     return text ? docMapSourceWithRange({
       text,
-      label: getTeachTextDocumentName({ fallback: surface === "fileDisk" ? t("mounted_text_disk") : "TeachText" }),
+      label: getTeachTextDocumentName({ fallback: surface === "fileDisk" ? tr("mounted_text_disk") : "TeachText" }),
       scope: surface,
       threshold: docMapMinDocumentChars,
       meta: { fileId: activeTextFileId || "" },
@@ -282,7 +295,7 @@ function docMapWholeSourceForSurface(surface = "") {
     const text = String(questionSheetBodyInput.value || "").trim();
     return text ? docMapSourceWithRange({
       text: parseMarkdownDocument(text).source.trim(),
-      label: t("question_sheet"),
+      label: tr("question_sheet"),
       scope: "questionSheet",
       threshold: docMapMinDocumentChars,
     }) : null;
@@ -291,7 +304,7 @@ function docMapWholeSourceForSurface(surface = "") {
     const text = String(outlineContentEl.value || "").trim();
     return text ? docMapSourceWithRange({
       text: parseMarkdownDocument(text).source.trim(),
-      label: t("outline"),
+      label: tr("outline"),
       scope: "outline",
       threshold: docMapMinDocumentChars,
     }) : null;
@@ -300,7 +313,7 @@ function docMapWholeSourceForSurface(surface = "") {
     const text = String(draftBodyInput.value || "").trim();
     return text ? docMapSourceWithRange({
       text: parseMarkdownDocument(text).source.trim(),
-      label: t("section_drafts"),
+      label: tr("section_drafts"),
       scope: "sectionDrafts",
       threshold: docMapMinDocumentChars,
     }) : null;
@@ -309,7 +322,7 @@ function docMapWholeSourceForSurface(surface = "") {
     const text = String(clipboardText || "").trim();
     return text ? docMapSourceWithRange({
       text,
-      label: clipboardSource || t("docmap_source_clipboard"),
+      label: clipboardSource || tr("docmap_source_clipboard"),
       scope: "clipboard",
       threshold: docMapMinDocumentChars,
     }) : null;
@@ -318,7 +331,7 @@ function docMapWholeSourceForSurface(surface = "") {
     const text = String(notePadTextInput.value || "").trim();
     return text ? docMapSourceWithRange({
       text,
-      label: t("note_pad"),
+      label: tr("note_pad"),
       scope: "notePad",
       threshold: docMapMinDocumentChars,
     }) : null;
@@ -329,16 +342,16 @@ function docMapWholeSourceForSurface(surface = "") {
 }
 
 function docMapSelectionContextForSurface(surface = "") {
-  const current = getSelectionServiceContext();
+  const current = selD.getSelectionServiceContext();
   if (current?.surface === surface) return current;
-  if (surface === "reader") return readerSelectionContext();
-  if (surface === "teachtext" || surface === "fileDisk") return teachTextSelectionContext();
+  if (surface === "reader") return selD.readerSelectionContext();
+  if (surface === "teachtext" || surface === "fileDisk") return selD.teachTextSelectionContext();
   if (surface === "clipboard") {
-    return textControlSelectionContext(clipboardTextInput, "clipboard", () => clipboardSource || t("clipboard"))
-      || textControlSelectionContext(clipboardTranslationTextInput, "clipboard", () => clipboardSource || t("clipboard"));
+    return selD.textControlSelectionContext(clipboardTextInput, "clipboard", () => clipboardSource || tr("clipboard"))
+      || selD.textControlSelectionContext(clipboardTranslationTextInput, "clipboard", () => clipboardSource || tr("clipboard"));
   }
-  if (surface === "scrapbook") return textControlSelectionContext(scrapBodyInput, "scrapbook", () => selectionLabelForContext({ surface: "scrapbook" }));
-  if (surface === "documents") return elementSelectionContext(chatFileBodyEl, "documents", () => chatFileTitleEl?.textContent?.trim() || t("documents"));
+  if (surface === "scrapbook") return selD.textControlSelectionContext(scrapBodyInput, "scrapbook", () => selD.selectionLabelForContext({ surface: "scrapbook" }));
+  if (surface === "documents") return selD.elementSelectionContext(chatFileBodyEl, "documents", () => chatFileTitleEl?.textContent?.trim() || tr("documents"));
   return null;
 }
 
@@ -349,6 +362,7 @@ function docMapSourceFromTimeMachine(rangeMode = "auto") {
   return source?.text?.trim() ? source : null;
 }
 
+/** @param {any} [preferredContext] */
 function docMapSourceFromPreferredContext(preferredContext) {
   if (!preferredContext?.text) return null;
   const text = String(preferredContext.text || "").trim();
@@ -362,7 +376,7 @@ function docMapSourceFromPreferredContext(preferredContext) {
 
   return docMapSourceWithRange({
     text,
-    label: preferredContext.label || t("docmap"),
+    label: preferredContext.label || tr("docmap"),
     scope: preferredContext.scope || preferredContext.surface || "selection",
     threshold: preferredContext.threshold || docMapMinDocumentChars,
     kind: preferredContext.kind || "",
@@ -371,9 +385,14 @@ function docMapSourceFromPreferredContext(preferredContext) {
   }, preferredContext.rangeMode || (preferredContext.isSelection ? "selection" : "source"));
 }
 
+/**
+ * @param {Record<string, unknown> | null} [preferredContext]
+ * @param {Record<string, unknown>} [options]
+ */
 function resolveDocMapReadiness(preferredContext = null, options = {}) {
   const rangeMode = options.rangeMode || "auto";
   const preferredSource = docMapSourceFromPreferredContext(preferredContext);
+  /** @type {any} */
   const activeWin = document.querySelector(".window.is-active:not(.is-hidden)");
   const activeName = activeWin?.dataset.window || "";
   const activeSurface = activeName === "teachText"
@@ -384,7 +403,7 @@ function resolveDocMapReadiness(preferredContext = null, options = {}) {
   const preferredIsSelection = preferredSource?.rangeMode === "selection";
   const context = preferredIsSelection
     ? preferredContext
-    : (docMapCanUseSelectionContext(getSelectionServiceContext()) ? getSelectionServiceContext() : null);
+    : (docMapCanUseSelectionContext(selD.getSelectionServiceContext()) ? selD.getSelectionServiceContext() : null);
   let selectionSource = preferredIsSelection ? preferredSource : docMapSelectionSourceFromContext(context);
   let wholeSource = preferredSource && !preferredIsSelection ? preferredSource : null;
   const contextSurface = preferredIsSelection ? preferredSource.scope : context?.surface;
@@ -411,12 +430,14 @@ function resolveDocMapReadiness(preferredContext = null, options = {}) {
   }
   // ClioChart and ClioStage use these same rules with their own minimums. A
   // source that already asks for less (a picture, a transcript) keeps its own.
+  /** @param {any} [source] @param {any} [min] */
   const lower = (source, min) => (source && Number.isFinite(min) ? { ...source, threshold: Math.min(source.threshold, min) } : source);
   selectionSource = lower(selectionSource, options.minSelectionChars);
   wholeSource = lower(wholeSource, options.minDocumentChars);
   return typeof chooseDocMapSourceCandidate === "function" ? chooseDocMapSourceCandidate(selectionSource, wholeSource, rangeMode) : null;
 }
 
+/** @param {any} [surface] @param {any} [rangeMode] */
 function docMapReadinessForSurface(surface, rangeMode = "auto") {
   const selectionSource = docMapSelectionSourceFromContext(docMapSelectionContextForSurface(surface));
   const wholeSource = docMapWholeSourceForSurface(surface);
@@ -427,6 +448,7 @@ function docMapReadinessForSurface(surface, rangeMode = "auto") {
 }
 
 
+/** @param {any} [markdown] */
 function stripDocMapMarkdownFence(markdown) {
   return String(markdown || "")
     .replace(/^```(?:markdown|md)?\s*/i, "")
@@ -434,17 +456,19 @@ function stripDocMapMarkdownFence(markdown) {
     .trim();
 }
 
+/** @param {any} [markdown] */
 function isExportedDocMapMarkdown(markdown) {
   const text = stripDocMapMarkdownFence(markdown);
   return /^#\s+DocMap\s*[:：]/im.test(text) && /^##\s+Relations\s*$/im.test(text);
 }
 
 function docMapRangeLabel(rangeMode = "source") {
-  if (rangeMode === "selection") return t("docmap_range_selection");
-  if (rangeMode === "selected-items") return t("docmap_range_selected_items");
-  return t("docmap_range_source");
+  if (rangeMode === "selection") return tr("docmap_range_selection");
+  if (rangeMode === "selected-items") return tr("docmap_range_selected_items");
+  return tr("docmap_range_source");
 }
 
+/** @param {any} [button] @param {any} [readiness] */
 function syncDocMapEntryButton(button, readiness) {
   if (!button) return;
   button.disabled = !readiness?.ready;
@@ -469,16 +493,18 @@ function syncDocMapEntryButton(button, readiness) {
   }
   button.dataset.balloonHelp = helpKey;
   button.dataset.balloonHelpDisabled = helpKey;
-  button.setAttribute("aria-label", t(ariaKey));
+  button.setAttribute("aria-label", tr(ariaKey));
 }
 
+/** @param {any} [source] @param {any} [message] */
 function setDocMapSourceStatus(source, message) {
   if (!source || !message) return;
   if (["reader", "videoTranscript"].includes(source.scope) && readerStatusEl) {
     readerStatusEl.textContent = message;
     readerStatusEl.dataset.docmapReceipt = "handoff";
   }
-  if (source.scope === "teachtext" && teachTextSelectionStateEl) teachTextSelectionStateEl.textContent = message;
+  // TeachText's selection cell is drawn by the statusCell island; write it there.
+  if (source.scope === "teachtext" && teachTextSelectionStateEl) paintDeskIsland("statusCell", teachTextSelectionStateEl, { text: String(message) });
   if (source.scope === "clipboard" && clipboardMetaEl) clipboardMetaEl.textContent = message;
   if (source.scope === "documents" && chatFileMetaEl) chatFileMetaEl.textContent = message;
   if (source.scope === "scrapbook" && scrapSelectionCountEl) scrapSelectionCountEl.textContent = message;
@@ -487,17 +513,18 @@ function setDocMapSourceStatus(source, message) {
   setStatus(message, { notify: false });
 }
 
+/** @param {any} [readiness] */
 function docMapHandoffStatus(readiness) {
   const source = readiness?.source;
-  if (!source) return t("docmap_no_text");
+  if (!source) return tr("docmap_no_text");
   if (readiness.fellBackToSource) {
-    return t("docmap_mapping_source_fallback", readiness.selectionSource?.text?.length || 0, readiness.selectionSource?.threshold || docMapMinSelectionChars);
+    return tr("docmap_mapping_source_fallback", readiness.selectionSource?.text?.length || 0, readiness.selectionSource?.threshold || docMapMinSelectionChars);
   }
   return source.rangeMode === "selection"
-    ? t("docmap_mapping_selection", source.text.length)
+    ? tr("docmap_mapping_selection", source.text.length)
     : source.rangeMode === "selected-items"
-      ? t("docmap_mapping_selected_items")
-      : t("docmap_mapping_source");
+      ? tr("docmap_mapping_selected_items")
+      : tr("docmap_mapping_source");
 }
 
 function updateDocMapEntryButtons() {

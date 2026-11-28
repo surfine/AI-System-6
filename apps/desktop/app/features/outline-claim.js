@@ -1,3 +1,9 @@
+// @ts-check
+(() => {
+  // Names other files still read as bare globals (see types/seam-exports.d.ts).
+  /** @type {any} */ (window).validateGeneratedWritingOutline = validateGeneratedWritingOutline;
+  /** @type {any} */ (window).readRebuildMarkdownPackStream = readRebuildMarkdownPackStream;
+  /** @type {any} */ (window).confirmAndApplyAiOutline = confirmAndApplyAiOutline;
 // Feature module: outline-claim.
 
 // Lazy module: loaded as a classic script when a writing-route AI command is
@@ -16,6 +22,10 @@ let currentClaimCheckFileId = "";
 // name. Every request in this file records what actually answered.
 let lastServedWritingModel = "";
 
+/**
+ * @param {any} [name]
+ * @returns {any}
+ */
 function noteServedWritingModel(name) {
   lastServedWritingModel = String(name || "");
 }
@@ -35,6 +45,7 @@ function writingRouteReceiptProvider() {
 // dialog, or any later failure, discards the text from the writer's document
 // but never from this record. Callers pass the same content string back once
 // the landing decision is known so the receipt says the honest outcome.
+/** @param {{ projectId?: any, intent?: any, model?: any, answerText?: any, invocation?: any }} args @returns {Promise<string>} */
 async function recordWritingRouteAnswer({ projectId, intent, model, answerText, invocation = null }) {
   if (!answerText) return "";
   // Spent once. A run that never reported a served model must not inherit the
@@ -48,11 +59,17 @@ async function recordWritingRouteAnswer({ projectId, intent, model, answerText, 
     provider: writingRouteReceiptProvider(),
     model: model === undefined ? served : String(model || ""),
     answerText,
-    runManifest: invocation?.runManifest || null,
+    runManifest: /** @type {any} */ (invocation)?.runManifest || null,
   });
   return recorded?.receiptId || "";
 }
 
+/**
+ * @param {any} [receiptId]
+ * @param {any} [landed]
+ * @param {any} [answerText]
+ * @returns {any}
+ */
 function settleWritingRouteAnswer(receiptId, landed, answerText) {
   if (!receiptId) return;
   window.AISystem6RunReceipts?.recordUserAction?.(receiptId, landed
@@ -60,12 +77,17 @@ function settleWritingRouteAnswer(receiptId, landed, answerText) {
     : { action: "reject" });
 }
 
+/**
+ * @param {any} [markdown]
+ * @param {any} [editorialContract]
+ * @returns {any}
+ */
 function validateGeneratedWritingOutline(markdown, editorialContract = {}) {
   const content = String(markdown || "").trim();
   if (!content) throw new Error("empty outline response");
   const sections = content.match(/^##\s+.+$/gm) || [];
   if (!sections.length) {
-    throw new Error(t("generated_outline_has_no_writable_sections"));
+    throw new Error(tr("generated_outline_has_no_writable_sections"));
   }
   const forbiddenHeading = /^##\s*(?:[一二三四五六七八九十\d.、\s-]*)?(?:输出规则|提示词说明|写作准备|工作清单|Output Rules|Prompt Instructions|Writing Checklist)\s*$/im;
   if (forbiddenHeading.test(content)) {
@@ -73,7 +95,7 @@ function validateGeneratedWritingOutline(markdown, editorialContract = {}) {
       ? "生成的大纲包含工作清单章节，不能直接进入章节草稿。"
       : "Generated outline contains work-list sections that cannot be drafted directly.");
   }
-  const workListLines = content.split("\n").filter((line) => /^\s*(?:[-*]\s*)?(?:输出规则[:：]|提示词说明[:：]|不要输出解释|只返回 Markdown|Output Rules:|Return Markdown only)/i.test(line));
+  const workListLines = content.split("\n").filter((/** @type {any} */ line) => /^\s*(?:[-*]\s*)?(?:输出规则[:：]|提示词说明[:：]|不要输出解释|只返回 Markdown|Output Rules:|Return Markdown only)/i.test(line));
   if (workListLines.length >= 3) {
     throw new Error(currentLanguage === "zh"
       ? "生成的大纲混入了过多工作流/提示词说明，不能作为正文章节。"
@@ -125,6 +147,11 @@ ${badSummary || "No failed output captured."}`;
   ]);
 }
 
+/**
+ * @param {any} [response]
+ * @param {any} [onProgress]
+ * @returns {Promise<any>}
+ */
 async function readRebuildMarkdownPackStream(response, onProgress = null) {
   const markdown = await readModelTextStream(response, {
     onModel: noteServedWritingModel,
@@ -136,27 +163,31 @@ async function readRebuildMarkdownPackStream(response, onProgress = null) {
   return markdown;
 }
 
+/**
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function generateOutlineFromQuestionSheetCore(options = {}) {
   const project = getActiveProject();
-  if (!project) throw new Error(t("no_project_mounted"));
+  if (!project) throw new Error(tr("no_project_mounted"));
   const questions = String(options.questions ?? questionSheetBodyInput?.value ?? project.questionSheet ?? "").trim();
-  if (!questions) throw new Error(t("question_sheet_hint"));
-  const existingOutline = String(options.existingOutline ?? currentOutlineMarkdown(project) ?? "").trim();
+  if (!questions) throw new Error(tr("question_sheet_hint"));
+  const existingOutline = String(options.existingOutline ?? window.AISystem6WritingFlow?.currentOutlineMarkdown?.(project) ?? "").trim();
   const editorialContract = resolveWritingEditorialContract(project, { ...options, questions });
   let targetSnapshot = captureWritingRouteTarget(project);
   const invocation = typeof createClioTaskInvocation === "function" ? createClioTaskInvocation({ userText: questions, taskKind: "generate-outline", projectId: project.id }) : null;
   let servedModel = "";
   const taskId = options.taskId || "generate-outline";
-  const statusLabel = options.statusLabel || t("making_outline");
+  const statusLabel = options.statusLabel || tr("making_outline");
   const modelName = options.modelName || getLocalModelRequestName();
   const maxTokens = Number.isFinite(options.maxTokens) ? options.maxTokens : (editorialContract.genre === "spoken-script" ? 1200 : 2600);
   if (!beginLongTask(taskId, statusLabel)) {
-    throw new Error(t("task_already_running", localModelState?.task || t("working_locally")));
+    throw new Error(tr("task_already_running", localModelState?.task || tr("working_locally")));
   }
   try {
     project.questionSheet = questions;
     project.updatedAt = new Date().toISOString();
-    saveDeskState();
+    window.AISystem6DeskState.saveDeskState();
     targetSnapshot = captureWritingRouteTarget(project);
     const readerClipContext = clipContextContent(getReaderClipOutlineContext(), 1800);
     const projectContext = await buildBudgetedProjectContext([questions, existingOutline].filter(Boolean).join("\n\n"), {
@@ -187,6 +218,7 @@ async function generateOutlineFromQuestionSheetCore(options = {}) {
 
     const maxAttempts = Number.isFinite(options.maxAttempts) ? Math.max(1, options.maxAttempts) : 2;
     let content = "";
+    /** @type {any} */
     let lastError = null;
     await prepareStreamingMarkdownPreview();
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
@@ -207,7 +239,7 @@ async function generateOutlineFromQuestionSheetCore(options = {}) {
           task: currentLanguage === "zh" ? "正在重试生成大纲..." : "Retrying outline generation...",
         });
       }
-      if (!writingRouteTargetMatches(targetSnapshot)) throw new Error("target-stale: the project or outline changed before generation.");
+      if (!window.AISystem6WritingFlow?.writingRouteTargetMatches(targetSnapshot)) throw new Error("target-stale: the project or outline changed before generation.");
       servedModel = "";
       lastServedWritingModel = "";
       const response = await fetchModelPayload({
@@ -225,12 +257,12 @@ async function generateOutlineFromQuestionSheetCore(options = {}) {
         onModel: (model) => { servedModel = String(model || ""); },
         signal: getLongTaskSignal(),
         throttleMs: 120,
-        onSnapshot: (markdown) => { if (writingRouteTargetMatches(targetSnapshot)) showStreamingSurfacePreview("outline", stripRebuildMarkdownFence(markdown)); },
+        onSnapshot: (/** @type {any} */ markdown) => { if (window.AISystem6WritingFlow?.writingRouteTargetMatches(targetSnapshot)) showStreamingSurfacePreview("outline", stripRebuildMarkdownFence(markdown)); },
       });
       const rawContent = stripRebuildMarkdownFence(streamedContent || "").trim();
       try {
         content = validateGeneratedWritingOutline(rawContent, editorialContract);
-        if (writingRouteTargetMatches(targetSnapshot)) showStreamingSurfacePreview("outline", content, { final: true });
+        if (window.AISystem6WritingFlow?.writingRouteTargetMatches(targetSnapshot)) showStreamingSurfacePreview("outline", content, { final: true });
         break;
       } catch (error) {
         lastError = error;
@@ -245,16 +277,16 @@ async function generateOutlineFromQuestionSheetCore(options = {}) {
       answerText: content,
       invocation,
     });
-    if (!writingRouteTargetMatches(targetSnapshot)) {
+    if (!window.AISystem6WritingFlow?.writingRouteTargetMatches(targetSnapshot)) {
       settleWritingRouteAnswer(outlineReceiptId, false, content);
       throw new Error("target-stale: the completed outline is retained as a proposal for its original project.");
     }
-    setProjectOutlineMarkdown(project, content);
+    window.AISystem6ProjectDisk.setProjectOutlineMarkdown(project, content);
     markTeachTextAiAssisted();
     project.updatedAt = new Date().toISOString();
-    saveDeskState();
-    updateFlowGuideChecklist({ render: false });
-    renderPipeline();
+    window.AISystem6DeskState.saveDeskState();
+    window.AISystem6WritingFlow?.updateFlowGuideChecklist?.({ render: false });
+    window.AISystem6WritingFlow?.renderPipeline?.();
     settleWritingRouteAnswer(outlineReceiptId, true, content);
     return content;
   } finally {
@@ -263,20 +295,20 @@ async function generateOutlineFromQuestionSheetCore(options = {}) {
 }
 
 async function generateOutline() {
-  await ensureWritingFlowModule();
+  await window.AISystem6LazyLoader.ensureWritingFlowModule();
   const project = getActiveProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
   const questions = questionSheetBodyInput.value.trim();
   if (!questions) {
-    setStatus(t("question_sheet_hint"));
+    setStatus(tr("question_sheet_hint"));
     return;
   }
 
-  const existingOutline = currentOutlineMarkdown(project).trim();
+  const existingOutline = window.AISystem6WritingFlow?.currentOutlineMarkdown?.(project)?.trim() ?? "";
   // Warn about losing work, not about losing the system's own placeholder. A
   // fresh project ships "## New Section", so the old check fired an overwrite
   // confirmation on every first outline - and a warning that cries wolf is
@@ -284,17 +316,17 @@ async function generateOutline() {
   const targetSnapshot = captureWritingRouteTarget(project);
   const hasWorkToLose = getMeaningfulOutlineSections(extractOutlineSections(existingOutline)).length > 0;
   if (existingOutline && hasWorkToLose) {
-    const result = await showSystemModal(t("outline_overwrite_confirm"), "confirm");
+    const result = await showSystemModal(tr("outline_overwrite_confirm"), "confirm");
     if (result !== "yes") return;
   }
 
-  if (!writingRouteTargetMatches(targetSnapshot)) return;
+  if (!window.AISystem6WritingFlow?.writingRouteTargetMatches(targetSnapshot)) return;
 
   let didGenerateOutline = false;
   let didFail = false;
   try {
     await generateOutlineFromQuestionSheetCore({ questions, existingOutline });
-    openWindow("outline");
+    window.AISystem6WindowManager.openWindow("outline");
     didGenerateOutline = true;
   } catch (error) {
     if (!isAbortError(error)) {
@@ -304,11 +336,11 @@ async function generateOutline() {
       // diagnostic, not product copy. Say what failed, then what to do next,
       // and put the next step on a button instead of naming a window the
       // writer then has to go find.
-      await reportWritingRouteModelFailure(error, t("make_outline"));
+      await reportWritingRouteModelFailure(error, tr("make_outline"));
     }
   } finally {
     if (didFail) return;
-    if (didGenerateOutline) setStatus(t("outline_generated"));
+    if (didGenerateOutline) setStatus(tr("outline_generated"));
     else clearStatus();
   }
 }
@@ -318,6 +350,10 @@ async function generateOutline() {
 // Drafts' writing-flow.js included — can call it without depending on
 // outline-claim.js happening to be loaded first. See "failure-path lane" there.
 
+/**
+ * @param {any} [markdown]
+ * @returns {any}
+ */
 function questionSheetPromptLeakReason(markdown) {
   const text = String(markdown || "");
   const promptLeakPatterns = [
@@ -336,7 +372,7 @@ function questionSheetPromptLeakReason(markdown) {
     /不要改成摘要、大纲、正文、事实核查报告或泛泛建议/,
     /Do not turn it into a summary, outline, draft, fact-check report/i,
   ];
-  const hits = promptLeakPatterns.filter((pattern) => pattern.test(text)).length;
+  const hits = promptLeakPatterns.filter((/** @type {any} */ pattern) => pattern.test(text)).length;
   if (hits >= 2) {
     return currentLanguage === "zh"
       ? "模型输出包含提示词契约，而不是可保存的问题单。"
@@ -360,10 +396,14 @@ function questionSheetPromptLeakReason(markdown) {
   return "";
 }
 
+/**
+ * @param {any} [markdown]
+ * @returns {any}
+ */
 function validateOrganizedQuestionSheet(markdown) {
   const text = stripRebuildMarkdownFence(markdown).trim();
   if (!text) {
-    throw new Error(t("the_model_returned_an_empty_question"));
+    throw new Error(tr("the_model_returned_an_empty_question"));
   }
   const leakReason = questionSheetPromptLeakReason(text);
   if (leakReason) throw new Error(leakReason);
@@ -413,6 +453,10 @@ function buildQuestionSheetRetryPrompt({
   ].join("\n");
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function buildQuestionSheetRetryMessages(options = {}) {
   const retryPrompt = buildQuestionSheetRetryPrompt(options);
   const language = options.language || currentLanguage;
@@ -425,10 +469,16 @@ function buildQuestionSheetRetryMessages(options = {}) {
   ];
 }
 
+/**
+ * @param {any} [markdown]
+ * @param {any} [limit]
+ * @returns {any}
+ */
 function compactQuestionSheetPromptInput(markdown, limit = 1600) {
   const text = String(markdown || "").replace(/\r\n?/g, "\n").trim();
   if (text.length <= limit) return text;
   const lines = text.split("\n");
+  /** @type {any[]} */
   const kept = [];
   const seen = new Set();
   for (const line of lines) {
@@ -448,15 +498,19 @@ function compactQuestionSheetPromptInput(markdown, limit = 1600) {
   return clipContextContent(compact || text, limit);
 }
 
+/**
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function organizeQuestionSheetCore(options = {}) {
   const sourceMarkdown = String(options.sourceMarkdown ?? questionSheetBodyInput?.value ?? "").trim();
-  if (!sourceMarkdown) throw new Error(t("question_sheet_hint"));
+  if (!sourceMarkdown) throw new Error(tr("question_sheet_hint"));
   const taskId = options.taskId || "organize-question-sheet";
-  const statusLabel = options.statusLabel || t("organizing_question_sheet");
+  const statusLabel = options.statusLabel || tr("organizing_question_sheet");
   const modelName = options.modelName || getLocalModelRequestName();
   const maxAttempts = Number.isFinite(options.maxAttempts) ? Math.max(1, options.maxAttempts) : 2;
   if (!beginLongTask(taskId, statusLabel)) {
-    throw new Error(t("task_already_running", localModelState?.task || t("working_locally")));
+    throw new Error(tr("task_already_running", localModelState?.task || tr("working_locally")));
   }
 
   try {
@@ -474,18 +528,19 @@ async function organizeQuestionSheetCore(options = {}) {
       ? sourceMarkdown
       : compactQuestionSheetPromptInput(sourceMarkdown, Number.isFinite(options.sourceBudget) ? options.sourceBudget : 1600);
     const baseMessages = buildQuestionSheetRewriteMessages({
-      sourceName: options.sourceName || t("question_sheet"),
+      sourceName: options.sourceName || tr("question_sheet"),
       sourceMarkdown: sourceForPrompt,
       existing: options.existing || "",
       context: projectContext || "No relevant project context selected yet.",
     });
     const requestTimeoutMs = Number.isFinite(options.timeoutMs) ? options.timeoutMs : 90000;
+    /** @type {any} */
     let lastError = null;
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       const messages = attempt === 0
         ? baseMessages
         : buildQuestionSheetRetryMessages({
-          sourceName: options.sourceName || t("question_sheet"),
+          sourceName: options.sourceName || tr("question_sheet"),
           sourceMarkdown: sourceForPrompt,
           existing: options.existing || "",
           context: projectContext || "No relevant project context selected yet.",
@@ -555,33 +610,38 @@ async function organizeQuestionSheetCore(options = {}) {
   }
 }
 
+/**
+ * @param {any} [organized]
+ * @param {any} [project]
+ * @returns {any}
+ */
 function applyOrganizedQuestionSheet(organized, project = getActiveProject()) {
   const nextQuestionSheet = validateOrganizedQuestionSheet(organized);
-  if (!project) throw new Error(t("no_project_mounted"));
+  if (!project) throw new Error(tr("no_project_mounted"));
   questionSheetBodyInput.value = nextQuestionSheet;
   project.questionSheet = nextQuestionSheet;
   project.flowState = { ...(project.flowState || {}), topic: true };
   project.updatedAt = new Date().toISOString();
-  saveDeskState();
-  refreshTeachTextSurfacePreview("questionSheet");
-  renderPipeline();
-  openWindow("questionSheet");
+  window.AISystem6DeskState.saveDeskState();
+  window.AISystem6WritingFlow?.refreshTeachTextSurfacePreview?.("questionSheet");
+  window.AISystem6WritingFlow?.renderPipeline?.();
+  window.AISystem6WindowManager.openWindow("questionSheet");
   questionSheetBodyInput.focus();
   return nextQuestionSheet;
 }
 
 async function organizeQuestionSheet() {
-  await ensureWritingFlowModule();
+  await window.AISystem6LazyLoader.ensureWritingFlowModule();
   const project = getActiveProject();
   const questions = questionSheetBodyInput.value.trim();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
   if (!questions) {
-    setStatus(t("question_sheet_hint"));
-    openWindow("questionSheet");
+    setStatus(tr("question_sheet_hint"));
+    window.AISystem6WindowManager.openWindow("questionSheet");
     questionSheetBodyInput.focus();
     return;
   }
@@ -593,13 +653,13 @@ async function organizeQuestionSheet() {
     if (!isAbortError(error)) {
       console.error("Organize question sheet failed", error);
       setStatus(currentLanguage === "zh"
-        ? `整理问题失败：${error?.message || error}`
-        : `Question Sheet organization failed: ${error?.message || error}`);
+        ? `整理问题失败：${/** @type {any} */ (error)?.message || error}`
+        : `Question Sheet organization failed: ${/** @type {any} */ (error)?.message || error}`);
       // The status line already names the failure; the notification keeps the
       // detail readable after the line moves on.
       pushSystemNotification(currentLanguage === "zh"
-        ? `整理问题失败：${error?.message || error}`
-        : `Question Sheet organization failed: ${error?.message || error}`, { state: "failed" });
+        ? `整理问题失败：${/** @type {any} */ (error)?.message || error}`
+        : `Question Sheet organization failed: ${/** @type {any} */ (error)?.message || error}`, { state: "failed" });
     }
   }
 
@@ -610,7 +670,7 @@ async function organizeQuestionSheet() {
 
   const organizeReceiptId = await recordWritingRouteAnswer({ projectId: project.id, intent: "organize-question-sheet", answerText: organized });
   const preview = clipContextContent(organized, 1600);
-  const result = await showSystemModal(t("organize_question_sheet_confirm", preview), "confirm");
+  const result = await showSystemModal(tr("organize_question_sheet_confirm", preview), "confirm");
   if (result !== "yes") {
     clearStatus();
     settleWritingRouteAnswer(organizeReceiptId, false, organized);
@@ -621,35 +681,35 @@ async function organizeQuestionSheet() {
     applyOrganizedQuestionSheet(organized, project);
   } catch (error) {
     setStatus(currentLanguage === "zh"
-      ? `整理问题失败：${error?.message || error}`
-      : `Question Sheet organization failed: ${error?.message || error}`);
+      ? `整理问题失败：${/** @type {any} */ (error)?.message || error}`
+      : `Question Sheet organization failed: ${/** @type {any} */ (error)?.message || error}`);
     settleWritingRouteAnswer(organizeReceiptId, false, organized);
     return;
   }
   settleWritingRouteAnswer(organizeReceiptId, true, organized);
-  setStatus(t("question_sheet_organized"));
+  setStatus(tr("question_sheet_organized"));
 }
 
 async function expandOutline() {
-  await ensureWritingFlowModule();
+  await window.AISystem6LazyLoader.ensureWritingFlowModule();
   const project = getActiveProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
-  savePipelineData();
-  const outline = currentOutlineMarkdown(project).trim();
+  window.AISystem6WritingFlow?.savePipelineData?.();
+  const outline = window.AISystem6WritingFlow?.currentOutlineMarkdown?.(project)?.trim() ?? "";
   if (!outline) {
-    setStatus(t("outline_needs_content"));
-    openWindow("outline");
+    setStatus(tr("outline_needs_content"));
+    window.AISystem6WindowManager.openWindow("outline");
     requestAnimationFrame(() => outlineContentEl?.focus());
     return;
   }
 
   const targetSnapshot = captureWritingRouteTarget(project);
-  if (!beginLongTask("expand-outline", t("expanding_outline"))) return;
+  if (!beginLongTask("expand-outline", tr("expanding_outline"))) return;
   let content = "";
   try {
     await prepareStreamingMarkdownPreview();
@@ -679,10 +739,10 @@ ${outline}`;
       onModel: noteServedWritingModel,
       signal: getLongTaskSignal(),
       throttleMs: 120,
-      onSnapshot: (markdown) => { if (writingRouteTargetMatches(targetSnapshot)) showStreamingSurfacePreview("outline", stripRebuildMarkdownFence(markdown)); },
+      onSnapshot: (/** @type {any} */ markdown) => { if (window.AISystem6WritingFlow?.writingRouteTargetMatches(targetSnapshot)) showStreamingSurfacePreview("outline", stripRebuildMarkdownFence(markdown)); },
     });
     content = stripRebuildMarkdownFence(streamedContent || "").trim();
-    if (content && writingRouteTargetMatches(targetSnapshot)) showStreamingSurfacePreview("outline", content, { final: true });
+    if (content && window.AISystem6WritingFlow?.writingRouteTargetMatches(targetSnapshot)) showStreamingSurfacePreview("outline", content, { final: true });
   } catch (error) {
     if (!isAbortError(error)) console.error("Expand outline failed", error);
   } finally {
@@ -699,28 +759,36 @@ ${outline}`;
   settleWritingRouteAnswer(expandReceiptId, expandApplied, content);
 }
 
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function getOutlineOperationContext(project) {
   const selection = getOutlineSelectionText();
   const outlineSections = getProjectOutlineSections(project);
-  const outline = currentOutlineMarkdown(project).trim();
+  const outline = window.AISystem6WritingFlow?.currentOutlineMarkdown?.(project)?.trim() ?? "";
   return { selection, outlineSections, outline };
 }
 
+/**
+ * @param {any} [mode]
+ * @returns {Promise<any>}
+ */
 async function runOutlineOperation(mode) {
-  if (mode === "mingming") await ensureMingmingLensModule();
-  await ensureWritingFlowModule();
+  if (mode === "mingming") await window.AISystem6LazyLoader.ensureMingmingLensModule();
+  await window.AISystem6LazyLoader.ensureWritingFlowModule();
   const project = getActiveProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
-  savePipelineData();
+  window.AISystem6WritingFlow?.savePipelineData?.();
   const { outlineSections, outline } = getOutlineOperationContext(project);
   if (!outline) {
-    setStatus(t("outline_needs_content"));
-    openWindow("outline");
+    setStatus(tr("outline_needs_content"));
+    window.AISystem6WindowManager.openWindow("outline");
     requestAnimationFrame(() => outlineContentEl?.focus());
     return;
   }
@@ -733,7 +801,7 @@ async function runOutlineOperation(mode) {
   };
   const taskKey = `outline-${mode}`;
   const targetSnapshot = captureWritingRouteTarget(project);
-  if (!beginLongTask(taskKey, t(statusByMode[mode] || "expanding_outline"))) return;
+  if (!beginLongTask(taskKey, tr(/** @type {Record<string, string>} */ (statusByMode)[mode] || "expanding_outline"))) return;
 
   let failed = false;
   let content = "";
@@ -749,8 +817,8 @@ async function runOutlineOperation(mode) {
       structure: "writing-route.outline-structure",
     };
     const prompt = mode === "mingming"
-      ? buildMingmingRewritePrompt({ questionSheet, readerClipContext, projectContext, outline })
-      : `${resolveWritingRoutePrompt(instructionIds[mode])}
+      ? window.AISystem6MingmingLens?.buildMingmingRewritePrompt?.({ questionSheet, readerClipContext, projectContext, outline })
+      : `${resolveWritingRoutePrompt(/** @type {Record<string, any>} */ (instructionIds)[mode])}
 
 QUESTION SHEET:
 ${questionSheet || "No Question Sheet provided."}
@@ -778,15 +846,15 @@ ${outline}`;
       onModel: noteServedWritingModel,
       signal: getLongTaskSignal(),
       throttleMs: 120,
-      onSnapshot: (markdown) => { if (writingRouteTargetMatches(targetSnapshot)) showStreamingSurfacePreview("outline", stripRebuildMarkdownFence(markdown)); },
+      onSnapshot: (/** @type {any} */ markdown) => { if (window.AISystem6WritingFlow?.writingRouteTargetMatches(targetSnapshot)) showStreamingSurfacePreview("outline", stripRebuildMarkdownFence(markdown)); },
     });
     content = stripRebuildMarkdownFence(streamedContent || "").trim();
     if (!content) return;
-    if (writingRouteTargetMatches(targetSnapshot)) showStreamingSurfacePreview("outline", content, { final: true });
+    if (window.AISystem6WritingFlow?.writingRouteTargetMatches(targetSnapshot)) showStreamingSurfacePreview("outline", content, { final: true });
 
     if (mode === "critique") {
       const critiqueReceiptId = await recordWritingRouteAnswer({ projectId: project.id, intent: "outline-critique", answerText: content });
-      if (!writingRouteTargetMatches(targetSnapshot)) {
+      if (!window.AISystem6WritingFlow?.writingRouteTargetMatches(targetSnapshot)) {
         settleWritingRouteAnswer(critiqueReceiptId, false, content);
         return;
       }
@@ -794,10 +862,10 @@ ${outline}`;
       markTeachTextAiAssisted();
       project.flowState = { ...(project.flowState || {}), outline: true };
       project.updatedAt = new Date().toISOString();
-      saveDeskState();
-      updateFlowGuideChecklist({ render: false });
-      renderPipeline();
-      openWindow("outline");
+      window.AISystem6DeskState.saveDeskState();
+      window.AISystem6WritingFlow?.updateFlowGuideChecklist?.({ render: false });
+      window.AISystem6WritingFlow?.renderPipeline?.();
+      window.AISystem6WindowManager.openWindow("outline");
       settleWritingRouteAnswer(critiqueReceiptId, true, content);
     }
   } catch (error) {
@@ -808,7 +876,7 @@ ${outline}`;
       // that page.") - a claim about the wrong window, for what is an Outline
       // route command asking a model. reportWritingRouteModelFailure is the
       // shared route-command failure copy (what failed, then the next step).
-      await reportWritingRouteModelFailure(error, t("outline"));
+      await reportWritingRouteModelFailure(error, tr("outline"));
     }
   } finally {
     const cancelled = endLongTask(taskKey);
@@ -824,66 +892,73 @@ ${outline}`;
   }
 }
 
+/**
+ * @param {any} [markdown]
+ * @param {any} [confirmKey]
+ * @param {any} [statusKey]
+ * @param {any} [expectedTarget]
+ * @returns {Promise<any>}
+ */
 async function confirmAndApplyAiOutline(markdown, confirmKey, statusKey, expectedTarget = null) {
   const project = getActiveProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return false;
   }
 
   const targetSnapshot = expectedTarget || captureWritingRouteTarget(project);
-  if (!writingRouteTargetMatches(targetSnapshot)) return false;
+  if (!window.AISystem6WritingFlow?.writingRouteTargetMatches(targetSnapshot)) return false;
   const nextOutline = stripRebuildMarkdownFence(markdown).trim();
   if (!nextOutline) return false;
   const preview = clipContextContent(nextOutline, 1800);
-  const result = await showSystemModal(t(confirmKey, preview), "confirm");
+  const result = await showSystemModal(tr(confirmKey, preview), "confirm");
   if (result !== "yes") {
     clearStatus();
     return false;
   }
 
-  if (!writingRouteTargetMatches(targetSnapshot)) return false;
-  const outlineSections = setProjectOutlineMarkdown(project, nextOutline);
+  if (!window.AISystem6WritingFlow?.writingRouteTargetMatches(targetSnapshot)) return false;
+  const outlineSections = window.AISystem6ProjectDisk.setProjectOutlineMarkdown(project, nextOutline);
   project.outlineCritique = "";
   project.flowState = { ...(project.flowState || {}), outline: getMeaningfulOutlineSections(outlineSections).length > 0 };
   project.updatedAt = new Date().toISOString();
   markTeachTextAiAssisted();
   syncDraftsFromProjectOutline(project);
   syncLinkedTeachTextFromProject(project);
-  saveDeskState();
-  updateFlowGuideChecklist({ render: false });
-  renderPipeline();
-  openWindow("outline");
-  setStatus(t(statusKey));
+  window.AISystem6DeskState.saveDeskState();
+  window.AISystem6WritingFlow?.updateFlowGuideChecklist?.({ render: false });
+  window.AISystem6WritingFlow?.renderPipeline?.();
+  window.AISystem6WindowManager.openWindow("outline");
+  setStatus(tr(statusKey));
   requestAnimationFrame(() => outlineContentEl?.focus());
   return true;
 }
 
 async function polishDraft() {
-  await ensureWritingFlowModule();
+  await window.AISystem6LazyLoader.ensureWritingFlowModule();
   const context = currentSectionDraftContext({ ensureDraft: true });
   if (!context) {
-    setStatus(t("section_draft_needs_section"));
-    openWindow("outline");
+    setStatus(tr("section_draft_needs_section"));
+    window.AISystem6WindowManager.openWindow("outline");
     return;
   }
   const targetSnapshot = captureSectionDraftTarget(context);
   const body = draftBodyInput.value.trim();
   if (!body) {
-    setStatus(t("draft_needs_content"));
-    openWindow("sectionDrafts");
+    setStatus(tr("draft_needs_content"));
+    window.AISystem6WindowManager.openWindow("sectionDrafts");
     requestAnimationFrame(() => draftBodyInput?.focus());
     return;
   }
 
-  if (!beginLongTask("polish-draft", t("polishing_draft"))) return;
+  if (!beginLongTask("polish-draft", tr("polishing_draft"))) return;
   let content = "";
   try {
     await prepareStreamingMarkdownPreview();
     const questionSheet = (context.project.questionSheet || "").trim();
     const projectContext = await buildBudgetedProjectContext([questionSheet, context.outlineMarkdown, body].filter(Boolean).join("\n\n"), { taskKind: "polish-section" });
-    if (!sectionDraftTargetMatches(targetSnapshot)) throw new Error("target-stale: the selected section changed before generation.");
+    if (!window.AISystem6WritingFlow?.sectionDraftTargetMatches(targetSnapshot)) throw new Error("target-stale: the selected section changed before generation.");
     const eli5Block = typeof writingStudioEli5Block === "function" ? writingStudioEli5Block() : "";
     const prompt = `${resolveWritingRoutePrompt("writing-route.section-polish")}
 
@@ -914,10 +989,10 @@ ${body}${eli5Block ? `\n\n${eli5Block}` : ""}`;
       onModel: noteServedWritingModel,
       signal: getLongTaskSignal(),
       throttleMs: 120,
-      onSnapshot: (markdown) => { if (sectionDraftTargetMatches(targetSnapshot)) showStreamingSurfacePreview("sectionDrafts", stripRebuildMarkdownFence(markdown)); },
+      onSnapshot: (/** @type {any} */ markdown) => { if (window.AISystem6WritingFlow?.sectionDraftTargetMatches(targetSnapshot)) showStreamingSurfacePreview("sectionDrafts", stripRebuildMarkdownFence(markdown)); },
     });
     content = stripRebuildMarkdownFence(streamedContent || "").trim();
-    if (content && sectionDraftTargetMatches(targetSnapshot)) showStreamingSurfacePreview("sectionDrafts", content, { final: true });
+    if (content && window.AISystem6WritingFlow?.sectionDraftTargetMatches(targetSnapshot)) showStreamingSurfacePreview("sectionDrafts", content, { final: true });
   } catch (error) {
     if (!isAbortError(error)) console.error("Polish draft failed", error);
   } finally {
@@ -935,16 +1010,16 @@ ${body}${eli5Block ? `\n\n${eli5Block}` : ""}`;
 }
 
 async function suggestDraft() {
-  await ensureWritingFlowModule();
+  await window.AISystem6LazyLoader.ensureWritingFlowModule();
   const context = currentSectionDraftContext({ ensureDraft: true, seedBody: true });
   if (!context) {
-    setStatus(t("section_draft_needs_section"));
-    openWindow("outline");
+    setStatus(tr("section_draft_needs_section"));
+    window.AISystem6WindowManager.openWindow("outline");
     return;
   }
 
   const targetSnapshot = captureSectionDraftTarget(context);
-  if (!beginLongTask("suggest-draft", t("suggesting_draft"))) return;
+  if (!beginLongTask("suggest-draft", tr("suggesting_draft"))) return;
   let content = "";
   // Same honesty contract as draft-current-section: keep the failure receipt
   // and do not console.error expected model refusals (offline / budget).
@@ -954,7 +1029,7 @@ async function suggestDraft() {
     const questionSheet = (context.project.questionSheet || "").trim();
     const currentDraft = String(draftBodyInput.value || context.body || "").trim();
     const projectContext = await buildBudgetedProjectContext([questionSheet, context.outlineMarkdown, currentDraft].filter(Boolean).join("\n\n"), { taskKind: "review-section" });
-    if (!sectionDraftTargetMatches(targetSnapshot)) throw new Error("target-stale: the selected section changed before generation.");
+    if (!window.AISystem6WritingFlow?.sectionDraftTargetMatches(targetSnapshot)) throw new Error("target-stale: the selected section changed before generation.");
     const eli5Block = typeof writingStudioEli5Block === "function" ? writingStudioEli5Block() : "";
     const prompt = `${resolveWritingRoutePrompt("writing-route.section-suggest")}
 
@@ -985,15 +1060,15 @@ ${currentDraft || "No draft yet. Give planning suggestions for starting this sec
       onModel: noteServedWritingModel,
       signal: getLongTaskSignal(),
       throttleMs: 120,
-      onSnapshot: (markdown) => { if (sectionDraftTargetMatches(targetSnapshot)) showStreamingSurfacePreview("sectionDrafts", stripRebuildMarkdownFence(markdown)); },
+      onSnapshot: (/** @type {any} */ markdown) => { if (window.AISystem6WritingFlow?.sectionDraftTargetMatches(targetSnapshot)) showStreamingSurfacePreview("sectionDrafts", stripRebuildMarkdownFence(markdown)); },
     });
     content = stripRebuildMarkdownFence(streamedContent || "").trim();
-    if (content && sectionDraftTargetMatches(targetSnapshot)) showStreamingSurfacePreview("sectionDrafts", content, { final: true });
+    if (content && window.AISystem6WritingFlow?.sectionDraftTargetMatches(targetSnapshot)) showStreamingSurfacePreview("sectionDrafts", content, { final: true });
   } catch (error) {
     if (!isAbortError(error)) {
       content = "";
       reportedFailure = true;
-      await reportWritingRouteModelFailure(error, t("section_drafts"));
+      await reportWritingRouteModelFailure(error, tr("section_drafts"));
     }
   } finally {
     endLongTask("suggest-draft");
@@ -1005,12 +1080,12 @@ ${currentDraft || "No draft yet. Give planning suggestions for starting this sec
   }
 
   const suggestReceiptId = await recordWritingRouteAnswer({ projectId: context.project.id, intent: "suggest-draft", answerText: content });
-  if (!sectionDraftTargetMatches(targetSnapshot)) {
+  if (!window.AISystem6WritingFlow?.sectionDraftTargetMatches(targetSnapshot)) {
     settleWritingRouteAnswer(suggestReceiptId, false, content);
     return;
   }
   const preview = clipContextContent(content, 1800);
-  const result = await showSystemModal(t("suggest_append_confirm", preview), "confirm");
+  const result = await showSystemModal(tr("suggest_append_confirm", preview), "confirm");
   if (result !== "yes") {
     clearStatus();
     settleWritingRouteAnswer(suggestReceiptId, false, content);
@@ -1024,7 +1099,12 @@ ${currentDraft || "No draft yet. Give planning suggestions for starting this sec
   settleWritingRouteAnswer(suggestReceiptId, suggestApplied !== false, content);
 }
 
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function getClaimCheckWritingObjectContext(project = getActiveProject()) {
+  /** @type {any[]} */
   const parts = [];
   if (currentDocMap) {
     parts.push([
@@ -1033,12 +1113,12 @@ function getClaimCheckWritingObjectContext(project = getActiveProject()) {
     ].join("\n\n"));
   }
 
-  const files = getProjectFiles(project)
-    .filter((file) => file.type === "text" && String(file.body || "").trim())
-    .filter((file) => /docmap|claim|事实|核查|writing object pack/i.test(file.name || ""))
+  const files = getProjectFiles()
+    .filter((/** @type {any} */ file) => file.type === "text" && String(file.body || "").trim())
+    .filter((/** @type {any} */ file) => /docmap|claim|事实|核查|writing object pack/i.test(file.name || ""))
     .slice(0, 4);
 
-  files.forEach((file) => {
+  files.forEach((/** @type {any} */ file) => {
     parts.push([
       `## ${file.name}`,
       clipContextContent(file.body, 2200),
@@ -1048,19 +1128,27 @@ function getClaimCheckWritingObjectContext(project = getActiveProject()) {
   return parts.join("\n\n---\n\n");
 }
 
+/**
+ * @param {any} [scope]
+ * @returns {any}
+ */
 function claimCheckScopeLabel(scope) {
-  if (scope?.type === "section") return scope.label || t("claim_check_section");
-  return t("claim_scope_manuscript");
+  if (scope?.type === "section") return scope.label || tr("claim_check_section");
+  return tr("claim_scope_manuscript");
 }
 
+/**
+ * @param {any} [body]
+ * @returns {any}
+ */
 function claimCheckQueryText(body) {
   const documentModel = parseMarkdownDocument(body);
-  const headings = documentModel.headings.map((heading) => heading.text).filter(Boolean).slice(0, 8);
+  const headings = documentModel.headings.map((/** @type {any} */ heading) => heading.text).filter(Boolean).slice(0, 8);
   const claims = inferRebuildClaims(getRebuildParagraphs(body)).slice(0, 10);
   return [
     markdownDocumentTitle(body),
-    headings.length ? `Headings:\n${headings.map((item) => `- ${item}`).join("\n")}` : "",
-    claims.length ? `Likely claims:\n${claims.map((item) => `- ${item}`).join("\n")}` : "",
+    headings.length ? `Headings:\n${headings.map((/** @type {any} */ item) => `- ${item}`).join("\n")}` : "",
+    claims.length ? `Likely claims:\n${claims.map((/** @type {any} */ item) => `- ${item}`).join("\n")}` : "",
     clipContextContent(documentModel.plainText || body, 1800),
   ].filter(Boolean).join("\n\n");
 }
@@ -1075,8 +1163,13 @@ function claimCheckQueryText(body) {
 // Sentences end after their punctuation and the whitespace that follows.
 // Scanned, not split on a lookbehind: older WebKit (macOS 12) rejects one at
 // parse time, and the whole module would fail to load.
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function sentenceParts(text) {
   const ENDS = "。！？.!?";
+  /** @type {any[]} */
   const parts = [];
   let start = 0;
   for (let index = 0; index < text.length; index += 1) {
@@ -1091,20 +1184,24 @@ function sentenceParts(text) {
   return parts;
 }
 
+/**
+ * @param {any} [body]
+ * @returns {any}
+ */
 function extractOnlineCheckClaims(body) {
   const paragraphs = String(body || "")
     .split(/\n+/)
-    .map((item) => item.replace(/\s+/g, " ").trim())
-    .filter((item) => item.length > 20);
+    .map((/** @type {any} */ item) => item.replace(/\s+/g, " ").trim())
+    .filter((/** @type {any} */ item) => item.length > 20);
   const candidates = paragraphs.length >= 3
     ? paragraphs
     : sentenceParts(String(body || ""))
-        .map((item) => item.replace(/\s+/g, " ").trim())
-        .filter((item) => item.length > 20);
+        .map((/** @type {any} */ item) => item.replace(/\s+/g, " ").trim())
+        .filter((/** @type {any} */ item) => item.length > 20);
   return candidates
-    .filter((candidate) => onlineClaimPattern.test(candidate))
+    .filter((/** @type {any} */ candidate) => onlineClaimPattern.test(candidate))
     .slice(0, 4)
-    .map((candidate) => shortClaimText(candidate, currentLanguage === "zh" ? 120 : 160));
+    .map((/** @type {any} */ candidate) => shortClaimText(candidate, currentLanguage === "zh" ? 120 : 160));
 }
 
 /**
@@ -1118,11 +1215,11 @@ function extractOnlineCheckClaims(body) {
 function onlineClaimVerdict(answer) {
   const match = String(answer || "").match(/结论[：:]\s*(支持|可能矛盾|证据不足|需人工核实|部分支持)/);
   const verdict = match ? match[1] : "";
-  if (verdict === "支持") return t("claim_verdict_supported");
-  if (verdict === "可能矛盾") return t("claim_verdict_contradiction");
-  if (verdict === "证据不足") return t("claim_verdict_insufficient");
-  if (verdict === "部分支持") return t("claim_verdict_partial");
-  return t("claim_verdict_manual");
+  if (verdict === "支持") return tr("claim_verdict_supported");
+  if (verdict === "可能矛盾") return tr("claim_verdict_contradiction");
+  if (verdict === "证据不足") return tr("claim_verdict_insufficient");
+  if (verdict === "部分支持") return tr("claim_verdict_partial");
+  return tr("claim_verdict_manual");
 }
 
 /**
@@ -1140,7 +1237,7 @@ function onlineClaimVerdictFromEnum(conclusion) {
     partially_supported: "claim_verdict_partial",
     needs_manual_review: "claim_verdict_manual",
   };
-  return t(labels[conclusion] || "claim_verdict_manual");
+  return tr(/** @type {Record<string, string>} */ (labels)[conclusion] || "claim_verdict_manual");
 }
 
 /**
@@ -1180,26 +1277,26 @@ function renderOnlineClaimResults(results, scope = {}) {
   claimResultsEl.classList.remove("is-hidden");
   claimResultsEl.replaceChildren();
   const title = document.createElement("h3");
-  title.textContent = t("claim_check_online_title");
+  title.textContent = tr("claim_check_online_title");
   const meta = document.createElement("p");
   meta.className = "empty-folder-note";
-  meta.textContent = `${t("claim_check_online_scope")}: ${scope.label || t("claim_scope_manuscript")}`;
+  meta.textContent = `${tr("claim_check_online_scope")}: ${scope.label || tr("claim_scope_manuscript")}`;
   const note = document.createElement("p");
   note.className = "empty-folder-note";
-  note.textContent = t("claim_check_online_note");
+  note.textContent = tr("claim_check_online_note");
   claimResultsEl.append(title, meta, note);
 
-  results.forEach((entry) => {
+  results.forEach((/** @type {any} */ entry) => {
     const card = document.createElement("div");
     card.className = "context-item";
     const claim = document.createElement("strong");
     claim.textContent = entry.claim;
     const verdict = document.createElement("p");
-    verdict.textContent = `${t("claim_verdict_label")}: ${entry.verdict}`;
+    verdict.textContent = `${tr("claim_verdict_label")}: ${entry.verdict}`;
     const answer = document.createElement("p");
     answer.textContent = entry.answer;
     card.append(claim, verdict, answer);
-    (entry.citations || []).forEach((citation) => {
+    (entry.citations || []).forEach((/** @type {any} */ citation) => {
       if (!citation.url) return;
       const button = document.createElement("button");
       button.type = "button";
@@ -1213,6 +1310,10 @@ function renderOnlineClaimResults(results, scope = {}) {
   markClaimCheckComplete(results);
 }
 
+/**
+ * @param {any} [url]
+ * @returns {any}
+ */
 function openOnlineCitationInReader(url) {
   return openClioWebCitationInReader(url);
 }
@@ -1221,53 +1322,57 @@ function openOnlineCitationInReader(url) {
 // application registry's review intent — used to report success whatever
 // happened in here, so a check that never reached a model still wrote a receipt
 // saying the run completed.
+/**
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function runClaimCheck(options = {}) {
   if (!ensureTeachTextReviewState({ promoteSavedFinal: true })) return false;
   const fullBody = teachTextBodyInput.value.trim();
   if (!fullBody) {
-    setStatus(t("teachtext_empty"));
+    setStatus(tr("teachtext_empty"));
     return false;
   }
 
   const sectionOnly = options.sectionOnly === true;
   const section = sectionOnly ? selectedClaimCheckSection() : null;
   if (sectionOnly && !section?.text) {
-    setStatus(t("claim_section_empty"));
+    setStatus(tr("claim_section_empty"));
     renderClaimCheckSections();
     return false;
   }
   const body = sectionOnly ? section.text : fullBody;
   const scope = sectionOnly
     ? { type: "section", label: section.title, index: section.index }
-    : { type: "manuscript", label: t("claim_scope_manuscript") };
+    : { type: "manuscript", label: tr("claim_scope_manuscript") };
   currentClaimCheckScope = scope;
   const taskKey = sectionOnly ? "claim-check-section" : "claim-check";
-  const runningLabel = sectionOnly ? t("running_section_check", section.title) : t("running_check");
+  const runningLabel = sectionOnly ? tr("running_section_check", section.title) : tr("running_check");
   currentClaimCheckFileId = activeTextFileId || "";
 
   if (!beginLongTask(taskKey, runningLabel)) return false;
   openReviewDesk("facts");
-  setClaimCheckWaiting(sectionOnly ? t("claim_check_scanning_section", section.title) : t("claim_check_scanning"));
+  setClaimCheckWaiting(sectionOnly ? tr("claim_check_scanning_section", section.title) : tr("claim_check_scanning"));
 
   try {
     if (options.online === true) {
       const claims = extractOnlineCheckClaims(body);
       if (!claims.length) {
-        claimResultsEl.innerHTML = html`<div class="empty-folder-note">${html.raw(t("claim_check_online_none"))}</div>`;
-        setStatus(t("claim_check_online_none"));
+        claimResultsEl.innerHTML = html`<div class="empty-folder-note">${html.raw(tr("claim_check_online_none"))}</div>`;
+        setStatus(tr("claim_check_online_none"));
         return false;
       }
       const results = [];
       for (let index = 0; index < claims.length; index += 1) {
-        setClaimCheckWaiting(t("claim_check_online_checking", index + 1, claims.length));
-        const data = await fetchOnlineClaimVerdict(claims[index], getLongTaskSignal());
+        setClaimCheckWaiting(tr("claim_check_online_checking", index + 1, claims.length));
+        const data = /** @type {any} */ (await fetchOnlineClaimVerdict(claims[index], getLongTaskSignal()));
         const verdict = data?.verdict?.conclusion
-          ? onlineClaimVerdictFromEnum(data.verdict.conclusion)
+          ? onlineClaimVerdictFromEnum(/** @type {any} */ (data).verdict.conclusion)
           : onlineClaimVerdict(data.answer);
         const citations = Array.isArray(data.citations) && data.citations.length
           ? data.citations
           : Array.isArray(data?.verdict?.sources)
-            ? data.verdict.sources.map((url) => ({ url, title: url }))
+            ? /** @type {any} */ (data).verdict.sources.map((/** @type {any} */ url) => ({ url, title: url }))
             : [];
         results.push({
           claim: claims[index],
@@ -1276,13 +1381,13 @@ async function runClaimCheck(options = {}) {
           citations,
         });
       }
-      setClaimCheckWaiting(t("claim_check_online_rendering"));
+      setClaimCheckWaiting(tr("claim_check_online_rendering"));
       renderOnlineClaimResults(results, currentClaimCheckScope);
-      setStatus(t("claim_check_online_done"));
+      setStatus(tr("claim_check_online_done"));
       return true;
     }
 
-    setClaimCheckWaiting(sectionOnly ? t("claim_check_retrieving_section", section.title) : t("claim_check_retrieving"));
+    setClaimCheckWaiting(sectionOnly ? tr("claim_check_retrieving_section", section.title) : tr("claim_check_retrieving"));
     const queryText = claimCheckQueryText(body);
     const context = await buildBudgetedProjectContext(queryText, {
       budget: Math.min(maxPipelineContextChars, 12000),
@@ -1291,10 +1396,10 @@ async function runClaimCheck(options = {}) {
       itemLimit: 1800,
       taskKind: "claim-check",
     });
-    claimCitationContextItems = lastRetrievedContextItems.map((contextItem) => ({ ...contextItem }));
+    claimCitationContextItems = lastRetrievedContextItems.map((/** @type {any} */ contextItem) => ({ ...contextItem }));
     const writingObjectContext = getClaimCheckWritingObjectContext();
-    const sourceCount = claimCitationContextItems.filter((item) => item.included !== false && !item.excluded).length;
-    setClaimCheckWaiting(sectionOnly ? t("claim_check_generating_section", sourceCount, section.title) : t("claim_check_generating", sourceCount));
+    const sourceCount = claimCitationContextItems.filter((/** @type {any} */ item) => item.included !== false && !item.excluded).length;
+    setClaimCheckWaiting(sectionOnly ? tr("claim_check_generating_section", sourceCount, section.title) : tr("claim_check_generating", sourceCount));
 
     const prompt = `You are a forensic fact-checking editor for AI System 6.
 Verify the factual claims in the ${sectionOnly ? `selected TeachText section "${section.title}"` : "TeachText manuscript"} against the verification sources.
@@ -1356,11 +1461,11 @@ ${body}`;
     }, getLongTaskSignal());
 
     let lastPreviewAt = 0;
-    const content = await readRebuildMarkdownPackStream(response, (markdown) => {
+    const content = await readRebuildMarkdownPackStream(response, (/** @type {any} */ markdown) => {
       const now = Date.now();
       if (now - lastPreviewAt < 360) return;
       lastPreviewAt = now;
-      setStatus(t("claim_check_receiving", markdown.length));
+      setStatus(tr("claim_check_receiving", markdown.length));
       renderClaimCheckDraft(markdown);
     });
     const claimReportText = stripRebuildMarkdownFence(content);
@@ -1378,7 +1483,7 @@ ${body}`;
   } catch (error) {
     if (!isAbortError(error)) {
       console.error("Claim check failed", error);
-      const message = t("claim_check_error", friendlyErrorDetail(error));
+      const message = tr("claim_check_error", friendlyErrorDetail(error));
       claimResultsEl.innerHTML = html`<div class="empty-folder-note">${message}</div>`;
       setStatus(message);
     }
@@ -1388,6 +1493,10 @@ ${body}`;
   }
 }
 
+/**
+ * @param {any} [results]
+ * @returns {any}
+ */
 function markClaimCheckComplete(results = []) {
   const project = getActiveProject();
   if (!project) return;
@@ -1403,27 +1512,31 @@ function markClaimCheckComplete(results = []) {
     resultCount: Array.isArray(results) ? results.length : 0,
   };
   project.updatedAt = new Date().toISOString();
-  saveDeskState();
+  window.AISystem6DeskState.saveDeskState();
   // Review Desk / Claim Check is the one producer of Finder Label suggestions:
   // it already read the whole manuscript and emitted structured risk. The
   // suggestion is written to the separate finderLabelSuggestion field (lazy
   // module, kept out of the boot bundle); the user adopts it in Get Info.
-  if (typeof ensureHkrrReviewModule === "function") {
-    ensureHkrrReviewModule().then(() => {
-      suggestFinderLabelForClaimCheck(results, claimResultsEl?.innerText || "", currentClaimCheckFileId);
+  if (typeof window.AISystem6LazyLoader?.ensureHkrrReviewModule === "function") {
+    window.AISystem6LazyLoader.ensureHkrrReviewModule().then(() => {
+      window.AISystem6HkrrReview?.suggestFinderLabelForClaimCheck?.(results, claimResultsEl?.innerText || "", currentClaimCheckFileId);
     });
   }
-  setStatus(scope.type === "section" ? t("claim_section_check_done", claimCheckScopeLabel(scope)) : t("claim_check_done"));
+  setStatus(scope.type === "section" ? tr("claim_section_check_done", claimCheckScopeLabel(scope)) : tr("claim_check_done"));
 }
 
+/**
+ * @param {any} [contextItem]
+ * @returns {any}
+ */
 function openSourceForContextItem(contextItem) {
   if (contextItem?.kind === "scrap") {
-    const scrap = scraps.find((item) => item.id === contextItem.id && isInActiveProject(item));
+    const scrap = scraps.find((/** @type {any} */ item) => item.id === contextItem.id && isInActiveProject(item));
     if (scrap && canOpenScrapSource(scrap)) {
       const contract = sourceContractForScrap(scrap);
       if (contract.kind === "readerClip" && contract.url) {
         readerUrlInput.value = contract.url;
-        openWindow("reader");
+        window.AISystem6WindowManager.openWindow("reader");
         fetchReaderPage(contract.url);
         return;
       }
@@ -1436,6 +1549,10 @@ function openSourceForContextItem(contextItem) {
   openCitationContextItem(contextItem);
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function normalizeClaimSearchText(text) {
   return String(text || "")
     .replace(/\[[^\]]+\]/g, "")
@@ -1444,11 +1561,15 @@ function normalizeClaimSearchText(text) {
     .trim();
 }
 
+/**
+ * @param {any} [claim]
+ * @returns {any}
+ */
 function jumpToTeachTextClaim(claim) {
   const text = teachTextBodyInput.value;
   const normalizedClaim = normalizeClaimSearchText(claim);
   if (!text.trim() || !normalizedClaim) {
-    setStatus(t("claim_jump_missing"));
+    setStatus(tr("claim_jump_missing"));
     return;
   }
 
@@ -1457,7 +1578,7 @@ function jumpToTeachTextClaim(claim) {
     normalizedClaim,
     normalizedClaim.split(/[.;。！？!?]/)[0]?.trim(),
     normalizedClaim.slice(0, 120).trim(),
-  ].filter((item, index, arr) => item && item.length > 8 && arr.indexOf(item) === index);
+  ].filter((/** @type {any} */ item, /** @type {any} */ index, /** @type {any} */ arr) => item && item.length > 8 && arr.indexOf(item) === index);
 
   let start = -1;
   let found = "";
@@ -1481,17 +1602,21 @@ function jumpToTeachTextClaim(claim) {
   }
 
   if (start < 0) {
-    setStatus(t("claim_jump_missing"));
+    setStatus(tr("claim_jump_missing"));
     return;
   }
 
-  openWindow("teachText");
+  window.AISystem6WindowManager.openWindow("teachText");
   teachTextBodyInput.focus();
   teachTextBodyInput.selectionStart = start;
   teachTextBodyInput.selectionEnd = start + found.length;
   clearStatus();
 }
 
+/**
+ * @param {any} [markdown]
+ * @returns {any}
+ */
 function renderClaimResults(markdown) {
   claimResultsEl.innerHTML = markdownToSystemHtml(markdown);
 
@@ -1499,42 +1624,42 @@ function renderClaimResults(markdown) {
   let content = claimResultsEl.innerHTML;
 
   // Replace [REF-S-...]
-  content = content.replace(/\[REF-S-([a-z0-9-]+)\]/gi, (match, id) => {
+  content = content.replace(/\[REF-S-([a-z0-9-]+)\]/gi, (/** @type {any} */ match, /** @type {any} */ id) => {
     return `<button class="btn mini-btn citation-btn" data-type="scrap" data-id="${id}">${match}</button>`;
   });
 
   // Replace [REF-D-...]
-  content = content.replace(/\[REF-D-(\d+)\]/gi, (match, index) => {
+  content = content.replace(/\[REF-D-(\d+)\]/gi, (/** @type {any} */ match, /** @type {any} */ index) => {
     return `<button class="btn mini-btn citation-btn" data-type="disk" data-index="${index}">${match}</button>`;
   });
 
-  content = content.replace(/\[([MR])(\d+)\]/gi, (match, prefix, index) => {
+  content = content.replace(/\[([MR])(\d+)\]/gi, (/** @type {any} */ match, /** @type {any} */ prefix, /** @type {any} */ index) => {
     return `<button class="btn mini-btn citation-btn" data-type="context" data-prefix="${prefix.toUpperCase()}" data-index="${index}">${match}</button>`;
   });
 
-  content = content.replace(/\[S\d+(?::\d+)?\]/gi, (match) => {
+  content = content.replace(/\[S\d+(?::\d+)?\]/gi, (/** @type {any} */ match) => {
     return `<button class="btn mini-btn citation-btn" data-type="source-ref" data-ref="${escapeHtml(match)}">${match}</button>`;
   });
 
   claimResultsEl.innerHTML = content;
 
   // Add listeners
-  claimResultsEl.querySelectorAll(".citation-btn").forEach(btn => {
+  claimResultsEl.querySelectorAll(".citation-btn").forEach((/** @type {any} */ btn) => {
     btn.addEventListener("click", () => {
       const type = btn.dataset.type;
       if (type === "scrap") {
         const scrapId = btn.dataset.id;
-        const scrap = scraps.find(s => s.id === scrapId);
+        const scrap = scraps.find((/** @type {any} */ s) => s.id === scrapId);
         if (scrap) {
           selectedScrapId = scrapId;
           // Try to find URL for Reader
           const urlMatch = scrap.source?.url ? [null, scrap.source.url] : scrap.body.match(/URL:\s*(https?:\/\/\S+)/i);
           if (urlMatch) {
             readerUrlInput.value = urlMatch[1];
-            openWindow("reader");
+            window.AISystem6WindowManager.openWindow("reader");
             fetchReaderPage(urlMatch[1]);
           } else {
-            openWindow("scrapbook");
+            window.AISystem6WindowManager.openWindow("scrapbook");
             renderScraps();
           }
         }
@@ -1544,7 +1669,7 @@ function renderClaimResults(markdown) {
         const chunk = chunks[index];
         if (chunk) {
           selectedMountedFile = chunk.source;
-          openWindow("textDisk");
+          window.AISystem6WindowManager.openWindow("textDisk");
           renderMountedTextDisk();
           openMountedTextFile(chunk.source);
         }
@@ -1556,5 +1681,21 @@ function renderClaimResults(markdown) {
     });
   });
   markClaimCheckComplete();
-  updateFlowGuideChecklist({ render: false });
+  window.AISystem6WritingFlow?.updateFlowGuideChecklist?.({ render: false });
 }
+
+// The outline/claim route's coordination surface (P4 pre-B/B6). The module is
+// lazy, so callers reach it through the optional namespace; config.js keeps a
+// proxy here before load so the first call still opens the module.
+window.AISystem6OutlineClaim = Object.freeze({
+  generateOutline,
+  organizeQuestionSheet,
+  organizeQuestionSheetCore,
+  applyOrganizedQuestionSheet,
+  expandOutline,
+  runOutlineOperation,
+  polishDraft,
+  suggestDraft,
+  runClaimCheck,
+});
+})();

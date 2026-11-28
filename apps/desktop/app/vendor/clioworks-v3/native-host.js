@@ -175,7 +175,7 @@
     }
 
     if (isXlsx) {
-      if (typeof ensureClioChartWorkbookModule === 'function') await ensureClioChartWorkbookModule();
+      if (typeof window.AISystem6LazyLoader?.ensureClioChartWorkbookModule === 'function') await window.AISystem6LazyLoader.ensureClioChartWorkbookModule();
       const surface = workbookSurface();
       if (!surface) {
         if (typeof setStatus === 'function') setStatus(t('clio_chart_workbook_unavailable'));
@@ -185,8 +185,8 @@
       if (opened && opened.ok === false) return { ok: false, reason: opened.reason || 'open-failed' };
     } else if (isPptx) {
       // ClioStage itself first (its window, its menus, its edit history), then the native surface.
-      if (typeof ensureClioStageModule === 'function') await ensureClioStageModule();
-      if (typeof ensureClioStageNativeModule === 'function') await ensureClioStageNativeModule();
+      if (typeof window.AISystem6LazyLoader.ensureClioStageModule === 'function') await window.AISystem6LazyLoader.ensureClioStageModule();
+      if (typeof window.AISystem6LazyLoader.ensureClioStageNativeModule === 'function') await window.AISystem6LazyLoader.ensureClioStageNativeModule();
       const surface = presentationSurface();
       if (!surface) {
         if (typeof setStatus === 'function') setStatus(t('clio_stage_native_unavailable'));
@@ -196,7 +196,7 @@
       if (opened && opened.ok === false) return { ok: false, reason: opened.reason || 'open-failed' };
     } else {
       // A Word document: the ClioWrite window, its menus and its edit history.
-      if (typeof ensureClioWriteModule === 'function') await ensureClioWriteModule();
+      if (typeof window.AISystem6LazyLoader.ensureClioWriteModule === 'function') await window.AISystem6LazyLoader.ensureClioWriteModule();
       const surface = window.AISystem6ClioWrite && typeof window.AISystem6ClioWrite.open === 'function' ? window.AISystem6ClioWrite : null;
       if (!surface) {
         if (typeof setStatus === 'function') setStatus(t('clio_write_unavailable'));
@@ -347,7 +347,7 @@
     const folder = item && item.folderId && typeof chatFolders !== 'undefined'
       ? chatFolders.find((entry) => entry && entry.id === item.folderId) : null;
     if (!folder) return '';
-    return typeof displayFolderName === 'function' ? displayFolderName(folder.name) : folder.name;
+    return typeof window.AISystem6ProjectDisk.displayFolderName === 'function' ? window.AISystem6ProjectDisk.displayFolderName(folder.name) : folder.name;
   }
 
   let pendingSaveAs = null;
@@ -361,7 +361,7 @@
    */
   function askSaveAs(record) {
     const doc = document;
-    const win = typeof getWindow === 'function' ? getWindow('saveChat') : doc.querySelector('[data-window="saveChat"]');
+    const win = typeof window.AISystem6WindowManager?.getWindow === 'function' ? window.AISystem6WindowManager.getWindow('saveChat') : doc.querySelector('[data-window="saveChat"]');
     const form = doc.querySelector('#save-chat-form');
     const nameInput = doc.querySelector('#chat-file-name');
     const folderInput = doc.querySelector('#chat-folder-name');
@@ -415,7 +415,7 @@
         fieldset.remove();
         folderInput.disabled = false;
         // Back to the dialog's everyday mode (Save Chat), the way its own close does.
-        if (typeof configureSaveDialog === 'function') configureSaveDialog('chat');
+        if (typeof window.AISystem6DocumentsChat?.configureSaveDialog === 'function') window.AISystem6DocumentsChat.configureSaveDialog('chat');
         else saveDialogMode = 'chat';
         if (win) win.dataset.app = 'clioTalk';
         resolve(value);
@@ -428,7 +428,7 @@
         event.stopImmediatePropagation();
         const answer = { name: nameInput.value.trim(), folderName: folderInput.value.trim(), destination: destination() };
         settle(answer);
-        if (typeof closeWindow === 'function') closeWindow('saveChat');
+        if (typeof window.AISystem6WindowManager.closeWindow === 'function') window.AISystem6WindowManager.closeWindow('saveChat');
       };
       pendingSaveAs = settle;
       doc.addEventListener('submit', onSubmit, true);
@@ -443,7 +443,7 @@
         });
         observer.observe(win, { attributes: true, attributeFilter: ['class'] });
       }
-      if (typeof openWindow === 'function') openWindow('saveChat');
+      if (typeof window.AISystem6WindowManager.openWindow === 'function') window.AISystem6WindowManager.openWindow('saveChat');
       try { nameInput.focus({ preventScroll: true }); nameInput.select(); } catch (error) { /* focus is a courtesy */ }
     });
   }
@@ -547,7 +547,7 @@
       if (typeof createReaderFileDocumentTab === 'function' && typeof openReaderDocumentTab === 'function') {
         const tab = createReaderFileDocumentTab(file.name);
         openReaderDocumentTab(tab.id);
-        openWindow('reader');
+        window.AISystem6WindowManager.openWindow('reader');
         return { ok: true };
       }
       return { ok: false, reason: 'reader-unavailable' };
@@ -555,8 +555,8 @@
     if (context.intent === 'edit' || context.intent === 'open') {
       // A 回稿 (「<标题>-回稿-第N轮.docx」) says which round it answers before it
       // opens; its two buttons come back through openNativeDocument below.
-      if (!context.returnExplained && /-回稿-第\d+轮\.docx$/.test(String(file.name || '')) && typeof ensureManuscriptRoundTripModule === 'function') {
-        return ensureManuscriptRoundTripModule().then(
+      if (!context.returnExplained && /-回稿-第\d+轮\.docx$/.test(String(file.name || '')) && typeof window.AISystem6LazyLoader.ensureManuscriptRoundTripModule === 'function') {
+        return window.AISystem6LazyLoader.ensureManuscriptRoundTripModule().then(
           () => window.AISystem6ManuscriptRoundTripUI.explainReturn(file, (extra) => openNativeDocument(file, { ...context, ...extra, returnExplained: true })),
           () => openNativeDocument(file, context)
         );

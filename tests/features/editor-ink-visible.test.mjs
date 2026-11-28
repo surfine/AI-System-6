@@ -27,6 +27,7 @@
 // every appearance, focused and not.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 import { lazyStyleBundles, styleRuntimePaths } from "../../tooling/style-manifest.mjs";
 import { SHOWCASE_THEMES, WIDTHS } from "../appearance-snapshot-manifest.mjs";
@@ -165,7 +166,8 @@ function createEditorDom() {
   };
   context.window = context;
   context.globalThis = context;
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
   vm.runInContext(
     `${read("app/core/input-guard.js")}\n;\n${read("app/core/markdown-editor.js")}`,
     context,

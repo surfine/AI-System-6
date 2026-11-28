@@ -2,21 +2,21 @@
 // Binding happens once per mount cycle, a real destroy releases the bindings
 // and the next mount binds again, and an answer that arrives after the pad
 // moved on is not written into it.
+//
+// The Translation Pad moved whole into TypeScript (stack plan P3), so this
+// boots the real desk and loads the window through its own lazy loader; the
+// API it exercises is the one the desk and the development preview both use.
 
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
-import vm from "node:vm";
 
 const test = createFeatureTest("translation-pad-instance");
 
 const vmw = createAppBootVm();
+await vmw.settleBoot();
+await vmw.run("AISystem6LazyLoader.ensureTranslationPadModule()");
+await vmw.waitFor(() => vmw.run("!!window.AISystem6TranslationPad"));
 const run = (code) => vmw.run(code);
-
-// The pad's window is built by the control panel module, so the harness loads
-// the modules the real boot would have loaded before the pad is opened.
-["app/features/translation-pad.js"].forEach((path) => {
-  vm.runInContext(read(path), vmw.context, { filename: path });
-});
 
 test.assert(
   run('typeof window.AISystem6TranslationPad?.dispose === "function"') === true,
@@ -52,7 +52,7 @@ const stale = await run(`
     const result = document.querySelector("#translation-pad-result");
     if (!source || !result) return { skipped: "the pad markup is not in this harness" };
     source.value = "A sentence that needs translating.";
-    getTranslationTargetForUi = () => "zh";
+    currentLanguage = "zh"; // the real target resolver: English source text on a Chinese desk translates to zh
     beginLongTask = () => true;
     endLongTask = () => {};
     const pending = [];
@@ -84,7 +84,7 @@ const cleared = await run(`
     const api = window.AISystem6TranslationPad;
     const source = document.querySelector("#translation-pad-source");
     const result = document.querySelector("#translation-pad-result");
-    source.value = "Another sentence.";
+    source.value = "Another sentence that also needs translating.";
     let resolveModel = null;
     translateTextWithLocalModel = () => new Promise((resolve) => { resolveModel = resolve; });
     const pending = api.translate();
@@ -111,7 +111,7 @@ const streaming = await run(`
     const source = document.querySelector("#translation-pad-source");
     const result = document.querySelector("#translation-pad-result");
     source.value = "A paragraph long enough to arrive in pieces.";
-    getTranslationTargetForUi = () => "zh";
+    currentLanguage = "zh"; // the real target resolver: English source text on a Chinese desk translates to zh
     beginLongTask = () => true;
     endLongTask = () => {};
     const seen = [];
@@ -131,5 +131,23 @@ test.assert(
   "the result box shows each partial translation as it arrives"
 );
 test.assert(streaming.final === "第一部分与第二部分", "and holds the finished translation at the end");
+
+// --- The sidecar placement reads the pad's input target ---------------------
+// window-manager.js anchors the pad beside the window its selection came from.
+// The pad owns that target, so it exposes a reader instead of a copy.
+const sidecar = await run(`
+  (() => {
+    const target = document.querySelector("#teachtext-body");
+    openTranslationPad({ inputTarget: target, selectionRange: { start: 0, end: 0 } });
+    const current = translationPadInputTargetElement();
+    clearTranslationPad();
+    return { same: current === target, afterClear: translationPadInputTargetElement() };
+  })()
+`);
+test.assert(
+  sidecar.same === true,
+  "the input target a selection handed the pad is readable by the sidecar placement"
+);
+test.assert(sidecar.afterClear === null, "clearing the pad releases the input target");
 
 test.finish();

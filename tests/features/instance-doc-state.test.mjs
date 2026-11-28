@@ -73,7 +73,7 @@ nodeTest("two Reader instances keep their own document and the alias follows foc
   const api = h.context.window.AISystem6WindowInstances;
 
   // The main Reader, with document A open.
-  await h.run(`openWindow("reader")`);
+  await h.run(`window.AISystem6WindowManager.openWindow("reader")`);
   h.run(`currentReaderPage = ${JSON.stringify({ kind: "web", title: "A", text: "Source A body" })}`);
   assert.equal(h.run("currentReaderPage.title"), "A", "the main instance holds A");
 
@@ -88,25 +88,25 @@ nodeTest("two Reader instances keep their own document and the alias follows foc
   assert.equal(state.bucketOf(view)?.currentReaderPage?.title, "A", "its bucket was seeded from the live state");
 
   // Back to the main instance: its document is still A, and B is opened there.
-  h.run(`focusWindow(getWindow("reader"))`);
+  h.run(`window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("reader"))`);
   assert.equal(h.run("currentReaderPage.title"), "A", "the main instance's state comes back with focus");
   h.run(`currentReaderPage = ${JSON.stringify({ kind: "web", title: "B", text: "Source B body" })}`);
   assert.equal(h.run("currentReaderPage.title"), "B", "the main instance now holds B");
 
   // Focus the view again: the alias follows, and the view still shows A —
   // this is the bucket, not a copy of the global.
-  h.run(`focusWindow(document.querySelector('.window[data-window="reader"][data-window-instance]'))`);
+  h.run(`window.AISystem6WindowManager.focusWindow(document.querySelector('.window[data-window="reader"][data-window-instance]'))`);
   assert.equal(h.run("currentReaderPage.title"), "A", "the view's own document returns with focus");
 
   // And back: the main instance's B is intact, not the view's A.
-  h.run(`focusWindow(getWindow("reader"))`);
+  h.run(`window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("reader"))`);
   assert.equal(h.run("currentReaderPage.title"), "B", "the main instance's document is its own, not the view's");
 
   // TeachText's slots ride the same mechanism, and a window that never held
   // state cannot blank them: switch to the view and the TeachText slots keep
   // the value they had, because the view's bucket inherited them.
   h.run(`activeTextFileId = "file-1"`);
-  h.run(`focusWindow(document.querySelector('.window[data-window="reader"][data-window-instance]'))`);
+  h.run(`window.AISystem6WindowManager.focusWindow(document.querySelector('.window[data-window="reader"][data-window-instance]'))`);
   assert.equal(h.run("activeTextFileId"), "file-1", "a slot another kind owns survives the switch");
 });
 
@@ -114,7 +114,7 @@ nodeTest("a closed key window hands its state back", async () => {
   const h = createAppBootVm();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
-  await h.run(`openWindow("reader")`);
+  await h.run(`window.AISystem6WindowManager.openWindow("reader")`);
   const view = await h.context.window.AISystem6WindowInstances.open("reader");
   const state = h.context.window.AISystem6InstanceDocState;
   assert.equal(state.keyWindow(), view, "the view is key");
@@ -128,7 +128,7 @@ nodeTest("the second instance holds no write surface and takes no pen", async ()
   const h = createAppBootVm();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
-  await h.run(`openWindow("reader")`);
+  await h.run(`window.AISystem6WindowManager.openWindow("reader")`);
   const view = await h.context.window.AISystem6WindowInstances.open("reader");
   test.assert(view, "the second window exists");
   // The write lease freezes by declarative marker; a view carrying none can
@@ -162,10 +162,10 @@ nodeTest("a session restores both reader instances, each rebuilt and stamped", a
 
   // Open Reader (main) and a second instance, capture the desk, then take
   // both windows off it — the restore path is the only way back.
-  await h.run(`openWindow("reader")`);
+  await h.run(`window.AISystem6WindowManager.openWindow("reader")`);
   const view = await api.open("reader");
   test.assert(view, "the second instance exists before the capture");
-  h.run(`focusWindow(document.querySelector('.window[data-window="reader"][data-window-instance]'))`);
+  h.run(`window.AISystem6WindowManager.focusWindow(document.querySelector('.window[data-window="reader"][data-window-instance]'))`);
   h.context.scheduleWorkingSessionSave = () => {};
   h.context.isWindowPinned = () => false;
   const captured = h.run("captureWindowWorkingSession()");
@@ -180,9 +180,9 @@ nodeTest("a session restores both reader instances, each rebuilt and stamped", a
   // The desk's real refresh: closeWindow hides (elements stay), and restore
   // re-reveals through the same paths. Both are hidden when the capture's
   // scene comes back.
-  h.run(`closeWindow("reader", true)`);
-  h.run(`closeWindow("reader", true, ${JSON.stringify(view.dataset.windowInstance)})`);
-  assert.equal(h.run(`getWindow("reader").classList.contains("is-hidden")`), true, "the main instance is hidden");
+  h.run(`window.AISystem6WindowManager.closeWindow("reader", true)`);
+  h.run(`window.AISystem6WindowManager.closeWindow("reader", true, ${JSON.stringify(view.dataset.windowInstance)})`);
+  assert.equal(h.run(`window.AISystem6WindowManager.getWindow("reader").classList.contains("is-hidden")`), true, "the main instance is hidden");
   assert.equal(view.classList.contains("is-hidden"), true, "the second instance is hidden");
 
   await h.run(`restoreWindowWorkingSession(${JSON.stringify({
@@ -195,7 +195,7 @@ nodeTest("a session restores both reader instances, each rebuilt and stamped", a
   // with its own id and revealed through the one open path.
   const restoredCount = h.run(`document.querySelectorAll('.window[data-window="reader"]').length`);
   assert.equal(restoredCount, 2, `both reader windows returned (got ${restoredCount})`);
-  assert.equal(h.run(`getWindow("reader")`) !== null, true, "the main instance is back, bare");
+  assert.equal(h.run(`window.AISystem6WindowManager.getWindow("reader")`) !== null, true, "the main instance is back, bare");
   const secondBack = h.run(`document.querySelector('.window[data-window="reader"][data-window-instance]')`);
   test.assert(secondBack, "the second instance returned with its own element");
   assert.equal(secondBack.dataset.windowInstance, view.dataset.windowInstance, "stamped with the saved id");

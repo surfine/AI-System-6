@@ -16,10 +16,12 @@
 // The real modules run in vm contexts (one per codec family — Ledger and
 // Quire both own the global L); the desk surfaces are stubs.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createFeatureTest, read, desktopRoot } from "../helpers/feature-test-harness.mjs";
 import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
 
 const test = createFeatureTest("clioworks-n15b-small-things");
 process.env.TZ = "UTC"; // the codec reads local clock fields (zip stamps)
@@ -27,7 +29,8 @@ process.env.TZ = "UTC"; // the codec reads local clock fields (zip stamps)
 const OLE2 = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 const utf8 = (text) => new TextEncoder().encode(text);
 const zhTable = (() => {
-  const ctx = vm.createContext({ window: {} });
+  const ctx = vm.createContext({ window: {} })
+installTrBridge(ctx);;
   vm.runInContext(readFileSync(join(desktopRoot, "app/data/translations-zh.js"), "utf8"), ctx, { timeout: 5000 });
   return ctx.window.AISystem6TranslationsZh;
 })();
@@ -103,6 +106,27 @@ const run = async () => {
       "the whole batch shows ONE alert, and it is the header/lines/tail notice");
     test.assert(ctx.__status.length === 1 && ctx.__status[0] === batch.replace(/\n/g, " "),
       "the status line is the same notice on one line");
+  }
+
+  // The call app.js really makes: the lazy loader's resolved object, in the
+  // eager line's own argument shape (files, tr, failures). A signature drift
+  // between the two sides threw on every legacy drop.
+  {
+    const ctx = makeContext();
+    loadScripts(ctx, ["app/features/odf-import.js", "app/features/legacy-formats.js"]);
+    ctx.showSystemModal = () => "ok";
+    ctx.setStatus = () => {};
+    const resolved = vm.runInContext("AISystem6OdfImport", ctx);
+    const files = [
+      { name: "旧报告.doc", slice: () => ({ arrayBuffer: async () => new Uint8Array([1]).buffer }) },
+      { name: "ok.txt", slice: () => ({ arrayBuffer: async () => new Uint8Array([1]).buffer }) },
+    ];
+    const failures = [];
+    const appLine = read("app.js").match(/ensureOdf\(\)\.then\(m=>m\.gate\(([^)]*)\)\)/);
+    test.assert(appLine && appLine[1] === "files,tr,failures", "app.js passes (files, tr, failures) to the gate");
+    await resolved.gate(files, t, failures);
+    test.assert(files.length === 1 && files[0].name === "ok.txt" && failures.length === 1 && failures[0].name === "旧报告.doc",
+      "the wrapper the import loader resolves to gates a batch in app.js's argument shape");
   }
 
   /* --------------------------------------- 2. CSV decode, parse, inference */
@@ -305,18 +329,81 @@ const run = async () => {
   /* ------------------------------------- 6. the desk wiring (the rows exist) */
 
   {
-    const chart = read("app/features/clio-chart.js");
-    test.assertIncludes(chart, 'menuItem("clio-chart-workbook-import-csv", "clio_chart_workbook_cmd_import_csv", "clio-chart-workbook-import-csv")',
-      "the workbook File menu carries 导入 CSV…");
-    test.assertIncludes(chart, 'menuItem("clio-chart-workbook-export-csv", "clio_chart_workbook_cmd_export_csv", "clio-chart-workbook-export-csv", { menuCondition: "cwk-on" })',
-      "导出 CSV… shows with the workbook commands (cwk-on)");
-    const write = read("app/features/clio-write.js");
-    test.assertIncludes(write, "'clio-write-word-count': ['word-count.open', '', 'clio_write_word_count_menu']",
-      "ClioWrite's 编辑 menu row dispatches the word-count command");
-    test.assertIncludes(write, "menuRow('clio-write-word-count')", "the 编辑 menu lists 字数统计…");
-    test.assertIncludes(write, "if (id === 'word-count.open') return openWordCount();", "the session dispatch runs the word count");
-    test.assertIncludes(write, "refreshCompare(); refreshWordCount(); if (railVisible('fonts')) showFonts(); updateRail(); applyView();",
-      "the surface's rebind chain refreshes the word count (D2: the rail's 字数 panel) beside the review lists");
+    // The File menu is data the app registers for ClioChart: the two CSV rows
+    // must be in it, and 导出 must be gated to a mounted workbook (cwk-on).
+    const app = createAppBootVm();
+    await app.settleBoot();
+    app.run(`
+      window.__chartFileMenu = null;
+      AISystem6RegisterApplicationMenuSet = ((real) => (id, menus) => { if (id === "clioChart") window.__chartFileMenu = (menus || []).find((entry) => entry.id === "file") || null; return real(id, menus); })(AISystem6RegisterApplicationMenuSet);
+    `);
+    await app.run("AISystem6LazyLoader.ensureClioChartModule()");
+    const chartRows = JSON.parse(app.run(`(() => {
+      const flat = [];
+      const walk = (items) => items.forEach((item) => { if (item.items) walk(item.items); if (item.type === "item") flat.push(item); });
+      walk((window.__chartFileMenu || {}).items || []);
+      const pick = (action) => flat.find((item) => item.action === action) || null;
+      return JSON.stringify({ importRow: pick("clio-chart-workbook-import-csv"), exportRow: pick("clio-chart-workbook-export-csv") });
+    })()`));
+    test.assert(
+      chartRows.importRow?.labelKey === "clio_chart_workbook_cmd_import_csv"
+        && chartRows.importRow?.shortcutId === "clio-chart-workbook-import-csv"
+        && !chartRows.importRow?.menuCondition,
+      "the workbook File menu carries 导入 CSV…",
+    );
+    test.assert(
+      chartRows.exportRow?.labelKey === "clio_chart_workbook_cmd_export_csv"
+        && chartRows.exportRow?.shortcutId === "clio-chart-workbook-export-csv"
+        && chartRows.exportRow?.menuCondition === "cwk-on",
+      "导出 CSV… shows with the workbook commands (cwk-on)",
+    );
+    // ClioWrite's own menu and command, on the shipped window mounted on the real editor (the 字数统计… row
+    // sits in 审阅, beside 修订 · 批注 · 比较): the row dispatches the word-count command, which the rail's
+    // 字数 panel answers with the document's counts.
+    const surface = await (await import("../helpers/clio-write-surface.mjs")).bootClioWriteSurface({ mount: false });
+    // config.js's review loader brings the lazy module in; here it loads the shipped file.
+    let reviewLoads = 0;
+    surface.v.window.AISystem6EnsureClioWriteReviewModule = async () => {
+      reviewLoads += 1;
+      surface.v.load(["app/features/clio-write-word-count.js"]);
+    };
+    const countRow = surface.row("review", "clio-write-word-count");
+    test.assert(countRow?.labelKey === "clio_write_word_count_menu" && surface.actions("review").join().includes("clio-write-compare,clio-write-word-count"),
+      "ClioWrite's menu lists 字数统计… (审阅, after 比较) under its own label");
+    test.assert(!surface.v.window.AISystem6ClioWriteWordCount, "(setup) the word-count module is not loaded before the window asks for it");
+    await surface.api.open(surface.v.record, {});
+    test.assert(reviewLoads === 1 && !!surface.v.window.AISystem6ClioWriteWordCount,
+      "ClioWrite opens the word count through the review loader (the module arrives when the window mounts a document)");
+    const countsPanel = () => surface.v.document.querySelector(".cw-word-count-panel");
+    test.assert(surface.v.menu("clio-write-word-count").available(), "the 字数统计… row is live on a mounted document");
+    surface.v.menu("clio-write-word-count").run();
+    await surface.tick();
+    test.assert(/clio_write_word_count_line:99\|0\|109\|12$/.test(countsPanel()?.textContent || ""),
+      `running the row shows the document's counts in the rail's 字数 panel (${countsPanel()?.textContent})`);
+    // D2: a rebind (复原到上次存储 hands the window another adapter) swaps the panel to the new document's
+    // numbers: nothing else redraws the 字数 panel on that road.
+    const bytesB = await surface.v.run(`(async () => {
+      const L = await ClioWorksQuireAdapter.loadCodec();
+      const D = L.D;
+      const doc = D.newDoc();
+      doc.main.blocks.length = 0;
+      doc.main.blocks.push(D.para([D.text("第二份文档", {})], {}));
+      doc.main.blocks.push(D.para([D.text("five six seven", {})], {}));
+      D.reindex(doc);
+      return new Uint8Array(await (await L.docx.write(doc, { format: "docx" })).arrayBuffer());
+    })()`);
+    const adapterB = await surface.v.openAdapter(bytesB, "b.docx");
+    surface.v.window.AISystem6ClioWorks = { revertNativeDocument: async () => { surface.v.record.liveAdapter = adapterB; return { ok: true }; } };
+    const D = () => surface.v.run("L.D");
+    const adapterA = surface.v.record.liveAdapter;
+    const first = D().byId(adapterA.document(), Number(adapterA.paragraphs()[0].id));
+    surface.v.run("L.ed").setSel(D().pos(first, 0));
+    surface.v.fire(surface.v.document.querySelector("#pages"), "beforeinput", { inputType: "insertText", data: "好" });
+    await surface.tick();
+    surface.v.modal.answers.push("yes");
+    await surface.v.menu("clio-write-revert").run();
+    test.assert(/clio_write_word_count_line:5\|3\|17\|2$/.test(countsPanel()?.textContent || ""),
+      `after the revert rebinds the window the 字数 panel counts the new document (${countsPanel()?.textContent})`);
     // One lazy bundle for the import-conversion side paths: the gate and the
     // CSV module ride the existing ODF import loader and name no new loaders;
     // app.js spends ONE line on the gate.
@@ -327,9 +414,8 @@ const run = async () => {
       "the two standalone N15b loaders are gone from config.js");
     test.assert(config.includes('"app/features/clio-write-word-count.js"'),
       "the word count rides the review side path's one lazy bundle");
-    test.assertIncludes(write, "root.AISystem6EnsureClioWriteReviewModule", "ClioWrite opens the word count through the review loader");
     const appEntry = read("app.js");
-    test.assert(appEntry.includes("await ensureOdf().then(m=>m.gate(files,failures));"),
+    test.assert(appEntry.includes("await ensureOdf().then(m=>m.gate(files,tr,failures));"),
       "the eager import path spends one line on the old-format gate");
     test.assertNotIncludes(appEntry, "gateLegacyImport", "the eager gate reaches the module through the loader's own resolution");
     const manifest = read("tooling/runtime-manifest.mjs");

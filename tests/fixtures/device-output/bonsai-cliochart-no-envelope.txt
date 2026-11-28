@@ -1,0 +1,84 @@
+{
+  "title": "可用性矩阵展示设备与功能可用状态",
+  "why": "压缩关键条件与结果",
+  "nodes": [
+    {
+      "label": "macOS 15 无框架",
+      "quote": "没有 `FoundationModels` 框架",
+      "type": "flow",
+      "cols": [0, 1]
+    },
+    {
+      "label": "Intel Mac 非 Apple 智能",
+      "quote": "不是 Apple Intelligence 的 Mac",
+      "type": "flow",
+      "cols": [0, 1]
+    },
+    {
+      "label": "未开启 Apple 智能",
+      "quote": "变灰并说明「请在系统设置中打开 Apple Intelligence」",
+      "type": "flow",
+      "cols": [0, 1]
+    },
+    {
+      "label": "模型下载中",
+      "quote": "变灰，「苹果还在准备模型」",
+      "type": "flow",
+      "cols": [0, 1]
+    },
+    {
+      "label": "设备不符合条件",
+      "quote": "不提供",
+      "type": "flow",
+      "cols": [0, 1]
+    },
+    {
+      "label": "语言不支持",
+      "quote": "变灰并说明原因",
+      "type": "flow",
+      "cols": [0, 1]
+    },
+    {
+      "label": "中国大陆设备",
+      "quote": "黑掉",
+      "type": "flow",
+      "cols": [0, 1]
+    },
+    {
+      "label": "中文支持",
+      "quote": "Apple Intelligence 可用之处即可用",
+      "type": "flow",
+      "cols": [0, 1]
+    },
+    {
+      "label": "存储限制",
+      "quote": "下载由苹果负责",
+      "type": "flow",
+      "cols": [0, 1]
+    },
+    {
+      "label": "上下文限制",
+      "quote": "路由限定任务",
+      "type": "flow",
+      "cols": [0, 1]
+    },
+    {
+      "label": "安全层",
+      "quote": "映射为清楚的提示",
+      "type": "flow",
+      "cols": [0, 1]
+    },
+    {
+      "label": "并发限制",
+      "quote": "每个请求一个辅助进程",
+      "type": "flow",
+      "cols": [0, 1]
+    },
+    {
+      "label": "私有云模型",
+      "quote": "不在范围内",
+      "type": "flow",
+      "cols": [0, 1]
+    }
+  ]
+}

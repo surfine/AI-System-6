@@ -1,5 +1,7 @@
+// @ts-check
 // Central document role capabilities. Keep UI affordance checks here before adding role-specific ifs.
 
+/** @type {any} */
 const documentRolePolicies = {
   reader: {
     source_view: ["copy", "clip", "discuss", "makeDocMap", "sendCopyToManuscript"],
@@ -17,14 +19,17 @@ const documentRolePolicies = {
   },
 };
 
+/** @param {any} [app] @param {any} [role] */
 function getDocumentRolePolicy(app, role) {
   return documentRolePolicies[app]?.[role] || [];
 }
 
+/** @param {any} [app] @param {any} [role] @param {any} [action] */
 function documentRoleAllows(app, role, action) {
   return getDocumentRolePolicy(app, role).includes(action);
 }
 
+/** @param {any} [action] */
 function activeTeachTextAllows(action) {
   const role = typeof teachTextDocumentRole === "string" ? teachTextDocumentRole : getActiveDocumentTab("teachText")?.role;
   return documentRoleAllows("teachText", role, action);
@@ -35,13 +40,14 @@ function activeTeachTextAllows(action) {
 // here - this module is already loaded at boot - the first time a TeachText
 // Commands menu opens. The rows themselves live in the lazy storyboard module,
 // which inserts them and settles whether they can run.
-if (typeof document !== "undefined" && typeof ensureStoryboardAsciiModule === "function") {
+if (typeof document !== "undefined" && typeof window.AISystem6LazyLoader.ensureStoryboardAsciiModule === "function") {
   document.addEventListener("toggle", (event) => {
+    /** @type {any} */
     const details = event.target;
     if (!details?.open || !details.matches?.('[data-window="teachText"] .teachtext-command-menu')) return;
-    ensureStoryboardAsciiModule()
+    window.AISystem6LazyLoader.ensureStoryboardAsciiModule()
       .then(() => window.AISystem6StoryboardAscii?.syncTeachTextCommandRows?.(details))
-      .catch((error) => console.warn("AI System 6: the storyboard commands failed to load.", error));
+      .catch((/** @type {any} */ error) => console.warn("AI System 6: the storyboard commands failed to load.", error));
   }, true);
 }
 

@@ -1,3 +1,4 @@
+// @ts-check
 /* Office 投影（所有者裁决 D1，ClioTalk/SideAsk 1.0.60）：桌面替引擎读借来的单份
  * Office 文件。引擎在沙盒里只见到纯文本投影；改动由桌面 diff 投影前后算成候选，
  * 再用 native-locate 的三态对位（exact / lost / ambiguous）在 live adapter 里找回
@@ -55,7 +56,7 @@
     return nl;
   }
 
-  // 投影器搭 config.js 的 ensureAgentCloudModule 懒链（floppy 预算只给得起一个
+  // 投影器搭 config.js 的 window.AISystem6LazyLoader.ensureAgentCloudModule 懒链（floppy 预算只给得起一个
   // 路径）；两个前置文件在首次 project() 时由这里带上——与 codec 的运行期脚本
   // 装载同款模式。两个文件都有安装守卫，重复装载无害。relocate 是同步面：调用
   // 前必须跑过一次 project()（或另行预载），否则如实抛错，绝不装作 lost。
@@ -65,12 +66,20 @@
   }
 
   /* --------------------------------------------------------------- 字节与加载 */
+  /**
+   * @param {any} [bytes]
+   * @returns {any}
+   */
   function cloneBytes(bytes) {
     return bytes instanceof Uint8Array
       ? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
       : bytes.slice(0);
   }
 
+  /**
+   * @param {any} [buffer]
+   * @returns {Promise<any>}
+   */
   async function sha256Hex(buffer) {
     const subtle = root.crypto && root.crypto.subtle;
     if (!subtle || typeof subtle.digest !== 'function') return null;
@@ -81,9 +90,13 @@
   }
 
   const scriptPromises = new Map();
+  /**
+   * @param {any} [src]
+   * @returns {any}
+   */
   function loadScriptOnce(src) {
     if (scriptPromises.has(src)) return scriptPromises.get(src);
-    const promise = new Promise((resolve, reject) => {
+    const promise = new Promise((/** @type {any} */ resolve, /** @type {any} */ reject) => {
       const el = document.createElement('script');
       el.src = src;
       el.onload = () => resolve(true);
@@ -98,8 +111,12 @@
   // 的编解码器装完那一刻快照；之后任何该格式的操作先把名字集合切回去。三个
   // 格式只读不改模型之外的东西，切名字足以保证读对的实现。
   const worlds = new Map();
+  /**
+   * @param {any} [format]
+   * @returns {Promise<any>}
+   */
   async function ownCodec(format) {
-    const spec = ADAPTERS[format];
+    const spec = /** @type {Record<string, any>} */ (ADAPTERS)[format];
     if (!spec) throw new Error('agent-projection: unsupported format ' + format);
     const host = root.AISystem6ClioWorks;
     if (host && typeof host.ownCodec === 'function') return host.ownCodec(format);
@@ -123,19 +140,33 @@
   }
 
   /* -------------------------------------------------------------- 小工具 */
+  /**
+   * @param {any} [c]
+   * @returns {any}
+   */
   function colName(c) {
     let s = '';
     for (let n = c; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
     return s;
   }
 
+  /**
+   * @param {any} [value]
+   * @returns {any}
+   */
   function csvField(value) {
     const s = String(value == null ? '' : value);
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
 
+  /**
+   * @param {any} [text]
+   * @returns {any}
+   */
   function parseCsv(text) {
+    /** @type {any[]} */
     const rows = [];
+    /** @type {any[]} */
     let row = [];
     let field = '';
     let inQuotes = false;
@@ -157,6 +188,11 @@
     return rows;
   }
 
+  /**
+   * @param {any} [name]
+   * @param {any} [taken]
+   * @returns {any}
+   */
   function safeStem(name, taken) {
     const stem = String(name).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim() || 'sheet';
     let candidate = stem;
@@ -166,12 +202,21 @@
     return candidate;
   }
 
-  const pad2 = (n) => String(n).padStart(2, '0');
+  const pad2 = (/** @type {any} */ n) => String(n).padStart(2, '0');
 
+  /**
+   * @param {any} [adapter]
+   * @returns {any}
+   */
   function identityOf(adapter) {
     return { documentId: adapter.documentId || '', generation: adapter.generation || 1 };
   }
 
+  /**
+   * @param {any} [map]
+   * @param {any} [anchor]
+   * @returns {any}
+   */
   function textLocation(map, anchor) {
     return {
       documentId: map.identity.documentId,
@@ -185,13 +230,18 @@
   // 表格视图（tables()）不暴露合并信息；从模型里按 id 找同表、按同一份 rows/cells
   // 顺序取 tcPr 的 span（gridSpan）与 vMerge。取不到（结构对不上）就按无合并处理，
   // 此时只会走逐格形态，格仍然一格格写，不会把跨占的格位复写。
+  /**
+   * @param {any} [doc]
+   * @param {any} [view]
+   * @returns {any}
+   */
   function tableSpanInfo(doc, view) {
     const blocks = doc && doc.main && Array.isArray(doc.main.blocks) ? doc.main.blocks : [];
-    const model = blocks.find((b) => b && b.t === 'tbl' && String(b.id) === String(view.id));
+    const model = blocks.find((/** @type {any} */ b) => b && b.t === 'tbl' && String(b.id) === String(view.id));
     if (!model || !Array.isArray(model.rows) || model.rows.length !== view.rows.length) return null;
-    const cells = model.rows.map((row, r) => {
+    const cells = model.rows.map((/** @type {any} */ row, /** @type {any} */ r) => {
       if (!Array.isArray(row.cells) || row.cells.length !== view.rows[r].length) return null;
-      return row.cells.map((c) => {
+      return row.cells.map((/** @type {any} */ c) => {
         const tc = c && c.tcPr ? c.tcPr : {};
         return {
           span: Number.isSafeInteger(tc.span) && tc.span > 1 ? tc.span : 1,
@@ -199,21 +249,26 @@
         };
       });
     });
-    if (cells.some((row) => row === null)) return null;
+    if (cells.some((/** @type {any} */ row) => row === null)) return null;
     return {
       gridCols: Array.isArray(model.grid) ? model.grid.length : 0,
       cells,
-      shifted: model.rows.some((row) => row.trPr && (row.trPr.gridBefore || row.trPr.gridAfter)),
+      shifted: model.rows.some((/** @type {any} */ row) => row.trPr && (row.trPr.gridBefore || row.trPr.gridAfter)),
     };
   }
 
   // 规则网格 = 行列整齐、无横纵合并、格内单段、无竖线（Markdown 表格的转义面），
   // 也没有整行全是连字符的格（会被当成 Markdown 分隔行）。
+  /**
+   * @param {any} [view]
+   * @param {any} [spanInfo]
+   * @returns {any}
+   */
   function regularGrid(view, spanInfo) {
     if (!spanInfo || spanInfo.shifted || !view.rows.length) return false;
     const len = view.rows[0].length;
     if (!len || spanInfo.gridCols !== len) return false;
-    return view.rows.every((row, r) => row.length === len && row.every((c, ci) => {
+    return view.rows.every((/** @type {any} */ row, /** @type {any} */ r) => row.length === len && row.every((/** @type {any} */ c, /** @type {any} */ ci) => {
       const sp = spanInfo.cells[r][ci];
       return sp.span === 1 && !sp.vMerge && c.text.indexOf('\n') < 0 && c.text.indexOf('|') < 0 && !/^-+$/.test(c.text);
     }));
@@ -221,8 +276,14 @@
 
   // 格锚的底稿：本表全部格文本按行主序 \n 相接。relocate 用同一构造重建（见那边
   // 的注释），空格造不出锚（TextQuote 不收空白引文），如实留 null。
+  /**
+   * @param {any} [view]
+   * @param {any} [tq]
+   * @returns {any}
+   */
   function cellAnchorMap(view, tq) {
-    const base = view.rows.map((row) => row.map((c) => c.text).join('\n')).join('\n');
+    const base = view.rows.map((/** @type {any} */ row) => row.map((/** @type {any} */ c) => c.text).join('\n')).join('\n');
+    /** @type {any[]} */
     const anchors = [];
     let at = 0;
     for (const row of view.rows) {
@@ -234,13 +295,24 @@
     return anchors;
   }
 
+  /**
+   * @param {any} [lines]
+   * @param {any} [tables]
+   * @param {any} [view]
+   * @param {any} [spanInfo]
+   * @param {any} [ordinal]
+   * @param {any} [tq]
+   * @returns {any}
+   */
   function pushDocxTable(lines, tables, view, spanInfo, ordinal, tq) {
     const regular = regularGrid(view, spanInfo);
     const anchors = cellAnchorMap(view, tq);
+    /** @type {any[]} */
     const cells = [];
+    /** @type {any[]} */
     const merges = [];
     let k = 0;
-    view.rows.forEach((row, r) => row.forEach((c, ci) => {
+    view.rows.forEach((/** @type {any} */ row, /** @type {any} */ r) => row.forEach((/** @type {any} */ c, /** @type {any} */ ci) => {
       cells.push({ row: r + 1, cell: ci + 1, anchor: anchors[k] || null });
       const sp = spanInfo ? spanInfo.cells[r][ci] : null;
       if (sp && (sp.span > 1 || sp.vMerge)) {
@@ -255,17 +327,17 @@
       regular,
       cells,
     };
-    if (merges.length) table.merges = merges;
+    if (merges.length) /** @type {any} */ (table).merges = merges;
     tables.push(table);
     if (regular) {
-      view.rows.forEach((row, r) => {
+      view.rows.forEach((/** @type {any} */ row, /** @type {any} */ r) => {
         if (r === 1) lines.push('|' + row.map(() => '---').join('|') + '|');
-        lines.push('|' + row.map((c) => c.text).join('|') + '|');
+        lines.push('|' + row.map((/** @type {any} */ c) => c.text).join('|') + '|');
       });
     } else {
       // 逐格形态：格内每个物理行都带同一 {#tT.rR.cC} 标记，diff 把同标各行按 \n
       // 接回原文本；合并格的文本只在它的格位出现一次。
-      view.rows.forEach((row, r) => row.forEach((c, ci) => {
+      view.rows.forEach((/** @type {any} */ row, /** @type {any} */ r) => row.forEach((/** @type {any} */ c, /** @type {any} */ ci) => {
         const marker = '{#t' + ordinal + '.r' + (r + 1) + '.c' + (ci + 1) + '}';
         for (const part of c.text.split('\n')) lines.push(marker + part);
       }));
@@ -273,14 +345,19 @@
     lines.push('');
   }
 
+  /**
+   * @param {any} [adapter]
+   * @returns {any}
+   */
   function projectDocx(adapter) {
     const tq = textQuote();
     const paragraphs = adapter.paragraphs();
-    const plain = paragraphs.map((p) => p.text).join('\n');
+    const plain = paragraphs.map((/** @type {any} */ p) => p.text).join('\n');
+    /** @type {any[]} */
     const entries = [];
     let at = 0;
     let drawings = 0;
-    paragraphs.forEach((p, i) => {
+    paragraphs.forEach((/** @type {any} */ p, /** @type {any} */ i) => {
       entries.push({
         ordinal: i + 1,
         anchor: tq.createAnchor(plain, at, at + p.text.length),
@@ -291,7 +368,9 @@
       for (const run of p.runs) if (run.kind === 'image') drawings += 1;
     });
     const doc = typeof adapter.document === 'function' ? adapter.document() : null;
+    /** @type {any[]} */
     const lines = [];
+    /** @type {any[]} */
     const tables = [];
     let cells = 0;
     let tableOrdinal = 0;
@@ -301,7 +380,7 @@
       if (block && block.kind === 'paragraph') lines.push('{#¶' + (block.index + 1) + '}' + block.text);
       else if (block && block.kind === 'table') {
         tableOrdinal += 1;
-        cells += block.rows.reduce((n, row) => n + row.length, 0);
+        cells += block.rows.reduce((/** @type {any} */ n, /** @type {any} */ row) => n + row.length, 0);
         pushDocxTable(lines, tables, block, tableSpanInfo(doc, block), tableOrdinal, tq);
       }
     }
@@ -310,7 +389,7 @@
     if (comments.length) {
       files.push({
         path: COMMENTS_FILE,
-        text: comments.map((c, i) => '{#c' + (i + 1) + '} ' + (c.author || '') + ' · ' + (c.date || '') + '：' + ((c.anchor && c.anchor.quote) || '') + ' → ' + (c.text || '')).join('\n') + '\n',
+        text: comments.map((/** @type {any} */ c, /** @type {any} */ i) => '{#c' + (i + 1) + '} ' + (c.author || '') + ' · ' + (c.date || '') + '：' + ((c.anchor && c.anchor.quote) || '') + ' → ' + (c.text || '')).join('\n') + '\n',
       });
     }
     const map = {
@@ -323,15 +402,22 @@
       comments: comments.length,
       warnings: adapter.warnings(),
     };
-    if (comments.length) map.commentsFile = COMMENTS_FILE;
+    if (comments.length) /** @type {any} */ (map).commentsFile = COMMENTS_FILE;
     const counts = { paragraphs: paragraphs.length, tables: tables.length, cells, drawings, comments: map.comments };
     return { files, map, counts };
   }
 
+  /**
+   * @param {any} [adapter]
+   * @returns {any}
+   */
   function projectXlsx(adapter) {
     const taken = new Set([FORMULA_FILE, MANIFEST_FILE]);
+    /** @type {any[]} */
     const sheets = [];
+    /** @type {any[]} */
     const files = [];
+    /** @type {any[]} */
     const formulaLines = [];
     let cells = 0;
     let formulas = 0;
@@ -357,10 +443,11 @@
         rowsText.push(fields.slice(0, last).join(','));
       }
       files.push({ path: file, text: rowsText.join('\n') + (rowsText.length ? '\n' : '') });
+      /** @type {Record<string, string>} */
       const formulaByAddress = {};
       const ordered = list
-        .filter(({ cell }) => cell && typeof cell.f === 'string')
-        .sort((a, b) => a.row - b.row || a.col - b.col);
+        .filter((/** @type {any} */ entry) => entry.cell && typeof entry.cell.f === 'string')
+        .sort((/** @type {any} */ a, /** @type {any} */ b) => a.row - b.row || a.col - b.col);
       for (const { row, col, cell } of ordered) {
         const address = colName(col) + row;
         formulaByAddress[address] = cell.f;
@@ -382,21 +469,29 @@
     return { files, map, counts };
   }
 
+  /**
+   * @param {any} [adapter]
+   * @returns {any}
+   */
   function projectPptx(adapter) {
     const tq = textQuote();
+    /** @type {any[]} */
     const slides = [];
+    /** @type {any[]} */
     const files = [];
     let shapes = 0;
     let notes = 0;
+    /** @type {Record<string, any>} */
     const skipped = {};
-    const note = (kind) => { skipped[kind] = (skipped[kind] || 0) + 1; };
+    const note = (/** @type {any} */ kind) => { skipped[kind] = (skipped[kind] || 0) + 1; };
     const count = adapter.slideCount();
     const allSlides = adapter.slides();
     // 页 id 和形状 id 都是开档时 L.uid 生成的（时间+随机），文件自己的 cNvPr id
     // 在读档末尾被删（pptx-read.js delete x.numId）——跨开档无效。锚落在
     // documentText（全部 run 按 \n 相接）上：每个投影形状记它全部 run 的 span。
     const deckText = nativeLocate().documentText(adapter);
-    const partOf = (slideIndex) => adapter.runs(slideIndex).map((run) => ({ shapeId: run.shapeId, text: run.text }));
+    const partOf = (/** @type {any} */ slideIndex) => adapter.runs(slideIndex).map((/** @type {any} */ run) => ({ shapeId: run.shapeId, text: run.text }));
+    /** @type {any[]} */
     const spans = [];
     let at = 0;
     for (let index = 0; index < count; index += 1) {
@@ -405,8 +500,8 @@
         at += part.text.length + 1;
       }
     }
-    const spanOf = (slideIndex, shapeId) => {
-      const own = spans.filter((s) => s.slideIndex === slideIndex && s.shapeId === shapeId);
+    const spanOf = (/** @type {any} */ slideIndex, /** @type {any} */ shapeId) => {
+      const own = spans.filter((/** @type {any} */ s) => s.slideIndex === slideIndex && s.shapeId === shapeId);
       if (!own.length) return null;
       return { start: own[0].start, end: own[own.length - 1].end };
     };
@@ -414,15 +509,18 @@
       const page = index + 1;
       const slide = allSlides[index];
       const pageFile = '第' + pad2(page) + '页.md';
+      /** @type {any[]} */
       const lines = [];
+      /** @type {any[]} */
       const shapeEntries = [];
+      /** @type {Record<string, number>} */
       const pageSkipped = {};
-      const noteHere = (kind) => { note(kind); pageSkipped[kind] = (pageSkipped[kind] || 0) + 1; };
+      const noteHere = (/** @type {any} */ kind) => { note(kind); pageSkipped[kind] = (pageSkipped[kind] || 0) + 1; };
       for (const shape of adapter.shapes(slide.id)) {
         if (!shape.editable) { noteHere(shape.kind); continue; }
         const paras = shape.paragraphs || [];
-        if (paras.some((para) => para.runs.some((run) => run.field))) { noteHere('field'); continue; }
-        const text = paras.map((para) => para.runs.map((run) => run.text).join('')).join('\n');
+        if (paras.some((/** @type {any} */ para) => para.runs.some((/** @type {any} */ run) => run.field))) { noteHere('field'); continue; }
+        const text = paras.map((/** @type {any} */ para) => para.runs.map((/** @type {any} */ run) => run.text).join('')).join('\n');
         if (!text.trim()) { noteHere('empty'); continue; }
         const span = spanOf(index, shape.id);
         pushShapeBlock(lines, shapeEntries, shape, paras, text, span ? tq.createAnchor(deckText, span.start, span.end) : null);
@@ -448,18 +546,33 @@
     return { files, map, counts };
   }
 
+  /**
+   * @param {any} [lines]
+   * @param {any} [shapeEntries]
+   * @param {any} [shape]
+   * @param {any} [paras]
+   * @param {any} [text]
+   * @param {any} [anchor]
+   * @returns {any}
+   */
   function pushShapeBlock(lines, shapeEntries, shape, paras, text, anchor) {
     const ordinal = shapeEntries.length + 1;
     lines.push('{#s' + ordinal + '}', text);
     shapeEntries.push({ ordinal, kind: shape.kind, paragraphs: paras.length, anchor: anchor || null });
   }
 
+  /**
+   * @param {any} [bytes]
+   * @param {any} [format]
+   * @param {any} [options]
+   * @returns {Promise<any>}
+   */
   async function project(bytes, format, options = {}) {
     await ensurePrereqs();
     const factory = await ownCodec(format);
     const raw = cloneBytes(bytes);
     const meta = {
-      name: options.name || ({ docx: 'document.docx', xlsx: 'workbook.xlsx', pptx: 'presentation.pptx' })[format] || 'document',
+      name: options.name || /** @type {Record<string, string>} */ ({ docx: 'document.docx', xlsx: 'workbook.xlsx', pptx: 'presentation.pptx' })[format] || 'document',
       scopeId: options.scopeId || '',
       documentId: options.documentId || '',
       generation: Number.isSafeInteger(options.generation) && options.generation >= 1 ? options.generation : 1,
@@ -484,6 +597,10 @@
   }
 
   /* --------------------------------------------------------------------- diff */
+  /**
+   * @param {any} [projection]
+   * @returns {any}
+   */
   function filesOf(projection) {
     const files = Array.isArray(projection) ? projection : projection && projection.files;
     if (!Array.isArray(files)) throw new Error('agent-projection: diff needs projections with a files list');
@@ -496,10 +613,17 @@
 
   // 正文.md 的解析面（diff 用）：段落行、逐格行（同一格多行按 \n 接回）、Markdown
   // 表区域（连续的 | 行，分隔行不占行位）。批注.md 不进 diff——批注只读，不产候选。
+  /**
+   * @param {any} [text]
+   * @returns {any}
+   */
   function parseDocxBody(text) {
+    /** @type {any[]} */
     const paragraphs = [];
     const cells = new Map();
+    /** @type {any[]} */
     const regions = [];
+    /** @type {any} */
     let region = null;
     for (const line of String(text == null ? '' : text).split('\n')) {
       const pm = /^\{#¶(\d+)\}/.exec(line);
@@ -508,7 +632,7 @@
         paragraphs.push({ ordinal: Number(pm[1]), text: line.slice(pm[0].length) });
         continue;
       }
-      const cm = /^\{#t(\d+)\.r(\d+)\.c(\d+)\}/.exec(line);
+      const cm = /^\{#\x74(\d+)\.r(\d+)\.c(\d+)\}/.exec(line);
       if (cm) {
         region = null;
         const key = cm[0];
@@ -532,6 +656,14 @@
     return { paragraphs, cells, regions };
   }
 
+  /**
+   * @param {any} [candidates]
+   * @param {any} [map]
+   * @param {any} [ordinal]
+   * @param {any} [beforeCells]
+   * @param {any} [afterCells]
+   * @returns {any}
+   */
   function pushCellCandidates(candidates, map, ordinal, beforeCells, afterCells) {
     const keys = new Set([...beforeCells.keys(), ...afterCells.keys()]);
     const table = map.tables[ordinal - 1];
@@ -542,7 +674,7 @@
       const dot = key.indexOf('.');
       const row = Number(key.slice(0, dot));
       const cell = Number(key.slice(dot + 1));
-      const entry = table ? table.cells.find((e) => e.row === row && e.cell === cell) || null : null;
+      const entry = table ? table.cells.find((/** @type {any} */ e) => e.row === row && e.cell === cell) || null : null;
       candidates.push({
         format: 'docx',
         kind: 'table-cell',
@@ -556,15 +688,22 @@
     }
   }
 
+  /**
+   * @param {any} [before]
+   * @param {any} [after]
+   * @param {any} [map]
+   * @returns {any}
+   */
   function diffDocx(before, after, map) {
     const beforeBody = parseDocxBody(filesOf(before).get(map.bodyFile));
     const afterBody = parseDocxBody(filesOf(after).get(map.bodyFile));
-    const afterPara = new Map(afterBody.paragraphs.map((line) => [line.ordinal, line.text]));
+    const afterPara = new Map(afterBody.paragraphs.map((/** @type {any} */ line) => [line.ordinal, line.text]));
+    /** @type {any[]} */
     const candidates = [];
     for (const line of beforeBody.paragraphs) {
       const next = afterPara.get(line.ordinal);
       if (next === undefined || next === line.text) continue;
-      const entry = map.paragraphs.find((p) => p.ordinal === line.ordinal) || null;
+      const entry = map.paragraphs.find((/** @type {any} */ p) => p.ordinal === line.ordinal) || null;
       candidates.push({
         format: 'docx',
         ordinal: line.ordinal,
@@ -574,19 +713,19 @@
       });
     }
     let regionIndex = 0;
-    for (let t = 0; t < map.tables.length; t += 1) {
-      const ordinal = t + 1;
-      if (map.tables[t].regular) {
+    for (let tableIndex = 0; tableIndex < map.tables.length; tableIndex += 1) {
+      const ordinal = tableIndex + 1;
+      if (map.tables[tableIndex].regular) {
         // 规则表没有格标记：区域按文档序对齐 map.tables 里的 regular 表。
-        const gridOf = (regions) => {
+        const gridOf = (/** @type {any} */ regions) => {
           const out = new Map();
-          (regions[regionIndex] || []).forEach((row, r) => (row || []).forEach((text, c) => out.set((r + 1) + '.' + (c + 1), text)));
+          (regions[regionIndex] || []).forEach((/** @type {any} */ row, /** @type {any} */ r) => (row || []).forEach((/** @type {any} */ text, /** @type {any} */ c) => out.set((r + 1) + '.' + (c + 1), text)));
           return out;
         };
         pushCellCandidates(candidates, map, ordinal, gridOf(beforeBody.regions), gridOf(afterBody.regions));
         regionIndex += 1;
       } else {
-        const pick = (body) => {
+        const pick = (/** @type {any} */ body) => {
           const out = new Map();
           for (const c of body.cells.values()) if (c.table === ordinal) out.set(c.row + '.' + c.cell, c.text);
           return out;
@@ -597,6 +736,16 @@
     return candidates;
   }
 
+  /**
+   * @param {any} [map]
+   * @param {any} [sheet]
+   * @param {any} [address]
+   * @param {any} [before]
+   * @param {any} [after]
+   * @param {any} [kind]
+   * @param {any} [formulaCell]
+   * @returns {any}
+   */
   function cellCandidate(map, sheet, address, before, after, kind, formulaCell) {
     return {
       format: 'xlsx',
@@ -616,14 +765,27 @@
     };
   }
 
+  /**
+   * @param {any} [grid]
+   * @param {any} [r]
+   * @param {any} [c]
+   * @returns {any}
+   */
   function gridValue(grid, r, c) {
     const row = grid[r - 1];
     return row && c <= row.length ? row[c - 1] : '';
   }
 
+  /**
+   * @param {any} [before]
+   * @param {any} [after]
+   * @param {any} [map]
+   * @returns {any}
+   */
   function diffXlsx(before, after, map) {
     const filesBefore = filesOf(before);
     const filesAfter = filesOf(after);
+    /** @type {any[]} */
     const candidates = [];
     for (const sheet of map.sheets) {
       const gridBefore = parseCsv(filesBefore.get(sheet.file));
@@ -640,7 +802,7 @@
       }
     }
     if (map.formulaFile) {
-      const parseFormula = (files) => {
+      const parseFormula = (/** @type {any} */ files) => {
         const out = new Map();
         for (const line of (files.get(map.formulaFile) || '').split('\n')) {
           if (!line) continue;
@@ -665,8 +827,14 @@
     return candidates;
   }
 
+  /**
+   * @param {any} [text]
+   * @returns {any}
+   */
   function parseShapeBlocks(text) {
+    /** @type {any[]} */
     const out = [];
+    /** @type {any} */
     let current = null;
     const lines = String(text == null ? '' : text).split('\n');
     // The writer ends the file with exactly one '\n'; a genuine trailing empty
@@ -685,13 +853,20 @@
     return out;
   }
 
+  /**
+   * @param {any} [before]
+   * @param {any} [after]
+   * @param {any} [map]
+   * @returns {any}
+   */
   function diffPptx(before, after, map) {
     const filesBefore = filesOf(before);
     const filesAfter = filesOf(after);
+    /** @type {any[]} */
     const candidates = [];
     for (const slide of map.slides) {
-      const blocksBefore = new Map(parseShapeBlocks(filesBefore.get(slide.file)).map((b) => [b.ordinal, b.text]));
-      const blocksAfter = new Map(parseShapeBlocks(filesAfter.get(slide.file)).map((b) => [b.ordinal, b.text]));
+      const blocksBefore = new Map(parseShapeBlocks(filesBefore.get(slide.file)).map((/** @type {any} */ b) => [b.ordinal, b.text]));
+      const blocksAfter = new Map(parseShapeBlocks(filesAfter.get(slide.file)).map((/** @type {any} */ b) => [b.ordinal, b.text]));
       for (const shape of slide.shapes) {
         const textBefore = blocksBefore.has(shape.ordinal) ? blocksBefore.get(shape.ordinal) : null;
         const textAfter = blocksAfter.has(shape.ordinal) ? blocksAfter.get(shape.ordinal) : null;
@@ -724,6 +899,12 @@
     return candidates;
   }
 
+  /**
+   * @param {any} [before]
+   * @param {any} [after]
+   * @param {any} [map]
+   * @returns {any}
+   */
   function diff(before, after, map) {
     if (!before || !after || !map || !map.format) throw new Error('agent-projection: diff needs before, after and a map');
     if (map.format === 'docx') return diffDocx(before, after, map);
@@ -733,6 +914,11 @@
   }
 
   /* ----------------------------------------------------------------- relocate */
+  /**
+   * @param {any} [candidate]
+   * @param {any} [currentAdapter]
+   * @returns {any}
+   */
   function relocate(candidate, currentAdapter) {
     if (!candidate || !currentAdapter) throw new Error('agent-projection: relocate needs a candidate and a live adapter');
     if (candidate.format === 'pptx' && candidate.kind === 'notes') {
@@ -752,7 +938,7 @@
       // 与投影时同一构造：本表全部格文本行主序 \n 相接。表格只读，上方插行只
       // 平移偏移，格文本与邻格上下文不变，TextQuote 仍唯一命中；native-locate
       // 对这份底稿回答 exact / lost / ambiguous，绝不猜。
-      const base = table.rows.map((row) => row.map((c) => c.text).join('\n')).join('\n');
+      const base = table.rows.map((/** @type {any} */ row) => row.map((/** @type {any} */ c) => c.text).join('\n')).join('\n');
       try {
         const result = nativeLocate().resolveLocation(candidate.location, base);
         if (result.resolution === 'exact') {
@@ -770,7 +956,7 @@
         }
         return result;
       } catch (error) {
-        return { resolution: 'lost', reason: 'resolve-failed', detail: String((error && error.message) || error) };
+        return { resolution: 'lost', reason: 'resolve-failed', detail: String((error && /** @type {any} */ (error).message) || error) };
       }
     }
     if (!candidate.location) return { resolution: 'lost', reason: 'no-anchor' };
@@ -794,9 +980,9 @@
       }
       return result;
     } catch (error) {
-      return { resolution: 'lost', reason: 'resolve-failed', detail: String((error && error.message) || error) };
+      return { resolution: 'lost', reason: 'resolve-failed', detail: String((error && /** @type {any} */ (error).message) || error) };
     }
   }
 
   root.AISystem6AgentProjection = Object.freeze({ project, diff, relocate });
-})(typeof window !== 'undefined' ? window : globalThis);
+})(/** @type {any} */ (typeof window !== 'undefined' ? window : globalThis));

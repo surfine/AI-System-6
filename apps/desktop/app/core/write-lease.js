@@ -1,3 +1,4 @@
+// @ts-check
 // Single-writer lease for Web instances.
 //
 // A normal browser tab, an Add-to-Home-Screen app, and a PWA standalone
@@ -26,7 +27,7 @@ const WRITE_LEASE_INSTANCE_SESSION_KEY = "ai-system6-write-lease-instance";
 
 let instanceId = "";
 try {
-  const navigationType = performance.getEntriesByType?.("navigation")?.[0]?.type;
+  const navigationType = /** @type {PerformanceNavigationTiming | undefined} */ (performance.getEntriesByType?.("navigation")?.[0])?.type;
   if (navigationType === "reload") {
     instanceId = sessionStorage.getItem(WRITE_LEASE_INSTANCE_SESSION_KEY) || "";
   }
@@ -36,13 +37,19 @@ try {
   instanceId = `instance-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+/** @type {WriteLeaseState} */
 let leaseState = { writer: false, readOnly: false, claimedAt: 0, mode: "readonly", epoch: 0 };
+/** @type {ReturnType<typeof setInterval> | null} */
 let heartbeatTimer = null;
+/** @type {BroadcastChannel | null} */
 let broadcastChannel = null;
+/** @type {{ requestId: string, targetInstanceId: string, timeoutId: ReturnType<typeof setTimeout> | null, resolve?: (result: WriteLeaseTakeoverResult) => void } | null} */
 let takeoverInFlight = null;
 let documentIsUnloading = false;
+/** @type {Set<(event: { type: string, owner?: string }) => void>} */
 const leaseListeners = new Set();
 
+/** @returns {StoredWriteLease | null} */
 function readStoredLease() {
   try {
     const raw = localStorage.getItem(WRITE_LEASE_KEY);
@@ -58,6 +65,7 @@ function currentStoredLease() {
   return readStoredLease();
 }
 
+/** @param {StoredWriteLease} lease */
 function writeStoredLease(lease) {
   try {
     localStorage.setItem(WRITE_LEASE_KEY, JSON.stringify(lease));
@@ -70,6 +78,7 @@ function removeStoredLease() {
   } catch {}
 }
 
+/** @param {StoredWriteLease | null | undefined} lease */
 function leaseIsFresh(lease) {
   return !!lease && (Date.now() - Number(lease.heartbeatAt || 0)) < LEASE_STALE_MS;
 }
@@ -90,6 +99,7 @@ function storedLeaseBelongsToMe() {
   return Boolean(lease && lease.instanceId === instanceId);
 }
 
+/** @returns {WriteFence} */
 function assertCanWrite() {
   // Handoff still owns the lease and may finish pending durable writes; only
   // a true read-only instance is refused at the storage fence.
@@ -97,18 +107,19 @@ function assertCanWrite() {
     (leaseState.mode !== "writer" && leaseState.mode !== "handoff")
     || !isCurrentStoredWriter()
   ) {
-    const error = new Error("This window is read-only; another window owns the write lease.");
+    const error = /** @type {CodedError} */ (new Error("This window is read-only; another window owns the write lease."));
     error.code = "READ_ONLY_INSTANCE";
     throw error;
   }
   if (!Number.isFinite(Number(leaseState.epoch)) || Number(leaseState.epoch) < 1) {
-    const error = new Error("This window does not hold a persistent write fence.");
+    const error = /** @type {CodedError} */ (new Error("This window does not hold a persistent write fence."));
     error.code = "READ_ONLY_INSTANCE";
     throw error;
   }
   return { ownerId: instanceId, epoch: Number(leaseState.epoch) };
 }
 
+/** @param {{ type: string, owner?: string }} event */
 function notifyLeaseListeners(event) {
   leaseListeners.forEach((listener) => {
     try {
@@ -136,18 +147,21 @@ function syncWriteModeDataset() {
 // each other, so whichever ran last decided - which quietly unlocked the
 // drafting manuscript the route contract depends on. Reasons register here and
 // this stays the single writer of the property.
+/** @type {Set<(element: Element) => unknown>} */
 const extraReadOnlyRules = new Set();
 
+/** @param {(element: any) => unknown} rule */
 function registerReadOnlyRule(rule) {
   if (typeof rule !== "function") return () => {};
-  extraReadOnlyRules.add(rule);
+  extraReadOnlyRules.add(/** @type {(element: Element) => unknown} */ (rule));
   syncReadOnlySurface();
   return () => {
-    extraReadOnlyRules.delete(rule);
+    extraReadOnlyRules.delete(/** @type {(element: Element) => unknown} */ (rule));
     syncReadOnlySurface();
   };
 }
 
+/** @param {Element} element */
 function elementIsReadOnly(element) {
   // Not holding the lease no longer freezes anything. The lease holds the
   // database connection, not the user's permission to type: a window without
@@ -165,9 +179,12 @@ function elementIsReadOnly(element) {
 }
 
 function syncReadOnlySurface() {
+  // data-requires-write marks form controls and buttons; the properties set below are
+  // the HTML ones (an exotic node is caught per element, as the comment below says).
+  /** @type {(HTMLElement & { type?: string, readOnly?: boolean, disabled?: boolean })[]} */
   let elements = [];
   try {
-    elements = [...document.querySelectorAll("[data-requires-write]")];
+    elements = /** @type {typeof elements} */ ([...document.querySelectorAll("[data-requires-write]")]);
   } catch {
     return;
   }
@@ -216,6 +233,11 @@ function syncReadOnlySurface() {
 // route shows it. Only our own message is cleared, never someone else's.
 let announcedReadOnly = false;
 
+/**
+ * @param {boolean} value
+ * @param {number} [claimedAt]
+ * @param {number} [epoch]
+ */
 function setWriter(value, claimedAt = 0, epoch = 0) {
   const becameWriter = value && leaseState.mode !== "writer";
   if (value && announcedReadOnly) {
@@ -247,6 +269,7 @@ function refreshWriteLeaseSurfaces() {
   if (typeof renderClioTalkWelcome === "function") renderClioTalkWelcome();
 }
 
+/** @param {Record<string, unknown>} message */
 function post(message) {
   try {
     broadcastChannel?.postMessage(message);
@@ -283,58 +306,38 @@ function stopHeartbeat() {
   }
 }
 
+/** @returns {Promise<WriteFence>} */
 async function claimPersistentWriteFence() {
-  // VM/source-contract tests do not expose IndexedDB. The production bundle
-  // always has openAppDb and the transaction runtime by boot time.
-  if (typeof indexedDB === "undefined") {
+  // VM/source-contract tests do not expose the storage port. The production
+  // bundle always has it and the fence runtime by boot time.
+  if (window.AISystem6StoragePort?.available?.() !== true) {
     return { ownerId: instanceId, epoch: Math.max(1, Number(leaseState.epoch) + 1), updatedAt: Date.now() };
   }
-  if (
-    typeof openAppDb !== "function"
-    || typeof window.AISystem6StorageTransactions?.claimWriteFence !== "function"
-  ) {
-    const error = new Error("Persistent write fencing is unavailable.");
+  if (typeof window.AISystem6StorageTransactions?.claimWriteFence !== "function") {
+    const error = /** @type {CodedError} */ (new Error("Persistent write fencing is unavailable."));
     error.code = "READ_ONLY_INSTANCE";
     throw error;
   }
-  const db = await openAppDb();
-  try {
-    return await window.AISystem6StorageTransactions.claimWriteFence(db, instanceId);
-  } finally {
-    db.close();
-  }
+  return await window.AISystem6StorageTransactions.claimWriteFence(instanceId);
 }
 
+/** @param {WriteFence} expectedFence */
 async function releasePersistentWriteFence(expectedFence) {
-  if (typeof indexedDB === "undefined") return true;
-  if (
-    typeof openAppDb !== "function"
-    || typeof window.AISystem6StorageTransactions?.releaseWriteFence !== "function"
-  ) return false;
-  const db = await openAppDb();
-  try {
-    return await window.AISystem6StorageTransactions.releaseWriteFence(db, expectedFence);
-  } finally {
-    db.close();
-  }
+  if (window.AISystem6StoragePort?.available?.() !== true) return true;
+  if (typeof window.AISystem6StorageTransactions?.releaseWriteFence !== "function") return false;
+  return await window.AISystem6StorageTransactions.releaseWriteFence(expectedFence);
 }
 
+/** @param {WriteFence} expectedFence */
 async function ownsPersistentWriteFence(expectedFence) {
-  if (typeof indexedDB === "undefined") return true;
-  if (
-    typeof openAppDb !== "function"
-    || typeof window.AISystem6StorageTransactions?.readWriteFence !== "function"
-  ) return false;
-  const db = await openAppDb();
-  try {
-    const current = await window.AISystem6StorageTransactions.readWriteFence(db);
-    return current?.ownerId === expectedFence?.ownerId
-      && Number(current?.epoch) === Number(expectedFence?.epoch);
-  } finally {
-    db.close();
-  }
+  if (window.AISystem6StoragePort?.available?.() !== true) return true;
+  if (typeof window.AISystem6StorageTransactions?.readWriteFence !== "function") return false;
+  const current = await window.AISystem6StorageTransactions.readWriteFence();
+  return current?.ownerId === expectedFence?.ownerId
+    && Number(current?.epoch) === Number(expectedFence?.epoch);
 }
 
+/** @returns {Promise<WriteLeaseResult>} */
 async function acquireWriteLease() {
   // A document on its way out must not claim the pen: Chromium fires
   // visibilitychange after pagehide, so the resume path of the page that is
@@ -389,6 +392,7 @@ async function acquireWriteLease() {
 // Dangerous path: claims the lease without a flush handshake. Only allowed
 // when the stored owner is stale, or after explicit user confirmation of the
 // data-loss risk. Broadcasts "takeover" so the old instance drops writes.
+/** @returns {Promise<WriteLeaseResult>} */
 async function forceTakeOverWriteLease() {
   const claimedAt = Date.now();
   writeStoredLease({ instanceId, claimedAt, heartbeatAt: claimedAt, epoch: 0 });
@@ -421,6 +425,7 @@ async function forceTakeOverWriteLease() {
 // window. Such a page cannot wait for an IndexedDB transaction, so its lease is
 // removed before that await — otherwise the next instance found a fresh claim
 // by a window that no longer existed and asked the writer about it.
+/** @param {{ unload?: boolean }} [options] */
 async function releaseWriteLease({ unload = false } = {}) {
   if (unload) documentIsUnloading = true;
   stopHeartbeat();
@@ -442,6 +447,7 @@ async function releaseWriteLease({ unload = false } = {}) {
 // STORED WRITER (A) — by instance id — to flush; only A may reply
 // ready/denied; C claims only after ready. Read-only bystanders ignore the
 // request entirely.
+/** @returns {Promise<WriteLeaseTakeoverResult>} */
 function requestSafeTakeover() {
   if (takeoverInFlight) return Promise.resolve({ ok: false, reason: "busy" });
   const stored = currentStoredLease();
@@ -457,13 +463,15 @@ function requestSafeTakeover() {
   const requestId = `${instanceId}:${Date.now()}:${Math.random().toString(36).slice(2)}`;
   takeoverInFlight = { requestId, targetInstanceId, timeoutId: null };
   return new Promise((resolve) => {
+    /** @param {WriteLeaseTakeoverResult} result */
     const settle = (result) => {
       if (!takeoverInFlight || takeoverInFlight.requestId !== requestId) return;
       if (takeoverInFlight.timeoutId) clearTimeout(takeoverInFlight.timeoutId);
       takeoverInFlight = null;
       resolve(result);
     };
-    takeoverInFlight.timeoutId = setTimeout(() => {
+    // The executor runs synchronously, right after takeoverInFlight was set above.
+    /** @type {NonNullable<typeof takeoverInFlight>} */ (takeoverInFlight).timeoutId = setTimeout(() => {
       // Silence may be the writer leaving rather than refusing. A lease nobody
       // holds any more is the "no fresh owner" this function already claims
       // without asking; a writer that is still there keeps the dialog.
@@ -478,7 +486,7 @@ function requestSafeTakeover() {
       }
       settle({ ok: false, reason: "timeout" });
     }, TAKEOVER_TIMEOUT_MS);
-    takeoverInFlight.resolve = settle;
+    /** @type {NonNullable<typeof takeoverInFlight>} */ (takeoverInFlight).resolve = settle;
     post({
       type: "takeover-request",
       fromInstanceId: instanceId,
@@ -498,20 +506,21 @@ async function flushOldWriterBeforeTakeover() {
   // until a commit pulls them into the record, and everything below persists
   // the record. Then draft, Working Session, desk state.
   if (typeof flushWorkingProgress === "function") flushWorkingProgress();
-  if (typeof flushPendingQuickDraftCommit === "function") {
-    const flushed = await flushPendingQuickDraftCommit();
+  if (typeof window.AISystem6DraftDesk?.flushPendingQuickDraftCommit === "function") {
+    const flushed = await window.AISystem6DraftDesk?.flushPendingQuickDraftCommit();
     if (flushed === false) return false;
   }
   if (typeof flushWorkingSessionCommit === "function") {
     await flushWorkingSessionCommit();
   }
-  if (typeof saveDeskState === "function") {
-    const saved = await saveDeskState();
+  if (typeof window.AISystem6DeskState?.saveDeskState === "function") {
+    const saved = await window.AISystem6DeskState.saveDeskState();
     if (saved === false) return false;
   }
   return true;
 }
 
+/** @param {{ targetInstanceId?: string, requestId?: string }} message */
 async function handleTakeoverRequest(message) {
   // Only the targeted stored writer may answer; read-only bystanders ignore.
   if (message.targetInstanceId !== instanceId) return;
@@ -559,6 +568,7 @@ async function handleTakeoverRequest(message) {
   });
 }
 
+/** @param {MessageEvent} event */
 function handleBroadcast(event) {
   const message = event?.data;
   if (!message || typeof message !== "object" || message.instanceId === instanceId) return;
@@ -587,7 +597,8 @@ function handleBroadcast(event) {
   }
   if (message.type === "takeover-denied") {
     if (takeoverInFlight?.requestId === message.requestId) {
-      takeoverInFlight.resolve?.({ ok: false, reason: message.reason || "denied" });
+      // TS-1: both ids can be undefined, so the guard above does not prove a takeover is in flight.
+      takeoverInFlight?.resolve?.({ ok: false, reason: message.reason || "denied" });
     }
     return;
   }
@@ -600,6 +611,7 @@ function handleBroadcast(event) {
   }
 }
 
+/** @param {StorageEvent} event */
 function handleStorageEvent(event) {
   if (event.key !== WRITE_LEASE_KEY) return;
   try {
@@ -615,6 +627,7 @@ function handleStorageEvent(event) {
 // Reconcile after BFCache restore or foreground resume: never auto-takeover.
 // If the stored owner is us → writer; no fresh owner → try acquire; other
 // fresh owner → read-only.
+/** @returns {Promise<WriteLeaseResult>} */
 async function reconcileWriteLease() {
   const stored = currentStoredLease();
   if (
@@ -687,6 +700,7 @@ function canMutate() {
   return leaseState.mode === "writer";
 }
 
+/** @param {(event: { type: string, owner?: string }) => void} listener */
 function onWriteLeaseEvent(listener) {
   leaseListeners.add(listener);
   return () => leaseListeners.delete(listener);
@@ -716,7 +730,7 @@ function enterHandoff(reason = "takeover-request") {
   };
   syncWriteModeDataset();
   syncReadOnlySurface();
-  if (typeof setStatus === "function") setStatus(t("write_lease_handoff_status"));
+  if (typeof setStatus === "function") setStatus(tr("write_lease_handoff_status"));
   if (typeof updateMenuState === "function") updateMenuState();
   return reason;
 }
@@ -733,16 +747,20 @@ function restoreWriterAfterFailedHandoff() {
   };
   syncWriteModeDataset();
   syncReadOnlySurface();
-  if (typeof setStatus === "function") setStatus(t("write_lease_handoff_failed"));
+  if (typeof setStatus === "function") setStatus(tr("write_lease_handoff_failed"));
   if (typeof updateMenuState === "function") updateMenuState();
 }
 
+/** @param {{ lost?: boolean, denied?: boolean }} [options] */
 function showWriteLeaseDialog({ lost = false, denied = false } = {}) {
+  /** @type {HTMLDialogElement | null} */
   const dialog = document.querySelector("#write-lease-modal");
   if (!dialog || typeof dialog.showModal !== "function") return false;
   const title = dialog.querySelector("#write-lease-title");
   const message = dialog.querySelector("#write-lease-message");
+  /** @type {HTMLButtonElement | null} */
   const readOnlyButton = dialog.querySelector("#write-lease-readonly");
+  /** @type {HTMLButtonElement | null} */
   const takeoverButton = dialog.querySelector("#write-lease-takeover");
   if (!title || !message || !readOnlyButton || !takeoverButton) return false;
 
@@ -751,24 +769,24 @@ function showWriteLeaseDialog({ lost = false, denied = false } = {}) {
   };
 
   if (lost) {
-    title.textContent = t("write_lease_lost_title");
-    message.textContent = t("write_lease_lost_message");
-    readOnlyButton.textContent = t("write_lease_reload");
-    takeoverButton.textContent = t("write_lease_continue_read_only");
+    title.textContent = tr("write_lease_lost_title");
+    message.textContent = tr("write_lease_lost_message");
+    readOnlyButton.textContent = tr("write_lease_reload");
+    takeoverButton.textContent = tr("write_lease_continue_read_only");
     readOnlyButton.onclick = () => { close(); window.location.reload(); };
     takeoverButton.onclick = () => { close(); };
   } else if (denied) {
-    title.textContent = t("write_lease_denied_title");
-    message.textContent = t("write_lease_denied_message");
-    readOnlyButton.textContent = t("write_lease_denied_cancel");
-    takeoverButton.textContent = t("write_lease_force");
+    title.textContent = tr("write_lease_denied_title");
+    message.textContent = tr("write_lease_denied_message");
+    readOnlyButton.textContent = tr("write_lease_denied_cancel");
+    takeoverButton.textContent = tr("write_lease_force");
     readOnlyButton.onclick = () => { close(); };
     takeoverButton.onclick = () => { close(); requestForceTakeoverWithConfirm(); };
   } else {
-    title.textContent = t("write_lease_title");
-    message.textContent = t("write_lease_message");
-    readOnlyButton.textContent = t("write_lease_read_only");
-    takeoverButton.textContent = t("write_lease_takeover");
+    title.textContent = tr("write_lease_title");
+    message.textContent = tr("write_lease_message");
+    readOnlyButton.textContent = tr("write_lease_read_only");
+    takeoverButton.textContent = tr("write_lease_takeover");
     readOnlyButton.onclick = () => { close(); enterReadOnly("user-choice"); };
     takeoverButton.onclick = () => {
       close();
@@ -794,7 +812,7 @@ async function requestForceTakeoverWithConfirm() {
   const stored = currentStoredLease();
   const staleOwner = !stored || !leaseIsFresh(stored);
   if (!staleOwner && typeof showSystemModal === "function") {
-    const choice = await showSystemModal(t("write_lease_force_confirm"), "confirm", { defaultAction: "cancel" });
+    const choice = await showSystemModal(tr("write_lease_force_confirm"), "confirm", { defaultAction: "cancel" });
     if (choice !== "yes") return false;
   }
   const result = await forceTakeOverWriteLease();
@@ -817,6 +835,10 @@ function initWriteLeaseUi() {
 // releases, and it refuses outright if that flush fails. So the common path is
 // silent, and a dialog only appears when the answer is a real decision: the
 // other window is holding work it could not save.
+/**
+ * @param {{ announce?: boolean }} [options]
+ * @returns {Promise<WriteLeaseResult>}
+ */
 async function takeOverSilentlyOrAsk({ announce = true } = {}) {
   const takeover = await requestSafeTakeover().catch(() => ({ ok: false, reason: "error" }));
   if (takeover?.ok) return { writer: true, readOnly: false, silent: true };
@@ -824,6 +846,7 @@ async function takeOverSilentlyOrAsk({ announce = true } = {}) {
   return { writer: false, readOnly: true, reason: takeover?.reason || "denied" };
 }
 
+/** @returns {Promise<WriteLeaseResult>} */
 async function acquireWriteLeaseAtBoot() {
   const result = await acquireWriteLease();
   if (!result.readOnly) return result;

@@ -48,14 +48,18 @@ export function decodeRgbaPng(bytes) {
 
 export async function loadOrthographicAtlas(desktopRoot, source) {
   const context = vm.createContext({ window: {}, console });
-  vm.runInContext(await readFile(path.join(desktopRoot, "app/features/bonsai-renderer-voxel.js"), "utf8"), context);
-  const pure = context.window.AISystem6BonsaiVoxelRenderer.pure;
-  const root = path.join(desktopRoot, "assets/bonsai");
+  vm.runInContext(await readFile(path.join(desktopRoot, "apps/bonsai-city/shared/bonsai-renderer-voxel.js"), "utf8"), context);
+  const pure = (context.window.BonsaiVoxelRenderer || context.window.AISystem6BonsaiVoxelRenderer).pure;
+  const root = path.join(desktopRoot, "apps/bonsai-city/assets");
   const manifest = JSON.parse(await readFile(path.join(root, "textures.json"), "utf8"));
   const texture = decodeRgbaPng(await readFile(path.join(root, "textures.png")));
   let emission = null;
   const emissionFile = manifest.masks?.file;
-  if (emissionFile) emission = decodeRgbaPng(await readFile(path.join(desktopRoot, emissionFile)));
+  if (emissionFile) {
+    // masks.file may still be a desk-relative path; prefer the file name under the app assets root.
+    const maskName = path.basename(String(emissionFile));
+    emission = decodeRgbaPng(await readFile(path.join(root, maskName)));
+  }
   return createOrthographicRenderer(pure, source, manifest, texture, emission);
 }
 

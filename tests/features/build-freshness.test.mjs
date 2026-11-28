@@ -9,6 +9,7 @@
 // when the answer is newer.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("build-freshness");
@@ -96,7 +97,8 @@ function makeContext({
   // The module is a classic script: it is invoked as `(window)`, and every name
   // it touches is that same object.
   sandbox.window = sandbox;
-  const context = vm.createContext(sandbox);
+  const context = vm.createContext(sandbox)
+installTrBridge(context);;
   vm.runInContext(source, context);
   const fire = async (type) => {
     for (const handler of listenerFor(type)) await handler({ type });

@@ -6,6 +6,7 @@
 // strings: the command registry, the action-handler map and the admitted
 // window records come from the booted app's own lookups.
 import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { bootAboutDesk } from "../helpers/about-desk-vm.mjs";
 import { createFeatureTest, read, windowRegistryRecords } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("first-visit-no-model-w08");
@@ -14,7 +15,7 @@ const boot = createAppBootVm();
 const ctx = boot.context;
 
 // Sanity: the harness loaded the real app, not a husk.
-const handlers = ctx.getApplicationActionHandlers();
+const handlers = ctx.AISystem6Actions.getApplicationActionHandlers();
 test.assert(Object.keys(handlers).length > 150,
   `the real action registry booted (${Object.keys(handlers).length} handlers)`);
 
@@ -27,9 +28,20 @@ test.assert(!ctx.cloudConfig?.active,
 // finished-disk shelf is bundled content. The only door that asks a model
 // ("let Clio ask me three questions") is grey with its reason when none is
 // connected, and the first face never mentions one.
-const about = read("app/features/about-desk.js");
-test.assertMatches(about, /function modelCanAsk\(\) \{[\s\S]*?return \{ ok: false, reason: "about_door_ask_no_model" \};/,
-  "the one model-backed follow-up reports why it cannot run instead of failing");
+{
+  // Keep a line on the first face with no model connected: the follow-up that asks a model is
+  // grey with its reason (balloon key and visible sentence), not a button that fails when pressed.
+  const desk = await bootAboutDesk();
+  await desk.open({ face: "first" });
+  const field = desk.one("textarea.about-line");
+  field.value = "a line of my own";
+  field.dispatchEvent(new desk.vm.context.Event("input", { bubbles: true }));
+  await desk.clickAndSettle(desk.buttonByLabel("about_door_line_keep"));
+  const ask = desk.buttonByLabel("about_result_line_ask");
+  test.assert(!!ask && ask.disabled === true, "the one model-backed follow-up is grey when no model is connected");
+  test.assert(ask.dataset.balloonHelpDisabled === "about_door_ask_no_model", "and its balloon names the reason");
+  test.assert(desk.all(".about-fine").some((row) => row.textContent === desk.tr("about_door_ask_no_model")), "and the reason is printed beside it instead of failing");
+}
 for (const locale of ["zh", "en"]) {
   const localized = read(`app/data/translations-${locale}.js`);
   for (const key of ["about_first_tagline", "about_door_mac_body", "about_door_line_body", "about_door_film_body", "about_door_disk_body"]) {

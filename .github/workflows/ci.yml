@@ -1,14 +1,116 @@
 name: CI
 
-# Cloud CI is manual-only. Releases are validated locally.
+# Development verification. Actions never publishes: releases stay local and
+# receipt-bound (internal/operations/RELEASE.md), and no signing, host or
+# Cloudflare credential is stored here.
+#
+# The maintainer tree runs the change-scoped gate the repository already owns
+# (`tooling/verification-impact.mjs` through `npm run verify:changed`); the
+# curated public snapshot runs the fixed suite, because its rewritten
+# package.json does not expose `verify:changed`.
 on:
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      base:
+        description: Base ref or sha for a change-scoped run (default HEAD~1)
+        required: false
+        default: ""
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
-  verify:
-    name: lint · build · unit · integration · source contracts
+  maintainer-tree:
+    name: change-scoped gates
+    # The working repository. The public snapshot has the fixed-suite job below.
+    if: github.repository == 'surfine/AI-System-6-private'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # desk-islands boots the whole desk in a VM and reaches the default
+      # ~4 GB old-space cap when other contracts run beside it; at the cap it
+      # aborts with SIGABRT rather than reporting an assertion.
+      NODE_OPTIONS: --max-old-space-size=8192
+      # This runner is Linux. The contracts that answer only on macOS (sandbox
+      # helpers, the Music bridge, the shell, system fonts, the refs ledger)
+      # are named in tooling/verify-features.mjs and printed as skips; the
+      # local release gate runs all of them.
+      AI_SYSTEM6_CLOUD_LANE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Install ripgrep for the contracts that scan sources
+        run: sudo apt-get update -qq && sudo apt-get install -y ripgrep
+      - name: Install Chromium and WebKit for the browser contracts
+        run: npx playwright install --with-deps chromium webkit
+      - name: Build once for the gates that read built bytes
+        run: npm run build
+      - name: Choose the base this change set descends from
+        id: base
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          MANUAL_BASE: ${{ inputs.base }}
+        run: |
+          set -euo pipefail
+          base=""
+          case "$EVENT" in
+            pull_request) base="$PR_BASE" ;;
+            push) base="$PUSH_BEFORE" ;;
+            workflow_dispatch) base="$MANUAL_BASE" ;;
+          esac
+          # A new branch, a fresh dispatch or a shallow history falls back to
+          # the merge-base with main, then to the parent commit.
+          if [ -z "$base" ] || echo "$base" | grep -qE '^0+$'; then
+            base="$(git merge-base HEAD origin/main || git rev-parse HEAD~1)"
+          fi
+          # verify:changed refuses a base that is not an ancestor of HEAD.
+          if ! git merge-base --is-ancestor "$base" HEAD; then
+            base="$(git merge-base HEAD origin/main || git rev-parse HEAD~1)"
+          fi
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "Change set: $base..HEAD ($(git rev-list --count "$base..HEAD") commit(s))"
+      - name: Change-scoped gates
+        run: npm run verify:changed -- --base "${{ steps.base.outputs.base }}"
+      - name: Browser boot smoke (both engines)
+        run: npm run test:static-smoke
+      - name: Desk typecheck (the pre-push hook's second step)
+        run: npm run typecheck:desk --if-present
+      - name: Keep the verification logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-${{ github.run_id }}
+          path: dist/verification
+          retention-days: 7
+          if-no-files-found: ignore
+
+  public-snapshot:
+    name: lint · build · contracts · integration · public tree
+    # The curated snapshot at github.com/surfine/AI-System-6.
+    if: github.repository == 'surfine/AI-System-6'
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    env:
+      # This runner is Linux and the snapshot ships the machine-shaped
+      # contracts; verify-features names them and skips them here.
+      AI_SYSTEM6_CLOUD_LANE: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,10 +119,14 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Install Chromium and WebKit for the integration suite
+        run: npx playwright install --with-deps chromium webkit
       - name: Lint changed server boundaries
         run: npm run lint
       - name: Build the browser bundle
         run: npm run build
+      - name: Boot budget
+        run: npm run verify:floppy
       - name: CSS budgets and cascade-layer conformance
         run: npm run verify:css
       - name: Source contract tests
@@ -49,18 +155,17 @@ jobs:
     # This is the check that would notice a bundle the browser cannot run, and
     # it costs a couple of minutes instead of an afternoon.
     name: ${{ matrix.browser }} smoke
+    if: github.repository == 'surfine/AI-System-6'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, webkit]
-        project: [chromium-desktop, webkit-desktop]
-        exclude:
+        include:
           - browser: chromium
-            project: webkit-desktop
-          - browser: webkit
             project: chromium-desktop
+          - browser: webkit
+            project: webkit-desktop
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

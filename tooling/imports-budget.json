@@ -1,0 +1,692 @@
+{
+  "_note": "P4 pre-B module-boundary ratchet. A seam is one coordination module moving from bare window globals to a namespace object (window.AISystem6<Seam>). debt is the number of bare-name call sites outside the defining file; budget may only fall. done:true requires debt 0 and no legacy window assignment left. allowlist entries must be classic or external (file:line in the note, reason required). Design: internal/plans/P4-PRE-B-DESIGN.md.",
+  "seams": [
+    {
+      "id": "storage",
+      "namespace": "AISystem6StoragePort",
+      "file": "apps/desktop/app/core/storage-port.js",
+      "legacy": [],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "shell",
+      "namespace": "AISystem6Shell",
+      "file": "apps/desktop/app/core/shell-bridge.js",
+      "legacy": [],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "api-origin",
+      "namespace": "AISystem6ApiOrigin",
+      "file": "apps/desktop/app/core/api-origin.js",
+      "legacy": [],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "window-manager-read",
+      "namespace": "AISystem6WindowManager",
+      "file": "apps/desktop/app/core/window-manager.js",
+      "legacy": [
+        "getWindow",
+        "getWindowInstance"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "window-registry",
+      "namespace": "AISystem6WindowRegistry",
+      "file": "apps/desktop/app/core/window-registry.js",
+      "legacy": [
+        "getWindowRecord",
+        "currentWindowName",
+        "lazyWindowRecord",
+        "registeredWindowAppId",
+        "registeredWindowWidth",
+        "isMobileOverlayWindow",
+        "isCenteredWindow",
+        "windowPreviewCapability",
+        "runWindowHook",
+        "sidebarWindowNames"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "application-registry",
+      "namespace": "AISystem6ApplicationRegistry",
+      "file": "apps/desktop/app/core/application-registry.js",
+      "legacy": [],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "window-manager-write",
+      "namespace": "AISystem6WindowManager",
+      "file": "apps/desktop/app/core/window-manager.js",
+      "legacy": [
+        "focusWindow",
+        "closeWindow",
+        "maximizeWindow"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "application-shell",
+      "namespace": "AISystem6ApplicationShell",
+      "file": "apps/desktop/app/core/application-shell.js",
+      "legacy": [],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "window-manager-open",
+      "namespace": "AISystem6WindowManager",
+      "file": "apps/desktop/app/core/window-manager.js",
+      "legacy": [
+        "openWindow"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "working-session",
+      "namespace": "AISystem6WorkingSession",
+      "file": "apps/desktop/app/core/working-session.js",
+      "legacy": [
+        "scheduleWorkingSessionSave",
+        "listWorkingSessionScopeKeys"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "storage-transactions",
+      "namespace": "AISystem6StorageTransactions",
+      "file": "apps/desktop/app/core/storage-transactions.js",
+      "legacy": [],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "recovery-storage",
+      "namespace": "AISystem6RecoveryStorage",
+      "file": "apps/desktop/app/core/recovery-storage.js",
+      "legacy": [],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "storage-fingerprint",
+      "namespace": "AISystem6StorageFingerprint",
+      "file": "apps/desktop/app/core/storage-fingerprint.js",
+      "legacy": [],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "desk-state",
+      "namespace": "AISystem6DeskState",
+      "file": "apps/desktop/app/core/persistence-status.js",
+      "legacy": [
+        "saveDeskState",
+        "loadDeskState"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "balloon-help",
+      "namespace": "AISystem6BalloonHelp",
+      "file": "apps/desktop/app/core/balloon-help.js",
+      "legacy": [
+        "balloonHelpElement",
+        "balloonHelpKeyFor",
+        "runtimeUnavailableReasonKey",
+        "actionUnavailableReasonKey",
+        "disabledMenuBalloonHelpKey",
+        "syncDisabledMenuBalloonHelp",
+        "syncWindowBalloonHelpTargets",
+        "describeBalloonHelpTarget"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "lazy-loader",
+      "namespace": "AISystem6LazyLoader",
+      "file": "apps/desktop/app/core/config.js",
+      "legacy": [
+        "ensureAboutModule",
+        "ensureAboutThisMacModule",
+        "ensureAgentCloudModule",
+        "ensureAlarmClockAgentModule",
+        "ensureAlarmClockModule",
+        "ensureBuiltInModelDoorModule",
+        "ensureClioChartModule",
+        "ensureClioPaintModule",
+        "ensureClioProjectModule",
+        "ensureClioStageModule",
+        "ensureClioStageNativeModule",
+        "ensureClioTalkAgentModule",
+        "ensureClioTalkShellModule",
+        "ensureClioWorksFindModule",
+        "ensureClioWriteModule",
+        "ensureClioWriteReviewModule",
+        "ensureClioworksClipboardModule",
+        "ensureClioworksMailMergeModule",
+        "ensureCommandSheetModule",
+        "ensureContextGistModule",
+        "ensureControlStripModule",
+        "ensureDarkroomModule",
+        "ensureDeskFindModule",
+        "ensureDictationPadModule",
+        "ensureDictionaryHelpModule",
+        "ensureDiskPeekModule",
+        "ensureDocMapSourcePolicyModule",
+        "ensureDockMinimizeFxModule",
+        "ensureDocumentRolePolicyModule",
+        "ensureExtensionsModule",
+        "ensureFindChangeModule",
+        "ensureFindPathModule",
+        "ensureFinderDeskModule",
+        "ensureFinderDragModule",
+        "ensureGetMoreModule",
+        "ensureGuestToolsModule",
+        "ensureHkrrReviewModule",
+        "ensureImagePromptStudioModule",
+        "ensureIworkReadingModule",
+        "ensureLiquidCoverModule",
+        "ensureManuscriptRoundTripModule",
+        "ensureMcpServersModule",
+        "ensureMemoryCardsModule",
+        "ensureMingmingLensModule",
+        "ensurePocketDeskModule",
+        "ensureProjectCdPrintModule",
+        "ensureProjectDiskBackupModule",
+        "ensureProjectPeekModule",
+        "ensureQuickDraftModule",
+        "ensureReaderOrganizeModule",
+        "ensureReaderPagesModule",
+        "ensureRebuildPackModule",
+        "ensureReviewCommentsModule",
+        "ensureRoundtripReviewModule",
+        "ensureSharedProjectDisksIndexModule",
+        "ensureSideAskPadModule",
+        "ensureSlidesExportModule",
+        "ensureSoundscapeModule",
+        "ensureStoryboardAsciiModule",
+        "ensureTeachtextWritingModule",
+        "ensureThemeLabModule",
+        "ensureTimeMachineEngineModule",
+        "ensureTimeMachineModule",
+        "ensureTinyShellModule",
+        "ensureTodoDaModule",
+        "ensureTranslationPadModule",
+        "ensureUserAppsModule",
+        "ensureUserRecoveryMessagesModule",
+        "ensureVideoDocMapModule",
+        "ensureVideoTranscriptModule",
+        "ensureWensiQuanyongModule",
+        "ensureWindowPreviewModule",
+        "ensureWordExportModule",
+        "ensureWritingDemoModule",
+        "ensureWritingFlowModule",
+        "ensureWritingSafetyModule",
+        "ensureClioChartWorkbookModule"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "draft-desk",
+      "namespace": "AISystem6DraftDesk",
+      "file": "apps/desktop/app/features/draft-desk.js",
+      "legacy": [
+        "activeProjectQuickDraft",
+        "lightroomBodyText",
+        "darkroomOf",
+        "renderQuickDraft",
+        "flushPendingQuickDraftCommit",
+        "commitQuickDraft",
+        "createQuickDraftAsyncTask",
+        "lightroomSubjectDocumentId",
+        "lightroomWriteDecision"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "finder-objects",
+      "namespace": "AISystem6FinderObjects",
+      "file": "apps/desktop/app/features/finder-objects.js",
+      "legacy": [
+        "createClippingFile",
+        "openProjectFileWithStationery",
+        "textareaDropOffset",
+        "clearEditorInsertCaret",
+        "positionDropCaret",
+        "applyFinderLabel",
+        "createClippingFromSelectionContext",
+        "openAliasFile",
+        "makeAliasForFinderSelection",
+        "insertClippingIntoEditor"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "reader",
+      "namespace": "AISystem6Reader",
+      "file": "apps/desktop/app/features/reader.js",
+      "legacy": [
+        "readerBodyMarkdown",
+        "renderReaderDocumentView",
+        "revealReaderVideoTranscriptRange",
+        "clipReaderSelection"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "translation",
+      "namespace": "AISystem6Translation",
+      "file": "apps/desktop/app/features/translation.js",
+      "legacy": [
+        "detectTextLanguage",
+        "currentTranslationModel",
+        "formatTranslationMeta",
+        "getTeachTextTranslationTarget",
+        "getTranslationTargetForUi",
+        "getTeachTextSelectionInfo",
+        "translateTeachTextDocument",
+        "runTeachTextStyleCheck"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "scrapbook",
+      "namespace": "AISystem6Scrapbook",
+      "file": "apps/desktop/app/features/scrapbook.js",
+      "legacy": [
+        "markSelectedScrapAsOpenQuestion",
+        "migrateMachineClipBody",
+        "getAssistantSelection",
+        "clipAssistantSelection",
+        "clipTeachTextSelectionToScrapbook",
+        "formatScrapsForTransfer",
+        "formatScrapBilingualMarkdown",
+        "scrapHasTranslation"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "writing-flow",
+      "namespace": "AISystem6WritingFlow",
+      "file": "apps/desktop/app/features/writing-flow.js",
+      "legacy": [
+        "writingRouteTargetMatches",
+        "sectionDraftTargetMatches",
+        "renderPipeline",
+        "savePipelineData",
+        "noteWritingSurfaceEdit",
+        "refreshTeachTextSurfacePreview",
+        "updateFlowGuideChecklist",
+        "syncOutlineDomFromProject",
+        "currentOutlineMarkdown",
+        "manuscriptPhase"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "docmap",
+      "namespace": "AISystem6DocMap",
+      "file": "apps/desktop/app/features/docmap.js",
+      "legacy": [
+        "ensureDocMapMarkmap",
+        "queueDocMapFitToView",
+        "normalizeDocMapId",
+        "parseDocMapMarkdown",
+        "parseExportedDocMapMarkdown",
+        "restoreDocMapFromMarkdown",
+        "insertDocMapNodeAsOutline",
+        "openSavedDocMapFile",
+        "askDocMapQuestion",
+        "makeDocMapFromPicture"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "dictation",
+      "namespace": "AISystem6Dictation",
+      "file": "apps/desktop/app/features/dictation.js",
+      "legacy": [
+        "dictationTargetProblem",
+        "getEditableTextTarget",
+        "rememberTextTarget",
+        "scheduleDictationFieldButtonHide",
+        "positionDictationFieldButton",
+        "showDictationFieldButtonForTarget",
+        "insertTextIntoInputTarget",
+        "refreshDictationDestination",
+        "openDictationPad"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "dictation-pad",
+      "namespace": "AISystem6DictationPad",
+      "file": "apps/desktop/app/features/dictation-pad.js",
+      "legacy": [
+        "updateDictationTranscriptButtons",
+        "startDictation",
+        "stopDictation",
+        "clearDictationTranscript",
+        "shapeDictationTranscript",
+        "cleanTranscript",
+        "dictationCleanOrCancel",
+        "sendTranscript"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "export-import",
+      "namespace": "AISystem6ExportImport",
+      "file": "apps/desktop/app/features/export-import.js",
+      "legacy": [
+        "arrayBufferToBase64",
+        "copySelectedProjectCdMarkdown",
+        "countMarkdownWords",
+        "downloadJsonFile",
+        "downloadMarkdownAndBurnToProjectCd",
+        "downloadSelectedProjectCdItem",
+        "formatInfoItemMarkdown",
+        "getBrowserPdfJs",
+        "getChatFileTitle",
+        "getSelectedProjectCdItems",
+        "openProjectBackupPanel",
+        "pdfJsDocumentOptions",
+        "printSelectedProjectCdItem",
+        "projectCdBurnIsAvailable",
+        "shareSelectedProjectCdMarkdown",
+        "syncProjectCdBurnActionVisibility"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "documents-chat",
+      "namespace": "AISystem6DocumentsChat",
+      "file": "apps/desktop/app/features/documents-chat.js",
+      "legacy": [
+        "attachProjectFileToNextClioTalkRun",
+        "getSelectedDocumentItem",
+        "getSelectedDocumentItems",
+        "openDocumentFolder",
+        "getRecentChatFiles",
+        "persistActiveChatFile",
+        "ensureCurrentConversationFile",
+        "beginClioTalkAttachmentPicker"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "project-disk",
+      "namespace": "AISystem6ProjectDisk",
+      "file": "apps/desktop/app/features/project-disk.js",
+      "legacy": [
+        "setProjectOutlineMarkdown",
+        "loadActiveProjectReferences",
+        "displayFolderName",
+        "preferredFolderName"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "actions",
+      "namespace": "AISystem6Actions",
+      "file": "apps/desktop/app/core/actions.js",
+      "legacy": [
+        "handleAction",
+        "getApplicationActionHandlers"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "writer-guide",
+      "namespace": "AISystem6WriterGuide",
+      "file": "apps/desktop/app/features/writer-guide.js",
+      "legacy": [
+        "enterWriterMode",
+        "leaveWriterMode",
+        "isClioIntroductionActive",
+        "completeClioOnboarding",
+        "openAboutFirstTime",
+        "useThisWindowForClio",
+        "openModelSettings"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "selection-services",
+      "namespace": "AISystem6SelectionServices",
+      "file": "apps/desktop/app/features/selection-services.js",
+      "legacy": [
+        "getSearchProviderLabel",
+        "updateSearchProviderLabels",
+        "selectionLabelForContext",
+        "textControlSelectionContext",
+        "teachTextSelectionContext",
+        "textControlContextFromElement",
+        "elementSelectionContext",
+        "readerSelectionContext",
+        "getSelectionServiceContext",
+        "rememberSelectionServiceContext",
+        "runSelectionServiceCommand"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "outline-claim",
+      "namespace": "AISystem6OutlineClaim",
+      "file": "apps/desktop/app/features/outline-claim.js",
+      "legacy": [
+        "generateOutline",
+        "organizeQuestionSheet",
+        "organizeQuestionSheetCore",
+        "applyOrganizedQuestionSheet",
+        "expandOutline",
+        "runOutlineOperation",
+        "polishDraft",
+        "suggestDraft",
+        "runClaimCheck"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "lightroom-develop",
+      "namespace": "AISystem6LightroomDevelop",
+      "file": "apps/desktop/app/features/lightroom-develop.js",
+      "legacy": [
+        "lightroomSubjectChanged",
+        "lightroomIsMenuContext",
+        "lightroomPreview",
+        "lightroomDevelop",
+        "lightroomLeaveDocument",
+        "lightroomHasPaneSelection",
+        "lightroomRefreshChrome"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "slides-export",
+      "namespace": "AISystem6SlidesExport",
+      "file": "apps/desktop/app/features/slides-export.js",
+      "legacy": [
+        "generateMarpMarkdownAndOpenClioStage",
+        "makeClioStageDeckFromSource",
+        "printActiveMarkdownToSlidesAi",
+        "printSlidesWithSetup"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "teachtext-accessories",
+      "namespace": "AISystem6Accessories",
+      "file": "apps/desktop/app/features/teachtext-accessories.js",
+      "legacy": [
+        "dictationDestinationLabel",
+        "normalizeTodoDaItems",
+        "captureSelectionClipboard"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "file-disk",
+      "namespace": "AISystem6Floppy",
+      "file": "apps/desktop/app/features/file-disk.js",
+      "legacy": [
+        "fileDiskKindLabel",
+        "buildMountedFileDiagnostic",
+        "mountedFileDiagnostic",
+        "formatFileDiskFailureSummary",
+        "formatFileDiskFailureTitle",
+        "ejectTextDisk",
+        "removeMountedFileChunks",
+        "removeMountedFilesByName",
+        "removeSelectedMountedFile",
+        "ejectSelectedMountedFile",
+        "removeMountedFilesToTrash",
+        "addMountedTextDiskToProject"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "findpath",
+      "namespace": "AISystem6FindPath",
+      "file": "apps/desktop/app/features/findpath.js",
+      "legacy": [
+        "markFindPathSearched"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "teachtext-writing",
+      "namespace": "AISystem6TeachtextWriting",
+      "file": "apps/desktop/app/features/teachtext-writing.js",
+      "legacy": [
+        "clipLastReplyToScrapbook",
+        "insertLastReplyIntoTeachText"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "hkrr-review",
+      "namespace": "AISystem6HkrrReview",
+      "file": "apps/desktop/app/features/hkrr-review.js",
+      "legacy": [
+        "suggestFinderLabelForClaimCheck"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "mingming-lens",
+      "namespace": "AISystem6MingmingLens",
+      "file": "apps/desktop/app/features/mingming-lens.js",
+      "legacy": [
+        "buildMingmingRewritePrompt"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "video-docmap",
+      "namespace": "AISystem6VideoDocMap",
+      "file": "apps/desktop/app/features/video-docmap.js",
+      "legacy": [
+        "buildVideoDocMapWithModel"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "project-cd-print",
+      "namespace": "AISystem6CdPrint",
+      "file": "apps/desktop/app/features/project-cd-print.js",
+      "legacy": [
+        "printCurrentTeachTextDocument",
+        "exportActiveDocumentAsWord",
+        "exportSelectedProjectCdItemAsWord"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "menus",
+      "namespace": "AISystem6MenuInternals",
+      "file": "apps/desktop/app/data/menus.js",
+      "legacy": [
+        "menuSetForApp",
+        "renderApplicationMenuItem",
+        "renderAppMenuBar"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "i18n",
+      "namespace": "AISystem6I18n",
+      "file": "apps/desktop/app/core/config.js",
+      "legacy": [
+        "t"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "islands-i18n",
+      "namespace": "AISystem6I18n",
+      "file": "apps/desktop/app/core/config.js",
+      "legacy": [
+        "t"
+      ],
+      "scan": [
+        "packages/desk-islands/src"
+      ],
+      "budget": 0,
+      "done": true
+    },
+    {
+      "id": "app-bridge-host",
+      "namespace": "AISystem6AppBridgeHost",
+      "file": "packages/desk-islands/src/windows/app-bridge-host/host.ts",
+      "legacy": [],
+      "budget": 0,
+      "done": true
+    }
+  ],
+  "allowlist": []
+}

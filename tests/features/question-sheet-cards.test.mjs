@@ -9,20 +9,22 @@
 // same save path the page already uses.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
+import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("question-sheet-cards");
 
 const questionSheet = read("app/core/question-sheet.js");
 const markdown = read("app/core/markdown.js");
-const writingFlow = read("app/features/writing-flow.js");
 const actions = read("app/core/actions.js");
 const windowManager = read("app/core/window-manager.js");
 const indexHtml = read("index.html");
 const zh = read("app/data/translations-zh.js");
 const en = read("app/data/translations-en.js");
 
-const context = vm.createContext({ window: {}, Math, globalThis: {}, currentLanguage: "zh" });
+const context = vm.createContext({ window: {}, Math, globalThis: {}, currentLanguage: "zh" })
+installTrBridge(context);;
 vm.runInContext(markdown, context);
 vm.runInContext(questionSheet, context);
 // A top-level `const` is not exposed as a property of the vm context; `var` is.
@@ -70,41 +72,111 @@ test.assert(
   "an empty card drops out on the way back, the same way an empty section already does",
 );
 
-// The keep lives in the lazy writing route. Load just those two functions into
-// the same vm, so a card edit is checked against the document it was read from.
-const keepStart = writingFlow.indexOf("function questionSheetKeptOutsideCards");
-const keepEnd = writingFlow.indexOf("// One card changed:");
-vm.runInContext(writingFlow.slice(keepStart, keepEnd), context);
-
+// The keep lives in the Question Sheet window (TypeScript since stack plan
+// P3, in the lazy writing route). Run it, not read it: boot the desk, open a
+// messy sheet as cards, edit one card the way a writer does, and read what
+// lands in the sheet's one textarea.
+const app = createAppBootVm();
+await app.settleBoot();
 const messy = "# 这篇的题\n\n还没归类的几句\n\n## 必须记住\n- 留下这句\n\n## 我自己的一节\n这里不是十一个栏目之一\n";
-const messyCards = context.questionSheetCardsFromMarkdown(messy);
-messyCards.find((card) => card.key === "mustRemember").body = "- 留下这句\n- 又补了一句";
-const messyBack = context.questionSheetMarkdownKeepingAuthorText(messyCards, messy);
+app.run(`
+  projects.length = 0;
+  projects.push({ id: "qs", name: "Sheet", questionSheet: ${JSON.stringify(messy)}, questionSheetView: "cards", outline: "", drafts: [] });
+  activeProjectId = "qs"; isProjectMounted = true;
+  saveDeskState = async () => true;
+`);
+await app.run("AISystem6LazyLoader.ensureWritingFlowModule()");
+app.run("AISystem6WritingFlow.renderPipeline()");
+const deck = app.run("questionSheetCardsEl()");
+test.assert(
+  app.run("questionSheetCardsIsOpen()") && deck.querySelectorAll("[data-qs-card-body]").length === 12,
+  "a project whose view is cards opens on the twelve-card deck",
+);
+const mustRemember = deck.querySelector('[data-qs-card-body="mustRemember"]');
+mustRemember.value = "- 留下这句\n- 又补了一句";
+deck.dispatchEvent({ type: "input", target: mustRemember });
+const messyBack = app.run("questionSheetBodyInput.value");
 test.assertIncludes(messyBack, "# 这篇的题", "the pack title survives a card edit");
 test.assertIncludes(messyBack, "还没归类的几句", "unsorted notes stay on the unnamed card");
 test.assertIncludes(messyBack, "又补了一句", "the edited known section keeps the new line");
 test.assertIncludes(messyBack, "## 我自己的一节", "a section the sheet does not recognize is kept");
 test.assertIncludes(messyBack, "这里不是十一个栏目之一", "and so is the writing under that section");
+test.assert(app.run("getActiveProject().questionSheet") === messyBack, "and the edit is saved into the project's own field");
 
-// --- Wired into the writing route, not a second store -----------------------
-
-test.assertIncludes(writingFlow, "questionSheetCardsFromMarkdown(project?.questionSheet", "cards are read from the project's own Question Sheet field, via question-sheet.js's parse");
-test.assertIncludes(writingFlow, "questionSheetMarkdownKeepingAuthorText(cards, project.questionSheet || \"\")", "a card edit writes back into the SAME textarea, keeping the title and any section the cards do not edit");
-test.assertIncludes(writingFlow, "savePipelineData();", "and is saved through the existing pipeline save, not a new one");
-test.assertMatches(
-  writingFlow,
-  /function commitQuestionSheetCardEdit\(\)[\s\S]*?savePipelineData\(\)/,
-  "commitQuestionSheetCardEdit is the one place a card edit lands",
+// View switch is behaviour, not a source pin: Cards hides the page surface and
+// shows #question-sheet-cards; Page does the reverse; the choice is a project
+// field and is saved. (Was harvest-ux / writingFlow string pins.)
+app.run(`
+  window.__qsViewSaves = 0;
+  saveDeskState = async () => { window.__qsViewSaves += 1; return true; };
+`);
+app.run('setQuestionSheetView("page")');
+test.assert(
+  app.run('getActiveProject().questionSheetView') === "page"
+    && !app.run("questionSheetCardsIsOpen()")
+    && app.run('document.getElementById("question-sheet-cards").classList.contains("is-hidden")'),
+  "Question Sheet view changes the cards DOM: Page hides the deck",
+);
+test.assert(app.run("window.__qsViewSaves") >= 1, "and changing the view is saved");
+app.run('setQuestionSheetView("cards")');
+test.assert(
+  app.run('getActiveProject().questionSheetView') === "cards"
+    && app.run("questionSheetCardsIsOpen()")
+    && !app.run('document.getElementById("question-sheet-cards").classList.contains("is-hidden")')
+    && app.run('document.querySelectorAll("#question-sheet-cards [data-qs-card-body]").length') === 12,
+  "Cards shows the twelve-card deck again from the project's own field",
 );
 
-// --- Per-project, the way the task asked ------------------------------------
-
-test.assertIncludes(writingFlow, "project.questionSheetView", "the chosen view is a field on the project record");
-test.assertMatches(
-  writingFlow,
-  /function setQuestionSheetView\(mode\)[\s\S]*?saveDeskState\(\);/,
-  "and changing it is saved",
+// Photographed notes: Add Photo opens the one Choose-button picker; files are
+// stored under the sheet's own surface (not TeachText's). (Was teachtext
+// string pins on window.ts.)
+app.run(`
+  window.__qsPicker = null;
+  const __realPicker = openTransientFilePicker;
+  openTransientFilePicker = (opts) => { window.__qsPicker = opts; };
+  window.__restoreQsPicker = () => { openTransientFilePicker = __realPicker; };
+`);
+app.run("addQuestionSheetPhotos()");
+test.assert(
+  app.run('Boolean(window.__qsPicker) && window.__qsPicker.multiple === true && typeof window.__qsPicker.onSelect === "function"'),
+  "the Question Sheet can take a photo through the shared picker",
 );
+test.assert(
+  app.run("window.__qsPicker.accept === IMAGE_ATTACHMENT_ACCEPT"),
+  "photos use the one Choose-button picker, not a permanent file input",
+);
+app.run("window.__restoreQsPicker()");
+app.run(`
+  window.__qsBuildOpts = null;
+  const __realBuild = buildImageAttachments;
+  buildImageAttachments = async (files, options) => {
+    window.__qsBuildOpts = options;
+    return [{
+      id: "qs-photo-1",
+      projectId: String(options.projectId || ""),
+      surface: String(options.surface || ""),
+      name: "note.png",
+      alt: "note",
+      type: "image/png",
+      size: 4,
+      originalDataUrl: "data:image/png;base64,xx",
+      previewDataUrl: "data:image/png;base64,xx",
+      width: 1, height: 1, previewWidth: 1, previewHeight: 1, previewSize: 1,
+      createdAt: new Date().toISOString(),
+    }];
+  };
+  window.__restoreQsBuild = () => { buildImageAttachments = __realBuild; };
+`);
+await app.run('addQuestionSheetPhotoFiles([{ name: "note.png", type: "image/png", size: 4 }])');
+test.assert(
+  app.run("window.__qsBuildOpts && window.__qsBuildOpts.surface === QUESTION_SHEET_PHOTO_SURFACE"),
+  "sheet photos are stored under their own surface",
+);
+test.assert(
+  app.run('getQuestionSheetPhotos().some((photo) => photo.id === "qs-photo-1")'),
+  "and the sheet's photo strip reads them back",
+);
+app.run("window.__restoreQsBuild()");
 
 // --- Menu wiring: View ▸ Page / Cards, Finder's checked-item grammar ---
 

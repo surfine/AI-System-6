@@ -51,13 +51,13 @@ export async function enterWritingStudio(page) {
 /** Dispatch one of the app's registered actions (same path as a menu click). */
 export async function runAction(page, action) {
   await page.evaluate((name) => {
-    if (typeof handleAction !== "function") throw new Error("handleAction missing");
-    return handleAction(name);
+    if (typeof window.AISystem6Actions?.handleAction !== "function") throw new Error("window.AISystem6Actions.handleAction missing");
+    return window.AISystem6Actions.handleAction(name);
   }, action);
 }
 
 export async function openWindow(page, name) {
-  await page.evaluate((windowName) => openWindow(windowName), name);
+  await page.evaluate((windowName) => window.AISystem6WindowManager.openWindow(windowName), name);
   try {
     await page.waitForFunction((windowName) => {
       const win = document.querySelector(`[data-window="${windowName}"]`);
@@ -102,7 +102,7 @@ export async function createProject(page, name = E2E_PROJECT_NAME) {
         return false;
       }
       return new Promise((resolve) => {
-        const open = indexedDB.open("ai-system-6-db");
+        const open = indexedDB.open("ai-system-6-store");
         open.onsuccess = () => {
           const database = open.result;
           const tx = database.transaction("projects", "readonly");
@@ -214,14 +214,14 @@ export async function enableMultiFinder(page) {
     if (typeof ensureRunningApp === "function") ensureRunningApp("writingStudio", "quickDraft");
     if (typeof renderMultiFinderMenu === "function") renderMultiFinderMenu();
     if (typeof updateMenuState === "function") updateMenuState();
-    await saveDeskState();
+    await window.AISystem6DeskState.saveDeskState();
   });
 }
 
 /** Read every IndexedDB store of the app database as plain data. */
 export async function dumpIndexedDb(page) {
   return page.evaluate(async () => {
-    const open = indexedDB.open("ai-system-6-db");
+    const open = indexedDB.open("ai-system-6-store");
     const db = await new Promise((resolve, reject) => {
       open.onsuccess = () => resolve(open.result);
       open.onerror = () => reject(open.error);
@@ -253,11 +253,11 @@ export async function closeToEmptyDesk(page) {
       .filter((win) => !win.classList.contains("is-hidden") && !win.classList.contains("is-app-hidden"));
     for (const win of visible) {
       const name = win.dataset.window;
-      if (name && !["guide", "welcomeDisk"].includes(name) && typeof closeWindow === "function") {
-        await closeWindow(name, true);
+      if (name && !["guide", "welcomeDisk"].includes(name) && typeof window.AISystem6WindowManager?.closeWindow === "function") {
+        await window.AISystem6WindowManager.closeWindow(name, true);
       }
     }
-    if (typeof saveDeskState === "function") await saveDeskState();
+    if (typeof window.AISystem6DeskState?.saveDeskState === "function") await window.AISystem6DeskState.saveDeskState();
     // The pagehide handler saves the working session, but an async IndexedDB
     // write can be dropped by the unload. Flush it explicitly and give the
     // transaction a beat before navigating.

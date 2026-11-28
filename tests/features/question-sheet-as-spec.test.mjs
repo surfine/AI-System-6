@@ -17,6 +17,7 @@
 //            along with the rest of the constraints.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("question-sheet-as-spec");
@@ -24,7 +25,8 @@ const test = createFeatureTest("question-sheet-as-spec");
 const questionSheet = read("app/core/question-sheet.js");
 const translation = read("app/features/translation.js");
 
-const context = vm.createContext({ window: {}, Math, currentLanguage: "zh" });
+const context = vm.createContext({ window: {}, Math, currentLanguage: "zh" })
+installTrBridge(context);;
 vm.runInContext(read("app/core/markdown.js"), context);
 vm.runInContext(questionSheet, context);
 

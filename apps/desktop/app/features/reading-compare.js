@@ -1,10 +1,11 @@
+// @ts-check
 // ClioWorks unified spec (R07): comparison and challenge. A comparison
 // carries its two (or more) anchored sides, lists the differences first —
 // object, date, definition, condition — and only then offers an explanation.
 // A contradiction is never adjudicated without evidence: the module marks
 // what would settle it instead. "凭什么" and "怎样推翻" produce evidence
 // paths or open questions, not verdicts. Lazy.
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
   if (root.AISystem6ReadingCompare) return;
 
@@ -16,7 +17,9 @@
     en: { object: "Object", date: "Date", definition: "Definition", condition: "Condition" },
   });
 
+  /** @param {any} [facet] @param {any} [language] */
   function facetLabel(facet, language = "zh") {
+    /** @type {any} */
     const table = FACET_LABELS[language === "en" ? "en" : "zh"] || FACET_LABELS.zh;
     return table[facet] || facet;
   }
@@ -24,7 +27,9 @@
   /** One difference row: which facet differs, what each side actually says
    * (quotes from the anchored ends), and whether the two sides genuinely
    * conflict on it. A side with no quote on the facet contributes "unknown",
-   * not a guess. */
+   * not a guess.
+   * @param {any} [arg0]
+    */
   function buildDifference({ facet, sides } = {}) {
     if (!FACETS.includes(String(facet || ""))) return null;
     const entries = (Array.isArray(sides) ? sides : [])
@@ -35,9 +40,10 @@
       }))
       .filter((side) => side.label);
     if (entries.length < 2) return null;
+    /** @type {any} */
     const stated = entries.filter((side) => side.says);
     const differs = stated.length >= 2
-      && stated.some((side) => side.says !== stated[0].says);
+      && stated.some((/** @type {any} */ side) => side.says !== stated[0].says);
     return {
       facet,
       sides: entries,
@@ -48,7 +54,9 @@
 
   /** The comparison record: sides first (each an anchored ref with its own
    * label), then differences, then — only then — an optional explanation
-   * that cites which differences it rests on. */
+   * that cites which differences it rests on.
+   * @param {any} [arg0]
+    */
   function buildComparison({ sides, differences, explanation } = {}) {
     const anchored = (Array.isArray(sides) ? sides : [])
       .filter((side) => side?.ref?.selectors?.[0]?.quote && String(side.label || "").trim());
@@ -72,7 +80,10 @@
   /** 没有依据不裁定矛盾: a pair of differing sides is only a CONFLICT when
    * the caller supplies evidence that both sides describe the same object
    * under the same conditions. Otherwise the module returns what would
-   * settle it — an open question, not a verdict. */
+   * settle it — an open question, not a verdict.
+   * @param {any} [difference]
+   * @param {any} [arg1]
+    */
   function adjudicate(difference, { sameObjectEvidence = null } = {}) {
     if (!difference || difference.differs !== true) {
       return { verdict: "no-difference", needs: [] };
@@ -89,7 +100,9 @@
 
   /** "凭什么" — the evidence path for an accepted claim: the anchored quote
    * plus what would check it. "怎样推翻" — what would count against it.
-   * Both are questions to run, not verdicts. */
+   * Both are questions to run, not verdicts.
+   * @param {any} [arg0]
+    */
   function challengePaths({ claim, supportingRef } = {}) {
     const quote = String(supportingRef?.selectors?.[0]?.quote || "").trim();
     const asserted = String(claim || "").trim();

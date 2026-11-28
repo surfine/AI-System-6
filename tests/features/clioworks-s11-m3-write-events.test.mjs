@@ -809,6 +809,24 @@ const run = async () => {
     if (cancel) cancel.dispatchEvent(v.make("click"));
     await tick();
   }
+
+  // An unknown kind shows its detail only when the detail is not plain ASCII
+  // (a sentence in the writer's language); any ASCII detail, a tab included, is
+  // the codec talking, and the line says 其他 instead.
+  {
+    const adapter = await fresh();
+    adapter.exportReport = async () => ({ converted: [], lost: [{ kind: "zz-unknown", what: "zz-unknown", detail: "tab\tand ascii" }, { kind: "zz-unknown", what: "zz-unknown", detail: "页眉里的艺术字" }] });
+    caretAt(adapter, LAST, 0);
+    beforeinput("insertText", "词");
+    v.fire(scroller(), "keydown", { key: "s", metaKey: true });
+    await tick();
+    const shown = [...doc.querySelectorAll(".cw-layer .cw-alert li")].map((li) => li.textContent);
+    test.assert(shown.join("|") === "clio_write_loss_line:clio_write_loss_at_document|clio_write_lost_kind_other|clio_write_loss_line:clio_write_loss_at_document|页眉里的艺术字",
+      `an ASCII detail with a control character still reads 其他, a detail in the writer's words is shown (${shown.join(" | ")})`);
+    const cancel = doc.querySelector('.cw-alert [data-choice="cancel"]');
+    if (cancel) cancel.dispatchEvent(v.make("click"));
+    await tick();
+  }
 };
 
 try {

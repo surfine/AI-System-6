@@ -22,7 +22,9 @@
 // the loader's order, the translations, the stylesheet), the way the N14
 // contract treats its windoid.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read, codeOnly } from "../helpers/feature-test-harness.mjs";
+import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
 import { loadScripts, makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
 
 const test = createFeatureTest("clioworks-n8-review");
@@ -80,7 +82,9 @@ function makeDeskContext() {
   context.project = project;
   context.window = context;
   context.globalThis = context;
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
+  installDeskStateBridge(context);
   vm.runInContext(read("app/vendor/clioworks-v3/manuscript-roundtrip.js"), context, { filename: "engine" });
   vm.runInContext(read("app/core/word-diff.js"), context, { filename: "word-diff" });
   // markdown-editor.js has no top-level statements; it contributes mdeApply.
@@ -390,7 +394,8 @@ test.assert(freshThreeWay.every((row) => row.currentStatus === "gone"),
 // The same assembly the N14 contract uses: the real word-export generator in
 // the S11 VM, the real marked lexer for the manuscript's tokens.
 
-const markedContext = vm.createContext({});
+const markedContext = vm.createContext({})
+installTrBridge(markedContext);;
 markedContext.globalThis = markedContext;
 markedContext.self = markedContext;
 markedContext.window = markedContext;

@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 
 import { execFileSync } from "node:child_process";
+import { stripTypeScriptTypes } from "node:module";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parse } from "acorn";
+import { transformSync } from "esbuild";
 import {
   assertValidAuditArtifacts,
   higAuditSchemaVersion,
@@ -160,6 +162,36 @@ function markupRecords(markup, file, { baseLine = 1, baseColumn = 0 } = {}) {
     }
   }
   return records;
+}
+
+/** A .js file as it is; a .ts file with its types blanked in place; a .tsx file through esbuild (JSX has no in-place strip). */
+function readIslandAwareSource(path) {
+  const source = readFileSync(path, "utf8");
+  if (path.endsWith(".tsx")) return transformSync(source, { loader: "tsx", jsx: "transform", jsxFactory: "h", jsxFragment: "Fragment", format: "esm" }).code;
+  if (path.endsWith(".ts")) return stripTypeScriptTypes(source, { mode: "strip" });
+  return source;
+}
+
+/** The top-level bindings a module takes from relative .ts / .tsx imports, under their local names. */
+function relativeImportBindings(path, source) {
+  const result = new Map();
+  if (!/\.tsx?$/.test(path)) return result;
+  for (const statement of parseJs(source).body) {
+    if (statement.type !== "ImportDeclaration" || !/^\.\.?\/.*\.tsx?$/.test(String(statement.source.value))) continue;
+    const target = resolve(dirname(path), String(statement.source.value));
+    let bindings;
+    try {
+      bindings = resolveBindings(parseJs(readIslandAwareSource(target)));
+    } catch {
+      continue;
+    }
+    for (const specifier of statement.specifiers) {
+      if (specifier.type !== "ImportSpecifier") continue;
+      const imported = specifier.imported.name ?? specifier.imported.value;
+      if (bindings.has(imported)) result.set(specifier.local.name, bindings.get(imported));
+    }
+  }
+  return result;
 }
 
 function listFilesRecursively(directory, predicate) {
@@ -415,9 +447,11 @@ function sourceTextFor(node) {
   return property ? `${property}()` : "";
 }
 
-export function inspectJavaScriptSource(source, file = "fixture.js") {
+export function inspectJavaScriptSource(source, file = "fixture.js", importedBindings = new Map()) {
   const ast = parseJs(source);
-  const bindings = resolveBindings(ast);
+  // A TS window imports its constant tables (command names, menu rows) from
+  // its own model module; those bindings resolve as if they were declared here.
+  const bindings = new Map([...importedBindings, ...resolveBindings(ast)]);
   const markup = [];
   const applications = [];
   const actionHandlers = [];
@@ -474,6 +508,15 @@ export function inspectJavaScriptSource(source, file = "fixture.js") {
     if (node.type === "CallExpression" && ["registerCommand", "registerLazyCommand"].includes(memberName(node.callee))) {
       const action = staticString(node.arguments[0]);
       if (action) actionHandlers.push(Object.freeze({ action, handler: nodeSource(source, node.arguments[1]), location: sourceLocation(file, node) }));
+    }
+
+    // An admission row's `command` is registered by app-admissions.js itself
+    // (registerLazyCommand(command, { ensure: load }) for every row), the only
+    // handler an extracted app's open command has.
+    if (/app\/core\/app-admissions\.js$/.test(String(file)) && node.type === "Property"
+      && (node.key?.name === "command" || node.key?.value === "command")) {
+      const action = staticString(node.value);
+      if (action) actionHandlers.push(Object.freeze({ action, handler: "admission row", location: sourceLocation(file, node) }));
     }
 
     if (node.type === "CallExpression" && node.callee.type === "Identifier" && node.callee.name === "menuItem") {
@@ -549,9 +592,23 @@ export function inspectJavaScriptSource(source, file = "fixture.js") {
       }
     }
 
-    if (node.type === "CallExpression" && node.callee.type === "Identifier" && ["openWindow", "closeWindow"].includes(node.callee.name)) {
-      const windowName = staticString(node.arguments[0]);
-      if (windowName) windowCalls.push(Object.freeze({ operation: node.callee.name, windowName, location: sourceLocation(file, node), handler: nodeSource(source, node) }));
+    if (node.type === "CallExpression") {
+      // The window manager's open/close calls are either the classic bare
+      // identifier or the namespace member (P4 pre-B moved the read face, the
+      // write calls followed); both are the same interaction evidence.
+      const managerMember = node.callee.type === "MemberExpression"
+        && node.callee.object?.type === "MemberExpression"
+        && node.callee.object.object?.name === "window"
+        && node.callee.object.property?.name === "AISystem6WindowManager"
+        ? node.callee.property?.name
+        : "";
+      const operation = node.callee.type === "Identifier"
+        ? node.callee.name
+        : managerMember;
+      if (["openWindow", "closeWindow"].includes(operation)) {
+        const windowName = staticString(node.arguments[0]);
+        if (windowName) windowCalls.push(Object.freeze({ operation, windowName, location: sourceLocation(file, node), handler: nodeSource(source, node) }));
+      }
     }
 
     if (node.type === "CallExpression" && memberName(node.callee) === "addEventListener") {
@@ -727,7 +784,16 @@ export async function buildHigInteractionAudit({
   const htmlFile = join(absoluteRoot, "apps", "desktop", "index.html");
   const appDirectory = join(absoluteRoot, "apps", "desktop", "app");
   const registryFile = join(absoluteRoot, "tooling", "interface-guidelines-contract.mjs");
-  const javascriptFiles = listFilesRecursively(appDirectory, (path) => path.endsWith(".js"));
+  // app/islands/ holds generated, minified bundles: their identifiers are
+  // mangled, so a command registered there is invisible to this scan. The
+  // windows they are built from are read at their TypeScript sources instead
+  // (packages/desk-islands/src), types stripped in place so lines still match.
+  const islandsDirectory = join(appDirectory, "islands");
+  const islandSourceDirectory = join(absoluteRoot, "packages", "desk-islands", "src");
+  const javascriptFiles = [
+    ...listFilesRecursively(appDirectory, (path) => path.endsWith(".js") && !path.startsWith(islandsDirectory + sep)),
+    ...listFilesRecursively(islandSourceDirectory, (path) => /\.tsx?$/.test(path) && !path.endsWith(".d.ts")),
+  ];
   const sourceFiles = [htmlFile, ...javascriptFiles, registryFile];
   const rel = (path) => relative(absoluteRoot, path).split(sep).join("/");
   const html = readFileSync(htmlFile, "utf8");
@@ -737,9 +803,9 @@ export async function buildHigInteractionAudit({
   let totalAstNodesVisited = 0;
   for (const path of javascriptFiles) {
     const file = rel(path);
-    const source = readFileSync(path, "utf8");
+    const source = readIslandAwareSource(path);
     try {
-      const scan = inspectJavaScriptSource(source, file);
+      const scan = inspectJavaScriptSource(source, file, relativeImportBindings(path, source));
       totalAstNodesVisited += scan.nodesVisited;
       scans.push({ file, source, scan });
       allMarkup.push(...scan.markup);
@@ -969,7 +1035,26 @@ export async function buildHigInteractionAudit({
     ? [{ prefix: "set-theme-", ids: releaseReadyAppearanceIds(join(appDirectory, "core", "theme-registry.js")) }]
     : [];
 
-  for (const { action, locations } of findUnhandledSurfacedActions({ markup: allMarkup, scans, actionFamilies })) {
+  // An extracted app's menu rows (its app.manifest.json) are handled inside
+  // its frame: the desk forwards them as menu.command. A desk shortcut that
+  // names one of those actions therefore has a handler, in the app.
+  const appsDirectory = join(appDirectory, "..", "apps");
+  const frameHandlers = [];
+  const collectFrameActions = (items = []) => {
+    for (const item of items) {
+      if (item?.action) frameHandlers.push(Object.freeze({ action: item.action, handler: "app manifest menu", location: Object.freeze({ file: "app.manifest.json", line: 0 }) }));
+      if (Array.isArray(item?.items)) collectFrameActions(item.items);
+    }
+  };
+  for (const entry of readdirSync(appsDirectory, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name.startsWith("_")) continue;
+    let manifest = null;
+    try { manifest = JSON.parse(readFileSync(join(appsDirectory, entry.name, "app.manifest.json"), "utf8")); } catch { continue; }
+    for (const win of manifest?.windows || []) collectFrameActions(win.menus || []);
+  }
+  const scansWithFrames = [...scans, { scan: { actionHandlers: frameHandlers } }];
+
+  for (const { action, locations } of findUnhandledSurfacedActions({ markup: allMarkup, scans: scansWithFrames, actionFamilies })) {
     findings.push(finding({
       id: `unhandled-action-${action.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`,
       ruleId: "UNHANDLED_SURFACED_ACTION",

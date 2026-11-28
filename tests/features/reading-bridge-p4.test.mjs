@@ -7,6 +7,7 @@
 // citations must live inside the allowed passages. Drives the REAL lazy
 // reading bridge with the REAL vendored contracts.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import * as contracts from "../../apps/desktop/app/vendor/unified-spec/contracts.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
@@ -27,7 +28,8 @@ context.clioRunHash = (text) => {
   }
   return hash.toString(36);
 };
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 vm.runInContext(bridgeSource, context, { filename: "reading-bridge.vm.js" });
 const bridge = context.window.AISystem6ReadingBridge;
 test.assert(!!bridge && typeof bridge.snapshotFromReaderPage === "function"

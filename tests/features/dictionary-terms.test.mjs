@@ -6,18 +6,19 @@
 // a word was switched off by a missing button.
 //
 // This contract holds the whole path open: the door in the Dictionary window,
-// the record it writes, and the line the model actually reads.
+// the record it writes, and the line the model actually reads. The window moved
+// whole into TypeScript (stack plan P3), so the behaviour runs through the real
+// lazy loader and the installed names, not a bare source read.
 
 import vm from "node:vm";
-import { webcrypto } from "node:crypto";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
 
 const test = createFeatureTest("dictionary-terms");
 const indexHtml = read("index.html");
-const dictionary = read("app/features/dictionary-help.js");
 const actions = read("app/core/actions.js");
-const windowManager = read("app/core/window-manager.js");
 const windowRegistrySource = read("app/core/window-registry.js");
 const chatMessages = read("app/core/chat-messages.js");
 const projectDisk = read("app/features/project-disk.js");
@@ -51,115 +52,107 @@ test.assertIncludes(projectDisk, "dictionaryTerms: []", "a new project still sta
 
 // ---- The record -------------------------------------------------------------
 
-function fakeElement() {
-  const element = {
-    value: "",
-    textContent: "",
-    disabled: false,
-    isConnected: true,
-    className: "",
-    children: [],
-    classList: { toggle() {}, add() {}, remove() {} },
-    addEventListener() {},
-    focus() {},
-    append(...nodes) { element.children.push(...nodes); },
-    replaceChildren() { element.children = []; },
-    setAttribute() {},
+const vmw = createAppBootVm();
+await vmw.settleBoot();
+await vmw.run("AISystem6LazyLoader.ensureDictionaryHelpModule()");
+await vmw.waitFor(() => vmw.run("!!window.AISystem6DictionaryHelpLoaded"));
+test.assert(vmw.run("!!window.AISystem6DictionaryHelpLoaded"), "the real lazy loader brings the Dictionary module into the running app");
+test.assert(
+  vmw.run("typeof renderDictionaryWords === 'function' && typeof keepDictionaryWord === 'function' && typeof deleteDictionaryWord === 'function'"),
+  "the loaded module installs the names the window's actions call",
+);
+
+// A project the writer owns, and spies for the two side effects the record
+// contract names: one desk save per keep, and the status line's last message.
+vmw.run(`(() => {
+  window.__dictStatuses = [];
+  window.__dictSaves = 0;
+  const realSetStatus = setStatus;
+  setStatus = (message) => { window.__dictStatuses.push(String(message)); realSetStatus(message); };
+  saveDeskState = () => { window.__dictSaves += 1; return Promise.resolve(true); };
+  const project = {
+    id: "p1",
+    name: "Dictionary Terms",
+    createdAt: "2026-11-20T00:00:00.000Z",
+    updatedAt: "2026-11-20T00:00:00.000Z",
+    dictionaryTerms: [],
   };
-  return element;
-}
+  projects.length = 0;
+  projects.push(project);
+  activeProjectId = "p1";
+  selectedProjectId = "p1";
+})()`);
 
-const fields = {
-  "#dictionary-word-list": fakeElement(),
-  "#dictionary-words-count": fakeElement(),
-  "#dictionary-entry-definition": fakeElement(),
-  "#dictionary-entry-avoid": fakeElement(),
-  "#dictionary-keep-word": fakeElement(),
-  "#dictionary-delete-word": fakeElement(),
-};
+vmw.run('document.querySelector("#dictionary-query").value = "aunt-voice";');
+vmw.run(`
+  document.querySelector("#dictionary-entry-definition").value = "the flat way she talks about money. Not warmth.";
+  document.querySelector("#dictionary-entry-avoid").value = "heartfelt, journey , tapestry";
+`);
+vmw.run("keepDictionaryWord()");
 
-const project = { id: "p1", dictionaryTerms: [] };
-let saves = 0;
-const statuses = [];
-
-const context = vm.createContext({
-  crypto: webcrypto,
-  window: {},
-  console,
-  document: {
-    querySelector: (selector) => (selector === '[data-window="dictionary"]'
-      ? { querySelector: (id) => fields[id] || null }
-      : null),
-    createElement: () => fakeElement(),
-  },
-  currentLanguage: "en",
-  systemDictionaryEntries: [],
-  dictionaryQueryInput: { value: "" },
-  dictionaryTermEl: fakeElement(),
-  dictionarySourceEl: fakeElement(),
-  dictionaryResultEl: null,
-  dictionaryRecentEl: null,
-  getActiveProject: () => project,
-  saveDeskState: () => { saves += 1; },
-  setStatus: (message) => statuses.push(message),
-  t: (key, value) => (value === undefined ? key : `${key}:${value}`),
-  // Keeping a word redraws the result card, which the shared normaliser builds.
-  detectTextLanguage: () => "en",
-  selectionLabelForContext: () => "",
-  sourceContextText: () => "",
-  currentTranslationModel: () => "",
-  escapeHtml: (value) => String(value),
-  markdownToSystemHtml: (value) => String(value),
-  languageDisplayName: (value) => String(value),
-});
-
-vm.runInContext(dictionary, context);
-
-context.fillDictionaryEntry("aunt-voice");
-fields["#dictionary-entry-definition"].value = "the flat way she talks about money. Not warmth.";
-fields["#dictionary-entry-avoid"].value = "heartfelt, journey , tapestry";
-context.keepDictionaryWord();
-
-test.assert(project.dictionaryTerms.length === 1, "keeping a word writes it into the project the model already reads");
-const kept = project.dictionaryTerms[0];
+test.assert(vmw.run("getActiveProject().dictionaryTerms.length") === 1, "keeping a word writes it into the project the model already reads");
+const kept = vmw.run("getActiveProject().dictionaryTerms[0]");
 test.assert(kept.term === "aunt-voice", "the record keeps the writer's term");
 test.assert(kept.definition === "the flat way she talks about money. Not warmth.", "the record keeps the writer's own sense of it");
 test.assert(
   Array.isArray(kept.avoid) && kept.avoid.join("|") === "heartfelt|journey|tapestry",
-  "the ban list is stored as separate words, whatever spacing the writer used"
+  "the ban list is stored as separate words, whatever spacing the writer used",
 );
-test.assert(saves === 1, "keeping a word saves the desk once");
+test.assert(vmw.run("window.__dictSaves") === 1, "keeping a word saves the desk once");
+test.assert(
+  vmw.run('Array.from(document.querySelectorAll("#dictionary-word-list .dictionary-word-row")).map((row) => row.querySelector("b")?.textContent).join("|")') === "aunt-voice"
+    && vmw.run('document.querySelector("#dictionary-words-count").textContent') === "1",
+  "keeping a word redraws the writer's own list with that word in it",
+);
 
 // Keeping the same word again corrects the entry instead of growing a second one.
-fields["#dictionary-entry-definition"].value = "the flat way she talks about money.";
-context.keepDictionaryWord();
-test.assert(project.dictionaryTerms.length === 1, "keeping a term twice corrects the entry instead of duplicating it");
-test.assert(project.dictionaryTerms[0].definition === "the flat way she talks about money.", "the correction wins");
+vmw.run('document.querySelector("#dictionary-entry-definition").value = "the flat way she talks about money.";');
+vmw.run("keepDictionaryWord()");
+test.assert(vmw.run("getActiveProject().dictionaryTerms.length") === 1, "keeping a term twice corrects the entry instead of duplicating it");
+test.assert(vmw.run("getActiveProject().dictionaryTerms[0].definition") === "the flat way she talks about money.", "the correction wins");
 
 // A verb that cannot work says so instead of doing nothing.
-fields["#dictionary-entry-definition"].value = "";
-context.fillDictionaryEntry("the handover");
-context.keepDictionaryWord();
-test.assert(project.dictionaryTerms.length === 1, "a word with no definition is not kept");
+vmw.run('document.querySelector("#dictionary-query").value = "the handover"; document.querySelector("#dictionary-entry-definition").value = "";');
+vmw.run("keepDictionaryWord()");
+test.assert(vmw.run("getActiveProject().dictionaryTerms.length") === 1, "a word with no definition is not kept");
+// The entry on screen is still the kept one (aunt-voice), so the length alone
+// cannot tell a refusal from an overwrite: the kept definition must survive it,
+// and the refused word must not be anywhere in the list.
+test.assert(vmw.run("getActiveProject().dictionaryTerms[0].definition") === "the flat way she talks about money."
+  && !vmw.run("getActiveProject().dictionaryTerms.some((term) => /handover/.test(JSON.stringify(term)))"),
+  "a refused keep leaves the kept entry as it was and adds nothing");
 test.assert(
-  statuses[statuses.length - 1] === "dictionary_keep_needs_definition",
-  "the window says what is missing rather than failing in silence"
+  vmw.run("window.__dictStatuses[window.__dictStatuses.length - 1] === tr(\"dictionary_keep_needs_definition\")"),
+  "the window says what is missing rather than failing in silence",
 );
 
-context.deleteDictionaryWord();
-test.assert(project.dictionaryTerms.length === 0, "deleting the selected word removes it from the project");
+vmw.run("deleteDictionaryWord()");
+test.assert(vmw.run("getActiveProject().dictionaryTerms.length") === 0, "deleting the selected word removes it from the project");
+
+// A lookup draws the empty shell first, the writer fills in the ban list while
+// the model works, then the answer arrives for the same word: the answer drafts
+// the definition and leaves the writer's ban list alone.
+vmw.run('renderDictionaryResult({ term: "ledger-voice" }, "loading")');
+vmw.run('document.querySelector("#dictionary-entry-avoid").value = "heartfelt, journey";');
+vmw.run('renderDictionaryResult({ term: "ledger-voice", definition: "the voice of a bookkeeper." })');
+test.assert(
+  vmw.run('document.querySelector("#dictionary-entry-definition").value') === "the voice of a bookkeeper."
+    && vmw.run('document.querySelector("#dictionary-entry-avoid").value').split(/[,、]\s*/).join("|") === "heartfelt|journey",
+  "an answer for the word on screen drafts the definition and keeps the ban list the writer typed",
+);
 
 // ---- The line the model reads ----------------------------------------------
 
 const formatterSource = chatMessages.slice(
   chatMessages.indexOf("function formatProjectDictionaryTermsForContext"),
-  chatMessages.indexOf("function sideAskAnswerStyleInstruction")
+  chatMessages.indexOf("function sideAskAnswerStyleInstruction"),
 );
 const formatterContext = vm.createContext({
   currentLanguage: "en",
   clipContextContent: (text) => text,
   getActiveProject: () => null,
-});
+})
+installTrBridge(formatterContext);;
 vm.runInContext(formatterSource, formatterContext);
 
 const line = formatterContext.formatProjectDictionaryTermsForContext({
@@ -170,7 +163,7 @@ test.assertIncludes(line, "never use: heartfelt, journey", "the writer's ban lis
 test.assertIncludes(
   chatMessages,
   'never use a word listed after \\"never use\\" — use the writer\'s term instead',
-  "the request tells the model the ban list is an instruction, not a note"
+  "the request tells the model the ban list is an instruction, not a note",
 );
 test.assertIncludes(chatMessages, "遇到「不要用」列出的词就换成写作者的说法", "the Chinese request carries the same rule");
 

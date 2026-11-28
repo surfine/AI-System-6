@@ -1,3 +1,4 @@
+// @ts-check
 // Edit kernel: the layers panel and the inspector every canvas shares.
 //
 // Cover Glass had a layer list of its own; the ClioChart canvas, the ClioStage
@@ -19,10 +20,11 @@
 // select harness's .select-wrap, native inputs) and the shared lazy sheet
 // styles/99-edit-kernel.css.
 
-(function installEditLayers(root) {
+(function installEditLayers(/** @type {any} */ root) {
   if (root.AISystem6EditLayers) return;
 
-  const text = (key, fallback) => (typeof t === "function" ? t(key) : fallback);
+  /** @param {any} [key] @param {any} [fallback] */
+  const text = (key, fallback) => (typeof tr === "function" ? tr(key) : fallback);
 
   /**
    * @param {{
@@ -87,13 +89,15 @@
       list.replaceChildren(fragment);
     }
 
+    /** @param {any} [fromId] @param {any} [toId] */
     function idsBetween(fromId, toId) {
       const ids = options.items().map((item) => item.id);
-      const [a, b] = [ids.indexOf(fromId), ids.indexOf(toId)].sort((x, y) => x - y);
+      const [a, b] = /** @type {[number, number]} */ ([ids.indexOf(fromId), ids.indexOf(toId)].sort((x, y) => x - y));
       return a < 0 || b < 0 ? [toId] : ids.slice(a, b + 1);
     }
 
     list.addEventListener("click", (event) => {
+      /** @type {any} */
       const row = /** @type {HTMLElement} */ (event.target).closest(".edit-kernel-layer");
       if (!row) return;
       const id = row.dataset.layer || "";
@@ -113,6 +117,7 @@
 
     list.addEventListener("dblclick", (event) => {
       const name = /** @type {HTMLElement} */ (event.target).closest(".edit-kernel-layer-name");
+      /** @type {any} */
       const row = name?.closest(".edit-kernel-layer");
       if (!name || !row || !options.onRename) return;
       const field = document.createElement("input");
@@ -123,6 +128,7 @@
       field.focus();
       field.select();
       let done = false;
+      /** @param {any} [keep] */
       const finish = (keep) => {
         if (done) return;
         done = true;
@@ -140,6 +146,7 @@
     });
 
     list.addEventListener("dragstart", (event) => {
+      /** @type {any} */
       const row = /** @type {HTMLElement} */ (event.target).closest(".edit-kernel-layer");
       if (!row) return;
       dragId = row.dataset.layer || "";
@@ -158,6 +165,7 @@
     list.addEventListener("drop", (event) => {
       if (!dragId) return;
       event.preventDefault();
+      /** @type {any} */
       const row = /** @type {HTMLElement} */ (event.target).closest(".edit-kernel-layer");
       const ids = options.items().map((item) => item.id);
       let index = row ? Number(row.dataset.index) : ids.length - 1;
@@ -196,6 +204,7 @@
     form.setAttribute("aria-label", options.label || text("edit_kernel_inspector", "Info"));
     host.append(form);
 
+    /** @param {any} [field] */
     function control(field) {
       const id = `edit-kernel-field-${field.id}`;
       const row = document.createElement("div");
@@ -204,12 +213,13 @@
       const label = document.createElement("label");
       label.htmlFor = id;
       label.textContent = field.label;
+      /** @type {any} */
       let input;
       if (field.type === "select") {
         const wrap = document.createElement("div");
         wrap.className = "select-wrap";
         input = document.createElement("select");
-        (field.options || []).forEach((option) => {
+        (field.options || []).forEach((/** @type {any} */ option) => {
           const element = document.createElement("option");
           element.value = option.value;
           element.textContent = option.label;

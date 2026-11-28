@@ -173,13 +173,17 @@ body[data-theme="drawing-board"] {
      than the WindowBlinds port the derived block was sampled from: title bar
      and frame 223,216,206, content 246,239,228, menu bar 229,219,205, pencil
      lines 90-126 grey, title text 90,90,88. */
-  --system-titlebar-active-bg: url("./assets/themes/drawing-board/paper-ppat-7120.png") left top / 128px 128px repeat, #e0d9cf;
-  --system-titlebar-inactive-bg: #e6dfd6;
+  --system-titlebar-active-bg: transparent;
+  /* Both bars are the frame pictures (the window-frame tokens below), so
+     neither paints a fill of its own. */
+  --system-titlebar-inactive-bg: transparent;
   --system-titlebar-background-origin: border-box;
   --system-titlebar-background-clip: border-box;
-  --titlebar-border: 1px solid #6c6b69;
+  --titlebar-border: 1px solid transparent;
   --titlebar-title-bg: transparent;
-  --titlebar-title-fg: #5a5a58;
+  /* Title text #313131: the 8.5 date-time capture read 1:1 in Infinite Mac
+     (clio EVIDENCE); the journal screenshots' 90,90,88 were not 1:1. */
+  --titlebar-title-fg: #313131;
   /* Desktop: ppat 7115, the theme's 256x128 sheet of construction drawings. */
   --desktop: #e2dbd1;
   --desktop-surface: url("./assets/themes/drawing-board/desktop-ppat-7115.png") left top / 256px 128px repeat, #e2dbd1;
@@ -189,6 +193,13 @@ body[data-theme="drawing-board"] {
   --pane-bg: #f5eee3;
   --menu-bar-bg: url("./assets/themes/drawing-board/paper-ppat-7120.png") left top / 128px 128px repeat, #e5dbcd;
   --menu-bar-shadow: none;
+  /* Mac OS 8.5 with the theme shows 22 rows of the menu bar picture and
+     18px menu items (clio.css EVIDENCE, Drawing Board menu bar and menus,
+     frames file-menu, edit-menu, control-panels-menu). Platinum's are 20
+     and 16. */
+  --system-menu-height: 22px;
+  --menu-item-min-height: 18px;
+  --menu-item-line-height-menu: 18px;
   /* The Control Panel's note card: Platinum's #eeeeee on the theme's map. */
   --control-footer-bg: #e7e3de;
   --menu-bar-border-color: #6c6b69;
@@ -216,31 +227,26 @@ body[data-theme="drawing-board"] {
      shadow go pale, as the window behind the About box does. */
   --window-shadow: none;
   --inactive-window-shadow: none;
-  --window-border-image: url("./assets/themes/drawing-board/window-frame-active.svg") 24 / 24px / 16px repeat;
-  --inactive-window-border-image: url("./assets/themes/drawing-board/window-frame-inactive.svg") 24 / 24px / 16px repeat;
-  --modal-border-image: var(--window-border-image);
+  /* Dialogs keep the pencil border image; document windows draw the
+     theme's own frame pictures (the rules after this block). */
+  --window-border-image: none;
+  --inactive-window-border-image: none;
+  --modal-border-image: url("./assets/themes/drawing-board/window-frame-active.svg") 24 / 24px / 16px repeat;
   --modal-shadow: inset 1px 1px 0 #f4efe7, inset -1px -1px 0 #b2a697;
   /* A background window keeps the drafting paper, paler; its words go light
      grey (8.5 capture: frame 191,189,186, words about 133). */
   --inactive-window-bg: #e6dfd6;
   --inactive-window-fg: #6f6d69;
-  --inactive-window-border-color: #bfbdba;
+  --inactive-window-border-color: transparent;
   --inactive-pane-bg: #f2ece3;
   --inactive-titlebar-title-bg: transparent;
   --inactive-titlebar-title-fg: #85837f;
-  /* Title-bar boxes: three pencilled 11px squares on the paper. Zoom is one
-     rule across the square at y=4 (Platinum's lower-left corner mark is not
-     in the pencil theme); WindowShade keeps Platinum's two rules at y=4 and
-     y=6, which the 8.5 capture shows unchanged. Pressed fills with graphite. */
-  --titlebar-control-art-ink: var(--drawing-board-pencil);
+  /* Title-bar boxes: the theme's pictures (the frame block below); the
+     square, its marks and its press are in the pictures, so the drawn art
+     is off. */
   --titlebar-control-art-bg: none;
   --titlebar-control-art-shadow: none;
-  --titlebar-control-art-pressed-bg: rgba(63, 58, 53, 0.35);
   --titlebar-control-art-pressed-shadow: none;
-  --titlebar-zoom-mark: var(--drawing-board-pencil);
-  --titlebar-zoom-mark-inset-y: 4px;
-  --titlebar-zoom-mark-width: 9px;
-  --titlebar-zoom-mark-height: 1px;
   /* The grow box, pencilled: light hatching under a registration cross, the
      way the 8.5 capture marks the corner. */
   --window-frame-grow-art:
@@ -249,6 +255,126 @@ body[data-theme="drawing-board"] {
     repeating-linear-gradient(to top right, transparent 0 2px, #b8b4ae 2px 3px),
     #ebe5dc;
   --window-frame-grow-inactive-bg: #e6dfd6;
+  /* The document window frame: the theme's own pictures, as clio.css 1.0.1
+     draws it (src/92-drawingboard.css; owner ruling 11, 2026-11-22). The nine
+     'pxm#' pieces of the 8.5b6 theme (6176-6184, an active and a background
+     set) sit where Mac OS 8.5 puts them round the outline, tiled from their
+     ends, found 1:1 in the 8.5 captures (clio EVIDENCE). The files are clio's
+     (art/drawingboard/, written by its tooling/db-art.py from the theme
+     file), copied unchanged here as frame-*. The shared window recipe in
+     10-windows.css draws them on the window's ::before (edges) and ::after
+     (corners). The outline is the edge of the window's 1px transparent
+     border; the title bar keeps its 22 rows (border, 2px padding, 19) with
+     the #555 rule in the picture and the content starts 6px in, so nothing
+     moves. clio's offsets are from a window without a border, so every inset
+     here is 1px further out. The corners overrun the box by up to 10px and
+     the shadow runs 7px right and 8px down, so the window clips to a box that
+     large instead of at its edge. */
+  --window-border: 1px solid transparent;
+  --window-surface: url("./assets/themes/drawing-board/paper-ppat-7120.png") 5px 21px / 128px 128px, #cdc6bd;
+  --inactive-window-surface: var(--window-surface);
+  --window-overflow: visible;
+  --window-collapsed-overflow: visible;
+  --window-clip-path: inset(-10px -11px -18px -8px);
+  --window-frame-pictures: "";
+  --window-frame-edges-inset: -1px -8px -9px -2px;
+  --window-frame-edges:
+    var(--db-top) 25px 0 / 256px 22px repeat-x,
+    var(--db-left) 0 22px / 7px 214px repeat-y,
+    var(--db-right) right 0 top 54px / 13px 150px repeat-y,
+    var(--db-bottom) left 57px bottom 0 / 183px 14px repeat-x;
+  --window-frame-inactive-edges:
+    var(--db-top-inactive) 25px 0 / 256px 22px repeat-x,
+    var(--db-left-inactive) 0 22px / 7px 214px repeat-y,
+    var(--db-right-inactive) right 0 top 54px / 13px 150px repeat-y,
+    var(--db-bottom-inactive) left 57px bottom 0 / 183px 14px repeat-x;
+  --window-frame-edges-clip: polygon(25px 0, calc(100% - 13px) 0, calc(100% - 13px) 54px, 100% 54px,
+    100% calc(100% - 54px), calc(100% - 59px) calc(100% - 54px), calc(100% - 59px) 100%,
+    57px 100%, 57px calc(100% - 22px), 0 calc(100% - 22px), 0 22px, 25px 22px);
+  --window-frame-corners-inset: -11px -12px -19px -9px;
+  --window-frame-corners:
+    var(--db-tl) 4px 5px / 28px 27px no-repeat,
+    var(--db-tr) right 1px top 0 / 16px 32px no-repeat,
+    var(--db-ur) right 4px top 32px / 13px 32px no-repeat,
+    var(--db-br) right 0 bottom 2px / 63px 62px no-repeat,
+    var(--db-bl) left 0 bottom 0 / 64px 32px no-repeat;
+  --window-frame-inactive-corners:
+    var(--db-tl-inactive) 4px 5px / 28px 27px no-repeat,
+    var(--db-tr-inactive) right 1px top 0 / 16px 32px no-repeat,
+    var(--db-ur-inactive) right 4px top 32px / 13px 32px no-repeat,
+    var(--db-br-inactive) right 0 bottom 2px / 63px 62px no-repeat,
+    var(--db-bl-inactive) left 0 bottom 0 / 64px 32px no-repeat;
+  /* WindowShade (clio's collapsed rules, Infinite HD capture): the frame as
+     for an empty window, the title bar drawn last; the window is its 22
+     title rows and the foot's line. ::after is the title bar's own area,
+     ::before everything round it. */
+  --window-collapsed-padding-bottom: 0px;
+  --window-frame-collapsed-inset: -11px -12px -19px -9px;
+  --window-frame-collapsed-edges:
+    var(--db-tl) 4px 5px / 28px 27px no-repeat,
+    var(--db-tr) right 1px top 0 / 16px 32px no-repeat,
+    var(--db-br) right 0 bottom 2px / 63px 62px no-repeat,
+    var(--db-ur) right 4px top 32px / 13px 32px no-repeat,
+    var(--db-bl) left 0 bottom 0 / 64px 32px no-repeat,
+    var(--db-bottom-tiled) left 64px bottom 10px / calc(100% - 126px) 14px no-repeat;
+  --window-frame-collapsed-inactive-edges:
+    var(--db-tl-inactive) 4px 5px / 28px 27px no-repeat,
+    var(--db-tr-inactive) right 1px top 0 / 16px 32px no-repeat,
+    var(--db-br-inactive) right 0 bottom 2px / 63px 62px no-repeat,
+    var(--db-ur-inactive) right 4px top 32px / 13px 32px no-repeat,
+    var(--db-bl-inactive) left 0 bottom 0 / 64px 32px no-repeat,
+    var(--db-bottom-tiled-inactive) left 64px bottom 10px / calc(100% - 126px) 14px no-repeat;
+  --window-frame-collapsed-edges-clip: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+    8px 10px, calc(100% - 11px) 10px, calc(100% - 11px) 32px, 8px 32px, 8px 10px);
+  --window-frame-collapsed-corners:
+    var(--db-tl) 4px 5px / 28px 27px no-repeat,
+    var(--db-tr) right 1px top 0 / 16px 32px no-repeat,
+    var(--db-top-tiled) 32px 10px / calc(100% - 49px) 22px no-repeat,
+    url("./assets/themes/drawing-board/paper-ppat-7120.png") 14px 32px / 128px 128px;
+  --window-frame-collapsed-inactive-corners:
+    var(--db-tl-inactive) 4px 5px / 28px 27px no-repeat,
+    var(--db-tr-inactive) right 1px top 0 / 16px 32px no-repeat,
+    var(--db-top-tiled-inactive) 32px 10px / calc(100% - 49px) 22px no-repeat,
+    url("./assets/themes/drawing-board/paper-ppat-7120.png") 14px 32px / 128px 128px;
+  --window-frame-collapsed-corners-clip: inset(10px 11px calc(100% - 32px) 8px);
+  /* The pieces, an active and a background set. */
+  --db-tl: url("./assets/themes/drawing-board/frame-window-tl.png");
+  --db-top: url("./assets/themes/drawing-board/frame-window-top.png");
+  --db-top-tiled: url("./assets/themes/drawing-board/frame-window-top-tiled.svg");
+  --db-bottom-tiled: url("./assets/themes/drawing-board/frame-window-bottom-tiled.svg");
+  --db-tr: url("./assets/themes/drawing-board/frame-window-tr.png");
+  --db-ur: url("./assets/themes/drawing-board/frame-window-ur.png");
+  --db-right: url("./assets/themes/drawing-board/frame-window-right.png");
+  --db-br: url("./assets/themes/drawing-board/frame-window-br.png");
+  --db-bottom: url("./assets/themes/drawing-board/frame-window-bottom.png");
+  --db-bl: url("./assets/themes/drawing-board/frame-window-bl.png");
+  --db-left: url("./assets/themes/drawing-board/frame-window-left.png");
+  --db-tl-inactive: url("./assets/themes/drawing-board/frame-window-tl-inactive.png");
+  --db-top-inactive: url("./assets/themes/drawing-board/frame-window-top-inactive.png");
+  --db-top-tiled-inactive: url("./assets/themes/drawing-board/frame-window-top-inactive-tiled.svg");
+  --db-bottom-tiled-inactive: url("./assets/themes/drawing-board/frame-window-bottom-inactive-tiled.svg");
+  --db-tr-inactive: url("./assets/themes/drawing-board/frame-window-tr-inactive.png");
+  --db-ur-inactive: url("./assets/themes/drawing-board/frame-window-ur-inactive.png");
+  --db-right-inactive: url("./assets/themes/drawing-board/frame-window-right-inactive.png");
+  --db-br-inactive: url("./assets/themes/drawing-board/frame-window-br-inactive.png");
+  --db-bottom-inactive: url("./assets/themes/drawing-board/frame-window-bottom-inactive.png");
+  --db-bl-inactive: url("./assets/themes/drawing-board/frame-window-bl-inactive.png");
+  --db-left-inactive: url("./assets/themes/drawing-board/frame-window-left-inactive.png");
+  /* Close, zoom and WindowShade are the theme's 11px pictures (the close
+     box carries the theme's own registration cross), 5px in from the
+     outline's corner and its right end (clio specimens db-close-box and
+     db-collapse-box: 100% against the Appearance window). */
+  --titlebar-control-art-ink: transparent;
+  --system-titlebar-control-art-ink: transparent;
+  --titlebar-zoom-mark: transparent;
+  --system-titlebar-close-art-offset-x: -2px;
+  --system-titlebar-resize-art-offset-x: 2px;
+  --titlebar-close-picture: url("./assets/themes/drawing-board/frame-box-close.png") 0 0 / 11px 11px no-repeat border-box;
+  --titlebar-close-picture-pressed: url("./assets/themes/drawing-board/frame-box-close-on.png") 0 0 / 11px 11px no-repeat border-box;
+  --titlebar-zoom-picture: url("./assets/themes/drawing-board/frame-box-zoom.png") 0 0 / 11px 11px no-repeat border-box;
+  --titlebar-zoom-picture-pressed: url("./assets/themes/drawing-board/frame-box-zoom-on.png") 0 0 / 11px 11px no-repeat border-box;
+  --titlebar-shade-picture: url("./assets/themes/drawing-board/frame-box-collapse.png") 0 0 / 11px 11px no-repeat border-box;
+  --titlebar-shade-picture-pressed: url("./assets/themes/drawing-board/frame-box-collapse-on.png") 0 0 / 11px 11px no-repeat border-box;
   /* Pencil crosses stay inside the title bar
      (polishTodo pencil-line-content-safe). Era-rail thumb is a 2×2 paper grid
      asset so the knob reads as Drawing Board without the year label
@@ -265,22 +391,6 @@ body[data-theme="drawing-board"] {
     linear-gradient(#f5eee3, #f5eee3) center / calc(100% - 22px) calc(100% - 18px) no-repeat,
     url("./assets/themes/drawing-board/pencil-safe-board.png") center / cover no-repeat;
   --pencil-safe-border: 0;
-}
-
-/* Only the close box has the registration cross, running through and past
-   its square (3-5px sideways, up to the frame line). It rides the close
-   box's ::after, re-aimed by the art tokens to a 17px square around the
-   11px box; the 4px rise ends at the title bar's top edge, so the pencil
-   never reaches window content. */
-body[data-theme="drawing-board"] .title-bar > .close-box::after {
-  --system-titlebar-control-art-offset-x: -3px;
-  --system-titlebar-control-art-offset-y: -6px;
-  --system-titlebar-control-art-size: 17px;
-  background:
-    linear-gradient(var(--drawing-board-pencil), var(--drawing-board-pencil)) 0 9px / 17px 1px no-repeat,
-    linear-gradient(var(--drawing-board-pencil), var(--drawing-board-pencil)) 8px 0 / 1px 17px no-repeat;
-  transform: none;
-  opacity: 1;
 }
 
 /* The system's higher-contrast request. The global answer lives in a boot

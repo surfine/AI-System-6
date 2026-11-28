@@ -40,7 +40,7 @@ const OBJECT = "teachText";
 
 export function initArgument(list) {
   if (!list) return;
-  list.innerHTML = "";
+  list.replaceChildren();
 
   // The branch rows come after the line, set apart by a rule (desk.css).
   const rows = [...ERAS, ...BRANCHES].map((era) => {

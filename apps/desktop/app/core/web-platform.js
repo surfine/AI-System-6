@@ -1,5 +1,7 @@
+// @ts-check
 // Browser capabilities exposed as ordinary, optional product actions.
 
+/** @type {any} */
 let deferredWebInstallPrompt = null;
 
 window.addEventListener("beforeinstallprompt", (event) => {
@@ -24,6 +26,7 @@ function isStandaloneWebApp() {
 }
 
 function syncWebInstallUi() {
+  /** @type {any} */
   const button = document.querySelector("[data-action='install-web-app']");
   const hint = document.getElementById("web-install-hint");
   const standalone = isStandaloneWebApp();
@@ -33,15 +36,15 @@ function syncWebInstallUi() {
   if (button) button.hidden = standalone || iosSteps || !deferredWebInstallPrompt;
   if (hint) {
     if (standalone) {
-      hint.textContent = t("web_install_installed");
+      hint.textContent = tr("web_install_installed");
       hint.hidden = false;
     } else if (iosSteps) {
-      hint.textContent = t("web_install_ios_steps");
+      hint.textContent = tr("web_install_ios_steps");
       hint.hidden = false;
     }
   }
   const canShare = typeof navigator.share === "function";
-  document.querySelectorAll("[data-web-share-action]").forEach((button) => {
+  document.querySelectorAll("[data-web-share-action]").forEach((/** @type {any} */ button) => {
     button.hidden = !canShare;
   });
 }
@@ -55,7 +58,7 @@ async function installWebApp() {
     const choice = await prompt.userChoice;
     const key = choice?.outcome === "accepted" ? "web_install_accepted" : "web_install_dismissed";
     if (hint) {
-      hint.textContent = t(key);
+      hint.textContent = tr(key);
       hint.hidden = false;
     }
     syncWebInstallUi();
@@ -63,10 +66,10 @@ async function installWebApp() {
   }
   const key = isIosWebPlatform() ? "web_install_ios_steps" : "web_install_unavailable";
   if (hint) {
-    hint.textContent = t(key);
+    hint.textContent = tr(key);
     hint.hidden = false;
   }
-  setStatus(t(key), { notify: false });
+  setStatus(tr(key), { notify: false });
   return false;
 }
 
@@ -90,6 +93,7 @@ function formatStorageBytes(value = 0) {
 
 async function projectStorageSnapshot() {
   if (!navigator.storage) return { supported: false, persistent: false, usage: 0, quota: 0 };
+  /** @type {[any, any]} */
   const [persistent, estimate] = await Promise.all([
     navigator.storage.persisted?.().catch(() => false) || false,
     navigator.storage.estimate?.().catch(() => ({})) || {},
@@ -108,28 +112,28 @@ async function renderProjectStorageStatus() {
   if (!value && !button) return null;
   const snapshot = await projectStorageSnapshot();
   if (!snapshot.supported) {
-    if (value) value.textContent = t("project_storage_unavailable");
+    if (value) value.textContent = tr("project_storage_unavailable");
     if (button) button.hidden = true;
     return snapshot;
   }
   const nearLimit = snapshot.quota > 0 && snapshot.usage / snapshot.quota >= 0.8;
   if (value) value.textContent = snapshot.persistent
-    ? t("project_storage_persistent")
+    ? tr("project_storage_persistent")
     : nearLimit
-      ? t("project_storage_near_limit", formatStorageBytes(snapshot.usage), formatStorageBytes(snapshot.quota))
-      : t("project_storage_managed");
+      ? tr("project_storage_near_limit", formatStorageBytes(snapshot.usage), formatStorageBytes(snapshot.quota))
+      : tr("project_storage_managed");
   if (button) button.hidden = snapshot.persistent;
   return snapshot;
 }
 
 async function requestPersistentProjectStorage() {
   if (!navigator.storage?.persist) {
-    setStatus(t("project_storage_unavailable"));
+    setStatus(tr("project_storage_unavailable"));
     return false;
   }
   const granted = await navigator.storage.persist().catch(() => false);
   await renderProjectStorageStatus();
-  setStatus(t(granted ? "project_storage_persistent" : "project_storage_not_granted"), { notify: false });
+  setStatus(tr(granted ? "project_storage_persistent" : "project_storage_not_granted"), { notify: false });
   return granted;
 }
 
@@ -152,7 +156,9 @@ async function requestPersistentProjectStorage() {
 
 // Canvas exports arrive as data URLs; decode them here so a PNG leaves
 // through the same exit as Markdown.
+/** @param {any} [dataUrl] */
 function artifactBlobFromDataUrl(dataUrl) {
+  /** @type {any} */
   const match = /^data:([^;,]*)(;base64)?,(.*)$/s.exec(String(dataUrl || ""));
   if (!match) return null;
   const type = match[1] || "application/octet-stream";
@@ -163,6 +169,7 @@ function artifactBlobFromDataUrl(dataUrl) {
   return new Blob([bytes], { type });
 }
 
+/** @param {any} [arg0] */
 function artifactFileFrom({ file = null, blob = null, dataUrl = "", text = "", fileName = "", mimeType = "" } = {}) {
   if (typeof File !== "function") return null;
   if (file instanceof File) return file;
@@ -178,6 +185,7 @@ function artifactFileFrom({ file = null, blob = null, dataUrl = "", text = "", f
 /**
  * Save one artifact to the user's disk. Returns true when the download was
  * dispatched; it cannot observe whether the user kept the file.
+ * @param {any} [artifact]
  */
 function saveArtifact(artifact) {
   const file = artifactFileFrom(artifact);
@@ -201,6 +209,7 @@ function saveArtifact(artifact) {
  * available: "download" saves it, "text" shares the plain text (Markdown's
  * historical behavior), "none" reports that nothing happened.
  */
+/** @param {any} [arg0] */
 async function shareArtifact({ title = "", fallback = "download", ...artifact } = {}) {
   const file = artifactFileFrom(artifact);
   if (!file || !file.size) return { shared: false, method: "none" };
@@ -211,7 +220,7 @@ async function shareArtifact({ title = "", fallback = "download", ...artifact } 
     try {
       await navigator.share({ title: safeTitle, files: [file] });
       return { shared: true, method: "share" };
-    } catch (error) {
+    } catch (/** @type {any} */ error) {
       if (error?.name === "AbortError") return { shared: false, method: "cancel" };
       throw error;
     }
@@ -221,7 +230,7 @@ async function shareArtifact({ title = "", fallback = "download", ...artifact } 
     try {
       await navigator.share({ title: safeTitle, text: String(artifact.text) });
       return { shared: true, method: "share" };
-    } catch (error) {
+    } catch (/** @type {any} */ error) {
       if (error?.name === "AbortError") return { shared: false, method: "cancel" };
       throw error;
     }
@@ -255,10 +264,13 @@ async function shareMarkdown({ title = "", markdown = "", fileName = "document.m
 // moment the last holder leaves, the lock is released, not left running.
 
 const screenWakeLockHolders = new Set();
+/** @type {any} */
 let screenWakeLockSentinel = null;
+/** @type {any} */
 let screenWakeLockRequest = null;
 
 function isScreenWakeLockAllowed() {
+  /** @type {any} */
   const input = document.getElementById("keep-screen-awake");
   return !!input?.checked && !!navigator.wakeLock?.request;
 }
@@ -295,6 +307,7 @@ async function applyScreenWakeLock() {
   return !!(await screenWakeLockRequest);
 }
 
+/** @param {any} [holderId] */
 function holdScreenWakeLock(holderId) {
   const id = String(holderId || "").trim();
   if (!id) return Promise.resolve(false);
@@ -302,6 +315,7 @@ function holdScreenWakeLock(holderId) {
   return applyScreenWakeLock();
 }
 
+/** @param {any} [holderId] */
 function releaseScreenWakeLock(holderId) {
   const id = String(holderId || "").trim();
   if (id) screenWakeLockHolders.delete(id);
@@ -312,7 +326,7 @@ function releaseScreenWakeLock(holderId) {
 document.addEventListener("visibilitychange", () => { applyScreenWakeLock(); });
 document.getElementById("keep-screen-awake")?.addEventListener("change", () => {
   applyScreenWakeLock();
-  if (typeof saveDeskState === "function") saveDeskState();
+  if (typeof window.AISystem6DeskState?.saveDeskState === "function") window.AISystem6DeskState.saveDeskState();
 });
 
 window.AISystem6WebPlatform = Object.freeze({

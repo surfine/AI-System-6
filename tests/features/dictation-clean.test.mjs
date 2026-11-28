@@ -6,10 +6,12 @@
 // text the writer owns always the fallback. The session module is the real
 // production code; the wrapper behaviour below is app/core/config.js itself.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("dictation-clean");
-const context = vm.createContext({ window: {}, TextEncoder, setTimeout, clearTimeout });
+const context = vm.createContext({ window: {}, TextEncoder, setTimeout, clearTimeout })
+installTrBridge(context);;
 vm.runInContext(read("app/core/dictation-session.js"), context);
 const Session = context.window.AISystem6DictationSession;
 
@@ -217,13 +219,14 @@ function harness() {
     setTimeout,
     clearTimeout,
     TextEncoder,
-  });
+  })
+installTrBridge(configContext);;
   vm.runInContext(read("app/core/config.js"), configContext);
   const integrity = { hasIntegrityInstruction: () => false, instruction: () => "INTEGRITY" };
   const humanizer = { hasHumanizerInstruction: () => false, instruction: () => "HUMANIZER" };
   configContext.window.AISystem6SystemIntegrity = integrity;
   configContext.window.AISystem6Humanizer = humanizer;
-  const wrapper = configContext.withMarkdownModelMessages;
+  const wrapper = configContext.window.withMarkdownModelMessages;
   const plain = wrapper([{ role: "user", content: "x" }]).map((message) => message.content).join("|");
   test.assert(plain.includes("Markdown"), "C13: the default call keeps the Markdown instruction");
   test.assert(plain.includes("HUMANIZER"), "C13: the default call keeps the Humanizer");

@@ -20,6 +20,7 @@
 // the structural assertions below.
 
 import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { bootClioPaintDesk } from "../helpers/clio-paint-desk.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clip-claim-write-back");
@@ -28,14 +29,13 @@ const test = createFeatureTest("clip-claim-write-back");
 {
   const vmw = createAppBootVm();
   // No project mounted: createScrap's real guard refuses and returns null.
-  vmw.run(`readerFigureReading = { label: "Fig 1", src: "https://example.com/fig.png", text: "A caption written by a model." };`);
   const panel = { removed: false, remove() { this.removed = true; } };
-  vmw.context.clipReaderFigureReading(panel);
+  vmw.context.AISystem6Reader.clipReaderFigureReading(panel, { label: "Fig 1", src: "https://example.com/fig.png", text: "A caption written by a model." });
 
   test.assert(vmw.run("scraps.length") === 0, "clipReaderFigureReading: no project mounted, so no scrap is actually created");
   const statusEl = vmw.getElementById("status");
-  const noProjectText = vmw.run('t("no_project_mounted")');
-  const clippedText = vmw.run('t("reader_clipped")');
+  const noProjectText = vmw.run('tr("no_project_mounted")');
+  const clippedText = vmw.run('tr("reader_clipped")');
   test.assert(statusEl.textContent === noProjectText, `clipReaderFigureReading: the real refusal status survives (got ${JSON.stringify(statusEl.textContent)})`);
   test.assert(statusEl.textContent !== clippedText, "clipReaderFigureReading: the false 'clipped' claim no longer clobbers the real refusal");
   test.assert(panel.removed === true, "clipReaderFigureReading: the reading panel still closes either way (unrelated to the claim)");
@@ -49,23 +49,25 @@ const test = createFeatureTest("clip-claim-write-back");
   // execution reaches the real createScrap() call, which then refuses for
   // real because no project is mounted.
   vmw.run(`getReaderSelection = () => ({ selection: null, text: "A selected passage." });`);
-  vmw.context.clipReaderSelection();
+  vmw.context.AISystem6Reader.clipReaderSelection();
 
   test.assert(vmw.run("scraps.length") === 0, "clipReaderSelection: no project mounted, so no scrap is actually created");
   const statusEl = vmw.getElementById("status");
   test.assert(
-    statusEl.textContent === vmw.run('t("no_project_mounted")'),
+    statusEl.textContent === vmw.run('tr("no_project_mounted")'),
     `clipReaderSelection: the real refusal status survives (got ${JSON.stringify(statusEl.textContent)})`
   );
-  test.assert(statusEl.textContent !== vmw.run('t("reader_clipped")'), "clipReaderSelection: the false 'clipped' claim no longer clobbers the real refusal");
+  test.assert(statusEl.textContent !== vmw.run('tr("reader_clipped")'), "clipReaderSelection: the false 'clipped' claim no longer clobbers the real refusal");
 }
 
 // --- reader.js: clipReaderSelectionWithTranslation ---
 {
   const vmw = createAppBootVm();
   vmw.run(`
-    getReaderSelection = () => ({ selection: null, text: "A selected passage." });
-    getTranslationTargetForUi = () => "zh";
+    // Real text detection, not a forced target: a Chinese selection under the
+    // harness's English interface has a real translation target, which is what
+    // gets this path past the "nothing to translate" refusal.
+    getReaderSelection = () => ({ selection: null, text: "这是一段足够长的中文选段，用来验证拒绝路径不会被剪藏成功覆盖。" });
     translateTextWithLocalModel = async () => "翻译文本";
   `);
   await vmw.context.clipReaderSelectionWithTranslation();
@@ -73,11 +75,11 @@ const test = createFeatureTest("clip-claim-write-back");
   test.assert(vmw.run("scraps.length") === 0, "clipReaderSelectionWithTranslation: no project mounted, so no scrap is actually created");
   const statusEl = vmw.getElementById("status");
   test.assert(
-    statusEl.textContent === vmw.run('t("no_project_mounted")'),
+    statusEl.textContent === vmw.run('tr("no_project_mounted")'),
     `clipReaderSelectionWithTranslation: the real refusal status survives (got ${JSON.stringify(statusEl.textContent)})`
   );
   test.assert(
-    statusEl.textContent !== vmw.run('t("reader_bilingual_clipped")'),
+    statusEl.textContent !== vmw.run('tr("reader_bilingual_clipped")'),
     "clipReaderSelectionWithTranslation: the false 'clipped' claim no longer clobbers the real refusal"
   );
 }
@@ -90,7 +92,7 @@ const test = createFeatureTest("clip-claim-write-back");
 // suite spies a call site elsewhere rather than re-driving its whole body.
 {
   const vmw = createAppBootVm();
-  await vmw.run("ensureTimeMachineModule()");
+  await vmw.run("AISystem6LazyLoader.ensureTimeMachineModule()");
   // Status lines are compared through t(); until the lazy translation table
   // arrives t() answers with the key, so a line set before and one read after
   // would differ for a reason that has nothing to do with the claim.
@@ -103,27 +105,26 @@ const test = createFeatureTest("clip-claim-write-back");
 
   vmw.context.clipTimeMachineSelection();
   test.assert(
-    vmw.getElementById("status").textContent !== vmw.run('t("reader_clipped")'),
+    vmw.getElementById("status").textContent !== vmw.run('tr("reader_clipped")'),
     "clipTimeMachineSelection: a falsy createTimeMachineClip result is never reported as 'clipped'"
   );
 
   vmw.run(`window.__cmReturn = { id: "s1" };`);
   vmw.context.clipTimeMachineSelection();
   test.assert(
-    vmw.getElementById("status").textContent === vmw.run('t("reader_clipped")'),
+    vmw.getElementById("status").textContent === vmw.run('tr("reader_clipped")'),
     "clipTimeMachineSelection: a real result is still reported as 'clipped' — the fix does not suppress the true claim"
   );
 }
 {
   const vmw = createAppBootVm();
-  await vmw.run("ensureTimeMachineModule()");
+  await vmw.run("AISystem6LazyLoader.ensureTimeMachineModule()");
   // Status lines are compared through t(); until the lazy translation table
   // arrives t() answers with the key, so a line set before and one read after
   // would differ for a reason that has nothing to do with the claim.
   await vmw.run("typeof whenLanguageReady === 'function' ? whenLanguageReady() : null");
   vmw.run(`
-    timeMachineReaderSelection = () => ({ selection: null, text: "hello" });
-    getTranslationTargetForUi = () => "zh";
+    timeMachineReaderSelection = () => ({ selection: null, text: "这是一段足够长的中文选段，用来验证双语剪藏的成功宣告。" });
     currentTranslationModel = () => "test-model";
     translateTextWithLocalModel = async () => "翻译文本";
     window.__cmReturn = null;
@@ -132,14 +133,14 @@ const test = createFeatureTest("clip-claim-write-back");
 
   await vmw.context.clipTimeMachineSelectionWithTranslation();
   test.assert(
-    vmw.getElementById("status").textContent !== vmw.run('t("reader_bilingual_clipped")'),
+    vmw.getElementById("status").textContent !== vmw.run('tr("reader_bilingual_clipped")'),
     "clipTimeMachineSelectionWithTranslation: a falsy createTimeMachineClip result is never reported as 'clipped'"
   );
 
   vmw.run(`window.__cmReturn = { id: "s2" };`);
   await vmw.context.clipTimeMachineSelectionWithTranslation();
   test.assert(
-    vmw.getElementById("status").textContent === vmw.run('t("reader_bilingual_clipped")'),
+    vmw.getElementById("status").textContent === vmw.run('tr("reader_bilingual_clipped")'),
     "clipTimeMachineSelectionWithTranslation: a real result is still reported as 'clipped' — the fix does not suppress the true claim"
   );
 }
@@ -157,12 +158,12 @@ const test = createFeatureTest("clip-claim-write-back");
   const docmap = read("app/features/docmap.js");
   test.assertIncludes(
     docmap,
-    'setStatus(saved ? t("docmap_inserted_outline") : t("docmap_inserted_outline_unsaved"));',
+    'setStatus(saved ? tr("docmap_inserted_outline") : tr("docmap_inserted_outline_unsaved"));',
     "insertDocMapNodeAsOutline never claims the outline replacement landed unless saveDeskState's own result says so"
   );
   test.assertIncludes(
     docmap,
-    'setStatus(saved ? t("docmap_saved_file", name) : t("docmap_saved_file_unsaved", name));',
+    'setStatus(saved ? tr("docmap_saved_file", name) : tr("docmap_saved_file_unsaved", name));',
     "saveCurrentDocMap never claims the DocMap file was saved unless saveDeskState's own result says so"
   );
 }
@@ -172,7 +173,7 @@ const test = createFeatureTest("clip-claim-write-back");
   const chatMessages = read("app/core/chat-messages.js");
   test.assertIncludes(
     chatMessages,
-    'setStatus(saved ? t("clio_result_written", destination.name) : t("clio_result_written_unsaved", destination.name));',
+    'setStatus(saved ? tr("clio_result_written", destination.name) : tr("clio_result_written_unsaved", destination.name));',
     "applyClioTalkUseResult never claims the reply was written unless saveDeskState's own result says so"
   );
 }
@@ -182,37 +183,71 @@ const test = createFeatureTest("clip-claim-write-back");
   const translation = read("app/features/translation.js");
   test.assertIncludes(
     translation,
-    'setStatus(saved ? t("translated_document_saved", name) : t("translated_document_saved_unsaved", name));',
+    'setStatus(saved ? tr("translated_document_saved", name) : tr("translated_document_saved_unsaved", name));',
     "the translated-document save never claims success unless saveDeskState's own result says so"
   );
 }
 
-// --- clio-paint.js: saveClioPaintPicture ---
+// --- clio-paint: saveClioPaintPicture ---
 // The picture is usable in memory (sketch-read etc.) regardless of desk
-// persistence, so the function still returns true either way; only the
-// "Picture saved." claim is gated on the real save result.
+// persistence, so Save still returns true either way; only the "Picture
+// saved." claim is gated on the real save result. Driven on the booted
+// ClioPaint: the desk-state save is made to fail, then to succeed, and the
+// status line the writer reads is what is asserted.
 {
-  const clioPaint = read("app/features/clio-paint.js");
-  test.assertIncludes(
-    clioPaint,
-    'setStatus(persisted ? t("clio_paint_saved") : t("clio_paint_saved_unsaved"));',
-    "saveClioPaintPicture never claims the picture was saved unless saveDeskState's own result says so"
-  );
+  const d = await bootClioPaintDesk();
+  await d.drag([10, 10], [30, 10]);
+  d.vm.run(`window.__claims = []; var __realSetStatus = setStatus; setStatus = (...args) => { window.__claims.push(String(args[0])); return __realSetStatus(...args); };`);
+  const claims = () => d.vm.run("window.__claims.splice(0)");
+  d.vm.run("saveDeskState = async () => false;");
+  test.assert(await d.api().save() === true, "a picture whose desk save failed is still usable in memory: Save returns true");
+  const failed = claims();
+  test.assert(failed.includes(d.tr("clio_paint_saved_unsaved")) && !failed.includes(d.tr("clio_paint_saved")), `when the desk save fails the status says it is not saved yet and never claims "Picture saved." (${JSON.stringify(failed)})`);
+  d.vm.run("saveDeskState = async () => true;");
+  await d.api().save();
+  const landed = claims();
+  test.assert(landed.includes(d.tr("clio_paint_saved")) && !landed.includes(d.tr("clio_paint_saved_unsaved")), `when the desk save lands the status says the picture was saved (${JSON.stringify(landed)})`);
 }
 
-// --- writing-flow.js: pasteOutlineMarkdown / addOutlineSection ---
-// Same shape as insertDocMapNodeAsOutline above: the outline tree is
-// already mutated in memory before the claim.
+// --- outline window: pasteOutlineMarkdown / writing-flow: addOutlineSection ---
+// Paste is driven for real: the tree mutates in memory either way; only the
+// status claim consults saveDeskState. addOutlineSection stays a shape pin on
+// writing-flow.js (not the Outline window).
 {
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run(`
+    projects.length = 0;
+    projects.push({ id: "ol-claim", name: "Outline", outline: "## One {#aaaaaa}\\n\\nbody\\n",
+      drafts: [], scraps: [], flowState: {} });
+    activeProjectId = "ol-claim"; isProjectMounted = true;
+  `);
+  await vmw.run("AISystem6LazyLoader.ensureWritingFlowModule()");
+  vmw.run("AISystem6WritingFlow.renderPipeline(); renderOutlineTree();");
+  await vmw.run("typeof whenLanguageReady === 'function' ? whenLanguageReady() : null");
+
+  vmw.run(`saveDeskState = async () => false;`);
+  await vmw.run(`pasteOutlineMarkdown("## Claim {#claim1}\\n\\nbody\\n")`);
+  test.assert(
+    vmw.run(`String(getActiveProject().outline || "").includes("Claim")`),
+    "pasteOutlineMarkdown: the outline still mutates in memory when the desk save refuses",
+  );
+  test.assert(
+    vmw.getElementById("status").textContent === vmw.run('tr("outline_tree_pasted_unsaved", 1)'),
+    "pasteOutlineMarkdown never claims the paste landed unless saveDeskState's own result says so",
+  );
+
+  vmw.run(`saveDeskState = async () => true;`);
+  await vmw.run(`pasteOutlineMarkdown("## Landed {#land01}\\n\\nbody\\n")`);
+  test.assert(
+    vmw.getElementById("status").textContent === vmw.run('tr("outline_tree_pasted", 1)'),
+    "pasteOutlineMarkdown: a real save is still reported as pasted — the fix does not suppress the true claim",
+  );
+
   const writingFlow = read("app/features/writing-flow.js");
   test.assertIncludes(
     writingFlow,
-    'setStatus(saved ? t("outline_tree_pasted", nodes.length) : t("outline_tree_pasted_unsaved", nodes.length));',
-    "pasteOutlineMarkdown never claims the paste landed unless saveDeskState's own result says so"
-  );
-  test.assertIncludes(
-    writingFlow,
-    'setStatus(saved ? t("outline_section_added") : t("outline_section_added_unsaved"));',
+    'setStatus(saved ? tr("outline_section_added") : tr("outline_section_added_unsaved"));',
     "addOutlineSection never claims the section was added unless saveDeskState's own result says so"
   );
 }
@@ -222,17 +257,17 @@ const test = createFeatureTest("clip-claim-write-back");
   const finderObjects = read("app/features/finder-objects.js");
   test.assertIncludes(
     finderObjects,
-    'setStatus(saved ? t("alias_replaced", copy.name) : t("alias_replaced_unsaved", copy.name));',
+    'setStatus(saved ? tr("alias_replaced", copy.name) : tr("alias_replaced_unsaved", copy.name));',
     "replaceAliasWithOriginal never claims the replacement landed unless saveDeskState's own result says so"
   );
   test.assertIncludes(
     finderObjects,
-    'setStatus(saved ? t("alias_created", alias.name) : t("alias_created_unsaved", alias.name));',
+    'setStatus(saved ? tr("alias_created", alias.name) : tr("alias_created_unsaved", alias.name));',
     "makeAliasForFinderSelection never claims the alias was created unless saveDeskState's own result says so"
   );
   test.assertIncludes(
     finderObjects,
-    'setStatus(saved ? t("clipping_inserted", title) : t("clipping_inserted_unsaved", title));',
+    'setStatus(saved ? tr("clipping_inserted", title) : tr("clipping_inserted_unsaved", title));',
     "insertClippingIntoClioStage never claims the clipping landed unless saveDeskState's own result says so"
   );
 }
@@ -244,27 +279,27 @@ const test = createFeatureTest("clip-claim-write-back");
   const exportImport = read("app/features/export-import.js") + read("app/features/project-backup-export-data.js");
   test.assertIncludes(
     exportImport,
-    'setStatus(dispatched ? t("project_disk_exported", backup.project.name) : t("project_disk_export_dispatch_failed"));',
+    'setStatus(dispatched ? tr("project_disk_exported", backup.project.name) : tr("project_disk_export_dispatch_failed"));',
     "exportActiveProjectDisk never claims the backup was exported unless saveArtifact's own dispatch result says so"
   );
   test.assertIncludes(
     exportImport,
-    'setStatus(saved ? t("downloaded_markdown_only") : t("markdown_download_failed"));',
+    'setStatus(saved ? tr("downloaded_markdown_only") : tr("markdown_download_failed"));',
     "downloadMarkdown never claims the file downloaded unless saveArtifact's own dispatch result says so"
   );
   test.assertIncludes(
     exportImport,
-    'setStatus(saved ? t("downloaded_markdown_exported", item.title) : t("burned_markdown_download_failed", item.title));',
+    'setStatus(saved ? tr("downloaded_markdown_exported", item.title) : tr("burned_markdown_download_failed", item.title));',
     "downloadMarkdownAndBurnToProjectCd reports the download's own failure distinctly from the (already-landed) burn"
   );
   test.assertIncludes(
     exportImport,
-    'setStatus(saved ? t(statusKey) : t("markdown_download_failed"));',
+    'setStatus(saved ? tr(statusKey) : tr("markdown_download_failed"));',
     "downloadPlainMarkdown never claims the file downloaded unless saveArtifact's own dispatch result says so"
   );
   test.assertIncludes(
     exportImport,
-    'setStatus((item.format || "text/markdown") === "text/html" ? t("downloaded_html_file") : t("downloaded_plain_markdown"));',
+    'setStatus((item.format || "text/markdown") === "text/html" ? tr("downloaded_html_file") : tr("downloaded_plain_markdown"));',
     "downloadProjectCdItem's success claim is reached only after its own saved-guard, and is no longer a hardcoded literal"
   );
 }
@@ -274,23 +309,25 @@ const test = createFeatureTest("clip-claim-write-back");
   const boot = read("app/core/boot.js");
   test.assertIncludes(
     boot,
-    'setNote(dispatched ? t("boot_recovery_exported") : t("boot_recovery_export_failed"));',
+    'setNote(dispatched ? tr("boot_recovery_exported") : tr("boot_recovery_export_failed"));',
     "the boot-recovery export note follows downloadJsonFile's own dispatch result, not just bundle verification"
   );
 }
 
-// --- cmf-studio.js: USDZ export (browser + server fallback) and the
-// multi-view PNG export loop. ---
+// --- CMF Studio (extracted, packages/cmf-studio): USDZ export (browser +
+// server fallback) and the multi-view PNG export loop, through files.export. ---
 {
-  const cmfStudio = read("app/features/cmf-studio.js");
+  const cmfStudio = read("packages/cmf-studio/src/app/controller.ts");
+  // Both success lines ("exported" and "exported, device only" when a case or
+  // wallet is on) are reached only through the host's own saved result.
   test.assertIncludes(
     cmfStudio,
-    'setCmfStatus(saved ? t("cmf_export_done") : t("cmf_export_download_failed"));',
+    'const done = recipe.accessories ? "cmf_usdz_device_only" : "cmf_export_done";\n      this.status.value = say(saved ? done : "cmf_export_download_failed");',
     "exportUsdz never claims the file was exported unless saveArtifact's own dispatch result says so"
   );
   test.assertIncludes(
     cmfStudio,
-    'setCmfStatus(allSaved ? t("cmf_export_views_done") : t("cmf_export_views_download_failed"));',
+    'say(allSaved ? "cmf_export_views_done" : "cmf_export_views_download_failed")',
     "exportViewsAsPng never claims every view exported unless every saveArtifact dispatch actually confirmed"
   );
 }
@@ -299,19 +336,61 @@ const test = createFeatureTest("clip-claim-write-back");
 // (The storyboard row now opens an unsaved TeachText tab instead of
 // downloading; tests/features/storyboard-ascii.test.mjs owns it.) ---
 {
-  const quickDraftListen = read("app/features/quick-draft-listen.js");
-  test.assertIncludes(
-    quickDraftListen,
-    'setQuickDraftStatus(saved ? t("quick_draft_export_srt_done") : t("markdown_download_failed"));',
-    "exportQuickDraftListenSrt never claims the SRT downloaded unless saveArtifact's own dispatch result says so"
-  );
+  {
+    // The SRT export reports what saveArtifact's dispatch actually said.
+    const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+    const vmw = createAppBootVm();
+    await vmw.settleBoot();
+    const result = JSON.parse(await vmw.run(`(async () => {
+      await AISystem6LazyLoader.ensureQuickDraftModule();
+      window.AISystem6WindowManager.openWindow("quickDraft");
+      window.AISystem6WindowManager.openWindow("lightroom");
+      const record = normalizeQuickDraftRecord({ stage: "draft", workspace: { ...blankQuickDraftWorkspace(), title: "T", body: "第一段只有一句。\\n\\n第二段。" } });
+      const project = { id: "srt-probe", name: "srt-probe", quickDraft: record };
+      projects.push(project);
+      activeProjectId = project.id;
+      AISystem6DraftDesk.renderQuickDraft(record);
+      setQuickDraftDisplayMode("listen");
+      window.AISystem6WindowManager.getWindow("quickDraft").classList.remove("is-hidden");
+      window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("quickDraft"));
+      const api = window.AISystem6QuickDraftListen;
+      api.renderQuickDraftListenView();
+      const realPlatform = window.AISystem6WebPlatform;
+      let saved = false;
+      window.AISystem6WebPlatform = { ...realPlatform, saveArtifact: () => saved };
+      const failed = await api.exportSrt();
+      const failedStatus = document.getElementById("quick-draft-status")?.textContent || "";
+      saved = true;
+      const done = await api.exportSrt();
+      const doneStatus = document.getElementById("quick-draft-status")?.textContent || "";
+      window.AISystem6WebPlatform = realPlatform;
+      return JSON.stringify({ failed, failedStatus, done, doneStatus });
+    })()`));
+    test.assert(
+      result.failed === false && result.failedStatus === "The file could not be downloaded. Try again."
+        && result.done === true && result.doneStatus.startsWith("SRT saved"),
+      "exportQuickDraftListenSrt never claims the SRT downloaded unless saveArtifact's own dispatch result says so",
+    );
+  }
 
-  const quickDraftEditor = read("app/features/quick-draft-editor.js");
-  test.assertIncludes(
-    quickDraftEditor,
-    'setQuickDraftStatus(saved ? t("quick_draft_export_done") : t("markdown_download_failed"));',
-    "exportQuickDraftMarkdown never claims the Markdown downloaded unless saveArtifact's own dispatch result says so"
-  );
+  {
+    // The Markdown export reports what saveArtifact's dispatch actually said.
+    const { createDraftDeskVm } = await import("../helpers/draft-desk-vm.mjs");
+    const runtime = createDraftDeskVm();
+    runtime.addProject("export-probe", "正文内容");
+    const win = runtime.context.window;
+    win.AISystem6WebPlatform = { saveArtifact: () => false };
+    const failed = await win.exportQuickDraftMarkdown();
+    const failedStatus = runtime.controls.get("quick-draft-status").textContent;
+    win.AISystem6WebPlatform = { saveArtifact: () => true };
+    const saved = await win.exportQuickDraftMarkdown();
+    const savedStatus = runtime.controls.get("quick-draft-status").textContent;
+    test.assert(
+      failed === false && failedStatus === "markdown_download_failed"
+        && saved === true && savedStatus === "quick_draft_export_done",
+      "exportQuickDraftMarkdown never claims the Markdown downloaded unless saveArtifact's own dispatch result says so",
+    );
+  }
 }
 
 // Translation parity for every new honesty key this merged audit added.
@@ -335,8 +414,10 @@ for (const key of [
   "cmf_export_download_failed",
   "cmf_export_views_download_failed",
 ]) {
-  test.assertIncludes(en, `${key}:`, `English carries the honesty key ${key}`);
-  test.assertIncludes(zh, `${key}:`, `Chinese carries the honesty key ${key}`);
+  // CMF Studio's keys moved with it into its own string tables.
+  const cmf = key.startsWith("cmf_");
+  test.assertIncludes(cmf ? read("packages/cmf-studio/src/strings/en.ts") : en, `${key}:`, `English carries the honesty key ${key}`);
+  test.assertIncludes(cmf ? read("packages/cmf-studio/src/strings/zh.ts") : zh, `${key}:`, `Chinese carries the honesty key ${key}`);
 }
 
 test.finish();

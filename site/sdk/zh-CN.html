@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI System 6 App SDK</title>
+<link rel="canonical" href="https://aisystem6.aaronlau.me/sdk/zh-CN">
+<link rel="alternate" type="text/markdown" href="zh-CN.md">
+<link rel="alternate" hreflang="en" href="index.html">
+<link rel="icon" href="../img/app-icon-192.png">
+<link rel="stylesheet" href="sdk.css">
+</head>
+<body>
+<header class="sdk-bar"><a class="sdk-home" href="zh-CN.html">AI System 6 App SDK</a><span class="sdk-links"><a href="zh-CN.md">Markdown 原文</a> · <a href="llms.txt">llms.txt</a> · <a href="index.html">English</a></span></header>
+<div class="sdk-layout">
+<nav class="sdk-nav" aria-label="SDK 页面"><ul><li><a href="zh-CN.html" aria-current="page">总览</a></li><li><a href="getting-started.zh-CN.html">入门</a></li><li><a href="manifest.zh-CN.html">Manifest</a></li><li><a href="bridge.zh-CN.html">桥接</a></li><li><a href="capabilities.zh-CN.html">能力与方法</a></li><li><a href="services.zh-CN.html">服务与上下文</a></li><li><a href="state-and-files.zh-CN.html">状态与文件</a></li><li><a href="styling.zh-CN.html">外观与样式</a></li><li><a href="publishing.zh-CN.html">发布与检查</a></li></ul></nav>
+<main class="sdk-page">
+<blockquote><p>英文版为准；本说明仅供人类参考。</p></blockquote>
+<h1 id="ai-system-6-app-sdk">AI System 6 App SDK</h1>
+<p>AI System 6 的 app 是一个跑在桌面窗口里的网页。桌面给它窗口、菜单栏、作者正在用的外观与语言，并借给它几项服务；app 只通过一个小客户端 <code>ais6-bridge.js</code> 与桌面往来，别无他途。同一个页面也能单独运行，用于开发，也给直接打开它的人用。</p>
+<p>作者经「取得更多」安装的 app 跑在<strong>沙箱</strong>框里，来源不透明（opaque origin）。它读不到桌面的页面、全局变量、存储、cookie 或 <code>/api</code>；桥接是唯一的门，它自己的文件则以 CORS 供给它。十一个内建 app 在仓库里钉版并审过，保留同源框；不要拿它们当新 app 的范本。</p>
+<p>已有十个 app 这样运行，并各自发布为独立仓库：DOOM、Micropolis、OpenTTD、One More、明文、潮汐信笺、Bonsai City（含 Rootline 与 Joyride）、Bureaucracy Meme、Endfield Terminal、CMF Studio。新 app 以 CMF Studio（<code>surfine/cmf-studio</code>）为范本：TypeScript、Preact 与 Vite。</p>
+<h2 id="页面">页面</h2>
+<div class="table"><table><thead><tr><th>页面</th><th>内容</th></tr></thead><tbody><tr><td><a href="getting-started.zh-CN.html">入门</a></td><td>app 仓库的结构与第一次运行</td></tr><tr><td><a href="manifest.zh-CN.html">Manifest</a></td><td><code>app.manifest.json</code>：窗口、菜单、字符串、能力、服务</td></tr><tr><td><a href="bridge.zh-CN.html">桥接</a></td><td>页面如何连接、消息信封、错误、生命周期</td></tr><tr><td><a href="capabilities.zh-CN.html">能力与方法</a></td><td>app 可调用的每个方法，按能力分组</td></tr><tr><td><a href="services.zh-CN.html">服务与上下文</a></td><td>经桌面调用模型与服务器路由；把上下文发布给其他窗口</td></tr><tr><td><a href="state-and-files.zh-CN.html">状态与文件</a></td><td>app 状态、并发、项目文件、导入旧数据</td></tr><tr><td><a href="styling.zh-CN.html">外观与样式</a></td><td>kit 样式表、外观、窗口框、快照</td></tr><tr><td><a href="publishing.zh-CN.html">发布与检查</a></td><td>仓库文件、扫描、干净构建、tag 与钉版</td></tr></tbody></table></div>
+<h2 id="不变的规则">不变的规则</h2>
+<ul><li><strong>桥接是唯一的门。</strong> app 从不读写桌面的全局变量、存储或 DOM，桌面也从不伸手进 app 的页面。安装进来的 app 由浏览器强制：框是沙箱、来源不透明，存储、cookie、父页面与桌面的 <code>/api</code> 一律拒绝。</li><li><strong>app 永远看不到模型设置。</strong> 供应商、密钥、凭证、base URL 与端点都留在桌面；app 只请求具名服务。</li><li><strong>没有作者参与，什么都进不了作者的项目。</strong> app 只能经 <code>files.*</code> 与剪到文件软盘的意图、在作者操作时创建文件，且从不写入写作路线拥有的文档。</li><li><strong>每项能力都要声明。</strong> manifest 没列出的能力，其方法一律回 <code>not-permitted</code>。</li></ul>
+<h2 id="给-agent">给 agent</h2>
+<p>每页都是纯 Markdown。网站上每页同时提供 <code>.md</code> 版本，<code>/sdk/llms.txt</code> 是索引，<code>/sdk/llms-full.txt</code> 收录全部内容。</p>
+<p>做 app 的 agent 可以安装技能 <code>create-ais6-app</code>（<code>/sdk/SKILL.md</code>，或 <code>npx ais6-app skill</code>）：新建、构建、检查 app，只在被要求时发布。Claude Code 存为 <code>.claude/skills/create-ais6-app/SKILL.md</code>，Codex 存为 <code>.agents/skills/create-ais6-app/SKILL.md</code>。</p>
+</main>
+</div>
+</body>
+</html>

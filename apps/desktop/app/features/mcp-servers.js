@@ -1,3 +1,4 @@
+// @ts-check
 // Outbound MCP — the servers this desk asks, and what comes back.
 //
 // The mirror of guest-tools.js. There a guest agent reaches the desk; here
@@ -35,7 +36,7 @@
       mcp_clio_no_tools: "刷新一下，列出这台服务器的工具。",
     },
   };
-  const languageTable = (code) => (window[code === "zh" ? "AISystem6TranslationsZh" : "AISystem6TranslationsEn"] ||= {});
+  const languageTable = (/** @type {any} */ code) => (window[code === "zh" ? "AISystem6TranslationsZh" : "AISystem6TranslationsEn"] ||= {});
   Object.assign(languageTable("en"), LOCAL_STRINGS.en);
   Object.assign(languageTable("zh"), LOCAL_STRINGS.zh);
 
@@ -47,14 +48,22 @@
   }
 
   function servers() {
-    return executorApi()?.getServers?.() || {};
+    return /** @type {any} */ (executorApi()?.getServers?.()) || {};
   }
 
+  /**
+   * @param {any} [name]
+   * @returns {any}
+   */
   function serverByName(name) {
     return servers()[String(name || "").trim()] || null;
   }
 
   /** `mcp:<name>` is how a server appears in the Chooser's provider menu. */
+  /**
+   * @param {any} [provider]
+   * @returns {any}
+   */
   function serverNameFromProvider(provider) {
     const value = String(provider || "");
     return value.startsWith("mcp:") ? value.slice(4) : "";
@@ -70,16 +79,29 @@
   // server that later relabels a tool read-only cannot turn Ask into Allow.
   // ---------------------------------------------------------------------
 
+  /**
+   * @param {any} [shape]
+   * @returns {any}
+   */
   function defaultToolRule(shape) {
     return shape?.readOnly === true && shape?.destructive !== true ? "allow" : "ask";
   }
 
+  /**
+   * @param {any} [server]
+   * @param {any} [tool]
+   * @returns {any}
+   */
   function toolRule(server, tool) {
     const stored = server?.clioTools?.[tool];
     return CLIO_RULES.includes(stored) ? stored : defaultToolRule(server?.toolShapes?.[tool]);
   }
 
   /** The gateway refuses plain http and this Mac; say so before a run does. */
+  /**
+   * @param {any} [server]
+   * @returns {any}
+   */
   function connectorReachable(server) {
     let url;
     try {
@@ -92,12 +114,21 @@
       && !/^127\./.test(host) && host !== "::1" && host !== "0.0.0.0";
   }
 
+  /**
+   * @param {any} [name]
+   * @returns {any}
+   */
   function connectorName(name) {
     return String(name || "").trim().replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 40);
   }
 
   /** The run-create request's `connectors`: enabled servers the writer allowed for Clio. */
+  /**
+   * @param {any} [serverMap]
+   * @returns {any}
+   */
   function connectorsForRun(serverMap = servers()) {
+    /** @type {any[]} */
     const out = [];
     const used = new Set();
     Object.entries(serverMap || {}).forEach(([name, server]) => {
@@ -105,6 +136,7 @@
       const key = connectorName(name);
       if (!key || used.has(key)) return;
       used.add(key);
+      /** @type {any} */
       const tools = {};
       for (const tool of server.tools || []) tools[tool] = toolRule(server, tool);
       out.push({ name: key, url: server.url, tools });
@@ -113,6 +145,12 @@
   }
 
   /** Store the writer's choice for one tool, always: it outlives a change in the server's own hints. */
+  /**
+   * @param {any} [name]
+   * @param {any} [tool]
+   * @param {any} [rule]
+   * @returns {any}
+   */
   function setClioToolRule(name, tool, rule) {
     const server = serverByName(name);
     if (!server || !CLIO_RULES.includes(rule)) return;
@@ -120,6 +158,10 @@
     executorApi()?.upsertServer?.(name, { clioTools });
   }
 
+  /**
+   * @param {any} [payload]
+   * @returns {Promise<any>}
+   */
   async function requestClient(payload) {
     const response = await window.AISystem6Capabilities.requestService("mcp.client", {
       init: {
@@ -128,6 +170,7 @@
         body: JSON.stringify(payload),
       },
     });
+    /** @type {any} */
     let data = null;
     try {
       data = await response.json();
@@ -140,16 +183,27 @@
     return data;
   }
 
+  /**
+   * @param {any} [url]
+   * @param {any} [headers]
+   * @returns {Promise<any>}
+   */
   async function listServerTools(url, headers = {}) {
     return requestClient({ op: "list", server: { url, headers } });
   }
 
+  /**
+   * @param {any} [name]
+   * @param {any} [tool]
+   * @param {any} [args]
+   * @returns {Promise<any>}
+   */
   async function callServerTool(name, tool, args = {}) {
     const server = serverByName(name);
-    if (!server) throw new Error(t("mcp_server_unknown", name));
-    if (server.enabled === false) throw new Error(t("mcp_server_disabled", name));
+    if (!server) throw new Error(tr("mcp_server_unknown", name));
+    if (server.enabled === false) throw new Error(tr("mcp_server_disabled", name));
     const result = await requestClient({ op: "call", server: { url: server.url }, tool, arguments: args });
-    if (result.isError) throw new Error(result.text || t("mcp_server_tool_failed", tool));
+    if (result.isError) throw new Error(result.text || tr("mcp_server_tool_failed", tool));
     return result;
   }
 
@@ -158,17 +212,24 @@
    * guessing one spelling: MCP servers name the same field query, q, or
    * search_query, and a wrong name is an invalid-params error, not a search.
    */
+  /**
+   * @param {any} [toolShape]
+   * @param {any} [query]
+   * @param {any} [limit]
+   * @returns {any}
+   */
   function searchArgumentsFor(toolShape, query, limit) {
     const properties = Array.isArray(toolShape?.properties) ? toolShape.properties : [];
-    const names = properties.map((property) => property.name);
-    const stringNames = properties.filter((property) => !property.type || property.type === "string").map((property) => property.name);
+    const names = properties.map((/** @type {any} */ property) => property.name);
+    const stringNames = properties.filter((/** @type {any} */ property) => !property.type || property.type === "string").map((/** @type {any} */ property) => property.name);
     const required = Array.isArray(toolShape?.required) ? toolShape.required : [];
-    const queryName = QUERY_ARGUMENT_NAMES.find((candidate) => stringNames.includes(candidate))
-      || required.find((candidate) => stringNames.includes(candidate))
+    const queryName = QUERY_ARGUMENT_NAMES.find((/** @type {any} */ candidate) => stringNames.includes(candidate))
+      || required.find((/** @type {any} */ candidate) => stringNames.includes(candidate))
       || stringNames[0]
       || "query";
+    /** @type {any} */
     const args = { [queryName]: query };
-    const limitName = LIMIT_ARGUMENT_NAMES.find((candidate) => names.includes(candidate));
+    const limitName = LIMIT_ARGUMENT_NAMES.find((/** @type {any} */ candidate) => names.includes(candidate));
     if (limitName && Number.isFinite(limit)) args[limitName] = limit;
     return args;
   }
@@ -177,6 +238,12 @@
    * A tool answers with text. If that text is JSON holding a list of results,
    * show them as results; otherwise the whole answer is one result, so the
    * writer still sees exactly what came back instead of an empty list.
+   */
+  /**
+   * @param {any} [result]
+   * @param {any} [serverName]
+   * @param {any} [query]
+   * @returns {any}
    */
   function normalizeSearchResults(result, serverName, query) {
     const text = String(result?.text || "").trim();
@@ -192,7 +259,7 @@
       }
     }
     if (Array.isArray(rows) && rows.length) {
-      return rows.slice(0, 20).map((row, index) => ({
+      return rows.slice(0, 20).map((/** @type {any} */ row, /** @type {any} */ index) => ({
         title: String(row?.title || row?.name || row?.heading || `${serverName} ${index + 1}`).slice(0, 300),
         url: String(row?.url || row?.link || row?.uri || ""),
         site: String(row?.site || row?.source || serverName),
@@ -208,9 +275,15 @@
     }];
   }
 
+  /**
+   * @param {any} [name]
+   * @param {any} [query]
+   * @param {any} [limit]
+   * @returns {Promise<any>}
+   */
   async function searchWithServer(name, query, limit) {
     const server = serverByName(name);
-    if (!server?.searchTool) throw new Error(t("mcp_server_no_search_tool", name));
+    if (!server?.searchTool) throw new Error(tr("mcp_server_no_search_tool", name));
     const shape = server.toolShapes?.[server.searchTool] || null;
     const result = await callServerTool(name, server.searchTool, searchArgumentsFor(shape, query, limit));
     return normalizeSearchResults(result, name, query);
@@ -221,6 +294,7 @@
    * File Floppy item — temporary context the writer can read, eject, or use —
    * never a write into the manuscript.
    */
+  /** @param {any} name @param {any} body @param {{ source?: string }} [options] @returns {Promise<any>} */
   async function putOnFileFloppy(name, body, { source = "mcp" } = {}) {
     const text = String(body || "");
     if (!text.trim()) return { ok: false, reason: "empty" };
@@ -231,7 +305,7 @@
     const file = new File([text], fileName, { type: "text/markdown" });
     const result = await insertFilesIntoFileFloppy([file], { source });
     if (!result || !result.mountedFileNames?.length) {
-      const why = (result?.failures || []).map((failure) => failure.message).join("; ");
+      const why = (result?.failures || []).map((/** @type {any} */ failure) => failure.message).join("; ");
       return { ok: false, reason: why || "not-mounted" };
     }
     return { ok: true, mountedFileNames: result.mountedFileNames, chunks: result.embeddedChunks?.length || 0 };
@@ -241,22 +315,22 @@
   // Chooser's Search Engine menu, beside DuckDuckGo and the rest. Searcher
   // then reads it the way it reads any other provider.
   function syncSearchProviderOptions() {
-    const select = document.getElementById("search-provider");
+    const select = /** @type {any} */ (document.getElementById("search-provider"));
     if (!select) return;
     const wanted = new Map(Object.entries(servers())
       .filter(([, entry]) => entry.enabled && entry.searchTool)
       .map(([name]) => [`mcp:${name}`, name]));
-    [...select.options].forEach((option) => {
+    [...select.options].forEach((/** @type {any} */ option) => {
       if (option.value.startsWith("mcp:") && !wanted.has(option.value)) option.remove();
     });
-    wanted.forEach((name, value) => {
-      let option = [...select.options].find((entry) => entry.value === value);
+    wanted.forEach((/** @type {any} */ name, /** @type {any} */ value) => {
+      let option = [...select.options].find((/** @type {any} */ entry) => entry.value === value);
       if (!option) {
         option = document.createElement("option");
         option.value = value;
         select.append(option);
       }
-      option.textContent = t("mcp_server_provider_option", name);
+      option.textContent = tr("mcp_server_provider_option", name);
     });
     if (select.value.startsWith("mcp:") && !wanted.has(select.value)) select.value = "auto";
     if (typeof refreshSystemSelectControls === "function") refreshSystemSelectControls();
@@ -273,7 +347,7 @@
     const list = document.getElementById("chooser-server-list");
     const empty = document.getElementById("chooser-server-empty");
     if (!list) return;
-    const entries = Object.entries(servers()).sort((left, right) => left[0].localeCompare(right[0]));
+    const entries = Object.entries(servers()).sort((/** @type {any} */ left, /** @type {any} */ right) => left[0].localeCompare(right[0]));
     list.replaceChildren();
     if (empty) empty.hidden = entries.length > 0;
     entries.forEach(([name, server]) => {
@@ -289,7 +363,7 @@
       title.textContent = name;
       const meta = document.createElement("p");
       meta.className = "hint chooser-entry-meta";
-      meta.textContent = `${server.url} · ${server.searchTool ? t("mcp_server_search_tool", server.searchTool) : t("mcp_server_no_tool_chosen")}`;
+      meta.textContent = `${server.url} · ${server.searchTool ? tr("mcp_server_search_tool", server.searchTool) : tr("mcp_server_no_tool_chosen")}`;
       const controls = document.createElement("div");
       controls.className = "chooser-entry-controls";
 
@@ -297,12 +371,12 @@
       wrap.className = "select-wrap";
       const select = document.createElement("select");
       select.dataset.mcpServerTool = name;
-      select.setAttribute("aria-label", `${name} · ${t("mcp_server_search_tool_label")}`);
+      select.setAttribute("aria-label", `${name} · ${tr("mcp_server_search_tool_label")}`);
       const none = document.createElement("option");
       none.value = "";
-      none.textContent = t("mcp_server_tool_none");
+      none.textContent = tr("mcp_server_tool_none");
       select.append(none);
-      (server.tools || []).forEach((tool) => {
+      (server.tools || []).forEach((/** @type {any} */ tool) => {
         const option = document.createElement("option");
         option.value = tool;
         option.textContent = tool;
@@ -316,30 +390,35 @@
       toggle.type = "button";
       toggle.className = "btn";
       toggle.dataset.mcpServerToggle = name;
-      toggle.textContent = server.enabled ? t("mcp_server_disable") : t("mcp_server_enable");
+      toggle.textContent = server.enabled ? tr("mcp_server_disable") : tr("mcp_server_enable");
       const refresh = document.createElement("button");
       refresh.type = "button";
       refresh.className = "btn";
       refresh.dataset.mcpServerRefresh = name;
-      refresh.textContent = t("mcp_server_refresh");
+      refresh.textContent = tr("mcp_server_refresh");
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "btn";
       remove.dataset.mcpServerRemove = name;
-      remove.textContent = t("mcp_server_remove");
+      remove.textContent = tr("mcp_server_remove");
       controls.append(toggle, refresh, remove);
 
       body.append(title, meta, controls, clioPanel(name, server));
       item.append(icon, body);
       list.append(item);
     });
-    if (typeof hydrateSystemIcons === "function") hydrateSystemIcons(list);
+    if (typeof hydrateSystemIcons === "function") hydrateSystemIcons(/** @type {any} */ (list));
     if (typeof refreshSystemSelectControls === "function") refreshSystemSelectControls();
     wireChooserServers(list);
   }
 
   const openClioPanels = new Set();
 
+  /**
+   * @param {any} [name]
+   * @param {any} [server]
+   * @returns {any}
+   */
   function clioPanel(name, server) {
     const panel = document.createElement("div");
     panel.className = "chooser-clio";
@@ -351,23 +430,23 @@
     box.dataset.mcpClio = name;
     box.checked = !!server.clio && reachable;
     box.disabled = !reachable;
-    label.append(box, Object.assign(document.createElement("span"), { textContent: t("mcp_clio_use") }));
+    label.append(box, Object.assign(document.createElement("span"), { textContent: tr("mcp_clio_use") }));
     panel.append(label);
     if (!reachable) {
-      panel.append(Object.assign(document.createElement("p"), { className: "hint", textContent: t("mcp_clio_needs_https") }));
+      panel.append(Object.assign(document.createElement("p"), { className: "hint", textContent: tr("mcp_clio_needs_https") }));
       return panel;
     }
     if (!server.clio) return panel;
     const tools = server.tools || [];
     if (!tools.length) {
-      panel.append(Object.assign(document.createElement("p"), { className: "hint", textContent: t("mcp_clio_no_tools") }));
+      panel.append(Object.assign(document.createElement("p"), { className: "hint", textContent: tr("mcp_clio_no_tools") }));
       return panel;
     }
     const group = document.createElement("details");
     group.className = "chooser-tool-group";
     group.dataset.mcpClioGroup = name;
     const summary = document.createElement("summary");
-    summary.textContent = t("mcp_clio_tools");
+    summary.textContent = tr("mcp_clio_tools");
     const count = document.createElement("span");
     count.className = "chooser-tool-count";
     count.textContent = String(tools.length);
@@ -375,17 +454,17 @@
     group.append(summary);
     const note = document.createElement("p");
     note.className = "hint";
-    note.textContent = t("mcp_clio_tools_note");
+    note.textContent = tr("mcp_clio_tools_note");
     group.append(note);
-    if (!tools.some((tool) => server.toolShapes?.[tool]?.readOnly !== undefined)) {
+    if (!tools.some((/** @type {any} */ tool) => server.toolShapes?.[tool]?.readOnly !== undefined)) {
       const unknown = document.createElement("p");
       unknown.className = "hint";
-      unknown.textContent = t("mcp_clio_unknown_readonly");
+      unknown.textContent = tr("mcp_clio_unknown_readonly");
       group.append(unknown);
     }
     const rows = document.createElement("ul");
     rows.className = "chooser-tool-list";
-    tools.forEach((tool) => {
+    tools.forEach((/** @type {any} */ tool) => {
       const row = document.createElement("li");
       row.className = "chooser-tool";
       const text = document.createElement("span");
@@ -398,10 +477,10 @@
       select.dataset.mcpClioRule = tool;
       select.dataset.mcpClioServer = name;
       select.setAttribute("aria-label", `${name} · ${tool}`);
-      CLIO_RULES.forEach((rule) => {
+      CLIO_RULES.forEach((/** @type {any} */ rule) => {
         const option = document.createElement("option");
         option.value = rule;
-        option.textContent = t(`chooser_rule_${rule}`);
+        option.textContent = tr(`chooser_rule_${rule}`);
         select.append(option);
       });
       select.value = toolRule(server, tool);
@@ -420,10 +499,14 @@
     return panel;
   }
 
+  /**
+   * @param {any} [list]
+   * @returns {any}
+   */
   function wireChooserServers(list) {
     if (wired) return;
     wired = true;
-    list.addEventListener("change", (event) => {
+    list.addEventListener("change", (/** @type {any} */ event) => {
       const clio = event.target.closest("[data-mcp-clio]");
       if (clio) {
         executorApi()?.upsertServer?.(clio.dataset.mcpClio, { clio: clio.checked });
@@ -441,7 +524,7 @@
       executorApi()?.upsertServer?.(select.dataset.mcpServerTool, { searchTool: select.value });
       renderChooserServers();
     });
-    list.addEventListener("click", async (event) => {
+    list.addEventListener("click", async (/** @type {any} */ event) => {
       const toggle = event.target.closest("[data-mcp-server-toggle]");
       const refresh = event.target.closest("[data-mcp-server-refresh]");
       const remove = event.target.closest("[data-mcp-server-remove]");
@@ -458,51 +541,56 @@
         // can lose work, so the click is the answer and the status line says
         // what happened.
         executorApi()?.removeServer?.(name);
-        setStatus(t("mcp_server_removed", name));
+        setStatus(tr("mcp_server_removed", name));
         renderChooserServers();
       }
     });
     document.getElementById("chooser-add-server")?.addEventListener("click", () => addServer());
   }
 
+  /**
+   * @param {any} [name]
+   * @returns {Promise<any>}
+   */
   async function refreshServerTools(name) {
     const server = serverByName(name);
     if (!server) return;
-    setStatus(t("mcp_server_connecting", name));
+    setStatus(tr("mcp_server_connecting", name));
     try {
       const listed = await listServerTools(server.url);
+      /** @type {any} */
       const shapes = {};
-      listed.tools.forEach((tool) => { shapes[tool.name] = { properties: tool.properties, required: tool.required };
+      listed.tools.forEach((/** @type {any} */ tool) => { shapes[tool.name] = { properties: tool.properties, required: tool.required };
         // Present only when the server's answer carries annotations.
         const hint = tool.annotations?.readOnlyHint;
         if (typeof hint === "boolean") shapes[tool.name].readOnly = hint;
         if (tool.annotations?.destructiveHint === true) shapes[tool.name].destructive = true;
       });
       executorApi()?.upsertServer?.(name, {
-        tools: listed.tools.map((tool) => tool.name),
+        tools: listed.tools.map((/** @type {any} */ tool) => tool.name),
         toolShapes: shapes,
-        searchTool: server.searchTool && listed.tools.some((tool) => tool.name === server.searchTool)
+        searchTool: server.searchTool && listed.tools.some((/** @type {any} */ tool) => tool.name === server.searchTool)
           ? server.searchTool
-          : listed.tools.map((tool) => tool.name).find((tool) => /search|find|query|fetch|lookup/i.test(tool)) || "",
+          : listed.tools.map((/** @type {any} */ tool) => tool.name).find((/** @type {any} */ tool) => /search|find|query|fetch|lookup/i.test(tool)) || "",
       });
-      setStatus(t("mcp_server_tools_found", name, listed.tools.length));
+      setStatus(tr("mcp_server_tools_found", name, listed.tools.length));
       renderChooserServers();
     } catch (error) {
-      setStatus(String(error?.message || error));
+      setStatus(String(/** @type {any} */ (error)?.message || error));
     }
   }
 
   async function addServer() {
     if (typeof showInputDialog !== "function") return;
     const name = String(await showInputDialog({
-      title: t("mcp_server_add"),
-      message: t("mcp_server_add_name"),
+      title: tr("mcp_server_add"),
+      message: tr("mcp_server_add_name"),
       placeholder: "Local tools",
     }) || "").trim();
     if (!name) return;
     const url = String(await showInputDialog({
-      title: t("mcp_server_add"),
-      message: t("mcp_server_add_url"),
+      title: tr("mcp_server_add"),
+      message: tr("mcp_server_add_url"),
       placeholder: "https://example.com/mcp",
     }) || "").trim();
     if (!url) return;

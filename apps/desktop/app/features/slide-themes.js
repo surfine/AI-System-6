@@ -1,3 +1,4 @@
+// @ts-check
 // Feature module: slide themes / deck modes / deck layouts for slides.md.
 //
 // Lazy-loaded by the slides export path and by ClioStage. It owns the four
@@ -324,25 +325,41 @@ const DECK_MODES = [
 // deck's `style:` block and scoped into ClioStage's slide frame by
 // scopeSlideCss(), so "what you saw" and "what you exported" cannot drift.
 
+/**
+ * @param {any} [id]
+ * @returns {any}
+ */
 function slideEraById(id) {
-  return SLIDE_ERAS.find((era) => era.id === id) || null;
+  return SLIDE_ERAS.find((/** @type {any} */ era) => era.id === id) || null;
 }
 
+/**
+ * @param {any} [id]
+ * @returns {any}
+ */
 function slideLayoutById(id) {
-  return SLIDE_LAYOUTS.find((layout) => layout.id === id) || null;
+  return SLIDE_LAYOUTS.find((/** @type {any} */ layout) => layout.id === id) || null;
 }
 
+/**
+ * @param {any} [id]
+ * @returns {any}
+ */
 function slideModeById(id) {
-  return DECK_MODES.find((mode) => mode.id === id) || null;
+  return DECK_MODES.find((/** @type {any} */ mode) => mode.id === id) || null;
 }
 
+/**
+ * @param {any} [era]
+ * @returns {any}
+ */
 function slideEraTokensCss(era) {
-  const t = era.tokens;
+  const tokens = era.tokens;
   return `section.era-${era.id} {
-  --slide-bg: ${t.bg}; --slide-ink: ${t.ink}; --slide-muted: ${t.muted};
-  --slide-rule: ${t.rule}; --slide-rule-strong: ${t.ruleStrong};
-  --slide-tint: ${t.tint}; --slide-accent: ${t.accent};
-  --slide-display: ${t.display}; --slide-body: ${t.body}; --slide-mono: ${t.mono};
+  --slide-bg: ${tokens.bg}; --slide-ink: ${tokens.ink}; --slide-muted: ${tokens.muted};
+  --slide-rule: ${tokens.rule}; --slide-rule-strong: ${tokens.ruleStrong};
+  --slide-tint: ${tokens.tint}; --slide-accent: ${tokens.accent};
+  --slide-display: ${tokens.display}; --slide-body: ${tokens.body}; --slide-mono: ${tokens.mono};
 }`;
 }
 
@@ -485,6 +502,10 @@ section.dark th, section.dark td { border-color: var(--slide-bg); }
 section.dark .slide-kicker { color: var(--slide-bg); }`;
 }
 
+/**
+ * @param {any} [eraId]
+ * @returns {any}
+ */
 function slideThemeCss(eraId) {
   const era = slideEraById(eraId) || slideEraById("big-sur");
   return [
@@ -519,6 +540,12 @@ const SLIDE_SCOPE_PAGE_CHILD = /^section((?:\.[\w-]+|:not\([^)]*\))*)\s*>\s*/;
 const SLIDE_SCOPE_DROP_PLACEMENT = /(?:^|;)\s*(?:display|flex|flex-direction|justify-content|align-items|grid-template-columns|grid-auto-rows|column-gap|align-content)\s*:[^;}]*/gi;
 const SLIDE_SCOPE_DROP_BASE = /(?:^|;)\s*(?:width|height|padding|padding-top|padding-bottom|padding-left|padding-right|box-sizing|background|color)\s*:[^;}]*/gi;
 
+/**
+ * @param {any} [css]
+ * @param {any} [scopeSelector]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function scopeSlideCss(css, scopeSelector, options = {}) {
   // Comments go first: one before a rule would otherwise become part of its
   // selector, and the rule would be dropped for not starting with `section`.
@@ -526,6 +553,7 @@ function scopeSlideCss(css, scopeSelector, options = {}) {
   const scope = String(scopeSelector || ".clio-stage-slide-frame");
   const dropContainers = options && options.dropContainers === true;
   const contentBody = options && typeof options.body === "string" ? options.body.trim() : "";
+  /** @type {any[]} */
   const out = [];
   let index = 0;
   while (index < text.length) {
@@ -540,8 +568,8 @@ function scopeSlideCss(css, scopeSelector, options = {}) {
       else if (char === "}") depth -= 1;
       cursor += 1;
     }
-    const parts = selector.split(",").map((part) => part.trim());
-    const isPage = !selector || parts.every((part) => SLIDE_SCOPE_PAGE.test(part));
+    const parts = selector.split(",").map((/** @type {any} */ part) => part.trim());
+    const isPage = !selector || parts.every((/** @type {any} */ part) => SLIDE_SCOPE_PAGE.test(part));
     const rawBody = text.slice(open + 1, depth === 0 ? cursor - 1 : cursor);
     let body = dropContainers && isPage ? rawBody.replace(SLIDE_SCOPE_DROP_PLACEMENT, "") : rawBody;
     if (dropContainers && (!selector || selector === "section")) body = body.replace(SLIDE_SCOPE_DROP_BASE, "");
@@ -551,9 +579,9 @@ function scopeSlideCss(css, scopeSelector, options = {}) {
       out.push(`${selector}{${body}}`);
     } else {
       const scoped = parts
-        .filter((part) => part.startsWith("section"))
-        .map((part) => (contentBody && SLIDE_SCOPE_PAGE_CHILD.test(part)
-          ? part.replace(SLIDE_SCOPE_PAGE_CHILD, (match, compound) => `${scope}${compound} ${contentBody} > `)
+        .filter((/** @type {any} */ part) => part.startsWith("section"))
+        .map((/** @type {any} */ part) => (contentBody && SLIDE_SCOPE_PAGE_CHILD.test(part)
+          ? part.replace(SLIDE_SCOPE_PAGE_CHILD, (/** @type {any} */ match, /** @type {any} */ compound) => `${scope}${compound} ${contentBody} > `)
           : `${scope}${part.slice("section".length)}`));
       // A page rule left with nothing but separators says nothing; skip it.
       if (scoped.length && body.replace(/[\s;]/g, "")) out.push(`${scoped.join(", ")}{${body}}`);
@@ -573,10 +601,15 @@ function slideDeckDefaultSpec() {
   return { mode: "briefing", era: "big-sur", canvas: "16:9", reading: "balanced" };
 }
 
+/**
+ * @param {any} [spec]
+ * @returns {any}
+ */
 function slideDeckSpecLine(spec) {
   const value = { ...slideDeckDefaultSpec(), ...(spec || {}) };
+  /** @type {Record<string, any>} */
   const clean = {};
-  Object.keys(value).sort().forEach((key) => {
+  Object.keys(value).sort().forEach((/** @type {any} */ key) => {
     if (value[key] === null || value[key] === undefined || value[key] === "") return;
     clean[key] = value[key];
   });
@@ -589,23 +622,31 @@ function slideDeckSpecLine(spec) {
 // closed field keeps a value this module knows or falls back to the default.
 // The era in particular reaches class names and the print sheet's markup, where
 // anything else would be an injection rather than an appearance.
+/**
+ * @param {any} [parsed]
+ * @returns {any}
+ */
 function slideDeckCleanSpec(parsed) {
   const spec = { ...slideDeckDefaultSpec(), ...parsed };
   const fallback = slideDeckDefaultSpec();
   if (!slideEraById(spec.era)) spec.era = fallback.era;
   if (!SLIDE_HEIGHTS.includes(spec.canvas)) spec.canvas = fallback.canvas;
-  if (!DECK_MODES.some((mode) => mode.id === spec.mode)) spec.mode = fallback.mode;
-  if (!SLIDE_READING_MODES.some((mode) => mode.id === spec.reading)) spec.reading = fallback.reading;
+  if (!DECK_MODES.some((/** @type {any} */ mode) => mode.id === spec.mode)) spec.mode = fallback.mode;
+  if (!SLIDE_READING_MODES.some((/** @type {any} */ mode) => mode.id === spec.reading)) spec.reading = fallback.reading;
   return spec;
 }
 
+/**
+ * @param {any} [markdown]
+ * @returns {any}
+ */
 function slideDeckParseSpec(markdown) {
   const lines = String(markdown || "").split(/\r\n|\r|\n/);
   for (const line of lines) {
     const match = line.match(CLIO_DECK_PATTERN);
     if (!match) continue;
     try {
-      const parsed = JSON.parse(match[1]);
+      const parsed = JSON.parse(String(match[1] || "null"));
       if (parsed && typeof parsed === "object") return { ...slideDeckDefaultSpec(), ...parsed };
     } catch (error) {
       return { ...slideDeckDefaultSpec(), _invalid: match[1] };
@@ -614,29 +655,39 @@ function slideDeckParseSpec(markdown) {
   return null;
 }
 
+/**
+ * @param {any} [markdown]
+ * @returns {any}
+ */
 function slideDeckBody(markdown) {
   return String(markdown || "")
     .split(/\r\n|\r|\n/)
-    .filter((line) => !CLIO_DECK_PATTERN.test(line))
+    .filter((/** @type {any} */ line) => !CLIO_DECK_PATTERN.test(line))
     .join("\n");
 }
 
 // --- reading a deck page by page ------------------------------------------
 
+/**
+ * @param {any} [markdown]
+ * @returns {any}
+ */
 function slideDeckSplitPages(markdown) {
   const lines = String(markdown || "").split(/\r\n|\r|\n/);
   let body = lines;
   if (lines[0] && lines[0].trim() === "---") {
     for (let index = 1; index < lines.length; index += 1) {
-      if (lines[index].trim() === "---") { body = lines.slice(index + 1); break; }
+      if (String(lines[index] || "").trim() === "---") { body = lines.slice(index + 1); break; }
     }
   }
+  /** @type {any[]} */
   const pages = [];
+  /** @type {any[]} */
   let current = [];
   let inFence = false;
   let fenceChar = "";
   const push = () => { pages.push(current.join("\n").trim()); current = []; };
-  body.forEach((line) => {
+  body.forEach((/** @type {any} */ line) => {
     const fence = line.match(/^\s*(`{3,}|~{3,})/);
     if (fence) {
       if (!inFence) { inFence = true; fenceChar = fence[1][0]; }
@@ -651,13 +702,23 @@ function slideDeckSplitPages(markdown) {
   return pages;
 }
 
+/**
+ * @param {any} [page]
+ * @param {any} [name]
+ * @returns {any}
+ */
 function slideDeckDirective(page, name) {
   const pattern = new RegExp(`<!--\\s*${name}\\s*:\\s*([\\s\\S]*?)\\s*-->`, "i");
   const match = String(page || "").match(pattern);
-  return match ? match[1].replace(/\s+/g, " ").trim() : "";
+  return match ? String(match[1] || "").replace(/\s+/g, " ").trim() : "";
 }
 
+/**
+ * @param {any} [page]
+ * @returns {any}
+ */
 function slideDeckImages(page) {
+  /** @type {any[]} */
   const sources = [];
   const pattern = /!\[[^\]]*\]\(([^)\s]+)/g;
   let match = pattern.exec(String(page || ""));
@@ -666,18 +727,26 @@ function slideDeckImages(page) {
 }
 
 // The page's `_class` line carries layout and surface: `<!-- _class: evidence dark -->`.
+/**
+ * @param {any} [page]
+ * @returns {any}
+ */
 function slideDeckPageClasses(page) {
   const raw = slideDeckDirective(page, "_class");
   if (!raw) return { layout: "", surface: "", extra: [] };
-  const names = raw.split(/\s+/).map((name) => name.trim()).filter(Boolean);
-  const layout = names.find((name) => !!slideLayoutById(name)) || "";
-  const surface = names.find((name) => ["hero", "light", "dark"].includes(name)) || "";
-  return { layout, surface, extra: names.filter((name) => name !== layout && name !== surface) };
+  const names = raw.split(/\s+/).map((/** @type {any} */ name) => name.trim()).filter(Boolean);
+  const layout = names.find((/** @type {any} */ name) => !!slideLayoutById(name)) || "";
+  const surface = names.find((/** @type {any} */ name) => ["hero", "light", "dark"].includes(name)) || "";
+  return { layout, surface, extra: names.filter((/** @type {any} */ name) => name !== layout && name !== surface) };
 }
 
+/**
+ * @param {any} [markdown]
+ * @returns {any}
+ */
 function slideDeckPages(markdown) {
   return slideDeckSplitPages(slideDeckBody(markdown))
-    .map((page, index) => {
+    .map((/** @type {any} */ page, /** @type {any} */ index) => {
       const classes = slideDeckPageClasses(page);
       const layout = classes.layout ? slideLayoutById(classes.layout) : null;
       return {
@@ -711,6 +780,12 @@ const CLIO_BLOCK_RULE_LINE = /^ {0,3}([-*_])(\s*\1){2,}\s*$/;
 const CLIO_BLOCK_TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 const CLIO_BLOCK_INLINE_HTML = /<\/?[A-Za-z][^>]*>/;
 
+/**
+ * @param {any} [lines]
+ * @param {any} [index]
+ * @param {any} [interrupting]
+ * @returns {any}
+ */
 function clioStageBlockKindAt(lines, index, interrupting) {
   const line = lines[index];
   if (/^\s*<!--/.test(line)) return "directive";
@@ -728,6 +803,12 @@ function clioStageBlockKindAt(lines, index, interrupting) {
   return "";
 }
 
+/**
+ * @param {any} [lines]
+ * @param {any} [index]
+ * @param {any} [kind]
+ * @returns {any}
+ */
 function clioStageBlockEnd(lines, index, kind) {
   const last = lines.length - 1;
   if (kind === "directive") {
@@ -782,19 +863,25 @@ function clioStageBlockEnd(lines, index, kind) {
   return end;
 }
 
+/**
+ * @param {any} [raw]
+ * @returns {any}
+ */
 function clioStageListItems(raw) {
   const lines = raw.split("\n");
+  /** @type {any[]} */
   const offsets = [];
   let at = 0;
-  lines.forEach((line) => { offsets.push(at); at += line.length + 1; });
+  lines.forEach((/** @type {any} */ line) => { offsets.push(at); at += line.length + 1; });
   const base = lines[0].match(CLIO_BLOCK_ITEM)[1].length;
+  /** @type {any[]} */
   const starts = [];
-  lines.forEach((line, index) => {
+  lines.forEach((/** @type {any} */ line, /** @type {any} */ index) => {
     const match = line.match(CLIO_BLOCK_ITEM);
     if (match && match[1].length <= base) starts.push(index);
   });
   let previousEnd = 0;
-  const items = starts.map((start, k) => {
+  const items = starts.map((/** @type {any} */ start, /** @type {any} */ k) => {
     let end = (k + 1 < starts.length ? starts[k + 1] : lines.length) - 1;
     while (end > start && !lines[end].trim()) end -= 1;
     const from = offsets[start];
@@ -814,9 +901,15 @@ function clioStageListItems(raw) {
     previousEnd = to;
     return item;
   });
-  return items.length && items.map((item) => item.gap + item.raw).join("") === raw ? items : null;
+  return items.length && items.map((/** @type {any} */ item) => item.gap + item.raw).join("") === raw ? items : null;
 }
 
+/**
+ * @param {any} [kind]
+ * @param {any} [raw]
+ * @param {any} [gap]
+ * @returns {any}
+ */
 function clioStageMakeBlock(kind, raw, gap) {
   const block = { type: "other", raw, text: "", gap, editable: false };
   if (kind === "directive") { block.type = "directive"; return block; }
@@ -825,9 +918,9 @@ function clioStageMakeBlock(kind, raw, gap) {
     const rest = match[4];
     const tail = rest.match(/(?:\s+#+)?(?:\s*\{#[A-Za-z0-9][A-Za-z0-9_-]*\})?\s*$/)[0];
     block.type = "heading";
-    block.level = match[2].length;
-    block.prefix = `${match[1]}${match[2]}${match[3] || " "}`;
-    block.suffix = tail;
+    /** @type {any} */ (block).level = match[2].length;
+    /** @type {any} */ (block).prefix = `${match[1]}${match[2]}${match[3] || " "}`;
+    /** @type {any} */ (block).suffix = tail;
     block.text = rest.slice(0, rest.length - tail.length);
     block.editable = !!block.text.trim();
     return block;
@@ -835,8 +928,8 @@ function clioStageMakeBlock(kind, raw, gap) {
   if (kind === "quote") {
     const lines = raw.split("\n");
     block.type = "quote";
-    block.text = lines.map((line) => line.replace(/^\s{0,3}>\s?/, "")).join("\n");
-    block.prefix = (lines[0].match(/^\s{0,3}>\s?/) || ["> "])[0];
+    block.text = lines.map((/** @type {any} */ line) => line.replace(/^\s{0,3}>\s?/, "")).join("\n");
+    /** @type {any} */ (block).prefix = (lines[0].match(/^\s{0,3}>\s?/) || ["> "])[0];
     // One quoted paragraph can be rewritten as text; a quote that carries its
     // own headings, lists, code or paragraph breaks is read-only.
     block.editable = !!block.text.trim() && !/^\s*(#{1,6}\s|>|[*+-]\s|\d+[.)]\s|`{3}|~{3})/m.test(block.text) && !/\n\s*\n/.test(block.text) && !CLIO_BLOCK_INLINE_HTML.test(block.text);
@@ -846,53 +939,67 @@ function clioStageMakeBlock(kind, raw, gap) {
     const items = clioStageListItems(raw);
     if (!items) return block;
     block.type = "list";
-    block.items = items;
-    block.text = items.map((item) => item.text).join("\n");
-    block.editable = items.some((item) => item.editable);
+    /** @type {any} */ (block).items = items;
+    block.text = items.map((/** @type {any} */ item) => item.text).join("\n");
+    block.editable = items.some((/** @type {any} */ item) => item.editable);
     return block;
   }
   if (kind === "table") { block.type = "table"; return block; }
   if (kind === "") {
-    block.text = raw.split("\n").map((line) => line.trim()).join(" ");
+    block.text = raw.split("\n").map((/** @type {any} */ line) => line.trim()).join(" ");
     if (/!\[[^\]]*\]\([^)]*\)/.test(raw)) { block.type = "image"; return block; }
     block.type = "paragraph";
-    block.prefix = raw.match(/^\s*/)[0];
+    /** @type {any} */ (block).prefix = raw.match(/^\s*/)[0];
     block.editable = !!block.text.trim() && !CLIO_BLOCK_INLINE_HTML.test(raw) && !/(?: {2,}|\\)\n/.test(raw);
   }
   return block;
 }
 
 // `pageMarkdown` is one page as it stands in the deck (blank lines and all).
+/**
+ * @param {any} [pageMarkdown]
+ * @returns {any}
+ */
 function parseClioStagePageBlocks(pageMarkdown) {
   const text = String(pageMarkdown == null ? "" : pageMarkdown);
   const lines = text.split("\n");
+  /** @type {any[]} */
   const offsets = [];
   let at = 0;
-  lines.forEach((line) => { offsets.push(at); at += line.length + 1; });
+  lines.forEach((/** @type {any} */ line) => { offsets.push(at); at += line.length + 1; });
+  /** @type {any[]} */
   const blocks = [];
   let previousEnd = 0;
   let index = 0;
   while (index < lines.length) {
-    if (!lines[index].trim()) { index += 1; continue; }
+    if (!String(lines[index] || "").trim()) { index += 1; continue; }
     const kind = clioStageBlockKindAt(lines, index, false);
     const end = clioStageBlockEnd(lines, index, kind);
     const start = offsets[index];
-    const stop = offsets[end] + lines[end].length;
+    const stop = Number(offsets[end] || 0) + String(lines[end] || "").length;
     blocks.push(clioStageMakeBlock(kind, text.slice(start, stop), text.slice(previousEnd, start)));
     previousEnd = stop;
     index = end + 1;
   }
-  blocks.tail = text.slice(previousEnd);
+  /** @type {any} */ (blocks).tail = text.slice(previousEnd);
   return blocks;
 }
 
+/**
+ * @param {any} [blocks]
+ * @returns {any}
+ */
 function serializeClioStagePageBlocks(blocks) {
   const list = Array.isArray(blocks) ? blocks : [];
-  return list.map((block) => `${block.gap || ""}${block.raw}`).join("") + (list.tail || "");
+  return list.map((/** @type {any} */ block) => `${block.gap || ""}${block.raw}`).join("") + (/** @type {any} */ (list).tail || "");
 }
 
+/**
+ * @param {any} [blocks]
+ * @returns {any}
+ */
 function clioStageBlocksCopy(blocks) {
-  const copy = blocks.map((block) => ({ ...block }));
+  const copy = blocks.map((/** @type {any} */ block) => ({ ...block }));
   copy.tail = blocks.tail || "";
   return copy;
 }
@@ -900,13 +1007,21 @@ function clioStageBlocksCopy(blocks) {
 // The blocks a reader sees: directives are not drawn, so a block's position in
 // this list (not in the page) is its identity for editing and placement. That
 // keeps a placement valid when a directive is added above it.
+/**
+ * @param {any} [blocks]
+ * @returns {any}
+ */
 function clioStageContentBlocks(blocks) {
-  return (blocks || []).map((block, at) => ({ block, at })).filter((entry) => entry.block.type !== "directive");
+  return (blocks || []).map((/** @type {any} */ block, /** @type {any} */ at) => ({ block, at })).filter((/** @type {any} */ entry) => entry.block.type !== "directive");
 }
 
 // Typed text goes back as text. Anything Markdown could read as structure or as
 // HTML is escaped, so a line the writer types can neither start a list, split a
 // slide with `---`, nor carry markup.
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function clioStageEscapeMarkdownText(text) {
   let out = String(text == null ? "" : text).replace(/\s*[\r\n]+\s*/g, " ");
   out = out.replace(/[\\`*_<&\[\]~]/g, "\\$&");
@@ -917,29 +1032,36 @@ function clioStageEscapeMarkdownText(text) {
 
 // One block's text replaced; returns the new blocks, or null when the block
 // cannot take text or the text is empty. `itemIndex` addresses a list item.
+/**
+ * @param {any} [blocks]
+ * @param {any} [contentIndex]
+ * @param {any} [plainText]
+ * @param {any} [itemIndex]
+ * @returns {any}
+ */
 function clioStageEditBlockText(blocks, contentIndex, plainText, itemIndex) {
   const entry = clioStageContentBlocks(blocks)[contentIndex];
   const text = clioStageEscapeMarkdownText(plainText).trim();
   if (!entry || !entry.block.editable || !text) return null;
   const block = { ...entry.block };
   if (block.type === "heading") {
-    block.raw = `${block.prefix}${text}${block.suffix}`;
+    block.raw = `${/** @type {any} */ (block).prefix}${text}${/** @type {any} */ (block).suffix}`;
     block.text = String(plainText).trim();
   } else if (block.type === "paragraph") {
-    block.raw = `${block.prefix}${text}`;
+    block.raw = `${/** @type {any} */ (block).prefix}${text}`;
     block.text = String(plainText).trim();
   } else if (block.type === "quote") {
-    block.raw = `${block.prefix}${text}`;
+    block.raw = `${/** @type {any} */ (block).prefix}${text}`;
     block.text = String(plainText).trim();
   } else if (block.type === "list") {
-    const items = block.items.map((item) => ({ ...item }));
+    const items = /** @type {any} */ (block).items.map((/** @type {any} */ item) => ({ ...item }));
     const item = items[itemIndex];
     if (!item || !item.editable) return null;
     item.raw = `${item.prefix}${text}`;
     item.text = String(plainText).trim();
-    block.items = items;
-    block.raw = items.map((entryItem) => entryItem.gap + entryItem.raw).join("");
-    block.text = items.map((entryItem) => entryItem.text).join("\n");
+    /** @type {any} */ (block).items = items;
+    block.raw = items.map((/** @type {any} */ entryItem) => entryItem.gap + entryItem.raw).join("");
+    block.text = items.map((/** @type {any} */ entryItem) => entryItem.text).join("\n");
   } else {
     return null;
   }
@@ -948,11 +1070,20 @@ function clioStageEditBlockText(blocks, contentIndex, plainText, itemIndex) {
   return next;
 }
 
+/**
+ * @param {any} [raw]
+ * @returns {any}
+ */
 function clioStageDirectiveName(raw) {
   const match = String(raw || "").match(/^\s*<!--\s*(_?[A-Za-z][\w-]*)\s*:/);
-  return match ? match[1].toLowerCase() : "";
+  return match ? String(match[1] || "").toLowerCase() : "";
 }
 
+/**
+ * @param {any} [blocks]
+ * @param {any} [raw]
+ * @returns {any}
+ */
 function clioStageInsertDirective(blocks, raw) {
   const next = clioStageBlocksCopy(blocks);
   let at = 0;
@@ -966,6 +1097,11 @@ function clioStageInsertDirective(blocks, raw) {
   return next;
 }
 
+/**
+ * @param {any} [blocks]
+ * @param {any} [name]
+ * @returns {any}
+ */
 function clioStageRemoveDirectives(blocks, name) {
   const next = clioStageBlocksCopy(blocks);
   for (let at = next.length - 1; at >= 0; at -= 1) {
@@ -979,6 +1115,11 @@ function clioStageRemoveDirectives(blocks, name) {
 // The page's layout: only the `_class` directive changes. The layout token and
 // its surface come first, as the deck writes them; any other class the page
 // already carried stays after them.
+/**
+ * @param {any} [pageMarkdown]
+ * @param {any} [layoutId]
+ * @returns {any}
+ */
 function clioStageWithLayout(pageMarkdown, layoutId) {
   const layout = slideLayoutById(layoutId);
   const page = String(pageMarkdown || "");
@@ -989,10 +1130,10 @@ function clioStageWithLayout(pageMarkdown, layoutId) {
   // as it is rather than rewritten by guess.
   if (!found && /<!--\s*_class\s*:/i.test(page)) return page;
   const extra = found
-    ? found[2].split(/\s+/).filter((name) => name && !slideLayoutById(name) && !["hero", "light", "dark"].includes(name))
+    ? String(found[2] || "").split(/\s+/).filter((/** @type {any} */ name) => name && !slideLayoutById(name) && !["hero", "light", "dark"].includes(name))
     : [];
   const value = [layout.id, layout.surface, ...extra].join(" ");
-  if (found) return page.replace(single, (match, open, old, close) => `${open}${value}${close}`);
+  if (found) return page.replace(single, (/** @type {any} */ match, /** @type {any} */ open, /** @type {any} */ old, /** @type {any} */ close) => `${open}${value}${close}`);
   return serializeClioStagePageBlocks(clioStageInsertDirective(parseClioStagePageBlocks(page), `<!-- _class: ${value} -->`));
 }
 
@@ -1006,28 +1147,43 @@ function clioStageWithLayout(pageMarkdown, layoutId) {
 const CLIO_PLACE_MIN_WIDTH = 80;
 const CLIO_PLACE_MIN_HEIGHT = 24;
 
+/**
+ * @param {any} [canvas]
+ * @returns {any}
+ */
 function clioStagePlacementCanvas(canvas) {
   return canvas === "4:3" ? { width: 960, height: 720 } : { width: 1280, height: 720 };
 }
 
+/**
+ * @param {any} [data]
+ * @param {any} [canvas]
+ * @returns {any}
+ */
 function clioStageCleanPlacement(data, canvas) {
   const box = clioStagePlacementCanvas(canvas);
+  /** @type {Record<string, any>} */
   const out = {};
   if (!data || typeof data !== "object" || Array.isArray(data)) return out;
-  Object.keys(data).slice(0, 200).forEach((key) => {
+  Object.keys(data).slice(0, 200).forEach((/** @type {any} */ key) => {
     const entry = data[key];
     if (!/^\d{1,3}$/.test(key) || !entry || typeof entry !== "object") return;
     if (typeof entry.x !== "number" || typeof entry.y !== "number" || !Number.isFinite(entry.x) || !Number.isFinite(entry.y)) return;
-    const clamp = (value, low, high) => Math.min(Math.max(value, low), Math.max(low, high));
+    const clamp = (/** @type {any} */ value, /** @type {any} */ low, /** @type {any} */ high) => Math.min(Math.max(value, low), Math.max(low, high));
     const x = Math.round(clamp(entry.x, 0, box.width - CLIO_PLACE_MIN_WIDTH));
     const y = Math.round(clamp(entry.y, 0, box.height - CLIO_PLACE_MIN_HEIGHT));
     const placed = { x, y };
-    if (typeof entry.w === "number" && Number.isFinite(entry.w)) placed.w = Math.round(clamp(entry.w, CLIO_PLACE_MIN_WIDTH, box.width - x));
+    if (typeof /** @type {any} */ (entry).w === "number" && Number.isFinite(/** @type {any} */ (entry).w)) /** @type {any} */ (placed).w = Math.round(clamp(/** @type {any} */ (entry).w, CLIO_PLACE_MIN_WIDTH, box.width - x));
     out[key] = placed;
   });
   return out;
 }
 
+/**
+ * @param {any} [pageMarkdown]
+ * @param {any} [canvas]
+ * @returns {any}
+ */
 function parseClioStagePlacement(pageMarkdown, canvas) {
   const raw = slideDeckDirective(pageMarkdown, "clio-place");
   if (!raw) return {};
@@ -1040,11 +1196,17 @@ function parseClioStagePlacement(pageMarkdown, canvas) {
 
 // An empty placement removes the directive; a page nobody placed anything on
 // carries no trace of the feature.
+/**
+ * @param {any} [pageMarkdown]
+ * @param {any} [placement]
+ * @param {any} [canvas]
+ * @returns {any}
+ */
 function clioStageWithPlacement(pageMarkdown, placement, canvas) {
   const page = String(pageMarkdown || "");
   const clean = clioStageCleanPlacement(placement, canvas);
   const blocks = parseClioStagePageBlocks(page);
-  const existing = blocks.findIndex((block) => block.type === "directive" && clioStageDirectiveName(block.raw) === "clio-place");
+  const existing = blocks.findIndex((/** @type {any} */ block) => block.type === "directive" && clioStageDirectiveName(block.raw) === "clio-place");
   if (!Object.keys(clean).length) {
     return existing < 0 ? page : serializeClioStagePageBlocks(clioStageRemoveDirectives(blocks, "clio-place"));
   }
@@ -1058,13 +1220,22 @@ function clioStageWithPlacement(pageMarkdown, placement, canvas) {
 // A placed block as inline style for the print sheet (px on the 1280 x 720
 // section). Margin and max-width are cleared: the section's own rules give a
 // paragraph a footnote margin and a text measure that would move or squeeze it.
+/**
+ * @param {any} [entry]
+ * @returns {any}
+ */
 function clioStagePlacedStyle(entry) {
   const width = typeof entry.w === "number" ? `width:${entry.w}px;` : "";
   return `position:absolute;box-sizing:border-box;left:${entry.x}px;top:${entry.y}px;${width}margin:0;max-width:none;`;
 }
 
+/**
+ * @param {any} [html]
+ * @param {any} [css]
+ * @returns {any}
+ */
 function clioStageInjectStyle(html, css) {
-  return String(html).replace(/^(\s*<[A-Za-z][\w-]*)([^>]*)>/, (match, open, attributes) => {
+  return String(html).replace(/^(\s*<[A-Za-z][\w-]*)([^>]*)>/, (/** @type {any} */ match, /** @type {any} */ open, /** @type {any} */ attributes) => {
     if (/\sstyle="/.test(attributes)) return `${open}${attributes.replace(/\sstyle="/, ` style="${css}`)}>`;
     return `${open} style="${css}"${attributes}>`;
   });
@@ -1077,12 +1248,16 @@ function clioStageInjectStyle(html, css) {
 // the pages between `---` lines. Page numbers are those of ClioStage's own
 // parser: empty pages are not pages.
 
+/**
+ * @param {any} [markdown]
+ * @returns {any}
+ */
 function clioStageDeckSegments(markdown) {
   const lines = String(markdown == null ? "" : markdown).split("\n");
   let bodyStart = 0;
   if (lines[0] !== undefined && lines[0].trim() === "---") {
     for (let index = 1; index < lines.length; index += 1) {
-      if (lines[index].trim() === "---") { bodyStart = index + 1; break; }
+      if (String(lines[index] || "").trim() === "---") { bodyStart = index + 1; break; }
     }
   }
   if (!bodyStart) return null;
@@ -1090,35 +1265,53 @@ function clioStageDeckSegments(markdown) {
   let inFence = false;
   let fenceChar = "";
   let fenceLength = 0;
-  lines.slice(bodyStart).forEach((line) => {
+  lines.slice(bodyStart).forEach((/** @type {any} */ line) => {
     const fence = line.match(CLIO_BLOCK_FENCE);
     if (fence) {
       if (!inFence) { inFence = true; fenceChar = fence[1][0]; fenceLength = fence[1].length; }
       else if (fence[1][0] === fenceChar && fence[1].length >= fenceLength) { inFence = false; fenceChar = ""; fenceLength = 0; }
-      segs[segs.length - 1].lines.push(line);
+      /** @type {any} */ (segs[segs.length - 1]).lines.push(line);
       return;
     }
     if (!inFence && line.trim() === "---") { segs.push({ sep: line, lines: [] }); return; }
-    segs[segs.length - 1].lines.push(line);
+    /** @type {any} */ (segs[segs.length - 1]).lines.push(line);
   });
   return { head: lines.slice(0, bodyStart), segs };
 }
 
+/**
+ * @param {any} [deck]
+ * @returns {any}
+ */
 function clioStageDeckJoin(deck) {
-  return deck.head.concat(...deck.segs.map((seg) => (seg.sep === null ? seg.lines : [seg.sep, ...seg.lines]))).join("\n");
+  return deck.head.concat(...deck.segs.map((/** @type {any} */ seg) => (seg.sep === null ? seg.lines : [seg.sep, ...seg.lines]))).join("\n");
 }
 
+/**
+ * @param {any} [deck]
+ * @returns {any}
+ */
 function clioStageDeckPageSegs(deck) {
+  /** @type {any[]} */
   const indices = [];
-  deck.segs.forEach((seg, at) => { if (seg.lines.some((line) => line.trim())) indices.push(at); });
+  deck.segs.forEach((/** @type {any} */ seg, /** @type {any} */ at) => { if (seg.lines.some((/** @type {any} */ line) => line.trim())) indices.push(at); });
   return indices;
 }
 
+/**
+ * @param {any} [markdown]
+ * @returns {any}
+ */
 function clioStageDeckPageCount(markdown) {
   const deck = clioStageDeckSegments(markdown);
   return deck ? clioStageDeckPageSegs(deck).length : 0;
 }
 
+/**
+ * @param {any} [markdown]
+ * @param {any} [index]
+ * @returns {any}
+ */
 function clioStageDeckPage(markdown, index) {
   const deck = clioStageDeckSegments(markdown);
   if (!deck) return null;
@@ -1126,6 +1319,12 @@ function clioStageDeckPage(markdown, index) {
   return at === undefined ? null : deck.segs[at].lines.join("\n");
 }
 
+/**
+ * @param {any} [markdown]
+ * @param {any} [index]
+ * @param {any} [pageText]
+ * @returns {any}
+ */
 function clioStageDeckWithPage(markdown, index, pageText) {
   const deck = clioStageDeckSegments(markdown);
   if (!deck) return null;
@@ -1135,22 +1334,30 @@ function clioStageDeckWithPage(markdown, index, pageText) {
   return clioStageDeckJoin(deck);
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function clioStageTrimBlankLines(text) {
   const lines = String(text).split("\n");
-  while (lines.length && !lines[0].trim()) lines.shift();
-  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  while (lines.length && !String(lines[0] || "").trim()) lines.shift();
+  while (lines.length && !String(lines[lines.length - 1] || "").trim()) lines.pop();
   return lines.join("\n");
 }
 
+/**
+ * @param {any} [markdown]
+ * @returns {any}
+ */
 function clioStageDeckPieces(markdown) {
   const deck = clioStageDeckSegments(markdown);
   if (!deck) return null;
-  const pages = clioStageDeckPageSegs(deck).map((at) => deck.segs[at].lines.join("\n"));
+  const pages = clioStageDeckPageSegs(deck).map((/** @type {any} */ at) => deck.segs[at].lines.join("\n"));
   let lead = "";
   if (pages.length) {
     const lines = pages[0].split("\n");
     let last = -1;
-    lines.forEach((line, at) => { if (CLIO_DECK_PATTERN.test(line)) last = at; });
+    lines.forEach((/** @type {any} */ line, /** @type {any} */ at) => { if (CLIO_DECK_PATTERN.test(line)) last = at; });
     if (last >= 0) {
       lead = lines.slice(0, last + 1).join("\n");
       pages[0] = lines.slice(last + 1).join("\n");
@@ -1159,10 +1366,19 @@ function clioStageDeckPieces(markdown) {
   return { head: deck.head, lead, pages: pages.map(clioStageTrimBlankLines) };
 }
 
+/**
+ * @param {any} [pieces]
+ * @returns {any}
+ */
 function clioStageDeckFromPieces(pieces) {
   return `${pieces.head.join("\n")}\n${pieces.lead ? `${pieces.lead}\n` : ""}\n${pieces.pages.join("\n\n---\n\n")}\n`;
 }
 
+/**
+ * @param {any} [markdown]
+ * @param {any} [change]
+ * @returns {any}
+ */
 function clioStageDeckRewrite(markdown, change) {
   const pieces = clioStageDeckPieces(markdown);
   if (!pieces || !pieces.pages.length) return null;
@@ -1171,8 +1387,14 @@ function clioStageDeckRewrite(markdown, change) {
 }
 
 // `to` is the page's index once it has moved.
+/**
+ * @param {any} [markdown]
+ * @param {any} [from]
+ * @param {any} [to]
+ * @returns {any}
+ */
 function clioStageDeckMovePage(markdown, from, to) {
-  return clioStageDeckRewrite(markdown, (pages) => {
+  return clioStageDeckRewrite(markdown, (/** @type {any} */ pages) => {
     if (!pages[from] || to < 0 || to >= pages.length || from === to) return null;
     const [page] = pages.splice(from, 1);
     pages.splice(to, 0, page);
@@ -1180,28 +1402,48 @@ function clioStageDeckMovePage(markdown, from, to) {
   });
 }
 
+/**
+ * @param {any} [title]
+ * @returns {any}
+ */
 function clioStageNewPageMarkdown(title) {
   return `<!-- _class: statement light -->\n\n## ${clioStageEscapeMarkdownText(title)}`;
 }
 
+/**
+ * @param {any} [markdown]
+ * @param {any} [afterIndex]
+ * @param {any} [title]
+ * @returns {any}
+ */
 function clioStageDeckAddPage(markdown, afterIndex, title) {
-  return clioStageDeckRewrite(markdown, (pages) => {
+  return clioStageDeckRewrite(markdown, (/** @type {any} */ pages) => {
     const at = Math.min(Math.max(Number(afterIndex) + 1, 0), pages.length);
     pages.splice(at, 0, clioStageNewPageMarkdown(title));
     return pages;
   });
 }
 
+/**
+ * @param {any} [markdown]
+ * @param {any} [index]
+ * @returns {any}
+ */
 function clioStageDeckDuplicatePage(markdown, index) {
-  return clioStageDeckRewrite(markdown, (pages) => {
+  return clioStageDeckRewrite(markdown, (/** @type {any} */ pages) => {
     if (!pages[index]) return null;
     pages.splice(index + 1, 0, pages[index]);
     return pages;
   });
 }
 
+/**
+ * @param {any} [markdown]
+ * @param {any} [index]
+ * @returns {any}
+ */
 function clioStageDeckDeletePage(markdown, index) {
-  return clioStageDeckRewrite(markdown, (pages) => {
+  return clioStageDeckRewrite(markdown, (/** @type {any} */ pages) => {
     if (!pages[index] || pages.length < 2) return null;
     pages.splice(index, 1);
     return pages;
@@ -1210,6 +1452,10 @@ function clioStageDeckDeletePage(markdown, index) {
 
 // What a half-written deck has finished: the frontmatter and every page that a
 // following `---` has closed. The page still being written is left out.
+/**
+ * @param {any} [markdown]
+ * @returns {any}
+ */
 function clioStageDeckCompletePages(markdown) {
   const deck = clioStageDeckSegments(markdown);
   if (!deck || deck.segs.length < 2) return "";
@@ -1221,21 +1467,32 @@ function clioStageDeckCompletePages(markdown) {
 
 const SLIDE_METRIC_FLOOR_CACHE = new WeakMap();
 
+/**
+ * @param {any} [spec]
+ * @returns {any}
+ */
 function slideDeckReadingMode(spec) {
   const id = spec && spec.reading;
-  return SLIDE_READING_MODES.find((mode) => mode.id === id) || SLIDE_READING_MODES[1];
+  return SLIDE_READING_MODES.find((/** @type {any} */ mode) => mode.id === id) || SLIDE_READING_MODES[1];
 }
 
 // Structural gate. `strict` is the AI-generation path: there a broken rhythm or
 // an unknown class is an error the repair loop must fix; an imported deck only
 // gets a warning, because the writer's file is not ours to reject.
+/**
+ * @param {any} [markdown]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function validateSlideDeck(markdown, options = {}) {
   const strict = !!options.strict;
+  /** @type {any[]} */
   const errors = [];
+  /** @type {any[]} */
   const warnings = [];
   const spec = slideDeckParseSpec(markdown);
   const pages = slideDeckPages(markdown);
-  const pages0 = pages.filter((page) => !page.empty);
+  const pages0 = pages.filter((/** @type {any} */ page) => !page.empty);
   const era = spec ? slideEraById(spec.era) : null;
   const mode = spec ? slideModeById(spec.mode) : null;
 
@@ -1243,15 +1500,15 @@ function validateSlideDeck(markdown, options = {}) {
   if (spec && !era) errors.push(`unknown_era:${spec.era}`);
   if (spec && !mode) errors.push(`unknown_mode:${spec.mode}`);
   if (spec && !SLIDE_HEIGHTS.includes(spec.canvas)) errors.push(`unknown_canvas:${spec.canvas}`);
-  if (spec && !SLIDE_READING_MODES.some((mode) => mode.id === spec.reading)) errors.push(`unknown_reading:${spec.reading}`);
+  if (spec && !SLIDE_READING_MODES.some((/** @type {any} */ mode) => mode.id === spec.reading)) errors.push(`unknown_reading:${spec.reading}`);
 
   const unknownLayouts = new Set();
-  pages0.forEach((page) => {
+  pages0.forEach((/** @type {any} */ page) => {
     const classes = slideDeckDirective(page.page, "_class")
       .split(/\s+/)
-      .map((name) => name.trim())
+      .map((/** @type {any} */ name) => name.trim())
       .filter(Boolean);
-    classes.forEach((name) => {
+    classes.forEach((/** @type {any} */ name) => {
       if (["hero", "light", "dark"].includes(name)) return;
       if (!slideLayoutById(name)) unknownLayouts.add(name);
     });
@@ -1271,8 +1528,8 @@ function validateSlideDeck(markdown, options = {}) {
       (strict ? errors : warnings).push(`mode_layout_mismatch:${mode.id}:${first.layout}`);
     }
     const offMode = pages0
-      .filter((page) => page.layout && !mode.affinity.includes(page.layout))
-      .map((page) => `${page.index}:${page.layout}`);
+      .filter((/** @type {any} */ page) => page.layout && !mode.affinity.includes(page.layout))
+      .map((/** @type {any} */ page) => `${page.index}:${page.layout}`);
     if (offMode.length > Math.max(1, Math.floor(pages0.length / 3))) {
       (strict ? errors : warnings).push(`mode_layout_drift:${offMode.slice(0, 6).join(",")}`);
     }
@@ -1281,17 +1538,17 @@ function validateSlideDeck(markdown, options = {}) {
     // per four pages, and a dark page once a deck is long enough to need air.
     let run = 0;
     let previous = "";
-    pages0.forEach((page) => {
+    pages0.forEach((/** @type {any} */ page) => {
       const surface = page.surface || "light";
       run = surface === previous ? run + 1 : 1;
       previous = surface;
       if (run > 2) (strict ? errors : warnings).push(`surface_run:${page.index}:${surface}`);
     });
-    const heroes = pages0.filter((page) => (page.surface || "") === "hero").length;
+    const heroes = pages0.filter((/** @type {any} */ page) => (page.surface || "") === "hero").length;
     if (heroes < Math.ceil(pages0.length / 4)) {
       (strict ? errors : warnings).push(`too_few_heroes:${heroes}/${pages0.length}`);
     }
-    if (pages0.length >= 8 && !pages0.some((page) => (page.surface || "") === "dark")) {
+    if (pages0.length >= 8 && !pages0.some((/** @type {any} */ page) => (page.surface || "") === "dark")) {
       (strict ? errors : warnings).push("no_dark_surface");
     }
   }
@@ -1301,11 +1558,15 @@ function validateSlideDeck(markdown, options = {}) {
 
 // Carrier receipt: what each page actually carries, taken from the text rather
 // than from what a prompt intended.
+/**
+ * @param {any} [markdown]
+ * @returns {any}
+ */
 function slideDeckCarrierReceipt(markdown) {
   const spec = slideDeckParseSpec(markdown);
   return slideDeckPages(markdown)
-    .filter((page) => !page.empty)
-    .map((page) => ({
+    .filter((/** @type {any} */ page) => !page.empty)
+    .map((/** @type {any} */ page) => ({
       page: page.index,
       layout: page.layout || "(none)",
       surface: page.surface || "(none)",
@@ -1318,15 +1579,25 @@ function slideDeckCarrierReceipt(markdown) {
 }
 
 // Font floor: the reading mode decides the smallest body text a page may use.
+/**
+ * @param {any} [spec]
+ * @returns {any}
+ */
 function slideDeckFontFloor(spec) {
   const mode = slideDeckReadingMode(spec);
   return { body: mode.body, meta: mode.meta, id: mode.id };
 }
 
+/**
+ * @param {any} [frames]
+ * @param {any} [spec]
+ * @returns {any}
+ */
 function slideDeckMeasureFailures(frames, spec) {
   const floor = slideDeckFontFloor(spec);
+  /** @type {any[]} */
   const results = [];
-  Array.from(frames || []).forEach((frame, index) => {
+  Array.from(frames || []).forEach((/** @type {any} */ frame, /** @type {any} */ index) => {
     if (!frame || typeof frame.querySelectorAll !== "function") return;
     const surface = frame.querySelector(".clio-stage-slide-stage") || frame;
     const available = surface.clientHeight;
@@ -1335,7 +1606,7 @@ function slideDeckMeasureFailures(frames, spec) {
     const active = Math.min(body.scrollHeight || 0, available);
     const whitespace = Math.max(0, Math.round(available - active));
     let smallest = Infinity;
-    frame.querySelectorAll("p, li, td, blockquote, h1, h2, h3, figcaption").forEach((node) => {
+    frame.querySelectorAll("p, li, td, blockquote, h1, h2, h3, figcaption").forEach((/** @type {any} */ node) => {
       const size = parseFloat(window.getComputedStyle(node).fontSize) || 0;
       if (size > 0) smallest = Math.min(smallest, size);
     });
@@ -1371,10 +1642,15 @@ const SLIDE_PRINT_SIZES = {
 // Marp's header / footer / paginate: the front matter sets them for the deck,
 // and a page's own `_header` / `_footer` / `_paginate` comment overrides them
 // for that page.
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function slideDeckReadDirectives(text) {
+  /** @type {Record<string, any>} */
   const directives = {};
-  String(text || "").replace(/<!--([\s\S]*?)-->/g, (match, body) => {
-    String(body || "").split(/\r\n|\r|\n/).forEach((line) => {
+  String(text || "").replace(/<!--([\s\S]*?)-->/g, (/** @type {any} */ match, /** @type {any} */ body) => {
+    String(body || "").split(/\r\n|\r|\n/).forEach((/** @type {any} */ line) => {
       const directive = line.trim().match(/^_?([A-Za-z][A-Za-z0-9_-]*)\s*:\s*(.*?)\s*$/);
       if (directive) directives[directive[1].toLowerCase()] = directive[2].replace(/^["']|["']$/g, "").trim();
     });
@@ -1383,17 +1659,22 @@ function slideDeckReadDirectives(text) {
   return directives;
 }
 
+/**
+ * @param {any} [markdown]
+ * @returns {any}
+ */
 function slideDeckPageDirectives(markdown) {
   const lines = String(markdown || "").split(/\r\n|\r|\n/);
+  /** @type {Record<string, any>} */
   const meta = {};
   if (lines[0] && lines[0].trim() === "---") {
-    for (let index = 1; index < lines.length && lines[index].trim() !== "---"; index += 1) {
-      const match = lines[index].match(/^([A-Za-z0-9_-]+)\s*:\s*(.*?)\s*$/);
-      if (match) meta[match[1].toLowerCase()] = match[2].replace(/^["']|["']$/g, "").trim();
+    for (let index = 1; index < lines.length && String(lines[index] || "").trim() !== "---"; index += 1) {
+      const match = String(lines[index] || "").match(/^([A-Za-z0-9_-]+)\s*:\s*(.*?)\s*$/);
+      if (match) meta[String(match[1] || "").toLowerCase()] = String(match[2] || "").replace(/^["']|["']$/g, "").trim();
     }
   }
   const deck = { header: meta.header || "", footer: meta.footer || "", paginate: /^true$/i.test(meta.paginate || "") };
-  const pages = slideDeckSplitPages(slideDeckBody(markdown)).filter((page) => page.trim()).map((page) => {
+  const pages = slideDeckSplitPages(slideDeckBody(markdown)).filter((/** @type {any} */ page) => page.trim()).map((/** @type {any} */ page) => {
     const own = slideDeckReadDirectives(page);
     return {
       header: own.header !== undefined ? own.header : deck.header,
@@ -1406,6 +1687,11 @@ function slideDeckPageDirectives(markdown) {
 
 // The page size: the front matter's `size:` is what Marp reads, so it wins;
 // a deck without one takes its spec's canvas.
+/**
+ * @param {any} [markdown]
+ * @param {any} [spec]
+ * @returns {any}
+ */
 function slideDeckPageCanvas(markdown, spec) {
   const directives = slideDeckPageDirectives(markdown);
   if (directives.canvasDeclared) return directives.canvas;
@@ -1430,7 +1716,7 @@ function slideDeckPageHtml({ page, index, count, era, canvas = "16:9", header = 
   // leaves the flow without gaining a wrapper that the section's sibling rules
   // (the footnote paragraph, the first-child title) would read differently.
   const content = Object.keys(placement).length
-    ? clioStageContentBlocks(parseClioStagePageBlocks(page)).map(({ block }, at) => {
+    ? clioStageContentBlocks(parseClioStagePageBlocks(page)).map((/** @type {any} */ entry, /** @type {any} */ at) => { const { block } = entry;
       const html = markdownToSystemHtml(block.raw.replace(/<!--[\s\S]*?-->/g, "").trim());
       return placement[at] ? clioStageInjectStyle(html, clioStagePlacedStyle(placement[at])) : html;
     }).join("\n")
@@ -1443,11 +1729,15 @@ function slideDeckPageHtml({ page, index, count, era, canvas = "16:9", header = 
     ? `<footer class="slide-print-foot"><span>${escapeHtml(footer)}</span><span>${paginate ? `${index + 1} / ${count}` : ""}</span></footer>`
     : "";
   const names = ["clio-print-page", `era-${era}`, `canvas-${canvas === "4:3" ? "4-3" : "16-9"}`, classes.layout, surface, ...classes.extra]
-    .filter(Boolean).map((name) => escapeHtml(name)).join(" ");
+    .filter(Boolean).map((/** @type {any} */ name) => escapeHtml(name)).join(" ");
   return `<section class="${names}">${head}${foot}${content}</section>`;
 }
 
 /** The CSS a page is drawn with, on the stage and on the sheet. */
+/**
+ * @param {any} [eraId]
+ * @returns {any}
+ */
 function slideDeckPageCss(eraId) {
   const era = slideEraById(eraId) || slideEraById("big-sur");
   return `${slideThemeCss(era.id)}
@@ -1466,13 +1756,14 @@ section.clio-print-page.dark .slide-print-foot { color: var(--slide-bg); opacity
 `;
 }
 
+/** @param {{ title?: any, markdown?: any, spec?: any }} args @returns {string} */
 function slideDeckPrintHtml({ title, markdown, spec }) {
   const resolved = slideDeckCleanSpec(spec || slideDeckParseSpec(markdown) || {});
   const canvas = slideDeckPageCanvas(markdown, resolved);
-  const size = SLIDE_PRINT_SIZES[canvas] || SLIDE_PRINT_SIZES["16:9"];
-  const pages = slideDeckSplitPages(slideDeckBody(markdown)).filter((page) => page.trim());
+  const size = /** @type {Record<string, any>} */ (SLIDE_PRINT_SIZES)[canvas] || SLIDE_PRINT_SIZES["16:9"];
+  const pages = slideDeckSplitPages(slideDeckBody(markdown)).filter((/** @type {any} */ page) => page.trim());
   const directives = slideDeckPageDirectives(markdown).pages;
-  const frames = pages.map((page, index) => slideDeckPageHtml({
+  const frames = pages.map((/** @type {any} */ page, /** @type {any} */ index) => slideDeckPageHtml({
     page,
     index,
     count: pages.length,
@@ -1511,12 +1802,16 @@ ${frames}
 
 // --- the frontmatter the generator writes -----------------------------------
 
+/**
+ * @param {any} [specInput]
+ * @returns {any}
+ */
 function slideDeckFrontmatter(specInput) {
   const spec = { ...slideDeckDefaultSpec(), ...(specInput || {}) };
   const era = slideEraById(spec.era) || slideEraById("big-sur");
   const style = slideThemeCss(era.id)
     .split("\n")
-    .map((line) => (line ? `  ${line}` : line))
+    .map((/** @type {any} */ line) => (line ? `  ${line}` : line))
     .join("\n");
   return [
     "---",
@@ -1534,10 +1829,16 @@ function slideDeckFrontmatter(specInput) {
 }
 
 // Drops one YAML block (`key:` and its indented body) from frontmatter lines.
+/**
+ * @param {any} [rows]
+ * @param {any} [key]
+ * @returns {any}
+ */
 function slideDeckDropBlock(rows, key) {
+  /** @type {any[]} */
   const out = [];
   let dropping = false;
-  rows.forEach((line) => {
+  rows.forEach((/** @type {any} */ line) => {
     if (new RegExp(`^${key}\\s*:`, "i").test(line)) { dropping = true; return; }
     if (dropping) {
       if (/^\S/.test(line)) dropping = false;
@@ -1551,6 +1852,11 @@ function slideDeckDropBlock(rows, key) {
 // The restyle route: change what a deck is, never what it says. Frontmatter
 // keys the writer or the model added (header, footer, a custom theme) survive;
 // the era class, the stylesheet it carries and the spec line are replaced.
+/**
+ * @param {any} [markdown]
+ * @param {any} [specInput]
+ * @returns {any}
+ */
 function slideDeckRestyle(markdown, specInput) {
   const spec = { ...slideDeckDefaultSpec(), ...(specInput || {}) };
   const text = String(markdown || "").replace(/\r\n/g, "\n").trimEnd();
@@ -1558,11 +1864,11 @@ function slideDeckRestyle(markdown, specInput) {
   let frontmatterEnd = -1;
   if (lines[0]?.trim() === "---") {
     for (let index = 1; index < lines.length; index += 1) {
-      if (lines[index].trim() === "---") { frontmatterEnd = index; break; }
+      if (String(lines[index] || "").trim() === "---") { frontmatterEnd = index; break; }
     }
   }
   if (frontmatterEnd < 0) {
-    const body = lines.filter((line) => !CLIO_DECK_PATTERN.test(line)).join("\n").replace(/^\n+/, "");
+    const body = lines.filter((/** @type {any} */ line) => !CLIO_DECK_PATTERN.test(line)).join("\n").replace(/^\n+/, "");
     return `${slideDeckFrontmatter(spec)}\n\n${body}`.trimEnd() + "\n";
   }
   let head = lines.slice(0, frontmatterEnd + 1);
@@ -1572,15 +1878,15 @@ function slideDeckRestyle(markdown, specInput) {
   const identity = [
     `class: era-${spec.era}`,
     "style: |",
-    ...slideThemeCss(spec.era).split("\n").map((line) => (line ? `  ${line}` : line)),
+    ...slideThemeCss(spec.era).split("\n").map((/** @type {any} */ line) => (line ? `  ${line}` : line)),
   ];
-  const sizeIndex = head.findIndex((line) => /^size\s*:/i.test(line));
-  const anchor = sizeIndex >= 0 ? sizeIndex : head.findIndex((line) => /^paginate\s*:/i.test(line));
+  const sizeIndex = head.findIndex((/** @type {any} */ line) => /^size\s*:/i.test(line));
+  const anchor = sizeIndex >= 0 ? sizeIndex : head.findIndex((/** @type {any} */ line) => /^paginate\s*:/i.test(line));
   if (anchor >= 0) head.splice(anchor + 1, 0, ...identity);
   else head.splice(head.length - 1, 0, ...identity);
   if (!hadMarpTrue) head.splice(1, 0, "marp: true");
   const body = lines.slice(frontmatterEnd + 1)
-    .filter((line) => !CLIO_DECK_PATTERN.test(line))
+    .filter((/** @type {any} */ line) => !CLIO_DECK_PATTERN.test(line))
     .join("\n")
     .replace(/^\n+/, "");
   return `${head.join("\n")}\n${slideDeckSpecLine(spec)}\n\n${body}`.trimEnd() + "\n";
@@ -1588,16 +1894,16 @@ function slideDeckRestyle(markdown, specInput) {
 
 function slideDeckIndex() {
   return {
-    eras: SLIDE_ERAS.map((era) => ({
+    eras: SLIDE_ERAS.map((/** @type {any} */ era) => ({
       id: era.id, label: era.label, year: era.year, family: era.family,
       hint: era.hint, hintEn: era.hintEn,
     })),
-    layouts: SLIDE_LAYOUTS.map((layout) => ({ ...layout })),
-    modes: DECK_MODES.map((mode) => ({
+    layouts: SLIDE_LAYOUTS.map((/** @type {any} */ layout) => ({ ...layout })),
+    modes: DECK_MODES.map((/** @type {any} */ mode) => ({
       id: mode.id, zh: mode.zh, en: mode.en, hint: mode.hint, hintEn: mode.hintEn,
       titleRule: mode.titleRule, titleRuleEn: mode.titleRuleEn, affinity: mode.affinity,
     })),
-    readingModes: SLIDE_READING_MODES.map((mode) => ({ ...mode })),
+    readingModes: SLIDE_READING_MODES.map((/** @type {any} */ mode) => ({ ...mode })),
     canvases: SLIDE_HEIGHTS.slice(),
   };
 }
@@ -1658,6 +1964,10 @@ function slideDeckStoredSetup() {
   }
 }
 
+/**
+ * @param {any} [spec]
+ * @returns {any}
+ */
 function slideDeckSaveSetup(spec) {
   try {
     window.localStorage?.setItem(SLIDE_SETUP_STORAGE_KEY, JSON.stringify(spec));
@@ -1670,7 +1980,7 @@ function slideDeckSaveSetup(spec) {
 // is emitted once and each era only adds its tokens and material delta.
 function slideDeckPreviewCss() {
   const parts = [scopeSlideCss(slideLayoutCss(), ".clio-deck-preview")];
-  SLIDE_ERAS.forEach((era) => {
+  SLIDE_ERAS.forEach((/** @type {any} */ era) => {
     parts.push(scopeSlideCss(slideEraTokensCss(era), ".clio-deck-preview"));
     if (era.delta) parts.push(scopeSlideCss(era.delta, ".clio-deck-preview"));
   });
@@ -1682,6 +1992,11 @@ const SLIDE_PREVIEW_SAMPLE = {
   en: { kicker: "Day three", title: "The fan turned on", row: [["Battery", "17.2 h"], ["Score", "1070"], ["Noise", "34.5 dB"]], foot: "Measured on this machine" },
 };
 
+/**
+ * @param {any} [era]
+ * @param {any} [zh]
+ * @returns {any}
+ */
 function slideDeckPreviewSample(era, zh) {
   const sample = zh ? SLIDE_PREVIEW_SAMPLE.zh : SLIDE_PREVIEW_SAMPLE.en;
   const metrics = sample.row.map(([label, value]) => (
@@ -1706,7 +2021,7 @@ function slideDeckChooseSetup() {
     eraLegend: "用哪个时代的样子？",
     readingLegend: "正文按哪种距离排？",
     canvasLegend: "画布",
-    floor: (mode) => `正文下限 ${mode.body}px，注解 ${mode.meta}px。放不下就拆页，不缩字。`,
+    floor: (/** @type {any} */ mode) => `正文下限 ${mode.body}px，注解 ${mode.meta}px。放不下就拆页，不缩字。`,
     ok: "开始", cancel: "取消",
   } : {
     title: "Make a deck",
@@ -1715,7 +2030,7 @@ function slideDeckChooseSetup() {
     eraLegend: "Which era should it look like?",
     readingLegend: "How close is the page read?",
     canvasLegend: "Canvas",
-    floor: (mode) => `Body floor ${mode.body}px, annotations ${mode.meta}px. Split the page rather than shrink the type.`,
+    floor: (/** @type {any} */ mode) => `Body floor ${mode.body}px, annotations ${mode.meta}px. Split the page rather than shrink the type.`,
     ok: "Make it", cancel: "Cancel",
   };
 
@@ -1723,7 +2038,7 @@ function slideDeckChooseSetup() {
   const stored = slideDeckStoredSetup();
   if (!dialog) return Promise.resolve({ ...stored, remembered: true });
 
-  const setText = (selector, text) => {
+  const setText = (/** @type {any} */ selector, /** @type {any} */ text) => {
     const node = document.querySelector(selector);
     if (node) node.textContent = text;
   };
@@ -1744,16 +2059,16 @@ function slideDeckChooseSetup() {
   style.textContent = slideDeckPreviewCss();
 
   const modesHost = document.querySelector("#clio-deck-setup-modes");
-  if (modesHost && !modesHost.dataset.ready) {
-    modesHost.dataset.ready = "true";
-    modesHost.innerHTML = DECK_MODES.map((mode) => `
+  if (modesHost && !/** @type {any} */ (modesHost).dataset.ready) {
+    /** @type {any} */ (modesHost).dataset.ready = "true";
+    modesHost.innerHTML = DECK_MODES.map((/** @type {any} */ mode) => `
       <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px">
         <input type="radio" name="clio-deck-mode" value="${mode.id}" />
         <span><b>${escapeHtml(zh ? mode.zh : mode.en)}</b><br /><span style="color:#5b5b60">${escapeHtml(zh ? mode.hint : mode.hintEn)}</span></span>
       </label>`).join("");
   }
   const erasHost = document.querySelector("#clio-deck-setup-eras");
-  erasHost.innerHTML = SLIDE_ERAS.map((era) => `
+  /** @type {any} */ (erasHost).innerHTML = SLIDE_ERAS.map((/** @type {any} */ era) => `
     <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;cursor:pointer">
       <input type="radio" name="clio-deck-era" value="${era.id}" />
       <span>${escapeHtml(era.label)} · ${era.year}</span>
@@ -1762,26 +2077,26 @@ function slideDeckChooseSetup() {
     </label>`).join("");
 
   const readingHost = document.querySelector("#clio-deck-setup-reading");
-  if (readingHost && !readingHost.dataset.ready) {
-    readingHost.dataset.ready = "true";
-    readingHost.innerHTML = SLIDE_READING_MODES.map((mode) => `
+  if (readingHost && !/** @type {any} */ (readingHost).dataset.ready) {
+    /** @type {any} */ (readingHost).dataset.ready = "true";
+    readingHost.innerHTML = SLIDE_READING_MODES.map((/** @type {any} */ mode) => `
       <label style="display:flex;gap:6px;align-items:center;font-size:13px">
         <input type="radio" name="clio-deck-reading" value="${mode.id}" />
         <span>${escapeHtml(zh ? mode.zh : mode.en)} · ${mode.body}px</span>
       </label>`).join("");
   }
   const canvasHost = document.querySelector("#clio-deck-setup-canvas");
-  if (canvasHost && !canvasHost.dataset.ready) {
-    canvasHost.dataset.ready = "true";
-    canvasHost.innerHTML = SLIDE_HEIGHTS.map((height) => `
+  if (canvasHost && !/** @type {any} */ (canvasHost).dataset.ready) {
+    /** @type {any} */ (canvasHost).dataset.ready = "true";
+    canvasHost.innerHTML = SLIDE_HEIGHTS.map((/** @type {any} */ height) => `
       <label style="display:flex;gap:6px;align-items:center;font-size:13px">
         <input type="radio" name="clio-deck-canvas" value="${height}" /><span>${height}</span>
       </label>`).join("");
   }
 
-  const check = (name, value) => {
+  const check = (/** @type {any} */ name, /** @type {any} */ value) => {
     const input = dialog.querySelector(`input[name="${name}"][value="${value}"]`);
-    if (input) input.checked = true;
+    if (input) /** @type {any} */ (input).checked = true;
   };
   check("clio-deck-mode", slideModeById(stored.mode) ? stored.mode : "briefing");
   check("clio-deck-era", slideEraById(stored.era) ? stored.era : "big-sur");
@@ -1790,10 +2105,10 @@ function slideDeckChooseSetup() {
 
   const floorNote = () => {
     const chosen = dialog.querySelector('input[name="clio-deck-reading"]:checked');
-    const mode = slideDeckReadingMode({ reading: chosen ? chosen.value : "balanced" });
+    const mode = slideDeckReadingMode({ reading: chosen ? /** @type {any} */ (chosen).value : "balanced" });
     setText("#clio-deck-setup-floor", copy.floor(mode));
   };
-  dialog.querySelectorAll('input[name="clio-deck-reading"]').forEach((input) => {
+  dialog.querySelectorAll('input[name="clio-deck-reading"]').forEach((/** @type {any} */ input) => {
     input.addEventListener("change", floorNote);
   });
   floorNote();
@@ -1801,13 +2116,13 @@ function slideDeckChooseSetup() {
   if (typeof closeMenus === "function") closeMenus();
   if (typeof modalScrim !== "undefined" && modalScrim) modalScrim.classList.remove("is-hidden");
 
-  return new Promise((resolve) => {
+  return new Promise((/** @type {any} */ resolve) => {
     const finish = () => {
       dialog.removeEventListener("close", finish);
-      if (dialog.returnValue !== "ok") { resolve(null); return; }
-      const value = (name, fallback) => {
+      if (/** @type {any} */ (dialog).returnValue !== "ok") { resolve(null); return; }
+      const value = (/** @type {any} */ name, /** @type {any} */ fallback) => {
         const input = dialog.querySelector(`input[name="${name}"]:checked`);
-        return input && input.value ? input.value : fallback;
+        return input && /** @type {any} */ (input).value ? /** @type {any} */ (input).value : fallback;
       };
       const next = {
         mode: value("clio-deck-mode", stored.mode),
@@ -1820,18 +2135,18 @@ function slideDeckChooseSetup() {
     };
     dialog.addEventListener("close", finish);
     document.body.classList.add("has-system-modal");
-    dialog.showModal();
+    /** @type {any} */ (dialog).showModal();
     const ok = document.querySelector("#clio-deck-setup-ok");
     if (typeof wireDialogEnterDefault === "function") wireDialogEnterDefault(dialog, () => ok);
-    else ok?.focus();
+    else /** @type {any} */ (ok)?.focus();
   });
 }
 
 window.AISystem6SlideThemes = {
-  eraList: () => SLIDE_ERAS.map((era) => ({ ...era, tokens: { ...era.tokens } })),
-  layoutList: () => SLIDE_LAYOUTS.map((layout) => ({ ...layout })),
-  modeList: () => DECK_MODES.map((mode) => ({ ...mode, affinity: mode.affinity.slice() })),
-  readingModes: () => SLIDE_READING_MODES.map((mode) => ({ ...mode })),
+  eraList: () => SLIDE_ERAS.map((/** @type {any} */ era) => ({ ...era, tokens: { ...era.tokens } })),
+  layoutList: () => SLIDE_LAYOUTS.map((/** @type {any} */ layout) => ({ ...layout })),
+  modeList: () => DECK_MODES.map((/** @type {any} */ mode) => ({ ...mode, affinity: mode.affinity.slice() })),
+  readingModes: () => SLIDE_READING_MODES.map((/** @type {any} */ mode) => ({ ...mode })),
   index: slideDeckIndex,
   markdownContract: () => ({ ...SLIDE_LAYOUT_MARKDOWN }),
   byId: slideEraById,

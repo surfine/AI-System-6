@@ -25,6 +25,7 @@ import vm from "node:vm";
 import { readFileSync } from "node:fs";
 import { createFeatureTest, resolveProjectPath, read } from "../helpers/feature-test-harness.mjs";
 import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { bootClioStageDesk } from "../helpers/clio-stage-desk.mjs";
 import { createQuireEditorVm } from "../helpers/quire-editor-vm.mjs";
 
 const test = createFeatureTest("clioworks-n11-clipboard");
@@ -320,7 +321,7 @@ const run = async () => {
     // through the board, so the element lookups answer nothing (bindClioStageControls
     // stands down on the missing viewport and the keydown listener is not attached).
     ctx.document.querySelector = () => null;
-    loadScripts(ctx, ["app/core/markdown.js", "app/core/edit-history.js", "app/features/slide-themes.js", "app/features/clioworks-clipboard.js", "app/features/clio-stage.js"]);
+    loadScripts(ctx, ["app/core/markdown.js", "app/core/edit-history.js", "app/features/slide-themes.js", "app/features/clioworks-clipboard.js", "app/islands/desk-runtime.js", "app/islands/desk-clio-stage.js", "app/features/clio-stage.js"]);
     // The drawing paths are the windoid's own; the board contract only edits the deck.
     ctx.renderClioStage = () => {};
     ctx.renderClioStageEmpty = () => {};
@@ -333,7 +334,7 @@ const run = async () => {
     test.assert(opened === true && stage.canEdit(), "(setup) the deck opens editable in slide mode");
 
     // D1: the copy — the selected 文字条 with its lines and where they came from.
-    vm.runInContext("clioStageState.selected = 1", ctx);   // the page's second content block: the paragraph
+    vm.runInContext("AISystem6ClioStage.auditContext().state.selected = 1", ctx);   // the page's second content block: the paragraph
     stage.clipboardCopy();
     const stageEntry = clip.peek();
     test.assert(stageEntry && stageEntry.kind === "stage-text" && stageEntry.snapshot.lines.join("|") === "第一页的一段",
@@ -345,35 +346,35 @@ const run = async () => {
     // D2: ClioChart → ClioStage — the region appends as one GFM 表格 block, one named step.
     clip.clear();
     clip.put(chartEntry.kind, chartEntry.snapshot, chartEntry.source);
-    const before = vm.runInContext("clioStageState.source.markdown", ctx);
+    const before = vm.runInContext("AISystem6ClioStage.auditContext().state.source.markdown", ctx);
     stage.clipboardPaste();
-    const after = vm.runInContext("clioStageState.source.markdown", ctx);
+    const after = vm.runInContext("AISystem6ClioStage.auditContext().state.source.markdown", ctx);
     const model = ctx.AISystem6SlideThemes.model;
     const page = model.page(after, 0);
     test.assert(page.includes("| 数量 | 单价 |") && page.includes("| 10 | 25 |"),
       "the ClioChart region lands on the page as a GFM table with the region's cells");
     test.assert(after !== before && model.pageCount(after) === model.pageCount(before),
       "the paste appends to the current page and adds no page");
-    test.assert(stage.canUndo() && vm.runInContext("clioStageState.history.undoLabel()", ctx) === "edit_step_paste_table",
+    test.assert(stage.canUndo() && vm.runInContext("AISystem6ClioStage.auditContext().state.history.undoLabel()", ctx) === "edit_step_paste_table",
       "the paste is one deck step named 「粘贴：来自 ClioChart 的表格」");
     stage.undo();
-    test.assert(vm.runInContext("clioStageState.source.markdown", ctx) === before, "one Undo takes the table off the page");
+    test.assert(vm.runInContext("AISystem6ClioStage.auditContext().state.source.markdown", ctx) === before, "one Undo takes the table off the page");
 
     // D3: ClioWrite → ClioStage — paragraphs come over 一段一条.
     clip.clear();
     clip.put(writeEntry.kind, writeEntry.snapshot, writeEntry.source);
     stage.clipboardPaste();
-    const deckAfter = vm.runInContext("clioStageState.source.markdown", ctx);
+    const deckAfter = vm.runInContext("AISystem6ClioStage.auditContext().state.source.markdown", ctx);
     const pageAfter = model.page(deckAfter, 0);
     const paragraphs = model.contentBlocks(model.parseBlocks(pageAfter)).filter((entry) => entry.block.type === "paragraph");
     const words = writeEntry.snapshot.blocks.filter((block) => block && block.t === "p")
       .map((block) => (block.runs || []).map((r) => (r && r.t === "text" ? r.text : "")).join("")).filter(Boolean);
     test.assert(words.length >= 2 && words.every((word) => paragraphs.some((entry) => entry.block.raw.includes(word))),
       "the copied paragraphs land on the page 一段一条 (one text block each)");
-    test.assert(vm.runInContext("clioStageState.history.undoLabel()", ctx) === "edit_step_paste_items",
+    test.assert(vm.runInContext("AISystem6ClioStage.auditContext().state.history.undoLabel()", ctx) === "edit_step_paste_items",
       "that paste is one deck step named 「粘贴：来自 ClioWrite 的段落」");
     stage.undo();
-    test.assert(vm.runInContext("clioStageState.source.markdown", ctx) === before, "(setup) the deck is taken back");
+    test.assert(vm.runInContext("AISystem6ClioStage.auditContext().state.source.markdown", ctx) === before, "(setup) the deck is taken back");
   }
 
   /* ============ wiring the menus and keys cannot skip the board ============ */
@@ -390,17 +391,37 @@ const run = async () => {
       "the workbook's paste steps are named in STEP_KEYS");
     test.assert(source.includes("const source = grid ? { rows: grid } : single();"),
       "the write-table grid rides the region-snapshot shape pasteRegion reads");
-    const write = read("app/features/clio-write.js");
-    test.assert(/if \(pasteFromDeskBoard\(event\)\) return;/.test(write) && /const entry = clip\.peek\(\);\s*\n\s*if \(!entry\) return false;/.test(write),
-      "ClioWrite's paste reads the board first and falls through when it is empty");
-    test.assert(write.includes("'粘贴：来自 ClioChart 的表格': 'clio_write_step_paste_table'")
-      && write.includes("'粘贴：来自 ClioWrite 的段落': 'clio_write_step_paste_paragraphs'"),
-      "ClioWrite's app-to-app pastes are named in STEP_KEYS");
-    const stage = read("app/features/clio-stage.js");
-    test.assert(stage.includes('label: "edit_step_paste_table"') && stage.includes('label: "edit_step_paste_items"'),
-      "the deck's app-to-app pastes name their steps");
-    test.assert(stage.includes('clioStageSelectionKey(event) && !event.altKey && !event.shiftKey') && stage.includes("clioStageClipboardCopy()") && stage.includes("clioStageClipboardPaste()"),
-      "⌘C / ⌘V outside an edit session reach the board's two ends");
+    // ClioWrite's own end: its paste reads the board first and falls through to the system clipboard when the
+    // board is empty, and its two app-to-app pastes are named steps — held where they run, on the real editor
+    // surface (Part C: C2 the board outranks the system text and names 「粘贴：来自 ClioChart 的表格」, C3 names
+    // 「粘贴：来自 ClioWrite 的段落」, C5 an empty board pastes the system text as before).
+    // (edit_step_paste_table and edit_step_paste_items are read off the deck's undo history).
+    // ⌘C / ⌘V outside an edit session reach the board's two ends, through the booted desk's window.
+    {
+      const desk = await bootClioStageDesk();
+      const { w: dw, vm: dvm } = desk;
+      await desk.openDeck();
+      dvm.run('window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("clioStage"))');
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const board = dw.AISystem6ClioworksClipboard;
+      const press = (init) => {
+        const event = { key: "c", altKey: false, shiftKey: false, ctrlKey: false, metaKey: false, prevented: false, preventDefault() { this.prevented = true; }, ...init };
+        dw.AISystem6ClioStage.handleKeydown(event);
+        return event;
+      };
+      desk.state().selected = 0;
+      board.clear();
+      test.assert(press({ metaKey: true }).prevented && board.peek()?.kind === "stage-text" && board.peek().snapshot.lines.join("|") === "One",
+        "⌘C on a selected 文字条 outside an edit session puts it on the board");
+      board.clear();
+      test.assert(!press({ metaKey: true, altKey: true }).prevented && board.peek() === null, "⌥⌘C is not the board's");
+      test.assert(!press({ metaKey: true, shiftKey: true }).prevented && board.peek() === null, "⇧⌘C is not the board's");
+      test.assert(!press({}).prevented && board.peek() === null, "a plain C is not the board's");
+      board.put("chart-region", { rows: [[{ text: "甲" }, { text: "乙" }], [{ text: "1" }, { text: "2" }]] }, { appId: "clioChart", fileId: "f", fileName: "预算.xlsx", range: "A1:B2" });
+      const before = desk.state().source.markdown;
+      test.assert(!press({ key: "v", metaKey: true, altKey: true }).prevented && desk.state().source.markdown === before, "⌥⌘V does not paste");
+      test.assert(press({ key: "v", metaKey: true }).prevented && desk.state().source.markdown.includes("| 甲 | 乙 |"), "⌘V outside an edit session pastes the board onto the page");
+    }
     for (const lang of ["en", "zh"]) {
       const ctx = { window: {} };
       vm.runInNewContext(read(`app/data/translations-${lang}.js`), ctx);

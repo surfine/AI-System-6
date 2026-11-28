@@ -1,3 +1,4 @@
+// @ts-check
 // Comments windoid for the ClioChart workbook surface (S11-21, convention D).
 // A windoid is a small tool window: a thin title bar with a close box only, one
 // at a time per host window, docked by one pure rule (windoidPlacement). This
@@ -23,11 +24,19 @@
   // replaces, only this area: the status and input bars above it stay visible.
   const MAIN_SELECTOR = ".cwk-body";
 
-  const tr = (key, ...args) => (typeof window.t === "function" ? window.t(key, ...args) : key);
+  /** @param {any} [key] @param {...any} args */
+  const tr = (key, ...args) => {
+    const onWindow = /** @type {any} */ (window).t;
+    if (typeof onWindow === "function") return onWindow(key, ...args);
+    const api = /** @type {any} */ (globalThis).t;
+    if (typeof api === "function") return api(key, ...args);
+    return window.AISystem6I18n?.t?.(key, ...args) ?? key;
+  };
 
   // 'float-right' at >= 1040; 'dock-below' from 640 to 1039 while the main
   // area stays >= 200px (mainHeight omitted = unknown, assumed enough);
   // otherwise 'swap' (the windoid replaces the main area, close brings it back).
+  /** @param {any} [contentWidth] @param {any} [mainHeight] */
   function windoidPlacement(contentWidth, mainHeight) {
     const width = Number(contentWidth);
     if (!Number.isFinite(width) || width < DOCK_MIN_WIDTH) return "swap";
@@ -42,6 +51,7 @@
   // One live windoid per host: creating a second closes the first.
   const liveByHost = new WeakMap();
 
+  /** @param {any} [options] */
   function createWindoid(options) {
     const opts = options || {};
     const host = opts.host;
@@ -72,11 +82,13 @@
     host.classList?.add("has-windoid");
 
     let closed = false;
+    /** @type {any} */
     let observer = null;
     const handle = {
       root,
       body,
       title,
+      /** @param {any} [text] */
       setTitle(text) { title.textContent = text; },
       place() {
         const width = host.clientWidth || (host.getBoundingClientRect ? host.getBoundingClientRect().width : 0);
@@ -124,10 +136,12 @@
 
   // ---- the comments list -------------------------------------------------
   const CELL_REF = /^[A-Za-z]{1,3}[0-9]{1,7}(:[A-Za-z]{1,3}[0-9]{1,7})?$/;
+  /** @param {any} [ref] */
   const anchorCell = (ref) => String(ref || "").split(":")[0];
 
   // Roots in order with their replies; roots whose anchor is not a cell
   // reference land in `orphans` (kept, never dropped: 「找不到落点」).
+  /** @param {any} [list] */
   function groupComments(list) {
     const byId = new Map();
     const roots = [];
@@ -139,7 +153,9 @@
       if (parent) parent.replies.push(entry.item);
       else roots.push(entry);
     }
+    /** @type {any} */
     const anchored = [];
+    /** @type {any} */
     const orphans = [];
     for (const entry of roots) {
       (CELL_REF.test(String(entry.item.ref || "")) ? anchored : orphans).push(entry);
@@ -147,6 +163,7 @@
     return { anchored, orphans };
   }
 
+  /** @param {any} [request] */
   function open(request) {
     const req = request || {};
     const host = req.host;
@@ -166,6 +183,7 @@
 
     const body = windoid.body;
     let note = "";
+    /** @type {any} */
     let replyingTo = null;
     let draft = "";
 
@@ -173,6 +191,7 @@
       && typeof adapter.comments === "function"
       && typeof adapter.addComment === "function";
 
+    /** @param {any} [tag] @param {any} [className] @param {any} [text] */
     const el = (tag, className, text) => {
       const node = document.createElement(tag);
       if (className) node.className = className;
@@ -180,16 +199,18 @@
       return node;
     };
 
+    /** @param {any} [message] */
     function fail(message) {
       note = message;
       render();
     }
 
+    /** @param {any} [kind] @param {any} [action] */
     async function write(kind, action) {
       let result;
       try {
         result = await action();
-      } catch (error) {
+      } catch (/** @type {any} */ error) {
         fail(tr("clio_comments_failed", String(error?.message || error)));
         return;
       }
@@ -206,6 +227,7 @@
       render();
     }
 
+    /** @param {any} arg0 */
     function composer({ placeholder, submitLabel, onSubmit, onCancel, enabled, autofocus }) {
       const form = el("div", "windoid-composer");
       const field = el("textarea", "windoid-input");
@@ -222,7 +244,7 @@
         send.disabled = !enabled || !draft.trim();
       });
       const submit = () => { if (!send.disabled) onSubmit(draft.trim()); };
-      field.addEventListener("keydown", (event) => {
+      field.addEventListener("keydown", (/** @type {any} */ event) => {
         if (event.isComposing || event.keyCode === 229) return;
         if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
           event.preventDefault();
@@ -242,6 +264,7 @@
       return form;
     }
 
+    /** @param {any} arg0 */
     function thread({ item, replies }) {
       const box = el("li", "windoid-thread");
       box.dataset.commentId = String(item.id);
@@ -262,6 +285,7 @@
           submitLabel: tr("clio_comments_reply_send"),
           enabled: typeof adapter.replyComment === "function",
           autofocus: true,
+          /** @param {any} [text] */
           onSubmit: (text) => write("reply", () => adapter.replyComment(sheet, item.id, {
             author: req.author || tr("clio_comments_author_default"), text, date: new Date().toISOString(),
           })),
@@ -284,7 +308,7 @@
         return;
       }
       let list = [];
-      try { list = adapter.comments(sheet) || []; } catch (error) { note = tr("clio_comments_failed", String(error?.message || error)); }
+      try { list = adapter.comments(sheet) || []; } catch (/** @type {any} */ error) { note = tr("clio_comments_failed", String(error?.message || error)); }
       const { anchored, orphans } = groupComments(list);
       windoid.setTitle(list.length ? tr("clio_comments_title_count", list.length) : tr("clio_comments_title"));
 
@@ -294,6 +318,7 @@
           placeholder: cell ? tr("clio_comments_add_placeholder", cell) : tr("clio_comments_pick_cell"),
           submitLabel: tr("clio_comments_add"),
           enabled: !!cell,
+          /** @param {any} [text] */
           onSubmit: (text) => write("add", () => adapter.addComment(sheet, cell, {
             author: req.author || tr("clio_comments_author_default"), text, date: new Date().toISOString(),
           })),
@@ -324,6 +349,7 @@
     return {
       close: () => windoid.close(),
       // refresh() re-reads the adapter; an optional { sheet, ref } moves the anchor.
+      /** @param {any} [next] */
       refresh(next) {
         if (next && typeof next === "object") {
           if ("sheet" in next && next.sheet !== sheet) {

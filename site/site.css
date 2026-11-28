@@ -93,6 +93,19 @@
   /* 2x2 checkerboard = the System 6 50% gray desk pattern. */
   --desk-pattern: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><rect width="2" height="2" fill="%23ffffff"/><rect width="1" height="1" fill="%23000000"/><rect x="1" y="1" width="1" height="1" fill="%23000000"/></svg>');
   --menu-bar-height: 26px;
+  /* Documented exception (owner ruling 5, 2026-11-22,
+     internal/plans/CLIO-UNIFY-WORKLINE-2026-11-22.md): the site draws the
+     Classic frame larger than the machine did, so an 18px reading face fits
+     its title. Every size is clio.css's measured value (contract
+     tooling/clio-contract/contract.json, EVIDENCE.md) times one scale, the
+     site title over clio's 12px title: 18 / 12 = 1.5. The 1-bit patterns
+     (stripes, ridges) keep clio's 1px-on-2px period: a pixel pattern is not
+     scaled. tests/features/clio-frame-contract.test.mjs reads these. */
+  --site-chrome-scale: 1.5;
+  --clio-titlebar-rows: 18px; /* System 6: frame to rule, the rule included */
+  --clio-box-size: 11px;      /* close and zoom box */
+  --clio-box-isolation: 1px;  /* paper between a box and the stripes */
+  --clio-title-font-size: 12px;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -109,6 +122,24 @@ html {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 12px;
+  z-index: 200;
+  padding: 6px 12px;
+  background: var(--paper, #fff);
+  color: var(--ink, #000);
+  border: 1px solid var(--ink, #000);
+  font-size: 14px;
+  text-decoration: none;
+}
+.skip-link:focus-visible {
+  top: 6px;
+  outline: 2px solid var(--ink, #000);
+  outline-offset: 2px;
 }
 
 body {
@@ -259,21 +290,22 @@ details.menu[open] > summary {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 25px;
+  height: round(calc(var(--clio-titlebar-rows) * var(--site-chrome-scale)), 1px);
   padding: 3px 4px;
   border-bottom: 1px solid var(--tbar-border, var(--ink));
-  background-color: transparent;
+  background-color: var(--tbar-fill, transparent);
   background-image: var(--tbar-bg, linear-gradient(to bottom, var(--ink) 0 1px, transparent 1px 2px));
   background-size: var(--tbar-bg-size, 100% 2px);
   background-origin: var(--tbar-bg-origin, content-box);
   background-clip: var(--tbar-bg-origin, content-box);
+  box-shadow: var(--tbar-shadow, none);
 }
 
 .tbar h1,
 .tbar h2,
 .tbar h3 {
   font-family: var(--site-font, var(--ui-font));
-  font-size: 18px;
+  font-size: calc(var(--clio-title-font-size) * var(--site-chrome-scale));
   font-weight: normal;
   line-height: 19px;
   background: var(--tbar-title-bg, var(--paper));
@@ -289,12 +321,12 @@ details.menu[open] > summary {
   position: absolute;
   left: 10px;
   top: 50%;
-  width: 13px;
-  height: 13px;
+  width: round(calc(var(--clio-box-size) * var(--site-chrome-scale)), 1px);
+  height: round(calc(var(--clio-box-size) * var(--site-chrome-scale)), 1px);
   transform: translateY(-50%);
   border: 1px solid var(--ink);
   background: var(--paper);
-  box-shadow: 0 0 0 2px var(--paper);
+  box-shadow: 0 0 0 round(calc(var(--clio-box-isolation) * var(--site-chrome-scale)), 1px) var(--paper);
 }
 
 .wbody { padding: 20px 22px 24px; }
@@ -638,10 +670,17 @@ html[data-theme="platinum"] {
   --desk-bg: #666a6e;
   --desk-image: none;
   --win-bg: #dddddd;
-  --tbar-bg: linear-gradient(to bottom, #b3b3b3 0 1px, transparent 1px 3px);
-  --tbar-bg-size: 100% 3px;
-  --tbar-title-bg: #dddddd;
-  --tbar-border: #555;
+  /* Mac OS 9 title bar (clio.css EVIDENCE, Platinum "Title bar 19px"): #ccc,
+     white over #777 ridge pairs from the first row, a #999 shadow row, the
+     black rule. The bar is clio's 19 rows at the site scale. */
+  --clio-titlebar-rows: 19px;
+  --clio-box-isolation: 0px;
+  --tbar-fill: #cccccc;
+  --tbar-bg: linear-gradient(to bottom, #ffffff 0 1px, #777777 1px 2px);
+  --tbar-bg-size: 100% 2px;
+  --tbar-shadow: inset 0 -1px 0 #999999;
+  --tbar-title-bg: #cccccc;
+  --tbar-border: #000000;
   --btn-bg: linear-gradient(#f2f2f2, #cfcfcf);
   --btn-radius: 5px;
   --btn-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #8a8a8a;

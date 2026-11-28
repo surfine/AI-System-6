@@ -1,37 +1,160 @@
-// iPhone Duo, folded either way. Like a laptop the upright half is the desk and
-// the flat half a keyboard. Sideways that keyboard is the trackpad when pressed;
-// upright a palm-rest pad is drawn too. Like a book one page sits
-// beside the crease. core/window-manager.js decides whether to ask for this
-// module; here the posture is read, the two tokens are published (--duo-fold-y,
-// --duo-page-w) and the deck is drawn. The stylesheet travels with the module,
-// so a desk that never folds pays nothing.
+// @ts-check
+// 口袋桌面: the iPhone Duo dressed as the appearance's own portable Mac.
 //
-// Three rules shape the input, and each one is a bug the deck must not have:
-//   - One gesture, one outcome. A slide that starts on a keycap types nothing;
-//     a two-finger scroll never also clicks. Every path ends in one branch.
-//   - Leave as you found it. Turning the mode off restores every inputmode the
-//     deck changed and releases the modifiers it latched; focus, caret and the
-//     undo stack are not ours to reset.
-//   - The system keyboard is the escape hatch, not a rival. Editable elements
-//     carry inputmode="none" so the caret lands without a keyboard; the globe
-//     key hands the focused field back to iOS for real IME input.
+// The pose is read, never guessed. Safari reports the fold through Device
+// Posture and Viewport Segments (behind feature flags in 27.1):
+//   table  two stacked segments: the top one is the B side (the inside of the
+//          lid, with the desk in its opening), the bottom one the C side (the
+//          deck: hinge, working keys, the machine's pointing device).
+//   book   two segments side by side: no body, two desk pages.
+//   dock   one continuous, wide viewport after a fold was seen: flat open, the
+//          body leaves and the normal desk returns.
+//   lid    one small viewport after this page saw the device open: the A side,
+//          shown only once a close was witnessed. A tap writes one line.
+//   none   everything else, including a browser that reports no segments: no
+//          machine body and no fold drawn at half height.
+// pose() is the only function that decides; sync() is the only one that
+// writes the body class (one at a time) and the one geometry token, and the
+// body is that token's only owner. core/window-manager.js only asks for this
+// module and reads screenBottom() from it.
 //
-// Contract: tests/features/device-matrix.test.mjs (the Duo's laptop posture).
+// Everything drawn here is a depicted object: its colours are the machine's
+// own materials, copied from the design draft
+// (internal/evidence/drafts/duo-redesign/visuals/duo-twelve.html) and its
+// evidence ledger; a detail without a source is left out rather than guessed.
+// Sources per machine: internal/evidence/drafts/duo-machines/machines.json.
+// Each surface carries data-duo-surface so a photographic texture from the
+// bitmap work order (jobs-full.json) can later replace the procedural fill
+// through --duo-photo without moving any geometry.
+//
+// Contract: tests/features/duo-pocket-desk.test.mjs.
 
 (function () {
-  const KEY_ROWS = [
-    [["esc", "Escape", 1.4], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"], ["6", "6"],
-      ["7", "7"], ["8", "8"], ["9", "9"], ["0", "0"], ["-", "-"], ["=", "="], ["⌫", "Backspace", 1.6]],
-    [["tab", "Tab", 1.5], ["q", "q"], ["w", "w"], ["e", "e"], ["r", "r"], ["t", "t"], ["y", "y"],
-      ["u", "u"], ["i", "i"], ["o", "o"], ["p", "p"], ["[", "["], ["]", "]"], ["\\", "\\", 1.2]],
-    [["caps", "CapsLock", 1.7], ["a", "a"], ["s", "s"], ["d", "d"], ["f", "f"], ["g", "g"], ["h", "h"],
-      ["j", "j"], ["k", "k"], ["l", "l"], [";", ";"], ["'", "'"], ["return", "Enter", 1.8]],
-    [["⇧", "Shift", 2.1], ["z", "z"], ["x", "x"], ["c", "c"], ["v", "v"], ["b", "b"], ["n", "n"],
-      ["m", "m"], [",", ","], [".", "."], ["/", "/"], ["⇧", "Shift", 2.1]],
-    [["🌐", "globe", 1.2], ["⌃", "Control"], ["⌥", "Alt"], ["⌘", "Meta", 1.2], ["space", " ", 5],
-      ["⌘", "Meta", 1.2], ["⌥", "Alt"], ["‹", "ArrowLeft"], ["‹", "ArrowUp"], ["›", "ArrowDown"], ["›", "ArrowRight"]],
+  const VERTICAL = "(vertical-viewport-segments: 2)";
+  const HORIZONTAL = "(horizontal-viewport-segments: 2)";
+  // Design units: the Duo's segment in the table pose is 626 x 445 CSS px. Every
+  // drawing below is laid out at that size and scaled as one piece.
+  const DESIGN_W = 626;
+  const DESIGN_H = 445;
+  // A shut Duo's outer display is narrower than this; flat open is wider.
+  const SHUT_MAX = 560;
+  // Measured in the Xcode iPhone Duo simulator (iOS 27.2 runtime, device type
+  // iPhone19,4), 2026-11-12. The outer display held shut in portrait is 466 x
+  // 678 pt. Its declared corner radii are 8 px on the left and 59 px on the
+  // right (capabilities.plist, displays[0]), and its framebuffer mask is square
+  // on the left: the left edge meets the hinge. The outer camera is a 112 px
+  // (37 pt) circle at the top right, by the free edge, centred at (420, 48) pt;
+  // the status column runs under it. On the lid drawing that is the corner
+  // where the front edge meets the far end, clear of the centred logo and the
+  // front-centre sleep light.
+  const SHUT_HINGE_SIDE = "left";
+  const OUTER_CAMERA_REGION = Object.freeze({ cx: 420, cy: 48, r: 19, width: 466, height: 678 });
+
+  // ---- The twelve machines --------------------------------------------------
+  // bez is [top, side, chin] in design px; lid is [badge, logo top points to
+  // ("hinge" = upright for the owner when shut, "front" = upright for onlookers
+  // when open), finish]. sleep is the front-edge light seen when shut.
+  const MACHINES = {
+    portable: { theme: "classic", name: "Macintosh Portable", r: 4,
+      v: ["#d8d5ca", "rgba(255,255,255,.55)", "rgba(60,50,30,.35)", "rgba(40,40,40,.75)", "#cfccc0", "#3a3a3a", "#b9b6aa"],
+      bez: [26, 26, 46], word: ["Macintosh Portable", "right"], badge: "rainbow", hinge: "knuckles", deck: "portable", fn: false },
+    "powerbook-170": { theme: "system-7", name: "PowerBook 170", r: 10,
+      v: ["#55575a", "rgba(255,255,255,.16)", "rgba(0,0,0,.5)", "rgba(255,255,255,.78)", "#44464a", "#e2e3e4", "#2f3134"],
+      bez: [22, 22, 44], word: ["Macintosh\nPowerBook 170", "left", 28], badge: "rainbow", hinge: "barrel", deck: "ball", fn: false, spk: "slots" },
+    "powerbook-5300": { theme: "nextstep", name: "PowerBook 5300", r: 8,
+      v: ["#3a3b3e", "rgba(255,255,255,.13)", "rgba(0,0,0,.55)", "rgba(255,255,255,.72)", "#2c2d30", "#d6d7d9", "#202123"],
+      bez: [26, 24, 40], word: ["PowerBook 5300c", "right"], hinge: "twin", deck: "pad", pad: [110, 70], button: "one", fn: true, spk: "round", bLight: "flash" },
+    wallstreet: { theme: "drawing-board", name: "PowerBook G3", r: 18,
+      v: ["#262627", "rgba(255,255,255,.1)", "rgba(0,0,0,.6)", "rgba(255,255,255,.7)", "#1b1b1c", "#cfcfd0", "#101011"],
+      bez: [24, 20, 40], word: ["Macintosh PowerBook G3", "left"], hinge: "cover", deck: "pad", pad: [130, 76], button: "crescent", curves: true, fn: true, grilles: "top",
+      lid: ["mono", "hinge", "white"] },
+    lombard: { theme: "platinum", name: "PowerBook G3", r: 18, keys: "bronze",
+      v: ["#29282a", "rgba(255,255,255,.1)", "rgba(0,0,0,.6)", "rgba(255,255,255,.7)", "#6a4f33", "#f1e2cc", "#17130f"],
+      bez: [24, 20, 40], word: ["Macintosh PowerBook G3", "left"], hinge: "cover", deck: "pad", pad: [130, 76], button: "crescent", curves: true, fn: true, padTint: "#4a3826",
+      lid: ["mono", "hinge", "lit"], sleep: "flash" },
+    titanium: { theme: "aqua", name: "PowerBook G4", r: 6, brushed: true,
+      v: ["#b7b5ad", "rgba(255,255,255,.5)", "rgba(40,40,30,.4)", "rgba(40,40,40,.7)", "#3f3d39", "#e6e3dc", "#24231f"],
+      bez: [10, 10, 26], hinge: "cover", deck: "pad", pad: [150, 84], button: "wide", fn: true, grilles: "sides",
+      lid: ["mono", "front", "white"], sleep: "breathe" },
+    aluminum: { theme: "tiger", name: "PowerBook G4", r: 8, brushed: true,
+      v: ["#c6c8ca", "rgba(255,255,255,.6)", "rgba(30,35,40,.35)", "rgba(50,50,50,.7)", "#bfc1c3", "#3c3c3c", "#a9abad"],
+      bez: [14, 14, 28], hinge: "barrel", deck: "pad", pad: [150, 84], button: "wide", fn: true,
+      lid: ["mono", "front", "lit"], sleep: "breathe" },
+    unibody: { theme: "snow-leopard", name: "MacBook Pro", r: 10, brushed: true, island: true, glass: true, cam: true,
+      v: ["#c8cacc", "rgba(255,255,255,.6)", "rgba(30,35,40,.35)", "rgba(255,255,255,.55)", "#161617", "#e9e9ea", "#c0c2c4"],
+      bez: [22, 22, 34], hinge: "barrel", deck: "pad", pad: [190, 118], button: "none", fn: true,
+      lid: ["mono", "front", "lit"], sleep: "breathe" },
+    "air-2011": { theme: "lion", name: "MacBook Air", r: 12, brushed: true, island: true, cam: true,
+      v: ["#cdd0d2", "rgba(255,255,255,.65)", "rgba(30,35,40,.3)", "rgba(60,60,60,.6)", "#161617", "#e9e9ea", "#c5c8ca"],
+      bez: [20, 20, 30], hinge: "continuous", deck: "pad", pad: [200, 122], button: "none", fn: true,
+      lid: ["mono", "front", "lit"] },
+    "retina-2014": { theme: "yosemite", name: "MacBook Pro", r: 10, brushed: true, island: true, glass: true, cam: true,
+      v: ["#c8cacc", "rgba(255,255,255,.6)", "rgba(30,35,40,.35)", "rgba(255,255,255,.5)", "#161617", "#e9e9ea", "#c0c2c4"],
+      bez: [18, 18, 26], hinge: "continuous", deck: "pad", pad: [210, 126], button: "none", fn: true,
+      lid: ["mono", "front", "lit"] },
+    "air-m1": { theme: "big-sur", name: "MacBook Air", r: 12, brushed: true, island: true, glass: true, cam: true,
+      v: ["#8c8e91", "rgba(255,255,255,.4)", "rgba(10,12,15,.45)", "rgba(255,255,255,.5)", "#151516", "#e9e9ea", "#84868a"],
+      bez: [14, 14, 24], hinge: "continuous", deck: "pad", pad: [220, 128], button: "none", fn: true, touchId: true, globe: true,
+      lid: ["mono", "front", "polish"] },
+    "macbook-pro-14": { theme: "liquid-glass", name: "MacBook Pro", r: 14, brushed: true, island: true, glass: true, notch: true, tall: true,
+      v: ["#cfd1d3", "rgba(255,255,255,.65)", "rgba(30,35,40,.3)", "rgba(255,255,255,.5)", "#101011", "#ececed", "#0b0b0c"],
+      bez: [8, 8, 12], hinge: "continuous", deck: "pad", pad: [230, 130], button: "none", fn: true, touchId: true, globe: true,
+      lid: ["mono", "front", "polish"] },
+  };
+  const THEME_MACHINE = Object.fromEntries(Object.entries(MACHINES).map(([id, machine]) => [machine.theme, id]));
+  const MATERIAL_VARS = ["--duo-case", "--duo-case-hi", "--duo-case-lo", "--duo-ink", "--duo-key", "--duo-key-ink", "--duo-well"];
+
+  // Apple marks as vectors: the six-colour badge (1977-1998) and the single
+  // silhouette, both from the draft's own drawing.
+  const APPLE_MONO = "M788.1 340.9c-5.8 4.5-108.2 62.2-108.2 190.5 0 148.4 130.3 200.9 134.2 202.2-.6 3.2-20.7 71.9-68.7 141.9-42.8 61.6-87.5 123.1-155.5 123.1s-85.5-39.5-164-39.5c-76.5 0-103.7 40.8-165.9 40.8s-105.6-57-155.5-127C46.7 790.7 0 663 0 541.8c0-194.4 126.4-297.5 250.8-297.5 66.1 0 121.2 43.4 162.7 43.4 39.5 0 101.1-46 176.3-46 28.5 0 130.9 2.6 198.3 99.2zm-234-181.5c31.1-36.9 53.1-88.1 53.1-139.3 0-7.1-.6-14.3-1.9-20.1-50.6 1.9-110.8 33.7-147.1 75.8-28.5 32.4-55.1 83.6-55.1 135.5 0 7.8 1.3 15.6 1.9 18.1 3.2.6 8.4 1.3 13.6 1.3 45.4 0 102.5-30.4 135.5-71.3z";
+  const APPLE_RAINBOW_CLIP = "M150.97 50.8c-9.07.38-19.66 3.95-25.85 8.6-5.62 4.21-10.26 10.47-8.46 16.56 9.9.19 20.130-3.47 26.07-8.18 5.55-4.4 9.77-10.63 8.24-16.99m3.35 24.48c-15.27 0-21.72 4.49-32.31 4.49-10.92 0-19.23-4.49-32.43-4.49-12.98 0-26.77 4.88-35.51 13.21l-.16.16A24.3 24.3 0 0 0 46.88 102c-.76 4.14-.56 8.66.62 13.35a46 46 0 0 0 5.93 13.35 65 65 0 0 0 11.45 13.35c7 6.45 16.2 13.28 28.04 13.34 11.08.07 14.21-4.37 29.24-4.42s17.870 4.47 28.94 4.4c11.35-.05 20.7-7 27.67-13.32l1.98-1.83a70 70 0 0 0 10.12-11.51l.87-1.18c-9.96-2.32-17.03-6.85-20.85-12.18-3-4.18-4-8.86-2.81-13.35 1.31-4.98 5.3-9.73 12.2-13.35a45 45 0 0 1 6.52-2.76c-8.72-6.72-20.95-10.61-32.48-10.61";
+  const RAINBOW_BANDS = [["#75bd21", 37.45, 64.55], ["#ffc728", 88.65, 26.7], ["#ff661c", 102, 26.7], ["#cf0f2b", 115.35, 26.7], ["#b01cab", 128.7, 26.68], ["#00a1de", 142.06, 26.68]];
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  let clipSerial = 0;
+
+  /**
+   * @param {any} [tag]
+   * @param {any} [attrs]
+   * @returns {any}
+   */
+  function svgNode(tag, attrs) {
+    const node = document.createElementNS(SVG_NS, tag);
+    Object.entries(attrs).forEach(([name, value]) => node.setAttribute(name, value));
+    return node;
+  }
+
+  /**
+   * @param {any} [kind]
+   * @returns {any}
+   */
+  function appleMark(kind) {
+    if (kind === "rainbow") {
+      const id = `duo-apple-clip-${++clipSerial}`;
+      const svg = svgNode("svg", { viewBox: "0 0 89.89 104.6", "aria-hidden": "true" });
+      const clip = svgNode("clipPath", { id });
+      clip.append(svgNode("path", { d: APPLE_RAINBOW_CLIP }));
+      const group = svgNode("g", { "clip-path": `url(#${id})`, transform: "matrix(.61862 0 0 1 -28.72 -50.8)" });
+      RAINBOW_BANDS.forEach(([fill, y, h]) => group.append(svgNode("rect", { fill, x: 24.86, y, width: 188.44, height: h })));
+      svg.append(svgNode("defs", {}), group);
+      svg.firstChild.append(clip);
+      return svg;
+    }
+    const svg = svgNode("svg", { viewBox: "0 0 814 1000", "aria-hidden": "true" });
+    svg.append(svgNode("path", { fill: "currentColor", d: APPLE_MONO }));
+    return svg;
+  }
+
+  // ---- Keys -------------------------------------------------------------------
+  // [label, key, width]. The bottom-left key is fn on the machines that had one
+  // (Wallstreet on) and carries the globe from the M1 Air on; on the three
+  // without fn the same corner is the deck's own globe key, because Chinese
+  // input has to be reachable on every machine.
+  const MAIN_ROWS = [
+    [["`", "`"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"], ["6", "6"], ["7", "7"], ["8", "8"], ["9", "9"], ["0", "0"], ["-", "-"], ["=", "="], ["delete", "Backspace", 1.6]],
+    [["tab", "Tab", 1.6], ["Q", "q"], ["W", "w"], ["E", "e"], ["R", "r"], ["T", "t"], ["Y", "y"], ["U", "u"], ["I", "i"], ["O", "o"], ["P", "p"], ["[", "["], ["]", "]"], ["\\", "\\"]],
+    [["caps", "CapsLock", 1.9], ["A", "a"], ["S", "s"], ["D", "d"], ["F", "f"], ["G", "g"], ["H", "h"], ["J", "j"], ["K", "k"], ["L", "l"], [";", ";"], ["'", "'"], ["return", "Enter", 1.9]],
+    [["shift", "Shift", 2.4], ["Z", "z"], ["X", "x"], ["C", "c"], ["V", "v"], ["B", "b"], ["N", "n"], ["M", "m"], [",", ","], [".", "."], ["/", "/"], ["shift", "Shift", 2.4]],
   ];
-  // Shift pairs, so ⇧ is a real modifier rather than a label the deck ignores.
   const SHIFTED = {
     "1": "!", "2": "@", "3": "#", "4": "$", "5": "%", "6": "^", "7": "&", "8": "*", "9": "(",
     "0": ")", "-": "_", "=": "+", "[": "{", "]": "}", "\\": "|", ";": ":", "'": "\"", ",": "<",
@@ -41,206 +164,492 @@
   const EDITABLE_QUERY = "input:not([type=checkbox]):not([type=radio]):not([type=button])"
     + ":not([type=submit]):not([type=reset]):not([type=file]):not([type=range]):not([type=color]),"
     + " textarea, [contenteditable]:not([contenteditable='false'])";
-  const SYNTHETIC_POINTER = 7;
-  const TAP_MS = 550;
-  const TAP_SLOP = 9;
-  // iOS 9's QuickType trackpad was a press on the keyboard, not a second
-  // surface. Without a force reading, a press that stays is that press, and a
-  // tap that ends first is still a key.
-  const PRESS_MS = 220;
-  // The deck is half of the inner panel in the laptop pose: the fold is along
-  // the 117.8 mm edge, so the upright viewport is 626 wide (1878 px at 3x) and
-  // each half is 626 x 445. Every published millimetre is normalized to that
-  // 626, not to the panel's long edge.
-  const DECK_PX = 626;
+  const CARET_STEP_PX = 14;
 
-  // One portable per appearance. Millimetres are copied from machines.json;
-  // a null pitch is unpublished and the keys keep the shared flex instead of
-  // an invented one. Contract: internal/evidence/drafts/duo-machines/.
-  // wordmark is the line printed under the display, which is how you name one
-  // of these across a desk. The 14-inch has none on the inside face.
-  const MACHINES = {
-    portable: { theme: "classic", widthMm: 387.35, trackballMm: 33, pointing: "side", badge: "none", hinge: "knuckles", wordmark: "Macintosh Portable", latch: true, radius: "0px" },
-    "powerbook-170": { theme: "system-7", widthMm: 286, keyPitchXMm: 18.63, trackballMm: 30, pointing: "center-ball", badge: "rainbow", hinge: "barrel", wordmark: "PowerBook 170", radius: "10px" },
-    "powerbook-5300": { theme: "nextstep", pointing: "pad-buttons", badge: "none", hinge: "twin", wordmark: "PowerBook 5300", latch: true, radius: "8px" },
-    wallstreet: { theme: "drawing-board", pointing: "pad-buttons", badge: "none", speakers: "sides", hinge: "cover", wordmark: "PowerBook G3", lip: true, latch: true, radius: "6px" },
-    lombard: { theme: "platinum", pointing: "pad-buttons", badge: "oval", keyMaterial: "bronze", hinge: "cover", wordmark: "PowerBook G3", sleep: true, radius: "8px" },
-    titanium: { theme: "aqua", pointing: "pad-buttons", badge: "oval", speakers: "sides", hinge: "cover", wordmark: "PowerBook G4", sleep: true, radius: "4px" },
-    aluminum: { theme: "tiger", widthMm: 348, pointing: "pad-buttons", speakers: "above", hinge: "barrel", wordmark: "PowerBook G4", sleep: true, radius: "6px" },
-    unibody: { theme: "snow-leopard", pointing: "pad-glass", badge: "none", hinge: "barrel", wordmark: "MacBook Pro", sleep: true, radius: "8px" },
-    "air-2011": { theme: "lion", pointing: "pad-glass", wedge: true, hinge: "continuous", wordmark: "MacBook Air", radius: "10px" },
-    "retina-2014": { theme: "yosemite", pointing: "pad-glass", hinge: "continuous", wordmark: "MacBook Pro", radius: "8px" },
-    "air-m1": { theme: "big-sur", pointing: "pad-glass", functionRow: true, touchId: true, wedge: true, hinge: "continuous", wordmark: "MacBook Air", radius: "10px" },
-    "macbook-pro-14": { theme: "liquid-glass", widthMm: 312.6, pointing: "pad-glass", functionRow: true, touchId: true, keyboardWell: true, notch: true, hinge: "continuous", radius: "12px" },
-  };
-  const THEME_MACHINE = Object.fromEntries(Object.entries(MACHINES).map(([id, machine]) => [machine.theme, id]));
-  const FUNCTION_ROW = ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"]
-    .map((code) => [code.toLowerCase(), code, 1]);
+  /**
+   * @param {any} [machine]
+   * @returns {any}
+   */
+  function rowsFor(machine) {
+    /** @type {any[]} */
+    const rows = [];
+    if (machine.fn) {
+      const fkeys = Array.from({ length: 12 }, (/** @type {any} */ _, /** @type {any} */ i) => [`F${i + 1}`, `F${i + 1}`]);
+      rows.push([["esc", "Escape", machine.tall ? 1.5 : 1], ...fkeys, machine.touchId ? ["", "TouchID"] : ["⏏", "Eject"]]);
+    }
+    rows.push(...MAIN_ROWS);
+    const corner = machine.globe ? ["fn", "globe"] : machine.fn ? ["fn", "globe"] : ["🌐︎", "globe", 1.2];
+    rows.push(machine.fn
+      ? [corner, ["control", "Control"], ["option", "Alt"], ["⌘", "Meta", 1.3], ["", " ", 5.4], ["⌘", "Meta", 1.3], ["option", "Alt"], ["←", "ArrowLeft"], ["↑", "ArrowUp"], ["↓", "ArrowDown"], ["→", "ArrowRight"]]
+      : [corner, ["option", "Alt"], ["⌘", "Meta", 1.3], ["", " ", 6], ["←", "ArrowLeft"], ["→", "ArrowRight"], ["↓", "ArrowDown"], ["↑", "ArrowUp"]]);
+    return rows;
+  }
 
+  // ---- State --------------------------------------------------------------------
   let machineId = "portable";
-  // A machine stood up by hand (a test, a stored shot) survives a remount; the
-  // theme is still the entrance for everyone else.
+  /** @type {any} */
   let machinePinned = null;
+  let currentPose = "none";
+  let seenOpen = false;
+  /** @type {any} */
+  let root = null;
+  /** @type {any} */
+  let keysEl = null;
+  /** @type {any} */
+  let lastField = null;
+  /** @type {any} */
+  let fieldObserver = null;
+  /** @type {any} */
+  let handingOff = null;
+  /** @type {any} */
+  let imeField = null;
+  let pendingLine = "";
+  /** @type {any} */
+  let palmTrack = null;
+  let listening = false;
 
-  const POCKET_QUERY = "(device-posture: folded) and (vertical-viewport-segments: 2)";
-  const BOOK_QUERY = "(device-posture: folded) and (horizontal-viewport-segments: 2)";
+  /**
+   * @param {any} [key]
+   * @param {any} [fallback]
+   * @returns {any}
+   */
+  function label(key, fallback) {
+    const api = /** @type {any} */ (globalThis).t;
+    return typeof api === "function" && api(key) !== key ? api(key) : fallback;
+  }
 
+  /**
+   * @param {any} [query]
+   * @returns {any}
+   */
   function matches(query) {
     return typeof matchMedia === "function" && matchMedia(query).matches;
   }
 
-  // Where the fold is, and which half is the page. The segments EXCLUDE the
-  // crease, so the hinge is the gap between the two rects.
-  //
-  // The Duo is a book fold: closed it is 84.1 x 117.8 mm, open 164.6 x 117.8,
-  // so the hinge runs along the 117.8 mm edge. Stood up like a laptop the
-  // hinge lies across the desk, which puts that 117.8 mm edge (1878 px, 626
-  // CSS px) across the screen and stacks the two halves. Side by side is the
-  // book: 890 x 626, one page each. A landscape window with no segments is not
-  // a laptop -- no hinge can lie horizontal there -- so the manual mode reads
-  // it as the book instead of drawing a deck on a fold that cannot exist.
-  function posture() {
-    const segments = window.viewport?.segments?.length === 2 ? window.viewport.segments : null;
-    const landscape = (window.innerWidth || 0) > (window.innerHeight || 0);
-    const manual = window.AISystem6PocketDesk?.isOn?.() ?? true;
-    // Shut, the device reports the fold but has one display to lay out. That is
-    // the A side: the outside face, which is the only place it is ever seen.
-    const closed = !segments && !landscape && matches("(device-posture: folded)") && !manual;
-    const book = !closed && (matches(BOOK_QUERY) || (!segments && manual && landscape));
-    return {
-      book,
-      closed,
-      pocket: !book && !closed && manual && (segments ? true : !landscape),
-      fold: segments ? segments[1].top : Math.round((window.innerHeight || 0) / 2),
-      page: segments ? segments[0].width : (window.innerWidth || 0) / 2,
-    };
+  function segments() {
+    const list = window.viewport?.segments;
+    return list && list.length === 2 ? [list[0], list[1]] : null;
   }
 
-  // The lid is the A side: the machine's outside face, shut. Off by default, so
-  // a closed phone is a phone until someone asks for the lid from the Apple
-  // menu; a tap gives the phone back for the rest of that closing.
-  function lidWanted() {
-    try { return localStorage.getItem("ais6-duo-lid") === "on"; } catch { return false; }
-  }
-
-  // The module's single entrance: class, tokens, then the deck. Called at load,
-  // on a posture change, on a resize and on every mode toggle.
-  function sync() {
-    const { book, closed, pocket, fold, page } = posture();
-    const root = document.documentElement.style;
-    document.body.classList.toggle("duo-pocket-desk", pocket);
-    if (book) root.setProperty("--duo-page-w", `${Math.round(page)}px`);
-    if (pocket) {
-      root.setProperty("--duo-fold-y", `${Math.round(fold)}px`);
-      geometry();
-      mount();
-      applyAxis();
-    } else if (closed && lidWanted() && !lidDismissed) {
-      mountLid();
-    } else {
-      if (!closed) lidDismissed = false;
-      unmount();
+  // The one decision. Segments are the evidence; the media queries name the
+  // axis when Safari answers them, and the rects decide when it does not.
+  function pose() {
+    const segs = segments();
+    const prefOff = /** @type {any} */ (window.AISystem6PocketDesk)?.preference?.() === "off";
+    if (segs) {
+      seenOpen = true;
+      if (prefOff) return "none";
+      const stacked = /** @type {any} */ (segs)[1].top >= /** @type {any} */ (segs)[0].bottom - 1;
+      if (matches(VERTICAL) || (!matches(HORIZONTAL) && stacked)) return "table";
+      return "book";
     }
-    // After the mount decision: unmount clears the laptop class, and the book
-    // class is this function's alone, so a pose change never leaves a page
-    // pinned by a rule whose mode is already over.
-    document.body.classList.toggle("duo-book-desk", book);
+    if (prefOff || !seenOpen) return "none";
+    const short = Math.min(window.innerWidth || 0, window.innerHeight || 0);
+    // A shut, small viewport is the lid only when this page watched it close:
+    // from the table, the book or flat open.
+    if (short < SHUT_MAX) return currentPose === "none" ? "none" : "lid";
+    return "dock";
   }
 
-  let mounted = false;
-  let root = null;
-  let rail = null;
-  let keysEl = null;
-  let capsEl = null;
-  let palm = null;
-  let pointing = null;
-  let cursor = null;
-  let wordmark = null;
-  let lidEl = null;
-  let lidDismissed = false;
-  let status = null;
-  // The field the desk is typing into. A deck key takes focus when it is
-  // reached with Tab, so "the focused element" stops being the answer; this is
-  // the last editable that had it, and it is what a physical keyboard would
-  // still be typing into.
-  let lastField = null;
-  let fieldObserver = null;
-  let gesture = null;
-  let handingOff = null;
-  const touches = new Map();
-  let scroll = null;
-  let keyGesture = null;
+  const POSE_CLASSES = { table: "duo-pocket-desk", book: "duo-book-desk", lid: "duo-lid-shut" };
 
-  // The inner panel is 1878x2670 px, 445:313. Stood up as a laptop the upright
-  // viewport is 626x890 and each half 626x445; the panel's other orientation,
-  // 890x626, is the book, with a page either side of a vertical crease. What
-  // the deck does with its height is decided by measuring that height, not by
-  // which way the window happens to be: a fold held at an angle that leaves the
-  // flat half short loses the separate pad and the keys become it, the way
-  // QuickType worked.
-  function applyAxis() {
-    const fold = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--duo-fold-y")) || 0;
-    const hinge = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--duo-hinge")) || 0;
-    const deck = fold ? (window.innerHeight || 0) - fold - hinge / 2 : 0;
-    const fit = deck && deck < 380 ? "short" : "roomy";
-    document.body.dataset.duoDeck = fit;
-    if (root) root.dataset.deck = fit;
+  function sync() {
+    if (!listening) listen();
+    const next = pose();
+    const was = currentPose;
+    currentPose = next;
+    const body = document.body;
+    Object.entries(POSE_CLASSES).forEach(([name, cls]) => body.classList.toggle(cls, name === next));
+    body.style.removeProperty("--duo-fold-y");
+    body.style.removeProperty("--duo-page-w");
+    const segs = segments();
+    if (next === "table") machineId = currentMachine();
+    if (next === "table") body.style.setProperty("--duo-fold-y", `${Math.round(foldBottom(segs))}px`);
+    if (next === "book") body.style.setProperty("--duo-page-w", `${Math.round(/** @type {any} */ (segs)[0].width)}px`);
+    if (next === "table" || next === "lid") {
+      body.dataset.duoMachine = currentMachine();
+    } else delete body.dataset.duoMachine;
+
+    if (next === "table") mountTable(segs);
+    else if (next === "lid") mountLid();
+    else leave(was === "table" && next === "dock");
+    if (next === "table" && pendingLine) deliverLine();
   }
 
-  function label(key) {
-    const api = window.t;
-    return typeof api === "function" && api(key) !== key ? api(key) : null;
+  function currentMachine() {
+    return machinePinned || /** @type {Record<string, string>} */ (THEME_MACHINE)[String(document.body.dataset.theme || "")] || "portable";
   }
 
-  function sound() {
-    if (typeof playSystemSound === "function") playSystemSound("click");
+  function listen() {
+    listening = true;
+    const again = () => sync();
+    window.addEventListener("resize", again);
+    /** @type {any} */ (navigator).devicePosture?.addEventListener?.("change", again);
+    [VERTICAL, HORIZONTAL].forEach((/** @type {any} */ query) => {
+      if (typeof matchMedia === "function") matchMedia(query).addEventListener?.("change", again);
+    });
+    document.addEventListener("ai-system6-themechange", () => { if (currentPose === "table" || currentPose === "lid") sync(); });
+    window.visualViewport?.addEventListener("resize", followSystemKeyboard);
   }
 
-  // ---- Typing -------------------------------------------------------------
+  // ---- Surfaces -----------------------------------------------------------------
 
-  // The writing route's editors are CodeMirror behind a backing textarea. The
-  // module that owns them exposes the view for the focused editor, and going
-  // through dispatch keeps CodeMirror's own state (and Cmd-Z) correct. A plain
-  // field takes the same execCommand path markdown-editor.js uses.
+  /**
+   * @param {any} [tag]
+   * @param {any} [cls]
+   * @param {any} [box]
+   * @returns {any}
+   */
+  function el(tag, cls, box) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (box) {
+      const [x, y, w, h] = box;
+      place(node, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+    }
+    return node;
+  }
+
+  // Geometry goes through custom properties read by one placement rule in the
+  // stylesheet (`.duo-pocket .is-placed`), never through inline layout styles.
+  /**
+   * @param {any} [node]
+   * @param {any} [props]
+   * @returns {any}
+   */
+  function place(node, props) {
+    node.classList.add("is-placed");
+    Object.entries(props).forEach(([name, value]) => node.style.setProperty(`--duo-${name}`, value));
+    return node;
+  }
+
+  /**
+   * @param {any} [node]
+   * @param {any} [machine]
+   * @param {any} [id]
+   * @returns {any}
+   */
+  function dress(node, machine, id) {
+    node.dataset.duoMachine = id;
+    MATERIAL_VARS.forEach((/** @type {any} */ name, /** @type {any} */ i) => node.style.setProperty(name, machine.v[i]));
+    node.style.setProperty("--duo-r", `${machine.r}px`);
+    node.classList.toggle("is-brushed", !!machine.brushed);
+    node.classList.toggle("is-island", !!machine.island);
+    node.classList.toggle("is-bronze", machine.keys === "bronze");
+  }
+
+  // B side: the frame around the live opening. It is one masked element, so the
+  // bezel can never be thicker than the machine's own: the opening is the
+  // segment minus [top, side, chin], and the desk's rules read the same numbers.
+  /**
+   * @param {any} [machine]
+   * @param {any} [height]
+   * @returns {any}
+   */
+  function drawB(machine, height) {
+    const b = el("div", "duo-b duo-mat");
+    b.dataset.duoSurface = "b";
+    b.setAttribute("aria-hidden", "true");
+    place(b, { height: `${height}px` });
+    const [top, side, chin] = machine.bez;
+    b.style.setProperty("--duo-bez", `${top}px ${side}px ${chin}px`);
+    if (machine.glass) b.append(el("div", "duo-glass"));
+    if (machine.notch) b.append(el("div", "duo-notch"));
+    if (machine.cam) {
+      const cam = el("div", "duo-cam");
+      place(cam, { top: `${Math.max(3, top / 2 - 3)}px` });
+      b.append(cam);
+    }
+    if (machine.badge) {
+      const badge = el("div", "duo-logo");
+      place(badge, { left: `${side + 6}px`, bottom: `${chin / 2 - 12}px`, height: "24px" });
+      badge.append(appleMark(machine.badge));
+      b.append(badge);
+    }
+    if (machine.word) {
+      const [text, side2, shift = 0] = machine.word;
+      const word = el("div", "duo-word");
+      word.textContent = text;
+      place(word, { bottom: `${Math.max(5, chin / 2 - (text.includes("\n") ? 15 : 8))}px` });
+      if (side2 === "left") place(word, { left: `${side + 8 + shift}px` });
+      else if (side2 === "right") place(word, { right: `${side + 8}px` });
+      else { place(word, { left: "0", right: "0" }); word.classList.add("is-centered"); }
+      b.append(word);
+    }
+    if (machine.bLight) {
+      const light = el("div", `duo-sleep is-${machine.bLight}`);
+      place(light, { right: `${side + 4}px`, top: `${Math.max(4, top / 2 - 3)}px` });
+      b.append(light);
+    }
+    return b;
+  }
+
+  /**
+   * @param {any} [machine]
+   * @param {any} [box]
+   * @returns {any}
+   */
+  function drawKeyboard(machine, box) {
+    const well = el("div", "duo-well", box);
+    well.setAttribute("role", "group");
+    well.setAttribute("aria-label", label("pocket_desk_keys", "Pocket Desk keyboard"));
+    const rows = rowsFor(machine);
+    well.style.gridTemplateRows = rows.map((/** @type {any} */ _, /** @type {any} */ i) => (machine.fn && i === 0 && !machine.tall ? ".6fr" : "1fr")).join(" ");
+    rows.forEach((/** @type {any} */ row) => {
+      const line = el("div", "duo-row");
+      row.forEach((/** @type {any} */ spec) => line.append(buildKey(spec)));
+      well.append(line);
+    });
+    keysEl = well;
+    return well;
+  }
+
+  // C side: hinge, keys, the pointing device at its real proportion, and a palm
+  // rest that takes input across its whole width.
+  /**
+   * @param {any} [machine]
+   * @returns {any}
+   */
+  function drawC(machine) {
+    const c = el("div", "duo-c duo-mat");
+    c.dataset.duoSurface = "c";
+    const hinge = el("div", "duo-hinge");
+    hinge.dataset.hinge = machine.hinge;
+    hinge.append(el("i"));
+    if (machine.hinge === "twin" || machine.hinge === "knuckles") hinge.append(el("i"));
+    hinge.setAttribute("aria-hidden", "true");
+    c.append(hinge);
+    const art = (/** @type {any} */ node) => { node.setAttribute("aria-hidden", "true"); c.append(node); return node; };
+    if (machine.spk === "slots") art(el("div", "duo-ribs is-vertical", [283, 6, 60, 14]));
+    if (machine.spk === "round") art(el("div", "duo-grille is-round", [301, 1, 24, 24]));
+
+    let palmBox;
+    if (machine.deck === "portable") {
+      art(el("div", "duo-ribs", [40, 44, 546, 70]));
+      c.append(drawKeyboard(machine, [22, 150, 452, 280]));
+      art(el("div", "duo-ball", [506, 214, 76, 76]));
+      art(el("div", "duo-btn", [494, 322, 100, 46])).style.borderRadius = "8px";
+      palmBox = [482, 150, 130, 280];
+    } else {
+      const kx = machine.grilles === "sides" ? 64 : 24;
+      const kh = machine.fn ? 238 : 214;
+      const ky = machine.grilles === "top" ? 52 : 36;
+      if (machine.grilles === "top") { art(el("div", "duo-grille", [30, 30, 110, 16])); art(el("div", "duo-grille", [486, 30, 110, 16])); }
+      c.append(drawKeyboard(machine, [kx, ky, DESIGN_W - 2 * kx, kh]));
+      if (machine.grilles === "sides") { art(el("div", "duo-grille", [18, ky + 6, 36, kh - 12])); art(el("div", "duo-grille", [572, ky + 6, 36, kh - 12])); }
+      const py = ky + kh + 14;
+      const ph = DESIGN_H - py - 14;
+      palmBox = [0, py - 6, DESIGN_W, DESIGN_H - py + 6];
+      if (machine.curves) { art(el("div", "duo-curve", [-120, py + 10, 330, 260])); art(el("div", "duo-curve", [416, py + 10, 330, 260])); }
+      if (machine.deck === "ball") {
+        const cy = py + ph / 2;
+        art(el("div", "duo-btn is-arc-top", [253, cy - 70, 120, 30]));
+        art(el("div", "duo-ball", [283, cy - 30, 60, 60]));
+        art(el("div", "duo-btn is-arc-bottom", [253, cy + 40, 120, 30]));
+      } else {
+        const [pw, padH] = machine.pad;
+        const hh = Math.min(padH, ph - (machine.button === "none" ? 0 : 30));
+        const pad = art(el("div", "duo-pad", [313 - pw / 2, py, pw, hh]));
+        if (machine.button === "none") pad.style.setProperty("--duo-pad", "var(--duo-case)");
+        if (machine.padTint) pad.style.setProperty("--duo-pad", machine.padTint);
+        if (machine.button === "crescent") art(el("div", "duo-btn is-crescent", [313 - pw / 2 - 16, py + hh + 6, pw + 32, 24]));
+        if (machine.button === "one") art(el("div", "duo-btn is-one", [313 - pw / 2, py + hh + 6, pw, 20]));
+        if (machine.button === "wide") art(el("div", "duo-btn is-wide", [313 - pw / 2 - 22, py + hh + 6, pw + 44, 20]));
+      }
+    }
+    const palm = el("div", "duo-palm", palmBox);
+    palm.setAttribute("aria-hidden", "true");
+    palm.addEventListener("touchstart", (/** @type {any} */ event) => event.preventDefault(), { passive: false });
+    palm.addEventListener("pointerdown", palmDown);
+    palm.addEventListener("pointermove", palmMove);
+    palm.addEventListener("pointerup", palmUp);
+    palm.addEventListener("pointercancel", palmUp);
+    c.append(palm);
+    return c;
+  }
+
+  /**
+   * @param {any} [segs]
+   * @returns {any}
+   */
+  function mountTable(segs) {
+    const id = currentMachine();
+    const machine = /** @type {any} */ (MACHINES)[id];
+    machineId = id;
+    const width = segs[0].width;
+    const scale = width / DESIGN_W;
+    const bHeight = segs[0].height / scale;
+    if (!root || root.dataset.pose !== "table" || root.dataset.duoMachine !== id || root.dataset.size !== `${width}x${segs[0].height}x${segs[1].top}`) {
+      root?.remove();
+      root = el("div", "duo-pocket");
+      root.dataset.pose = "table";
+      root.dataset.size = `${width}x${segs[0].height}x${segs[1].top}`;
+      dress(root, machine, id);
+      const b = drawB(machine, bHeight);
+      place(b, { scale: String(scale) });
+      const c = drawC(machine);
+      place(c, { top: `${segs[1].top}px`, scale: String(scale) });
+      const status = el("p", "visually-hidden");
+      status.setAttribute("aria-live", "polite");
+      status.textContent = label("pocket_desk", "Pocket Desk");
+      root.append(b, c, status);
+      document.body.append(root);
+      startTyping();
+    }
+  }
+
+  // ---- The lid --------------------------------------------------------------------
+  // Landscape by nature: the hinge runs along the long edge. Everything on it is
+  // placed from the hinge (top of the drawing) and the front edge (bottom), and
+  // the drawing turns with the hardware. The note sheet does not turn.
+  const LID_W = 520;
+  const LID_H = 382;
+
+  function mountLid() {
+    const id = currentMachine();
+    const machine = /** @type {any} */ (MACHINES)[id];
+    if (root?.dataset.pose === "lid" && root.dataset.duoMachine === id) { placeLid(); return; }
+    stopTyping();
+    root?.remove();
+    root = el("div", "duo-pocket");
+    root.dataset.pose = "lid";
+    dress(root, machine, id);
+    const lid = el("button", "duo-a duo-mat");
+    lid.type = "button";
+    lid.dataset.duoSurface = "a";
+    lid.setAttribute("aria-label", label("duo_lid_open", "Tap to open"));
+    place(lid, { width: `${LID_W}px`, height: `${LID_H}px` });
+    lid.append(el("span", "duo-hingeline"));
+    if (machine.lid) {
+      const [kind, toward, finish] = machine.lid;
+      const h = 62;
+      const logo = el("span", `duo-logo is-${finish}`);
+      logo.dataset.toward = toward;
+      place(logo, { left: `${LID_W / 2 - (h * 0.814) / 2}px`, top: `${LID_H / 2 - h / 2}px`, height: `${h}px` });
+      logo.append(appleMark(kind));
+      lid.append(logo);
+    }
+    if (machine.sleep) {
+      const light = el("span", `duo-sleep is-${machine.sleep}`);
+      place(light, { left: `${LID_W / 2 - 4}px`, bottom: "10px" });
+      lid.append(light);
+    }
+    lid.addEventListener("click", openNote);
+    const note = el("form", "duo-note");
+    const input = el("input");
+    input.type = "text";
+    input.setAttribute("aria-label", label("duo_lid", "Lid when closed"));
+    input.enterKeyHint = "done";
+    note.append(input);
+    note.addEventListener("submit", (/** @type {any} */ event) => {
+      event.preventDefault();
+      const text = input.value.trim();
+      if (text) pendingLine = text;
+      input.value = "";
+      note.classList.remove("is-up");
+      input.blur();
+    });
+    note.hidden = true;
+    root.append(lid, note);
+    document.body.append(root);
+    placeLid();
+  }
+
+  // Held flat, the lid fills the shut display as drawn; held upright the hinge
+  // is on SHUT_HINGE_SIDE, so the drawing turns a quarter.
+  function placeLid() {
+    const lid = root?.querySelector(".duo-a");
+    if (!lid) return;
+    const w = window.innerWidth || LID_W;
+    const h = window.innerHeight || LID_H;
+    const portrait = h > w;
+    const scale = portrait ? Math.min(h / LID_W, w / LID_H) : Math.min(w / LID_W, h / LID_H);
+    root.dataset.hold = portrait ? "upright" : "flat";
+    if (!portrait) place(lid, { translate: "0 0", rotate: "0deg", scale: String(scale) });
+    else if (SHUT_HINGE_SIDE === "left") place(lid, { translate: `0 ${LID_W * scale}px`, rotate: "-90deg", scale: String(scale) });
+    else place(lid, { translate: `${LID_H * scale}px 0`, rotate: "90deg", scale: String(scale) });
+  }
+
+  function openNote() {
+    const note = root?.querySelector(".duo-note");
+    if (!note) return;
+    note.hidden = false;
+    note.classList.add("is-up");
+    note.querySelector("input")?.focus();
+  }
+
+  // The line lands in Note Pad, as its own slip, once the machine is open.
+  async function deliverLine() {
+    const text = pendingLine;
+    pendingLine = "";
+    try {
+      // Note Pad is a lazy bundle; the slip calls below need it installed.
+      await window.AISystem6LazyLoader.ensureDeskSmallWindowsModule();
+      if (typeof window.AISystem6WindowManager.openWindow === "function") window.AISystem6WindowManager.openWindow("notePad");
+      if (typeof addNotePadPage === "function" && typeof notePadTextInput !== "undefined") {
+        addNotePadPage();
+        notePadTextInput.value = text;
+        if (typeof syncCurrentNotePadPage === "function") syncCurrentNotePadPage();
+        if (typeof renderNotePadPage === "function") renderNotePadPage();
+        if (typeof window.AISystem6DeskState?.saveDeskState === "function") window.AISystem6DeskState.saveDeskState();
+      }
+    } catch { pendingLine = text; }
+  }
+
+  // ---- Leaving --------------------------------------------------------------------
+
+  /**
+   * @param {any} [animated]
+   * @returns {any}
+   */
+  function leave(animated) {
+    stopTyping();
+    const old = root;
+    root = null;
+    if (!old) return;
+    const reduce = matches("(prefers-reduced-motion: reduce)");
+    if (!animated || reduce) { old.remove(); return; }
+    old.classList.add("is-leaving");
+    setTimeout(() => old.remove(), 320);
+  }
+
+  // ---- Typing ---------------------------------------------------------------------
+
   function writingView() {
     const editor = window.AISystem6WritingEditor;
     const active = editor?.focusedTextarea?.();
     const field = active || (lastField?.isConnected && editor?.isMounted?.(lastField) ? lastField : null);
-    return field ? editor.viewFor?.(field) || null : null;
+    return field ? /** @type {any} */ (editor).viewFor?.(field) || null : null;
   }
 
   function editableTarget() {
-    const el = document.activeElement;
-    if (el && el !== document.body && (el.isContentEditable || el.matches?.("input, textarea"))) return el;
-    if (el && root?.contains(el) && lastField?.isConnected) return lastField;
+    const active = document.activeElement;
+    if (active && active !== document.body && (/** @type {any} */ (active).isContentEditable || active.matches?.("input, textarea"))) return active;
+    if (lastField?.isConnected) return lastField;
     return null;
   }
 
+  /**
+   * @param {any} [text]
+   * @returns {any}
+   */
   function insert(text) {
     if (!text) return;
     const view = writingView();
     if (view) {
       const head = view.state.selection.main.head;
-      view.dispatch({
-        changes: { from: head, insert: text },
-        selection: { anchor: head + text.length },
-        userEvent: "input",
-        scrollIntoView: true,
-      });
+      /** @type {any} */ (view).dispatch({ changes: { from: head, insert: text }, selection: { anchor: head + text.length }, userEvent: "input", scrollIntoView: true });
       return;
     }
-    const el = editableTarget();
-    if (!el) return;
-    const before = el.value;
+    const field = editableTarget();
+    if (!field) return;
+    const before = field.value;
     let ok = false;
     try { ok = document.execCommand("insertText", false, text); } catch { ok = false; }
-    // execCommand can report success and change nothing when the caret is not
-    // in the field, so the buffer is what decides, exactly as markdown-editor
-    // does before trusting the return value.
-    if ((!ok || el.value === before) && typeof el.setRangeText === "function") {
-      const at = el.selectionStart ?? (el.value || "").length;
-      el.setRangeText(text, at, el.selectionEnd ?? at, "end");
-      el.dispatchEvent(new Event("input", { bubbles: true }));
+    if ((!ok || field.value === before) && typeof field.setRangeText === "function") {
+      const at = field.selectionStart ?? (field.value || "").length;
+      field.setRangeText(text, at, field.selectionEnd ?? at, "end");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
     }
   }
 
@@ -248,838 +657,376 @@
     const view = writingView();
     if (view) {
       const head = view.state.selection.main.head;
-      const from = Math.max(0, head - 1);
-      if (from === head) return;
-      view.dispatch({
-        changes: { from, to: head },
-        selection: { anchor: from },
-        userEvent: "delete",
-        scrollIntoView: true,
-      });
+      if (head > 0) /** @type {any} */ (view).dispatch({ changes: { from: head - 1, to: head }, selection: { anchor: head - 1 }, userEvent: "delete", scrollIntoView: true });
       return;
     }
-    const el = editableTarget();
+    const field = editableTarget();
     let ok = false;
     try { ok = document.execCommand("delete"); } catch { ok = false; }
-    // Focus sits on the key that was pressed, not in the field, so the native
-    // command has nothing to act on. Take the character before the caret by
-    // hand and fire the event the editor listens for.
-    if (!ok && el && typeof el.setRangeText === "function") {
-      const from = el.selectionStart ?? 0;
-      const to = el.selectionEnd ?? 0;
+    if (!ok && field && typeof field.setRangeText === "function") {
+      const from = field.selectionStart ?? 0;
+      const to = field.selectionEnd ?? 0;
       if (from !== to || from > 0) {
-        el.setRangeText("", from === to ? from - 1 : from, to, "end");
-        el.dispatchEvent(new Event("input", { bubbles: true }));
+        field.setRangeText("", from === to ? from - 1 : from, to, "end");
+        field.dispatchEvent(new Event("input", { bubbles: true }));
       }
     }
   }
 
+  /**
+   * @param {any} [step]
+   * @param {any} [extend]
+   * @returns {any}
+   */
   function moveCaret(step, extend) {
     const view = writingView();
     if (view) {
-      const { anchor, head } = view.state.selection.main;
-      const next = Math.max(0, Math.min(view.state.doc.length, head + step));
-      // Shift extends the selection the way the real key does, so ⌘C after a
-      // shifted arrow is the same gesture here it is on a keyboard.
-      view.dispatch({ selection: { anchor: extend ? anchor : next, head: next }, scrollIntoView: true });
+      const { anchor, head } = /** @type {any} */ (view).state.selection.main;
+      const next = Math.max(0, Math.min(/** @type {any} */ (view).state.doc.length, head + step));
+      /** @type {any} */ (view).dispatch({ selection: { anchor: extend ? anchor : next, head: next }, scrollIntoView: true });
       return;
     }
-    const el = editableTarget();
-    if (!el || typeof el.setSelectionRange !== "function") return;
-    const length = (el.value || "").length;
-    const from = el.selectionStart ?? 0;
-    const to = el.selectionEnd ?? 0;
+    const field = editableTarget();
+    if (!field || typeof field.setSelectionRange !== "function") return;
+    const length = (field.value || "").length;
+    const from = field.selectionStart ?? 0;
+    const to = field.selectionEnd ?? 0;
     if (!extend) {
       const next = Math.max(0, Math.min(length, (from === to ? to : step < 0 ? from : to) + step));
-      el.setSelectionRange(next, next);
+      field.setSelectionRange(next, next);
       return;
     }
-    // Shift keeps the end that did not move and moves the other one.
-    const backward = el.selectionDirection === "backward";
+    const backward = field.selectionDirection === "backward";
     const anchor = from === to ? to : backward ? to : from;
     const head = Math.max(0, Math.min(length, (from === to ? to : backward ? from : to) + step));
-    el.setSelectionRange(Math.min(anchor, head), Math.max(anchor, head), head < anchor ? "backward" : "forward");
+    field.setSelectionRange(Math.min(anchor, head), Math.max(anchor, head), head < anchor ? "backward" : "forward");
   }
 
-  function characterFor(key, mods) {
-    if (key.length !== 1) return key;
-    if (mods.shift && SHIFTED[key]) return SHIFTED[key];
-    const upper = mods.shift !== capsLocked;
-    return upper ? key.toUpperCase() : key;
+  const latched = { meta: false, ctrl: false, alt: false, shift: false };
+  let capsLocked = false;
+
+  function syncLatches() {
+    keysEl?.querySelectorAll("[data-modifier]").forEach((/** @type {any} */ key) => {
+      const on = !!/** @type {any} */ (latched)[key.dataset.modifier];
+      key.classList.toggle("is-latched", on);
+      key.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    const caps = keysEl?.querySelector('[data-code="CapsLock"]');
+    caps?.classList.toggle("is-latched", capsLocked);
+    caps?.setAttribute("aria-pressed", capsLocked ? "true" : "false");
   }
 
   // One path per key: the app sees a real keydown first, so every shortcut the
-  // desk already knows works from the deck. Only a press nobody handled falls
-  // through to the default edit.
-  function press(key, code) {
-    const mods = activeModifiers();
-    const target = document.activeElement || document.body;
+  // desk knows works from the deck; only an unhandled press edits the field.
+  /**
+   * @param {any} [code]
+   * @returns {any}
+   */
+  function press(code) {
+    const mods = { ...latched };
+    const target = document.activeElement && document.activeElement !== document.body ? document.activeElement : lastField || document.body;
     const event = new KeyboardEvent("keydown", {
-      key,
-      code: code.length === 1 ? "" : code,
-      bubbles: true,
-      cancelable: true,
-      composed: true,
-      metaKey: mods.meta,
-      ctrlKey: mods.ctrl,
-      altKey: mods.alt,
-      shiftKey: mods.shift,
+      key: code, code: code.length === 1 ? "" : code, bubbles: true, cancelable: true, composed: true,
+      metaKey: mods.meta, ctrlKey: mods.ctrl, altKey: mods.alt, shiftKey: mods.shift,
     });
     const allowed = target.dispatchEvent(event);
-    // Read shift from the event, not the latch: consumeLatches below is what
-    // makes everything else a one-shot, and the arrow keys need it first.
-    const extend = event.shiftKey;
-    consumeLatches();
-    if (!allowed || event.defaultPrevented) return;
-    if (code === "Backspace") { deleteBackward(); return; }
-    if (code === "Enter") { insert("\n"); return; }
-    if (code === "ArrowLeft" || code === "ArrowUp") { moveCaret(-1, extend); return; }
-    if (code === "ArrowRight" || code === "ArrowDown") { moveCaret(1, extend); return; }
-    if (code.length === 1) insert(characterFor(key, mods));
-  }
-
-  // ---- Modifier latches ---------------------------------------------------
-
-  const latched = { meta: false, ctrl: false, alt: false, shift: false };
-  const locked = { meta: false, ctrl: false, alt: false, shift: false };
-  let capsLocked = false;
-  let lastModifierTap = { name: "", at: 0 };
-
-  function activeModifiers() {
-    return {
-      meta: latched.meta || locked.meta,
-      ctrl: latched.ctrl || locked.ctrl,
-      alt: latched.alt || locked.alt,
-      shift: latched.shift || locked.shift,
-    };
-  }
-
-  function consumeLatches() {
-    Object.keys(latched).forEach((name) => { if (!locked[name]) latched[name] = false; });
+    Object.keys(latched).forEach((/** @type {any} */ name) => { /** @type {any} */ (latched)[name] = false; });
     syncLatches();
-  }
-
-  function syncLatches() {
-    if (!root) return;
-    root.querySelectorAll("[data-modifier]").forEach((key) => {
-      const name = key.dataset.modifier;
-      const on = !!(latched[name] || locked[name]);
-      key.classList.toggle("is-latched", on);
-      key.classList.toggle("is-locked", !!locked[name]);
-      key.setAttribute("aria-pressed", on ? "true" : "false");
-    });
-    capsEl?.classList.toggle("is-locked", capsLocked);
-    capsEl?.setAttribute("aria-pressed", capsLocked ? "true" : "false");
-    rail?.querySelectorAll("[data-rail-modifier]").forEach((dot) => {
-      const name = dot.dataset.railModifier;
-      dot.classList.toggle("is-on", !!(latched[name] || locked[name]));
-    });
-  }
-
-  // A tap latches a modifier for the next key; a double tap locks it, the way a
-  // phone keyboard offers shift. Nothing latched survives a pose change.
-  function toggleModifier(name) {
-    const now = Date.now();
-    const double = lastModifierTap.name === name && now - lastModifierTap.at < 350;
-    lastModifierTap = { name, at: now };
-    if (name === "caps") { capsLocked = !capsLocked; syncLatches(); return; }
-    if (double) {
-      locked[name] = !locked[name];
-      latched[name] = false;
-    } else if (locked[name]) {
-      locked[name] = false;
-    } else {
-      latched[name] = !latched[name];
-    }
-    syncLatches();
-  }
-
-  // ---- Fields the deck types into -----------------------------------------
-
-  function quietField(el) {
-    if (!el || el.dataset.duoQuiet) return;
-    el.dataset.duoInputmode = el.getAttribute("inputmode") ?? "";
-    el.dataset.duoKeyboardPolicy = el.getAttribute("virtualkeyboardpolicy") ?? "";
-    el.setAttribute("inputmode", "none");
-    el.setAttribute("virtualkeyboardpolicy", "manual");
-    el.dataset.duoQuiet = "true";
-  }
-
-  function releaseField(el) {
-    if (!el?.dataset?.duoQuiet) return;
-    const inputmode = el.dataset.duoInputmode;
-    const policy = el.dataset.duoKeyboardPolicy;
-    if (inputmode) el.setAttribute("inputmode", inputmode);
-    else el.removeAttribute("inputmode");
-    if (policy) el.setAttribute("virtualkeyboardpolicy", policy);
-    else el.removeAttribute("virtualkeyboardpolicy");
-    delete el.dataset.duoInputmode;
-    delete el.dataset.duoKeyboardPolicy;
-    delete el.dataset.duoQuiet;
-  }
-
-  function quietFieldsIn(scope) {
-    if (!scope?.querySelectorAll) return;
-    scope.querySelectorAll(EDITABLE_QUERY).forEach(quietField);
-  }
-
-  function releaseAllFields() {
-    document.querySelectorAll("[data-duo-quiet]").forEach(releaseField);
-  }
-
-  // The globe key is the way to a real IME: it unquiets the field in front and
-  // focuses it again, which is what makes iOS raise its keyboard.
-  function handToSystemKeyboard() {
-    const el = editableTarget();
-    if (!el || !el.matches?.(EDITABLE_QUERY)) return false;
-    const caret = el.selectionEnd ?? 0;
-    handingOff = el;
-    releaseField(el);
-    el.blur();
-    el.focus({ preventScroll: true });
-    try { el.setSelectionRange?.(caret, caret); } catch {}
-    setTimeout(() => { if (handingOff === el) handingOff = null; }, 0);
-    return true;
-  }
-
-  // ---- Synthetic pointer (the palm rest) ----------------------------------
-  //
-  // A trackpad is a RELATIVE pointing device: the finger never touches what it
-  // is pointing at. The pointer lives in the screen segment, the pad only moves
-  // it, and every click is resolved where the pointer is — not under the finger,
-  // which is a key cap two hundred pixels away. This is also what keeps the pad
-  // from clicking through whatever it happens to be covering.
-
-  const pointer = { x: 0, y: 0, placed: false };
-
-  // The screen is the upright segment: from the menu bar down to the deck's own
-  // top edge, which is the crease plus the hinge's half.
-  // The pointer lives in the screen hole, inside the B-side bezel. The lid's
-  // used border is the hole; a custom property would still be a percentage.
-  function screenRect() {
-    const lid = document.querySelector(".duo-pocket-lid");
-    const lidStyle = lid ? getComputedStyle(lid) : null;
-    const insetX = lidStyle ? Number.parseFloat(lidStyle.borderLeftWidth) || 0 : 0;
-    const insetTop = lidStyle ? Number.parseFloat(lidStyle.borderTopWidth) || 0 : 0;
-    const chin = lidStyle ? Number.parseFloat(lidStyle.borderBottomWidth) || 0 : 0;
-    const lidBox = lid?.getBoundingClientRect();
-    const deckTop = document.querySelector(".duo-pocket-deck-ui")?.getBoundingClientRect().top;
-    const fold = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--duo-fold-y"));
-    const holeBottom = lidBox ? lidBox.bottom - chin : (deckTop ?? fold);
-    return {
-      left: insetX,
-      top: insetTop,
-      right: (window.innerWidth || 0) - insetX,
-      bottom: Math.max(insetTop + 1, holeBottom || 0),
-    };
-  }
-
-  function clampPointer() {
-    const rect = screenRect();
-    pointer.x = Math.max(rect.left + 1, Math.min(rect.right - 2, pointer.x));
-    pointer.y = Math.max(rect.top + 1, Math.min(rect.bottom - 2, pointer.y));
-  }
-
-  function placePointer() {
-    if (pointer.placed) { clampPointer(); return; }
-    const rect = screenRect();
-    pointer.x = (rect.left + rect.right) / 2;
-    pointer.y = (rect.top + rect.bottom) / 2;
-    pointer.placed = true;
-  }
-
-  function hitTest(x, y) {
-    const stack = document.elementsFromPoint(x, y) || [];
-    return stack.find((el) => !el.closest?.(".duo-pocket-deck-ui, .duo-pocket-cursor")) || document.body;
-  }
-
-  function pointerEvent(type, x, y, buttons) {
-    return new PointerEvent(type, {
-      bubbles: true, cancelable: true, composed: true, pointerId: SYNTHETIC_POINTER,
-      pointerType: "mouse", isPrimary: true, button: 0, buttons,
-      clientX: x, clientY: y, width: 1, height: 1, pressure: buttons ? 0.5 : 0,
-    });
-  }
-
-  function moveCursor() {
-    if (!cursor) return;
-    cursor.style.transform = `translate(${Math.round(pointer.x)}px, ${Math.round(pointer.y)}px)`;
-    cursor.classList.add("is-visible");
-  }
-
-  function hideCursor() {
-    cursor?.classList.remove("is-visible");
-  }
-
-  function palmDown(event) {
-    if (event.pointerType === "mouse") return;
-    event.preventDefault();
-    placePointer();
-    touches.set(event.pointerId, {
-      x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY,
-      at: Date.now(), moved: false,
-    });
-    try { palm.setPointerCapture(event.pointerId); } catch {}
-    moveCursor();
-    if (touches.size === 1) {
-      const target = hitTest(pointer.x, pointer.y);
-      gesture = { target, moved: false };
-      target.dispatchEvent(pointerEvent("pointerdown", pointer.x, pointer.y, 1));
-      return;
-    }
-    if (touches.size === 2) {
-      // A second finger cancels the press it interrupted: one gesture, one
-      // outcome, so the element under the pointer never also sees a click.
-      if (gesture) {
-        gesture.target.dispatchEvent(pointerEvent("pointercancel", pointer.x, pointer.y, 0));
-        gesture = null;
-      }
-      const [a, b] = [...touches.values()];
-      scroll = {
-        x: (a.x + b.x) / 2,
-        y: (a.y + b.y) / 2,
-        moved: false,
-        at: Date.now(),
-        target: hitTest(pointer.x, pointer.y),
-      };
+    if (!allowed || event.defaultPrevented || mods.meta || mods.ctrl) return;
+    if (code === "Backspace") deleteBackward();
+    else if (code === "Enter") insert("\n");
+    else if (code === "Tab") insert("\t");
+    else if (code === "ArrowLeft" || code === "ArrowUp") moveCaret(-1, mods.shift);
+    else if (code === "ArrowRight" || code === "ArrowDown") moveCaret(1, mods.shift);
+    else if (code.length === 1) {
+      const upper = mods.shift !== capsLocked;
+      insert(mods.shift && /** @type {any} */ (SHIFTED)[code] ? /** @type {any} */ (SHIFTED)[code] : upper ? code.toUpperCase() : code);
     }
   }
 
-  function palmMove(event) {
-    const touch = touches.get(event.pointerId);
-    if (!touch) return;
-    event.preventDefault();
-    const dx = event.clientX - touch.x;
-    const dy = event.clientY - touch.y;
-    touch.x = event.clientX;
-    touch.y = event.clientY;
-    if (Math.abs(event.clientX - touch.startX) > TAP_SLOP
-      || Math.abs(event.clientY - touch.startY) > TAP_SLOP) touch.moved = true;
-    if (touches.size >= 2 && scroll) {
-      // Scrolling is a two-finger GESTURE, not pointer motion: the content
-      // moves with the fingers the way it does on a trackpad, and the pointer
-      // stays where it was.
-      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) scroll.moved = true;
-      scrollBy(scroll.target, dx, dy);
-      return;
-    }
-    if (!gesture) return;
-    gesture.moved = true;
-    pointer.x += dx;
-    pointer.y += dy;
-    clampPointer();
-    moveCursor();
-    gesture.target.dispatchEvent(pointerEvent("pointermove", pointer.x, pointer.y, 1));
-  }
-
-  function palmUp(event) {
-    const touch = touches.get(event.pointerId);
-    if (!touch) return;
-    const wasSingle = touches.size === 1;
-    touches.delete(event.pointerId);
-    if (scroll && touches.size < 2) {
-      // Two fingers that never moved is a right-click, the way a trackpad
-      // answers it. A scroll that moved is only a scroll.
-      if (!scroll.moved && Date.now() - scroll.at < TAP_MS) {
-        scroll.target.dispatchEvent(new MouseEvent("contextmenu", {
-          bubbles: true, cancelable: true, composed: true, clientX: pointer.x, clientY: pointer.y, button: 2,
-        }));
-      }
-      scroll = null;
-      if (!touches.size) hideCursor();
-      return;
-    }
-    if (gesture) {
-      gesture.target.dispatchEvent(pointerEvent("pointerup", pointer.x, pointer.y, 0));
-      const tap = wasSingle && !gesture.moved && !touch.moved && Date.now() - touch.at < TAP_MS;
-      if (tap) {
-        gesture.target.dispatchEvent(new MouseEvent("click", {
-          bubbles: true, cancelable: true, composed: true, clientX: pointer.x, clientY: pointer.y, button: 0,
-        }));
-      }
-      gesture = null;
-    }
-    if (!touches.size) hideCursor();
-  }
-
-  // Synthetic wheel events scroll nothing, so the scroller is found and moved
-  // by hand — innermost first, which is what a trackpad over content does.
-  function scrollBy(target, dx, dy) {
-    for (let node = target; node && node !== document.body; node = node.parentElement) {
-      const style = getComputedStyle(node);
-      const canY = /auto|scroll/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1;
-      const canX = /auto|scroll/.test(style.overflowX) && node.scrollWidth > node.clientWidth + 1;
-      if (!canY && !canX) continue;
-      if (canY) node.scrollTop += dy;
-      if (canX) node.scrollLeft += dx;
-      return;
-    }
-    if (dy) window.scrollBy(0, dy);
-  }
-
-  // ---- The deck -----------------------------------------------------------
-
-  function buildKey(spec) {
-    const [text, code, flex] = spec;
+  /** @param {any} key @returns {any} */
+function buildKey([text, code, width]) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "duo-pocket-key";
     button.dataset.code = code;
-    if (flex) button.style.setProperty("--duo-key-flex", String(flex));
-    // The label is its own box: the button itself must not clip, because its
-    // hit area grows past the drawn key and a clipped pseudo-element would take
-    // the extra touch area with it.
-    if (text === "space") button.setAttribute("aria-label", "Space");
-    else {
-      const caption = document.createElement("span");
-      caption.className = "duo-pocket-key-label";
-      caption.textContent = text;
-      button.appendChild(caption);
-    }
+    if (width) button.style.setProperty("--w", String(width));
+    if (text.length === 1) button.classList.add("is-glyph");
+    const caption = document.createElement("span");
+    caption.className = "duo-pocket-key-label";
+    caption.textContent = text;
+    button.append(caption);
+    if (code === " ") button.setAttribute("aria-label", "Space");
     if (code === "globe") {
-      button.setAttribute("aria-label", label("pocket_desk_globe") || "Hand typing to the system keyboard");
-    } else if (code === "TouchID") {
-      button.setAttribute("aria-label", "Touch ID");
-    } else if (code === "CapsLock") {
-      button.setAttribute("aria-pressed", "false");
-    } else if (MODIFIER_NAMES[code]) {
-      button.dataset.modifier = MODIFIER_NAMES[code];
-      button.setAttribute("aria-pressed", "false");
+      button.classList.add("is-globe");
+      button.setAttribute("aria-label", label("pocket_desk_globe", "Hand typing to the system keyboard"));
     }
-    // One press, one action. Enter on a focused key is a click with detail 0.
-    // Sideways, a touch waits: a tap types on release, a press that stays
-    // becomes the trackpad, so the two cannot both fire.
-    function activate() {
+    if (code === "TouchID") { button.classList.add("is-touch-id"); button.setAttribute("aria-label", "Touch ID"); }
+    if (/** @type {Record<string, string>} */ (MODIFIER_NAMES)[code]) { button.dataset.modifier = /** @type {Record<string, string>} */ (MODIFIER_NAMES)[code]; button.setAttribute("aria-pressed", "false"); }
+    if (code === "CapsLock") button.setAttribute("aria-pressed", "false");
+    const activate = () => {
       if (code === "globe") handToSystemKeyboard();
-      else if (code === "TouchID") return;
-      else if (code === "CapsLock") toggleModifier("caps");
-      else if (button.dataset.modifier) toggleModifier(button.dataset.modifier);
-      else press(code, code);
-      sound();
-    }
-    button.addEventListener("pointerdown", (event) => {
+      else if (code === "TouchID" || code === "Eject") return;
+      else if (code === "CapsLock") { capsLocked = !capsLocked; syncLatches(); }
+      else if (button.dataset.modifier) { /** @type {any} */ (latched)[button.dataset.modifier] = !/** @type {any} */ (latched)[button.dataset.modifier]; syncLatches(); }
+      else press(code);
+      if (typeof playSystemSound === "function") playSystemSound("click");
+    };
+    // The key never takes focus from the field it types into. On iOS a
+    // cancelled pointerdown still sends the compatibility mousedown, which
+    // blurs the field after the first character (seen in the Duo simulator,
+    // 2026-11-12); cancelling the touch itself is what keeps the caret.
+    button.addEventListener("touchstart", (/** @type {any} */ event) => event.preventDefault(), { passive: false });
+    button.addEventListener("mousedown", (/** @type {any} */ event) => event.preventDefault());
+    button.addEventListener("pointerdown", (/** @type {any} */ event) => {
       event.preventDefault();
-      event.stopPropagation();
-      if (root?.dataset.deck === "short" && event.pointerType !== "mouse" && !keyGesture) {
-        armKeyPress(button, event, activate);
-        return;
-      }
       button.classList.add("is-pressed");
       activate();
     });
-    button.addEventListener("pointermove", (event) => moveKeyPress(event));
-    button.addEventListener("pointerup", (event) => endKeyPress(event));
-    button.addEventListener("pointercancel", (event) => endKeyPress(event, true));
-    button.addEventListener("click", (event) => {
-      // detail 0 is a keyboard activation (Enter or Space on the focused key).
-      // The caret belongs in the field, not on the key that was pressed, so the
-      // field takes focus back before the key types into it.
+    ["pointerup", "pointercancel", "pointerleave"].forEach((/** @type {any} */ type) => button.addEventListener(type, () => button.classList.remove("is-pressed")));
+    button.addEventListener("click", (/** @type {any} */ event) => {
       if (event.detail !== 0) return;
-      if (lastField?.isConnected) lastField.focus({ preventScroll: true });
+      lastField?.focus?.({ preventScroll: true });
       activate();
-    });
-    ["pointerup", "pointercancel", "pointerleave"].forEach((type) => {
-      button.addEventListener(type, () => button.classList.remove("is-pressed"));
     });
     return button;
   }
 
-  function armKeyPress(button, event, activate) {
-    button.classList.add("is-pressed");
-    const timer = setTimeout(() => {
-      if (!keyGesture || keyGesture.button !== button) return;
-      keyGesture.tracking = true;
-      button.classList.remove("is-pressed");
-      root.classList.add("is-trackpad");
-      placePointer();
-      moveCursor();
-    }, PRESS_MS);
-    keyGesture = {
-      button, activate, timer, pointerId: event.pointerId,
-      x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY,
-      tracking: false, moved: false,
-    };
-    try { button.setPointerCapture(event.pointerId); } catch {}
+  // ---- Fields: the drawn keys type, so the system keyboard stays down until fn ----
+
+  /**
+   * @param {any} [field]
+   * @returns {any}
+   */
+  function quietField(field) {
+    if (!field?.matches?.(EDITABLE_QUERY) || field.dataset.duoQuiet || field.closest(".duo-pocket")) return;
+    field.dataset.duoInputmode = field.getAttribute("inputmode") ?? "";
+    field.setAttribute("inputmode", "none");
+    field.dataset.duoQuiet = "true";
   }
 
-  function moveKeyPress(event) {
-    if (!keyGesture || event.pointerId !== keyGesture.pointerId) return;
-    const dx = event.clientX - keyGesture.x;
-    const dy = event.clientY - keyGesture.y;
-    keyGesture.x = event.clientX;
-    keyGesture.y = event.clientY;
-    const slipped = Math.abs(event.clientX - keyGesture.startX) > TAP_SLOP
-      || Math.abs(event.clientY - keyGesture.startY) > TAP_SLOP;
-    if (!keyGesture.tracking) {
-      if (!slipped) return;
-      clearTimeout(keyGesture.timer);
-      keyGesture.button.classList.remove("is-pressed");
-      keyGesture = null;
-      return;
-    }
-    if (slipped) keyGesture.moved = true;
-    pointer.x += dx;
-    pointer.y += dy;
-    clampPointer();
-    moveCursor();
+  /**
+   * @param {any} [field]
+   * @returns {any}
+   */
+  function releaseField(field) {
+    if (!field?.dataset?.duoQuiet) return;
+    const mode = field.dataset.duoInputmode;
+    if (mode) field.setAttribute("inputmode", mode);
+    else field.removeAttribute("inputmode");
+    delete field.dataset.duoInputmode;
+    delete field.dataset.duoQuiet;
   }
 
-  function endKeyPress(event, cancelled) {
-    if (!keyGesture || event.pointerId !== keyGesture.pointerId) return;
-    clearTimeout(keyGesture.timer);
-    const gestureNow = keyGesture;
-    keyGesture = null;
-    gestureNow.button.classList.remove("is-pressed");
-    root?.classList.remove("is-trackpad");
-    if (cancelled) { hideCursor(); return; }
-    if (gestureNow.tracking) {
-      if (!gestureNow.moved) {
-        const target = hitTest(pointer.x, pointer.y);
-        target.dispatchEvent(pointerEvent("pointerdown", pointer.x, pointer.y, 1));
-        target.dispatchEvent(pointerEvent("pointerup", pointer.x, pointer.y, 0));
-        target.dispatchEvent(new MouseEvent("click", {
-          bubbles: true, cancelable: true, composed: true, clientX: pointer.x, clientY: pointer.y, button: 0,
-        }));
-      }
-      hideCursor();
-      return;
-    }
-    if (lastField?.isConnected) lastField.focus({ preventScroll: true });
-    gestureNow.activate();
-  }
-
-  function cancelKeyPress() {
-    if (!keyGesture) return;
-    clearTimeout(keyGesture.timer);
-    keyGesture.button.classList.remove("is-pressed");
-    root?.classList.remove("is-trackpad");
-    keyGesture = null;
-  }
-
-  function fillKeys() {
-    if (!keysEl) return;
-    const machine = MACHINES[machineId] || MACHINES.portable;
-    const functionRow = machine.touchId ? [...FUNCTION_ROW, ["", "TouchID", 1.2]] : FUNCTION_ROW;
-    const rows = machine.functionRow ? [functionRow, ...KEY_ROWS] : KEY_ROWS;
-    keysEl.replaceChildren();
-    rows.forEach((row) => {
-      const line = document.createElement("div");
-      line.className = "duo-pocket-key-row";
-      if (row === FUNCTION_ROW) line.classList.add("is-function-row");
-      row.forEach((spec) => line.appendChild(buildKey(spec)));
-      keysEl.appendChild(line);
-    });
-    capsEl = keysEl.querySelector('[data-code="CapsLock"]');
-    syncLatches();
-  }
-
-  // Project the appearance's portable onto the chassis. Published millimetres
-  // become a width-normalized pitch and ball; everything unpublished stays on
-  // the shared flex so a guess never ships as a measurement.
-  function applyMachine(id) {
-    const next = MACHINES[id] ? id : THEME_MACHINE[document.body.dataset.theme] || "portable";
-    const machine = MACHINES[next];
-    machineId = next;
-    if (!root) return;
-    root.dataset.duoMachine = next;
-    root.dataset.pointing = machine.pointing;
-    root.dataset.badge = machine.badge || "none";
-    root.dataset.speakers = machine.speakers || "none";
-    root.dataset.well = machine.keyboardWell ? "true" : "false";
-    root.dataset.wedge = machine.wedge ? "true" : "false";
-    root.dataset.notch = machine.notch ? "true" : "false";
-    root.dataset.lip = machine.lip ? "true" : "false";
-    root.dataset.latch = machine.latch ? "true" : "false";
-    root.dataset.sleep = machine.sleep ? "true" : "false";
-    root.dataset.hinge = machine.hinge || "barrel";
-    if (wordmark) {
-      wordmark.textContent = machine.wordmark || "";
-      wordmark.hidden = !machine.wordmark;
-    }
-    const board = root.querySelector(".duo-pocket-board");
-    const palmEl = root.querySelector(".duo-pocket-palm");
-    if (pointing && board && palmEl) {
-      (machine.pointing === "center-ball" ? palmEl : board).append(pointing);
-    }
-    root.dataset.keyMaterial = machine.keyMaterial || "neutral";
-    root.style.setProperty("--duo-radius", machine.radius);
-    if (machine.widthMm && machine.keyPitchXMm) {
-      root.style.setProperty("--duo-key-pitch", `${(machine.keyPitchXMm / machine.widthMm) * DECK_PX}px`);
-    } else root.style.removeProperty("--duo-key-pitch");
-    if (machine.widthMm && machine.trackballMm) {
-      root.style.setProperty("--duo-ball", `${(machine.trackballMm / machine.widthMm) * DECK_PX}px`);
-    } else root.style.removeProperty("--duo-ball");
-    const hadFunction = keysEl?.querySelector(".is-function-row");
-    const hadTouch = keysEl?.querySelector('[data-code="TouchID"]');
-    if (Boolean(hadFunction) !== Boolean(machine.functionRow) || Boolean(hadTouch) !== Boolean(machine.touchId)) fillKeys();
-  }
-
-  function build() {
-    const surface = document.createElement("div");
-    surface.className = "duo-pocket";
-    surface.setAttribute("data-duo-pocket", "");
-
-    // The chassis is drawing, not content: a screen reader announcing a lid, a
-    // hinge and a deck would be announcing furniture.
-    const lid = document.createElement("div");
-    lid.className = "duo-pocket-lid";
-    const notch = document.createElement("span");
-    notch.className = "duo-pocket-notch";
-    notch.setAttribute("aria-hidden", "true");
-    const badge = document.createElement("span");
-    badge.className = "duo-pocket-badge";
-    badge.setAttribute("aria-hidden", "true");
-    wordmark = document.createElement("span");
-    wordmark.className = "duo-pocket-wordmark";
-    wordmark.setAttribute("aria-hidden", "true");
-    lid.append(notch, badge, wordmark);
-    const hinge = document.createElement("div");
-    hinge.className = "duo-pocket-hinge";
-    const deck = document.createElement("div");
-    deck.className = "duo-pocket-deck";
-    [lid, hinge, deck].forEach((part) => part.setAttribute("aria-hidden", "true"));
-
-    const ui = document.createElement("div");
-    ui.className = "duo-pocket-deck-ui";
-
-    rail = document.createElement("div");
-    rail.className = "duo-pocket-rail";
-    const brand = document.createElement("span");
-    brand.className = "duo-pocket-brand";
-    brand.textContent = label("pocket_desk") || "Pocket Desk";
-    const lamps = document.createElement("span");
-    lamps.className = "duo-pocket-lamps";
-    [["ctrl", "⌃"], ["alt", "⌥"], ["meta", "⌘"]].forEach(([name, glyph]) => {
-      const lamp = document.createElement("span");
-      lamp.className = "duo-pocket-lamp";
-      lamp.dataset.railModifier = name;
-      lamp.textContent = glyph;
-      lamps.append(lamp);
-    });
-    rail.append(brand, lamps);
-
-    keysEl = document.createElement("div");
-    keysEl.className = "duo-pocket-keys";
-    keysEl.setAttribute("role", "group");
-    keysEl.setAttribute("aria-label", label("pocket_desk_keys") || "Pocket Desk keyboard");
-    fillKeys();
-    pointing = document.createElement("div");
-    pointing.className = "duo-pocket-pointing";
-    pointing.setAttribute("aria-hidden", "true");
-
-    palm = document.createElement("div");
-    palm.className = "duo-pocket-palm";
-    // The pad is a pointer surface with nothing focusable inside it, so it is
-    // hidden from assistive technology: a VoiceOver reader navigates by focus,
-    // and the globe key is the path to typing, not a rectangle with no elements.
-    palm.setAttribute("aria-hidden", "true");
-    palm.setAttribute("aria-label", label("pocket_desk_trackpad") || "Palm rest trackpad");
-    const latch = document.createElement("span");
-    latch.className = "duo-pocket-latch";
-    latch.setAttribute("aria-hidden", "true");
-    palm.append(latch);
-
-    cursor = document.createElement("span");
-    cursor.className = "duo-pocket-cursor";
-    cursor.setAttribute("aria-hidden", "true");
-
-    // A pose change rearranges the screen; a reader using VoiceOver is told
-    // rather than left to discover it. The text is the mode's own name.
-    status = document.createElement("p");
-    status.className = "visually-hidden";
-    status.setAttribute("aria-live", "polite");
-    status.textContent = label("pocket_desk") || "Pocket Desk";
-
-    const board = document.createElement("div");
-    board.className = "duo-pocket-board";
-    board.append(keysEl, pointing);
-    ui.append(rail, board, palm);
-    surface.append(lid, deck, hinge, ui, cursor, status);
-    return surface;
-  }
-
-  // ---- Lifecycle ----------------------------------------------------------
-
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function onFocusIn(event) {
-    const el = event.target;
-    if (!el || el === handingOff || !el.matches?.(EDITABLE_QUERY)) return;
-    lastField = el;
-    quietField(el);
+    const field = event.target;
+    if (!field?.matches?.(EDITABLE_QUERY) || field.closest?.(".duo-pocket")) return;
+    lastField = field;
+    if (field !== handingOff && field !== imeField) quietField(field);
   }
 
-  function mount() {
-    if (!mounted) {
-      root = build();
-      document.body.appendChild(root);
-      palm.addEventListener("pointerdown", palmDown);
-      palm.addEventListener("pointermove", palmMove);
-      palm.addEventListener("pointerup", palmUp);
-      palm.addEventListener("pointercancel", palmUp);
-      document.addEventListener("focusin", onFocusIn, true);
-      // Windows and editors arrive after the deck does; a field born into the
-      // DOM while the mode is on must not raise the system keyboard.
-      fieldObserver = new MutationObserver((records) => {
-        records.forEach((record) => {
-          record.addedNodes.forEach((node) => {
-            if (node.nodeType !== 1) return;
-            quietField(node);
-            quietFieldsIn(node);
-          });
-        });
-      });
-      fieldObserver.observe(document.body, { childList: true, subtree: true });
-      mounted = true;
-    }
-    quietFieldsIn(document);
-    syncLatches();
-    ensureLidRow();
-    applyMachine(machinePinned || THEME_MACHINE[document.body.dataset.theme] || machineId);
-    if (!root.dataset.duoListening) {
-      root.dataset.duoListening = "true";
-      document.addEventListener("ai-system6-themechange", () => {
-        applyMachine(THEME_MACHINE[document.body.dataset.theme] || "portable");
-      });
-    }
-    root.classList.add("is-on");
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
+  function onFocusOut(event) {
+    if (event.target === imeField) endSystemKeyboard();
   }
 
-  // The A side's switch, in the Apple menu beside the mode it belongs to. It is
-  // inserted here rather than in the boot markup because the boot budget pays
-  // for what every desk needs, and a closed lid is asked for, never assumed.
-  function ensureLidRow() {
-    const pocket = document.querySelector("[data-pocket-desk-menu]");
-    if (!pocket || document.querySelector("[data-duo-lid-menu]")) return document.querySelector("[data-duo-lid-menu]");
-    const row = document.createElement("button");
-    row.type = "button";
-    row.className = "is-hidden";
-    row.dataset.duoLidMenu = "";
-    row.dataset.i18n = "duo_lid";
-    row.textContent = label("duo_lid") || "Lid when closed";
-    row.addEventListener("click", () => {
-      const next = !lidWanted();
-      try { localStorage.setItem("ais6-duo-lid", next ? "on" : "off"); } catch {}
-      paintLidRow(next);
-      lidDismissed = false;
-      sync();
-      document.querySelectorAll(".menu.is-open").forEach((menu) => menu.classList.remove("is-open"));
-    });
-    pocket.after(row);
-    paintLidRow(lidWanted());
-    return row;
+  function startTyping() {
+    if (fieldObserver) return;
+    document.addEventListener("focusin", onFocusIn, true);
+    document.addEventListener("focusout", onFocusOut, true);
+    document.querySelectorAll(EDITABLE_QUERY).forEach(quietField);
+    fieldObserver = new MutationObserver((/** @type {any} */ records) => records.forEach((/** @type {any} */ record) => record.addedNodes.forEach((/** @type {any} */ node) => {
+      if (node.nodeType !== 1) return;
+      quietField(node);
+      node.querySelectorAll?.(EDITABLE_QUERY).forEach(quietField);
+    })));
+    fieldObserver.observe(document.body, { childList: true, subtree: true });
   }
 
-  function paintLidRow(on) {
-    const row = document.querySelector("[data-duo-lid-menu]");
-    if (!row) return;
-    row.classList.remove("is-hidden");
-    row.classList.toggle("is-checked", on);
-    row.setAttribute("aria-pressed", on ? "true" : "false");
-  }
-
-  // The A side: shut, the outside face of the machine is what a person sees.
-  // One button covers the phone, because a lid that swallows the screen has to
-  // give it back to a keyboard as readily as to a thumb. No logo is invented --
-  // the mark left the lid in 2021 and a wrong silhouette is worse than none --
-  // so the era shows through material, hinge edge and the parts that era had.
-  function mountLid() {
-    if (mounted && !lidEl) unmount();
-    if (!root) {
-      root = document.createElement("div");
-      root.className = "duo-pocket";
-      root.setAttribute("data-duo-pocket", "");
-      lidEl = document.createElement("button");
-      lidEl.type = "button";
-      lidEl.className = "duo-lid";
-      lidEl.addEventListener("click", () => { lidDismissed = true; unmount(); });
-      const face = document.createElement("span");
-      face.className = "duo-lid-face";
-      face.setAttribute("aria-hidden", "true");
-      const hint = document.createElement("span");
-      hint.className = "duo-lid-hint";
-      hint.textContent = label("duo_lid_open") || "Tap to open";
-      lidEl.append(face, hint);
-      root.append(lidEl);
-      document.body.append(root);
-      mounted = true;
-    }
-    applyMachine(machinePinned || THEME_MACHINE[document.body.dataset.theme] || machineId);
-    if (lidEl) lidEl.setAttribute("aria-label", label("duo_lid_open") || "Tap to open");
-    ensureLidRow();
-    root.classList.add("is-on");
-  }
-
-  function unmount() {
-    if (!mounted) return;
-    // Latches are ours; the caret, the focus and the undo stack are not.
-    Object.keys(latched).forEach((name) => { latched[name] = false; locked[name] = false; });
-    capsLocked = false;
-    document.body.classList.remove("duo-pocket-desk");
-    delete document.body.dataset.duoDeck;
-    releaseAllFields();
-    status?.remove();
-    status = null;
-    if (palm) {
-      palm.removeEventListener("pointerdown", palmDown);
-      palm.removeEventListener("pointermove", palmMove);
-      palm.removeEventListener("pointerup", palmUp);
-      palm.removeEventListener("pointercancel", palmUp);
-    }
-    document.removeEventListener("focusin", onFocusIn, true);
-    fieldObserver?.disconnect();
+  function stopTyping() {
+    if (!fieldObserver) return;
+    fieldObserver.disconnect();
     fieldObserver = null;
-    touches.clear();
-    gesture = null;
-    scroll = null;
-    cancelKeyPress();
-    root?.remove();
-    root = null;
-    rail = null;
-    keysEl = null;
-    capsEl = null;
-    palm = null;
-    pointing = null;
-    cursor = null;
-    wordmark = null;
-    lidEl = null;
-    mounted = false;
+    document.removeEventListener("focusin", onFocusIn, true);
+    document.removeEventListener("focusout", onFocusOut, true);
+    document.querySelectorAll("[data-duo-quiet]").forEach(releaseField);
+    Object.keys(latched).forEach((/** @type {any} */ name) => { /** @type {any} */ (latched)[name] = false; });
+    capsLocked = false;
+    imeField = null;
+    document.body.classList.remove("duo-system-keyboard");
   }
 
-  // Called when the fold moves or the screen turns. The deck's own layout is the
-  // stylesheet's, so what is left is the state a moved crease invalidates: a
-  // finger that was down when it moved must not leave a press, a scroll or a
-  // captured pointer behind, and the drawn cursor no longer points at anything.
-  function geometry() {
-    if (gesture) gesture.target.dispatchEvent(pointerEvent("pointercancel", gesture.x, gesture.y, 0));
-    gesture = null;
-    scroll = null;
-    touches.forEach((touch, id) => {
-      try { if (palm?.hasPointerCapture?.(id)) palm.releasePointerCapture(id); } catch {}
+  // fn: the focused field is handed to iOS for real IME input. The deck stays
+  // drawn under the system keyboard and takes over again when it goes away.
+  // Measured in the Xcode iPhone Duo simulator (iOS 27.2, table pose, Safari
+  // with the Device Posture and Viewport Segments flags on), 2026-11-12: the
+  // keyboard occupies only the bottom segment, 446 pt tall, its top 29 pt
+  // below the crease; Safari's form bar (up / down / done) sits just above
+  // the crease in the top segment. visualViewport shrinks to 256 of 819 px,
+  // ending 88 px above the crease, and the segments do not change while the
+  // keyboard is up. So the B side's opening loses its bottom 88 px to the
+  // form bar, and the deck is fully covered until the keyboard goes.
+  function handToSystemKeyboard() {
+    const field = editableTarget();
+    if (!field?.matches?.(EDITABLE_QUERY)) return false;
+    const caret = field.selectionEnd ?? 0;
+    handingOff = field;
+    imeField = field;
+    releaseField(field);
+    document.body.classList.add("duo-system-keyboard");
+    field.blur();
+    field.focus({ preventScroll: true });
+    try { field.setSelectionRange?.(caret, caret); } catch {}
+    setTimeout(() => { if (handingOff === field) handingOff = null; }, 0);
+    return true;
+  }
+
+  function endSystemKeyboard() {
+    const field = imeField;
+    imeField = null;
+    document.body.classList.remove("duo-system-keyboard");
+    if (field && currentPose === "table") quietField(field);
+    refit();
+  }
+
+  // The keyboard's own resize drives both directions: while it is up the
+  // opening is refitted to what Safari still shows; when the visible area is
+  // full height again the drawn keys take over.
+  function followSystemKeyboard() {
+    if (!imeField) return;
+    const vv = window.visualViewport;
+    if (!handingOff && vv && vv.height >= (window.innerHeight || 0) - 2) endSystemKeyboard();
+    refit();
+  }
+
+  function refit() {
+    if (currentPose !== "table") return;
+    sync();
+    if (typeof repairPortraitDeskAccessoryGeometry === "function") repairPortraitDeskAccessoryGeometry();
+  }
+
+  // ---- Palm rest: caret and scroll --------------------------------------------------
+  // The drawn ball or pad keeps its proportion; the whole palm rest answers.
+  // Sideways moves the caret a character per step, up and down scrolls the
+  // front window. A press that does not travel does nothing.
+
+  function frontScroller() {
+    const windows = [...document.querySelectorAll(".window:not(.is-hidden):not(.is-collapsed)")]
+      .sort((/** @type {any} */ a, /** @type {any} */ b) => Number(b.style.zIndex || 0) - Number(a.style.zIndex || 0));
+    const front = windows[0];
+    if (!front) return null;
+    /** @type {any} */
+    let best = null;
+    front.querySelectorAll("*").forEach((/** @type {any} */ node) => {
+      if (node.scrollHeight - node.clientHeight < 2) return;
+      if (!/auto|scroll/.test(getComputedStyle(node).overflowY)) return;
+      if (!best || node.clientHeight > best.clientHeight) best = node;
     });
-    touches.clear();
-    cancelKeyPress();
-    applyAxis();
-    clampPointer();
-    hideCursor();
+    return best;
   }
 
-  // The switch has to exist even when the desk is not drawn, or a reload with
-  // the lid on would leave no way back.
-  ensureLidRow();
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
+  function palmDown(event) {
+    event.preventDefault();
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch {}
+    palmTrack = { id: event.pointerId, x: event.clientX, y: event.clientY, axis: null, carry: 0, scroller: null };
+  }
+
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
+  function palmMove(event) {
+    if (!palmTrack || event.pointerId !== palmTrack.id) return;
+    const dx = event.clientX - palmTrack.x;
+    const dy = event.clientY - palmTrack.y;
+    if (!palmTrack.axis) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      palmTrack.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      if (palmTrack.axis === "y") palmTrack.scroller = frontScroller();
+    }
+    palmTrack.x = event.clientX;
+    palmTrack.y = event.clientY;
+    if (palmTrack.axis === "y") {
+      if (palmTrack.scroller) palmTrack.scroller.scrollTop -= dy;
+      return;
+    }
+    palmTrack.carry += dx;
+    while (Math.abs(palmTrack.carry) >= CARET_STEP_PX) {
+      const step = Math.sign(palmTrack.carry);
+      moveCaret(step, latched.shift);
+      palmTrack.carry -= step * CARET_STEP_PX;
+    }
+  }
+
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
+  function palmUp(event) {
+    if (palmTrack?.id === event.pointerId) palmTrack = null;
+  }
+
+  // Where the B side's opening ends, in viewport px: window placement and the
+  // Desk Accessory rail stop here. Null when no machine is drawn.
+  function screenBottom() {
+    if (currentPose !== "table") return null;
+    const segs = segments();
+    if (!segs) return null;
+    return foldBottom(segs) - chinPx(segs);
+  }
+
+  /**
+   * @param {any} [segs]
+   * @returns {any}
+   */
+  function chinPx(segs) {
+    return /** @type {any} */ (MACHINES)[machineId].bez[2] * (segs[0].width / DESIGN_W);
+  }
+
+  // Where the top segment's usable part ends. Normally the segment's own
+  // bottom; while the system keyboard is up, Safari's form bar covers the
+  // lower part of the top segment (measured: 88 px of 344), so the end is
+  // moved up to keep the opening -- desk, windows, notes, the caret -- inside
+  // what is still visible. The drawn bezel stays where the hardware is.
+  /**
+   * @param {any} [segs]
+   * @returns {any}
+   */
+  function foldBottom(segs) {
+    const bottom = segs[0].bottom;
+    const vv = window.visualViewport;
+    if (!imeField || !vv) return bottom;
+    const visible = (vv.offsetTop || 0) + vv.height;
+    return visible < bottom ? visible + chinPx(segs) : bottom;
+  }
+
   window.AISystem6PocketDeskLoaded = true;
-  window.AISystem6PocketDeskSurface = Object.freeze({
-    sync, unmount, geometry,
-    setMachine: (id) => {
-      if (!MACHINES[id]) return false;
+  window.AISystem6PocketDeskSurface = Object.freeze(/** @type {any} */ ({
+    sync,
+    pose: () => currentPose,
+    screenBottom,
+    machines: () => Object.keys(MACHINES),
+    setMachine: (/** @type {any} */ id) => {
+      if (!/** @type {any} */ (MACHINES)[id]) return false;
       machinePinned = id;
-      applyMachine(id);
+      if (root) { root.remove(); root = null; }
+      sync();
       return true;
     },
-    machines: () => Object.keys(MACHINES),
-    lid: (show) => {
-      if (show) { lidDismissed = false; mountLid(); return true; }
-      lidDismissed = true;
-      unmount();
-      return false;
-    },
-  });
+    // The fn key's action, for anything that offers the same hand-off.
+    fn: () => handToSystemKeyboard(),
+    hingeSide: () => SHUT_HINGE_SIDE,
+    outerCamera: () => OUTER_CAMERA_REGION,
+  }));
 })();

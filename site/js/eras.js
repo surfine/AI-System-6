@@ -77,7 +77,7 @@ export const ERAS = [
     claim: L("Rounded windows and light or dark surfaces keep the same objects within reach.", "圆润窗口与浅深色表面，让同一组对象依旧触手可及。"),
   },
   {
-    id: "liquid-glass", year: 2026, label: "Liquid Glass", ext: "webp",
+    id: "liquid-glass", year: 2026, label: "Dewfall", ext: "webp",
     font: "SF Pro", alias: ["SF Pro Text", "SF Pro Display"],
     substitutes: ["Segoe UI Variable Text", "Segoe UI", "Roboto", "Noto Sans"],
     role: L("The control", "最后的对照"),

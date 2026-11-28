@@ -9,7 +9,6 @@ import { admissionRows, createFeatureTest, read, windowRegistryRecords } from ".
 const test = createFeatureTest("mobile-app-shell");
 const foundation = read("styles/00-foundation.css");
 const responsive = read("styles/60-responsive.css");
-const windows = read("styles/10-windows.css");
 const apps = read("styles/50-apps.css");
 const chatMessages = read("app/core/chat-messages.js");
 const readerStyles = read("styles/20-reader-docmap.css");
@@ -67,7 +66,7 @@ test.assert(
 // that read as a regression.
 test.assertMatches(
   windowManager,
-  /if \(next\) \{[\s\S]{0,120}?focusWindow\(next\);[\s\S]{0,80}?focusIntoWindow\(next\);[\s\S]{0,60}?\} else \{[\s\S]{0,40}?activeAppId = "finder";/,
+  /if \(next\) \{[\s\S]{0,120}?windowManagerFocusWindow\(next\);[\s\S]{0,80}?focusIntoWindow\(next\);[\s\S]{0,60}?\} else \{[\s\S]{0,40}?activeAppId = "finder";/,
   "closing a mobile overlay reactivates the full-screen app so its title controls and menus keep working"
 );
 // The flow rules must be scoped away so the shell wins without a forced override.
@@ -153,7 +152,7 @@ test.assertIncludes(
 );
 test.assertIncludes(
   chatMessages,
-  'started ? getPendingClioTalkFileName() : t("clio_chat_file_waiting")',
+  'started ? getPendingClioTalkFileName() : tr("clio_chat_file_waiting")',
   "the empty file bar says what the first message will do, on phone and desktop"
 );
 test.assertIncludes(
@@ -194,13 +193,19 @@ for (const appId of [
   "clioChart",
   "clioWrite",
   "liquidCover",
-  "cmfStudio",
   "soundscape",
   "scrapbook",
-  "bureaucracyMeme",
 ]) {
   test.assertIncludes(windowManager, `"${appId}",`, `the shell covers the ${appId} app`);
 }
+// Bureaucracy Meme is extracted: its phone role is on the admission row, and
+// mobileFullScreenAppIds spreads phoneApps() so the shell still covers it.
+test.assert(
+  Object.values(admissionRows()).some((row) => row.app === "bureaucracyMeme" && row.phone >= 1 && row.extracted === "bureaucracy-meme"),
+  "the shell covers the bureaucracyMeme app"
+);
+// CMF Studio is an extracted app: its admission row names its phone role.
+test.assertIncludes(read("app/core/app-admissions.js"), 'appDesc: "app_desc_cmf_studio", phone: 1,', "the shell covers the cmfStudio app");
 test.assertMatches(
   windowManager,
   /mobileFullScreenAppIds = new Set\(\[(?:(?!\]\))[\s\S])*\]\)/,
@@ -281,6 +286,11 @@ test.assertIncludes(
   windowManager,
   'getPropertyValue("--safe-area-bottom")',
   "the Desk Accessory arranger reads the shared home-indicator inset"
+);
+test.assertIncludes(
+  windowManager,
+  "Math.round(pocketBottom - margin)",
+  "on the pocket desk the DA rail ends at the bottom of the screen opening (2026-11-10: a sticky centred in the full viewport opened half-buried under the keyboard)"
 );
 test.assertIncludes(
   windowManager,

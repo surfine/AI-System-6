@@ -57,19 +57,14 @@ TWELVE APPEARANCES IN ALL. NO MODEL REQUIRED TO LOOK AROUND.</sub>
 - [Contributing](#contributing)
 - [License](#license)
 
-## What's new in 2.0.0-beta.3
+## What's new in 2.0.0-beta.4
 
-- **Pocket Desk: fold the phone like a laptop.** On iPhone Duo, the upper half holds a small desk and the lower half holds the machine across the crease. Upright gives you the laptop pose, and sideways opens like a book. Each of the twelve appearances becomes its own portable Mac (from the Macintosh Portable and PowerBook 170 to the 14-inch MacBook Pro), with matching bezels, keycaps, pointing hardware, hinge, and model badge. When shut, the outer display can show that machine's lid, off until you enable it in the Apple menu.
-- **文思泉涌 writes the blog inside the desk.** Pick a site and a content type (daily post, notes, longform, or photo roll), and the fields, address, and draft rules load from that site's config. Write and preview side by side, then run Check This Article: mismatched quotes or wrong speaker attributions block publishing, while speculation and AI tone only warn. Publishing writes to the site's repository or publishing endpoint and waits up to three minutes for the live page so a rebuild never looks like a failed send; renaming an article keeps a redirect from the old URL. Categories, tags, media, contacts, longform, the prediction ledger, rescan, and chat-history sync live in the same window, and Clio drafts only when you ask.
-- **The web desk moved to Cloudflare Pages.** [system6.aaronlau.me](https://system6.aaronlau.me) now serves the same bundle the Mac app does from a Pages project, with `boot-system6.pages.dev` still answering on the same files. A verification completed on either name is accepted by both, so the public desk no longer depends on a VPS that had expired.
-- **Safari's dead local entry is gone.** `local.system6.aaronlau.me` is retired. In Safari, Control Panel and Soundscape now say plainly that the page cannot reach this Mac, and point to Chrome or the Mac app, instead of offering a button that led nowhere.
-- **Time Machine's web engine has a name of its own.** `browse.system6.aaronlau.me` serves the proxied web engine, and the desk allows framing that origin.
-- **One More Tune cannot start a round on the web desk in this build.** Its round authority was the VPS; now that the desk itself is the Pages project, the quiz says there is no separate round authority instead of forwarding into a loop. The Mac app and a desk run from this repository keep the full quiz.
-- **One version name.** The release tag stopped doubling the beta counter, so the download, its README badge and About all read the same version.
+- **Unified storage port.** The desk now runs on `storage-port.js` (`ai-system-6-store` on the web, native file storage primary on Apple shells).
+- **Standalone TypeScript + Vite apps.** CMF Studio (`v1.4.0`), Typecycle, and Beijing Fusheng run as isolated packages over the app-kit bridge.
+- **TypeScript + Preact desk islands and IME safety.** 44 window views moved to Preact with strict `checkJs` across 314 desk files, plus composition-safe repaints across the writing route, ClioWrite, ClioTalk, Dictionary, and Rebuild Flow.
+- **Lighter boot and mobile fixes.** Seven utility windows lazy-load with idle preload (~20 KB System Floppy headroom restored), embedding downloads wait until idle, and mobile CLS and ClioChart overflow are resolved.
 
-The 2.0.0-beta.2 notes, with the finished-disk door and the discipline page, are in the changelog below.
-
-The full release history lives in [docs/CHANGELOG.md](docs/CHANGELOG.md); every beta is also on [GitHub Releases](https://github.com/surfine/AI-System-6/releases).
+The 2.0.0-beta.3 notes are in [docs/CHANGELOG.md](docs/CHANGELOG.md); every beta is also on [GitHub Releases](https://github.com/surfine/AI-System-6/releases).
 
 ## Run it in 60 seconds
 

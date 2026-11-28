@@ -15,6 +15,7 @@
 // the stored-entry fallback is exercised for real: a context with no
 // CompressionStream is exactly the browser that has none.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createRequire } from "node:module";
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
 import { lazyRuntimePaths } from "../../tooling/runtime-manifest.mjs";
@@ -45,13 +46,15 @@ function loadWordExport({ compression = true } = {}) {
     Array,
     Promise,
     ...(compression ? { CompressionStream } : {}),
-  });
+  })
+installTrBridge(context);;
   vm.runInContext(wordExportSource, context);
   return context.window.AISystem6WordExport;
 }
 
 const markedSource = read("app/vendor/marked.umd.js");
-const markedContext = vm.createContext({});
+const markedContext = vm.createContext({})
+installTrBridge(markedContext);;
 markedContext.globalThis = markedContext;
 markedContext.self = markedContext;
 markedContext.window = markedContext;
@@ -515,12 +518,12 @@ test.assertIncludes(config, '"openWordExportPreview"', "the preview opener is a 
 const actions = read("app/core/actions.js");
 test.assertIncludes(
   actions,
-  '"export-document-word": () => exportActiveDocumentAsWord()',
+  '"export-document-word": () => window.AISystem6CdPrint?.exportActiveDocumentAsWord?.()',
   "the command is arrow-wrapped, so it resolves the lazy stub when it runs and not when the table is built"
 );
 test.assertIncludes(
   actions,
-  '"export-project-cd-word": () => exportSelectedProjectCdItemAsWord()',
+  '"export-project-cd-word": () => window.AISystem6CdPrint?.exportSelectedProjectCdItemAsWord?.()',
   "the Project CD command is arrow-wrapped for the same reason"
 );
 

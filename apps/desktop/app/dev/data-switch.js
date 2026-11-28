@@ -1,3 +1,4 @@
+// @ts-check
 // Break-UI data switch. Development only: loaded lazily when the page was opened
 // on localhost with ?data=demo|worst|empty|one|huge, never otherwise.
 //
@@ -8,8 +9,10 @@
 // mounted before the first fixture replaced it.
 (() => {
   const names = ["demo", "worst", "empty", "one", "huge"];
+  /** @type {any} */
   const labels = { demo: "Demo", worst: "Worst", empty: "Empty", one: "One", huge: "Huge" };
   const local = /^(localhost|127\.0\.0\.1)$/.test(String(window.location?.hostname || ""));
+  /** @type {any} */
   const match = String(window.location?.search || "").match(/[?&]data=([a-z]+)/i);
   const name = match ? match[1].toLowerCase() : "";
     if (!local || !names.includes(name)) return;
@@ -18,6 +21,7 @@
   const hashKey = "aisystem6.devData.hash.";
   const mountKey = () => (typeof sharedProjectDiskMountKey === "string" ? sharedProjectDiskMountKey : "");
 
+  /** @param {any} [next] */
   function hrefFor(next) {
     const params = new URLSearchParams(window.location.search);
     params.set("data", next);
@@ -57,14 +61,15 @@
     mountProject(project);
     closeProjectScopedWindows();
     scheduleWorkspaceRender({ projectReferences: true, mountedTextDisk: true, menuState: true });
-    await loadActiveProjectReferences();
-    await saveDeskState();
+    await window.AISystem6ProjectDisk.loadActiveProjectReferences();
+    await window.AISystem6DeskState.saveDeskState();
   }
 
   const idsKey = "aisystem6.devData.ids";
   const devIds = () => {
     try { return new Set(JSON.parse(localStorage.getItem(idsKey) || "[]")); } catch { return new Set(); }
   };
+  /** @param {any} [id] */
   const rememberDevId = (id) => {
     try { localStorage.setItem(idsKey, JSON.stringify([...devIds().add(id)])); } catch { /* optional */ }
   };
@@ -84,7 +89,7 @@
       const seal = backup.integrity?.contentHash || "";
       if (localStorage.getItem(hashKey + name) !== seal) {
         localStorage.removeItem(mountKey() + route);
-        extras.forEach((_, index) => localStorage.removeItem(mountKey() + `${route}-x${index}`));
+        extras.forEach((/** @type {any} */ _, /** @type {any} */ index) => localStorage.removeItem(mountKey() + `${route}-x${index}`));
         localStorage.setItem(hashKey + name, seal);
       }
     } catch { /* a fresh copy per visit is acceptable */ }

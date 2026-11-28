@@ -1,4 +1,5 @@
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -16,7 +17,8 @@ const context = vm.createContext({
   Uint8Array,
   structuredClone,
   window: {},
-});
+})
+installTrBridge(context);;
 vm.runInContext(backupSource, context);
 const backup = context.window.AISystem6ProjectDiskBackup;
 
@@ -555,7 +557,8 @@ const receiptsContext = vm.createContext({
   chatFiles: importedReceiptBackup.files,
   activeProjectId: importedReceiptBackup.project.id,
   window: {},
-});
+})
+installTrBridge(receiptsContext);;
 vm.runInContext(read("app/core/run-receipts.js"), receiptsContext);
 const receiptsApi = receiptsContext.window.AISystem6RunReceipts;
 const repeatPayloads = [];
@@ -781,8 +784,8 @@ test.assert(
 );
 test.assertIncludes(
   exportImportSource,
-  "AISystem6StorageTransactions.runTransaction",
-  "all imported stores share the transaction completion contract"
+  "AISystem6StoragePort.mutateBatch",
+  "all imported stores share one atomic transaction through the port"
 );
 
 // --- v5: the darkroom travels with the disk --------------------------------
@@ -901,5 +904,55 @@ test.assertIncludes(
   "`darkroom:${String(imported.project.id)}:${String(documentId)}`",
   "the import writes them back under the imported project's own key"
 );
+
+
+// TS-1 (2026-11-14): the validator answers a malformed backup with errors, it
+// does not throw. A null record in a collection, or a null chat message, threw
+// a TypeError on the import path before "backup_import_invalid" could show, so
+// the writer got no answer at all.
+{
+  const shell = () => ({
+    format: "ai-system-6-project-disk", formatVersion: 8, project: { id: "p", name: "P" },
+    folders: [], files: [], scraps: [], trash: [], projectCdItems: [], references: [],
+    documentRevisions: [], darkroomRecords: [], imageAttachments: [], nativeDocuments: [],
+  });
+  const cases = {
+    "a null folder": { ...shell(), folders: [null] },
+    "a null file": { ...shell(), files: [null] },
+    "a null scrap": { ...shell(), scraps: [null] },
+    "a null Project CD item": { ...shell(), projectCdItems: [null] },
+    "a null reference": { ...shell(), references: [null] },
+    "a null chat message": { ...shell(), files: [{ id: "c", type: "chat", messages: [null] }] },
+  };
+  for (const [label, bundle] of Object.entries(cases)) {
+    let result = null;
+    try {
+      result = backup.validateBackup(bundle);
+    } catch {
+      result = null;
+    }
+    test.assert(result?.valid === false && result.errors.length > 0,
+      `a backup with ${label} is reported invalid, not thrown on`);
+  }
+}
+
+
+// TS-1 (2026-11-14): a trashed folder carries its folders and files as arrays.
+// One that carried anything else passed validation -- the preview called the
+// backup valid -- and then the import threw on it and refused it after all.
+{
+  const trashedFolder = (originalData) => ({
+    format: "ai-system-6-project-disk", formatVersion: 1, project: { id: "p", name: "P" },
+    folders: [], files: [], scraps: [], projectCdItems: [], references: [],
+    trash: [{ id: "t", originalType: "folder", originalData }],
+  });
+  for (const [label, originalData] of [
+    ["folders that are not an array", { folder: { id: "f" }, folders: {}, files: [] }],
+    ["files that are not an array", { folder: { id: "f" }, folders: [], files: "x" }],
+  ]) {
+    test.assert(backup.validateBackup(trashedFolder(originalData)).valid === false,
+      `a trashed folder with ${label} is reported invalid before the import tries it`);
+  }
+}
 
 test.finish();

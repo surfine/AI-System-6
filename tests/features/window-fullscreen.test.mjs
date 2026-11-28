@@ -26,44 +26,44 @@ await vmw.context.AISystem6Theme.whenReady();
 await vmw.waitFor(() => vmw.run("!!window.AISystem6WindowFullscreenLoaded"));
 
 // TeachText is a document window a writer stays in, so it adopts full screen.
-await vmw.context.openWindow("teachText");
+await vmw.context.AISystem6WindowManager.openWindow("teachText");
 // The boot VM's markup lacks the Zoom control the browser's chrome gives a
 // resizable window; give TeachText one, as the browser does, before syncing.
 vmw.run(`(() => {
-  const bar = getWindow("teachText").querySelector(":scope > .title-bar");
+  const bar = window.AISystem6WindowManager.getWindow("teachText").querySelector(":scope > .title-bar");
   if (!bar.querySelector(":scope > .resize-box")) bar.append(Object.assign(document.createElement("button"), { className: "resize-box" }));
   window.AISystem6WindowFullscreen.syncAll();
 })()`);
 vmw.run(`(() => {
-  const win = getWindow("teachText");
+  const win = window.AISystem6WindowManager.getWindow("teachText");
   win.style.left = "120px"; win.style.top = "80px"; win.style.width = "480px";
-  focusWindow(win);
+  window.AISystem6WindowManager.focusWindow(win);
 })()`);
-const frameOf = () => vmw.run('JSON.stringify(["left", "top", "width"].map((name) => getWindow("teachText").style.getPropertyValue(name)))');
+const frameOf = () => vmw.run('JSON.stringify(["left", "top", "width"].map((name) => window.AISystem6WindowManager.getWindow("teachText").style.getPropertyValue(name)))');
 const before = frameOf();
 
 test.assert(
-  vmw.run('getWindow("teachText").querySelector(":scope > .title-bar > .resize-box") !== null && getWindow("teachText").querySelector(":scope > .title-bar > .fullscreen-button") !== null'),
+  vmw.run('window.AISystem6WindowManager.getWindow("teachText").querySelector(":scope > .title-bar > .resize-box") !== null && window.AISystem6WindowManager.getWindow("teachText").querySelector(":scope > .title-bar > .fullscreen-button") !== null'),
   "Lion's windows carry the green Zoom lamp (resize-box) and, separately, the full-screen button",
 );
 
 // Only windows a writer stays in adopt full screen (Lion drew the button only
 // there; the HIG names Calculator and the Finder as windows that should not).
-await vmw.context.openWindow("control");
+await vmw.context.AISystem6WindowManager.openWindow("control");
 test.assert(
-  vmw.run('getWindow("control").querySelector(":scope > .title-bar > .fullscreen-button") === null && window.AISystem6WindowFullscreen.enter(getWindow("control")) === false'),
+  vmw.run('window.AISystem6WindowManager.getWindow("control").querySelector(":scope > .title-bar > .fullscreen-button") === null && window.AISystem6WindowFullscreen.enter(window.AISystem6WindowManager.getWindow("control")) === false'),
   "a desk accessory (Control Panel) draws no full-screen button and is refused full screen",
 );
-vmw.run('focusWindow(getWindow("teachText"))');
+vmw.run('window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("teachText"))');
 
 // The arrows enter full screen instead of zooming.
 // The boot VM does not run document capture listeners, so the contract uses
 // the module's own toggle, the function the arrows' click calls; the click
 // path itself is checked in the browser.
-vmw.run('window.AISystem6WindowFullscreen.toggle(getWindow("teachText"))');
-test.assert(vmw.run('getWindow("teachText").classList.contains("is-fullscreen")'), "the arrows put the window into full screen");
+vmw.run('window.AISystem6WindowFullscreen.toggle(window.AISystem6WindowManager.getWindow("teachText"))');
+test.assert(vmw.run('window.AISystem6WindowManager.getWindow("teachText").classList.contains("is-fullscreen")'), "the arrows put the window into full screen");
 test.assert(
-  vmw.run('getWindow("teachText").style.left === "0px" && getWindow("teachText").style.top === "0px" && getWindow("teachText").style.width === "100vw"'),
+  vmw.run('window.AISystem6WindowManager.getWindow("teachText").style.left === "0px" && window.AISystem6WindowManager.getWindow("teachText").style.top === "0px" && window.AISystem6WindowManager.getWindow("teachText").style.width === "100vw"'),
   "and it fills the display",
 );
 test.assert(vmw.run('document.body.classList.contains("window-fullscreen-active")'), "the desk knows a window is full screen");
@@ -72,8 +72,8 @@ await vmw.waitFor(() => vmw.run('document.querySelectorAll(".desk-dock").length 
 test.assert(vmw.run('document.querySelectorAll(".desk-dock").length === 0'), "the Dock steps aside for a full-screen window");
 
 // The same button brings it back where it was.
-vmw.run('window.AISystem6WindowFullscreen.toggle(getWindow("teachText"))');
-test.assert(!vmw.run('getWindow("teachText").classList.contains("is-fullscreen")'), "pressing the arrows again leaves full screen");
+vmw.run('window.AISystem6WindowFullscreen.toggle(window.AISystem6WindowManager.getWindow("teachText"))');
+test.assert(!vmw.run('window.AISystem6WindowManager.getWindow("teachText").classList.contains("is-fullscreen")'), "pressing the arrows again leaves full screen");
 test.assert(frameOf() === before, "and the window returns to the frame it had");
 test.assert(!vmw.run('document.body.classList.contains("window-fullscreen-active")'), "the desk is no longer in full screen");
 
@@ -81,79 +81,79 @@ test.assert(!vmw.run('document.body.classList.contains("window-fullscreen-active
 // window 22px below the display and clipped its bottom row (2026-10-08).
 // Full screen measures against the display: the top compensates the desk's
 // own offset, and Exit still restores the frame.
-vmw.run('Object.defineProperty(getWindow("teachText"), "offsetParent", { configurable: true, value: { getBoundingClientRect: () => ({ top: 22 }) } })');
-vmw.run('window.AISystem6WindowFullscreen.enter(getWindow("teachText"))');
+vmw.run('Object.defineProperty(window.AISystem6WindowManager.getWindow("teachText"), "offsetParent", { configurable: true, value: { getBoundingClientRect: () => ({ top: 22 }) } })');
+vmw.run('window.AISystem6WindowFullscreen.enter(window.AISystem6WindowManager.getWindow("teachText"))');
 test.assert(
-  vmw.run('getWindow("teachText").style.top === "-22px" && getWindow("teachText").style.height === "100dvh"'),
+  vmw.run('window.AISystem6WindowManager.getWindow("teachText").style.top === "-22px" && window.AISystem6WindowManager.getWindow("teachText").style.height === "100dvh"'),
   "a desk offset under the menu bar is compensated, so the window's bottom stays on the display",
 );
-vmw.run('window.AISystem6WindowFullscreen.exit(getWindow("teachText"))');
-vmw.run('delete getWindow("teachText").offsetParent');
+vmw.run('window.AISystem6WindowFullscreen.exit(window.AISystem6WindowManager.getWindow("teachText"))');
+vmw.run('delete window.AISystem6WindowManager.getWindow("teachText").offsetParent');
 test.assert(frameOf() === before, "and Exit still restores the original frame after a compensated full screen");
 
 // --- WM0: the pre-full-screen frame is a read-only projection ---------------
 // Full screen is a view, not a saved state, so the Working Session must read
 // the frame the window had before it, never the 100vw view it shows now.
-vmw.run('window.AISystem6WindowFullscreen.enter(getWindow("teachText"))');
+vmw.run('window.AISystem6WindowFullscreen.enter(window.AISystem6WindowManager.getWindow("teachText"))');
 test.assert(
   vmw.run(`(() => {
-    const f = window.AISystem6WindowFullscreen.frameForPersistence(getWindow("teachText"));
+    const f = window.AISystem6WindowFullscreen.frameForPersistence(window.AISystem6WindowManager.getWindow("teachText"));
     return !!f && f.left === "120px" && f.top === "80px" && f.width === "480px" && !("z-index" in f);
   })()`),
   "frameForPersistence projects the pre-full-screen frame without z-index",
 );
 // Re-entering the same window must not overwrite the first baseline, or a
 // double Enter would save the 100vw view as the frame to come back to.
-vmw.run('window.AISystem6WindowFullscreen.enter(getWindow("teachText"))');
-vmw.run('window.AISystem6WindowFullscreen.exit(getWindow("teachText"))');
+vmw.run('window.AISystem6WindowFullscreen.enter(window.AISystem6WindowManager.getWindow("teachText"))');
+vmw.run('window.AISystem6WindowFullscreen.exit(window.AISystem6WindowManager.getWindow("teachText"))');
 test.assert(frameOf() === before, "a repeated Enter keeps the first baseline, so Exit restores the original frame");
 test.assert(
-  vmw.run('window.AISystem6WindowFullscreen.frameForPersistence(getWindow("teachText")) === null'),
+  vmw.run('window.AISystem6WindowFullscreen.frameForPersistence(window.AISystem6WindowManager.getWindow("teachText")) === null'),
   "a floating window has no persistence projection",
 );
 
 // --- hardening: one owner, held by identity ---------------------------------
-await vmw.context.openWindow("calculator");
-await vmw.waitFor(() => vmw.run('!!getWindow("calculator")'));
-const bystander = () => vmw.run('JSON.stringify(["left", "top", "width"].map((name) => getWindow("calculator").style.getPropertyValue(name)))');
+await vmw.context.AISystem6WindowManager.openWindow("calculator");
+await vmw.waitFor(() => vmw.run('!!window.AISystem6WindowManager.getWindow("calculator")'));
+const bystander = () => vmw.run('JSON.stringify(["left", "top", "width"].map((name) => window.AISystem6WindowManager.getWindow("calculator").style.getPropertyValue(name)))');
 const bystanderFrame = bystander();
 // Exiting a window this module never entered must be a no-op, not a wipe of
 // that window's inline frame.
-vmw.run('window.AISystem6WindowFullscreen.exit(getWindow("calculator"))');
+vmw.run('window.AISystem6WindowFullscreen.exit(window.AISystem6WindowManager.getWindow("calculator"))');
 test.assert(
-  bystander() === bystanderFrame && !vmw.run('getWindow("calculator").classList.contains("is-fullscreen")'),
+  bystander() === bystanderFrame && !vmw.run('window.AISystem6WindowManager.getWindow("calculator").classList.contains("is-fullscreen")'),
   "exiting a window the module never entered is a no-op, not a frame wipe",
 );
 // A stale is-fullscreen class is not ownership either: the default exit() only
 // leaves the window the module actually entered.
-vmw.run('getWindow("calculator").classList.add("is-fullscreen")');
+vmw.run('window.AISystem6WindowManager.getWindow("calculator").classList.add("is-fullscreen")');
 test.assert(
   vmw.run('window.AISystem6WindowFullscreen.exit() === false'),
   "a stale full-screen class is not an owner, so the default exit leaves nothing",
 );
-vmw.run('getWindow("calculator").classList.remove("is-fullscreen")');
+vmw.run('window.AISystem6WindowManager.getWindow("calculator").classList.remove("is-fullscreen")');
 // A put-away window is refused: a full-screen layer over a minimized window
 // would keep covering the desk after it is gone from view.
-vmw.run('getWindow("calculator").classList.add("is-minimized")');
+vmw.run('window.AISystem6WindowManager.getWindow("calculator").classList.add("is-minimized")');
 test.assert(
-  vmw.run('window.AISystem6WindowFullscreen.enter(getWindow("calculator")) === false'),
+  vmw.run('window.AISystem6WindowFullscreen.enter(window.AISystem6WindowManager.getWindow("calculator")) === false'),
   "a minimized window is refused full screen",
 );
-vmw.run('getWindow("calculator").classList.remove("is-minimized")');
+vmw.run('window.AISystem6WindowManager.getWindow("calculator").classList.remove("is-minimized")');
 // The layer a window had before full screen is projected separately from the
 // geometry, so a refresh never saves the priority-band token as its own layer.
 // (The VM's style stub does not round-trip an inline z-index, so this pins the
 // refusal: whatever it projects, it is never the full-screen band token.)
-vmw.run('window.AISystem6WindowFullscreen.enter(getWindow("teachText"))');
+vmw.run('window.AISystem6WindowFullscreen.enter(window.AISystem6WindowManager.getWindow("teachText"))');
 test.assert(
   vmw.run(`(() => {
-    const layer = window.AISystem6WindowFullscreen.layerForPersistence(getWindow("teachText"));
+    const layer = window.AISystem6WindowFullscreen.layerForPersistence(window.AISystem6WindowManager.getWindow("teachText"));
     return layer === null || (typeof layer === "string" && !layer.includes("var("));
   })()`),
   "layerForPersistence never projects the full-screen priority-band token",
 );
 test.assert(
-  vmw.run('window.AISystem6WindowFullscreen.layerForPersistence(getWindow("calculator")) === null'),
+  vmw.run('window.AISystem6WindowFullscreen.layerForPersistence(window.AISystem6WindowManager.getWindow("calculator")) === null'),
   "a floating window has no layer projection",
 );
 test.assert(
@@ -162,9 +162,9 @@ test.assert(
 );
 
 // Escape leaves it too, unless the writer is typing.
-vmw.run('window.AISystem6WindowFullscreen.enter(getWindow("teachText"))');
+vmw.run('window.AISystem6WindowFullscreen.enter(window.AISystem6WindowManager.getWindow("teachText"))');
 vmw.run('document.dispatchEvent(Object.assign(new Event("keydown", { bubbles: true }), { key: "Escape" }))');
-test.assert(!vmw.run('getWindow("teachText").classList.contains("is-fullscreen")'), "Escape outside a text field leaves full screen");
+test.assert(!vmw.run('window.AISystem6WindowManager.getWindow("teachText").classList.contains("is-fullscreen")'), "Escape outside a text field leaves full screen");
 
 // The green lamp stays Zoom in Lion: the full-screen click handler claims only
 // the separate button there, so the lamp's own Zoom listener runs.
@@ -176,10 +176,10 @@ test.assert(
 // An era whose button is Zoom keeps it Zoom.
 await vmw.context.AISystem6Theme.applyTheme("snow-leopard", { persist: false });
 await vmw.context.AISystem6Theme.whenReady();
-vmw.run('window.AISystem6WindowFullscreen.toggle(getWindow("teachText"))');
-test.assert(!vmw.run('getWindow("teachText").classList.contains("is-fullscreen")'), "in Snow Leopard the module refuses full screen: its green button is Zoom");
+vmw.run('window.AISystem6WindowFullscreen.toggle(window.AISystem6WindowManager.getWindow("teachText"))');
+test.assert(!vmw.run('window.AISystem6WindowManager.getWindow("teachText").classList.contains("is-fullscreen")'), "in Snow Leopard the module refuses full screen: its green button is Zoom");
 test.assert(
-  vmw.run('getWindow("teachText").querySelector(":scope > .title-bar > .fullscreen-button") === null'),
+  vmw.run('window.AISystem6WindowManager.getWindow("teachText").querySelector(":scope > .title-bar > .fullscreen-button") === null'),
   "and Snow Leopard draws no full-screen button",
 );
 
@@ -189,11 +189,11 @@ for (const theme of ["yosemite", "big-sur", "liquid-glass"]) {
   await vmw.context.AISystem6Theme.applyTheme(theme, { persist: false });
   await vmw.context.AISystem6Theme.whenReady();
   test.assert(
-    vmw.run('getWindow("teachText").querySelector(":scope > .title-bar > .fullscreen-button") === null'),
+    vmw.run('window.AISystem6WindowManager.getWindow("teachText").querySelector(":scope > .title-bar > .fullscreen-button") === null'),
     `${theme} adds no separate full-screen button`,
   );
   test.assert(
-    vmw.run('getWindow("teachText").querySelector(":scope > .title-bar > .resize-box") !== null'),
+    vmw.run('window.AISystem6WindowManager.getWindow("teachText").querySelector(":scope > .title-bar > .resize-box") !== null'),
     `${theme} keeps its green lamp`,
   );
 }
@@ -202,7 +202,7 @@ for (const theme of ["yosemite", "big-sur", "liquid-glass"]) {
 await vmw.context.AISystem6Theme.applyTheme("lion", { persist: false });
 await vmw.context.AISystem6Theme.whenReady();
 test.assert(
-  vmw.run('getWindow("teachText").querySelector(":scope > .title-bar > .fullscreen-button") !== null'),
+  vmw.run('window.AISystem6WindowManager.getWindow("teachText").querySelector(":scope > .title-bar > .fullscreen-button") !== null'),
   "returning to Lion restores the full-screen button",
 );
 
@@ -213,7 +213,7 @@ test.assert(
 // zone was a 4px strip with no stacking rung of its own -- a pointer aimed at
 // where the bar appears hit nothing, and dipping below the strip during the
 // slide hid the bar again mid-flight.
-vmw.run('window.AISystem6WindowFullscreen.enter(getWindow("teachText"))');
+vmw.run('window.AISystem6WindowFullscreen.enter(window.AISystem6WindowManager.getWindow("teachText"))');
 test.assert(vmw.run('document.body.classList.contains("window-fullscreen-active")'), "full screen takes the menu bar off the desk");
 test.assert(
   vmw.run('document.querySelectorAll(".fullscreen-reveal").length === 1'),
@@ -246,13 +246,13 @@ test.assert(
   "the pointer over the revealed bar keeps it revealed",
 );
 // Moving onto the full-screen window's content hides it again.
-pointerOver('getWindow("teachText")');
+pointerOver('window.AISystem6WindowManager.getWindow("teachText")');
 test.assert(
   !vmw.run('document.body.classList.contains("fullscreen-menu-revealed")'),
   "leaving the bar for the window hides it again",
 );
 // Leaving full screen returns the resident bar: no zone, no reveal state.
-vmw.run('window.AISystem6WindowFullscreen.exit(getWindow("teachText"))');
+vmw.run('window.AISystem6WindowFullscreen.exit(window.AISystem6WindowManager.getWindow("teachText"))');
 test.assert(
   vmw.run('document.querySelectorAll(".fullscreen-reveal").length === 0 && !document.body.classList.contains("window-fullscreen-active") && !document.body.classList.contains("fullscreen-menu-revealed")'),
   "exiting full screen removes the zone and restores the resident menu bar",

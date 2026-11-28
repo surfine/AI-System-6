@@ -62,10 +62,19 @@ function analyzeTopLevelFunctions(source) {
       counts.set(name, next);
       if (next === 2) duplicates.push(name);
     }
-    const nextInFunction = inFunction || isFunctionNode(node);
+    // A seam module wraps its whole body in a top-level `(() => {...})();`
+    // so its names stop being globals. That wrapper is the module's file
+    // scope, not a nested scope: its declarations still count here.
+    const nextInFunction = inFunction || (isFunctionNode(node) && node !== seamWrapper);
     forEachAstChild(node, (child) => walk(child, nextInFunction));
   }
-  walk(parseJsSource(source), false);
+  const program = parseJsSource(source);
+  const seamWrapper = (program.body || []).map((statement) => {
+    const call = statement.type === "ExpressionStatement" ? statement.expression : null;
+    return call && call.type === "CallExpression" && call.callee.type === "ArrowFunctionExpression"
+      && call.callee.params.length === 0 && call.arguments.length === 0 ? call.callee : null;
+  }).find(Boolean);
+  walk(program, false);
   return { duplicates, names };
 }
 

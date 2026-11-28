@@ -1,0 +1,53 @@
+{
+ "about": "P4 iOS port: the native bridge's and the shell's behaviour assertions (AISystem6ShellTests on the iOS 27.2 simulator). Each mutation must turn its XCTest red.",
+ "mutations": [
+  {
+   "id": "private-v4-ranges-forgotten",
+   "file": "platform/ios/AISystem6Shell/App/NativeCapabilityBridge.swift",
+   "from": "      case (0, _), (10, _), (127, _): return true\n",
+   "to": "",
+   "test": "tooling/ios-routes/test-sim.sh 'iPhone 18 Pro' -only-testing:AISystem6ShellTests/CapabilityEngineTests",
+   "expect": "TEST FAILED"
+  },
+  {
+   "id": "storage-root-not-enforced",
+   "file": "platform/ios/AISystem6Shell/App/NativeCapabilityBridge.swift",
+   "from": "    guard url.path == root.path || url.path.hasPrefix(root.path + \"/\") else { throw Failure(code: \"EACCES\", message: \"Path outside \\(prefix).\") }\n",
+   "to": "",
+   "test": "tooling/ios-routes/test-sim.sh 'iPhone 18 Pro' -only-testing:AISystem6ShellTests/CapabilityEngineTests",
+   "expect": "TEST FAILED"
+  },
+  {
+   "id": "resolved-private-address-allowed",
+   "file": "platform/ios/AISystem6Shell/App/NativeCapabilityBridge.swift",
+   "from": "      if addresses.isEmpty || addresses.contains(where: NetworkPolicy.isPrivate) {",
+   "to": "      if addresses.isEmpty {",
+   "test": "tooling/ios-routes/test-sim.sh 'iPhone 18 Pro' -only-testing:AISystem6ShellTests/CapabilityEngineTests",
+   "expect": "TEST FAILED"
+  },
+  {
+   "id": "shell-swallows-every-api-path",
+   "file": "platform/ios/AISystem6Shell/App/InProcessServer.swift",
+   "from": "    if ShellRouter.Route(rawValue: request.path) != nil { return true }\n    return false",
+   "to": "    return true",
+   "test": "tooling/ios-routes/test-sim.sh 'iPhone 18 Pro' -only-testing:AISystem6ShellTests/ShellForwardTests",
+   "expect": "TEST FAILED"
+  },
+  {
+   "id": "search-feature-not-declared",
+   "file": "platform/apple/AISystem6Core/Sources/ShellBridge/ShellCapabilities.swift",
+   "from": "    \"search\", \"reader\", \"time_machine\",",
+   "to": "    \"reader\", \"time_machine\",",
+   "test": "tooling/ios-routes/test-sim.sh 'iPhone 18 Pro' -only-testing:AISystem6ShellTests/ShellForwardTests",
+   "expect": "TEST FAILED"
+  },
+  {
+   "id": "vision-waits-on-unreadable-image",
+   "file": "platform/ios/AISystem6Shell/App/NativeHelpers.swift",
+   "from": "    else { return Result(stdout: VisionOutput(available: true, error: \"The image could not be read.\").encoded()) }",
+   "to": "    else { return Result(stdout: await DocumentRecognizer.recognize(url).encoded()) }",
+   "test": "tooling/ios-routes/test-sim.sh 'iPhone 18 Pro' -only-testing:AISystem6ShellTests/CapabilityEngineTests",
+   "expect": "TEST FAILED"
+  }
+ ]
+}

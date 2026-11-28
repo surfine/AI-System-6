@@ -174,9 +174,9 @@ export const caseInputs = Object.freeze({
   builtInStatus: [
     { name: "nothing downloaded", raw: { engine: "mlx", available: false, reason: "noModelDownloaded", installed: [], runnable: [] } },
     { name: "simulator", raw: { engine: "mlx", available: false, reason: "simulator", installed: [], runnable: [] } },
-    { name: "default model runnable", raw: { engine: "mlx", available: true, reason: null, installed: ["qwen3.5-4b-4bit"], runnable: ["qwen3.5-4b-4bit"], vision: ["qwen3.5-4b-4bit"], contextTokens: { "qwen3.5-4b-4bit": 16384 } } },
+    { name: "default model runnable", raw: { engine: "mlx", available: true, reason: null, installed: ["bonsai-2-4b-ternary"], runnable: ["bonsai-2-4b-ternary"], vision: ["bonsai-2-4b-ternary"], contextTokens: { "bonsai-2-4b-ternary": 16384 } } },
     { name: "only a small model", raw: { engine: "mlx", available: true, runnable: ["qwen3.5-0.8b-4bit"], contextTokens: { "qwen3.5-0.8b-4bit": 8192 } } },
-    { name: "memory gate", raw: { engine: "mlx", available: false, reason: "memoryGate", installed: ["qwen3.5-4b-4bit"], runnable: [] } },
+    { name: "memory gate", raw: { engine: "mlx", available: false, reason: "memoryGate", installed: ["bonsai-2-4b-ternary"], runnable: [] } },
   ],
   helperErrors: [
     ["exceededContextWindowSize", "", null], ["guardrailViolation", "x", null], ["refusal", "", null],
@@ -185,7 +185,56 @@ export const caseInputs = Object.freeze({
     ["unavailable", "", null], ["badRequest", "prompt is required", null], ["badRequest", "", null],
     ["cancelled", "cancelled", null], ["other", "timeout", null],
   ],
+  // A real Bonsai 2 4B DocMap answer on the Mac (helper serve events), and a
+  // short Apple-model run: the iOS writer must answer with the Mac route's lines.
+  streams: [
+    {
+      name: "bonsai docmap, checked and replaced", modelId: "built-in:bonsai-2-4b-ternary",
+      plan: { engine: "mlx", taskKind: "docmap" },
+      events: readFileSync(join(repoRoot, "tests/fixtures/device-output/bonsai-mac-docmap-events.ndjson"), "utf8").trim().split("\n").map((line) => JSON.parse(line)),
+    },
+    {
+      name: "apple snapshots revised", modelId: "apple-foundation-models", plan: { engine: "apple", taskKind: "three-questions" },
+      events: [{ type: "snapshot", text: "The cat" }, { type: "snapshot", text: "The dog sat on" }, { type: "done" }],
+    },
+  ],
+  // The structured-output check of a finished built-in answer (device-output.js).
+  outputChecks: [
+    { name: "docmap over its limits", plan: { engine: "mlx", taskKind: "docmap" }, text: "# Map\nOne line.\n\n## A\n- a1\n- a2\n- a3\n- a4\n  - d1\n  - d2\n## B\n- b1\n- b2\n## C\n- c1\n- c2\n## D\n- d1\n- d2\n## E\n- e1\n- e2\n## F\n- f1\n- f2" },
+    { name: "docmap too thin", plan: { engine: "mlx", taskKind: "docmap" }, text: "# Map\n## A\n- a1" },
+    { name: "clio chart with a bare quote", plan: { engine: "mlx", taskKind: "clio-chart" }, text: "{\"candidates\":[{\"kind\":\"flow\",\"nodes\":[{\"label\":\"x\",\"quote\":\"prints {\"available\": false}\"}]}]}" },
+    { name: "clio chart without its envelope", plan: { engine: "mlx", taskKind: "clio-chart" }, text: "```json\n[{\"kind\":\"tree\",\"nodes\":[]}]\n```" },
+    { name: "clio chart not JSON", plan: { engine: "mlx", taskKind: "clio-chart" }, text: "Here are three charts." },
+    { name: "plain chat is not checked", plan: { engine: "mlx", taskKind: "chat" }, text: "Hello." },
+    { name: "apple is not checked", plan: { engine: "apple", taskKind: "docmap" }, text: "# Map" },
+  ],
 });
+
+/**
+ * What the Mac route writes for a run of engine events: the data lines of its
+ * SSE answer, parsed, with the per-answer id and clock removed (the only
+ * bytes that differ between two runs).
+ */
+function nodeStream({ device, routes }, item) {
+  let text = "";
+  const res = {
+    headersSent: false, writableEnded: false, socket: null,
+    writeHead() { this.headersSent = true; }, flushHeaders() {},
+    write(chunk) { text += chunk; return true; }, end() { this.writableEnded = true; },
+  };
+  const writer = routes.sseWriter(res, item.modelId, () => {}, (/** @type {string} */ t) => device.deviceOutputCheck(item.plan, t));
+  for (const event of item.events) writer.handle(event);
+  return text.split("\n").filter((line) => line.startsWith("data: ")).map((line) => normalizeLine(line.slice(6)));
+}
+
+/** @param {string} payload */
+export function normalizeLine(payload) {
+  if (payload === "[DONE]") return payload;
+  const value = JSON.parse(payload);
+  delete value.id;
+  delete value.created;
+  return JSON.stringify(value);
+}
 
 /** The original Node modules, loaded fresh from the repo. */
 function originals() {
@@ -193,6 +242,7 @@ function originals() {
   return {
     device: require("../apps/server/server/device-model.js"),
     http: require("../apps/server/server/lib/http.js"),
+    routes: require("../apps/server/server/routes/device-model.js"),
   };
 }
 
@@ -273,7 +323,19 @@ export async function buildCases() {
     code, message, reason,
     expected: JSON.stringify(mods.device.mapHelperError(code, message, reason == null ? undefined : reason)),
   }));
-  return { prepare, appleStatus: appleShaped, builtInStatus: builtInShaped, combined, refusal, helperErrors };
+  const outputChecks = caseInputs.outputChecks.map((item) => {
+    const verdict = mods.device.deviceOutputCheck(item.plan, item.text);
+    return {
+      name: item.name, plan: JSON.stringify(item.plan), text: item.text,
+      expected: JSON.stringify(verdict && { text: verdict.text, repaired: verdict.repaired, validation: mods.device.validationMetrics(verdict) }),
+    };
+  });
+  const streams = caseInputs.streams.map((item) => ({
+    name: item.name, plan: JSON.stringify(item.plan), modelId: item.modelId,
+    events: item.events.map((event) => JSON.stringify(event)),
+    expected: nodeStream(mods, item),
+  }));
+  return { prepare, appleStatus: appleShaped, builtInStatus: builtInShaped, combined, refusal, helperErrors, outputChecks, streams };
 }
 
 export async function writeDeviceRequestBundle(outDir = join(repoRoot, DEFAULT_OUT)) {

@@ -4,6 +4,7 @@
 // including phone viewports), and never fakes a live run.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
@@ -11,7 +12,6 @@ const test = createFeatureTest("writing-demo-teaser");
 const writingDemo = read("app/features/writing-demo.js");
 const teaserSection = writingDemo.split("// ---- Teaser mode")[1] || "";
 const actions = read("app/core/actions.js");
-const indexHtml = read("index.html");
 const appJs = read("app.js");
 const en = read("app/data/translations-en.js");
 const zh = read("app/data/translations-zh.js");
@@ -60,13 +60,36 @@ test.assertIncludes(writingDemo, "writingDemoRunPreflight", "the full demo still
 // System-surface wiring for the shared story (receipts + activity visible
 // without new windows).
 const persistenceStatus = read("app/core/persistence-status.js");
-const finderObjects = read("app/features/finder-objects.js");
 const coordinator = read("app/core/writing-agent-coordinator.js");
 test.assertIncludes(persistenceStatus, "renderAssistantActivityRow", "System Status renders the assistant activity row");
 test.assertIncludes(persistenceStatus, "renderSystemRecentRuns", "System Status renders recent runs");
 test.assertIncludes(persistenceStatus, "dataset.assistantState", "System Status exposes the semantic activity hook");
-test.assertIncludes(finderObjects, "renderRunReceiptInfo", "Get Info renders produced-by provenance");
-test.assertIncludes(finderObjects, "run_receipt_repeat", "Get Info offers Repeat This Run");
+// Get Info's produced-by block, run through the booted desk. The repeat call
+// is spied on the page's own AISystem6RunReceipts service.
+{
+  const { createFileInfoVm, showFile, infoText } = await import("../helpers/file-info-vm.mjs");
+  const vmw = await createFileInfoVm();
+  await showFile(vmw, "fi-receipt");
+  const block = infoText(vmw, "#info-run-receipt-block");
+  test.assert(
+    vmw.run('document.getElementById("info-run-receipt-block").hidden') === false
+      && block.includes(vmw.run('tr("run_receipt_produced_by")'))
+      && block.includes(vmw.run('tr("run_status_completed")')),
+    "Get Info renders produced-by provenance",
+  );
+  const repeat = vmw.run('document.querySelector("#info-run-receipt-block button")');
+  test.assert(repeat && repeat.textContent === vmw.run('tr("run_receipt_repeat")'), "Get Info offers Repeat This Run");
+  // A fabricated receipt cannot really replay, so the desk's own service
+  // answers not-ok and the window says so — proof that the click reached
+  // repeatReceipt with this record. (AISystem6RunReceipts is frozen, so the
+  // service itself cannot be spied on.)
+  vmw.run('document.querySelector("#info-run-receipt-block button").dispatchEvent({ type: "click", target: document.querySelector("#info-run-receipt-block button") })');
+  await vmw.waitFor(() => vmw.run('document.getElementById("status").textContent') === vmw.run('tr("run_receipt_repeat_failed")'));
+  test.assert(
+    vmw.run('document.getElementById("status").textContent') === vmw.run('tr("run_receipt_repeat_failed")'),
+    "Repeat This Run calls the receipt service and reports its answer",
+  );
+}
 test.assertIncludes(coordinator, "reportRunTransition", "writing agent runs feed the activity state");
 
 // The tour is discoverable as an application, never pushed as a carousel or toast.
@@ -283,6 +306,7 @@ function createTeaserRuntime(options = {}) {
     openWindow: () => {},
     closeWindow: () => {},
     getWindow: () => null,
+    AISystem6WindowManager: { getWindow: () => null, getWindowInstance: () => null, isOpen: () => false, list: () => [], focusWindow: () => null, closeWindow: () => {}, maximizeWindow: () => {} },
     focusWindow: () => null,
     writingDemoPlaceWindow: () => {},
     writingDemoClampWindowAboveCaption: () => {},
@@ -309,8 +333,24 @@ function createTeaserRuntime(options = {}) {
       addEventListener: () => {},
       removeEventListener: () => {},
       AISystem6AssistantActivity: { resetForProject: () => {} },
+      AISystem6WindowManager: {
+        getWindow: () => null,
+        getWindowInstance: () => null,
+        isOpen: () => false,
+        list: () => [],
+        focusWindow: () => null,
+        closeWindow: () => {},
+        maximizeWindow: () => {},
+        openWindow: () => {},
+      },
     },
-  });
+  })
+installTrBridge(context);;
+  {const __pd = context; const __w = __pd.window && typeof __pd.window === 'object' ? __pd.window : __pd; __w.AISystem6ProjectDisk = new Proxy({}, { get: (_, key) => (...args) => (typeof __pd[key] === 'function' ? __pd[key](...args) : undefined) });}
+  // Finder-object coordination is lazy (P4 pre-B); resolve it to this world's
+  // own stubs at call time.
+  context.window.AISystem6FinderObjects = new Proxy({}, { get: (_, key) => (...args) => (typeof context[key] === "function" ? context[key](...args) : undefined) });
+
   vm.runInContext(writingDemo, context);
   return {
     context,
@@ -413,7 +453,7 @@ test.assertMatches(
 );
 test.assertMatches(
   writingDemo,
-  /choice === "no"[\s\S]{0,80}handleAction\("open-quick-draft"\)/,
+  /choice === "no"[\s\S]{0,120}window\.AISystem6Actions\.handleAction\("open-quick-draft"\)/,
   "the draft answer opens Quick Draft, the first-win door"
 );
 for (const key of ["teaser_closing_message", "teaser_closing_look_around", "teaser_closing_draft_one"]) {

@@ -1,3 +1,4 @@
+// @ts-check
 // Pure model-task contracts shared by the browser and the Node server.
 // This file intentionally has no DOM, browser-storage, network, or Node runtime dependency.
 
@@ -26,6 +27,15 @@
     "code",
     "table-cell",
   ]);
+  /**
+   * @param {string} id
+   * @param {string} modelRole
+   * @param {string} [outputKind]
+   * @param {string} [writeTarget]
+   * @param {string} [sourcePolicy]
+   * @param {string} [humanizer]
+   * @returns {any}
+   */
   function registerTask(id, modelRole, outputKind = "markdown", writeTarget = "none", sourcePolicy = "registered-only", humanizer = "off") {
     return Object.freeze({
       id,
@@ -191,6 +201,7 @@
     "tools.bureaucracy-captions": registerTask("tools.bureaucracy-captions", "utility", "json"),
     "tools.bureaucracy-captions-markdown": registerTask("tools.bureaucracy-captions-markdown", "utility"),
   });
+  /** @type {Record<string, string>} */
   const taskContractAliases = Object.freeze({
     "quick-draft": "writing.quick-draft",
     // Quick Draft's Traffic track asks for the same JSON shape as the rest of
@@ -311,19 +322,21 @@
   }
   const taskOutputKinds = new Set(["markdown", "plainText", "json", "patch"]);
 
+  /** @param {string} [taskKind] @returns {string} */
   function taskContractId(taskKind = "") {
     const requested = String(taskKind || "chat").trim().toLowerCase() || "chat";
     if (Object.prototype.hasOwnProperty.call(taskContracts, requested)) return requested;
-    if (Object.prototype.hasOwnProperty.call(taskContractAliases, requested)) return taskContractAliases[requested];
+    if (Object.prototype.hasOwnProperty.call(taskContractAliases, requested)) return /** @type {string} */ (taskContractAliases[requested]);
     const error = new Error(`Task unavailable: ${requested}`);
     Object.assign(error, { code: "task-unavailable", taskKind: requested, status: 400 });
     throw error;
   }
 
+  /** @param {any} [payload] @returns {any} */
   function taskContractForPayload(payload = {}) {
     /** @type {Record<string, any>} */
     const source = payload && typeof payload === "object" ? payload : {};
-    const base = taskContracts[taskContractId(source.ai_system6_task_kind)];
+    const base = /** @type {Record<string, any>} */ (taskContracts)[taskContractId(source.ai_system6_task_kind)];
     const explicitKind = taskOutputKinds.has(source.ai_system6_output_kind)
       ? source.ai_system6_output_kind
       : "";
@@ -353,25 +366,33 @@
 
   const taskContractRegistry = Object.freeze({
     require(taskKind = "chat") {
-      return taskContracts[taskContractId(taskKind)];
+      return /** @type {Record<string, any>} */ (taskContracts)[taskContractId(taskKind)];
     },
     forPayload(payload = {}) {
       return taskContractForPayload(payload);
     },
   });
 
+  /**
+   * @param {string} id
+   * @param {string} [language]
+   * @param {string | null} [projectId]
+   * @returns {string}
+   */
   function systemPromptBody(id, language = "en", projectId = null) {
     const lang = String(language).toLowerCase().startsWith("zh") ? "zh" : "en";
     const browserRuntime = globalThis?.window?.AISystem6PromptFilesRuntime;
     let status = "missing";
     let body = "";
     if (browserRuntime && typeof browserRuntime.resolvePromptFile === "function") {
+      /** @type {{ status?: string, body?: string } | null | undefined} */
       const record = browserRuntime.resolvePromptFile(id, projectId, lang);
       status = record?.status || "missing";
-      if (status === "ready") body = record.body;
+      if (status === "ready") body = record?.body || "";
       // The browser is authoritative, including disabled and missing overrides.
       // Never revive a capability with a bundled system prompt after this read.
     } else {
+      /** @type {{ id: string, bodies?: Record<string, string> } | undefined} */
       const record = serverPromptFiles.find((item) => item.id === id);
       body = record?.bodies?.[lang] || "";
       if (String(body).trim()) status = "ready";
@@ -386,7 +407,9 @@
   // Image/audio/file blocks have provider-specific token costs: include their
   // transport metadata, report the missing modality cost, and never pretend
   // that base64 transport bytes are text tokens.
+  /** @param {any} [payload] @param {any} [options] @returns {any} */
   function estimateFinalChatPayloadBudget(payload = {}, options = {}) {
+    /** @param {unknown} value @returns {number} */
     const positive = (value) => {
       const number = Number(value);
       return Number.isSafeInteger(number) && number > 0 ? number : 0;
@@ -399,6 +422,7 @@
     ].map(positive).filter(Boolean);
     const contextLimit = limits.length ? Math.min(...limits) : 0;
     let unknownModalities = 0;
+    /** @param {any} value @returns {any} */
     const budgetContentBlock = (value) => {
       if (value && typeof value === "object" && !Array.isArray(value)) {
         if (["image_url", "image", "input_image", "input_audio", "audio", "file", "input_file"].includes(value.type)) {
@@ -408,6 +432,7 @@
       }
       return value;
     };
+    /** @type {Record<string, any>} */
     const wireInput = {};
     for (const field of ["messages", "tools", "functions", "tool_choice", "function_call", "response_format", "json_schema"]) {
       if (payload[field] !== undefined) wireInput[field] = payload[field];
@@ -474,7 +499,7 @@
         [clean.indexOf("["), clean.lastIndexOf("]")],
       ];
       for (const [start, end] of candidates) {
-        if (start < 0 || end <= start) continue;
+        if (start === undefined || end === undefined || start < 0 || end <= start) continue;
         try {
           return JSON.parse(clean.slice(start, end + 1));
         } catch {}
@@ -483,6 +508,12 @@
     }
   }
 
+  /**
+   * @param {string} text
+   * @param {string} [name]
+   * @param {string | null} [projectId]
+   * @returns {any[]}
+   */
   function buildImportRepairMessages(text, name = "Untitled", projectId = null) {
     return [
       {
@@ -523,6 +554,12 @@
     ];
   }
 
+  /**
+   * @param {any[]} [blocks]
+   * @param {string} [mode]
+   * @param {string | null} [projectId]
+   * @returns {any[]}
+   */
   function buildSubtitleMessages(blocks = [], mode = "en", projectId = null) {
     const target = mode === "tw" ? "natural Taiwan Traditional Chinese" : "natural English";
     return [
@@ -586,6 +623,11 @@
     return 1600;
   }
 
+  /**
+   * @param {string} modelName
+   * @param {any} [options]
+   * @returns {any}
+   */
   function localChatDefaults(modelName, options = {}) {
     const model = String(modelName || "");
     const taskKind = String(options.taskKind || "chat").toLowerCase();
@@ -710,13 +752,16 @@
   function eli5ReviewMarkdown(data = {}, language = "zh") {
     const zh = String(language || "").toLowerCase().startsWith("zh");
     const source = data && typeof data === "object" ? data : {};
-    const typeLabels = eli5ReviewLabels(language);
+    const typeLabels = /** @type {Record<string, string>} */ (eli5ReviewLabels(language));
+    /** @type {Record<string, string>} */
     const premiseLabels = zh
       ? { sound: "前提成立", needs_correction: "前提需要纠正", uncertain: "前提不确定" }
       : { sound: "Premise sound", needs_correction: "Premise needs correction", uncertain: "Premise uncertain" };
+    /** @type {Record<string, string>} */
     const verdictLabels = zh
       ? { clear: "已经清楚", needs_revision: "需要修改" }
       : { clear: "Clear", needs_revision: "Needs revision" };
+    /** @param {unknown} value @returns {string} */
     const cell = (value) => String(value || "")
       .replace(/\|/g, "\\|")
       .replace(/\r?\n/g, " ")

@@ -1720,6 +1720,10 @@ body:has(.shutdown-screen:not(.is-hidden)) .dictation-field-button {
   min-width: 0;
   min-height: 0;
   container-type: size;
+  /* The fit's 0.1 floor can leave the scaled page taller than a very short
+     room (o54: room [614, 62] wants 0.086, gets 0.1). The room clips instead
+     of spilling the slide over what is behind the window. */
+  overflow: clip;
 }
 
 .clio-stage-rail {

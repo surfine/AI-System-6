@@ -26,9 +26,10 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 const test = createFeatureTest("writing-flow-linkage");
 
 const writingFlow = read("app/features/writing-flow.js");
+// Section Drafts window behaviour is proven by createAppBootVm below — do not
+// re-read packages/desk-islands/src/windows/section-drafts for lane-1 pins.
 const documentsChat = read("app/features/documents-chat.js");
 const windowManager = read("app/core/window-manager.js");
-const teachtextAccessories = read("app/features/teachtext-accessories.js");
 const wireup = read("app/core/wireup.js");
 const actions = read("app/core/actions.js");
 const config = read("app/core/config.js");
@@ -65,22 +66,101 @@ test.assertIncludes(writingFlow, "shouldSyncProjectOutlineAsManuscript()", "the 
 test.assertIncludes(documentsChat, "if (typeof applyManuscriptEditability === \"function\") applyManuscriptEditability();", "changing workflow state re-applies manuscript editability");
 
 // --- Visible owner indicator (answers the silent-divergence complaint) ---
-test.assertIncludes(teachtextAccessories, "teachtext_mode_readonly_draft", "read-only drafting manuscript shows a visible owner hint");
-test.assertMatches(
-  teachtextAccessories,
-  /function ensureTeachTextManuscriptTab[\s\S]*getDocumentTabs\("teachText", project\)[\s\S]*find\(\(tab\) => tab\.role === "manuscript"\)[\s\S]*if \(existing \|\| typeof upsertDocumentTab/,
-  "manuscript activation reuses the normalized tab before the displayed tab state is captured",
-);
+test.assertIncludes(read("app/data/translations-en.js"), "teachtext_mode_readonly_draft", "read-only drafting manuscript shows a visible owner hint");
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run(`
+    projects.length = 0;
+    projects.push({ id: "wf-p", name: "W", documentTabs: [], activeDocumentTabIds: {} });
+    activeProjectId = "wf-p";
+    isProjectMounted = true;
+    const first = ensureTeachTextManuscriptTab();
+    const second = ensureTeachTextManuscriptTab();
+    window.__wfTabs = {
+      same: first && second && first.id === second.id,
+      role: first?.role,
+      count: getDocumentTabs("teachText").filter((tab) => tab.role === "manuscript").length,
+    };
+  `);
+  test.assert(
+    vmw.run("window.__wfTabs.same === true && window.__wfTabs.count === 1"),
+    "manuscript activation reuses the normalized tab before the displayed tab state is captured",
+  );
+}
 test.assertIncludes(writingFlow, "if (typeof updateTeachTextDeskState === \"function\") updateTeachTextDeskState();", "owner indicator refreshes when editability changes");
 
 // --- The manuscript is its own phase, not a stop the spine skips ---
 test.assertIncludes(writingFlow, 'if (manuscriptOwnsProjectDraft()) return "manuscript";', "the manuscript phase sits between drafting and review");
 test.assertIncludes(writingFlow, "function manuscriptOwnsProjectDraft", "the manuscript phase is a project fact, not a file label");
 test.assertIncludes(writingFlow, 'return manuscriptPhase() !== "drafting";', "ownership leaves Section Drafts as soon as the manuscript phase starts");
-test.assertIncludes(writingFlow, "function applySectionDraftEditability", "the drafts get the mirror-image read-only rule");
 test.assertIncludes(writingFlow, "function sectionDraftsAreLockedProjection", "a manuscript-owned document makes Section Drafts read-only, so there is never a second editable copy");
-test.assertIncludes(writingFlow, "section_draft_readonly_manuscript", "the locked Section Drafts window says who holds the text");
 test.assertIncludes(writingFlow, "const draftsOwnDocument = manuscriptPhase() === \"drafting\";", "a read-only draft holding focus cannot claim the pipeline source");
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run(`
+    projects.length = 0;
+    projects.push({
+      id: "sd-p", name: "Section Drafts", outline: "", drafts: [], scraps: [], flowState: {},
+      documentTabs: [], activeDocumentTabIds: {},
+    });
+    activeProjectId = "sd-p"; isProjectMounted = true;
+  `);
+  await vmw.run("AISystem6LazyLoader.ensureWritingFlowModule()");
+  vmw.run(`
+    renderDraftSectionSource([]);
+    window.__sdEmpty = {
+      disabled: Boolean(draftSectionSelectEl?.disabled),
+      reason: String(draftSectionSelectEl?.dataset?.balloonHelpDisabled || ""),
+      buttonReason: String(draftSectionSelectEl?.closest(".select-wrap")?.querySelector(":scope > .system-select-button")?.dataset?.balloonHelpDisabled || ""),
+    };
+  `);
+  test.assert(
+    vmw.run(`window.__sdEmpty.disabled === true && window.__sdEmpty.reason === "balloon_draft_needs_section"`),
+    "the Section Drafts window owns one grey helper for the Section Drafts picker",
+  );
+  test.assert(
+    vmw.run(`window.__sdEmpty.reason === "balloon_draft_needs_section"`),
+    "the grey Section Drafts picker says a section comes first",
+  );
+
+  vmw.run(`
+    getActiveProject().outline = "## One {#sec001}\\n\\nbody\\n";
+    getActiveProject().drafts = [{ sectionId: "sec001", body: "draft words", sourceOutlineSection: "One" }];
+    getActiveProject().manuscriptOwnsDraft = false;
+    selectedDraftIndex = 0;
+    ensureTeachTextManuscriptTab();
+    if (typeof setTeachTextFileLabel === "function") setTeachTextFileLabel("draft", { persist: false, confirmed: true });
+    else teachTextWorkflowState = "draft";
+    AISystem6WritingFlow.renderPipeline();
+    applySectionDraftEditability();
+    window.__sdDrafting = {
+      locked: sectionDraftsAreLockedProjection() === true,
+      readonlyClass: draftBodyInput?.classList.contains("manuscript-readonly") === true,
+      label: String(draftSectionLabelEl?.textContent || ""),
+    };
+    getActiveProject().manuscriptOwnsDraft = true;
+    applySectionDraftEditability();
+    window.__sdManuscript = {
+      locked: sectionDraftsAreLockedProjection() === true,
+      readonlyClass: draftBodyInput?.classList.contains("manuscript-readonly") === true,
+      label: String(draftSectionLabelEl?.textContent || ""),
+      hint: tr("section_draft_readonly_manuscript"),
+    };
+  `);
+  test.assert(
+    vmw.run(`window.__sdDrafting.locked === false && window.__sdDrafting.readonlyClass === false`)
+      && vmw.run(`window.__sdManuscript.locked === true && window.__sdManuscript.readonlyClass === true`),
+    "the drafts get the mirror-image read-only rule",
+  );
+  test.assert(
+    vmw.run(`window.__sdManuscript.label.includes(window.__sdManuscript.hint)`),
+    "the locked Section Drafts window says who holds the text",
+  );
+}
 
 // --- Next-button spine + paired workspaces ---
 test.assertIncludes(html, 'data-action="advance-drafts-to-manuscript"', "Section Drafts forwards to the manuscript, the route's next stop");
@@ -111,7 +191,7 @@ test.assertMatches(
 );
 test.assertMatches(
   writingFlow,
-  /async function advanceManuscriptToReview\(\)[\s\S]*?showSystemModal\(t\("final_label_confirm"\)[\s\S]*?savePipelineData\(\);/,
+  /async function advanceManuscriptToReview\(\)[\s\S]*?showSystemModal\(tr\("final_label_confirm"\)[\s\S]*?savePipelineData\(\);/,
   "the finalize question is asked before the step writes anything",
 );
 test.assertIncludes(writingFlow, "async function returnDocumentToSectionDrafts", "the manuscript phase is reversible");
@@ -126,8 +206,8 @@ test.assertNotIncludes(documentsChat, "await closeWindow(\"teachText\", true);",
 // --- Focus-loss fallback markers (subordinate to phase) ---
 test.assertIncludes(writingFlow, "let lastEditedWritingSurface", "keeps a focus-loss fallback marker");
 test.assertIncludes(writingFlow, "lastEditedWritingSurface = null;", "renderPipeline clears the marker on project switch");
-test.assertIncludes(wireup, "noteWritingSurfaceEdit(\"draft\")", "draft edits update the marker");
-test.assertIncludes(wireup, "noteWritingSurfaceEdit(\"manuscript\")", "manuscript edits update the marker");
+test.assertIncludes(wireup, "window.AISystem6WritingFlow?.noteWritingSurfaceEdit?.(\"draft\")", "draft edits update the marker");
+test.assertIncludes(wireup, "window.AISystem6WritingFlow?.noteWritingSurfaceEdit?.(\"manuscript\")", "manuscript edits update the marker");
 
 // --- Stop 6: the terminus stays on the map ----------------------------------
 // The route charter ends at the Project CD, so the rail shows the finish line

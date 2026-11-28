@@ -61,7 +61,7 @@ async function boot(browser, { dataset, theme, w, h }) {
 }
 
 const closeAll = (page) => page.evaluate(() => {
-  document.querySelectorAll(".window:not(.is-hidden)").forEach((win) => { try { closeWindow(win.dataset.window, true); } catch { /* keep going */ } });
+  document.querySelectorAll(".window:not(.is-hidden)").forEach((win) => { try { window.AISystem6WindowManager.closeWindow(win.dataset.window, true); } catch { /* keep going */ } });
   document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
 });
 
@@ -104,7 +104,7 @@ for (const dataset of datasets) for (const theme of themes) for (const vp of vie
       });
     }
     // Finder: root, then inside Documents, each as icons and as a list.
-    await page.evaluate(() => openWindow("projects"));
+    await page.evaluate(() => window.AISystem6WindowManager.openWindow("projects"));
     await page.waitForTimeout(800);
     await shoot(page, `${tag}-finder-icon.png`);
     await page.locator('.window[data-window="projects"] .view-btn[aria-label="List view"]').click().catch(() => {});
@@ -138,13 +138,13 @@ for (const dataset of datasets) for (const theme of themes) for (const vp of vie
         return true;
       });
       if (picked) await shoot(page, `${tag}-info-file.png`);
-      await page.evaluate(() => closeWindow("fileInfo", true));
+      await page.evaluate(() => window.AISystem6WindowManager.closeWindow("fileInfo", true));
     }
     // Get Info on the project disk itself.
     await page.evaluate(() => { try { openProjectInfo(); } catch (e) { console.log(e); } });
     await shoot(page, `${tag}-info-disk.png`);
     await closeAll(page);
-    await page.evaluate(() => openWindow("trash"));
+    await page.evaluate(() => window.AISystem6WindowManager.openWindow("trash"));
     await page.waitForTimeout(800);
     await shoot(page, `${tag}-trash.png`);
   } catch (error) {

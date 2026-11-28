@@ -13,22 +13,37 @@
 
 import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
 
 const test = createFeatureTest("tab-reorder-keyboard");
 const source = read("app/features/project-disk.js");
 const vmw = createAppBootVm();
 const ctx = vmw.context;
+// project-disk.js keeps its names private now, and the helper under test is one
+// of them. The contract is about the helper's own arithmetic, so the module's
+// body is evaluated at the top level of the booted desk (unwrapSeamModule)
+// where the real function can be called.
+test.assert(
+  /\nfunction bindTabReorderKeys\(handle, tab, visibleTabs, onMove\) \{/.test(source),
+  "the tab reorder helper is part of the eager project-disk module",
+);
+vmw.run(unwrapSeamModule(source));
 test.assert(
   typeof ctx.bindTabReorderKeys === "function",
-  "the tab reorder helper is part of the eager application bundle",
+  "the helper is reachable once the module body runs in the booted desk",
 );
 
 // Both renderings of the same tab state have to carry it: the vertical rail
-// and the compact title-bar stack.
+// and the compact title-bar stack. Both are Preact islands that hand Alt+arrows
+// back to tdiReorderKey through their host.
+const islandRail = read("packages/desk-islands/src/islands/tdi-tabs.tsx");
+const islandStack = read("packages/desk-islands/src/islands/tdi-document-stack.tsx");
 test.assert(
-  source.includes("bindTabReorderKeys(open, tab, visibleTabs, onMove)")
-  && source.includes("bindTabReorderKeys(button, tab, visibleTabs, onMove)"),
-  "both the popover stack and the tab rail bind the keyboard reorder",
+  source.includes("tdiReorderKey(event, byId.get(id), visibleTabs,")
+  && islandRail.includes("onKeyDown={movable ? (event) => host.reorderKey(event, id) : undefined}")
+  && islandStack.includes("if (movable) host.reorderKey(event, item.id)")
+  && source.includes('handle.addEventListener("keydown", (/** @type {any} */ event) => tdiReorderKey(event, tab, visibleTabs, onMove));'),
+  "both the popover stack and the tab rail bind the keyboard reorder, through one handler",
 );
 
 function run(tabs, index, event) {

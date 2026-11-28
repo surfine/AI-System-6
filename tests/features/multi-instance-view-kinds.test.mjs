@@ -44,7 +44,7 @@ const translationsZh = read("app/data/translations-zh.js");
 const KIND_MODULES = Object.freeze({
   docMap: "app/features/docmap.js",
   reader: "app/features/reader.js",
-  timeMachine: "app/features/time-machine.js",
+  timeMachine: "packages/desk-islands/src/windows/time-machine/window.ts",
 });
 const WHITELIST = Object.keys(KIND_MODULES).sort();
 
@@ -107,7 +107,7 @@ for (const view of VIEW_KINDS) {
     ["addEventListener", `${view.kind}'s builder wires no listener`],
     ["registerApplication", `${view.kind}'s builder registers no application`],
     ["registerCommand", `${view.kind}'s builder registers no command`],
-    ["openWindow(", `${view.kind}'s builder opens no window of its own`],
+    ["window.AISystem6WindowManager.openWindow(", `${view.kind}'s builder opens no window of its own`],
   ]) {
     test.assert(!code.includes(needle), message);
   }
@@ -145,7 +145,7 @@ assert.deepEqual(whitelistNow, [...WHITELIST].sort(), "the population this asser
 // liquid-cover.js declares `mount: open` and open() calls openWindow. A check
 // that cannot fail proves nothing, so this one is proven to fire first.
 test.assert(
-  opensItsOwnWindow(read("app/features/liquid-cover.js")),
+  opensItsOwnWindow(read("packages/desk-islands/src/windows/liquid-cover/window.ts")),
   "the self-mount detector fires on the module that really self-mounts",
 );
 
@@ -156,7 +156,7 @@ for (const kind of WHITELIST) {
   //    open path that called the hook.
   for (const [field, value] of Object.entries(record)) {
     if (typeof value !== "string") continue;
-    test.assert(!value.includes("openWindow("), `${kind}'s registry ${field} opens no window`);
+    test.assert(!value.includes("window.AISystem6WindowManager.openWindow("), `${kind}'s registry ${field} opens no window`);
   }
   // 2. The kind's own module mounts something, and that something does not open
   //    the kind's window (docMap declares no mount at all; reader's and Time
@@ -206,7 +206,7 @@ nodeTest("the second DocMap window is a read-only view of the same map", async (
   assert.equal(svg.style.pointerEvents, "none", "the pointer never reaches the drawing: no fold, no pick, no zoom");
   assert.ok(win.querySelector(".docmap-markmap-frame"), "and the frame it draws in");
   assert.notEqual(
-    h.run(`getWindow("docMap").querySelector("h2").textContent`),
+    h.run(`window.AISystem6WindowManager.getWindow("docMap").querySelector("h2").textContent`),
     win.querySelector("h2").textContent,
     "the view's title differs from the main instance's",
   );
@@ -248,7 +248,7 @@ nodeTest("the second Time Machine window is a read-only view of the same history
   assert.ok(stops[0].textContent.includes("example.com/old"), "in order");
   assert.equal(stops[1].getAttribute("aria-current"), "true", "with the page above marked as the current stop");
   assert.notEqual(
-    h.run(`getWindow("timeMachine").querySelector("h2").textContent`),
+    h.run(`window.AISystem6WindowManager.getWindow("timeMachine").querySelector("h2").textContent`),
     win.querySelector("h2").textContent,
     "the view's title differs from the main instance's",
   );
@@ -272,7 +272,7 @@ for (const view of VIEW_KINDS) {
     assert.ok(win.dataset.windowInstance && win.dataset.windowInstance !== "main", "stamped with its own instance id");
     assert.ok(win.classList.contains("window"), "a window element like any other");
     assert.ok(!win.classList.contains("is-hidden"), "revealed through the one open path");
-    assert.notEqual(h.run(`getWindow(${JSON.stringify(view.kind)})`), win, "getWindow still answers the main instance");
+    assert.notEqual(h.run(`window.AISystem6WindowManager.getWindow(${JSON.stringify(view.kind)})`), win, "getWindow still answers the main instance");
     const count = h.run(`document.querySelectorAll('.window[data-window="${view.kind}"]').length`);
     assert.equal(count, 2, `two ${view.kind} windows on the desk`);
     const again = await api.open(view.kind, { instance: win.dataset.windowInstance });
@@ -286,10 +286,10 @@ for (const view of VIEW_KINDS) {
     await h.settleBoot();
     await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
     const api = h.context.window.AISystem6WindowInstances;
-    await h.run(`openWindow(${JSON.stringify(view.kind)})`);
+    await h.run(`window.AISystem6WindowManager.openWindow(${JSON.stringify(view.kind)})`);
     const instance = await api.open(view.kind);
     assert.ok(instance, "the second instance exists before the capture");
-    h.run(`focusWindow(document.querySelector('.window[data-window="${view.kind}"][data-window-instance]'))`);
+    h.run(`window.AISystem6WindowManager.focusWindow(document.querySelector('.window[data-window="${view.kind}"][data-window-instance]'))`);
     h.context.scheduleWorkingSessionSave = () => {};
     h.context.isWindowPinned = () => false;
     const captured = h.run("captureWindowWorkingSession()");
@@ -301,8 +301,8 @@ for (const view of VIEW_KINDS) {
       "the records carry main and the second instance's id",
     );
 
-    h.run(`closeWindow(${JSON.stringify(view.kind)}, true)`);
-    h.run(`closeWindow(${JSON.stringify(view.kind)}, true, ${JSON.stringify(instance.dataset.windowInstance)})`);
+    h.run(`window.AISystem6WindowManager.closeWindow(${JSON.stringify(view.kind)}, true)`);
+    h.run(`window.AISystem6WindowManager.closeWindow(${JSON.stringify(view.kind)}, true, ${JSON.stringify(instance.dataset.windowInstance)})`);
     await h.run(`restoreWindowWorkingSession(${JSON.stringify({
       activeAppId: view.kind,
       activeWindowName: view.kind,
@@ -311,7 +311,7 @@ for (const view of VIEW_KINDS) {
 
     const restored = h.run(`document.querySelectorAll('.window[data-window="${view.kind}"]').length`);
     assert.equal(restored, 2, `both ${view.kind} windows returned (got ${restored})`);
-    assert.ok(h.run(`getWindow(${JSON.stringify(view.kind)})`) !== null, "the main instance is back, bare");
+    assert.ok(h.run(`window.AISystem6WindowManager.getWindow(${JSON.stringify(view.kind)})`) !== null, "the main instance is back, bare");
     const secondBack = h.run(`document.querySelector('.window[data-window="${view.kind}"][data-window-instance]')`);
     assert.ok(secondBack, "the second instance returned with its own element");
     assert.equal(secondBack.dataset.windowInstance, instance.dataset.windowInstance, "stamped with the saved id");
@@ -324,13 +324,13 @@ for (const view of VIEW_KINDS) {
     await h.settleBoot();
     await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
     await h.run(`ensureLazySystemModule("app/core/window-minimize.js", "AISystem6WindowMinimizeLoaded")`);
-    await h.run(`openWindow(${JSON.stringify(view.kind)})`);
+    await h.run(`window.AISystem6WindowManager.openWindow(${JSON.stringify(view.kind)})`);
     const instance = await h.context.window.AISystem6WindowInstances.open(view.kind);
-    const main = h.run(`getWindow(${JSON.stringify(view.kind)})`);
+    const main = h.run(`window.AISystem6WindowManager.getWindow(${JSON.stringify(view.kind)})`);
     assert.ok(instance, "the second window exists");
 
     // The walk is element-keyed, so it separates the two windows of one kind.
-    h.run(`focusWindow(getWindow(${JSON.stringify(view.kind)}))`);
+    h.run(`window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow(${JSON.stringify(view.kind)}))`);
     assert.equal(h.run(`document.querySelector(".window.is-active")`), main, "the main instance is in front");
     assert.equal(h.run("cycleApplicationWindows(1)"), true, "the walk moves");
     assert.equal(h.run(`document.querySelector(".window.is-active")`), instance, "the walk landed on the view's own element");
@@ -338,7 +338,7 @@ for (const view of VIEW_KINDS) {
     assert.equal(h.run(`document.querySelector(".window.is-active")`), main, "and back to the main instance");
 
     h.run(`(function () {
-      getWindow(${JSON.stringify(view.kind)}).classList.add("is-minimized");
+      window.AISystem6WindowManager.getWindow(${JSON.stringify(view.kind)}).classList.add("is-minimized");
       document.querySelector('.window[data-window="${view.kind}"][data-window-instance]').classList.add("is-minimized");
     })()`);
     const keys = h.run(`AISystem6WindowMinimize.rows()
@@ -364,10 +364,10 @@ function opensItsOwnWindow(source) {
   const mount = /mount:\s*([^,\n}]+)/.exec(code.slice(at));
   if (!mount) return false;
   const value = mount[1].trim();
-  if (value.includes("openWindow(")) return true;
+  if (value.includes("window.AISystem6WindowManager.openWindow(")) return true;
   const named = /^([A-Za-z_$][\w$]*)$/.exec(value);
   if (!named) return false;
-  return functionBody(code, named[1]).includes("openWindow(");
+  return functionBody(code, named[1]).includes("window.AISystem6WindowManager.openWindow(");
 }
 
 // The body of `function <name>(…) { … }`, by brace counting — the module's
@@ -415,7 +415,7 @@ async function openSecondWindow(kind, booted = null) {
 // executing case starts with (the identity layer loads on demand).
 async function openInstanceOn(h, kind) {
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
-  await h.run(`openWindow(${JSON.stringify(kind)})`);
+  await h.run(`window.AISystem6WindowManager.openWindow(${JSON.stringify(kind)})`);
   return h.context.window.AISystem6WindowInstances.open(kind);
 }
 
@@ -456,8 +456,8 @@ function assertStructuralReadOnly(win) {
 }
 
 async function closeViewAndKeepMain(h, kind, win) {
-  await h.run(`closeWindow(${JSON.stringify(kind)}, false, ${JSON.stringify(win.dataset.windowInstance)})`);
-  assert.ok(!h.run(`getWindow(${JSON.stringify(kind)}).classList.contains("is-hidden")`), "closing the view leaves the main instance open");
+  await h.run(`window.AISystem6WindowManager.closeWindow(${JSON.stringify(kind)}, false, ${JSON.stringify(win.dataset.windowInstance)})`);
+  assert.ok(!h.run(`window.AISystem6WindowManager.getWindow(${JSON.stringify(kind)}).classList.contains("is-hidden")`), "closing the view leaves the main instance open");
   assert.ok(win.classList.contains("is-hidden"), "the view itself is the window that closed");
 }
 

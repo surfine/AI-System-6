@@ -16,7 +16,7 @@ const en = read("app/data/translations-en.js");
 test.assertIncludes(html, 'data-action="review-mingming-section"', "Review Desk exposes the Mingming perspective command");
 test.assertIncludes(html, 'data-i18n="review_mingming_section"', "Mingming review command is localized");
 test.assertIncludes(actions, '"review-mingming-section": reviewSectionAsMingming', "Review Desk command routes to Mingming review");
-test.assertIncludes(persistenceStatus, '"mingming-review-section": { label: t("review_desk"), windowName: "reviewDesk" }', "Mingming review receipt returns to Review Desk");
+test.assertIncludes(persistenceStatus, '"mingming-review-section": { label: tr("review_desk"), windowName: "reviewDesk" }', "Mingming review receipt returns to Review Desk");
 
 test.assertIncludes(translation, "function reviewSectionAsMingming()", "Mingming review has a dedicated implementation");
 test.assertIncludes(translation, "buildMingmingReviewPrompt", "Mingming review uses the shared prompt builder");
@@ -67,13 +67,38 @@ test.assertIncludes(en, 'review_mingming_section: "Review as the Reader"', "Engl
 // because a claim can rest on one — but only those. An album image the writer
 // never placed is not part of the draft, so a finding about it would be a
 // finding about something the reader will never see.
-const teachTextAccessories = read("app/features/teachtext-accessories.js");
 const outlineClaim = read("app/features/outline-claim.js");
 const hkrr = read("app/features/hkrr-review.js");
 const handoff = read("app/features/mingming-handoff-review.js");
 
-test.assertIncludes(teachTextAccessories, "function teachTextFiguresReferencedIn", "the album can report only the figures a draft cites");
-test.assertIncludes(teachTextAccessories, "aisystem6-image:", "cited figures are found by the manuscript's own reference form");
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run(`
+    projects.length = 0;
+    projects.push({ id: "fig-p", name: "Figs", documentTabs: [], activeDocumentTabIds: {} });
+    activeProjectId = "fig-p";
+    isProjectMounted = true;
+  `);
+  test.assert(
+    vmw.run('typeof teachTextFiguresReferencedIn === "function"'),
+    "the album can report only the figures a draft cites",
+  );
+  test.assert(
+    vmw.run(`(() => {
+      saveImageAttachments([{
+        id: "fig-1", projectId: activeProjectId, surface: "teachtext",
+        name: "f.png", type: "image/png",
+        dataUrl: "data:image/png;base64,aa", previewDataUrl: "data:image/png;base64,aa",
+        createdAt: new Date().toISOString(), size: 4, previewSize: 4,
+      }]);
+      const cited = teachTextFiguresReferencedIn("See ![x](aisystem6-image:fig-1) here");
+      return Array.isArray(cited) && cited.some((a) => a.id === "fig-1");
+    })()`),
+    "cited figures are found by the manuscript's own reference form",
+  );
+}
 for (const [pass, source] of [
   ["style", translation],
   ["claim check", outlineClaim],

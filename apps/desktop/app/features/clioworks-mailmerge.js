@@ -1,3 +1,4 @@
+// @ts-check
 /* ClioWorks 邮件合并 (features/clioworks-mailmerge.js): ClioWrite 文件 › 邮件合并…
  * — one template, one data source, one clean .docx per row.
  *
@@ -13,7 +14,7 @@
  * print dialog — with every copy rendered into a hidden print stack first.
  * No conditional blocks, no rules, no mail is sent: the output is files.
  *
- * Two halves, one lazy package (config.js ensureClioworksMailMergeModule,
+ * Two halves, one lazy package (config.js window.AISystem6LazyLoader.ensureClioworksMailMergeModule,
  * riding the shared ClioWrite sheet):
  *   engine — placeholder scanning, row instantiation, file naming, the
  *     docx bytes. Headless and dependency-injected: the contract drives it
@@ -39,9 +40,10 @@
   const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
   const PREVIEW_CHARS = 160;
 
-  const fn = (target, name) => !!target && typeof target[name] === 'function';
-  const tr = (key, ...args) => (typeof root.t === 'function' ? root.t(key, ...args) : key);
-  const status = (text) => { if (typeof setStatus === 'function') setStatus(text); };
+  const fn = (/** @type {any} */ target, /** @type {any} */ name) => !!target && typeof target[name] === 'function';
+  /** @param {string} key @param {...any} args @returns {string} */
+  const tr = (key, ...args) => (typeof root.tr === 'function' ? root.tr(key, ...args) : key);
+  const status = (/** @type {any} */ text) => { if (typeof setStatus === 'function') setStatus(text); };
 
   /* ------------------------------------------------------ placeholder scanning */
 
@@ -55,6 +57,7 @@
    */
   function parsePlaceholders(text) {
     const src = String(text == null ? '' : text);
+    /** @type {any[]} */
     const order = [];
     const counts = new Map();
     let i = 0;
@@ -69,7 +72,7 @@
       else { counts.set(name, 1); order.push(name); }
       i = end + 1;
     }
-    return order.map((name) => ({ name, count: counts.get(name) }));
+    return order.map((/** @type {any} */ name) => ({ name, count: counts.get(name) }));
   }
 
   /* -------------------------------------------------------- the data source */
@@ -84,18 +87,19 @@
    */
   function gridToTable(grid) {
     const rows = (Array.isArray(grid) ? grid : [])
-      .map((row) => (Array.isArray(row) ? row : []).map((cell) => String(cell && typeof cell === 'object' && cell.text != null ? cell.text : cell == null ? '' : cell)));
+      .map((/** @type {any} */ row) => (Array.isArray(row) ? row : []).map((/** @type {any} */ cell) => String(cell && typeof cell === 'object' && cell.text != null ? cell.text : cell == null ? '' : cell)));
     const indexByName = new Map();
+    /** @type {any[]} */
     const columns = [];
     if (rows.length) {
-      rows[0].forEach((value, index) => {
+      /** @type {any} */ (rows[0]).forEach((/** @type {any} */ value, /** @type {any} */ index) => {
         const name = String(value).trim();
         if (!name || indexByName.has(name)) return;
         indexByName.set(name, index);
         columns.push(name);
       });
     }
-    const records = rows.slice(1).filter((row) => row.some((value) => value !== ''));
+    const records = rows.slice(1).filter((/** @type {any} */ row) => row.some((/** @type {any} */ value) => value !== ''));
     return { columns, records, indexByName };
   }
 
@@ -106,7 +110,8 @@
    * back by its own parser — both faces the workbook already owns.
    * @returns {{grid: any[][]} & {label?: string, range?: string} | {reason: string}}
    */
-  function workbookGrid(session, { whole = false } = {}) {
+  /** @param {any} session @param {{ whole?: boolean }} [options] @returns {any} */
+function workbookGrid(session, { whole = false } = {}) {
     if (!fn(session, 'copyRegion')) return { reason: 'no-session' };
     const label = String(session.mountedName || session.fileName || '');
     if (!whole) {
@@ -137,7 +142,7 @@
       const { text } = csv.decodeText(bytes);
       return { grid: csv.parseCsv(text, csv.delimiterFor(file.name, text)), label: String(file.name || '') };
     } catch (error) {
-      return { reason: 'read-failed', message: String(error && error.message || error) };
+      return { reason: 'read-failed', message: String(error && /** @type {any} */ (error).message || error) };
     }
   }
 
@@ -152,6 +157,7 @@
    * @returns {string}
    */
   function templateMarkdownFromBlocks(blocks) {
+    /** @type {any[]} */
     const out = [];
     for (const block of Array.isArray(blocks) ? blocks : []) {
       if (!block || block.kind === 'paragraph') {
@@ -159,15 +165,15 @@
         if (!text.trim()) { out.push(''); continue; }
         const level = Number(block.headingLevel || 0);
         if (level >= 1 && level <= 3) out.push('#'.repeat(level) + ' ' + text);
-        else if (block.list && (block.list.kind === 'bullet' || block.list.kind === 'number')) {
-          out.push('  '.repeat(Math.max(0, Number(block.list.level) || 0)) + (block.list.kind === 'bullet' ? '- ' : '1. ') + text);
+        else if (block.list && (/** @type {any} */ (block.list).kind === 'bullet' || /** @type {any} */ (block.list).kind === 'number')) {
+          out.push('  '.repeat(Math.max(0, Number(/** @type {any} */ (block.list).level) || 0)) + (/** @type {any} */ (block.list).kind === 'bullet' ? '- ' : '1. ') + text);
         } else out.push(text);
       } else if (block.kind === 'table') {
-        const cells = (Array.isArray(block.rows) ? block.rows : []).map((row) => (Array.isArray(row) ? row : []).map((cell) => String(cell && cell.text != null ? cell.text : '').replace(/\r?\n/g, ' ').replace(/\|/g, '/')));
+        const cells = (Array.isArray(block.rows) ? block.rows : []).map((/** @type {any} */ row) => (Array.isArray(row) ? row : []).map((/** @type {any} */ cell) => String(cell && cell.text != null ? cell.text : '').replace(/\r?\n/g, ' ').replace(/\|/g, '/')));
         if (!cells.length) continue;
-        const width = cells.reduce((n, row) => Math.max(n, row.length), 0);
+        const width = cells.reduce((/** @type {any} */ n, /** @type {any} */ row) => Math.max(n, row.length), 0);
         if (!width) continue;
-        const padded = cells.map((row) => { const copy = row.slice(); while (copy.length < width) copy.push(''); return copy; });
+        const padded = cells.map((/** @type {any} */ row) => { const copy = row.slice(); while (copy.length < width) copy.push(''); return copy; });
         out.push('| ' + padded[0].join(' | ') + ' |');
         out.push('|' + ' --- |'.repeat(width));
         for (let r = 1; r < padded.length; r += 1) out.push('| ' + padded[r].join(' | ') + ' |');
@@ -192,8 +198,9 @@
    */
   function instantiate(template, table, record) {
     const src = String(template == null ? '' : template);
-    const indexByName = (table && table.indexByName) || new Map();
+    const indexByName = /** @type {any} */ (table)?.indexByName || new Map();
     const values = Array.isArray(record) ? record : [];
+    /** @type {any[]} */
     const missing = [];
     let out = '';
     let i = 0;
@@ -205,7 +212,7 @@
       const name = src.slice(at + 1, end);
       if (!name || name.includes(OPEN)) { out += src.slice(i, at + 1); i = at + 1; continue; }
       if (indexByName.has(name)) {
-        out += src.slice(i, at) + String(values[indexByName.get(name)] == null ? '' : values[indexByName.get(name)]);
+        out += src.slice(i, at) + String(/** @type {any[]} */ (values)[indexByName.get(name)] == null ? '' : /** @type {any[]} */ (values)[indexByName.get(name)]);
       } else {
         out += src.slice(i, end + 1);
         if (!missing.includes(name)) missing.push(name);
@@ -239,7 +246,8 @@
    * number, so every file in the folder is unique by construction.
    * @returns {string} the full file name, extension included
    */
-  function fileNameFor(templateName, record, index) {
+  /** @param {any} templateName @param {any} record @param {any} index @returns {string} */
+function fileNameFor(templateName, record, index) {
     const stem = sanitizeName(templateName) || '文稿';
     const first = Array.isArray(record) && record.length ? String(record[0] == null ? '' : record[0]).trim() : '';
     const key = sanitizeName(first) || String(Number(index) + 1);
@@ -255,10 +263,10 @@
    */
   function planMerge({ markdown, templateName, table }) {
     const placeholders = parsePlaceholders(markdown);
-    const indexByName = (table && table.indexByName) || new Map();
-    const missingColumns = placeholders.map((entry) => entry.name).filter((name) => !indexByName.has(name));
-    const rows = ((table && table.records) || []).map((record, index) => {
-      const one = instantiate(markdown, table, record);
+    const indexByName = /** @type {any} */ (table)?.indexByName || new Map();
+    const missingColumns = placeholders.map((/** @type {any} */ entry) => entry.name).filter((/** @type {any} */ name) => !indexByName.has(name));
+    const rows = (/** @type {any} */ (table)?.records || []).map((/** @type {any} */ record, /** @type {any} */ index) => {
+      const one = instantiate(markdown, /** @type {any} */ (table), record);
       return { markdown: one.text, missing: one.missing, fileName: fileNameFor(templateName, record, index) };
     });
     return { rows, missingColumns, placeholders };
@@ -280,8 +288,8 @@
     const model = root.parseMarkdownDocument(markdown);
     const inspection = word.inspectWordDocumentStructure(model.tokens);
     if (!inspection.ok) {
-      const error = new Error(inspection.problems.map((problem) => `${problem.code}: ${problem.detail}`).join('; '));
-      error.problems = inspection.problems;
+      const error = new Error(inspection.problems.map((/** @type {any} */ problem) => `${problem.code}: ${problem.detail}`).join('; '));
+      /** @type {any} */ (error).problems = inspection.problems;
       throw error;
     }
     const built = word.buildWordDocumentPackage(model.tokens, pageSetup || {}, {
@@ -301,13 +309,13 @@
    */
   function pageSetupFromGeometry(geometry) {
     const g = geometry && typeof geometry === 'object' ? geometry : {};
-    const mm = (cm) => Math.round(Number(cm) * 10) || 0;
-    const margins = g.margins && typeof g.margins === 'object' ? g.margins : {};
-    const all = [margins.top, margins.bottom, margins.left, margins.right].map(mm).filter((value) => value > 0);
+    const mm = (/** @type {any} */ cm) => Math.round(Number(cm) * 10) || 0;
+    const margins = /** @type {any} */ (g).margins && typeof /** @type {any} */ (g).margins === 'object' ? /** @type {any} */ (g).margins : {};
+    const all = [margins.top, margins.bottom, margins.left, margins.right].map(mm).filter((/** @type {any} */ value) => value > 0);
     return {
-      widthMm: mm(g.widthCm) || 210,
-      heightMm: mm(g.heightCm) || 297,
-      orientation: g.landscape ? 'landscape' : 'portrait',
+      widthMm: mm(/** @type {any} */ (g).widthCm) || 210,
+      heightMm: mm(/** @type {any} */ (g).heightCm) || 297,
+      orientation: /** @type {any} */ (g).landscape ? 'landscape' : 'portrait',
       marginMm: all.length ? Math.min(...all) : 20,
     };
   }
@@ -324,24 +332,25 @@
     if (typeof ensureNativeBinariesModule === 'function') { try { await ensureNativeBinariesModule(); } catch (error) { /* named below when the store is missing */ } }
     const store = root.AISystem6NativeBinaries;
     if (!store || !fn(store, 'createProjectDocument')) return { status: 'failed', reason: 'no-store' };
+    /** @type {any[]} */
     const stored = [];
-    for (let index = 0; index < plan.rows.length; index += 1) {
-      const row = plan.rows[index];
+    for (let index = 0; index < /** @type {any} */ (plan).rows.length; index += 1) {
+      const row = /** @type {any} */ (plan).rows[index];
       let bytes;
       try {
         bytes = await buildRowBytes({ markdown: row.markdown, pageSetup, title: templateName, language });
       } catch (error) {
-        return { status: 'failed', stoppedAt: index, reason: `docx: ${error && error.message || error}`, stored };
+        return { status: 'failed', stoppedAt: index, reason: `docx: ${error && /** @type {any} */ (error).message || error}`, stored };
       }
       try {
         const item = await store.createProjectDocument({ projectId, name: row.fileName, folderName: FOLDER_NAME, format: 'docx', bytes });
         if (!item) throw new Error('the document did not reach the Project Hard Disk');
         stored.push(item);
-        if (fn(root.AISystem6WebPlatform, 'saveArtifact')) {
-          root.AISystem6WebPlatform.saveArtifact({ blob: new Blob([bytes], { type: DOCX_MIME }), fileName: item.name, mimeType: DOCX_MIME });
+        if (fn(/** @type {any} */ (root.AISystem6WebPlatform), 'saveArtifact')) {
+          /** @type {any} */ (root.AISystem6WebPlatform).saveArtifact({ blob: new Blob([/** @type {any} */ (bytes)], { type: DOCX_MIME }), fileName: item.name, mimeType: DOCX_MIME });
         }
       } catch (error) {
-        return { status: 'failed', stoppedAt: index, reason: String(error && error.message || error), stored };
+        return { status: 'failed', stoppedAt: index, reason: String(error && /** @type {any} */ (error).message || error), stored };
       }
     }
     return { status: 'ok', stored };
@@ -362,10 +371,10 @@
    * @returns {Promise<{status: string, copies?: number, reason?: string}>}
    */
   async function printMerged({ plan, doConfirm, doPrint }) {
-    const rows = (plan && plan.rows) || [];
+    const rows = (/** @type {any} */ (plan) && /** @type {any} */ (plan).rows) || [];
     if (!rows.length) return { status: 'blocked', reason: 'no-rows' };
     const count = rows.length;
-    const ask = doConfirm || ((message) => (fn(root, 'showSystemModal') ? root.showSystemModal(message, 'confirm', { defaultAction: 'cancel' }) : Promise.resolve('yes')));
+    const ask = doConfirm || ((/** @type {any} */ message) => (fn(root, 'showSystemModal') ? root.showSystemModal(message, 'confirm', { defaultAction: 'cancel' }) : Promise.resolve('yes')));
     // showSystemModal answers 'yes'/'cancel'; an injected tester may answer a bare boolean.
     const answer = await ask(tr('clioworks_mail_merge_print_confirm', count));
     if (answer !== true && answer !== 'yes') return { status: 'cancelled' };
@@ -390,12 +399,18 @@
     };
     try { if (doc.body && doc.body.classList) doc.body.classList.add('is-cw-mailmerge-printing'); } catch (error) { /* printing still works without the class where classList is missing */ }
     if (typeof root.addEventListener === 'function') root.addEventListener('afterprint', cleanup);
-    try { print(); } catch (error) { cleanup(); return { status: 'failed', reason: String(error && error.message || error) }; }
+    try { print(); } catch (error) { cleanup(); return { status: 'failed', reason: String(error && /** @type {any} */ (error).message || error) }; }
     return { status: 'ok', copies: count };
   }
 
   /* ----------------------------------------------------------------- the UI */
 
+  /**
+   * @param {any} [tag]
+   * @param {any} [props]
+   * @param {any} [children]
+   * @returns {any}
+   */
   function h(tag, props = {}, children = []) {
     const node = document.createElement(tag);
     for (const [key, value] of Object.entries(props)) {
@@ -404,18 +419,26 @@
       else if (key === 'dataset') Object.assign(node.dataset, value);
       else node.setAttribute(key, value === true ? '' : String(value));
     }
-    for (const child of [].concat(children)) if (child != null) node.append(child.nodeType ? child : document.createTextNode(String(child)));
+    for (const child of /** @type {any[]} */ ([]).concat(children)) if (child != null) node.append(child.nodeType ? child : document.createTextNode(String(child)));
     return node;
   }
 
+  /** @type {any} */
   let dialog = null;
+  /** @type {any} */
   let context = null;          // the ClioWrite surface's handover, set by open()
+  /** @type {any} */
   let state = null;            // { source, whole, csvFile, csvData, table, label, range }
+  /** @type {any} */
   let picker = null;
 
+  /**
+   * @param {any} [target]
+   * @returns {any}
+   */
   function applyLanguage(target) {
     if (typeof translateWithin === 'function') { translateWithin(target); return; }
-    target.querySelectorAll('[data-i18n]').forEach((element) => { element.textContent = tr(element.dataset.i18n); });
+    target.querySelectorAll('[data-i18n]').forEach((/** @type {any} */ element) => { element.textContent = tr(element.dataset.i18n); });
   }
 
   function workbookSession() {
@@ -474,7 +497,7 @@
     chips.hidden = !table.columns.length;
 
     const missingLine = dialog.querySelector('#mm-missing');
-    const missing = placeholders.map((entry) => entry.name).filter((name) => !table.indexByName.has(name));
+    const missing = placeholders.map((/** @type {any} */ entry) => entry.name).filter((/** @type {any} */ name) => !table.indexByName.has(name));
     if (!table.columns.length) {
       missingLine.hidden = true;
     } else if (!placeholders.length) {
@@ -502,6 +525,10 @@
     dialog.querySelector('#mm-print').disabled = !ready;
   }
 
+  /**
+   * @param {any} [next]
+   * @returns {any}
+   */
   function adoptSource(next) {
     state.source = next;
     state.table = null;
@@ -528,7 +555,7 @@
       const file = picker.files && picker.files[0];
       picker.value = '';
       if (!file) return;
-      csvGrid(file).then((out) => {
+      csvGrid(file).then((/** @type {any} */ out) => {
         if (out.reason) { status(tr('clioworks_mail_merge_source_failed', String(out.message || out.reason))); return; }
         state.csvFile = file;
         state.csvData = out;
@@ -576,10 +603,10 @@
     document.body.append(modal);
 
     modal.querySelector('#mm-choose').addEventListener('click', () => picker.click());
-    modal.querySelectorAll('input[name="mm-source"]').forEach((radio) => {
+    modal.querySelectorAll('input[name="mm-source"]').forEach((/** @type {any} */ radio) => {
       radio.addEventListener('change', () => { if (radio.checked) adoptSource(radio.value); });
     });
-    modal.querySelectorAll('input[name="mm-whole"]').forEach((radio) => {
+    modal.querySelectorAll('input[name="mm-whole"]').forEach((/** @type {any} */ radio) => {
       radio.addEventListener('change', () => {
         if (!radio.checked || state.source !== 'workbook') return;
         state.whole = radio.value === 'sheet';
@@ -612,7 +639,7 @@
       return false;
     }
     const plan = planNow();
-    if (!plan.rows.length) { status(tr('clioworks_mail_merge_no_source')); return false; }
+    if (!/** @type {any} */ (plan).rows.length) { status(tr('clioworks_mail_merge_no_source')); return false; }
     const pageSetup = context && fn(context, 'pageGeometry') ? pageSetupFromGeometry(context.pageGeometry()) : {};
     const language = context && fn(context, 'language') ? context.language() : 'en';
     const out = await storeDocuments({ plan, projectId, pageSetup, language, templateName: (context && fn(context, 'name') ? String(context.name() || '') : '') });
@@ -623,14 +650,14 @@
     const missingNote = plan.missingColumns.length
       ? ' ' + tr('clioworks_mail_merge_missing_columns', plan.missingColumns.length, plan.missingColumns.join('、'))
       : '';
-    status(tr('clioworks_mail_merge_generated', out.stored.length, FOLDER_NAME) + missingNote);
+    status(tr('clioworks_mail_merge_generated', out.stored ? out.stored.length : 0, FOLDER_NAME) + missingNote);
     return true;
   }
 
   /** 合并到打印: confirm the count, then the one N2b road over the hidden stack. */
   async function runPrintFlow() {
     const plan = planNow();
-    if (!plan.rows.length) { status(tr('clioworks_mail_merge_no_source')); return false; }
+    if (!/** @type {any} */ (plan).rows.length) { status(tr('clioworks_mail_merge_no_source')); return false; }
     // The dialog steps out of the way first: the confirm and the print stack
     // own the screen from here.
     closeDialog();
@@ -658,7 +685,7 @@
     if (typeof closeMenus === 'function') closeMenus();
     document.body.classList.add('has-system-modal');
     if (typeof modalScrim !== 'undefined' && modalScrim) modalScrim.classList.remove('is-hidden');
-    const choice = await new Promise((resolve) => {
+    const choice = await new Promise((/** @type {any} */ resolve) => {
       const settle = () => {
         modal.onclose = null;
         document.body.classList.remove('has-system-modal');
@@ -671,7 +698,7 @@
     });
     if (!choice) return false;
     try { return await runGenerateFlow(); } catch (error) {
-      status(tr('clioworks_mail_merge_generate_failed', String(error && error.message || error), 0));
+      status(tr('clioworks_mail_merge_generate_failed', String(error && /** @type {any} */ (error).message || error), 0));
       return false;
     }
   }
@@ -694,4 +721,4 @@
     open,
   });
   root.AISystem6ClioworksMailMergeLoaded = true;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(/** @type {any} */ (typeof window !== 'undefined' ? window : globalThis));

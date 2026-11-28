@@ -16,7 +16,7 @@ const root = dirname(fileURLToPath(import.meta.url));
 const outDir = join(root, "history");
 const ORIGIN = "https://aisystem6.aaronlau.me";
 const LIVE = "https://system6.aaronlau.me";
-const VERSION = "20260923a";
+const VERSION = "20261122a";
 
 const ERAS = [
   ["classic", "1988", "System 6", "svg"],
@@ -25,7 +25,7 @@ const ERAS = [
   ["snow-leopard", "2009", "Snow Leopard", "webp"],
   ["yosemite", "2014", "Yosemite", "webp"],
   ["big-sur", "2020", "Big Sur", "webp"],
-  ["liquid-glass", "2026", "Liquid Glass", "webp"],
+  ["liquid-glass", "2026", "Dewfall", "webp"],
 ];
 
 function page(en) {
@@ -133,7 +133,7 @@ function page(en) {
       figure: `<figure class="fn-figure fn-objects">
           <div><img data-icon="hardDisk" src="../img/themes/liquid-glass/hardDisk.webp" width="64" height="64" alt=""><b>${t("项目硬盘", "Project Hard Disk")}</b><span>${t("要长久留下的", "What lasts")}</span></div>
           <div><img data-icon="fileFloppy" src="../img/themes/liquid-glass/fileFloppy.webp" width="64" height="64" alt=""><b>${t("文件软盘", "File Floppy")}</b><span>${t("这一次带进来的", "What you brought in this time")}</span></div>
-          <figcaption>${t("今天桌面上的两个图标，取自 AI System 6 的 Liquid Glass 外观。", "The two icons as they sit on today's desk, in AI System 6's Liquid Glass appearance.")}</figcaption>
+          <figcaption>${t("今天桌面上的两个图标，取自 AI System 6 的白露外观。", "The two icons as they sit on today's desk, in AI System 6's Dewfall appearance.")}</figcaption>
         </figure>`,
       lab: true,
     },
@@ -282,6 +282,7 @@ function page(en) {
 <link rel="stylesheet" href="../history.css?v=${VERSION}">
 </head>
 <body>
+<a class="skip-link" href="#top">${t("跳到正文", "Skip to content")}</a>
 <div class="fn-progress" aria-hidden="true"><span id="fn-progress"></span></div>
 
 <nav class="menu-bar" aria-label="${t("网站", "Site")}">
@@ -292,7 +293,7 @@ function page(en) {
   <a class="menu-link menu-link-live" href="${LIVE}">${t("运行中系统", "Live&nbsp;System")}</a>
 </nav>
 
-<main class="fn" id="top">
+<main class="fn" id="top" tabindex="-1">
   <header class="fn-hero">
     <p class="fn-label">${t("AI System 6 往事 · 第 001 篇", "AI System 6 Field Notes · No. 001")}</p>
     <h1>${t("电脑，<br>曾经是会等你的。", "The computer used to<br>wait for you.")}</h1>

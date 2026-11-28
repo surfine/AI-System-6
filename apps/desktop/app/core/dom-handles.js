@@ -1,5 +1,8 @@
+// @ts-check
 // Centralized DOM handle lookup for app.js.
 
+// Element types: apps/desktop/types/dom-handles.d.ts (generated from index.html).
+/** @returns {DeskElements} */
 function getElements() {
   const form = document.querySelector("#chat-form");
   const bootScreenEl = document.querySelector("#boot-screen");
@@ -256,7 +259,6 @@ function getElements() {
   const outlineStatusEl = document.querySelector("#outline-status");
   const outlineTreeEl = document.querySelector("#outline-tree");
   const outlinePipelineLabelSelect = document.querySelector("#outline-pipeline-label");
-  const draftListEl = document.querySelector("#draft-list");
   const draftSectionSelectEl = document.querySelector("#draft-section-source");
   const draftCountEl = document.querySelector("#draft-count");
   const draftPipelineLabelSelect = document.querySelector("#draft-pipeline-label");
@@ -371,7 +373,7 @@ function getElements() {
   const fileInfoModifiedEl = document.querySelector("#info-file-modified");
   const fileInfoCommentsEl = document.querySelector("#info-file-comments");
   const fileInfoStationeryEl = document.querySelector("#info-file-stationery");
-  const infoFinderObjectsBlockEl = document.querySelector("#info-finder-objects-block");
+  const infoFinderObjectsBlockEl = /** @type {any} */ (document.querySelector("#info-finder-objects-block"));
   const fileInfoIconEl = document.querySelector("#info-file-icon");
   const fileInfoDownloadMarkdownButton = document.querySelector("#info-download-markdown");
   const printDirectorySourceEl = document.querySelector("#print-directory-source");
@@ -379,7 +381,10 @@ function getElements() {
   const printDirectoryPreviewEl = document.querySelector("#print-directory-preview");
   const printDirectoryDownloadButton = document.querySelector("#print-directory-download");
 
-  return {
+  // Every id below is this page's own shell markup; a miss is a boot failure.
+  // One boundary cast keeps the generated DeskElements contract for every
+  // consumer instead of repeating a per-field HTMLElement cast 377 times.
+  return /** @type {DeskElements} */ (/** @type {unknown} */ ({
     form,
     bootScreenEl,
     bootMessageEl,
@@ -635,7 +640,6 @@ function getElements() {
     outlinePreviewEl,
     outlineStatusEl,
     outlinePipelineLabelSelect,
-    draftListEl,
     draftSectionSelectEl,
     draftCountEl,
     draftPipelineLabelSelect,
@@ -757,5 +761,5 @@ function getElements() {
     printDirectoryMetaEl,
     printDirectoryPreviewEl,
     printDirectoryDownloadButton,
-  };
+  }));
 }

@@ -1,6 +1,10 @@
 import vm from "node:vm";
 import { webcrypto } from "node:crypto";
 import { read } from "./feature-test-harness.mjs";
+import { installDeskStateBridge } from "./desk-state-bridge.mjs";
+import { installTrBridge } from "./i18n-bridge.mjs";
+import { unwrapSeamModule } from "./seam-unwrap.mjs";
+import { FakeElement, FakeText } from "./wensi-fake-dom.mjs";
 
 const sourcePaths = [
   "app/data/draft-desk-presets.js",
@@ -88,12 +92,29 @@ function control(id = "") {
   };
 }
 
+// The lightroom paper is drawn by the Quick Draft views (Preact since P4 pre
+// ticket 8), so it is an element with a node tree a component can draw into
+// and whose innerHTML serializes what was drawn.
+function paperElement(id) {
+  const element = new FakeElement("div", "http://www.w3.org/1999/xhtml");
+  element.id = id;
+  element.isConnected = true;
+  element.scrollTop = 0;
+  element.focus = () => {};
+  return element;
+}
+
 export function createDraftDeskVm() {
-  const sources = sourcePaths.map((path) => read(path));
+  // The quick-draft-*.js paths are the shipped installers: they install the
+  // TypeScript modules from the Quick Draft bundle (loaded below), exactly as the
+  // page does, so a name an installer forgets is missing here too.
+  // The Quick Draft modules keep their names private (P4 pre-B); this world
+  // tests their private logic, so it evaluates each body at the top level.
+  const sources = sourcePaths.map((path) => unwrapSeamModule(read(path)));
   const promptRecords = JSON.parse(read("app/generated/ai-prompt-files.json"));
   const coordinator = sources[sourcePaths.indexOf("app/features/draft-desk.js")];
   const ids = [...coordinator.matchAll(/refs\.\w+ = \$\("([^"]+)"\)/g)].map((match) => match[1]);
-  const controls = new Map(ids.map((id) => [id, control(id)]));
+  const controls = new Map(ids.map((id) => [id, id === "quick-draft-preview" ? paperElement(id) : control(id)]));
   const form = controls.get("quick-draft-form");
   const draft = controls.get("quick-draft-draft");
   const editorContainer = control("quick-draft-editor-container");
@@ -121,6 +142,8 @@ export function createDraftDeskVm() {
     querySelectorAll: () => [],
     addEventListener: () => {},
     createElement: (tag = "div") => control(tag),
+    createElementNS: (namespace, tag) => new FakeElement(tag, namespace),
+    createTextNode: (data) => new FakeText(data),
   };
 
   let context;
@@ -164,6 +187,8 @@ export function createDraftDeskVm() {
     modelInput: { value: "local-model" },
     endpointInput: { value: "" },
     getActiveProject: () => context.activeProject,
+    getProjectOutlineSections: (project) => Array.isArray(project?.outlineSections) ? project.outlineSections : [],
+    getProjectScraps: () => [],
     getLocalModelRequestName: () => "local-model",
     cloudCredentialReady: () => false,
     cloudCredentialTransportFields: () => ({}),
@@ -194,10 +219,13 @@ export function createDraftDeskVm() {
       }
     },
     t: (key, ...args) => args.length ? `${key}:${args.join(",")}` : key,
-    getWindow: (name) => name === "quickDraft" ? quickDraftWindow : null,
-    openWindow: async () => true,
-    closeWindow: async () => true,
-    maximizeWindow: () => {},
+    AISystem6WindowManager: {
+      getWindow: (name) => name === "quickDraft" ? quickDraftWindow : null,
+      getWindowInstance: (name) => name === "quickDraft" ? quickDraftWindow : null,
+      isOpen: (name) => name === "quickDraft" && Boolean(quickDraftWindow),
+      list: () => (quickDraftWindow ? [quickDraftWindow] : []),
+      openWindow: async () => true,
+    },
     showSystemModal: async () => "yes",
     createDocumentRevision: async () => ({}),
     formatReviewVoiceStats: null,
@@ -260,8 +288,10 @@ export function createDraftDeskVm() {
   context.window.AISystem6ReviewDesk = {
     openDocument: async (options) => { context.reviewDeskOpenOptions = structuredClone(options); return true; },
   };
-  context.window.AISystem6ModelTaskRuntime = { buildQuickDraftMessages: () => [] };
-  context.window.AISystem6LocalLMStudio = {
+  // The page's boot-time model task runtime (app/shared/model-task-runtime.js),
+  // the two members Quick Draft reaches: message building and the JSON reader.
+  context.window.AISystem6ModelTaskRuntime = {
+    buildQuickDraftMessages: () => [],
     parseJsonText: (text) => { try { return JSON.parse(text); } catch { return {}; } },
   };
 
@@ -318,6 +348,23 @@ export function createDraftDeskVm() {
       inferStrategySignals,
     };
   `;
+  // On the page window is the global object; the Quick Draft bundle installs onto
+  // window and the classic coordinator calls those names bare.
+  Object.assign(vm.runInContext("globalThis", context), context.window);
+  context.window = vm.runInContext("globalThis", context);
+  // writing-flow is lazy (P4 pre-B): resolve its namespace to this world's own
+  // stubs at call time, so a case that replaces manuscriptPhase is heard
+  // (missing members stay undefined, never a no-op).
+  installDeskStateBridge(context);
+  installTrBridge(context);
+  context.window.AISystem6WritingFlow = new Proxy({}, {
+    get: (_, key) => (typeof context[key] === "function" ? (...args) => context[key](...args) : undefined),
+  });
+  // The lazy loaders moved to a namespace (P4 pre-B); resolve them to this
+  // world's own stubs (or a no-op) so a darkroom path can still run.
+  context.window.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof context[key] === "function" ? context[key] : async () => undefined) });
+  vm.runInContext(read("app/islands/desk-runtime.js"), context, { filename: "app/islands/desk-runtime.js" });
+  vm.runInContext(read("app/islands/desk-quick-draft.js"), context, { filename: "app/islands/desk-quick-draft.js" });
   vm.runInContext(`${sources.join("\n")}\n${exports}`, context);
   context.window.__draftDeskTest.collectRefs();
 
@@ -330,7 +377,7 @@ export function createDraftDeskVm() {
     controls.get("quick-draft-title-input").value = record.workspace.title;
     controls.get("quick-draft-format").value = record.targetFormat;
     controls.get("quick-draft-duration").value = record.targetDuration;
-    controls.get("quick-draft-say").value = record.workspace.body;
+    controls.get("quick-draft-say").value = record.thesis || "";
     controls.get("quick-draft-sources").value = record.pastedSources;
     draft.value = record.workspace.body;
     draft.selectionStart = 0;

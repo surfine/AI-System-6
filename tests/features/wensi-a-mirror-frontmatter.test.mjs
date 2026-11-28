@@ -11,6 +11,7 @@
 // it.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("wensi-a-mirror-frontmatter");
@@ -130,7 +131,8 @@ function createDom() {
   };
   context.window = context;
   context.globalThis = context;
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
   vm.runInContext(`${read("app/core/input-guard.js")}\n;\n${editor}`, context);
 
   const flush = () => {

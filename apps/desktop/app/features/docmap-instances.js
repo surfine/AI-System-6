@@ -1,3 +1,4 @@
+// @ts-check
 // DocMap's second window (§3.1, shape (V)): a READ-ONLY view of the same map.
 //
 // The ruling (§3.1, 2026-10-14) gives DocMap a second window in Reader's shape
@@ -25,7 +26,7 @@
 //
 // Lazily loaded by the identity layer (window-instances.js), which derives this
 // module's global and its load flag from the kind, then hands the element to
-// openWindow(kind, { instance }) — so placement, focus, chrome and the session
+// window.AISystem6WindowManager.openWindow(kind, { instance }) — so placement, focus, chrome and the session
 // record are the same path the main instance takes.
 //
 // Contract: tests/features/multi-instance-view-kinds.test.mjs
@@ -35,13 +36,14 @@
   window.AISystem6DocMapInstancesLoaded = true;
 
   // build(kind, instanceId) -> the window element, hidden and unwired. The
-  // identity layer stamps data-window-instance; openWindow then reveals it.
+  // identity layer stamps data-window-instance; window.AISystem6WindowManager.openWindow then reveals it.
+  /** @param {any} [kind] @param {any} [instanceId] */
   async function build(kind, instanceId) {
     const shell = window.AISystem6ApplicationShell?.createWindow;
     if (typeof shell !== "function") return null;
     // The map's view lives with the map's kind, and docmap.js is lazy: load it
     // before asking it to render, or the module that owns the transform is not
-    // there yet. openWindow() would have loaded it anyway, one step too late.
+    // there yet. window.AISystem6WindowManager.openWindow() would have loaded it anyway, one step too late.
     if (typeof ensureDocMapModule === "function") await ensureDocMapModule();
     const win = shell({
       windowName: kind,
@@ -50,7 +52,7 @@
       instance: instanceId,
       windowClass: "docmap-window",
       labelledBy: `docmap-${instanceId}-title`,
-      title: typeof t === "function" ? t("docmap_read_only_view") : "DocMap — read-only view",
+      title: typeof tr === "function" ? tr("docmap_read_only_view") : "DocMap — read-only view",
       paneClass: "docmap-pane",
     });
     if (!win) return null;
@@ -61,10 +63,17 @@
       // No map renderer: an empty note, never a second birthplace for the
       // graph. This is the "the module did not arrive" case, and it stays
       // visible instead of hiding as a blank window.
-      const note = document.createElement("p");
-      note.className = "empty-folder-note docmap-empty-note";
-      note.textContent = typeof t === "function" ? t("docmap_empty") : "";
+      const note = document.createElement("div");
       pane.append(note);
+      if (typeof paintDeskIsland === "function") {
+        paintDeskIsland("projectDiskEmpty", note, {
+          message: String(typeof tr === "function" ? tr("docmap_empty") : ""),
+          className: "empty-folder-note docmap-empty-note",
+        });
+      } else {
+        note.className = "empty-folder-note docmap-empty-note";
+        note.textContent = typeof tr === "function" ? tr("docmap_empty") : "";
+      }
       return win;
     }
     // The frame — or the idle note — is in the pane by the time this returns.

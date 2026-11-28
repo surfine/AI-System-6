@@ -22,12 +22,14 @@
 // peers; then be as near as possible.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("balloon-help-placement");
 
 const source = read("app/core/balloon-help.js");
-const context = vm.createContext({ window: {}, document: {} });
+const context = vm.createContext({ window: {}, document: {} })
+installTrBridge(context);;
 vm.runInContext(source, context);
 
 const { placeBalloonHelp } = context;

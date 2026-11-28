@@ -1,3 +1,4 @@
+// @ts-check
 // Droplets.
 //
 // Droplets are real Application-folder icons that accept file drops and run a
@@ -108,14 +109,26 @@ const dropletApplicationRoutes = Object.freeze({
   "droplet-markdown": { appId: "teachText", intent: "export" },
 });
 
+/**
+ * @param {any} commandId
+ * @returns {any}
+ */
 function dropletApplicationRoute(commandId) {
-  return dropletApplicationRoutes[String(commandId || "")] || null;
+  return /** @type {Record<string, any>} */ (dropletApplicationRoutes)[String(commandId || "")] || null;
 }
 
+/**
+ * @param {any} command
+ * @returns {any}
+ */
 function dropletName(command) {
   return currentLanguage === "zh" ? command.nameZh : command.nameEn;
 }
 
+/**
+ * @param {any} id
+ * @returns {any}
+ */
 function getScriptableCommand(id) {
   return scriptableCommandById.get(String(id || "")) || null;
 }
@@ -138,6 +151,7 @@ function getDropletItems() {
 // Finder objects but cannot masquerade as project documents. Dragging an
 // original together with its alias collapses to one target by id, so a
 // droplet never runs twice for the same document.
+/** @param {any[]} [fileIds] @returns {Promise<any>} */
 async function resolveDropletFiles(fileIds = []) {
   if (typeof ensureFinderObjectsModule === "function") await ensureFinderObjectsModule();
   const resolver = window.AISystem6FinderObjects?.resolveProjectFileForUse;
@@ -162,33 +176,34 @@ async function resolveDropletFiles(fileIds = []) {
   return { blocked: false, reason: "", files };
 }
 
+/** @param {string} id @param {any} [context] @returns {Promise<any>} */
 async function runScriptableCommand(id, context = {}) {
   const command = getScriptableCommand(id);
   if (!command) {
-    setStatus(t("unknown_command"));
+    setStatus(tr("unknown_command"));
     return false;
   }
   if (command.requiresProject && !getActiveProject()) {
-    openWindow("projects");
-    setStatus(t("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
+    setStatus(tr("no_project_mounted"));
     return false;
   }
   const resolved = await resolveDropletFiles(context.fileIds || []);
   if (resolved.blocked) {
     if (resolved.reason === "broken-alias") {
-      setStatus(t("alias_broken", resolved.file?.name || ""));
+      setStatus(tr("alias_broken", resolved.file?.name || ""));
     } else {
-      setStatus(t("this_droplet_accepts_documents_only"));
+      setStatus(tr("this_droplet_accepts_documents_only"));
     }
     return false;
   }
   const files = resolved.files;
   if (!files.length) {
-    setStatus(t("drag_a_project_hard_disk_document"));
+    setStatus(tr("drag_a_project_hard_disk_document"));
     return false;
   }
-  if (files.some((file) => !command.accepts.includes(file.type))) {
-    setStatus(t("this_droplet_accepts_documents_only"));
+  if (files.some((/** @type {any} */ file) => !command.accepts.includes(file.type))) {
+    setStatus(tr("this_droplet_accepts_documents_only"));
     return false;
   }
   const route = dropletApplicationRoute(command.id);
@@ -200,35 +215,38 @@ async function runScriptableCommand(id, context = {}) {
       sourceAppId: "droplet",
       projectId: activeProjectId,
       options: { dropletId: command.id },
-    }).then((result) => result?.ok === true);
+    }).then((/** @type {any} */ result) => result?.ok === true);
   }
   return command.handler(files, context);
 }
 
+/** @param {any[]} files @returns {Promise<any>} */
 async function runDocMapDroplet(files) {
   const file = files[0];
   if (!file?.body?.trim()) return;
   await ensureDocMapModule();
-  await makeDocMapFromCurrentSource({
+  await makeDocMapFromCurrentSource(/** @type {any} */ ({
     text: file.body.trim(),
     label: file.name,
     scope: "documents",
     meta: { fileId: file.id, fileType: file.type },
     threshold: docMapMinDocumentChars,
-  });
+  }));
 }
 
+/** @param {any[]} files @returns {Promise<any>} */
 async function runSlidesDroplet(files) {
   const file = files[0];
   if (!file?.body?.trim()) return;
-  if (typeof ensureSlidesExportModule === "function") await ensureSlidesExportModule();
-  await generateMarpMarkdownAndOpenClioStage({
+  if (typeof window.AISystem6LazyLoader.ensureSlidesExportModule === "function") await window.AISystem6LazyLoader.ensureSlidesExportModule();
+  await window.AISystem6SlidesExport?.generateMarpMarkdownAndOpenClioStage?.(/** @type {any} */ ({
     markdown: file.body,
     title: file.name,
-    folder: typeof preferredFolderName === "function" ? preferredFolderName() : "",
-  });
+    folder: typeof window.AISystem6ProjectDisk.preferredFolderName === "function" ? window.AISystem6ProjectDisk.preferredFolderName() : "",
+  }));
 }
 
+/** @param {any[]} files @returns {Promise<any>} */
 async function runProjectCdDroplet(files) {
   const file = files[0];
   if (!file?.body?.trim()) return;
@@ -239,36 +257,42 @@ async function runProjectCdDroplet(files) {
     sourceKind: "markdown",
   });
   if (!item) return false;
-  openWindow("projectCd");
+  window.AISystem6WindowManager.openWindow("projectCd");
   return true;
 }
 
+/** @param {any[]} files @returns {Promise<any>} */
 async function runReviewDroplet(files) {
   const file = files[0];
   if (!file?.body?.trim()) return;
   openTextFile(file.id);
-  openWindow("teachText");
-  if (typeof runClaimCheck === "function") await runClaimCheck();
+  window.AISystem6WindowManager.openWindow("teachText");
+  if (typeof window.AISystem6OutlineClaim?.runClaimCheck === "function") await window.AISystem6OutlineClaim?.runClaimCheck?.();
 }
 
+/**
+ * @param {any} files
+ * @returns {any}
+ */
 function runMarkdownDroplet(files) {
   const file = files[0];
   if (!file?.body) return;
   downloadMarkdown(file.body, file.name);
 }
 
+/** @param {string} action @param {any} [dragData] @returns {Promise<any>} */
 async function runDropletDrop(action, dragData = {}) {
   if (!action) return;
   if (dragData.type === "clipping-selection") {
     if (typeof ensureFinderObjectsModule === "function") await ensureFinderObjectsModule();
-    if (typeof createClippingFile !== "function") return;
-    const clipping = createClippingFile({ ...dragData, folderId: null });
+    if (typeof window.AISystem6FinderObjects?.createClippingFile !== "function") return;
+    const clipping = window.AISystem6FinderObjects?.createClippingFile({ ...dragData, folderId: null });
     if (!clipping) return;
     await runScriptableCommand(action, { fileIds: [clipping.id] });
     return;
   }
   const fileIds = Array.isArray(dragData.items)
-    ? dragData.items.filter((item) => item.type === "file").map((item) => item.id)
+    ? dragData.items.filter((/** @type {any} */ item) => item.type === "file").map((/** @type {any} */ item) => item.id)
     : (dragData.type === "file" && dragData.id ? [dragData.id] : []);
   await runScriptableCommand(action, { fileIds });
 }

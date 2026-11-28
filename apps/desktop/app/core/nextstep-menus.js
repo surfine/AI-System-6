@@ -1,10 +1,13 @@
+// @ts-check
 // Floating/tear-off presentation of the existing menu declarations. Actions
 // still dispatch through handleAction and revalidate the source after loading.
 (() => {
   const palettes = new Map();
   let serial = 0;
   let queued = false;
+  /** @type {any} */
   let gesture = null;
+  /** @type {any} */
   let source = null;
   let lastOwner = "";
   const active = () => window.AISystem6Theme.getCurrentTheme() === "nextstep";
@@ -23,12 +26,16 @@
   // so they are added here with the letters NeXTSTEP uses (Hide h, Quit q).
   const verbShortcuts = new Map([["hide-active-app", { key: "h", shift: false }],
     ["quit-active-app", { key: "q", shift: false }]]);
+  /**
+   * @param {any} [action]
+   * @returns {any}
+   */
   function keyEquivalent(action) {
     if (!action) return "";
     const verb = verbShortcuts.get(action);
     if (verb) return verb.shift ? verb.key.toUpperCase() : verb.key;
     const registry = typeof keyboardShortcutRegistry !== "undefined" ? keyboardShortcutRegistry : null;
-    const entry = registry?.find((shortcut) => shortcut.action === action);
+    const entry = registry?.find((/** @type {any} */ shortcut) => shortcut.action === action);
     if (!entry?.key || entry.key.length !== 1 || !/[a-z0-9]/i.test(entry.key)) return "";
     return entry.shift ? entry.key.toUpperCase() : entry.key;
   }
@@ -47,13 +54,13 @@
     const win = resolveMenuContextWindow();
     const projectId = getActiveProject()?.id;
     const finderIdentity = () => {
-      if (!["projects", "documents", "finder", "trash"].includes(win?.dataset.window)) return "";
+      if (!["projects", "documents", "finder", "trash"].includes(String(/** @type {any} */ (win)?.dataset.window || ""))) return "";
       const item = getActiveItem();
       return JSON.stringify([item?.id, item?.type, [...selectedDocumentItemKeys].sort()]);
     };
     const finderSelection = finderIdentity();
     const tabId = typeof getActiveDocumentTab === "function" ? getActiveDocumentTab("teachText")?.id : "";
-    const selection = getSelectionServiceContext();
+    const selection = /** @type {any} */ (window.AISystem6SelectionServices.getSelectionServiceContext());
     const reader = selection?.surface === "reader" ? currentReaderPage : null;
     const browserSelection = window.getSelection();
     const range = browserSelection?.rangeCount ? browserSelection.getRangeAt(0).cloneRange() : null;
@@ -75,11 +82,15 @@
     // The Help and Accessories submenus are flattened in: this palette's
     // Workspace menu is the one list, and every Apple-menu command stays on it.
     return Array.from(document.querySelectorAll(".apple-menu-popover [data-action]"))
-      .filter((node) => node.dataset.action !== "show-writing-flow"
+      .filter((/** @type {any} */ node) => node.dataset.action !== "show-writing-flow"
         && !(node.dataset.menuCondition && node.classList.contains("is-hidden")))
-      .map((node) => menuItem(node.dataset.action, node.dataset.i18n || node.textContent));
+      .map((/** @type {any} */ node) => menuItem(node.dataset.action, node.dataset.i18n || node.textContent));
   }
 
+  /**
+   * @param {any} [appId]
+   * @returns {any}
+   */
   function rootItems(appId) {
     return [
       submenu("nextstep_workspace", workspaceItems()),
@@ -87,10 +98,11 @@
       // below, and this palette does not carry data-menu-condition, so the
       // era-gated top-level menu is dropped here rather than shown
       // unconditionally (NeXTSTEP never has the "window-menu" capability).
-      ...menuSetForApp(appId)
+      ...window.AISystem6MenuInternals.menuSetForApp(appId)
+        // @ts-expect-error the era-gated drop is pinned by the window-menu contract
         .filter((definition) => definition.menuCondition !== "window-menu")
-        .map((definition) => ({ ...definition, type: "submenu",
-          items: definition.items.filter((item) => item.menuCondition !== "window-browse-special"
+        .map((/** @type {any} */ definition) => ({ ...definition, type: "submenu",
+          items: definition.items.filter((/** @type {any} */ item) => item.menuCondition !== "window-browse-special"
             && item.menuCondition !== "window-arrange-special") })),
       ...(writingFamily.has(appId)
         ? [submenu("nextstep_tools", [menuItem("nextstep-writing-flow", "nextstep_writing_flow_command")])]
@@ -106,28 +118,36 @@
         menuItem("minimize-window", "minimize_window_command"),
         menuItem("close-active-window", "close_window"),
         menuSeparator,
-        ...applicationWindowOrder(appId).map((win) => ({ type: "window", win, label: applicationWindowTitle(win, { markState: true }) })),
+        ...applicationWindowOrder(appId).map((/** @type {any} */ win) => ({ type: "window", win, label: applicationWindowTitle(win, { markState: true }) })),
         menuSeparator,
         menuItem("window-browse", "window_browse"),
         menuItem("windowshade-arrange-menu", "window_arrange_menu"),
         menuItem("window-peek", "window_peek"),
       ]),
       menuSeparator,
-      ...applicationVerbRows().map((node) => node.dataset.action ? menuItem(node.dataset.action, node.textContent) : menuSeparator),
+      ...applicationVerbRows().map((/** @type {any} */ node) => node.dataset.action ? menuItem(node.dataset.action, node.textContent) : menuSeparator),
     ];
   }
 
+  /**
+   * @param {any} [palette]
+   * @returns {any}
+   */
   function currentItems(palette) {
     let items = rootItems(palette.owner);
     for (const part of palette.path.split("/").slice(1)) {
-      const definition = items.find((item, index) => String(item.id || item.labelKey || index) === part);
+      const definition = items.find((/** @type {any} */ item, /** @type {any} */ index) => String(item.id || item.labelKey || index) === part);
       if (!definition?.items) return [];
-      palette.title.textContent = t(definition.labelKey);
+      palette.title.textContent = tr(definition.labelKey);
       items = definition.items;
     }
     return items;
   }
 
+  /**
+   * @param {any} [palette]
+   * @returns {any}
+   */
   function buttons(palette) {
     return Array.from(palette.body.querySelectorAll(":scope > button:not(:disabled)"));
   }
@@ -135,6 +155,12 @@
   // The root main menu sits at (-1,-1) so its 1px border falls off-screen and
   // (0,0) is the white highlight (NeXTSTEP 3.3 capture B3): every other palette
   // keeps the desk's own (0,0) lower bound.
+  /**
+   * @param {any} [palette]
+   * @param {any} [x]
+   * @param {any} [y]
+   * @returns {any}
+   */
   function place(palette, x, y) {
     const rect = palette.node.getBoundingClientRect();
     const floor = palette.path === "root" ? -1 : 0;
@@ -144,16 +170,28 @@
     palette.node.style.top = `${palette.y}px`;
   }
 
+  /**
+   * @param {any} [palette]
+   * @returns {any}
+   */
   function children(palette) {
-    return Array.from(palettes.values()).filter((entry) => entry.parent === palette && !entry.detached);
+    return Array.from(palettes.values()).filter((/** @type {any} */ entry) => entry.parent === palette && !entry.detached);
   }
 
+  /**
+   * @param {any} [palette]
+   * @returns {any}
+   */
   function remove(palette) {
     children(palette).forEach(remove);
     palette.node.remove();
     palettes.delete(palette.key);
   }
 
+  /**
+   * @param {any} [palette]
+   * @returns {any}
+   */
   function detach(palette) {
     if (!palette.parent || palette.detached) return;
     palette.detached = true;
@@ -163,18 +201,27 @@
   }
 
   function closeAttached() {
-    Array.from(palettes.values()).filter((entry) => entry.parent && !entry.detached).forEach(remove);
+    Array.from(palettes.values()).filter((/** @type {any} */ entry) => entry.parent && !entry.detached).forEach(remove);
   }
 
+  /**
+   * @param {any} [palette]
+   * @returns {any}
+   */
   function refreshAvailability(palette) {
     const availability = getActionAvailability();
-    palette.body.querySelectorAll("[data-nextstep-action]").forEach((button) => {
+    palette.body.querySelectorAll("[data-nextstep-action]").forEach((/** @type {any} */ button) => {
       const action = button.dataset.nextstepAction;
       button.disabled = availability[action] === false || !isWorkspaceActionAllowed(action);
       button.setAttribute("aria-disabled", String(button.disabled));
     });
   }
 
+  /**
+   * @param {any} [item]
+   * @param {any} [snapshot]
+   * @returns {Promise<any>}
+   */
   async function invoke(item, snapshot = source || context()) {
     closeAttached();
     if (!snapshot.isCurrent()) return;
@@ -186,19 +233,26 @@
     const input = snapshot.selection?.inputTarget;
     if (input?.isConnected && typeof snapshot.selection.start === "number") input.setSelectionRange(snapshot.selection.start, snapshot.selection.end);
     if (!input && snapshot.range?.startContainer.isConnected) {
-      const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(snapshot.range);
+      const selection = /** @type {any} */ (window.getSelection()); selection.removeAllRanges(); selection.addRange(snapshot.range);
     }
-    await handleAction(item.action, { selection: snapshot.selection, isCurrent: snapshot.isCurrent });
+    await window.AISystem6Actions.handleAction(item.action, { selection: snapshot.selection, isCurrent: snapshot.isCurrent });
     schedule();
   }
 
+  /**
+   * @param {any} [palette]
+   * @param {any} [item]
+   * @param {any} [index]
+   * @param {any} [trigger]
+   * @returns {any}
+   */
   function expand(palette, item, index, trigger) {
     children(palette).forEach(remove);
     const path = `${palette.path}/${item.id || item.labelKey || index}`;
     const key = `${palette.owner}:${path}`;
     const previous = palettes.get(key);
     const actualKey = previous?.detached ? `${key}:temporary:${++serial}` : key;
-    const child = create(actualKey, palette.owner, path, t(item.labelKey), item.items, palette);
+    const child = create(actualKey, palette.owner, path, tr(item.labelKey), item.items, palette);
     child.source = palette.source || source || context();
     child.trigger = trigger;
     trigger.setAttribute("aria-expanded", "true");
@@ -209,19 +263,24 @@
     return child;
   }
 
+  /**
+   * @param {any} [palette]
+   * @param {any} [items]
+   * @returns {any}
+   */
   function render(palette, items) {
     palette.body.replaceChildren();
-    items.forEach((item, index) => {
+    items.forEach((/** @type {any} */ item, /** @type {any} */ index) => {
       if (item.type === "separator") { palette.body.append(document.createElement("hr")); return; }
       if (!["item", "submenu", "window"].includes(item.type)) {
-        const fragment = renderApplicationMenuItem(item);
+        const fragment = window.AISystem6MenuInternals.renderApplicationMenuItem(item);
         const container = document.createElement("div"); container.append(fragment);
-        Array.from(container.querySelectorAll("[data-action]")).forEach((node) => {
+        Array.from(container.querySelectorAll("[data-action]")).forEach((/** @type {any} */ node) => {
           const action = node.dataset.action;
           node.removeAttribute("data-action");
           node.dataset.nextstepAction = action;
           node.setAttribute("role", "menuitem");
-          node.addEventListener("click", (event) => { event.stopPropagation(); invoke({ type: "item", action }, palette.source || source || context()); });
+          node.addEventListener("click", (/** @type {any} */ event) => { event.stopPropagation(); invoke({ type: "item", action }, palette.source || source || context()); });
         });
         palette.body.append(...container.childNodes);
         return;
@@ -229,7 +288,7 @@
       const button = document.createElement("button");
       button.type = "button";
       button.setAttribute("role", "menuitem");
-      const label = item.type === "window" ? item.label : t(item.labelKey);
+      const label = item.type === "window" ? item.label : tr(item.labelKey);
       button.textContent = label;
       button.setAttribute("aria-label", label);
       const equivalent = keyEquivalent(item.action);
@@ -245,7 +304,7 @@
         button.setAttribute("aria-haspopup", "menu");
         button.setAttribute("aria-expanded", "false");
       }
-      button.addEventListener("click", (event) => {
+      button.addEventListener("click", (/** @type {any} */ event) => {
         event.stopPropagation();
         if (gesture?.suppressClick) { gesture = null; return; }
         if (item.type === "submenu") expand(palette, item, index, button);
@@ -266,6 +325,15 @@
     refreshAvailability(palette);
   }
 
+  /**
+   * @param {any} [key]
+   * @param {any} [appId]
+   * @param {any} [path]
+   * @param {any} [label]
+   * @param {any} [items]
+   * @param {any} [parent]
+   * @returns {any}
+   */
   function create(key, appId, path, label, items, parent = null) {
     const node = document.createElement("section");
     node.className = "nextstep-menu-palette";
@@ -274,26 +342,27 @@
     const title = document.createElement("button");
     title.type = "button";
     title.textContent = label;
-    title.title = t("nextstep_menu_move");
+    title.title = tr("nextstep_menu_move");
     const close = document.createElement("button");
     close.type = "button";
     // The torn-off palette's close box is NeXT's bevelled 15x15 X (P9); the SVG
     // is painted by CSS as the button's background, so no glyph text is set.
     close.className = "nextstep-menu-close";
-    close.setAttribute("aria-label", t("close"));
+    close.setAttribute("aria-label", tr("close"));
     close.hidden = true;
     header.append(title, close);
     const body = document.createElement("div");
     body.setAttribute("role", "menu");
     body.setAttribute("aria-label", label);
     node.append(header, body);
+    /** @type {any} */
     const palette = { key, owner: appId, path, node, body, title, close, parent, items, language: currentLanguage, detached: false, x: 8, y: 32 };
     palettes.set(key, palette);
     document.body.append(node);
     render(palette, items);
-    close.addEventListener("click", (event) => { event.stopPropagation(); remove(palette); source?.target?.focus({ preventScroll: true }); });
+    close.addEventListener("click", (/** @type {any} */ event) => { event.stopPropagation(); remove(palette); source?.target?.focus({ preventScroll: true }); });
     title.addEventListener("dblclick", () => detach(palette));
-    title.addEventListener("keydown", (event) => {
+    title.addEventListener("keydown", (/** @type {any} */ event) => {
       if (event.key === "Enter") { detach(palette); buttons(palette)[0]?.focus(); event.preventDefault(); }
       if (event.altKey && event.key.startsWith("Arrow")) {
         event.preventDefault(); detach(palette);
@@ -302,34 +371,34 @@
       }
       if (event.key === "Home") { event.preventDefault(); place(palette, palette.path === "root" ? -1 : 0, palette.path === "root" ? -1 : 0); }
     });
-    header.addEventListener("pointerdown", (event) => {
+    header.addEventListener("pointerdown", (/** @type {any} */ event) => {
       if (event.target === close || event.button !== 0) return;
       event.preventDefault();
       source = palette.source || context();
       gesture = { kind: "drag", palette, id: event.pointerId, x: event.clientX, y: event.clientY, left: palette.x, top: palette.y };
       try { header.setPointerCapture(event.pointerId); } catch {}
     });
-    header.addEventListener("pointermove", (event) => {
+    header.addEventListener("pointermove", (/** @type {any} */ event) => {
       if (gesture?.kind !== "drag" || gesture.id !== event.pointerId) return;
       const dx = event.clientX - gesture.x; const dy = event.clientY - gesture.y;
       if (Math.abs(dx) + Math.abs(dy) < 4) return;
       detach(palette);
       const oldX = palette.x; const oldY = palette.y;
       place(palette, gesture.left + dx, gesture.top + dy);
-      children(palette).forEach((child) => place(child, child.x + palette.x - oldX, child.y + palette.y - oldY));
+      children(palette).forEach((/** @type {any} */ child) => place(child, child.x + palette.x - oldX, child.y + palette.y - oldY));
     });
-    body.addEventListener("pointerdown", (event) => {
+    body.addEventListener("pointerdown", (/** @type {any} */ event) => {
       if (event.button !== 0) return;
       event.preventDefault();
       source = palette.source || context();
       refreshAvailability(palette);
       gesture = { kind: "select", id: event.pointerId, start: event.target, release: null };
     });
-    body.addEventListener("keydown", (event) => {
+    body.addEventListener("keydown", (/** @type {any} */ event) => {
       const choices = buttons(palette); const index = choices.indexOf(document.activeElement);
-      const moves = { ArrowDown: (index + 1) % choices.length, ArrowUp: (index - 1 + choices.length) % choices.length, Home: 0, End: choices.length - 1 };
-      if (event.key in moves) { event.preventDefault(); choices[moves[event.key]]?.focus(); }
-      if (event.key === "ArrowRight" && document.activeElement?.getAttribute("aria-haspopup") === "menu") { event.preventDefault(); document.activeElement.click(); children(palette).at(-1)?.body.querySelector("button:not(:disabled)")?.focus(); }
+      const moves = /** @type {Record<string, number>} */ ({ ArrowDown: (index + 1) % choices.length, ArrowUp: (index - 1 + choices.length) % choices.length, Home: 0, End: choices.length - 1 });
+      if (event.key in moves) { event.preventDefault(); choices[Number(moves[event.key] ?? 0)]?.focus(); }
+      if (event.key === "ArrowRight" && document.activeElement?.getAttribute("aria-haspopup") === "menu") { event.preventDefault(); /** @type {any} */ (document.activeElement).click(); children(palette).at(-1)?.body.querySelector("button:not(:disabled)")?.focus(); }
       if (event.key === "Escape" || event.key === "ArrowLeft") {
         event.preventDefault(); const parentPalette = palette.parent;
         if (parentPalette) { remove(palette); palette.trigger?.focus(); }
@@ -339,7 +408,7 @@
     return palette;
   }
 
-  document.addEventListener("keydown", (event) => {
+  document.addEventListener("keydown", (/** @type {any} */ event) => {
     if (!active() || event.isComposing || event.key !== "F10" || event.shiftKey) return;
     event.preventDefault();
     source = context();
@@ -347,7 +416,7 @@
     if (root) buttons(root)[0]?.focus();
   });
 
-  document.addEventListener("pointerup", (event) => {
+  document.addEventListener("pointerup", (/** @type {any} */ event) => {
     if (gesture?.id !== event.pointerId) return;
     const previous = gesture;
     gesture = null;
@@ -358,7 +427,7 @@
     }
   });
   document.addEventListener("pointercancel", () => { gesture = null; });
-  document.addEventListener("pointerdown", (event) => {
+  document.addEventListener("pointerdown", (/** @type {any} */ event) => {
     if (!event.target.closest(".nextstep-menu-palette")) { closeAttached(); source = null; }
   });
 
@@ -371,7 +440,7 @@
         if (header.hasPointerCapture(gesture.id)) header.releasePointerCapture(gesture.id);
       }
       gesture = null;
-      palettes.forEach((palette) => { palette.node.hidden = true; });
+      palettes.forEach((/** @type {any} */ palette) => { palette.node.hidden = true; });
       document.body.style.removeProperty("--nextstep-menu-right");
       document.body.classList.remove("nextstep-main-menu");
       return;
@@ -384,7 +453,7 @@
     // highlight. There is no Mac menu bar above it in this appearance.
     if (!root) { root = create(key, currentOwner, "root", activeAppLabel(), rootItems(currentOwner)); place(root, -1, -1); }
     else if (!root.node.contains(document.activeElement) && !gesture) render(root, rootItems(currentOwner));
-    palettes.forEach((palette) => {
+    palettes.forEach((/** @type {any} */ palette) => {
       palette.node.hidden = palette.owner !== currentOwner;
       if (!palette.node.hidden) {
         if (!gesture && !palette.node.contains(document.activeElement)) render(palette, currentItems(palette));
@@ -404,7 +473,7 @@
     document.body.classList.toggle("nextstep-main-menu", onScreen);
     // The Writing Flow panel hangs under the root palette, so it re-places
     // itself once the palettes are where they belong.
-    window.AISystem6NextstepWritingFlow?.sync();
+    /** @type {any} */ (window.AISystem6NextstepWritingFlow)?.sync();
   }
   function schedule() { if (!queued) { queued = true; queueMicrotask(sync); } }
   document.addEventListener("ai-system6-themechange", schedule);
@@ -424,13 +493,17 @@
   // Front window keeps the base position and stays key; each window behind takes
   // one more step, and one the work area cannot hold gives its offset back (the
   // reachableFrame rule) instead of being pushed off the desk for looks.
+  /**
+   * @param {any} [appId]
+   * @returns {any}
+   */
   function arrangeInFront(appId = frontApplicationId()) {
     const covers = applicationWindowOrder(appId)
-      .filter((win) => applicationWindowPresentation(win) === "open")
+      .filter((/** @type {any} */ win) => applicationWindowPresentation(win) === "open")
       // A CSS-owned split pane and reserved-band windows take no frame write.
-      .filter((win) => !windowUsesCssLayer(win) && reservedWindowLayerZ(win) === null);
+      .filter((/** @type {any} */ win) => !windowUsesCssLayer(win) && reservedWindowLayerZ(win) === null);
     if (!covers.length) {
-      if (typeof setStatus === "function") setStatus(t("nextstep_arrange_none"));
+      if (typeof setStatus === "function") setStatus(tr("nextstep_arrange_none"));
       return false;
     }
     const desktop = document.querySelector(".desktop");
@@ -442,7 +515,7 @@
     const baseTop = Math.max(writingSpineAlignedTopForWindow(covers[0], 18), margin);
     const workRight = Math.max(baseLeft, desktopRect.width - avoidance.right - margin);
     const workBottom = Math.max(baseTop, desktopRect.height - deskDockReserve() - margin);
-    const frames = covers.map((win, index) => {
+    const frames = covers.map((/** @type {any} */ win, /** @type {any} */ index) => {
       const rect = win.getBoundingClientRect();
       const width = Math.round(rect.width) || 520;
       const height = Math.round(rect.height) || 360;
@@ -455,26 +528,26 @@
     });
     // The moved test reads frames, not the whole style attribute: a pass that
     // only re-raised the stack (z-order) did not rearrange anything.
-    const inlineFrame = (win) => ["left", "top", "width", "height"].map((prop) => win.style.getPropertyValue(prop));
+    const inlineFrame = (/** @type {any} */ win) => ["left", "top", "width", "height"].map((/** @type {any} */ prop) => win.style.getPropertyValue(prop));
     const before = covers.map(inlineFrame);
-    covers.forEach((win, index) => placeWindowForExplicitLayout(win, {
-      left: frames[index].left,
-      top: frames[index].top,
-      width: frames[index].width,
-      height: frames[index].height,
+    covers.forEach((/** @type {any} */ win, /** @type {any} */ index) => placeWindowForExplicitLayout(win, {
+      left: /** @type {any} */ (frames[index]).left,
+      top: /** @type {any} */ (frames[index]).top,
+      width: /** @type {any} */ (frames[index]).width,
+      height: /** @type {any} */ (frames[index]).height,
       transform: "none",
     }));
     // The front window is the key window, and arrange stacks behind it. The
     // receipt is the one Bring All to Front uses, so a second arrange on an
     // arranged desk says so instead of going quiet.
-    focusWindow(covers[0], false);
-    scheduleWorkingSessionSave?.();
-    const moved = covers.some((win, index) => {
+    window.AISystem6WindowManager.focusWindow(covers[0], false);
+    window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
+    const moved = covers.some((/** @type {any} */ win, /** @type {any} */ index) => {
       const frame = before[index];
-      return inlineFrame(win).some((value, position) => value !== frame[position]);
+      return inlineFrame(win).some((/** @type {any} */ value, /** @type {any} */ position) => value !== /** @type {any} */ (frame)[position]);
     });
     if (typeof setStatus === "function") {
-      setStatus(moved ? t("nextstep_arrange_done") : t("nextstep_arrange_already"));
+      setStatus(moved ? tr("nextstep_arrange_done") : tr("nextstep_arrange_already"));
     }
     return moved;
   }
@@ -482,9 +555,14 @@
   // One band, one ascending run of z values: the shape compactWindowLayerStack
   // writes, so "front of the tier" and "back" are real positions, not a one-step
   // raise that leaves the moved window mid-stack.
+  /**
+   * @param {any} [ordered]
+   * @param {any} [layer]
+   * @returns {any}
+   */
   function restackTier(ordered, layer) {
     const base = layer === "pinned" ? windowPinnedZ : windowLayerCompactBaseZ;
-    ordered.forEach((win, index) => setWindowLayerZ(win, base + index));
+    ordered.forEach((/** @type {any} */ win, /** @type {any} */ index) => setWindowLayerZ(win, base + index));
   }
 
   // Window chapter: "Command-up arrow moves the backmost panel (if it's in the
@@ -493,27 +571,31 @@
   // (normal or pinned). The tier's new front window takes focus: this desk's
   // front window IS the active application's key window, and leaving the old one
   // key while it sits behind would split the menu bar from the screen.
+  /**
+   * @param {any} [direction]
+   * @returns {any}
+   */
   function windowWithinTier(direction) {
     const contextWin = resolveMenuContextWindow();
     if (!contextWin) return false;
     const layer = windowStackLayer(contextWin);
     const members = layer === "pinned" ? pinnedLayerWindows() : normalLayerWindows();
     if (members.length < 2) {
-      if (typeof setStatus === "function") setStatus(t("nextstep_tier_only_one"));
+      if (typeof setStatus === "function") setStatus(tr("nextstep_tier_only_one"));
       return false;
     }
     const ordered = members.slice()
-      .sort((a, b) => Number(a.style.zIndex || 0) - Number(b.style.zIndex || 0));
+      .sort((/** @type {any} */ a, /** @type {any} */ b) => Number(a.style.zIndex || 0) - Number(b.style.zIndex || 0));
     const moving = direction === "front" ? ordered[0] : ordered[ordered.length - 1];
-    const rest = ordered.filter((win) => win !== moving);
+    const rest = ordered.filter((/** @type {any} */ win) => win !== moving);
     const next = direction === "front" ? [...rest, moving] : [moving, ...rest];
     restackTier(next, layer);
     const front = next[next.length - 1];
-    focusWindow(front, false);
-    scheduleWorkingSessionSave?.();
+    window.AISystem6WindowManager.focusWindow(front, false);
+    window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
     // The two keys are a cycle, not a silent reshuffle: name the window that
     // now owns the front of the tier.
-    if (typeof setStatus === "function") setStatus(t("window_front_now", applicationWindowTitle(front)));
+    if (typeof setStatus === "function") setStatus(tr("window_front_now", applicationWindowTitle(front)));
     return true;
   }
 

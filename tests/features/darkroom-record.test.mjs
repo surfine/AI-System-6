@@ -5,6 +5,7 @@
 // a bare vm. Nothing writes to disk until this passes and a dry-run over the
 // writer's real records agrees with it.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("darkroom-record");
@@ -15,7 +16,8 @@ test.assertNotIncludes(source, "indexedDB", "the record layer never touches stor
 test.assertNotIncludes(source, "t(\"", "the record layer never touches translations");
 test.assertNotIncludes(source, "normalizeAdjustmentLayer", "layers are carried verbatim, never reinterpreted by a migration");
 
-const context = vm.createContext({ window: {}, structuredClone });
+const context = vm.createContext({ window: {}, structuredClone })
+installTrBridge(context);;
 vm.runInContext(source, context);
 const D = context.window.AISystem6DarkroomRecord;
 

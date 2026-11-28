@@ -10,8 +10,8 @@
 import { EditorView } from "@codemirror/view";
 
 const say = (key, fallback) => {
-  if (typeof window.t !== "function") return fallback;
-  const text = window.t(key);
+  if (typeof window.tr !== "function") return fallback;
+  const text = window.tr(key);
   return text && text !== key ? text : fallback;
 };
 
@@ -187,7 +187,7 @@ export function formatBar(runFormat, undoCommand) {
         if (command === "undo") { undoCommand(view); return; }
         if (command === "dictate") {
           const target = view.dom.closest(".mde-surface")?.querySelector("textarea");
-          if (typeof window.openDictationPad === "function" && target) window.openDictationPad({ target });
+          if (typeof window.AISystem6Dictation?.openDictationPad === "function" && target) window.AISystem6Dictation.openDictationPad({ target });
           return;
         }
         if (command === "heading") {

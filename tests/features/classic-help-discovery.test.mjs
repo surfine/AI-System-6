@@ -3,8 +3,9 @@
 // Balloon Help identifies unfamiliar objects without replacing System Help.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import assert from "node:assert/strict";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest, read, readAppBuild } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("classic-help-discovery");
 // 文字亮室 builds its own window, so its markup is a block in draft-desk.js
@@ -52,10 +53,13 @@ test.assertIncludes(html, 'data-balloon-help="balloon_reader_find_related" data-
 // The expanded balloon set covers the creative workbench (CMF Studio), the
 // fast-draft delivery surface (Quick Draft), and the Control Panel sound
 // switch — each control that acts on the product deserves a one-line identity.
-test.assertIncludes(html, 'data-balloon-help="balloon_cmf_model"', "CMF model chooser can identify itself");
-test.assertIncludes(html, 'data-balloon-help="balloon_cmf_palette"', "CMF finish palette can identify itself");
-test.assertIncludes(html, 'data-balloon-help="balloon_cmf_export"', "CMF USDZ export can identify itself");
-test.assertIncludes(html, 'data-balloon-help="balloon_cmf_live"', "CMF live model indicator can identify itself");
+// CMF Studio is an extracted app; inside its frame each control identifies
+// itself through its title, since desk Balloon Help does not reach frames.
+const cmfUi = read("packages/cmf-studio/src/ui/App.tsx");
+test.assertIncludes(cmfUi, 'title={t("balloon_cmf_model")}', "CMF model chooser can identify itself");
+test.assertIncludes(cmfUi, 'title={t("balloon_cmf_palette")}', "CMF finish palette can identify itself");
+test.assertIncludes(cmfUi, '"balloon_cmf_export"', "CMF USDZ export can identify itself");
+test.assertIncludes(cmfUi, 'title={t("balloon_cmf_live")}', "CMF live model indicator can identify itself");
 test.assertIncludes(html, 'data-balloon-help="balloon_qd_protect"', "Quick Draft Protect Selection can identify itself");
 test.assertIncludes(html, 'data-balloon-help="balloon_qd_develop"', "Quick Draft Develop can identify itself");
 test.assertIncludes(html, 'data-balloon-help="balloon_qd_versions"', "Quick Draft Versions restore can identify itself");
@@ -98,10 +102,12 @@ for (const key of [
   "balloon_ips_universal_out",
   "balloon_ips_history",
 ]) {
-  test.assertIncludes(en, `${key}:`, `English balloon copy exists for ${key}`);
-  test.assertIncludes(zh, `${key}:`, `Chinese balloon copy exists for ${key}`);
+  // CMF Studio's balloon copy moved with it into its own string tables.
+  const cmf = key.startsWith("balloon_cmf_");
+  test.assertIncludes(cmf ? read("packages/cmf-studio/src/strings/en.ts") : en, `${key}:`, `English balloon copy exists for ${key}`);
+  test.assertIncludes(cmf ? read("packages/cmf-studio/src/strings/zh.ts") : zh, `${key}:`, `Chinese balloon copy exists for ${key}`);
 }
-test.assertMatches(balloon, /function balloonHelpKeyFor\(target\)[\s\S]*balloonHelpDisabled/, "balloon copy follows the target's live availability state");
+test.assertMatches(balloon, /function balloonHelpKeyForImpl\(target\)[\s\S]*balloonHelpDisabled/, "balloon copy follows the target's live availability state");
 test.assertIncludes(balloon, "function revealUnavailableControlWhy", "grey controls can explain once without Balloon Help mode");
 test.assertIncludes(balloon, "function installGrayAffordanceClicks", "one shared shell click path owns grey one-tap why");
 test.assertIncludes(balloon, "grayAffordanceExplained", "same window+reason does not nag a second balloon");
@@ -117,7 +123,7 @@ test.assertIncludes(balloon, 'window.matchMedia("(hover: hover)")', "the discove
 test.assertIncludes(balloon, "balloonHelpTouchedInspect", "the hover default never arms touch inspect mode");
 
 test.assertIncludes(html, 'id="startup-environment-help"', "startup settings contain one concise environment explanation");
-test.assertIncludes(desktopRuntime, 't("startup_environment_explanation")', "the startup choice explains both environments before the user changes it");
+test.assertIncludes(desktopRuntime, 'tr("startup_environment_explanation")', "the startup choice explains both environments before the user changes it");
 test.assertIncludes(en, "Finder uses one application at a time. MultiFinder keeps several applications open", "English startup copy compares both task models");
 test.assertIncludes(zh, "Finder 一次使用一个应用。MultiFinder 让多个应用保持打开，并从菜单栏右侧切换。", "Chinese startup copy uses the approved compact comparison");
 test.assertIncludes(zh, "MultiFinder 已开启。可从菜单栏右侧切换正在运行的应用。", "the one-time switcher clue uses the approved status feedback");
@@ -154,7 +160,6 @@ for (const key of [
   "balloon_cloud_status",
   "balloon_time_machine_archive",
   "balloon_docmap_layout",
-  "balloon_bureaucracy_download_disabled",
   "balloon_reader_open_clio_stage_disabled",
   "balloon_docmap_save_disabled",
   "balloon_disabled_menu_selection",
@@ -171,6 +176,15 @@ for (const key of [
 ]) {
   test.assertIncludes(en, `${key}:`, `English copy exists for ${key}`);
   test.assertIncludes(zh, `${key}:`, `Chinese copy exists for ${key}`);
+}
+
+// Bureaucracy Meme's download balloon lives with the extracted app strings.
+{
+  // Both tables are object literals in the pinned bundle (surfine/bureaucracy-meme).
+  const values = [...readAppBuild("bureaucracy-meme", "js").matchAll(/[,{]balloon_bureaucracy_download_disabled:(?:`([^`]*)`|"([^"]*)")/g)]
+    .map((match) => match[1] ?? match[2]);
+  test.assert(values.some((value) => value && !/[\u3400-\u9fff]/.test(value)), "English Bureaucracy download balloon exists in the app strings");
+  test.assert(values.some((value) => /[\u3400-\u9fff]/.test(value)), "Chinese Bureaucracy download balloon exists in the app strings");
 }
 
 test.assertIncludes(dictionary, 'id: "balloon-help"', "System Help documents the optional Balloon Help mode");
@@ -210,7 +224,8 @@ const hitContext = vm.createContext({
   document: { elementsFromPoint: () => [disabledBehind] },
   controlIsUnavailable: (el) => el === disabledBehind,
   unavailableControlReasonKey: () => "unavailable",
-});
+})
+installTrBridge(hitContext);;
 vm.runInContext(balloon.slice(balloon.indexOf("function unavailableControlFromEvent("), balloon.indexOf("function installGrayAffordanceClicks(")), hitContext);
 const hit = hitContext.unavailableControlFromEvent;
 const liveTab = { closest: (selector) => selector.includes("role='tab'") ? {} : null };

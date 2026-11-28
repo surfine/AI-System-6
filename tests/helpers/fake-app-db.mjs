@@ -34,7 +34,7 @@ export function fakeAppDb(state, options = {}) {
     },
   });
   const indexedDB = {
-    databases: async () => (options.exists?.() ?? true) ? [{ name: "ai-system-6-db", version: 6 }] : [],
+    databases: async () => (options.exists?.() ?? true) ? [{ name: "ai-system-6-store", version: 1 }] : [],
     open() {
       opened += 1;
       const req = eventTarget();

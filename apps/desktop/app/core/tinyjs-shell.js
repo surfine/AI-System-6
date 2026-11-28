@@ -1,15 +1,26 @@
+// @ts-check
+
+// A local handle on the desk-state save (floppy budget).
+const saveTJ = window.AISystem6DeskState.saveDeskState;
 // Lazy native host adapter. The same writing objects and persistence path are
 // used in the browser and in the Mac application.
 window.AISystem6TinyShell = (() => {
   "use strict";
-  let fileActivities = 0, lastDownload = null;
+  let fileActivities = 0;
+  /** @type {any} */
+  let lastDownload = null;
   const pendingNativeDownloads = new Map();
-  let initialized = false, busy = false, lastUpdate = null, statusEl;
+  let initialized = false, busy = false;
+  /** @type {any} */
+  let lastUpdate = null;
+  /** @type {any} */
+  let statusEl;
   let collectionQueue = Promise.resolve(), filesOpening = false;
   const recentRoutes = new Map();
+  /** @param {any} name @param {any} [data] @returns {Promise<any>} */
   const call = async (name, data = {}) => {
     try { return await window.tiny.api.call("shell." + name, data); }
-    catch (error) { throw error instanceof Error ? error : new Error(typeof error === "string" ? error : String(error?.message || error)); }
+    catch (error) { throw error instanceof Error ? error : new Error(typeof error === "string" ? error : String(/** @type {any} */ (error)?.message || error)); }
   };
   const preferencesKey = "ai-system6-native-preferences";
   function preferences() {
@@ -21,6 +32,10 @@ window.AISystem6TinyShell = (() => {
       || !!document.querySelector("[aria-busy='true'], .is-generating, .is-loading")
       || !deskPersistenceWritable;
   }
+  /**
+   * @param {any} [value]
+   * @returns {any}
+   */
   function message(value) {
     if (statusEl) statusEl.textContent = value;
     else setStatus(value);
@@ -28,10 +43,9 @@ window.AISystem6TinyShell = (() => {
   // Storage identity lives in storage-fingerprint.js, which the bootstrap page
   // also runs before the desk can write. Returns { fingerprint, manifest }.
   async function measure() {
-    const db = await openAppDb();
-    try { return await window.AISystem6StorageFingerprint.read(db); }
-    catch { throw new Error(t("native_storage_failed")); }
-    finally { db.close(); }
+    const measured = await window.AISystem6StorageFingerprint.readCurrent().catch(() => null);
+    if (!measured) throw new Error(tr("native_storage_failed"));
+    return measured;
   }
   async function fingerprint() { return (await measure()).fingerprint; }
   // The updater compares the storage this launch was handed (measured by the
@@ -44,70 +58,78 @@ window.AISystem6TinyShell = (() => {
     const current = await measure();
     const lost = arrival ? store.lostRecords(arrival.manifest, current.manifest) : [];
     return { dataFingerprint: arrival ? arrival.fingerprint : current.fingerprint,
-      writerData: { checked: !!arrival, lost: lost.length, missing: lost.slice(0, 10).map((item) => item.slice(0, 120)),
+      writerData: { checked: !!arrival, lost: lost.length, missing: lost.slice(0, 10).map((/** @type {any} */ item) => item.slice(0, 120)),
         rewritten: !!arrival && arrival.fingerprint !== current.fingerprint, stores: store.counts(current.manifest) } };
   }
+  /**
+   * @param {any} [candidate]
+   * @returns {Promise<any>}
+   */
   async function collect(candidate) {
     if (!candidate?.text?.trim() || busy) return;
     const project = getActiveProject();
-    if (!project) { message(t("no_project_mounted")); return; }
+    if (!project) { message(tr("no_project_mounted")); return; }
     const projectId = project.id;
-    const edited = await showInputDialog({ title: t(candidate.source === "screenshot" ? "native_capture" : "scrapbook"), message: t("native_edit_candidate"),
+    const edited = await showInputDialog({ title: tr(candidate.source === "screenshot" ? "native_capture" : "scrapbook"), message: tr("native_edit_candidate"),
       defaultValue: candidate.text, multiline: true });
     if (edited === null || !edited.trim()) return;
     candidate = { ...candidate, text: edited };
     const title = candidate.text.trim().split("\n")[0].slice(0, 80);
-    const accepted = await window.tiny.dialog.confirm(t("native_collect_confirm", project.name));
+    const accepted = await window.tiny.dialog.confirm(tr("native_collect_confirm", project.name));
     if (!accepted) return;
-    if (getActiveProject()?.id !== projectId) { message(t("native_project_changed")); return; }
+    if (getActiveProject()?.id !== projectId) { message(tr("native_project_changed")); return; }
     createScrap(title, candidate.text, { sourceKind: candidate.source || "native", source: { url: candidate.sourceURL || "", sourceKind: candidate.source || "native" } });
-    if (!await saveDeskState()) throw new Error(t("native_storage_failed"));
-    openWindow("scrapbook");
+    if (!await saveTJ()) throw new Error(tr("native_storage_failed"));
+    window.AISystem6WindowManager.openWindow("scrapbook");
   }
+  /**
+   * @param {any} [candidate]
+   * @returns {any}
+   */
   function enqueueCollection(candidate) {
     collectionQueue = collectionQueue.then(async () => {
       if (busy) return;
       const end = beginFileActivity();
       try { await collect(candidate); } finally { end(); }
-    }).catch((e) => message(t("native_operation_failed", e.message)));
+    }).catch((/** @type {any} */ e) => message(tr("native_operation_failed", String(/** @type {any} */ (e).message || e))));
     return collectionQueue;
   }
   async function checkUpdate({ silent = false } = {}) {
     if (busy) return;
     try {
       lastUpdate = await call("checkUpdate");
-      if (lastUpdate.available) message(t("native_update_available", lastUpdate.latest));
-      else if (!silent) message(t("native_update_current"));
-      const button = document.querySelector("#native-install-update");
+      if (lastUpdate.available) message(tr("native_update_available", lastUpdate.latest));
+      else if (!silent) message(tr("native_update_current"));
+      const button = /** @type {any} */ (document.querySelector("#native-install-update"));
       if (button) button.disabled = !lastUpdate.available;
       if (typeof refreshDisabled === "function") refreshDisabled();
-    } catch (e) { if (!silent) message(t("native_update_failed", e.message)); }
+    } catch (e) { if (!silent) message(tr("native_update_failed", String(/** @type {any} */ (e).message || e))); }
   }
   async function installUpdate() {
     if (busy || !lastUpdate?.available) return;
-    if (activeWork()) { message(t("native_update_wait")); return; }
+    if (activeWork()) { message(tr("native_update_wait")); return; }
     busy = true;
     // Freeze input during preparation so the snapshot cannot become stale while
     // the download is running. Existing tasks have already been checked above.
-    const surfaces = [...document.body.children].filter((el) => el instanceof HTMLElement && el.tagName !== "SCRIPT");
-    const inertStates = surfaces.map((el) => el.inert);
-    surfaces.forEach((el) => { el.inert = true; });
+    const surfaces = [...document.body.children].filter((/** @type {any} */ el) => el instanceof HTMLElement && el.tagName !== "SCRIPT");
+    const inertStates = surfaces.map((/** @type {any} */ el) => el.inert);
+    surfaces.forEach((/** @type {any} */ el) => { el.inert = true; });
     let browserFrozen = false;
     const browser = window.AISystem6Native?.browser && window.webkit?.messageHandlers?.aisystem6Browser;
     try {
       if (browser) {
-        if (!await browser.postMessage({ method: "updateFreeze", frozen: true })) throw new Error(t("native_update_wait"));
+        if (!await browser.postMessage({ method: "updateFreeze", frozen: true })) throw new Error(tr("native_update_wait"));
         browserFrozen = true;
       }
-      if (!await saveDeskState() || activeWork()) throw new Error(t("native_update_wait"));
+      if (!await saveTJ() || activeWork()) throw new Error(tr("native_update_wait"));
       const dataFingerprint = await fingerprint();
-      message(t("native_update_installing"));
+      message(tr("native_update_installing"));
       await call("installUpdate", { latest: lastUpdate.latest, saved: true, dataFingerprint });
     } catch (e) {
       if (browserFrozen) await browser.postMessage({ method: "updateFreeze", frozen: false }).catch(() => {});
-      surfaces.forEach((el, index) => { el.inert = inertStates[index]; });
+      surfaces.forEach((/** @type {any} */ el, /** @type {any} */ index) => { el.inert = inertStates[index]; });
       busy = false;
-      message(t("native_update_failed", e.message));
+      message(tr("native_update_failed", String(/** @type {any} */ (e).message || e)));
     }
   }
   async function openFiles() {
@@ -118,24 +140,28 @@ window.AISystem6TinyShell = (() => {
     const pending = await call("files");
     if (!pending.length) return;
     for (const item of pending) {
-      const accepted = await window.tiny.dialog.confirm(t("native_import_confirm", item.name));
+      const accepted = await window.tiny.dialog.confirm(tr("native_import_confirm", item.name));
       if (!accepted) continue;
       const result = await call("readFile", { id: item.id });
-      const bytes = Uint8Array.from(atob(result.base64), (c) => c.charCodeAt(0));
+      const bytes = Uint8Array.from(atob(result.base64), (/** @type {any} */ c) => c.charCodeAt(0));
       if (/\.json$/i.test(result.name)) {
         const backup = JSON.parse(new TextDecoder().decode(bytes));
         await importProjectBackupAsNewProject(backup);
       } else {
         selectedImportFiles = [new File([bytes], result.name)];
         await previewImportFiles();
-        openWindow("importUtility");
+        window.AISystem6WindowManager.openWindow("importUtility");
       }
     }
     } finally { filesOpening = false; end(); }
   }
+  /**
+   * @param {any} [id]
+   * @returns {Promise<any>}
+   */
   async function command(id) {
     if (busy) return;
-    if (id === "settings") { await openWindow("control"); setControlTab("native"); }
+    if (id === "settings") { await window.AISystem6WindowManager.openWindow("control"); setControlTab("native"); }
     if (id === "check-update") await checkUpdate();
     if (["screenshot", "selected-text"].includes(id)) {
       const end = beginFileActivity();
@@ -143,21 +169,22 @@ window.AISystem6TinyShell = (() => {
       finally { end(); }
     }
   }
+  /** @param {{ type?: any, data?: any }} event @returns {Promise<any>} */
   async function onEvent({ type, data }) {
     if (busy && type !== "download") return;
     try {
       if (type === "collect") await enqueueCollection(data);
       if (type === "clipboard-unavailable") {
-        const checkbox = document.querySelector("#native-clipboard");
+        const checkbox = /** @type {any} */ (document.querySelector("#native-clipboard"));
         if (checkbox) checkbox.checked = false;
-        message(t("native_clipboard_unavailable"));
+        message(tr("native_clipboard_unavailable"));
       }
       if (type === "command") await command(data);
       if (type === "files") await openFiles();
       if (type === "download") receiveNativeDownload(data, false);
       if (type === "notification") {
-        const exists = systemNotifications.some((entry) => entry.id === data);
-        if (exists) openSystemNotification(data); else message(t("native_target_missing"));
+        const exists = systemNotifications.some((/** @type {any} */ entry) => entry.id === data);
+        if (exists) openSystemNotification(data); else message(tr("native_target_missing"));
       }
       if (type === "route") {
         const key = JSON.stringify([data.target, data.id]);
@@ -166,41 +193,41 @@ window.AISystem6TinyShell = (() => {
         recentRoutes.set(key, now);
         for (const [value, time] of recentRoutes) if (now - time >= 5000) recentRoutes.delete(value);
         if (data.target === "settings") { await command("settings"); return; }
-        const item = data.id ? (data.target === "project" ? projects.find((p) => p.id === data.id)
-          : data.target === "scrapbook" ? scraps.find((p) => p.id === data.id)
-          : chatFiles.find((p) => p.id === data.id && p.type === "text")) : null;
-        if (data.id && !item) { message(t("native_target_missing")); return; }
+        const item = data.id ? (data.target === "project" ? projects.find((/** @type {any} */ p) => p.id === data.id)
+          : data.target === "scrapbook" ? scraps.find((/** @type {any} */ p) => p.id === data.id)
+          : chatFiles.find((/** @type {any} */ p) => p.id === data.id && p.type === "text")) : null;
+        if (data.id && !item) { message(tr("native_target_missing")); return; }
         const projectId = item && (data.target === "project" ? item.id : item.projectId);
         if (projectId && (projectId !== activeProjectId || !isProjectMounted)) {
-          const project = projects.find((p) => p.id === projectId);
-          if (!project) { message(t("native_target_missing")); return; }
-          if (activeWork() || busy) { message(t("native_update_wait")); return; }
-          if (!await window.tiny.dialog.confirm(t("native_open_project_confirm", project.name))) return;
-          if (!await saveDeskState()) throw new Error(t("native_storage_failed"));
+          const project = projects.find((/** @type {any} */ p) => p.id === projectId);
+          if (!project) { message(tr("native_target_missing")); return; }
+          if (activeWork() || busy) { message(tr("native_update_wait")); return; }
+          if (!await window.tiny.dialog.confirm(tr("native_open_project_confirm", project.name))) return;
+          if (!await saveTJ()) throw new Error(tr("native_storage_failed"));
           await switchProject(project.id);
-          if (activeProjectId !== project.id || !isProjectMounted) throw new Error(t("native_storage_failed"));
+          if (activeProjectId !== project.id || !isProjectMounted) throw new Error(tr("native_storage_failed"));
         }
-        if (data.target === "project") await openWindow("projects");
+        if (data.target === "project") await window.AISystem6WindowManager.openWindow("projects");
         else if (data.target === "scrapbook") {
           if (item) { selectedScrapId = item.id; selectedScrapIds.clear(); selectedScrapIds.add(item.id); renderScraps(); }
-          await openWindow("scrapbook");
+          await window.AISystem6WindowManager.openWindow("scrapbook");
         } else if (item) openTextFile(item.id);
-        else await openWindow("teachText");
+        else await window.AISystem6WindowManager.openWindow("teachText");
       }
-    } catch (e) { message(t("native_operation_failed", e.message)); }
+    } catch (e) { message(tr("native_operation_failed", String(/** @type {any} */ (e).message || e))); }
   }
   function panel() {
-    const general = document.querySelector("#control-tab-general");
-    const generalPanel = document.querySelector("#control-panel-general");
+    const general = /** @type {any} */ (document.querySelector("#control-tab-general"));
+    const generalPanel = /** @type {any} */ (document.querySelector("#control-panel-general"));
     if (!general || !generalPanel) throw new Error("Control Panel unavailable");
-    const tab = general.cloneNode(true);
+    const tab = /** @type {any} */ (general.cloneNode(true));
     tab.id = "control-tab-native"; tab.dataset.controlTab = "native";
     tab.setAttribute("aria-controls", "control-panel-native");
     tab.querySelector("[data-i18n]").dataset.i18n = "native_settings";
-    tab.querySelector("[data-i18n]").textContent = t("native_settings");
+    tab.querySelector("[data-i18n]").textContent = tr("native_settings");
     tab.addEventListener("click", () => setControlTab("native"));
     general.parentNode.append(tab);
-    const pane = document.createElement("div");
+    const pane = /** @type {any} */ (document.createElement("div"));
     pane.id = "control-panel-native"; pane.dataset.controlPanel = "native"; pane.hidden = true;
     pane.setAttribute("role", "tabpanel"); pane.setAttribute("aria-labelledby", tab.id);
     // Built from the Control Panel's own group-box idiom: each concern is a
@@ -210,26 +237,28 @@ window.AISystem6TinyShell = (() => {
     // arrangement. Groups are named for what is in them and keep each control
     // beside what it drives: the selection shortcut sits with the buttons it
     // arms, and the Quick Look pair lives in its own group.
-    const section = (titleKey) => {
+    const section = (/** @type {any} */ titleKey) => {
       const el = document.createElement("section"); el.className = "control-section";
       const heading = document.createElement("h3");
-      heading.dataset.i18n = titleKey; heading.textContent = t(titleKey);
+      heading.dataset.i18n = titleKey; heading.textContent = tr(titleKey);
       el.append(heading);
       return el;
     };
+    /** @param {...any} buttons @returns {any} */
     const actionRow = (...buttons) => {
       const row = document.createElement("div"); row.className = "button-row";
       row.append(...buttons);
       return row;
     };
+    /** @param {any} key @param {any} action @param {any} id @param {any} [disabled] @returns {any} */
     const actionButton = (key, action, id, disabled = false) => {
       const button = document.createElement("button"); button.type = "button"; button.className = "btn";
-      button.id = id; button.dataset.i18n = key; button.textContent = t(key); button.disabled = disabled;
+      button.id = id; button.dataset.i18n = key; button.textContent = tr(key); button.disabled = disabled;
       button.addEventListener("click", async () => {
         if (button.disabled) return;
         button.disabled = true;
         try { await action(); }
-        catch (e) { message(t("native_operation_failed", e.message)); }
+        catch (e) { message(tr("native_operation_failed", String(/** @type {any} */ (e).message || e))); }
         finally { refreshDisabled(); }
       });
       return button;
@@ -240,18 +269,18 @@ window.AISystem6TinyShell = (() => {
     const checkbox = document.createElement("input"); checkbox.type = "checkbox"; checkbox.id = "native-clipboard";
     checkbox.checked = preferences().clipboard === true;
     const clipboardText = document.createElement("span");
-    clipboardText.dataset.i18n = "native_clipboard"; clipboardText.textContent = t("native_clipboard");
+    clipboardText.dataset.i18n = "native_clipboard"; clipboardText.textContent = tr("native_clipboard");
     checkboxRow.append(checkbox, clipboardText); capture.append(checkboxRow);
     const shortcut = document.createElement("input"); shortcut.type = "text"; shortcut.value = preferences().hotkey || "";
     shortcut.placeholder = "cmd+shift+k";
     const shortcutLabel = document.createElement("label"); shortcutLabel.className = "control-field";
     const shortcutText = document.createElement("span");
-    shortcutText.dataset.i18n = "native_shortcut"; shortcutText.textContent = t("native_shortcut");
+    shortcutText.dataset.i18n = "native_shortcut"; shortcutText.textContent = tr("native_shortcut");
     shortcutLabel.append(shortcutText, shortcut); capture.append(shortcutLabel);
     async function changed() {
       const next = { clipboard: checkbox.checked, hotkey: shortcut.value.trim().toLowerCase() };
       try { await call("settings", next); localStorage.setItem(preferencesKey, JSON.stringify(next)); }
-      catch (e) { message(t("native_operation_failed", e.message)); checkbox.checked = preferences().clipboard === true; shortcut.value = preferences().hotkey || ""; }
+      catch (e) { message(tr("native_operation_failed", String(/** @type {any} */ (e).message || e))); checkbox.checked = preferences().clipboard === true; shortcut.value = preferences().hotkey || ""; }
     }
     checkbox.addEventListener("change", changed); shortcut.addEventListener("change", changed);
     const captureButtons = [
@@ -312,29 +341,38 @@ window.AISystem6TinyShell = (() => {
     await call("settings", preferences());
     if (report.pendingFiles) await openFiles();
     if (cloudRuntimeApiKey && typeof window.migrateTinyShellCloudCredential === "function") {
-      const accepted = await window.tiny.dialog.confirm(t("native_key_migration"));
+      const accepted = await window.tiny.dialog.confirm(tr("native_key_migration"));
       if (accepted) await window.migrateTinyShellCloudCredential();
     }
     void checkUpdate({ silent: true });
   }
+  /**
+   * @param {any} [item]
+   * @returns {any}
+   */
   function notify(item) {
     if (!initialized || !["done", "failed", "error"].includes(item?.state)) return;
     void call("notify", { id: item.id, title: "AI System 6" }).catch(() => {});
   }
+  /**
+   * @param {any} [event]
+   * @param {any} [nativeBrowser]
+   * @returns {any}
+   */
   function receiveNativeDownload(event, nativeBrowser = true) {
     if (event.state === "started") { pendingNativeDownloads.set(event.id, nativeBrowser); }
     if (["done", "failed", "cancelled", "denied"].includes(event.state)) {
       pendingNativeDownloads.delete(event.id);
-      if (event.state === "done") { lastDownload = { id: event.id, nativeBrowser }; message(t("native_download_done", event.filename || "")); }
-      else message(t(event.state === "cancelled" ? "native_download_cancelled" : "native_download_failed"));
+      if (event.state === "done") { lastDownload = { id: event.id, nativeBrowser }; message(tr("native_download_done", event.filename || "")); }
+      else message(tr(event.state === "cancelled" ? "native_download_cancelled" : "native_download_failed"));
     }
     if (typeof refreshDisabled === "function") refreshDisabled();
   }
   async function revealDownload() {
-    if (!lastDownload) { message(t("native_target_missing")); return; }
+    if (!lastDownload) { message(tr("native_target_missing")); return; }
     if (lastDownload.nativeBrowser) {
       const ok = await window.webkit.messageHandlers.aisystem6Browser.postMessage({ method: "downloadReveal", id: lastDownload.id });
-      if (!ok) message(t("native_target_missing"));
+      if (!ok) message(tr("native_target_missing"));
     } else await call("revealDownload", { id: lastDownload.id });
   }
   async function cancelDownload() {
@@ -344,7 +382,7 @@ window.AISystem6TinyShell = (() => {
     }
   }
   function beginFileActivity() {
-    if (busy) throw new Error(t("native_update_installing"));
+    if (busy) throw new Error(tr("native_update_installing"));
     fileActivities += 1;
     let finished = false;
     return () => { if (!finished) { finished = true; fileActivities -= 1; } };

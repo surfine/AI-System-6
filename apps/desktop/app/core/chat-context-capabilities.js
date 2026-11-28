@@ -1,3 +1,4 @@
+// @ts-check
 // ClioWorks unified spec (C03): provider context capability profile.
 //
 // Values are facts from the provider's own documentation at the recorded doc
@@ -14,12 +15,13 @@
 //   the cached prefix (C04 gate; provider and payload conditions both apply).
 //
 // Lazy classic script; installed as window.AISystem6ChatContextCapabilities.
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
   if (root.AISystem6ChatContextCapabilities) return;
 
   const DOC_VERSION = "2026-10-19";
 
+  /** @type {any} */
   const PROVIDERS = Object.freeze({
     deepseek: Object.freeze({
       inputLimit: 1000000,
@@ -75,6 +77,7 @@
     }),
   });
 
+  /** @param {any} [name] */
   function normalizeProvider(name) {
     const key = String(name || "").toLowerCase();
     if (PROVIDERS[key]) return key;
@@ -86,7 +89,10 @@
   }
 
   /** The capability profile for a provider/model pair. Unknown fields are
-   * null; an unknown provider is a null profile with the doc version. */
+   * null; an unknown provider is a null profile with the doc version.
+   * @param {any} [providerName]
+   * @param {any} [modelName]
+    */
   function capabilityFor(providerName, modelName = "") {
     const key = normalizeProvider(providerName);
     if (!key) {
@@ -112,7 +118,11 @@
   /** C03: resolve the input limit for a send. route is "cloud" or "local";
    * cloudProvider/cloudModel name the cloud model when the route is cloud.
    * Returns { inputLimit, providerScope, source } — null limit and the
-   * browser-estimate source when the provider is unknown. */
+   * browser-estimate source when the provider is unknown.
+   * @param {any} [route]
+   * @param {any} [cloudProvider]
+   * @param {any} [cloudModel]
+    */
   function resolveInputLimit(route, cloudProvider = "", cloudModel = "") {
     if (route !== "cloud") return { inputLimit: null, providerScope: "local", source: "browser-estimate" };
     const profile = capabilityFor(cloudProvider, cloudModel);
@@ -124,7 +134,9 @@
 
   /** C03/C08: build the budget from the window plus the resolved input limit.
    * The host passes its own estimate; this names the source and caps the
-   * prompt when the provider's input limit is known. */
+   * prompt when the provider's input limit is known.
+   * @param {any} arg0
+    */
   function buildBudget({ contextLength, promptTokens, requestedOutputTokens, safetyTokens }) {
     const resolvedInput = typeof root.clioCloudRouteActive === "function" && root.clioCloudRouteActive()
       ? capabilityFor(String(root.clioCloudProvider || root.cloudConfig?.provider || ""))

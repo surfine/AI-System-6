@@ -5,6 +5,7 @@
 // never written as user decisions, and provenance (open questions, covered
 // message ids, source versions) travels with the record.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("chat-compaction-c05");
@@ -24,7 +25,8 @@ context.clioRunHash = (text) => {
   }
   return hash.toString(36);
 };
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 vm.runInContext(compaction, context, { filename: "chat-compaction.vm.js" });
 const api = context.window.AISystem6ChatCompaction;
 test.assert(!!api && typeof api.prepareCandidate === "function", "the lazy compaction module installs");

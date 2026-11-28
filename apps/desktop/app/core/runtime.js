@@ -1,3 +1,4 @@
+// @ts-check
 // Core runtime: applications, commands and the render-task scheduler.
 //
 // Three registries and one queue, each with a different job:
@@ -42,7 +43,7 @@ const pendingRenderTasks = new Set();
 const runtimeMountsInFlight = new Map();
 let renderFrameHandle = 0;
 
-/** Registry ids are trimmed once, here, so every lookup agrees. */
+/** Registry ids are trimmed once, here, so every lookup agrees.  @param {any} [value] */
 const runtimeId = (value) => String(value || "").trim();
 
 /**
@@ -116,6 +117,8 @@ const app = (id) => runtimeApplications.get(runtimeId(id)) || null;
  * yet. A failure clears the record, so a later open is a real retry rather
  * than a permanent "mounted" claim, and an application with no mount step
  * counts as initialized as soon as it is asked for.
+ * @param {any} [id]
+ * @param {any} [options]
  */
 async function mountApplication(id, options = {}) {
   const normalizedId = runtimeId(id);
@@ -124,7 +127,7 @@ async function mountApplication(id, options = {}) {
   if (record.mounted) return { ok: true, status: "ok" };
   const inFlight = runtimeMountsInFlight.get(normalizedId);
   // A module may build its own window, and the usual way to write that is
-  // `mount: open` where open() calls openWindow() on itself. The window manager
+  // `mount: open` where open() calls window.AISystem6WindowManager.openWindow() on itself. The window manager
   // mounts before it reveals, so that call arrives back here — and handing it
   // the promise of the mount it is already inside is a promise cycle: the outer
   // mount waits for the inner open, the inner open waits for the outer mount,
@@ -165,6 +168,7 @@ async function mountApplication(id, options = {}) {
   return attempt;
 }
 
+/** @param {any} [id] @param {any} [state] @param {any} [options] */
 async function restoreApplication(id, state = {}, options = {}) {
   const record = app(id);
   if (!record) return { ok: false, status: "unregistered" };
@@ -189,7 +193,7 @@ async function restoreApplication(id, state = {}, options = {}) {
  * is a programming error, not a way to replace a handler at runtime.
  *
  * @param {string} commandId
- * @param {{ handler?: Function, isAvailable?: (payload?: any) => boolean }} [definition]
+ * @param {{ handler?: Function, isAvailable?: (payload?: any) => boolean, unavailableReason?: Function }} [definition]
  */
 function registerCommand(commandId, definition = {}) {
   const id = runtimeId(commandId);
@@ -213,7 +217,7 @@ function registerCommand(commandId, definition = {}) {
  * its loader first, and the loader is expected to register the real command.
  *
  * @param {string} commandId
- * @param {{ ensure?: Function, isAvailable?: (payload?: any) => boolean }} [definition]
+ * @param {{ ensure?: Function, isAvailable?: (payload?: any) => boolean, unavailableReason?: Function }} [definition]
  */
 function registerLazyCommand(commandId, definition = {}) {
   const id = runtimeId(commandId);
@@ -324,6 +328,8 @@ function commandCount() {
  * `ok: true` because the function returned would make the caller's own
  * failure handling unreachable. The dispatch result keeps the handler's
  * result intact and says which layer failed.
+ * @param {any} [commandId]
+ * @param {any} [payload]
  */
 async function dispatchCommand(commandId, payload = {}) {
   const command = runtimeCommands.get(runtimeId(commandId)) || null;
@@ -359,7 +365,7 @@ async function dispatchCommand(commandId, payload = {}) {
       };
     }
     return { ok: true, status: "success", result };
-  } catch (error) {
+  } catch (/** @type {any} */ error) {
     return {
       ok: false,
       status: error?.name === "AbortError" || payload?.signal?.aborted === true ? "cancelled" : "error",
@@ -430,6 +436,7 @@ function flushDeferredRenderTasks(windowName = "") {
  * Ask for named render tasks. Repeated requests inside the same frame collapse
  * into one run, which is why the queue holds names rather than callbacks.
  */
+/** @param {...any} tasks */
 function scheduleRenderTask(...tasks) {
   tasks
     .flat()
@@ -439,7 +446,7 @@ function scheduleRenderTask(...tasks) {
   if (!pendingRenderTasks.size || renderFrameHandle) return;
   const schedule = typeof requestAnimationFrame === "function"
     ? requestAnimationFrame
-    : (callback) => setTimeout(callback, 0);
+    : (/** @type {any} */ callback) => setTimeout(callback, 0);
   renderFrameHandle = schedule(flushRenderTasks);
 }
 
@@ -506,7 +513,9 @@ window.AISystem6Runtime = Object.freeze({
   /** Read-only enumerations and views; the registries themselves stay private. */
   listCommands: () => [...runtimeCommands.keys()],
   listLazyCommands: () => [...runtimeLazyCommands.keys()],
+  /** @param {any} [commandId] */
   hasCommand: (commandId) => runtimeCommands.has(runtimeId(commandId)),
+  /** @param {any} [commandId] */
   hasLazyCommand: (commandId) => runtimeLazyCommands.has(runtimeId(commandId)),
   commandCount,
   forEachCommand,

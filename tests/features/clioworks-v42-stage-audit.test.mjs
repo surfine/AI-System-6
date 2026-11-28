@@ -5,6 +5,7 @@
 // contracts, and the REAL Lectern writer round trip for the PPTX bridge
 // (text stays native and editable; other slides untouched by one edit).
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
@@ -33,7 +34,8 @@ function makeContext() {
     body: { appendChild() {}, removeChild() {} }, documentElement: { style: { setProperty() {} } },
     head: { appendChild(el) { queueMicrotask(() => { try { vm.runInContext(read(el.src), context, { filename: el.src }); el.onload(); } catch (error) { el.onerror(new Error(String(error && error.message || error))); } }); } },
   };
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
   return context;
 }
 

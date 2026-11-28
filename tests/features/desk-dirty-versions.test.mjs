@@ -46,9 +46,6 @@ const seedDesk = (records) => `
   renderPipeline = function noopRenderPipeline() {};
   renderDocuments = function noopRenderDocuments() {};
   renderProjectDisks = function noopRenderProjectDisks() {};
-  // The comparison instrument scans every record, which is the other plan.
-  // This contract is about the plan the app ships, so it is off.
-  window.AISystem6ScanShadow = { isEnabled: () => false, enable: () => () => {}, report: () => ({ enabled: false }) };
   window.AISystem6DerivedIndexQueue = { afterProjectCommit: () => {} };
   window.AISystem6Perf = { start: () => () => {} };
 `;
@@ -69,6 +66,7 @@ const fakeCommit = `
     };
   })();
   const disk = new Map();
+  const lastStored = new Map();
   const writes = [];
   const diskKey = (key, id) => key + ":" + String(id);
   // Wait for the save to actually be standing inside the transaction. Pure
@@ -80,30 +78,47 @@ const fakeCommit = `
   };
   let failNext = false;
   let holdNext = false;
-  commitDeskPlansWhereverTheConnectionIs = async ({ changedPlans }) => {
-    if (failNext) {
-      failNext = false;
-      throw new Error("the stand-in transaction failed");
-    }
-    const written = [];
-    changedPlans.forEach((plan) => plan.puts.forEach(({ id, item }) => {
-      disk.set(diskKey(plan.key, id), structuredClone(item));
-      writes.push(diskKey(plan.key, id));
-      written.push({ key: plan.key, cacheKey: String(id), id, fingerprint: deskRecordFingerprint(item) });
-    }));
-    changedPlans.forEach((plan) => plan.deletes.forEach(({ id }) => {
-      disk.delete(diskKey(plan.key, id));
-      writes.push("delete " + diskKey(plan.key, id));
-    }));
-    if (holdNext) {
-      holdNext = false;
-      gate.holding = true;
-      gate.open();
-      await gate.released;
-      gate.holding = false;
-    }
-    return written;
-  };
+  // The save path commits through the storage port's one transaction call
+  // (mutateBatch). This stands in for that transaction: each op's own decide()
+  // runs against what the disk holds, the put it answers is stored as frozen,
+  // and the transaction can be held open. Settings are not what this contract is
+  // about, so the keyval store's ops are left out.
+  const collectionKey = (store) => deskCollectionDefinitions().find((definition) => definition.storeName === store)?.key ?? store;
+  window.AISystem6WriteLease = { ...window.AISystem6WriteLease, assertCanWrite: () => ({ ownerId: "dirty-versions-probe" }) };
+  window.AISystem6StoragePort = Object.assign({}, window.AISystem6StoragePort, {
+    mutateBatch: async (ops) => {
+      if (failNext) {
+        failNext = false;
+        throw new Error("the stand-in transaction failed");
+      }
+      ops.filter((op) => op.store !== keyvalStoreName).forEach((op) => {
+        const stored = diskKey(collectionKey(op.store), op.key);
+        // Which versions get written is what this contract asks, not whether the
+        // disk would have accepted them (that rule has its own contracts). A put
+        // that descends from a record whose delete this stand-in already
+        // applied is therefore judged against that last stored copy, so the
+        // compare-and-set does not refuse the re-creation the contract is about.
+        const decision = op.decide(disk.get(stored)) ?? (disk.has(stored) ? null : op.decide(lastStored.get(stored)));
+        if (!decision) return;
+        if ("put" in decision) {
+          lastStored.set(stored, structuredClone(decision.put));
+          disk.set(stored, structuredClone(decision.put));
+          writes.push(stored);
+        } else {
+          disk.delete(stored);
+          writes.push("delete " + stored);
+        }
+      });
+      if (holdNext) {
+        holdNext = false;
+        gate.holding = true;
+        gate.open();
+        await gate.released;
+        gate.holding = false;
+      }
+      return undefined;
+    },
+  });
 `;
 
 function bootDesk(records = "") {

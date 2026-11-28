@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manifest · AI System 6 App SDK</title>
+<link rel="canonical" href="https://aisystem6.aaronlau.me/sdk/manifest">
+<link rel="alternate" type="text/markdown" href="manifest.md">
+<link rel="alternate" hreflang="zh-CN" href="manifest.zh-CN.html">
+<link rel="icon" href="../img/app-icon-192.png">
+<link rel="stylesheet" href="sdk.css">
+</head>
+<body>
+<header class="sdk-bar"><a class="sdk-home" href="index.html">AI System 6 App SDK</a><span class="sdk-links"><a href="manifest.md">Markdown</a> · <a href="llms.txt">llms.txt</a> · <a href="manifest.zh-CN.html">中文</a></span></header>
+<div class="sdk-layout">
+<nav class="sdk-nav" aria-label="SDK pages"><ul><li><a href="index.html">Overview</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="manifest.html" aria-current="page">Manifest</a></li><li><a href="bridge.html">Bridge</a></li><li><a href="capabilities.html">Capabilities and methods</a></li><li><a href="services.html">Services and context</a></li><li><a href="state-and-files.html">State and files</a></li><li><a href="styling.html">Appearance and styling</a></li><li><a href="publishing.html">Publishing and checks</a></li></ul></nav>
+<main class="sdk-page">
+<h1 id="manifest">Manifest</h1>
+<p><code>app.manifest.json</code> sits at the root of what the desk serves. The desk reads it before it creates any window, and checks it when it pins the app.</p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;my-app&quot;,
+  &quot;version&quot;: &quot;1.0.0&quot;,
+  &quot;protocol&quot;: 1,
+  &quot;kit&quot;: &quot;&gt;=1 &lt;2&quot;,
+  &quot;windows&quot;: [
+    {
+      &quot;window&quot;: &quot;myApp&quot;,
+      &quot;app&quot;: &quot;myApp&quot;,
+      &quot;entry&quot;: &quot;index.html&quot;,
+      &quot;titleKey&quot;: &quot;my_app_title&quot;,
+      &quot;windowClass&quot;: &quot;my-app-window&quot;,
+      &quot;paneClass&quot;: &quot;my-app-pane&quot;,
+      &quot;size&quot;: { &quot;width&quot;: &quot;960px&quot;, &quot;height&quot;: &quot;640px&quot; },
+      &quot;capabilities&quot;: [&quot;state&quot;, &quot;appearance&quot;, &quot;snapshot&quot;],
+      &quot;services&quot;: [],
+      &quot;menus&quot;: []
+    }
+  ],
+  &quot;intents&quot;: [],
+  &quot;strings&quot;: { &quot;en&quot;: { &quot;my_app_title&quot;: &quot;My App&quot; }, &quot;zh&quot;: { &quot;my_app_title&quot;: &quot;我的应用&quot; } }
+}</code></pre>
+<h2 id="top-level">Top level</h2>
+<div class="table"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>id</code></td><td>The app's id: the folder under <code>/apps/</code> and the repository name. Lower case, dashes</td></tr><tr><td><code>version</code></td><td>Semantic version. A published tag is <code>v&lt;version&gt;</code>, and the client's <code>connect({ version })</code> must say the same</td></tr><tr><td><code>protocol</code></td><td>Bridge protocol. <code>1</code></td></tr><tr><td><code>kit</code></td><td>The kit range the app was built for, e.g. <code>&quot;&gt;=1 &lt;2&quot;</code></td></tr><tr><td><code>windows</code></td><td>One entry per window (below)</td></tr><tr><td><code>intents</code></td><td>Intents the app accepts from the desk (see <a href="capabilities.html">Capabilities</a>, intents)</td></tr><tr><td><code>strings</code></td><td><code>{ en: {...}, zh: {...} }</code> for every key the desk shows on the app's behalf: window titles, menu labels, status text</td></tr></tbody></table></div>
+<h2 id="a-window">A window</h2>
+<div class="table"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>window</code></td><td>The window name, unique on the desk (camelCase)</td></tr><tr><td><code>app</code></td><td>The application the window belongs to; the hello must name it</td></tr><tr><td><code>entry</code></td><td>The page to load, relative to the app root</td></tr><tr><td><code>titleKey</code></td><td>A <code>strings</code> key for the title bar</td></tr><tr><td><code>windowClass</code>, <code>paneClass</code></td><td>Extra class names for the window and its pane. The desk always adds its own frame classes; see <a href="styling.html">Styling</a></td></tr><tr><td><code>frameClass</code>, <code>statusClass</code></td><td>Extra classes for the iframe; a <code>statusClass</code> gives the window a details bar for the app's status line</td></tr><tr><td><code>size</code></td><td>Preferred <code>width</code> and <code>height</code> (CSS lengths); the desk still caps it to the screen</td></tr><tr><td><code>capabilities</code></td><td>What the window may ask the bridge for (closed set, below)</td></tr><tr><td><code>services</code></td><td>Names of desk services the window may call (see <a href="services.html">Services</a>)</td></tr><tr><td><code>menus</code></td><td>Menu sets as data: <code>{ id, labelKey, items: [{ type: &quot;item&quot;, action, labelKey, shortcutId?, conditionId? }, { type: &quot;separator&quot; }] }</code>. Every <code>action</code> reaches the app as <code>menu.command</code></td></tr><tr><td><code>allow</code></td><td>Frame permissions, <code>;</code>-separated, from a closed list: <code>fullscreen</code>, <code>gamepad</code>. Anything else is refused when the app is pinned</td></tr><tr><td><code>status</code></td><td>Optional <code>{ loading, failed }</code> string keys for the desk's status line while the frame loads or fails</td></tr></tbody></table></div>
+<h2 id="capabilities">Capabilities</h2>
+<p><code>state</code>, <code>files</code>, <code>receipts</code>, <code>intents</code>, <code>snapshot</code>, <code>model</code>, <code>windows</code>, <code>appearance</code>, <code>access</code>, <code>wake</code>, <code>services</code>, <code>context</code>. List only what the window uses; anything else answers <code>not-permitted</code>. The desk may grant a subset (<code>welcome.capabilities</code> says which).</p>
+</main>
+</div>
+</body>
+</html>

@@ -1,3 +1,4 @@
+// @ts-check
 // Loaded only when a user asks to export or share a project backup.
 window.AISystem6ProjectBackupExportData = (() => {
 async function buildProjectDiskExport(project = getActiveProject()) {
@@ -31,27 +32,27 @@ async function buildProjectDiskExport(project = getActiveProject()) {
  * Revisions are keyed "documentRevisions:<projectId>:<documentId>". Version
  * history is user data: a read failure must fail the whole export instead of
  * silently producing a "valid but incomplete" backup.
+ * @param {any} [projectId]
  */
 async function collectProjectDocumentRevisions(projectId) {
   const revisions = [];
-  let db;
   try {
-    db = await openAppDb();
-    const store = db.transaction(keyvalStoreName, "readonly").objectStore(keyvalStoreName);
-    const keys = await idbRequest(store.getAllKeys());
+    const keys = await window.AISystem6StoragePort.keys(keyvalStoreName);
     const prefix = `documentRevisions:${String(projectId || "")}:`;
-    for (const key of keys) {
-      if (typeof key !== "string" || !key.startsWith(prefix)) continue;
-      const value = await idbRequest(store.get(key));
-      if (Array.isArray(value)) revisions.push(...value);
+    const wanted = keys.filter((key) => typeof key === "string" && key.startsWith(prefix));
+    if (wanted.length) {
+      const results = await window.AISystem6StoragePort.readBatch(
+        wanted.map((key) => ({ store: keyvalStoreName, key }))
+      );
+      for (const result of results) {
+        if (result.ok && Array.isArray(result.value)) revisions.push(...result.value);
+      }
     }
-  } catch (error) {
+  } catch (/** @type {any} */ error) {
     console.error("Could not read document revisions for the Project Hard Disk backup.", error);
     throw new ProjectBackupError(
       `Could not read document revisions for the Project Hard Disk backup: ${error?.message || error}`
     );
-  } finally {
-    db?.close();
   }
   return revisions;
 }
@@ -63,30 +64,31 @@ async function collectProjectDocumentRevisions(projectId) {
  * The negative, the adjustment stack, the writer's locks and the version chain
  * are user work: a read failure fails the whole export, the same way version
  * history does, rather than producing a backup that looks complete.
+ * @param {any} [projectId]
  */
 async function collectProjectDarkroomRecords(projectId) {
+  /** @type {any} */
   const records = [];
-  let db;
   try {
-    db = await openAppDb();
-    const store = db.transaction(keyvalStoreName, "readonly").objectStore(keyvalStoreName);
-    const keys = await idbRequest(store.getAllKeys());
+    const keys = await window.AISystem6StoragePort.keys(keyvalStoreName);
     const prefix = `darkroom:${String(projectId || "")}:`;
-    for (const key of keys) {
-      if (typeof key !== "string" || !key.startsWith(prefix)) continue;
-      const documentId = key.slice(prefix.length);
-      if (!documentId) continue;
-      const value = await idbRequest(store.get(key));
-      if (!value || typeof value !== "object" || Array.isArray(value)) continue;
-      records.push({ ...value, projectId: String(projectId || ""), documentId });
+    const wanted = keys.filter((key) => typeof key === "string" && key.startsWith(prefix));
+    if (wanted.length) {
+      const results = await window.AISystem6StoragePort.readBatch(
+        wanted.map((key) => ({ store: keyvalStoreName, key }))
+      );
+      wanted.forEach((/** @type {any} */ key, index) => {
+        const documentId = key.slice(prefix.length);
+        const value = results[index]?.ok ? results[index].value : undefined;
+        if (!documentId || !value || typeof value !== "object" || Array.isArray(value)) return;
+        records.push({ ...value, projectId: String(projectId || ""), documentId });
+      });
     }
-  } catch (error) {
+  } catch (/** @type {any} */ error) {
     console.error("Could not read darkroom records for the Project Hard Disk backup.", error);
     throw new ProjectBackupError(
       `Could not read darkroom records for the Project Hard Disk backup: ${error?.message || error}`
     );
-  } finally {
-    db?.close();
   }
   return records;
 }
@@ -99,24 +101,24 @@ async function readyProjectDiskBackup() {
 
   const project = getActiveProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return null;
   }
   let bundle;
   try {
     bundle = await buildProjectDiskExport(project);
-  } catch (error) {
+  } catch (/** @type {any} */ error) {
     if (error?.code === "BACKUP_READ_FAILED" || error instanceof ProjectBackupError) {
-      setStatus(t("project_disk_backup_read_failed"));
+      setStatus(tr("project_disk_backup_read_failed"));
     } else {
       console.error("Project Hard Disk export failed.", error);
-      setStatus(t("project_disk_export_failed"));
+      setStatus(tr("project_disk_export_failed"));
     }
     return null;
   }
   if (!bundle) {
-    setStatus(t("project_disk_export_failed"));
+    setStatus(tr("project_disk_export_failed"));
     return null;
   }
   return {
@@ -136,7 +138,7 @@ async function exportActiveProjectDisk() {
   // actually dispatched - it can refuse (e.g. no File constructor) even
   // though the backup itself built fine.
   const dispatched = window.AISystem6WebPlatform.saveArtifact(backup);
-  setStatus(dispatched ? t("project_disk_exported", backup.project.name) : t("project_disk_export_dispatch_failed"));
+  setStatus(dispatched ? tr("project_disk_exported", backup.project.name) : tr("project_disk_export_dispatch_failed"));
 }
 
 // The same backup, handed to the system share sheet instead of the disk —
@@ -151,18 +153,18 @@ async function shareActiveProjectDisk() {
   if (!backup) return false;
   try {
     const result = await window.AISystem6WebPlatform.shareArtifact({
-      title: `${backup.project.name} — ${t("project_backup")}`,
+      title: `${backup.project.name} — ${tr("project_backup")}`,
       text: backup.text,
       fileName: backup.fileName,
       mimeType: backup.mimeType,
     });
-    if (result.method === "share") setStatus(t("project_disk_shared", backup.project.name), { notify: false });
-    else if (result.method === "download") setStatus(t("project_disk_exported", backup.project.name));
-    else if (result.method === "cancel") setStatus(t("project_disk_share_canceled"), { notify: false });
+    if (result.method === "share") setStatus(tr("project_disk_shared", backup.project.name), { notify: false });
+    else if (result.method === "download") setStatus(tr("project_disk_exported", backup.project.name));
+    else if (result.method === "cancel") setStatus(tr("project_disk_share_canceled"), { notify: false });
     return result.shared;
   } catch (error) {
     console.warn("Project Hard Disk share failed.", error);
-    setStatus(t("project_disk_share_failed"));
+    setStatus(tr("project_disk_share_failed"));
     return false;
   }
 

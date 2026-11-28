@@ -1,3 +1,4 @@
+// @ts-check
 // Optional, memory-only pictures of real windows. Never restore to photograph.
 (() => {
   if (window.AISystem6WindowPreviewLoaded) return;
@@ -9,24 +10,31 @@
   // (WindowShade keeps a thumbnail fresh for 3.0 s).
   const takenAt = new WeakMap();
   const FRESH_MS = 3000;
+  /** @param {any} [win] */
   const alive = (win) => !!win?.isConnected && !win.classList.contains("is-hidden");
+  /** @param {any} [win] */
   const visible = (win) => alive(win) && !["is-app-hidden", "is-minimized", "is-collapsed", "is-slide-hidden"].some((name) => win.classList.contains(name));
+  /** @param {any} [win] @param {any} [stale] */
   const result = (win, stale = true) => ({ url: pictures.get(win) || null, stale, unavailable: !pictures.has(win) });
+  /** @param {any} [win] */
   function cancel(win) {
     if (!win) return;
     generations.set(win, (generations.get(win) || 0) + 1);
     pending.delete(win);
   }
+  /** @param {any} [win] */
   function release(win) {
     cancel(win); pictures.delete(win); takenAt.delete(win);
     window.AISystem6WindowMinimize?.releaseCapture?.(win);
   }
+  /** @param {any} [win] @param {any} [capture] */
   function rememberBitmap(win, capture) {
     if (alive(win) && capture?.source === "dom" && capture.dataUrl) {
       pictures.set(win, capture.dataUrl);
       takenAt.set(win, Date.now());
     }
   }
+  /** @param {any} [win] */
   function get(win) {
     if (!alive(win)) { if (win) release(win); return Promise.resolve({ url: null, stale: false, unavailable: true }); }
     if (!visible(win)) {

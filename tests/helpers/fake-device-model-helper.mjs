@@ -11,7 +11,7 @@
 //                              | memoryGate | downloadFailed | revise | crash
 //                              (mlx-done, the error codes and crash are the MLX engine's shapes)
 //   FAKE_DEVICE_MODEL_MLX      installed packs for mlx-status, comma separated ("" = none)
-//   FAKE_DEVICE_MODEL_PACK     notInstalled (default) | partial | installed: state mlx-catalog reports for qwen3.5-4b-4bit
+//   FAKE_DEVICE_MODEL_PACK     notInstalled (default) | partial | installed: state mlx-catalog reports for bonsai-2-4b-ternary
 //   FAKE_DEVICE_MODEL_MEMGATE  "0" refuses the pack in mlx-catalog and mlx-download
 //   FAKE_DEVICE_MODEL_DOWNLOAD ok (default) | slow | fail: how mlx-download behaves
 //   FAKE_DEVICE_MODEL_LOG      file that receives requests, SIGTERM, CANCEL, PREWARM and SERVE notes
@@ -50,11 +50,11 @@ function statusObject(e) {
 }
 
 function mlxStatusObject(e) {
-  const installed = (e.FAKE_DEVICE_MODEL_MLX ?? "qwen3.5-4b-4bit").split(",").filter(Boolean);
+  const installed = (e.FAKE_DEVICE_MODEL_MLX ?? "bonsai-2-4b-ternary").split(",").filter(Boolean);
   return {
     engine: "mlx", os: "27.0.0", installed, runnable: installed,
-    vision: installed.filter((id) => id.startsWith("qwen3.5")), drafters: [], lastGood: installed[0] || null,
-    contextTokens: Object.fromEntries(installed.map((id) => [id, id.startsWith("qwen3.5") ? 16384 : 4096])),
+    vision: installed.filter((id) => id.startsWith("bonsai")), drafters: [], lastGood: installed[0] || null,
+    contextTokens: Object.fromEntries(installed.map((id) => [id, id.startsWith("bonsai") ? 16384 : 4096])),
     available: installed.length > 0, reason: installed.length ? null : "noModelDownloaded",
   };
 }
@@ -84,7 +84,12 @@ async function chat(request, emit, cancelled, e) {
     emit({ type: "done" });
     return 0;
   }
-  const words = ["Where", " did", " this", " start", "?"];
+  // A DocMap over its limits (six branches, a branch of four children), as Bonsai
+  // over-produces them; a prefill progress line comes first, as the engine sends.
+  const words = mode === "docmap-over"
+    ? ["# Map\n", "One line.\n\n", ...["A", "B", "C", "D", "E", "F"].map((b) => `## ${b}\n- ${b}1\n- ${b}2\n${b === "A" ? "- A3\n- A4\n" : ""}`)]
+    : ["Where", " did", " this", " start", "?"];
+  if (mode === "docmap-over") emit({ type: "prefill", processed: 512, total: 900, promptTokens: 900 });
   let text = "";
   for (const word of words) {
     if (cancelled()) return 143;
@@ -96,7 +101,7 @@ async function chat(request, emit, cancelled, e) {
   }
   if (cancelled()) return 143;
   if (mode === "mlx-done") {
-    emit({ type: "done", finish: "stop", model: "qwen3-1.7b-4bit", fellBackFrom: "qwen3-4b-4bit", pid: process.pid,
+    emit({ type: "done", finish: "stop", model: "fixture-other-pack", fellBackFrom: "fixture-requested-pack", pid: process.pid,
       usage: { promptTokens: 30, completionTokens: 5, promptSeconds: 0.3, generateSeconds: 0.1, tokensPerSecond: 50 } });
   } else emit({ type: "done" });
   return 0;
@@ -106,14 +111,14 @@ const FAKE_PACK_BYTES = 3_061_000_000;
 function catalogObject(e) {
   const state = e.FAKE_DEVICE_MODEL_PACK || "notInstalled";
   const pack = (id, displayName) => ({
-    id, repo: `mlx-community/${displayName}`, revision: "fake", displayName, license: "Apache-2.0",
-    licenseURL: "https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE", totalBytes: FAKE_PACK_BYTES,
+    id, repo: `prism-ml/${displayName}`, revision: "fake", displayName, license: "Apache-2.0",
+    licenseURL: "https://huggingface.co/prism-ml/Ternary-Bonsai-2-4B-mlx-2bit/blob/main/LICENSE", totalBytes: FAKE_PACK_BYTES,
     estimatedResidentBytes: 4_090_000_000, contextTokens: 16384, languages: ["zh-Hans", "zh-Hant", "en"],
     hasVision: true, drafter: null, state, ...(state === "partial" ? { bytesOnDisk: 1_000_000_000 } : {}),
     memoryGate: { allowed: e.FAKE_DEVICE_MODEL_MEMGATE !== "0", limitBytes: 9_600_000_000 },
   });
   return {
-    packs: [pack("qwen3-1.7b-4bit", "Qwen3 1.7B (4-bit)"), pack("qwen3.5-4b-4bit", "Qwen3.5 4B (4-bit)")],
+    packs: [pack("fixture-other-pack", "Fixture other pack"), pack("bonsai-2-4b-ternary", "Bonsai 2 4B (ternary)")],
     drafters: [], physicalMemoryBytes: 16_000_000_000, root: "/private/secret/ClioModels", lastGood: null,
   };
 }

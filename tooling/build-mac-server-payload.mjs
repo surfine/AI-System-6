@@ -163,6 +163,9 @@ mkdirSync(payloadDir, { recursive: true });
 // 1. Repo files named by the asset manifest. node_modules globs in the
 //    manifest stay behind as an existence contract for check:release-assets;
 //    the payload's node_modules comes from the lockfile install below.
+const optionalAppPrefixes = (JSON.parse(readFileSync(join(repoRoot, "apps/desktop/apps.lock.json"), "utf8")).apps || [])
+  .filter((app) => app.optional === true)
+  .map((app) => `apps/desktop/apps/${app.id}/`);
 let copied = 0;
 for (const pattern of assetGlobs) {
   if (pattern.startsWith("node_modules/")) continue;
@@ -172,6 +175,10 @@ for (const pattern of assetGlobs) {
     process.exit(1);
   }
   for (const relative of matches) {
+    // Optional pinned apps (ruling S17: the GPL games) are not part of the Mac
+    // bundle. The desk lists them in Get More and downloads the pinned tree,
+    // checked against apps.lock.json, when the person gets one.
+    if (optionalAppPrefixes.some((prefix) => relative === prefix.slice(0, -1) || relative.startsWith(prefix))) continue;
     const source = join(repoRoot, relative);
     const destination = join(payloadDir, relative);
     mkdirSync(dirname(destination), { recursive: true });
@@ -185,7 +192,9 @@ for (const pattern of assetGlobs) {
 //    Time Machine's ad-blocking lists are generated and git-ignored, so they
 //    are compiled here from the pinned download before apps/browse is copied.
 compileBrowseFiltersForRelease(repoRoot);
-for (const relative of ["apps/server", "apps/browse", "package.json", "package-lock.json", "build-info.json"]) {
+// packages/ais6-app: the server's Get More routes run the same app checks as
+// the `ais6-app` CLI (apps/server/server/routes/apps.js requires its src).
+for (const relative of ["apps/server", "apps/browse", "package.json", "package-lock.json", "build-info.json", "packages/ais6-app"]) {
   cpSync(join(repoRoot, relative), join(payloadDir, relative), { recursive: true });
 }
 

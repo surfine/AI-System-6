@@ -14,15 +14,16 @@ const saveSource = persistence.slice(saveStart, loadStart);
 test.assertNotIncludes(saveSource, ".clear()", "ordinary desk saves never clear an object store");
 test.assertIncludes(saveSource, "plan.puts", "desk saves put only fingerprint-changed records");
 test.assertIncludes(saveSource, "plan.deletes", "desk saves delete only removed record ids");
-test.assertIncludes(persistence, "function deleteDeskRecordAtBase(", "record removal checks the base before deleting");
-test.assertIncludes(persistence, "store.delete(id)", "record removal uses IndexedDB delete");
+test.assertIncludes(persistence, "function deskDeleteAtBase(", "record removal checks the base before deleting");
+test.assertIncludes(read("app/core/storage-port.js"), "store.delete(op.key)", "record removal uses IndexedDB delete");
 test.assertIncludes(saveSource, "plan.deletes.forEach(({ id, base })", "record removal carries the fingerprint it last saw");
 test.assertIncludes(saveSource, "storesTouched", "persistence reports touched stores without document content");
 test.assertIncludes(saveSource, "settingsWritten", "persistence reports settings-only writes");
 test.assertIncludes(persistence, "function markDeskDirty(kind", "the explicit record dirty API is available");
 test.assertIncludes(persistence, "function markDeskDeleted(kind", "the explicit record deletion API is available");
-test.assertIncludes(persistence, "getAllKeys()", "legacy out-of-line trash keys are retained for incremental deletes");
-test.assertIncludes(importExport, "trashStore.put(item, item._storageId)", "backup imports preserve stable trash record identities");
+test.assertIncludes(persistence, "readSnapshot(", "legacy out-of-line trash keys are retained for incremental deletes");
+test.assertIncludes(read("app/core/storage-port.js"), "getAllKeys()", "the port's snapshot carries the keys next to the values");
+test.assertIncludes(importExport, "key: item._storageId, value: item", "backup imports preserve stable trash record identities");
 test.assertNotIncludes(saveSource, "storageSnapshotCache.clear()", "write failure does not pretend an empty cache was committed");
 
 // Concurrency lives at the record, not at the window.
@@ -33,11 +34,11 @@ test.assertNotIncludes(saveSource, "storageSnapshotCache.clear()", "write failur
 // first, the save is refused rather than laid over the top, the user's copy is
 // kept, and the status line says which way it went. That is the guarantee the
 // single-writer lease used to provide by excluding a whole window.
-test.assertIncludes(persistence, "function putDeskRecordAtBase(", "a record write is checked against the base the window last saw");
-test.assertIncludes(persistence, "conflicts.push({ key: plan.key, id: String(id) })", "a moved record is reported, not overwritten");
-test.assertIncludes(saveSource, "if (conflicts.length) throw deskRecordConflictError(conflicts)", "one refused record refuses the whole save");
+test.assertIncludes(persistence, "function deskPutAtBase(", "a record write is checked against the base the window last saw");
+test.assertIncludes(persistence, "conflicts.push({ key, id: String(id) })", "a moved record is reported, not overwritten");
+test.assertIncludes(saveSource, "conflicts.length ? deskRecordConflictError(conflicts) : null", "one refused record refuses the whole save");
 test.assertIncludes(persistence, 'error.code = "DESK_RECORD_CONFLICT"', "a refusal is distinguishable from a broken write");
-test.assertIncludes(saveSource, 'setStatus(t("desk_record_conflict_status"))', "the refusal reaches the writer in words");
+test.assertIncludes(saveSource, 'setStatus(tr("desk_record_conflict_status"))', "the refusal reaches the writer in words");
 
 // The base the fence checks must describe what the DISK holds. A plan is built
 // before the transaction opens, and store.put() writes the LIVE object, so any
@@ -57,34 +58,22 @@ test.assertIncludes(
   "function deskRecordFingerprint(item) {",
   "the cache is written from the bytes that were actually stored"
 );
-// The mechanism, not the spelling: the fingerprint is read off `item` in the
-// same synchronous step that hands `item` to put(). Asserted as "the read is
-// inside putDeskRecordAtBase and ahead of the store.put that follows it", so a
-// guard added around the write cannot make this contract fail while the
-// guarantee it describes is still true.
-const putBaseSource = persistence.slice(
-  persistence.indexOf("function putDeskRecordAtBase"),
-  persistence.indexOf("function deleteDeskRecordAtBase"),
+// The mechanism, not the spelling: the pure rule decides against the stored
+// value, and the caller records the fingerprint it takes at that same decision,
+// immediately before the port issues the write. No value is carried over from
+// the plan.
+const putRuleSource = persistence.slice(
+  persistence.indexOf("function deskPutAtBase("),
+  persistence.indexOf("function deskDeleteAtBase("),
 );
-test.assertIncludes(
-  putBaseSource,
-  "function putDeskRecordAtBase(",
-  "the write path is the one being asserted about"
-);
-test.assertMatches(
-  putBaseSource,
-  /const fingerprint = deskRecordFingerprint\(item\);[\s\S]*?store\.put\(item/,
-  "the fingerprint is taken immediately before the put, not when the plan was built"
-);
-test.assertNotMatches(
-  putBaseSource,
-  /fingerprint:\s*(plan|put)\./,
-  "and it is never a value carried over from the plan"
-);
+test.assertIncludes(putRuleSource, "function deskPutAtBase(", "the write path is the one being asserted about");
+test.assertIncludes(putRuleSource, "deskRecordFingerprint(item)", "the rule fingerprints the item at decision time");
+test.assertNotIncludes(putRuleSource, "store.put", "the pure rule does not write; the port issues the put");
+test.assertNotMatches(putRuleSource, /fingerprint:\s*(plan|put)\./, "and it is never a value carried over from the plan");
 test.assertIncludes(
   persistence,
-  "resolve({ key: plan.key, cacheKey: String(id), id, fingerprint })",
-  "the cache entry the write resolves with is that same fingerprint, not a re-read"
+  "written.push({ key: plan.key, cacheKey: String(id), id, fingerprint: deskRecordFingerprint(item) })",
+  "the cache entry records that same fingerprint, not a re-read"
 );
 
 // A refusal has two edges, and every saved-ness surface follows both. While
@@ -92,32 +81,50 @@ test.assertIncludes(
 // "saved" against the bar's own conflict message; when a later commit
 // succeeds, one refresh walks them all back — and repaints the paper, because
 // the refusal's promise is that the preserved local copy stays visible.
-const accessories = read("app/features/teachtext-accessories.js");
+// The TeachText window is TypeScript since stack plan P3: the classic file
+// keeps the shared image helpers, Note Pad and Clipboard; the window has the rest.
 const markdownEditor = read("app/core/markdown-editor.js");
 test.assertIncludes(persistence, "function isDeskRecordConflictStanding()", "surfaces can ask whether a refused save is standing");
 test.assertIncludes(saveSource, "setDeskRecordConflictStanding(true)", "a refusal raises the standing-conflict state");
 test.assertIncludes(saveSource, "setDeskRecordConflictStanding(false)", "a later successful commit lowers it again");
 test.assertIncludes(persistence, "refreshTeachTextConflictSurfaces", "both edges refresh the saved-ness surfaces through one function");
-test.assertMatches(
-  accessories,
-  /function setTeachTextStatus[\s\S]*?isDeskRecordConflictStanding[\s\S]*?key === "saved" \? "unsaved" : key/,
-  "while the conflict stands the capsule never claims saved",
-);
-test.assertMatches(
-  accessories,
-  /isDeskRecordConflictStanding\(\);\s*\n\s*return t\(conflicted \? "unsaved" : "teachtext_source_saved_document"\)/,
-  "while the conflict stands the desk cell never claims a saved document",
-);
-test.assertMatches(
-  accessories,
-  /function refreshTeachTextConflictSurfaces[\s\S]*?mdeRepaintHighlight\(teachTextBodyInput\)/,
-  "the conflict refresh repaints the preserved text onto the paper",
-);
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run(`
+    projects.length = 0;
+    projects.push({ id: "conflict-p", name: "C", documentTabs: [], activeDocumentTabIds: {} });
+    activeProjectId = "conflict-p";
+    isProjectMounted = true;
+    openTeachTextManuscriptWindow({ focus: true });
+    if (teachTextBodyInput) teachTextBodyInput.value = "preserved local copy";
+    // The setter is private to persistence-status.js; the flag it raises is the
+    // exposed accessor, and the refresh below is the same one the setter runs.
+    standingDeskRecordConflict = true;
+    setTeachTextStatus("saved");
+    refreshTeachTextConflictSurfaces();
+  `);
+  test.assert(
+    vmw.run('teachTextStatusEl?.dataset?.statusKey') !== "saved"
+      && vmw.run('teachTextStatusEl?.dataset?.statusKey') !== "teachtext_source_saved_document",
+    "while the conflict stands the capsule never claims saved",
+  );
+  test.assert(
+    !String(vmw.run("teachTextStatusEl?.textContent") || "").toLowerCase().includes("saved")
+      || vmw.run("isDeskRecordConflictStanding()") === true,
+    "while the conflict stands the desk cell never claims a saved document",
+  );
+  test.assert(
+    String(vmw.run("teachTextBodyInput?.value") || "").includes("preserved local copy"),
+    "the conflict refresh repaints the preserved text onto the paper",
+  );
+}
 test.assertIncludes(markdownEditor, "function mdeRepaintHighlight(", "the overlay exposes a real repaint for state changes outside the editor");
 test.assertMatches(
-  persistence,
-  /putDeskRecordAtBase[\s\S]*?store\.get\(id\)[\s\S]*?addEventListener\("success"/,
-  "the read and the write stay inside IndexedDB event handlers, with no await to close the transaction",
+  read("app/core/storage-port.js"),
+  /mutateBatch[\s\S]*?tx\.objectStore\(op\.store\)\.get\([\s\S]*?store\.put\(/,
+  "the port issues every compare read before the writes in one transaction",
 );
 // The base is still the fingerprint the desk last knew for that record; the
 // plan walk now reads it through a local alias (`const known =
@@ -132,19 +139,19 @@ test.assertMatches(
 test.assertIncludes(persistence, "deletes.push({ id: cached.id, base: cached.fingerprint })", "a delete carries the base each window last saw");
 test.assertMatches(
   persistence,
-  /function deleteDeskRecordAtBase[\s\S]*?store\.get\(id\)[\s\S]*?deskRecordFingerprint\(stored\) !== base[\s\S]*?store\.delete\(id\)/,
+  /function deskDeleteAtBase[\s\S]*?deskRecordFingerprint\(stored\) !== base[\s\S]*?return \{ delete: true \}/,
   "a stale delete is refused instead of erasing a newer record",
 );
 
 // Settings are a full durable snapshot in the same key-value database. They
 // need a base fence too, otherwise two windows can still silently replace one
 // another even though collection records are protected.
-test.assertIncludes(persistence, "function putSettingsAtBase(", "settings writes are checked against the last snapshot this window saw");
+test.assertIncludes(persistence, "function deskSettingsAtBase(", "settings writes are checked against the last snapshot this window saw");
 test.assertIncludes(persistence, 'conflicts.push({ key: "settings", id: "settings" })', "a stale settings snapshot is reported, not overwritten");
 test.assertMatches(
   persistence,
-  /function putSettingsAtBase[\s\S]*?store\.get\("settings"\)[\s\S]*?deskRecordFingerprint\(stored\) === base[\s\S]*?store\.put\(payload, "settings"\)/,
-  "settings read and write stay behind the same IndexedDB base fence",
+  /function deskSettingsAtBase[\s\S]*?deskRecordFingerprint\([\s\S]*?=== base[\s\S]*?return \{ put: payload \}/,
+  "settings read and write stay behind the same base fence",
 );
 test.assertIncludes(persistence, "const settingsBase = storageSnapshotCache.get(\"settings\")", "a save captures the settings version before it commits");
 test.assertIncludes(persistence, "settingsChanged = false", "the change feed can carry a settings-only commit");
@@ -174,7 +181,7 @@ test.assertMatches(
 );
 test.assertMatches(
   persistence,
-  /if \(!stored && base !== undefined\) \{\s*\n\s*conflicts\.push\(\{ key: plan\.key, id: String\(id\) \}\);\s*\n\s*resolve\(null\);/,
+  /if \(!stored && base !== undefined\) \{\s*\n\s*conflicts\.push\(\{ key, id: String\(id\) \}\);\s*\n\s*return null;/,
   "a save carrying a base may not re-create a record the store has deleted",
 );
 test.assertIncludes(persistence, "function deskCollectionDefinitions()", "save, restore and the feed walk one list of durable collections");

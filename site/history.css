@@ -85,8 +85,7 @@ html.field-notes:lang(zh) p { line-height: 1.9; }
 .fn-dateline {
   font-family: var(--fn-mono);
   font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.08em;
   color: var(--fn-muted);
   margin: 0 0 18px;
 }

@@ -97,11 +97,18 @@ export async function init(app) {
     await purgeFrontendCache().catch((error) => console.error("AI System 6 cache:", String(error.message).slice(0, 200)));
     const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
     const token = [...tokenBytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+    // P1b: the Mac shell is an Apple shell, so native storage is primary. The
+    // server advertises the bridge on the desk page; the clean break means the
+    // old WebKit IndexedDB is not imported. The folder lives with the shell's
+    // own data and survives updates.
+    const nativeStoreRoot = host.paths.data + "/native-store/v1";
+    await tjs.makeDir(nativeStoreRoot, { recursive: true });
     supervisor = tjs.spawn([node, resources + "/app/src/node/supervisor.cjs", resources + "/server", String(tjs.pid)], {
       stdin: "ignore", stdout: "ignore", stderr: "ignore",
       env: { ...tjs.env, AI_SYSTEM6_DEPLOYMENT_PROFILE: "local", AI_SYSTEM6_SHELL: "macos",
         AI_SYSTEM6_SHELL_TOKEN: token, AI_SYSTEM6_VISION_HELPER: resources.replace(/Resources$/, "MacOS/AISystem6Vision"),
-        AI_SYSTEM6_DEVICE_MODEL_HELPER: resources.replace(/Resources$/, "MacOS/AISystem6Intelligence"), AI_SYSTEM6_SHELL_PROCESS_FILE: host.paths.data + "/process.json" },
+        AI_SYSTEM6_DEVICE_MODEL_HELPER: resources.replace(/Resources$/, "MacOS/AISystem6Intelligence"), AI_SYSTEM6_SHELL_PROCESS_FILE: host.paths.data + "/process.json",
+        AI_SYSTEM6_NATIVE_STORAGE_ROOT: nativeStoreRoot },
     });
     await publishHealth();
     const deadline = Date.now() + 30000;

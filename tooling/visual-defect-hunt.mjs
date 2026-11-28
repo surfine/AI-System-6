@@ -289,7 +289,7 @@ async function openWindowCell(page, id) {
     });
     if (portrait) await page.waitForTimeout(200 * (attempt + 1));
     await page.evaluate((name) => {
-      try { if (typeof openWindow === "function") openWindow(name); } catch { /* measured below */ }
+      try { if (typeof window.AISystem6WindowManager?.openWindow === "function") window.AISystem6WindowManager.openWindow(name); } catch { /* measured below */ }
     }, id);
     await page.waitForFunction((name) => {
       const target = document.querySelector(`.window[data-window="${name}"]`);

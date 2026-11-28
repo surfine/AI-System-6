@@ -46,7 +46,8 @@ test.assertNotIncludes(en, "It reads, it asks", "the system is not presented as 
 test.assertNotIncludes(zh, "它会读、会问", "中文不把整张桌面拟人成万能助手");
 test.assert(Object.values(en).some((v) => String(v).includes("The current model connection did not respond")), "generic model errors stay provider-neutral");
 test.assert(Object.values(zh).some((v) => String(v).includes("当前模型通道没有响应")), "中文通用错误不误怪 LM Studio");
-test.assert(Object.values(en).some((v) => String(v).includes("It is not an Apple-shipped full-device colorway")), "CMF recipe copy states the product boundary");
-test.assert(Object.values(zh).some((v) => String(v).includes("它不是 Apple 发售的整机配色")), "中文 CMF 文案不冒充 Apple 成品配色");
+// CMF Studio's copy lives in its own app (packages/cmf-studio/src/strings).
+test.assertIncludes(read("packages/cmf-studio/src/strings/en.ts"), "It is not an Apple-shipped full-device colorway", "CMF recipe copy states the product boundary");
+test.assertIncludes(read("packages/cmf-studio/src/strings/zh.ts"), "它不是 Apple 发售的整机配色", "中文 CMF 文案不冒充 Apple 成品配色");
 
 test.finish();

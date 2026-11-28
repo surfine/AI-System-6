@@ -1,3 +1,27 @@
+// @ts-check
+(() => {
+  // Names other files still read as bare globals (see types/seam-exports.d.ts).
+  Object.defineProperty(window, "lightroomSoloKind", { get: () => lightroomSoloKind, set: (value) => { lightroomSoloKind = value; }, configurable: true });
+  Object.defineProperty(window, "lightroomCompare", { get: () => lightroomCompare, set: (value) => { lightroomCompare = value; }, configurable: true });
+  Object.defineProperty(window, "lightroomPeeking", { get: () => lightroomPeeking, set: (value) => { lightroomPeeking = value; }, configurable: true });
+  /** @type {any} */ (window).lightroomTouch = lightroomTouch;
+  /** @type {any} */ (window).lightroomApplyBody = lightroomApplyBody;
+  /** @type {any} */ (window).lightroomHistoryRead = lightroomHistoryRead;
+  /** @type {any} */ (window).lightroomRecordStep = lightroomRecordStep;
+  /** @type {any} */ (window).lightroomActionState = lightroomActionState;
+  /** @type {any} */ (window).lightroomNegativeReport = lightroomNegativeReport;
+  /** @type {any} */ (window).lightroomReshoot = lightroomReshoot;
+  /** @type {any} */ (window).lightroomNameVersion = lightroomNameVersion;
+  /** @type {any} */ (window).noteLightroomRun = noteLightroomRun;
+  /** @type {any} */ (window).lightroomSetSolo = lightroomSetSolo;
+  /** @type {any} */ (window).lightroomSetCompare = lightroomSetCompare;
+  /** @type {any} */ (window).renderLightroomOverlayPane = renderLightroomOverlayPane;
+  /** @type {any} */ (window).lightroomPeekEnd = lightroomPeekEnd;
+  /** @type {any} */ (window).lightroomSavePreset = lightroomSavePreset;
+  /** @type {any} */ (window).lightroomApplyPreset = lightroomApplyPreset;
+  /** @type {any} */ (window).lightroomCopySettingsTo = lightroomCopySettingsTo;
+  /** @type {any} */ (window).lightroomSetBypass = lightroomSetBypass;
+  /** @type {any} */ (window).lightroomPaneSelection = lightroomPaneSelection;
 // 文字亮室 — the develop model, wired to the window.
 //
 // The pure parts (who may write, presets, what a layer changed) are in
@@ -26,7 +50,7 @@ const LIGHTROOM_PRESETS_KEY = "ai-system6-darkroom-presets";
 
 // ---- Which document, which history ---------------------------------------------
 function lightroomDocumentKey() {
-  return `${typeof activeProjectId === "string" ? activeProjectId : ""}:${lightroomSubjectDocumentId() || "draft"}`;
+  return `${typeof activeProjectId === "string" ? activeProjectId : ""}:${window.AISystem6DraftDesk?.lightroomSubjectDocumentId() || "draft"}`;
 }
 
 // The darkroom did something with this document this visit, so leaving keeps a
@@ -52,7 +76,7 @@ function lightroomIsMenuContext() {
 }
 
 function lightroomWindow() {
-  return typeof getWindow === "function" ? getWindow("lightroom") : null;
+  return typeof window.AISystem6WindowManager?.getWindow === "function" ? window.AISystem6WindowManager.getWindow("lightroom") : null;
 }
 
 // ---- Writing a text back through its owner -------------------------------------------
@@ -61,20 +85,21 @@ function lightroomWindow() {
 // then TeachText's own save, which keeps its own revision. A document nobody is
 // editing is written to its record with a revision. Never any other way: a
 // window that does not hold the pen does not get to write.
-async function lightroomApplyBody(body, { operation = "darkroom-develop", previousBody = null, decision = lightroomWriteDecision() } = {}) {
+/** @param {any} [body] @param {any} [arg1] */
+async function lightroomApplyBody(body, { operation = "darkroom-develop", previousBody = null, decision = window.AISystem6DraftDesk?.lightroomWriteDecision() } = {}) {
   const next = String(body ?? "");
   if (!decision.canWrite) return { ok: false, reason: decision.reason };
-  const before = previousBody === null ? lightroomBodyText() : String(previousBody);
+  const before = previousBody === null ? window.AISystem6DraftDesk?.lightroomBodyText() : String(previousBody);
   if (decision.path === "draft") {
     if (refs.draft) refs.draft.value = next;
-    const committed = await commitQuickDraft({ workspace: { body: next } }, { captureForm: false });
+    const committed = await window.AISystem6DraftDesk?.commitQuickDraft({ workspace: { body: next } }, { captureForm: false });
     if (!committed.ok) {
       if (refs.draft) refs.draft.value = before;
       return { ok: false, reason: "save-failed" };
     }
     return { ok: true };
   }
-  const documentId = lightroomSubjectDocumentId();
+  const documentId = window.AISystem6DraftDesk?.lightroomSubjectDocumentId();
   const file = lightroomSubjectFile();
   if (!file || !documentId) return { ok: false, reason: "missing" };
   if (decision.path === "editor") {
@@ -88,11 +113,12 @@ async function lightroomApplyBody(body, { operation = "darkroom-develop", previo
     // TeachText's save brings TeachText forward, and with a single application
     // in front that sends the darkroom away. The writer is developing here, so
     // the darkroom is put back where it was once the owner has saved.
+    /** @type {any} */
     const darkroomWindow = lightroomWindow();
     const wasOpen = Boolean(darkroomWindow && !darkroomWindow.classList.contains("is-hidden"));
     const bringBack = async () => {
-      if (wasOpen && darkroomWindow.classList.contains("is-hidden") && typeof openWindow === "function") {
-        await openWindow("lightroom", { skipQuickDraftEntrypoint: true });
+      if (wasOpen && darkroomWindow.classList.contains("is-hidden") && typeof window.AISystem6WindowManager?.openWindow === "function") {
+        await window.AISystem6WindowManager.openWindow("lightroom", { skipQuickDraftEntrypoint: true });
         renderLightroomSubject({ force: true });
       }
     };
@@ -117,7 +143,7 @@ async function lightroomApplyBody(body, { operation = "darkroom-develop", previo
   file.updatedAt = now;
   if (typeof markDeskDirty === "function") markDeskDirty("chatFiles", file.id);
   const project = typeof getActiveProject === "function" ? getActiveProject() : null;
-  (project?.documentTabs || []).forEach((tab) => {
+  (project?.documentTabs || []).forEach((/** @type {any} */ tab) => {
     if (tab?.app === "teachText" && (tab.state?.activeTextFileId === file.id || tab.backing?.id === file.id)) {
       tab.state = { ...(tab.state || {}), body: next };
       tab.updatedAt = now;
@@ -126,7 +152,7 @@ async function lightroomApplyBody(body, { operation = "darkroom-develop", previo
   if (project && typeof markProjectTabsDirty === "function") markProjectTabsDirty(project);
   let saved = false;
   try {
-    saved = typeof saveDeskState === "function" ? await saveDeskState() : true;
+    saved = typeof window.AISystem6DeskState?.saveDeskState === "function" ? await window.AISystem6DeskState.saveDeskState() : true;
   } catch {
     saved = false;
   }
@@ -145,9 +171,9 @@ async function lightroomApplyBody(body, { operation = "darkroom-develop", previo
 // list the writer keeps and names, on disk -- and the film strip is only how
 // that list is shown. Undo does not touch either.
 function lightroomReadSnapshot() {
-  const record = darkroomOf();
+  const record = window.AISystem6DraftDesk?.darkroomOf();
   return {
-    body: lightroomBodyText(),
+    body: window.AISystem6DraftDesk?.lightroomBodyText(),
     settings: window.AISystem6DarkroomRecord ? structuredClone(record.settings || {}) : {},
     negative: record.negative || "",
     negativeUpdatedAt: record.negativeUpdatedAt || "",
@@ -164,6 +190,7 @@ function lightroomHistoryRead() {
   return window.AISystem6EditHistory ? lightroomReadSnapshot() : null;
 }
 
+/** @param {any} [a] @param {any} [b] */
 function lightroomSnapshotsEqual(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
@@ -177,11 +204,14 @@ function lightroomHistoryEntry() {
   entry = { past: [], future: [], pending: null, history: null };
   entry.history = kernel.createEditHistory({
     read: lightroomReadSnapshot,
+    /** @param {any} [snapshot] */
     write: (snapshot) => lightroomWriteSnapshot(snapshot),
     limit: 100,
     equals: lightroomSnapshotsEqual,
+    /** @param {any} [snapshot] */
     weigh: (snapshot) => JSON.stringify(snapshot).length,
     budget: 6000000,
+    /** @param {any} [event] */
     onChange: (event) => {
       if (event.kind === "record" && entry.pending) {
         entry.past.push({ label: event.label, body: entry.pending.body, after: "" });
@@ -205,6 +235,7 @@ function lightroomHistoryEntry() {
 // Record a step whose "before" the caller took. Nothing is recorded for a
 // change that changed nothing, and nothing for a write that failed -- the
 // callers only get here after their commit landed.
+/** @param {any} [label] @param {any} [before] */
 function lightroomRecordStep(label, before) {
   const entry = lightroomHistoryEntry();
   if (!entry || !before) return false;
@@ -223,34 +254,36 @@ function lightroomRecordStep(label, before) {
 // moved, the text. The record goes in at once; the text goes through its owner,
 // which is asynchronous and may refuse -- the guard on undo/redo below checks
 // that before the history moves, so a refused write leaves the step in place.
+/** @param {any} [snapshot] */
 function lightroomWriteSnapshot(snapshot) {
-  const slot = activeProjectQuickDraft({ create: false });
+  const slot = window.AISystem6DraftDesk?.activeProjectQuickDraft({ create: false });
   if (!slot || !snapshot) return;
   const { body, ...fields } = snapshot;
-  const composition = { ...darkroomOf(slot.record), ...fields };
+  const composition = { ...window.AISystem6DraftDesk.darkroomOf(slot.record), ...fields };
   // A develop that wrote the draft back also moved the draft; one that only
   // changed the stack did not, and must not rewrite a body the writer has since
   // edited.
-  const bodyMoved = typeof body === "string" && body !== lightroomBodyText();
+  const bodyMoved = typeof body === "string" && body !== window.AISystem6DraftDesk?.lightroomBodyText();
   quickDraftLastComposite = "";
   quickDraftLastCompositeKey = "";
-  const decision = lightroomWriteDecision();
+  const decision = window.AISystem6DraftDesk?.lightroomWriteDecision();
+  /** @type {any} */
   const patch = { workspace: { composition } };
   if (bodyMoved && decision.path === "draft") {
     if (refs.draft) refs.draft.value = body;
     patch.workspace.body = body;
     patch.workspace.title = titleFromBody(body);
   }
-  void commitQuickDraft(patch, { captureForm: false }).then((committed) => {
-    if (committed.ok) renderQuickDraft(committed.record);
-    else setLightroomStatus(t("quick_draft_save_failed"));
+  void window.AISystem6DraftDesk?.commitQuickDraft(patch, { captureForm: false }).then((/** @type {any} */ committed) => {
+    if (committed.ok) window.AISystem6DraftDesk?.renderQuickDraft(committed.record);
+    else setLightroomStatus(tr("quick_draft_save_failed"));
   });
   if (bodyMoved && decision.path !== "draft") {
     void lightroomApplyBody(body, { operation: "darkroom-undo", decision }).then((result) => {
       if (result.ok) {
-        renderQuickDraft(activeProjectQuickDraft({ create: false })?.record);
+        window.AISystem6DraftDesk?.renderQuickDraft(window.AISystem6DraftDesk?.activeProjectQuickDraft({ create: false })?.record);
       } else {
-        setLightroomStatus(t("lightroom_write_failed"));
+        setLightroomStatus(tr("lightroom_write_failed"));
       }
     });
   }
@@ -262,9 +295,10 @@ function lightroomWriteSnapshot(snapshot) {
 function lightroomEditHistory() {
   const entry = lightroomHistoryEntry();
   if (!entry) return null;
+  /** @param {any} [targetBody] */
   const refusedFor = (targetBody) => {
-    if (typeof targetBody !== "string" || targetBody === lightroomBodyText()) return false;
-    const decision = lightroomWriteDecision();
+    if (typeof targetBody !== "string" || targetBody === window.AISystem6DraftDesk?.lightroomBodyText()) return false;
+    const decision = window.AISystem6DraftDesk?.lightroomWriteDecision();
     if (decision.canWrite) return false;
     const message = lightroomWriteNotice(decision);
     setLightroomStatus(message);
@@ -274,7 +308,7 @@ function lightroomEditHistory() {
     undo() {
       const step = entry.past[entry.past.length - 1];
       if (!step || refusedFor(step.body)) return false;
-      step.after = lightroomBodyText();
+      step.after = window.AISystem6DraftDesk?.lightroomBodyText();
       const done = entry.history.undo();
       if (done) {
         quickDraftLastComposite = "";
@@ -300,7 +334,7 @@ function lightroomEditHistory() {
 // The steps of this sitting, oldest first, for the compare picker.
 function lightroomHistorySteps() {
   const entry = lightroomHistories.get(lightroomDocumentKey());
-  return entry ? entry.past.map((step) => ({ label: t(step.label), body: step.body })) : [];
+  return entry ? entry.past.map((/** @type {any} */ step) => ({ label: tr(step.label), body: step.body })) : [];
 }
 
 if (typeof registerEditHistory === "function") {
@@ -329,15 +363,15 @@ function lightroomDevelop() {
  * Whether Preview and Develop are available, and why not. One answer for the
  * footer keys, the menu rows and the commands they fire.
  */
-function lightroomActionState(record = activeProjectQuickDraft({ create: false })?.record) {
+function lightroomActionState(record = window.AISystem6DraftDesk?.activeProjectQuickDraft({ create: false })?.record) {
   const normalized = normalizeQuickDraftRecord(record);
-  const subjectBody = lightroomBodyText();
+  const subjectBody = window.AISystem6DraftDesk?.lightroomBodyText();
   const hasBody = Boolean(String((lightroomSubject ? subjectBody : (subjectBody || normalized.workspace.body)) || "").trim());
   const enabled = enabledAdjustmentLayers(record).length > 0;
   const trackOwns = typeof quickDraftTrackOwnsPaper === "function" && quickDraftTrackOwnsPaper();
   const trackReady = typeof quickDraftTrackShouldDevelop === "function" && quickDraftTrackShouldDevelop();
   const trackBusy = Boolean(typeof quickDraftTrackBusy !== "undefined" && quickDraftTrackBusy);
-  const decision = lightroomWriteDecision();
+  const decision = window.AISystem6DraftDesk?.lightroomWriteDecision();
   const modelAvailable = quickDraftModelAvailable();
   const composite = currentCompositeState(normalized);
   const proof = trackOwns ? trackReady : (enabled && composite.ready && composite.proof);
@@ -348,7 +382,7 @@ function lightroomActionState(record = activeProjectQuickDraft({ create: false }
       : !trackOwns && !enabled
         ? "balloon_qd_preview_needs_layer"
         : "";
-  const stale = !trackOwns && window.AISystem6DarkroomRecord.darkroomNegativeState(darkroomOf(record), subjectBody).state === "stale";
+  const stale = !trackOwns && window.AISystem6DarkroomRecord.darkroomNegativeState(window.AISystem6DraftDesk?.darkroomOf(record), subjectBody).state === "stale";
   const developReason = !decision.canWrite
     ? "balloon_qd_darkroom_readonly"
     : !hasBody
@@ -372,66 +406,66 @@ function lightroomActionState(record = activeProjectQuickDraft({ create: false }
 }
 
 // ---- Stale negative and re-shoot ----------------------------------------------------------
-function lightroomNegativeReport(record = activeProjectQuickDraft({ create: false })?.record) {
-  return window.AISystem6DarkroomRecord.darkroomNegativeState(darkroomOf(record), lightroomBodyText());
+function lightroomNegativeReport(record = window.AISystem6DraftDesk?.activeProjectQuickDraft({ create: false })?.record) {
+  return window.AISystem6DarkroomRecord.darkroomNegativeState(window.AISystem6DraftDesk?.darkroomOf(record), window.AISystem6DraftDesk?.lightroomBodyText());
 }
 
 async function lightroomReshoot() {
-  const slot = activeProjectQuickDraft();
-  const task = createQuickDraftAsyncTask({ create: false });
+  const slot = window.AISystem6DraftDesk?.activeProjectQuickDraft();
+  const task = window.AISystem6DraftDesk?.createQuickDraftAsyncTask({ create: false });
   if (!slot || !task) {
-    setLightroomStatus(t("quick_draft_no_project"));
+    setLightroomStatus(tr("quick_draft_no_project"));
     return false;
   }
-  const body = lightroomBodyText();
+  const body = window.AISystem6DraftDesk?.lightroomBodyText();
   const before = lightroomReadSnapshot();
-  const result = window.AISystem6DarkroomRecord.reshootDarkroomNegative(darkroomOf(slot.record), body, {
+  const result = window.AISystem6DarkroomRecord.reshootDarkroomNegative(window.AISystem6DraftDesk?.darkroomOf(slot.record), body, {
     id: stableId("version"),
   });
   if (result.refused) {
-    setLightroomStatus(t("quick_draft_empty_body"));
+    setLightroomStatus(tr("quick_draft_empty_body"));
     return false;
   }
   quickDraftLastComposite = "";
   quickDraftLastCompositeKey = "";
   const committed = await task.commit({ workspace: { composition: result.record } }, { captureForm: false });
   if (!committed.ok) {
-    setLightroomStatus(t("quick_draft_save_failed"));
+    setLightroomStatus(tr("quick_draft_save_failed"));
     return false;
   }
   lightroomSoloKind = "";
-  renderQuickDraft(committed.record);
+  window.AISystem6DraftDesk?.renderQuickDraft(committed.record);
   lightroomRecordStep("edit_step_reshoot", before);
-  setLightroomStatus(t("lightroom_reshoot_done"));
+  setLightroomStatus(tr("lightroom_reshoot_done"));
   noteLightroomReceipt("lightroom_reshoot");
   return true;
 }
 
 // ---- Versions: named, kept, and left behind -------------------------------------------------
 async function lightroomNameVersion(id = "") {
-  const slot = activeProjectQuickDraft();
-  const task = createQuickDraftAsyncTask({ create: false });
+  const slot = window.AISystem6DraftDesk?.activeProjectQuickDraft();
+  const task = window.AISystem6DraftDesk?.createQuickDraftAsyncTask({ create: false });
   if (!slot || !task) return false;
-  const record = darkroomOf(slot.record);
-  const entry = (record.versions || []).find((item) => item.id === id);
+  const record = window.AISystem6DraftDesk?.darkroomOf(slot.record);
+  const entry = (record.versions || []).find((/** @type {any} */ item) => item.id === id);
   if (!entry) return false;
   const name = await showInputDialog({
-    title: t("lightroom_version_name_title"),
-    message: t("lightroom_version_name_message"),
+    title: tr("lightroom_version_name_title"),
+    message: tr("lightroom_version_name_message"),
     defaultValue: String(entry.name || ""),
-    placeholder: t("lightroom_version_name_placeholder"),
+    placeholder: tr("lightroom_version_name_placeholder"),
   });
   if (name === null) return false;
   const next = window.AISystem6DarkroomRecord.nameDarkroomVersion(record, id, name);
   if (!next) return false;
   const committed = await task.commit({ workspace: { versions: next.versions } }, { captureForm: false });
   if (!committed.ok) {
-    setLightroomStatus(t("quick_draft_save_failed"));
+    setLightroomStatus(tr("quick_draft_save_failed"));
     return false;
   }
   lightroomVisitTouched = true;
-  renderQuickDraft(committed.record);
-  setLightroomStatus(t(String(name).trim() ? "lightroom_version_named" : "lightroom_version_unnamed"));
+  window.AISystem6DraftDesk?.renderQuickDraft(committed.record);
+  setLightroomStatus(tr(String(name).trim() ? "lightroom_version_named" : "lightroom_version_unnamed"));
   return true;
 }
 
@@ -442,17 +476,17 @@ async function lightroomNameVersion(id = "") {
 function lightroomLeaveDocument() {
   if (!lightroomVisitTouched) return false;
   lightroomVisitTouched = false;
-  const slot = activeProjectQuickDraft({ create: false });
-  const documentId = lightroomSubjectDocumentId();
+  const slot = window.AISystem6DraftDesk?.activeProjectQuickDraft({ create: false });
+  const documentId = window.AISystem6DraftDesk?.lightroomSubjectDocumentId();
   const store = window.AISystem6DarkroomStore;
   if (!slot || !documentId || !store?.darkroomIsLoaded?.(slot.project.id, documentId)) return false;
   const record = store.darkroomRecord(slot.project.id, documentId);
-  const { record: next, added } = window.AISystem6DarkroomRecord.leaveDarkroomVersion(record, lightroomBodyText(), {
+  const { record: next, added } = window.AISystem6DarkroomRecord.leaveDarkroomVersion(record, window.AISystem6DraftDesk?.lightroomBodyText(), {
     id: stableId("version"),
   });
   if (!added) return false;
   store.setDarkroomRecord(slot.project.id, documentId, next);
-  store.persistDarkroomRecord(slot.project.id, documentId).catch((error) => {
+  store.persistDarkroomRecord(slot.project.id, documentId).catch((/** @type {any} */ error) => {
     console.warn("Could not keep the version taken on leaving.", error);
   });
   return true;
@@ -467,22 +501,22 @@ function noteLightroomRun() {
 // layer a run finished is in it, so "just this layer" works right after a run
 // and after a reload alike, and never asks the model anything.
 function lightroomCurrentSteps() {
-  const record = activeProjectQuickDraft({ create: false })?.record;
+  const record = window.AISystem6DraftDesk?.activeProjectQuickDraft({ create: false })?.record;
   if (!record) return [];
   return lightroomRunPlan(record).steps || [];
 }
 
 function lightroomSoloStep() {
   if (!lightroomSoloKind) return null;
-  return lightroomCurrentSteps().find((step) => step.kind === lightroomSoloKind && !step.skipped) || null;
+  return lightroomCurrentSteps().find((/** @type {any} */ step) => step.kind === lightroomSoloKind && !step.skipped) || null;
 }
 
 function lightroomSetSolo(kind = "") {
   const next = kind && kind !== lightroomSoloKind ? kind : "";
   if (next) {
-    const step = lightroomCurrentSteps().find((item) => item.kind === next && !item.skipped);
+    const step = lightroomCurrentSteps().find((/** @type {any} */ item) => item.kind === next && !item.skipped);
     if (!step) {
-      setLightroomStatus(t("lightroom_solo_none", t(adjustmentLayerLabelKey(next))));
+      setLightroomStatus(tr("lightroom_solo_none", tr(adjustmentLayerLabelKey(next))));
       return false;
     }
     lightroomCompare = { ...lightroomCompare, on: false };
@@ -494,9 +528,10 @@ function lightroomSetSolo(kind = "") {
   return Boolean(next);
 }
 
+/** @param {any} [runs] @param {any} [kind] */
 function lightroomRunsHtml(runs, kind) {
   return runs
-    .map((run) => (run.changed ? `<mark class="lightroom-changed is-${escapeHtml(kind || run.kind)}">${escapeHtml(run.text)}</mark>` : escapeHtml(run.text)))
+    .map((/** @type {any} */ run) => (run.changed ? `<mark class="lightroom-changed is-${escapeHtml(kind || run.kind)}">${escapeHtml(run.text)}</mark>` : escapeHtml(run.text)))
     .join("");
 }
 
@@ -504,10 +539,10 @@ function renderLightroomSolo() {
   const step = lightroomSoloStep();
   if (!step || !refs.preview) return false;
   const compare = window.AISystem6DarkroomDevelop.darkroomCompare(step.input, step.output);
-  const label = t(adjustmentLayerLabelKey(step.kind));
+  const label = tr(adjustmentLayerLabelKey(step.kind));
   const summary = compare.changed
-    ? t("lightroom_solo_summary", label, compare.summary.added, compare.summary.removed)
-    : t("lightroom_solo_unchanged", label);
+    ? tr("lightroom_solo_summary", label, compare.summary.added, compare.summary.removed)
+    : tr("lightroom_solo_unchanged", label);
   refs.preview.innerHTML = [
     `<p class="quick-draft-grain-note">${escapeHtml(summary)}</p>`,
     `<pre class="quick-draft-grain-body lightroom-changes">${lightroomRunsHtml(compare.after, "after")}</pre>`,
@@ -517,18 +552,19 @@ function renderLightroomSolo() {
 
 // ---- Compare: peek, side by side, split ----------------------------------------------------------
 function lightroomCompareSources() {
-  const record = darkroomOf();
+  const record = window.AISystem6DraftDesk?.darkroomOf();
+  /** @param {any} [value] */
   const stampOf = (value) => (value
     ? new Date(value).toLocaleTimeString(currentLanguage === "zh" ? "zh-CN" : "en-US", { hour: "2-digit", minute: "2-digit" })
     : "");
   const sources = window.AISystem6DarkroomDevelop.darkroomCompareSources(record, lightroomHistorySteps(), {
-    negative: t("quick_draft_negative"),
-    step: t("lightroom_compare_step"),
+    negative: tr("quick_draft_negative"),
+    step: tr("lightroom_compare_step"),
   });
-  return sources.map((source) => (source.kind === "version"
+  return sources.map((/** @type {any} */ source) => (source.kind === "version"
     ? {
       ...source,
-      label: [stampOf(source.version?.createdAt), String(source.version?.name || "") || textExcerpt(source.body, 18) || t("quick_draft_versions")]
+      label: [stampOf(source.version?.createdAt), String(source.version?.name || "") || textExcerpt(source.body, 18) || tr("quick_draft_versions")]
         .filter(Boolean).join(" · "),
     }
     : source));
@@ -536,23 +572,24 @@ function lightroomCompareSources() {
 
 function lightroomCompareSource() {
   const sources = lightroomCompareSources();
-  return sources.find((source) => source.id === lightroomCompare.sourceId) || sources[0] || null;
+  return sources.find((/** @type {any} */ source) => source.id === lightroomCompare.sourceId) || sources[0] || null;
 }
 
 function lightroomCompareAfterText() {
   const state = currentCompositeState();
-  return state.proof && state.ready ? state.text : lightroomBodyText();
+  return state.proof && state.ready ? state.text : window.AISystem6DraftDesk?.lightroomBodyText();
 }
 
+/** @param {any} [next] */
 function lightroomSetCompare(next = {}) {
   const sources = lightroomCompareSources();
   if (next.on && !sources.length) {
-    setLightroomStatus(t("lightroom_compare_none"));
+    setLightroomStatus(tr("lightroom_compare_none"));
     return false;
   }
   lightroomCompare = { ...lightroomCompare, ...next };
   if (lightroomCompare.on) lightroomSoloKind = "";
-  if (lightroomCompare.on && !sources.some((source) => source.id === lightroomCompare.sourceId)) {
+  if (lightroomCompare.on && !sources.some((/** @type {any} */ source) => source.id === lightroomCompare.sourceId)) {
     lightroomCompare.sourceId = sources[0].id;
   }
   if (lightroomCompare.on && !quickDraftPreviewIsOpen()) setQuickDraftDisplayMode("read");
@@ -568,17 +605,17 @@ function renderLightroomCompare() {
   const develop = window.AISystem6DarkroomDevelop;
   const after = lightroomCompareAfterText();
   const compare = develop.darkroomCompare(source.body, after);
-  const afterLabel = t("lightroom_compare_current");
+  const afterLabel = tr("lightroom_compare_current");
   const note = compare.changed
-    ? t("lightroom_compare_summary", compare.summary.added, compare.summary.removed)
-    : t("lightroom_compare_same");
+    ? tr("lightroom_compare_summary", compare.summary.added, compare.summary.removed)
+    : tr("lightroom_compare_same");
   if (lightroomCompare.mode === "split") {
     // One column, the changes marked where they happen: what was taken out
     // struck through, what was put in marked.
     const diff = window.AISystem6WordDiff.wordDiff(source.body, after);
     let markup = "";
     let at = 0;
-    diff.hunks.forEach((hunk) => {
+    diff.hunks.forEach((/** @type {any} */ hunk) => {
       markup += escapeHtml(after.slice(at, hunk.after.start));
       const gone = source.body.slice(hunk.before.start, hunk.before.end);
       const came = after.slice(hunk.after.start, hunk.after.end);
@@ -615,12 +652,12 @@ function lightroomPeekStart() {
   if (lightroomPeeking || !refs.preview) return false;
   const source = lightroomCompareSource();
   if (!source) {
-    setLightroomStatus(t("lightroom_compare_none"));
+    setLightroomStatus(tr("lightroom_compare_none"));
     return false;
   }
   lightroomPeeking = true;
   quickDraftPreviewHost()?.classList.add("is-peeking");
-  setLightroomStatus(t("lightroom_peek_showing", source.label));
+  setLightroomStatus(tr("lightroom_peek_showing", source.label));
   quickDraftMarkdownPreview(source.body);
   return true;
 }
@@ -633,10 +670,12 @@ function lightroomPeekEnd() {
   if (quickDraftPreviewIsOpen()) renderQuickDraftPreviewPane();
 }
 
+/** @param {any} [event] */
 function lightroomKeyIsPeek(event) {
   return event.key === "\\" || event.code === "Backslash";
 }
 
+/** @param {any} [event] */
 function lightroomPeekTargetOk(event) {
   const target = event.target;
   if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return false;
@@ -654,6 +693,7 @@ function lightroomPresets() {
   }
 }
 
+/** @param {any} [presets] */
 function lightroomWritePresets(presets) {
   try {
     localStorage.setItem(LIGHTROOM_PRESETS_KEY, JSON.stringify(presets));
@@ -664,46 +704,46 @@ function lightroomWritePresets(presets) {
 }
 
 function lightroomSettingsNow() {
-  return structuredClone(darkroomOf().settings || window.AISystem6DarkroomRecord.blankDarkroomSettings());
+  return structuredClone(window.AISystem6DraftDesk?.darkroomOf().settings || window.AISystem6DarkroomRecord.blankDarkroomSettings());
 }
 
 async function lightroomSavePreset() {
   const develop = window.AISystem6DarkroomDevelop;
   const name = await showInputDialog({
-    title: t("lightroom_preset_save_title"),
-    message: t("lightroom_preset_save_message"),
-    placeholder: t("lightroom_preset_name_placeholder"),
+    title: tr("lightroom_preset_save_title"),
+    message: tr("lightroom_preset_save_message"),
+    placeholder: tr("lightroom_preset_name_placeholder"),
   });
   if (name === null) return false;
   const preset = develop.darkroomPresetFromSettings(name, lightroomSettingsNow(), { id: stableId("preset"), now: new Date().toISOString() });
   if (!preset) {
-    setLightroomStatus(t("lightroom_preset_save_empty"));
+    setLightroomStatus(tr("lightroom_preset_save_empty"));
     return false;
   }
   if (!lightroomWritePresets(develop.darkroomPresetsWith(lightroomPresets(), preset))) {
-    setLightroomStatus(t("lightroom_preset_save_failed"));
+    setLightroomStatus(tr("lightroom_preset_save_failed"));
     return false;
   }
   renderLightroomPresets(preset.id);
-  setLightroomStatus(t("lightroom_preset_saved", preset.name));
+  setLightroomStatus(tr("lightroom_preset_saved", preset.name));
   return true;
 }
 
 async function lightroomApplyPreset(id = "") {
   const preset = lightroomPresets().find((item) => item.id === id);
   if (!preset) return false;
-  const task = createQuickDraftAsyncTask({ create: false });
+  const task = window.AISystem6DraftDesk?.createQuickDraftAsyncTask({ create: false });
   if (!task) return false;
   const before = lightroomReadSnapshot();
   const settings = window.AISystem6DarkroomDevelop.applyDarkroomPreset(lightroomSettingsNow(), preset);
   const committed = await task.commit({ workspace: { settings } }, { captureForm: false });
   if (!committed.ok) {
-    setLightroomStatus(t("quick_draft_save_failed"));
+    setLightroomStatus(tr("quick_draft_save_failed"));
     return false;
   }
   lightroomRecordStep("edit_step_preset", before);
-  renderQuickDraft(committed.record);
-  setLightroomStatus(t("lightroom_preset_applied", preset.name));
+  window.AISystem6DraftDesk?.renderQuickDraft(committed.record);
+  setLightroomStatus(tr("lightroom_preset_applied", preset.name));
   return true;
 }
 
@@ -721,17 +761,17 @@ async function lightroomCopySettingsTo(documentId = "") {
   const projectId = activeProjectId;
   const store = window.AISystem6DarkroomStore;
   const file = (typeof chatFiles !== "undefined" ? chatFiles : []).find((item) => item.id === id && item.type === "text");
-  if (!id || !file || !store || id === lightroomSubjectDocumentId()) return false;
+  if (!id || !file || !store || id === window.AISystem6DraftDesk?.lightroomSubjectDocumentId()) return false;
   try {
     const target = await store.loadDarkroomRecord(projectId, id);
     const settings = window.AISystem6DarkroomDevelop.copyDarkroomSettings(lightroomSettingsNow(), target.settings);
     store.setDarkroomRecord(projectId, id, { ...target, settings });
     await store.persistDarkroomRecord(projectId, id);
   } catch {
-    setLightroomStatus(t("quick_draft_save_failed"));
+    setLightroomStatus(tr("quick_draft_save_failed"));
     return false;
   }
-  setLightroomStatus(t("lightroom_settings_copied", String(file.name || "")));
+  setLightroomStatus(tr("lightroom_settings_copied", String(file.name || "")));
   return true;
 }
 
@@ -747,7 +787,7 @@ function renderLightroomPresets(selectedId = "") {
   select.replaceChildren();
   const none = document.createElement("option");
   none.value = "";
-  none.textContent = presets.length ? t("lightroom_preset_choose") : t("lightroom_preset_none");
+  none.textContent = presets.length ? tr("lightroom_preset_choose") : tr("lightroom_preset_none");
   select.append(none);
   presets.forEach((preset) => {
     const option = document.createElement("option");
@@ -764,19 +804,19 @@ function renderLightroomPresets(selectedId = "") {
 
 // Adjustments on / off: the stack stays, and nothing is asked of the model.
 async function lightroomSetBypass(on = true) {
-  const task = createQuickDraftAsyncTask({ create: false });
+  const task = window.AISystem6DraftDesk?.createQuickDraftAsyncTask({ create: false });
   if (!task) return false;
   const before = lightroomReadSnapshot();
   const settings = { ...lightroomSettingsNow(), disabled: !on };
   const committed = await task.commit({ workspace: { settings } }, { captureForm: false });
   if (!committed.ok) {
-    setLightroomStatus(t("quick_draft_save_failed"));
+    setLightroomStatus(tr("quick_draft_save_failed"));
     return false;
   }
   quickDraftLastComposite = "";
   quickDraftLastCompositeKey = "";
   lightroomRecordStep("edit_step_adjustments_switch", before);
-  renderQuickDraft(committed.record);
+  window.AISystem6DraftDesk?.renderQuickDraft(committed.record);
   return true;
 }
 
@@ -811,10 +851,11 @@ function lightroomPaneSelection() {
     const lines = cells.filter((element) => range.intersectsNode(element)).map((element) => Number(element.dataset.fatbitLine)).filter(Boolean);
     if (lines.length) return { ranges: develop.darkroomRangesFromLines(lines), reason: "" };
   }
-  return develop.lineRangesForSelectedText(lightroomBodyText(), selection.toString());
+  return develop.lineRangesForSelectedText(window.AISystem6DraftDesk?.lightroomBodyText(), selection.toString());
 }
 
 // ---- Rendering: the notices above the paper -----------------------------------------------------------
+/** @param {any} [label] @param {any} [attribute] @param {any} [value] */
 function lightroomNoticeButton(label, attribute, value = "") {
   const button = document.createElement("button");
   button.type = "button";
@@ -828,15 +869,15 @@ function renderLightroomNotices() {
   const host = document.getElementById("lightroom-notices");
   if (!host) return;
   host.replaceChildren();
-  const record = activeProjectQuickDraft({ create: false })?.record;
+  const record = window.AISystem6DraftDesk?.activeProjectQuickDraft({ create: false })?.record;
   if (!record || !window.AISystem6DarkroomRecord) return;
   if (lightroomNegativeReport(record).state === "stale") {
     const row = document.createElement("div");
     row.className = "lightroom-notice is-stale";
     row.setAttribute("role", "status");
     const text = document.createElement("span");
-    text.textContent = t("lightroom_stale_negative");
-    row.append(text, lightroomNoticeButton(t("lightroom_reshoot"), "data-lightroom-reshoot"));
+    text.textContent = tr("lightroom_stale_negative");
+    row.append(text, lightroomNoticeButton(tr("lightroom_reshoot"), "data-lightroom-reshoot"));
     host.append(row);
   }
   const solo = lightroomSoloStep();
@@ -844,8 +885,8 @@ function renderLightroomNotices() {
     const row = document.createElement("div");
     row.className = "lightroom-notice is-solo";
     const text = document.createElement("span");
-    text.textContent = t("lightroom_solo_label", t(adjustmentLayerLabelKey(solo.kind)));
-    row.append(text, lightroomNoticeButton(t("lightroom_solo_all"), "data-lightroom-solo-clear"));
+    text.textContent = tr("lightroom_solo_label", tr(adjustmentLayerLabelKey(solo.kind)));
+    row.append(text, lightroomNoticeButton(tr("lightroom_solo_all"), "data-lightroom-solo-clear"));
     host.append(row);
   }
   if (lightroomCompare.on) host.append(renderLightroomCompareBar());
@@ -855,15 +896,15 @@ function renderLightroomCompareBar() {
   const row = document.createElement("div");
   row.className = "lightroom-notice is-compare";
   const label = document.createElement("span");
-  label.textContent = t("lightroom_compare_against");
+  label.textContent = tr("lightroom_compare_against");
   const wrap = document.createElement("span");
   wrap.className = "select-wrap-inline";
   const select = document.createElement("select");
   select.setAttribute("data-lightroom-compare-source", "");
-  select.setAttribute("aria-label", t("lightroom_compare_against"));
+  select.setAttribute("aria-label", tr("lightroom_compare_against"));
   const sources = lightroomCompareSources();
   const current = lightroomCompareSource();
-  sources.forEach((source) => {
+  sources.forEach((/** @type {any} */ source) => {
     const option = document.createElement("option");
     option.value = source.id;
     option.textContent = source.label;
@@ -874,18 +915,18 @@ function renderLightroomCompareBar() {
   const modes = document.createElement("span");
   modes.className = "view-switch";
   modes.setAttribute("role", "group");
-  [["side", "lightroom_compare_side"], ["split", "lightroom_compare_split"]].forEach(([mode, key]) => {
+  /** @type {Array<[string, string]>} */ ([["side", "lightroom_compare_side"], ["split", "lightroom_compare_split"]]).forEach(([mode, key]) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = `view-switch-option${lightroomCompare.mode === mode ? " is-active" : ""}`;
     button.setAttribute("data-lightroom-compare-mode", mode);
     button.setAttribute("aria-pressed", lightroomCompare.mode === mode ? "true" : "false");
-    button.textContent = t(key);
+    button.textContent = tr(key);
     modes.append(button);
   });
   const hint = document.createElement("small");
-  hint.textContent = t("lightroom_compare_peek_hint");
-  row.append(label, wrap, modes, hint, lightroomNoticeButton(t("lightroom_compare_close"), "data-lightroom-compare-close"));
+  hint.textContent = tr("lightroom_compare_peek_hint");
+  row.append(label, wrap, modes, hint, lightroomNoticeButton(tr("lightroom_compare_close"), "data-lightroom-compare-close"));
   return row;
 }
 
@@ -895,7 +936,7 @@ function lightroomRefreshChrome() {
   renderLightroomNotices();
   renderLightroomPresets();
   const bypass = /** @type {HTMLInputElement | null} */ (document.querySelector("[data-lightroom-bypass]"));
-  if (bypass) bypass.checked = darkroomOf().settings?.disabled !== true;
+  if (bypass) bypass.checked = window.AISystem6DraftDesk?.darkroomOf().settings?.disabled !== true;
   document.querySelectorAll("[data-lightroom-layer-solo]").forEach((button) => {
     const kind = button.getAttribute("data-lightroom-layer-solo");
     const pressed = kind === lightroomSoloKind;
@@ -972,8 +1013,10 @@ function bindLightroomDevelop() {
     }
   });
   win.addEventListener("change", async (event) => {
+    /** @type {any} */
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
+    /** @type {any} */
     const source = target.closest("[data-lightroom-compare-source]");
     if (source) {
       lightroomSetCompare({ sourceId: source.value });
@@ -983,6 +1026,7 @@ function bindLightroomDevelop() {
       renderLightroomPresets(target.value);
       return;
     }
+    /** @type {any} */
     const bypass = target.closest("[data-lightroom-bypass]");
     if (bypass) await lightroomSetBypass(bypass.checked);
   });
@@ -1029,4 +1073,10 @@ window.AISystem6LightroomDevelop = Object.freeze({
   setBypass: lightroomSetBypass,
   setCompare: lightroomSetCompare,
   setSolo: lightroomSetSolo,
+  subjectChanged: lightroomSubjectChanged,
+  isMenuContext: lightroomIsMenuContext,
+  hasPaneSelection: lightroomHasPaneSelection,
+  refreshChrome: lightroomRefreshChrome,
 });
+
+})();

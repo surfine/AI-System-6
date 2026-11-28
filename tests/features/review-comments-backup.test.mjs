@@ -4,12 +4,14 @@
 // refused at validation rather than opened on the desk.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 import { createBackupVm, seedComplexProject } from "../helpers/backup-vm.mjs";
 
 const test = createFeatureTest("review-comments-backup");
 
-const model = vm.createContext({ window: {}, console });
+const model = vm.createContext({ window: {}, console })
+installTrBridge(model);;
 model.globalThis = model.window;
 vm.runInContext(read("app/core/text-quote.js"), model);
 vm.runInContext(read("app/core/review-comments.js"), model);

@@ -1,3 +1,4 @@
+// @ts-check
 // Finder row vocabulary, once.
 //
 // Six builders across the Project Hard Disk and Documents windows used to
@@ -39,7 +40,12 @@ function finderItemShape(item) {
   };
 }
 
-/** Whether the row paints as selected: membership in the multi-select set, or the type's primary slot. */
+/**
+ * Whether the row paints as selected: membership in the multi-select set, or the type's primary slot.
+ * @param {{ id: string, type?: string, projectId?: string }} item
+ * @param {ReturnType<typeof finderItemShape>} shape
+ * @returns {boolean}
+ */
 function finderItemSelected(item, shape) {
   if (shape.isSystem) return item.id === selectedProjectRootItemId;
   if (shape.isFolder) {
@@ -51,7 +57,12 @@ function finderItemSelected(item, shape) {
   return selectedDocumentItemKeys.has(documentSelectionKey("file", item.id)) || item.id === selectedChatFileId;
 }
 
-/** The dataset keys the drag system, the drop targets and the delegated clicks all read. */
+/**
+ * The dataset keys the drag system, the drop targets and the delegated clicks all read.
+ * @param {HTMLElement} el
+ * @param {{ id: string, type?: string, projectId?: string }} item
+ * @param {ReturnType<typeof finderItemShape>} shape
+ */
 function stampFinderItemDataset(el, item, shape) {
   if (shape.isSystem) {
     el.dataset.projectRootId = item.id;

@@ -120,7 +120,7 @@ try {
     await page.waitForFunction(() => document.body?.dataset.appReady === "ready", undefined, { timeout: 60_000 });
     // A foreground application: the full-screen shell, its composer and the
     // chrome around them are the surfaces that reach an edge.
-    await page.evaluate(() => { try { handleAction("open-assistant"); } catch {} });
+    await page.evaluate(() => { try { window.AISystem6Actions.handleAction("open-assistant"); } catch {} });
     await page.waitForTimeout(1200);
     for (const theme of APPEARANCES.filter((name) => !onlyTheme || name === onlyTheme)) {
       await page.evaluate((name) => window.applyTheme(name, { persist: false, announce: false, saveDesk: false }), theme);

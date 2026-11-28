@@ -25,6 +25,8 @@ const {
   builtInModelStatus,
   combinedDeviceStatus,
   deviceChatRefusal,
+  deviceOutputCheck,
+  validationMetrics,
   buildBuiltInChatRequest,
   buildDeviceRequest,
   builtInCatalog,
@@ -171,12 +173,14 @@ async function handleDeviceModelChat(req, res) {
     if (built.engine === "mlx" && persistentHelperEnabled() && !serveHelperRunning(helper)) {
       prewarmServeHelper(helper, String(built.request.model));
     }
+    // Structured tasks on the built-in model are checked when the answer ends.
+    const check = (/** @type {string} */ text) => deviceOutputCheck(built, text);
     if (!built.stream) {
-      await answerAsJson(helper, built.request, signal, res, modelId);
+      await answerAsJson(helper, built.request, signal, res, modelId, check);
     } else if (persistentHelperEnabled()) {
-      await streamFromServeHelper(helper, built.request, signal, res, modelId);
+      await streamFromServeHelper(helper, built.request, signal, res, modelId, check);
     } else {
-      await streamFromHelper(helper, built.request, signal, res, modelId);
+      await streamFromHelper(helper, built.request, signal, res, modelId, check);
     }
   } catch (error) {
     if (/** @type {any} */ (error)?.name === "AbortError") return;
@@ -186,6 +190,9 @@ async function handleDeviceModelChat(req, res) {
   }
 }
 
+/** @param {string} _text @returns {any} */
+const noCheck = (_text) => null;
+
 /**
  * The SSE side of one answer: helper events in, OpenAI-shaped chunks out,
  * each written as soon as it arrives.
@@ -194,7 +201,7 @@ async function handleDeviceModelChat(req, res) {
  * @param {string} modelId
  * @param {() => void} onFinish
  */
-function sseWriter(res, modelId, onFinish) {
+function sseWriter(res, modelId, onFinish, check = noCheck) {
   const id = `chatcmpl-device-${Date.now().toString(36)}`;
   const created = Math.floor(Date.now() / 1000);
   let sent = "";
@@ -268,8 +275,13 @@ function sseWriter(res, modelId, onFinish) {
       sent = event.text;
     } else if (event.type === "done") {
       begin();
+      // A repaired structured answer replaces what was streamed, before the
+      // stop chunk, so the page's final text is the one that parses.
+      const verdict = check(sent);
+      if (verdict?.repaired) res.write(chunk({}, null, { ai_system6_replace: verdict.text }));
       /** @type {Record<string, unknown>} */
       const metrics = { model: modelId, non_monotonic_snapshots: nonMonotonic };
+      if (verdict) metrics.validation = validationMetrics(verdict);
       if (event.usage && typeof event.usage === "object") metrics.usage = event.usage;
       if (Number.isInteger(event.pid)) metrics.helper_pid = event.pid;
       if (event.memory && typeof event.memory === "object") metrics.memory = event.memory;
@@ -294,7 +306,7 @@ function sseWriter(res, modelId, onFinish) {
  * @param {import("node:http").ServerResponse} res
  * @param {string} modelId
  */
-function streamFromServeHelper(helper, request, signal, res, modelId) {
+function streamFromServeHelper(helper, request, signal, res, modelId, check = noCheck) {
   return new Promise((resolve) => {
     /** @type {ReturnType<typeof sendToServeHelper> | null} */
     let handle = null;
@@ -303,7 +315,7 @@ function streamFromServeHelper(helper, request, signal, res, modelId) {
       signal.removeEventListener("abort", onAbort);
       handle?.finish();
       resolve(undefined);
-    });
+    }, check);
     const onAbort = () => {
       handle?.cancel();
       // The client is gone: nothing more is written, the helper's remaining lines are dropped.
@@ -338,7 +350,7 @@ function streamFromServeHelper(helper, request, signal, res, modelId) {
  * @param {import("node:http").ServerResponse} res
  * @param {string} modelId
  */
-function answerAsJson(helper, request, signal, res, modelId) {
+function answerAsJson(helper, request, signal, res, modelId, check = noCheck) {
   return new Promise((resolve) => {
     let text = "";
     let settled = false;
@@ -367,6 +379,8 @@ function answerAsJson(helper, request, signal, res, modelId) {
         else if (event.type === "snapshot") text = String(event.text || "");
         else if (event.type === "done") {
           const usage = event.usage || {};
+          const verdict = check(text);
+          if (verdict) text = verdict.text;
           finish(200, {
             id: `chatcmpl-device-${Date.now().toString(36)}`,
             object: "chat.completion",
@@ -378,7 +392,7 @@ function answerAsJson(helper, request, signal, res, modelId) {
               completion_tokens: Number(usage.completionTokens || 0),
               total_tokens: Number(usage.promptTokens || 0) + Number(usage.completionTokens || 0),
             },
-            ai_system6_metrics: { model: modelId, usage },
+            ai_system6_metrics: { model: modelId, usage, ...(verdict ? { validation: validationMetrics(verdict) } : {}) },
           });
         } else if (event.type === "error") {
           const mapped = mapHelperError(String(event.code || "other"), String(event.message || ""), event.reason);
@@ -402,7 +416,7 @@ function answerAsJson(helper, request, signal, res, modelId) {
  * @param {import("node:http").ServerResponse} res
  * @param {string} [modelId]
  */
-function streamFromHelper(helper, request, signal, res, modelId = MODEL_ID) {
+function streamFromHelper(helper, request, signal, res, modelId = MODEL_ID, check = noCheck) {
   return new Promise((resolve) => {
     const child = spawnHelper(helper, ["chat"]);
     let buffer = "";
@@ -410,7 +424,7 @@ function streamFromHelper(helper, request, signal, res, modelId = MODEL_ID) {
       clearTimeout(timer);
       signal.removeEventListener("abort", onAbort);
       resolve(undefined);
-    });
+    }, check);
     const onAbort = () => {
       child.kill("SIGTERM");
       writer.abandon();
@@ -457,4 +471,6 @@ module.exports = {
   handleDeviceModelDownloadAttach,
   handleDeviceModelDownloadCancel,
   mapHelperError,
+  // The SSE writer, for the iOS parity cases (tooling/build-device-request-bundle.mjs).
+  sseWriter,
 };

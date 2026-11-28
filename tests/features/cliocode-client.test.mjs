@@ -1,7 +1,8 @@
 // ClioCode page client (M9.6) — executable contract.
 //
-// Runs the shipped lazy module (app/features/code.js) in a VM against a
-// fake agent.harness service and drives what decides what the writer's answers
+// Runs the shipped lazy module (app/features/code.js, which installs the
+// window from the islands bundle, packages/desk-islands/src/windows/clio-code)
+// in a VM against a fake agent.harness service and drives what decides what the writer's answers
 // do to the real folder:
 //
 //   1. events -> view: tool calls, approval cards and the checkpoint ledger
@@ -17,6 +18,8 @@
 //      runs through same-origin fetch so the eager service table is untouched.
 
 import fs from "node:fs";
+import { installHttpApiOrigin } from "../helpers/api-origin-port.mjs";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import path from "node:path";
 import vm from "node:vm";
 
@@ -43,14 +46,23 @@ async function transport(name, path, init = {}) {
 }
 const service = { requestService: (name, input) => transport(name, input.path, input.init) };
 
+// The module's loader line, in order: the islands bundle needs the Preact
+// runtime (boot code on the desk) before it, and code.js installs the window
+// from it. The context is its own window, as a page's global object is.
 function load() {
   const context = vm.createContext({
-    console, TextDecoder, AbortController,
+    console, TextEncoder, TextDecoder, AbortController, setTimeout, clearTimeout, queueMicrotask,
     fetch: (path, init) => transport("fetch", path, init),
-    window: { AISystem6Capabilities: service, AISystem6AgentToken: "a".repeat(64) },
+    AISystem6Capabilities: service, AISystem6AgentToken: "a".repeat(64),
     location: { hash: "", pathname: "/", search: "" },
+    // The bundle's other windows: Translation Pad takes its resource scope at bundle load.
+    AISystem6InstanceResources: { create: () => ({ disposed: false }) },
   });
-  vm.runInContext(fs.readFileSync(path.join(root, "apps/desktop/app/features/code.js"), "utf8"), context, { filename: "cliocode.js" });
+  context.window = context;
+  installHttpApiOrigin(context);
+  for (const file of ["app/islands/desk-runtime.js", "app/islands/desk-islands.js", "app/features/code.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(root, "apps/desktop", file), "utf8"), context, { filename: file });
+  }
   return context.window.AISystem6ClioCode;
 }
 
@@ -150,10 +162,65 @@ test.assert(calls.filter((call) => call.path.startsWith("/api/cliocode/")).every
 test.assert(!read("app/core/service-providers.js").includes("cliocode"), "the eager service table does not know ClioCode (boot budget)");
 
 // 6. Wiring
-test.assertIncludes(read("app/core/config.js"), '["app/features/cliotalk-agent.js", "app/features/code.js"]', "the ClioTalk agent loader names the ClioCode client (one path, no loader of its own: boot budget)");
-test.assertIncludes(read("app/features/cliotalk-agent.js"), "window.AISystem6ClioCode.open()", "the Chooser's shared-folders section opens ClioCode");
+test.assertIncludes(read("app/core/config.js"), '["app/islands/desk-islands.js", "app/islands/desk-cliotalk-agent.js", "app/features/cliotalk-agent.js", "app/features/code.js"]', "the ClioTalk agent loader names the ClioCode client, with the islands bundle that holds its window ahead of it and the agent's own bundle before the agent (one path, no loader of its own: boot budget)");
+{
+  // The Chooser's shared-folders section, on the booted desk once the agent module (which carries
+  // the ClioCode client in its loader) is in: its ClioCode button opens the ClioCode window.
+  const { bootClioTalkAgentDesk } = await import("../helpers/cliotalk-agent-desk.mjs");
+  const desk = await bootClioTalkAgentDesk();
+  await desk.vm.run("AISystem6WindowManager.openWindow('chooser')");
+  desk.agent().renderChooserFolders();
+  await desk.settle();
+  const button = [...desk.vm.document.querySelector('[data-window="chooser"]').querySelectorAll("button")].find((entry) => entry.textContent === "ClioCode");
+  test.assert(!!button, "the Chooser's shared-folders section carries a ClioCode button once the client is loaded");
+  desk.vm.run(`window.__opened = []; var __open = AISystem6WindowManager.openWindow; AISystem6WindowManager = { ...AISystem6WindowManager, openWindow: (...a) => { window.__opened.push(a[0]); return __open(...a); } };`);
+  button.dispatchEvent({ type: "click" });
+  await desk.settle();
+  test.assert(desk.vm.run("window.__opened").includes("clioCode")
+    && [...desk.vm.document.querySelectorAll(".window.is-active")].map((win) => win.dataset.window).join() === "clioCode",
+  "the Chooser's shared-folders section opens ClioCode");
+}
 
-test.assertIncludes(read("app/features/code.js"), 'AISystem6RegisterApplicationMenuSet?.("clioCode"', "ClioCode registers its File and Edit menus lazily (no boot bytes)");
-test.assertIncludes(read("app/features/cliotalk-shell.js"), "permission: (record) =>", "the window reuses the shell's own plan and permission cards");
+test.assertIncludes(read("app/features/code.js"), "window.AISystem6DeskIslands.installClioCodeWindow()", "the lazy module installs the ClioCode window when it loads");
+{
+  // The shell's parts are the window's cards: permission renders the shell's
+  // own permission card (three choices, group semantics), plan its plan card.
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  // ClioCode's File and Edit menus register when its module loads, not at boot:
+  // before it the bar is the bare system menu, after it File, Edit and Special.
+  const menus = JSON.parse(await vmw.run(`(async () => {
+    const sets = () => window.AISystem6MenuInternals.menuSetForApp("clioCode");
+    const before = sets().map((menu) => menu.id);
+    await AISystem6LazyLoader.ensureClioTalkAgentModule();
+    const after = sets();
+    return JSON.stringify({ before, after: after.map((menu) => menu.id), actions: after.flatMap((menu) => menu.items.map((item) => item.action).filter(Boolean)) });
+  })()`));
+  test.assert(menus.before.join() === "special" && menus.after.join() === "file,edit,special", "ClioCode registers its File and Edit menus lazily (no boot bytes)");
+  test.assert(["cliocode-new-session", "cliocode-choose-folder", "close-active-window", "undo", "copy", "select-all"].every((action) => menus.actions.includes(action)),
+    "the registered File and Edit menus carry the new-session, choose-folder, close and edit rows");
+  const cards = JSON.parse(await vmw.run(`(async () => {
+    await AISystem6LazyLoader.ensureClioTalkShellModule();
+    const parts = window.AISystem6ClioTalkShell?.parts?.cards || {};
+    const record = { proposal: { title: "Run tests", payload: { text: "Run npm test" } }, live: true };
+    const permission = parts.permission ? parts.permission(record) : null;
+    const planRecord = { proposal: { title: "Plan", payload: { text: "Three steps" } }, live: true };
+    const plan = parts.plan ? parts.plan(planRecord) : null;
+    return JSON.stringify({
+      permissionClass: permission?.className || "",
+      permissionRole: permission?.getAttribute?.("role") || "",
+      permissionButtons: permission ? Array.from(permission.querySelectorAll("button")).map((button) => button.textContent) : [],
+      permissionText: permission?.textContent || "",
+      planClass: plan?.className || "",
+    });
+  })()`));
+  test.assert(cards.permissionClass.includes("is-permission") && cards.permissionRole === "group",
+    "the window reuses the shell's own permission card");
+  test.assert(JSON.stringify(cards.permissionButtons) === JSON.stringify(["Allow Once", "Allow for This Task", "Don’t Allow"])
+    && cards.permissionText.includes("Run tests") && cards.permissionText.includes("Run npm test"),
+    "the permission card keeps the shell's three choices and the proposal's words");
+  test.assert(cards.planClass.includes("is-plan"), "and its own plan card, not the permission card in plan's place");
+}
 
 test.finish();

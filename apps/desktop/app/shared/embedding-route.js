@@ -1,3 +1,4 @@
+// @ts-check
 // Which backend answers this build's embeddings — as one identity.
 //
 // DeepSeek publishes no embeddings endpoint, so on the public deployment the
@@ -20,6 +21,7 @@
   const BROWSER_MODEL_ID = "multilingual-e5-small";
   const BROWSER_DIMENSIONS = 384;
 
+  /** @type {{ provider: string, model: string, dimensions: number } | null} */
   let hosted = null;
 
   /**
@@ -29,6 +31,10 @@
    * they can reach LM Studio, and vectors from that route are not comparable
    * with the edge model's. The deployment that serves Workers AI says which
    * model it serves.
+   */
+  /**
+   * @param {{ cloud_embeddings?: boolean, cloud_embeddings_model?: string, cloud_embeddings_dimensions?: number }} [features]
+   * @returns {{ provider: string, model: string, dimensions: number } | null}
    */
   function setHostedRoute(features = {}) {
     const model = String(features?.cloud_embeddings_model || "").trim();
@@ -48,19 +54,23 @@
     return hosted;
   }
 
+  /**
+   * @param {boolean} [available]
+   * @returns {boolean}
+   */
   function isHosted(available) {
     return available === undefined ? Boolean(hosted) : available === true;
   }
 
   /** The identity stored beside every vector. */
   function key({ localModel = "", localConnected = false } = {}) {
-    if (isHosted()) return `workers-ai:${hosted.model}:${hosted.dimensions}`;
+    if (hosted) return `workers-ai:${hosted.model}:${hosted.dimensions}`;
     const local = String(localModel || "").trim();
     if (local && localConnected) return `lm-studio:${local}`;
     return `browser:${BROWSER_MODEL_ID}:${BROWSER_DIMENSIONS}`;
   }
 
-  global.AISystem6EmbeddingRoute = Object.freeze({
+  /** @type {any} */ (global).AISystem6EmbeddingRoute = Object.freeze({
     setHostedRoute,
     hostedRoute,
     key,

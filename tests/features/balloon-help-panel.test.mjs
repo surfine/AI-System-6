@@ -13,6 +13,7 @@
 // contract runs the real module against a DOM stub and asks for each.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("balloon-help-panel");
@@ -76,7 +77,8 @@ function makeElement(tag = "div", classes = []) {
   return element;
 }
 
-const context = vm.createContext({ window: {}, document: {} });
+const context = vm.createContext({ window: {}, document: {} })
+installTrBridge(context);;
 vm.runInContext(source, context);
 const { balloonHelpOwnedPanel, balloonHelpOwnedPanelIsOpen } = context;
 test.assert(typeof balloonHelpOwnedPanel === "function", "the module still answers which panel an object owns");

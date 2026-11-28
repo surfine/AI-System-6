@@ -4,6 +4,7 @@
 // The server must verify the pack against the manifest's SHA-256, keep the
 // verified copy for offline use, and never call a model.
 import { spawn } from "node:child_process";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
@@ -12,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import vm from "node:vm";
 
-import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest, read, root, readAppBuild } from "../helpers/feature-test-harness.mjs";
 import { fixturePack } from "../helpers/aaron-blog-rag-fixture.mjs";
 
 const test = createFeatureTest("aaron-blog-sideask-grounding");
@@ -79,7 +80,8 @@ function writePack(dir, { tamper = false } = {}) {
 
 function loadAdapter() {
   const sandbox = { window: {}, URLSearchParams };
-  vm.createContext(sandbox);
+  vm.createContext(sandbox)
+installTrBridge(sandbox);;
   // The reader loads the runtime first; the adapter's rules and citation URLs come from it.
   vm.runInContext(read("app/shared/blog-rag-runtime.js"), sandbox);
   vm.runInContext(read("app/core/aaron-blog-grounding.js"), sandbox);
@@ -98,11 +100,23 @@ test.assert(adapterSource.includes("window.AISystem6SideAskAnchors = Object.assi
 const manifest = await import("../../tooling/runtime-manifest.mjs");
 const bootPaths = [...manifest.appModulePaths, ...manifest.lazyRuntimePaths];
 test.assert(!bootPaths.includes("app/shared/blog-rag-runtime.js") && !bootPaths.includes("app/core/aaron-blog-grounding.js"), "runtime and adapter cost the boot floppy nothing; the reader loads them");
-const reader = read("app/features/aaron-blog.js");
-test.assert(reader.includes('ensureLazySystemModule("app/shared/blog-rag-runtime.js"') && reader.includes('ensureLazySystemModule("app/core/aaron-blog-grounding.js"'), "the reader loads the runtime and the adapter with itself");
-test.assert(reader.includes('data-blog-ask="post"') && reader.includes('data-blog-ask="auto"'), "the reader offers Ask in SideAsk for the post, the whole blog, or a selection");
-test.assert(reader.includes("markCited") && reader.includes("is-cited") && reader.includes("ragPack"), "the reader marks a cited paragraph and keeps the index for offline questions");
-test.assert(!/clio-basis-chip|message-grounding/.test(read("styles/94-aaron-blog.css")), "chips keep ClioTalk's own styles; the reader adds no chip CSS");
+// The reader is an extracted app, so the host (not the frame) loads the runtime
+// and the adapter beside its window, and reaches it only through the bridge.
+const hostSource = read("app/features/extracted-apps.js");
+test.assert(/aaronBlog: Object\.freeze\(\["app\/shared\/blog-rag-runtime\.js", "app\/core\/aaron-blog-grounding\.js"\]\)/.test(hostSource) && hostSource.includes("COMPANION_SCRIPTS[windowName]"),
+  "the host loads the runtime and the adapter with the extracted reader window");
+// The reader is a pinned, minified build (surfine/tidal-letters 1.1.0); its own
+// side of the grounding is held by the app's tests/unit/desk-aaron-blog.test.ts.
+// The desk keeps the hooks it relies on, which survive minification.
+const reader = readAppBuild("tidal-letters", "js");
+test.assert(reader.includes('"data-blog-ask":`post`') && reader.includes('"data-blog-ask":`auto`'), "the reader offers Ask in SideAsk for the post, the whole blog, or a selection");
+test.assert(reader.includes("querySelectorAll(`.is-cited`)") && reader.includes("classList.remove(`is-cited`)") && /\w+\(this,`rag`,\{force:!0\}\)/.test(reader) && reader.includes("`pack:${"),
+  "the reader marks a cited paragraph and keeps the index for offline questions under pack:rag");
+test.assert(reader.includes("call(`intent.dispatch`,{intent:`ask`,appId:`sideAsk`,source:") && !reader.includes("arrangeWindowAssistantSplit"), "the reader asks through the assistant dispatch; pairing the windows is the host's");
+test.assert(adapterSource.includes("session.deliverIntent({ intent: \"reveal\"") && adapterSource.includes("ask: async (source = {}"),
+  "the adapter delivers reveal to the app and answers its ask, pairing the windows on the desk");
+test.assert(adapterSource.includes('readPack("tidal-letters", "pack:rag")'), "the offline index is read from the reader's bridge state, where the app keeps it");
+test.assert(!/clio-basis-chip|message-grounding/.test(readAppBuild("tidal-letters", "css")), "chips keep ClioTalk's own styles; the reader adds no chip CSS");
 
 // ---- The blog's own build, when present ------------------------------------
 const distAi6 = join(root, "internal/design-proposals/aaronlau-me/dist/ai6");

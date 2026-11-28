@@ -1,3 +1,4 @@
+// @ts-check
 // Public deployment access gate. Local deployments pay no runtime cost beyond
 // one small capabilities request; the Turnstile script is loaded only after a
 // protected network action receives verification_required.
@@ -6,10 +7,14 @@
   "use strict";
 
   const nativeFetch = window.fetch.bind(window);
+  /** @type {any} */
   let capabilitiesPromise = null;
+  /** @type {any} */
   let turnstileScriptPromise = null;
+  /** @type {any} */
   let verificationPromise = null;
 
+  /** @param {any} [input] */
   function requestUrl(input) {
     try {
       return new URL(
@@ -21,11 +26,13 @@
     }
   }
 
+  /** @param {any} [input] */
   function isSameOriginApi(input) {
     const url = requestUrl(input);
     return !!url && url.origin === window.location.origin && url.pathname.startsWith("/api/");
   }
 
+  /** @param {any} [input] */
   function isGateEndpoint(input) {
     const url = requestUrl(input);
     return url?.pathname === "/api/session/turnstile";
@@ -106,8 +113,10 @@
     return turnstileScriptPromise;
   }
 
+  /** @param {any} [key] */
   function tr(key) {
-    return typeof t === "function" ? t(key) : key;
+    if (typeof (/** @type {any} */ (globalThis)).t === "function") return (/** @type {any} */ (globalThis)).t(key);
+    return typeof tr === "function" ? window.AISystem6I18n.t(key) : key;
   }
 
   // The verification surface is a real AI System 6 finder-operation modal
@@ -137,6 +146,7 @@
     }
   }
 
+  /** @param {any} [options] */
   async function verifyPublicSession(options = {}) {
     const capabilities = await loadCapabilities();
     const externalExchange = typeof options.exchange === "function";
@@ -147,8 +157,10 @@
     if (!externalExchange && await hasValidSession()) return true;
 
     const turnstile = await loadTurnstileScript();
+    /** @type {any} */
     const dialog = getVerificationDialog();
     if (!dialog) throw new Error("Public verification UI is unavailable.");
+    /** @type {any} */
     const slot = dialog.querySelector("#public-verification-slot");
     const status = dialog.querySelector("#public-verification-status");
     const cancelButton = dialog.querySelector("#public-verification-cancel");
@@ -161,10 +173,13 @@
 
     return new Promise((resolve, reject) => {
       let settled = false;
+      /** @type {any} */
       let widgetId = null;
+      /** @param {any} [key] */
       const setStatus = (key) => {
         if (status) status.textContent = tr(key);
       };
+      /** @param {any} [error] */
       const finish = (error) => {
         if (settled) return;
         settled = true;
@@ -180,7 +195,7 @@
         try { if (widgetId) turnstile.reset(widgetId); } catch {}
         setStatus("public_verify_waiting");
       });
-      dialog.addEventListener("cancel", (event) => {
+      dialog.addEventListener("cancel", (/** @type {any} */ event) => {
         event.preventDefault();
         finish(new Error("Verification cancelled."));
       });
@@ -204,6 +219,7 @@
           sitekey,
           action,
           theme: "light",
+          /** @param {any} [token] */
           callback: async (token) => {
             if (settled) return;
             setStatus("public_verify_confirming");

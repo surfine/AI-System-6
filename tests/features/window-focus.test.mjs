@@ -29,7 +29,7 @@ const active = () => vmw.run(`(() => {
 test.assertIncludes(vmw.run('document.querySelectorAll(".window[data-window]").length > 0 ? "yes" : "no"'), "yes", "the desk has windows to open");
 
 // 1. A window opened through its own command takes the focus.
-await vmw.context.handleAction("open-demo-disks");
+await vmw.context.AISystem6Actions.handleAction("open-demo-disks");
 await vmw.waitFor(() => active() === "projectDisks");
 test.assert(
   active() === "projectDisks",
@@ -48,7 +48,7 @@ await vmw.run(`(() => {
   const button = win.querySelector(".view-btn");
   button.focus();
 })()`);
-await vmw.context.handleAction("open-demo-disks");
+await vmw.context.AISystem6Actions.handleAction("open-demo-disks");
 await vmw.waitFor(() => vmw.run('document.activeElement?.classList.contains("view-btn") === true'));
 test.assert(
   vmw.run('document.activeElement?.classList.contains("view-btn") === true'),
@@ -57,10 +57,10 @@ test.assert(
 
 // 3. Closing the window the keyboard was in hands focus to what is left, so the
 //    next Tab resumes where the person is looking instead of nowhere.
-await vmw.context.handleAction("open-project-disks");
+await vmw.context.AISystem6Actions.handleAction("open-project-disks");
 await vmw.waitFor(() => active() === "projects");
 const projectsFocused = active() === "projects";
-await vmw.context.handleAction("close-window");
+await vmw.context.AISystem6Actions.handleAction("close-window");
 await vmw.waitFor(() => active() === "projects");
 test.assert(
   projectsFocused && active() === "projects",

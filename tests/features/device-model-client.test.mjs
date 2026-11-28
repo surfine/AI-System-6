@@ -3,6 +3,7 @@
 // guardrail violation carries the way out instead of retrying.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("device-model-client");
@@ -12,7 +13,8 @@ const zh = read("app/data/translations-zh.js");
 
 function load(requestService) {
   const window = { AISystem6Capabilities: { requestService } };
-  const context = vm.createContext({ window, document: { documentElement: { lang: "en" } }, TextDecoder, JSON });
+  const context = vm.createContext({ window, document: { documentElement: { lang: "en" } }, TextDecoder, JSON })
+installTrBridge(context);;
   vm.runInContext(source, context);
   return window.AISystem6DeviceModel;
 }
@@ -52,7 +54,7 @@ for (const reason of ["helperMissing", "deviceNotEligible", "appleIntelligenceNo
   // A downloaded built-in model is the door's engine even when Apple's model is not ready.
   const seen = [];
   const client = load(async (name, input) => {
-    if (name === "device.status") return json({ available: false, reason: "modelNotReady", builtIn: { available: true, defaultModel: "qwen3.5-4b-4bit", contextSize: 4096 } });
+    if (name === "device.status") return json({ available: false, reason: "modelNotReady", builtIn: { available: true, defaultModel: "bonsai-2-4b-ternary", contextSize: 4096 } });
     seen.push(JSON.parse(input.init.body));
     return sse({ choices: [{ delta: { content: "Why?" } }] }, "[DONE]");
   });
@@ -68,15 +70,16 @@ for (const reason of ["helperMissing", "deviceNotEligible", "appleIntelligenceNo
   // The built-in model as the Mac's local route: what it can read goes to the device route.
   const seen = [];
   const window = { AISystem6Capabilities: { requestService: async (name, input) => { seen.push([name, JSON.parse(input.init.body)]); return json({}); } } };
-  const context = vm.createContext({ window, document: { documentElement: { lang: "zh-Hans" } }, TextDecoder, JSON });
+  const context = vm.createContext({ window, document: { documentElement: { lang: "zh-Hans" } }, TextDecoder, JSON })
+installTrBridge(context);;
   vm.runInContext(source, context);
-  const local = window.AISystem6DeviceModel.activateBuiltInLocal({ model: "qwen3.5-4b-4bit", contextSize: 16384 });
-  test.assert(local.active && local.label === "Qwen3.5 4B" && window.AISystem6BuiltInLocal === local, "activating publishes the built-in local route");
+  const local = window.AISystem6DeviceModel.activateBuiltInLocal({ model: "bonsai-2-4b-ternary", contextSize: 16384 });
+  test.assert(local.active && local.label === "Bonsai 2 4B" && window.AISystem6BuiltInLocal === local, "activating publishes the built-in local route");
   test.assert(local.canServe({ messages: [{ role: "user", content: "hi" }] }), "plain text is the built-in model's");
   test.assert(!local.canServe({ messages: [{ role: "user", content: [{ type: "image_url", image_url: { url: "data:" } }] }] }), "an image stays with LM Studio");
   test.assert(!local.canServe({ messages: [], tools: [{}] }) && !local.canServe({ messages: [], response_format: { type: "json_schema" } }), "tools and a JSON schema stay with LM Studio");
   await local.chat({ messages: [{ role: "user", content: "hi" }], stream: true, ai_system6_task_kind: "chat" });
-  test.assert(seen[0][0] === "device.chat" && seen[0][1].engine === "mlx" && seen[0][1].model === "qwen3.5-4b-4bit" && seen[0][1].stream === true,
+  test.assert(seen[0][0] === "device.chat" && seen[0][1].engine === "mlx" && seen[0][1].model === "bonsai-2-4b-ternary" && seen[0][1].stream === true,
     "a general chat goes to the device route on the built-in engine");
   window.AISystem6DeviceModel.deactivateBuiltInLocal();
   test.assert(window.AISystem6BuiltInLocal === null, "deactivating hands the route back");

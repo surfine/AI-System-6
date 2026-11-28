@@ -7,6 +7,7 @@
 //   3. a throwing hook does not wedge the app (state still advances);
 //   4. dispose is total — nothing resumes a disposed instance.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("app-lifecycle-lanes");
@@ -19,7 +20,8 @@ function makeContext() {
   context.window = context;
   // A minimal document stub: the registry reads visibilityState at sync time.
   context.document = { visibilityState: "visible", addEventListener() {}, querySelector: () => null };
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
   // The vendored contracts as a classic global (ESM keywords stripped — the
   // browser loads the untouched file via the lazy installer).
   const contractsSource = read("app/vendor/unified-spec/contracts.mjs").replace(/^export\s+/gm, "");

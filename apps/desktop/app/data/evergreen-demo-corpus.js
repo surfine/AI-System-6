@@ -1,3 +1,4 @@
+// @ts-check
 // Evergreen, bilingual demonstration material for AI System 6.
 //
 // This is a classic script because Help, Rebuild Writing Objects, and the

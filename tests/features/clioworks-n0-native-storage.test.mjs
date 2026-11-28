@@ -1,6 +1,6 @@
 // ClioWorks N0 contract: an Office document gets a durable home on the Project
 // Hard Disk (owner decision 2026-10-24).
-//   - IndexedDB v6 -> v7 adds ONE store, "nativeDocuments", and touches nothing else;
+//   - the storage port's fresh schema (ai-system-6-store v1) carries nativeDocuments;
 //   - writing the File Floppy to the Project Hard Disk keeps a package's CURRENT
 //     bytes (its saved edits) as an "office" project file instead of dropping them;
 //   - a project document opens, saves back into the same bytes row, and reverts
@@ -9,7 +9,7 @@
 //     download whose Blob carries the right MIME type and name;
 //   - Trash keeps the bytes (Put Away finds them), emptying it removes them;
 //   - a project backup carries the bytes (format v8) and a restore brings them back.
-// The real openAppDb upgrade, storage fence, ProjectStore commit, native-binaries,
+// The real storage port schema, storage fence, ProjectStore commit, native-binaries,
 // native-host, Quire adapter and backup modules run in a vm over an in-memory
 // IndexedDB; the editor window and the desk around it are stubs.
 import vm from "node:vm";
@@ -17,6 +17,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
 
 const test = createFeatureTest("clioworks-n0-native-storage");
 const DOCX = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx")));
@@ -141,15 +142,35 @@ function fakeIndexedDB() {
 
 const config = read("app/core/config.js");
 const projectDisk = read("app/features/project-disk.js");
-// openAppDb and the project-reference store helpers, as project-disk.js has them.
-const openAppDbSource = projectDisk.slice(projectDisk.indexOf("function idbRequest(request) {"), projectDisk.indexOf("// ----- the Basin's line-network plans"));
+// The storage port plus the project-reference helpers project-disk.js exposes.
+const storagePortSource = read("app/core/storage-port.js");
+const referenceHelpersSource = projectDisk.slice(
+  projectDisk.indexOf("async function getStoredProjectReferences"),
+  projectDisk.indexOf("// ----- the Basin's line-network plans"));
 const slice = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to));
-const rootItemsSource = slice(projectDisk, "function getProjectRootFinderItems()", "function getSelectedProjectRootItem()");
+// What the Project Hard Disk window lists is asked of the booted desk: the shipped
+// boot bundle with its Project Hard Disk island, holding the items and sources this
+// world's desk ended up with.
+async function projectDiskRootItems(ctx) {
+  const desk = createAppBootVm();
+  await desk.settleBoot();
+  const plain = (value) => JSON.stringify(JSON.parse(JSON.stringify(value || [])));
+  desk.run(`
+    projects.length = 0;
+    projects.push({ id: "p1", name: "N0", documentTabs: [], activeDocumentTabIds: {} });
+    activeProjectId = "p1";
+    isProjectMounted = true;
+    chatFolders.length = 0; chatFolders.push(...${plain(ctx.chatFolders)});
+    chatFiles.length = 0; chatFiles.push(...${plain(ctx.chatFiles)});
+    projectReferences.length = 0; projectReferences.push(...${plain(ctx.projectReferences)});
+  `);
+  return JSON.parse(desk.run("JSON.stringify(getProjectRootFinderItems())"));
+}
 const purgeSource = slice(read("app/core/context-retrieval.js"), "function followOfficeDocuments(", "function contextPriority(");
 const restoreSource = slice(read("app/core/desktop-runtime.js"), "function restoreTrashItem(item)", "async function cleanupDeletedTrashItem(");
 const storeNames = Object.fromEntries([...config.matchAll(/(\w+StoreName): "(\w+)"/g)].map((match) => [match[1], match[2]]));
 const dbVersion = Number(config.match(/indexedDbVersion: (\d+)/)[1]);
-const V6_STORES = ["projectReferences", "keyval", "projects", "scraps", "trashItems", "chatFolders", "chatFiles", "cities", "bonsaiCities", "imageAttachments", "transitPlans"];
+const V7_STORES = ["projectReferences", "keyval", "projects", "scraps", "trashItems", "chatFolders", "chatFiles", "cities", "bonsaiCities", "imageAttachments", "transitPlans", "nativeDocuments"];
 
 function desk(idb, { files = [], trash = [] } = {}) {
   const ctx = makeContext();
@@ -208,17 +229,18 @@ function desk(idb, { files = [], trash = [] } = {}) {
   // The desk's save: chatFiles, chatFolders and the Trash land in their stores.
   ctx.saveDeskState = async () => {
     if (log.saveFails) return false;
-    const db = await ctx.openAppDb();
-    try {
-      await ctx.AISystem6StorageTransactions.runTransaction(db, ["chatFiles", "chatFolders", "trashItems"], "readwrite", async (tx) => {
-        for (const file of ctx.chatFiles) await ctx.idbRequest(tx.objectStore("chatFiles").put(file));
-        for (const folder of ctx.chatFolders) await ctx.idbRequest(tx.objectStore("chatFolders").put(folder));
-      });
-      return true;
-    } finally { db.close(); }
+    await ctx.AISystem6StoragePort.writeBatch([
+      ...ctx.chatFiles.map((item) => ({ op: "put", store: "chatFiles", value: item })),
+      ...ctx.chatFolders.map((item) => ({ op: "put", store: "chatFolders", value: item })),
+    ]);
+    return true;
   };
-  vm.runInContext(openAppDbSource, ctx, { filename: "project-disk.js#openAppDb" });
-  vm.runInContext(rootItemsSource, ctx, { filename: "project-disk.js#getProjectRootFinderItems" });
+  vm.runInContext(storagePortSource, ctx, { filename: "app/core/storage-port.js" });
+  vm.runInContext(referenceHelpersSource, ctx, { filename: "project-disk.js#references" });
+  ctx.idbRequest = (request) => new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
   vm.runInContext(purgeSource, ctx, { filename: "context-retrieval.js#purgeContextForTrashedItems" });
   vm.runInContext(restoreSource, ctx, { filename: "desktop-runtime.js#restoreTrashItem" });
   loadScripts(ctx, [
@@ -235,48 +257,41 @@ function desk(idb, { files = [], trash = [] } = {}) {
 
 /** Claim the durable write fence the way a writing window does. */
 async function claimFence(ctx) {
-  const db = await ctx.openAppDb();
-  const fence = await ctx.AISystem6StorageTransactions.claimWriteFence(db, "n0-test");
-  db.close();
+  const fence = await ctx.AISystem6StorageTransactions.claimWriteFence("n0-test");
   ctx.AISystem6WriteLease = { assertCanWrite: () => fence };
 }
 
-function seedV6(idb) {
-  idb.seed("ai-system-6-db", 6, Object.fromEntries(V6_STORES.map((name) => [name, {
+function seedStore(idb) {
+  idb.seed("ai-system-6-store", 1, Object.fromEntries(V7_STORES.map((name) => [name, {
     keyPath: name === "keyval" ? null : name === "trashItems" ? null : "id",
     indexes: name === "projectReferences" ? { projectId: "projectId" } : {},
     autoIncrement: name === "trashItems",
     records: name === "keyval" ? [["settings", { activeProjectId: "p1" }]]
       : name === "trashItems" ? [[1, { title: "old", originalType: "scrap" }]]
-      : name === "keyval" ? [] : [[`${name}-1`, { id: `${name}-1`, projectId: "p1", body: name }]],
+      : name === "nativeDocuments" ? []
+      : [[`${name}-1`, { id: `${name}-1`, projectId: "p1", body: name }]],
   }])));
 }
 
-const storeSnapshot = (idb, name) => JSON.stringify([...idb.databases.get("ai-system-6-db").stores.get(name).records]);
+const storeSnapshot = (idb, name) => JSON.stringify([...idb.databases.get("ai-system-6-store").stores.get(name).records]);
 const paragraph = (doc, prefix) => doc.paragraphs().find((p) => p.text.startsWith(prefix));
 
 const run = async () => {
-  // 1. The v7 upgrade adds one store and leaves every other store as it was.
+  // 1. A fresh profile gets the port's whole schema, nativeDocuments included.
   {
-    test.assert(dbVersion === 7, "the project database is version 7");
+    test.assert(dbVersion === 1, "the storage port's schema is version 1");
     const idb = fakeIndexedDB();
-    seedV6(idb);
-    const before = Object.fromEntries(V6_STORES.map((name) => [name, storeSnapshot(idb, name)]));
     const { ctx } = desk(idb);
-    const db = await ctx.openAppDb();
-    const names = [...db.objectStoreNames];
-    db.close();
-    test.assert(names.includes("nativeDocuments") && names.length === V6_STORES.length + 1, "opening a v6 database creates exactly one new store, nativeDocuments");
-    test.assert(idb.databases.get("ai-system-6-db").stores.get("nativeDocuments").keyPath === "id", "nativeDocuments is keyed by id");
-    test.assert(V6_STORES.every((name) => storeSnapshot(idb, name) === before[name]), "every v6 store keeps its records byte for byte");
-    test.assert(idb.databases.get("ai-system-6-db").version === 7, "the stored database version moves to 7");
-    const again = await ctx.openAppDb();
-    test.assert([...again.objectStoreNames].length === V6_STORES.length + 1, "reopening at v7 creates nothing more");
-    again.close();
+    const health = await ctx.AISystem6StoragePort.health();
+    test.assert(health.stores.includes("nativeDocuments") && health.stores.length === V7_STORES.length, "a fresh profile creates every store, nativeDocuments included");
+    test.assert(idb.databases.get("ai-system-6-store").stores.get("nativeDocuments").keyPath === "id", "nativeDocuments is keyed by id");
+    test.assert(idb.databases.get("ai-system-6-store").version === 1, "the new database is version 1");
+    const again = await ctx.AISystem6StoragePort.health();
+    test.assert(again.stores.length === V7_STORES.length, "reopening creates nothing more");
   }
 
   const idb = fakeIndexedDB();
-  seedV6(idb);
+  seedStore(idb);
   const first = desk(idb);
   await claimFence(first.ctx);
 
@@ -304,22 +319,22 @@ const run = async () => {
       "writing the floppy to the Project Hard Disk makes one office project file");
     test.assert(!("bytes" in keptItem) && !("workingBase64" in keptItem) && typeof keptItem.nativeDocumentId === "string" && keptItem.byteLength > 0,
       "the project file stays small: it names its bytes by nativeDocumentId and carries only their size");
-    const row = idb.databases.get("ai-system-6-db").stores.get("nativeDocuments").records.get(keptItem.nativeDocumentId);
+    const row = idb.databases.get("ai-system-6-store").stores.get("nativeDocuments").records.get(keptItem.nativeDocumentId);
     test.assert(row && row.bytes instanceof ArrayBuffer && sha(new Uint8Array(row.bytes)) === editedSha && row.sha256 === editedSha && row.projectId === "p1",
       "the bytes row holds the edited bytes, with their sha-256 and project");
-    const linked = idb.databases.get("ai-system-6-db").stores.get("projectReferences").records.get("ref-floppy");
+    const linked = idb.databases.get("ai-system-6-store").stores.get("projectReferences").records.get("ref-floppy");
     test.assert(keptItem.referenceId === "ref-floppy" && linked.officeFileId === keptItem.id && linked.body.includes("最后一段，在软盘上改过。"),
       "the floppy's text copy stays a project source (same id), linked both ways to the office document and made from the kept bytes");
-    const storedFiles = [...idb.databases.get("ai-system-6-db").stores.get("chatFiles").records.values()];
+    const storedFiles = [...idb.databases.get("ai-system-6-store").stores.get("chatFiles").records.values()];
     test.assert(storedFiles.some((file) => file.id === keptItem.id && file.nativeDocumentId === keptItem.nativeDocumentId), "the item reached the chatFiles store through the project store's commit");
   }
 
   // A reload: a fresh desk over the same database, chatFiles read back from disk.
-  const reloadFiles = () => [...idb.databases.get("ai-system-6-db").stores.get("chatFiles").records.values()].map((file) => structuredClone(file));
+  const reloadFiles = () => [...idb.databases.get("ai-system-6-store").stores.get("chatFiles").records.values()].map((file) => structuredClone(file));
   let second = desk(idb, { files: reloadFiles() });
   await claimFence(second.ctx);
   second.ctx.projectReferences.push(...await second.ctx.getStoredProjectReferences("p1"));
-  const storedReference = (id) => idb.databases.get("ai-system-6-db").stores.get("projectReferences").records.get(id);
+  const storedReference = (id) => idb.databases.get("ai-system-6-store").stores.get("projectReferences").records.get(id);
 
   // 3. Open from the Project Hard Disk: the registry hands over the office item;
   //    the edit is there. Save writes back to the same row; Revert reads it back.
@@ -340,7 +355,7 @@ const run = async () => {
     const beforeUpdated = item.updatedAt;
     await tick();
     const saved = await host.saveNativeDocument(handle);
-    const row = idb.databases.get("ai-system-6-db").stores.get("nativeDocuments").records.get(item.nativeDocumentId);
+    const row = idb.databases.get("ai-system-6-store").stores.get("nativeDocuments").records.get(item.nativeDocumentId);
     const savedSha = sha(new Uint8Array(row.bytes));
     test.assert(saved.ok && savedSha === saved.sha256 && savedSha !== editedSha, "Save writes the new bytes back into the same nativeDocuments row");
     test.assert(ctx.chatFiles.find((file) => file.id === item.id).updatedAt >= beforeUpdated && ctx.chatFiles.find((file) => file.id === item.id).byteLength === saved.byteLength,
@@ -349,7 +364,7 @@ const run = async () => {
     test.assert(refreshed.body.includes("最后一段，在项目硬盘上又改了。") && refreshed.officeFileId === item.id && refreshed.chunks.some((chunk) => chunk.content.includes("又改了"))
       && ctx.projectReferences.find((reference) => reference.id === "ref-floppy")?.body === refreshed.body,
       "saving the document refreshes its linked source's body and chunks, on disk and on the desk");
-    const listed = ctx.getProjectRootFinderItems();
+    const listed = await projectDiskRootItems(ctx);
     test.assert(listed.some((entry) => entry.id === item.id) && !listed.some((entry) => entry.id === "ref-floppy"),
       "the Project Hard Disk lists the office document once; its text copy is not a second file");
     test.assert(log.receipts.length === 1 && log.receipts[0].inputObjectIds[0] === item.id && log.finished[0].outcome.status === "completed" && log.finished[0].outcome.destination === "quire.docx",
@@ -366,7 +381,7 @@ const run = async () => {
     let threw = false;
     try { await store.createProjectDocument({ projectId: "p1", name: "orphan", format: "docx", bytes: DOCX }); } catch { threw = true; }
     log.saveFails = false;
-    const rows = [...idb.databases.get("ai-system-6-db").stores.get("nativeDocuments").records.values()];
+    const rows = [...idb.databases.get("ai-system-6-store").stores.get("nativeDocuments").records.values()];
     test.assert(threw && rows.length === 1 && !ctx.chatFiles.some((file) => file.name === "orphan.docx"), "a document whose item cannot be committed leaves neither item nor bytes behind");
   }
 
@@ -379,7 +394,7 @@ const run = async () => {
     const { ctx, host, store } = second;
     const handle = store.projectHandle(keptItem.id);
     const record = store.recordFor(handle);
-    const storedItem = () => idb.databases.get("ai-system-6-db").stores.get("chatFiles").records.get(keptItem.id);
+    const storedItem = () => idb.databases.get("ai-system-6-store").stores.get("chatFiles").records.get(keptItem.id);
     test.assert(Array.isArray(record.aiText) && record.aiText.length === 0 && !("aiText" in storedItem()),
       "an office item saved before U3 (no aiText field) opens with an empty AI-字 ledger");
     const doc = record.liveAdapter;
@@ -390,7 +405,7 @@ const run = async () => {
     test.assert(saved.ok && JSON.stringify(storedItem().aiText) === JSON.stringify(ledger)
       && JSON.stringify(ctx.chatFiles.find((file) => file.id === keptItem.id).aiText) === JSON.stringify(ledger),
       "saving writes the ledger onto the document's project file item, on disk and on the desk");
-    const row = idb.databases.get("ai-system-6-db").stores.get("nativeDocuments").records.get(keptItem.nativeDocumentId);
+    const row = idb.databases.get("ai-system-6-store").stores.get("nativeDocuments").records.get(keptItem.nativeDocumentId);
     test.assert(!("aiText" in row) && Object.keys(row).join() === "id,projectId,format,bytes,byteLength,sha256,updatedAt",
       "the bytes row stays bytes: the ledger is not a field of it");
     const reloaded = desk(idb, { files: reloadFiles() });
@@ -417,15 +432,15 @@ const run = async () => {
     const handle = store.projectHandle(keptItem.id);
     const doc = store.recordFor(handle).liveAdapter;
     doc.setRunText(paragraph(doc, "最后一段").id, 0, "另存的版本。");
-    const sourceRow = sha(new Uint8Array(idb.databases.get("ai-system-6-db").stores.get("nativeDocuments").records.get(keptItem.nativeDocumentId).bytes));
+    const sourceRow = sha(new Uint8Array(idb.databases.get("ai-system-6-store").stores.get("nativeDocuments").records.get(keptItem.nativeDocumentId).bytes));
     const result = await host.saveNativeDocumentAs(handle, { answer: { name: "搬家清单 副本", folderName: "草稿", destination: "project" }, aiText: ledger });
     copyItem = ctx.chatFiles.find((file) => file.id === result.fileId);
     const folder = ctx.chatFolders.find((entry) => entry.id === copyItem?.folderId);
     test.assert(result.ok && copyItem && copyItem.type === "office" && copyItem.name === "搬家清单 副本.docx" && folder?.name === "草稿",
       "Save As to the Project Hard Disk creates a new office item, named with its extension, in the chosen folder");
-    test.assert(copyItem.nativeDocumentId !== keptItem.nativeDocumentId && sha(new Uint8Array(idb.databases.get("ai-system-6-db").stores.get("nativeDocuments").records.get(copyItem.nativeDocumentId).bytes)) === result.sha256,
+    test.assert(copyItem.nativeDocumentId !== keptItem.nativeDocumentId && sha(new Uint8Array(idb.databases.get("ai-system-6-store").stores.get("nativeDocuments").records.get(copyItem.nativeDocumentId).bytes)) === result.sha256,
       "the new document has its own bytes row with the window's current state");
-    test.assert(sha(new Uint8Array(idb.databases.get("ai-system-6-db").stores.get("nativeDocuments").records.get(keptItem.nativeDocumentId).bytes)) === sourceRow,
+    test.assert(sha(new Uint8Array(idb.databases.get("ai-system-6-store").stores.get("nativeDocuments").records.get(keptItem.nativeDocumentId).bytes)) === sourceRow,
       "the document it came from keeps the bytes it had");
     // U3: the copy's words are the same AI words, so it carries the ledger; the source's stays as saved.
     test.assert(JSON.stringify(copyItem.aiText) === JSON.stringify(ledger) && JSON.stringify(log.opened.at(-1).record.aiText) === JSON.stringify(ledger)
@@ -456,7 +471,7 @@ const run = async () => {
   //    emptying the Trash removes them.
   {
     const { ctx, host, store } = second;
-    const rowsStore = () => idb.databases.get("ai-system-6-db").stores.get("nativeDocuments").records;
+    const rowsStore = () => idb.databases.get("ai-system-6-store").stores.get("nativeDocuments").records;
     // Move to Trash, the way documents-chat.js does it.
     const index = ctx.chatFiles.findIndex((file) => file.id === copyItem.id);
     const [trashed] = ctx.chatFiles.splice(index, 1);
@@ -510,7 +525,7 @@ const run = async () => {
       },
     });
     const bundle = result.bundle;
-    const stored = idb.databases.get("ai-system-6-db").stores.get("nativeDocuments").records.get(keptItem.nativeDocumentId);
+    const stored = idb.databases.get("ai-system-6-store").stores.get("nativeDocuments").records.get(keptItem.nativeDocumentId);
     test.assert(result.ready && bundle.formatVersion === 8 && bundle.counts.nativeDocuments === 1 && bundle.nativeDocuments[0].id === keptItem.nativeDocumentId,
       "the export is a ready v8 bundle carrying the office document's bytes");
     test.assert(sha(Buffer.from(bundle.nativeDocuments[0].base64, "base64")) === sha(new Uint8Array(stored.bytes)) && bundle.nativeDocuments[0].sha256 === stored.sha256,
@@ -529,9 +544,9 @@ const run = async () => {
       "the restore remaps the bytes row and the item that names it together, decoded and ready for the store");
 
     // The restore lands the rows in nativeDocuments (export-import's transaction does the same put).
-    const db = await ctx.openAppDb();
-    await ctx.AISystem6StorageTransactions.runTransaction(db, ["nativeDocuments"], "readwrite", (tx) => Promise.all(imported.nativeDocuments.map((entry) => ctx.idbRequest(tx.objectStore("nativeDocuments").put(entry)))));
-    db.close();
+    await ctx.AISystem6StoragePort.writeBatch(
+      imported.nativeDocuments.map((entry) => ({ op: "put", store: "nativeDocuments", value: entry })),
+    );
     ctx.chatFiles.push(file);
     const restored = await store.openProjectDocument(file.id);
     test.assert(restored && sha(store.workingBytes(restored.mountedName)) === sha(new Uint8Array(stored.bytes)), "the restored project opens the same bytes");

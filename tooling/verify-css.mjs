@@ -271,7 +271,6 @@ cssFiles.forEach((relPath) => {
 // Theme/tool-specific global scrollbars are allowed only in their owning files.
 const BROAD_SCROLLBAR_ALLOWLIST = new Set([
   "styles/70-liquid-glass.css",
-  "styles/90-endfield-terminal.css",
 ]);
 const BROAD_SCROLLBAR_PATTERNS = [
   /(^|,)\s*\*::-[\w-]*scrollbar\b/m,
@@ -565,11 +564,9 @@ const THEME_FILES = new Set([
   APPEARANCE_FILE,
   "styles/65-system-7-appearance.css", "styles/65-drawing-board-appearance.css", "styles/67-aqua-appearance.css", "styles/67-tiger-appearance.css", "styles/67-lion-appearance.css",
   "styles/68-big-sur-appearance.css", "styles/69-nextstep-appearance.css",
-  // Theme-scoped files that don't participate in twinning. Bureaucracy/meme
-  // and Endfield Terminal are standalone surfaces, not base/theme pairs.
-  "styles/80-bureaucracy-meme.css",
+  // Theme-scoped files that don't participate in twinning. Endfield Terminal
+  // is a standalone surface, not a base/theme pair.
   "styles/80-reader-pages.css",
-  "styles/90-endfield-terminal.css",
 ]);
 
 // Drop /* ... */ comments before any parsing.

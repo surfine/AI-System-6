@@ -115,13 +115,13 @@ const seeded = await page.evaluate(async ({ title, body }) => {
     updatedAt: now,
   };
   chatFiles.unshift(file);
-  if (typeof saveDeskState === "function") saveDeskState();
+  if (typeof window.AISystem6DeskState?.saveDeskState === "function") window.AISystem6DeskState.saveDeskState();
   if (typeof renderDocuments === "function") renderDocuments();
   out.push("manuscript file");
 
   // Windows, via the product's own openers.
   if (typeof openTeachTextManuscriptWindow === "function") openTeachTextManuscriptWindow();
-  else openWindow("teachText");
+  else window.AISystem6WindowManager.openWindow("teachText");
   if (typeof teachTextBodyInput !== "undefined" && teachTextBodyInput) {
     teachTextBodyInput.value = body;
     teachTextBodyInput.dispatchEvent(new Event("input", { bubbles: true }));
@@ -132,10 +132,10 @@ const seeded = await page.evaluate(async ({ title, body }) => {
     }
     out.push("teachtext body");
   }
-  openWindow("scrapbook");
-  openWindow("findPath");
-  openWindow("assistant");
-  openWindow("reviewDesk");
+  window.AISystem6WindowManager.openWindow("scrapbook");
+  window.AISystem6WindowManager.openWindow("findPath");
+  window.AISystem6WindowManager.openWindow("assistant");
+  window.AISystem6WindowManager.openWindow("reviewDesk");
   return out;
 }, { title: MANUSCRIPT_TITLE, body: MANUSCRIPT_BODY });
 console.log("seeded:", seeded.join(", "));

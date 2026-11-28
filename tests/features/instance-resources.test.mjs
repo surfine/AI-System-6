@@ -4,6 +4,7 @@
 // not released twice.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
 
@@ -65,7 +66,8 @@ test.assert(
 // Timers need real ones to be tested, and the boot harness's are deliberately
 // inert, so this part runs the module in a context with the real clock.
 {
-  const timerContext = vm.createContext({ window: {}, console, setTimeout, clearTimeout });
+  const timerContext = vm.createContext({ window: {}, console, setTimeout, clearTimeout })
+installTrBridge(timerContext);;
   vm.runInContext(read("app/core/instance-resources.js"), timerContext, { filename: "instance-resources.js" });
   vm.runInContext(`
     window.__cancelledFired = 0;
@@ -194,7 +196,8 @@ test.assert(
 {
   // The failure was silent before: the cleanup was refused, the listener that
   // was already attached stayed live, and nothing said so.
-  const quietContext = vm.createContext({ window: {}, console, setTimeout, clearTimeout });
+  const quietContext = vm.createContext({ window: {}, console, setTimeout, clearTimeout })
+installTrBridge(quietContext);;
   vm.runInContext(read("app/core/instance-resources.js"), quietContext, { filename: "instance-resources.js" });
   const outcome = vm.runInContext(`
     (() => {

@@ -1,3 +1,4 @@
+// @ts-check
 // System-wide trust-boundary guardrails adapted from assistant/device prompts.
 
 window.AISystem6SystemIntegrity = (() => {
@@ -45,8 +46,9 @@ window.AISystem6SystemIntegrity = (() => {
     ].join("\n");
   }
 
+  /** @param {any} [messages] */
   function hasIntegrityInstruction(messages = []) {
-    return messages.some((message) => {
+    return messages.some((/** @type {any} */ message) => {
       const content = typeof message?.content === "string" ? message.content : "";
       return content.includes(marker);
     });

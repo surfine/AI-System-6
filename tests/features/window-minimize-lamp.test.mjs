@@ -40,7 +40,7 @@ vmw.run(`
 `);
 
 const lampCount = () => vmw.run('document.querySelectorAll(".window[data-window] > .title-bar > .minimize-box").length');
-const has = (name, cls) => vmw.run(`getWindow(${JSON.stringify(name)}).classList.contains(${JSON.stringify(cls)})`);
+const has = (name, cls) => vmw.run(`window.AISystem6WindowManager.getWindow(${JSON.stringify(name)}).classList.contains(${JSON.stringify(cls)})`);
 
 test.assert(
   vmw.run('document.querySelectorAll(".window[data-window]").length > 0 ? "yes" : "no"') === "yes",
@@ -97,7 +97,7 @@ test.assert(
 vmw.run("window.matchMedia = window.__realMatchMedia");
 vmw.run("window.AISystem6WindowMinimize.setMinimizeEnabled(true); window.AISystem6WindowMinimize.setDockVisible(true)");
 test.assert(
-  vmw.run('getWindow("notePad").querySelector(":scope > .title-bar > .close-box + .minimize-box") !== null'),
+  vmw.run('window.AISystem6WindowManager.getWindow("notePad").querySelector(":scope > .title-bar > .close-box + .minimize-box") !== null'),
   "Big Sur's yellow lamp sits right after Close, the order the group is drawn in",
 );
 
@@ -110,11 +110,11 @@ await vmw.context.AISystem6Theme.applyTheme("nextstep", { persist: false });
 await vmw.waitFor(() => vmw.run("!!window.AISystem6NextstepShellLoaded && !!window.AISystem6WindowMinimizeLoaded && !!window.AISystem6NextstepDock"));
 // The Note Pad command opens Stickies now; the eager Note Pad window is still
 // the plain DA this contract minimizes, so it is opened by name.
-await vmw.context.openWindow("notePad");
+await vmw.context.AISystem6WindowManager.openWindow("notePad");
 vmw.run("window.AISystem6NextstepShell.sync()");
-const notePadApp = vmw.run('getWindowAppId(getWindow("notePad"))');
+const notePadApp = vmw.run('getWindowAppId(window.AISystem6WindowManager.getWindow("notePad"))');
 test.assert(
-  vmw.run('getWindow("notePad").querySelector(":scope > .title-bar > .nextstep-miniaturize") !== null'),
+  vmw.run('window.AISystem6WindowManager.getWindow("notePad").querySelector(":scope > .title-bar > .nextstep-miniaturize") !== null'),
   "a NeXTSTEP document window carries the miniaturize button",
 );
 test.assert(
@@ -133,7 +133,7 @@ vmw.run(`
   field.scrollTop = 36;
   field.__contractId = "same-node";
 `);
-vmw.run('getWindow("notePad").querySelector(":scope > .title-bar > .nextstep-miniaturize").dispatchEvent(new Event("click"))');
+vmw.run('window.AISystem6WindowManager.getWindow("notePad").querySelector(":scope > .title-bar > .nextstep-miniaturize").dispatchEvent(new Event("click"))');
 test.assert(has("notePad", "is-minimized"), "pressing the button miniaturizes that window instead of doing nothing or closing it");
 test.assert(!has("notePad", "is-active"), "a miniaturized window gives up the front, because it is no longer on screen");
 vmw.run("window.AISystem6NextstepDock.sync()");
@@ -182,9 +182,9 @@ await vmw.context.AISystem6Theme.applyTheme("aqua", { persist: false });
 // Aqua draws the lamp and has its Dock, and under MultiFinder its switcher
 // lists the put-away windows too.
 vmw.run(`(() => {
-  const win = getWindow("notePad");
+  const win = window.AISystem6WindowManager.getWindow("notePad");
   if (win.classList.contains("is-collapsed")) toggleCollapsed(win);
-  focusWindow(win);
+  window.AISystem6WindowManager.focusWindow(win);
   minimizeWindow(win);
 })()`);
 test.assert(has("notePad", "is-minimized"), "the window is put away again, this time while the module owns the state");
@@ -198,7 +198,7 @@ test.assert(
   vmw.run(`visibleWindowsForApp(${JSON.stringify(notePadApp)}).length > 0`),
   "asking for an application whose windows are all miniaturized brings one back rather than opening nothing",
 );
-vmw.run('minimizeWindow(getWindow("notePad"))');
+vmw.run('minimizeWindow(window.AISystem6WindowManager.getWindow("notePad"))');
 // The put-away list moved into the module, so with no module there is no list
 // at all. That is safe because a desk without the module never has a window in
 // this state (releaseOrphanedMiniwindows rolls it up), so the two absences
@@ -221,7 +221,7 @@ test.assert(
   vmw.run(`(() => {
     const row = document.querySelector('#multifinder-popover .multifinder-miniwindow[data-miniwindow="notePad"]');
     row?.dispatchEvent(new Event("click"));
-    return Boolean(row) && !getWindow("notePad").classList.contains("is-minimized");
+    return Boolean(row) && !window.AISystem6WindowManager.getWindow("notePad").classList.contains("is-minimized");
   })()`),
   "and its row (drawn by the module) brings it back, the same call the Dock will use",
 );
@@ -242,12 +242,12 @@ vmw.run(`(() => {
     win.classList.remove("is-minimized", "is-active", "is-collapsed", "is-app-hidden");
   });
 })()`);
-await vmw.context.openWindow("notePad");
-vmw.run('focusWindow(getWindow("notePad"))');
+await vmw.context.AISystem6WindowManager.openWindow("notePad");
+vmw.run('window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("notePad"))');
 test.assert(has("notePad", "is-active"), "the fixture has Note Pad in front and it is its application's only open window");
 // No other application's window is visible, so the old rule would have set
 // activeAppId to "finder"; the Mac rule keeps the window's own application.
-vmw.run('minimizeWindow(getWindow("notePad"))');
+vmw.run('minimizeWindow(window.AISystem6WindowManager.getWindow("notePad"))');
 test.assert(
   vmw.run(`activeAppId === ${JSON.stringify(notePadApp)} && activeAppId !== "finder"`),
   "minimizing an application's only window leaves that application in front, not Finder",
@@ -263,19 +263,19 @@ vmw.run(`document.querySelectorAll(".window[data-window]").forEach((win) => {
   win.classList.add("is-hidden");
   win.classList.remove("is-minimized", "is-active", "is-collapsed", "is-app-hidden");
 })`);
-await vmw.context.openWindow("documents");
-await vmw.context.openWindow("projects");
-const documentsApp = vmw.run('getWindowAppId(getWindow("documents"))');
-const projectsApp = vmw.run('getWindowAppId(getWindow("projects"))');
+await vmw.context.AISystem6WindowManager.openWindow("documents");
+await vmw.context.AISystem6WindowManager.openWindow("projects");
+const documentsApp = vmw.run('getWindowAppId(window.AISystem6WindowManager.getWindow("documents"))');
+const projectsApp = vmw.run('getWindowAppId(window.AISystem6WindowManager.getWindow("projects"))');
 if (documentsApp !== projectsApp) {
   test.assert(false, `skipping the same-application pair check: documents is ${documentsApp} and projects is ${projectsApp}, so the VM has no two windows sharing an application`);
 } else {
-  vmw.run('focusWindow(getWindow("documents"))');
+  vmw.run('window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("documents"))');
   test.assert(has("documents", "is-active"), "the fixture has the first window of the pair in front");
-  vmw.run('minimizeWindow(getWindow("documents"))');
+  vmw.run('minimizeWindow(window.AISystem6WindowManager.getWindow("documents"))');
   test.assert(has("documents", "is-minimized"), "the first window is put away");
   test.assert(
-    vmw.run('getWindow("projects").classList.contains("is-active")'),
+    vmw.run('window.AISystem6WindowManager.getWindow("projects").classList.contains("is-active")'),
     "and the other window of the same application comes forward, not a window of another application",
   );
   test.assert(
@@ -289,11 +289,11 @@ if (documentsApp !== projectsApp) {
 const writerModeBefore = vmw.run("writerMode");
 vmw.run("writerMode = true");
 test.assert(
-  vmw.run('minimizeWindow(getWindow("projects")) === false'),
+  vmw.run('minimizeWindow(window.AISystem6WindowManager.getWindow("projects")) === false'),
   "with Writer Mode on, minimize refuses outright rather than flagging a window no control there can restore",
 );
 test.assert(
-  vmw.run('!getWindow("projects").classList.contains("is-minimized")'),
+  vmw.run('!window.AISystem6WindowManager.getWindow("projects").classList.contains("is-minimized")'),
   "and the window is left exactly as it was",
 );
 vmw.run(`writerMode = ${writerModeBefore === true ? "true" : "false"}`);
@@ -301,8 +301,8 @@ vmw.run(`writerMode = ${writerModeBefore === true ? "true" : "false"}`);
 // Return the desk to the state step 6 expects: Note Pad visible again, the
 // pair used above out of the way.
 vmw.run(`(() => {
-  for (const name of ["documents", "projects"]) getWindow(name)?.classList.add("is-hidden");
-  const win = getWindow("notePad");
+  for (const name of ["documents", "projects"]) window.AISystem6WindowManager.getWindow(name)?.classList.add("is-hidden");
+  const win = window.AISystem6WindowManager.getWindow("notePad");
   win.classList.remove("is-hidden", "is-minimized", "is-collapsed");
 })()`);
 
@@ -310,7 +310,7 @@ vmw.run(`(() => {
 //    a full release. Classic's Apple menu lists applications but not windows,
 //    so a window that was miniaturized elsewhere is rolled up where it stood:
 //    a title bar on the desk, unrolled by the double-click every era has.
-vmw.run('minimizeWindow(getWindow("notePad"))');
+vmw.run('minimizeWindow(window.AISystem6WindowManager.getWindow("notePad"))');
 await vmw.context.AISystem6Theme.applyTheme("classic", { persist: false });
 test.assert(vmw.run("appearanceHoldsMiniwindows() === false"), "Classic has no way back to a miniwindow");
 test.assert(!has("notePad", "is-minimized"), "so the window is no longer put away where nothing can reach it");
@@ -319,7 +319,7 @@ test.assert(
   vmw.run('document.getElementById("note-pad-text").value') === writerText,
   "the rolled-up window still holds the writer's text",
 );
-vmw.run('toggleCollapsed(getWindow("notePad"))');
+vmw.run('toggleCollapsed(window.AISystem6WindowManager.getWindow("notePad"))');
 test.assert(!has("notePad", "is-collapsed"), "and the ordinary WindowShade toggle unrolls it");
 test.assertMatches(
   read("app/core/boot.js"),
@@ -335,20 +335,20 @@ await vmw.context.AISystem6Theme.applyTheme("aqua", { persist: false });
 const portraitBefore = vmw.run("isPortraitDocumentFlow");
 vmw.context.isPortraitDocumentFlow = () => true;
 try {
-  await vmw.context.openWindow("teachText");
-  vmw.run('focusWindow(getWindow("teachText")); syncMobileAppForeground();');
+  await vmw.context.AISystem6WindowManager.openWindow("teachText");
+  vmw.run('window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("teachText")); syncMobileAppForeground();');
   test.assert(has("teachText", "is-mobile-fullscreen"), "the phone fixture really gives TeachText the screen");
-  vmw.run('minimizeWindow(getWindow("teachText"))');
+  vmw.run('minimizeWindow(window.AISystem6WindowManager.getWindow("teachText"))');
   test.assert(
     has("teachText", "is-minimized") && !has("teachText", "is-mobile-fullscreen"),
     "a window put away on a phone gives up the full-screen shell",
   );
-  vmw.run('restoreMinimizedWindow(getWindow("teachText"))');
+  vmw.run('restoreMinimizedWindow(window.AISystem6WindowManager.getWindow("teachText"))');
   test.assert(
     !has("teachText", "is-minimized") && has("teachText", "is-mobile-fullscreen"),
     "and the window that comes back takes the screen again",
   );
-  vmw.run('getWindow("teachText").classList.add("is-minimized")');
+  vmw.run('window.AISystem6WindowManager.getWindow("teachText").classList.add("is-minimized")');
   await vmw.context.AISystem6Theme.applyTheme("classic", { persist: false });
   test.assert(
     !has("teachText", "is-minimized") && !has("teachText", "is-collapsed"),
@@ -365,12 +365,12 @@ try {
 vmw.run(`
   runtimeEnvironment = "multifinder";
   for (const name of ["notePad", "teachText"]) {
-    const win = getWindow(name);
+    const win = window.AISystem6WindowManager.getWindow(name);
     if (win.classList.contains("is-collapsed")) toggleCollapsed(win);
   }
-  toggleCollapsed(getWindow("notePad"));
+  toggleCollapsed(window.AISystem6WindowManager.getWindow("notePad"));
 `);
-const teachTextApp = vmw.run('getWindowAppId(getWindow("teachText"))');
+const teachTextApp = vmw.run('getWindowAppId(window.AISystem6WindowManager.getWindow("teachText"))');
 test.assert(has("notePad", "is-collapsed") && !has("teachText", "is-collapsed"), "the fixture has one window the writer rolled up and one open");
 vmw.run(`hideApp(${JSON.stringify(notePadApp)}); hideApp(${JSON.stringify(teachTextApp)});`);
 test.assert(has("teachText", "is-collapsed"), "Hide rolls the open window up");
@@ -378,7 +378,7 @@ vmw.run(`switchToApp(${JSON.stringify(notePadApp)})`);
 test.assert(has("notePad", "is-collapsed"), "switching to an application leaves the window the writer rolled up rolled up");
 vmw.run(`switchToApp(${JSON.stringify(teachTextApp)})`);
 test.assert(!has("teachText", "is-collapsed"), "and unrolls the window Hide rolled up");
-vmw.run(`hideApp(${JSON.stringify(teachTextApp)}); focusWindow(getWindow("teachText")); switchToApp(${JSON.stringify(teachTextApp)});`);
+vmw.run(`hideApp(${JSON.stringify(teachTextApp)}); window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("teachText")); switchToApp(${JSON.stringify(teachTextApp)});`);
 test.assert(!has("teachText", "is-collapsed"), "clicking a hidden application's rolled-up window first does not cost Hide its mark");
 vmw.run(`hideApp(${JSON.stringify(teachTextApp)}); showAllApps();`);
 test.assert(

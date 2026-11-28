@@ -1,6 +1,8 @@
 // Contract: classic eras get the System 6.0.8 Finder menus (owner decision 10);
 // modern eras keep finderMenus. Item order, separators and key equivalents are pinned.
 import vm from "node:vm";
+import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("finder-menus-system6");
@@ -13,10 +15,11 @@ const ctx = {
   t: (k) => k,
 };
 ctx.globalThis = ctx;
-vm.createContext(ctx);
+vm.createContext(ctx)
+installTrBridge(ctx);;
 const asked = [];
 ctx.ensureFinderMenusModule = () => { asked.push(1); return new Promise(() => {}); };
-const api = vm.runInContext(`${read("app/data/menus.js")}\n;({ applicationMenuSets, lazyApplicationMenuSets, menuSetIdForApp, menuSetForApp, finderMenus });`, ctx);
+const api = vm.runInContext(`${unwrapSeamModule(read("app/data/menus.js"))}\n;({ applicationMenuSets, lazyApplicationMenuSets, menuSetIdForApp, menuSetForApp, finderMenus });`, ctx);
 test.assert(api.menuSetIdForApp("finder") === "finder" && asked.length === 1, "until finder-menus.js is in, a classic era keeps finderMenus and asks for the module once");
 api.menuSetIdForApp("finder");
 test.assert(asked.length === 1, "the module is asked for only once");

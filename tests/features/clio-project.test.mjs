@@ -7,11 +7,13 @@
 // there were no own tasks, and nothing the record already knew was shown.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clio-project");
 
-const context = vm.createContext({ window: {}, structuredClone });
+const context = vm.createContext({ window: {}, structuredClone })
+installTrBridge(context);;
 vm.runInContext(read("app/core/clio-project.js"), context);
 const plan = context.window.AISystem6ClioProject;
 test.assert(!!plan, "the model installs itself");

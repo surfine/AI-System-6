@@ -140,6 +140,39 @@ function tdzError(name) {
   );
 }
 
+// The safety net can declare failure while boot is merely slow (the O101
+// false positive): boot then finishes anyway. appReady=ready is the truth
+// about success, so the recovery actions and the slow face must yield to it
+// instead of riding into the next boot screen.
+{
+  const classes = {};
+  const classLog = (id) => (classes[id] ||= new Set());
+  const recordedElement = (id) => ({
+    classList: {
+      add: (name) => classLog(id).add(name),
+      remove: (name) => classLog(id).delete(name),
+      contains: (name) => classLog(id).has(name),
+    },
+  });
+  const { context } = createBootContext({
+    document: {
+      body: { dataset: {} },
+      // Real elements only for the two surfaces the reset touches; the rest
+      // of the boot path reads them as absent, like the base harness does.
+      getElementById: (id) => (id === "boot-failure-actions" || id === "boot-screen" ? recordedElement(id) : null),
+      querySelector: () => null,
+      createElement: () => ({ classList: { add() {}, remove() {} }, style: {}, append() {}, addEventListener() {}, setAttribute() {} }),
+    },
+  });
+  // The false positive's own DOM effects, as showBootFailure leaves them.
+  classLog("boot-failure-actions").delete("is-hidden");
+  classLog("boot-screen").add("is-slow");
+  await context.boot();
+  test.assert(classLog("boot-failure-actions").has("is-hidden"),
+    "a false-positive failure that boot outlives hides the recovery actions again");
+  test.assert(!classLog("boot-screen").has("is-slow"), "and takes the slow face off the boot screen");
+}
+
 // 6. loadDeskState is still special, but not fatal to first paint: a broken
 // IndexedDB (iOS Safari / WebClip) must leave an in-memory desk, not Sad Mac.
 // The failure still leaves a user-visible notification and a console trace.

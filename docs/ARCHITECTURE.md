@@ -83,7 +83,8 @@ services and durable objects instead of importing an application framework.
 ### Appearance system
 
 `apps/desktop/styles/` applies one semantic object grammar through six supported appearances:
-System 6, Platinum, Aqua, Snow Leopard, Yosemite, and Liquid Glass. Appearances
+System 6, Platinum, Aqua, Snow Leopard, Yosemite, and Dewfall (an original glass
+skin, not an Apple era). Appearances
 may change material and historically grounded geometry; they must not invent a
 second product structure or silently change application state.
 
@@ -102,7 +103,10 @@ budget; size is an architectural contract, not a late optimization.
 
 ## Data and persistence
 
-- IndexedDB owns projects, references, scraps, documents, and user settings.
+- Desk code uses a unified **storage port** (stack ruling 2026-11-17). On Apple
+  shells, native file storage is primary; the web adapter implements the same
+  port (IndexedDB `ai-system-6-store`, version 1, created by the port); the old
+  `ai-system-6-db` is abandoned by clean break.
 - Exported project artifacts are explicit user actions.
 - AI output is temporary until a user saves, clips, inserts, or exports it.
 - Model and embedding providers can be replaced without migrating project data.

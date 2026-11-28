@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI System 6 App SDK</title>
+<link rel="canonical" href="https://aisystem6.aaronlau.me/sdk/">
+<link rel="alternate" type="text/markdown" href="index.md">
+<link rel="alternate" hreflang="zh-CN" href="zh-CN.html">
+<link rel="icon" href="../img/app-icon-192.png">
+<link rel="stylesheet" href="sdk.css">
+</head>
+<body>
+<header class="sdk-bar"><a class="sdk-home" href="index.html">AI System 6 App SDK</a><span class="sdk-links"><a href="index.md">Markdown</a> · <a href="llms.txt">llms.txt</a> · <a href="zh-CN.html">中文</a></span></header>
+<div class="sdk-layout">
+<nav class="sdk-nav" aria-label="SDK pages"><ul><li><a href="index.html" aria-current="page">Overview</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="manifest.html">Manifest</a></li><li><a href="bridge.html">Bridge</a></li><li><a href="capabilities.html">Capabilities and methods</a></li><li><a href="services.html">Services and context</a></li><li><a href="state-and-files.html">State and files</a></li><li><a href="styling.html">Appearance and styling</a></li><li><a href="publishing.html">Publishing and checks</a></li></ul></nav>
+<main class="sdk-page">
+<h1 id="ai-system-6-app-sdk">AI System 6 App SDK</h1>
+<p>An AI System 6 app is a web page that runs inside a desk window. The desk gives it a window, a menu bar, the writer's appearance and language, and lends it a few services; the app talks to the desk through one small client, <code>ais6-bridge.js</code>, and nothing else. The same page also runs on its own, outside the desk, for development and for anyone who opens it directly.</p>
+<p>An app the writer installs through Get More runs in a <strong>sandboxed</strong> frame with an opaque origin. It cannot read the desk's page, globals, storage, cookies or <code>/api</code>; the bridge is the only door, and the app's own files are served to it with CORS. The eleven built-in apps are pinned and reviewed in the repository and keep their same-origin frames; they are not a pattern for a new app.</p>
+<p>Ten apps already work this way and are published as their own repositories: DOOM, Micropolis, OpenTTD, One More, 明文, Tidal Letters, Bonsai City (with Rootline and Joyride), Bureaucracy Meme, Endfield Terminal and CMF Studio. CMF Studio (<code>surfine/cmf-studio</code>) is the reference for new apps: TypeScript, Preact and Vite.</p>
+<h2 id="pages">Pages</h2>
+<div class="table"><table><thead><tr><th>Page</th><th>What it covers</th></tr></thead><tbody><tr><td><a href="getting-started.html">Getting started</a></td><td>The shape of an app repository and the first run</td></tr><tr><td><a href="manifest.html">Manifest</a></td><td><code>app.manifest.json</code>: windows, menus, strings, capabilities, services</td></tr><tr><td><a href="bridge.html">Bridge</a></td><td>How the page connects, the message envelope, errors, lifecycle</td></tr><tr><td><a href="capabilities.html">Capabilities and methods</a></td><td>Every method an app may call, grouped by capability</td></tr><tr><td><a href="services.html">Services and context</a></td><td>Models and server routes through the desk; publishing context to other windows</td></tr><tr><td><a href="state-and-files.html">State and files</a></td><td>App state, concurrency, project files, importing old data</td></tr><tr><td><a href="styling.html">Appearance and styling</a></td><td>The kit stylesheet, appearances, the window frame, snapshots</td></tr><tr><td><a href="publishing.html">Publishing and checks</a></td><td>Repository files, scans, clean builds, tags and pins</td></tr></tbody></table></div>
+<h2 id="rules-that-do-not-bend">Rules that do not bend</h2>
+<ul><li><strong>The bridge is the only door.</strong> An app never reads or writes the desk's globals, storage or DOM, and the desk never reaches into the app's page. An installed app is enforced by the browser: its frame is sandboxed with an opaque origin, so storage, cookies, the parent page and the desk's <code>/api</code> are refused.</li><li><strong>An app never sees a model setting.</strong> Provider, key, credential, base URL and endpoint stay on the desk; an app asks for a named service.</li><li><strong>Nothing reaches the writer's project without the writer.</strong> An app creates files only through <code>files.*</code> and the clip intent, on the writer's action, and never writes into a document the writing route owns.</li><li><strong>Every capability is declared.</strong> A method whose capability the manifest did not list answers <code>not-permitted</code>.</li></ul>
+<h2 id="for-agents">For agents</h2>
+<p>Every page is plain Markdown. On the site each page is also served as <code>.md</code>, <code>/sdk/llms.txt</code> indexes them and <code>/sdk/llms-full.txt</code> holds them all.</p>
+<p>An agent that makes apps can install the skill <code>create-ais6-app</code> (<code>/sdk/SKILL.md</code>, or <code>npx ais6-app skill</code>): create, build and check an app, and publish only when asked. For Claude Code, save it as <code>.claude/skills/create-ais6-app/SKILL.md</code>; for Codex, as <code>.agents/skills/create-ais6-app/SKILL.md</code>.</p>
+</main>
+</div>
+</body>
+</html>

@@ -1,9 +1,12 @@
 // Compatibility uses synthetic legacy projects and actual read/write,
 // export, remap, import-transaction and citation/record mapping functions.
 import assert from "node:assert/strict";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
 import vm from "node:vm";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
+import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
 
 const test = createFeatureTest("writing-project-compatibility");
 const modernFields = ["genre", "snapshot", "plan", "editorialTask", "editorialPlan"];
@@ -46,19 +49,49 @@ function runtime(seed) {
     getProjectNameConflict: () => null,
   };
   context.window = context;
-  context.AISystem6StorageTransactions = {
-    async runTransaction(_db, _names, _mode, operation) {
-      const staging = structuredClone(durable);
-      await operation({ objectStore: (name) => ({
-        put(record, key = record.id) { staging.get(name).set(key, structuredClone(record)); return Promise.resolve(key); },
-        get: (key) => Promise.resolve(staging.get(name).get(key)),
-      }) });
-      for (const [name, records] of staging) durable.set(name, records);
+  context.AISystem6WriteLease = { assertCanWrite: () => ({ ownerId: "compat-test", epoch: 1 }) };
+  context.AISystem6StoragePort = {
+    schemaVersion: 1,
+    get: async (storeName, key) => durable.get(storeName)?.get(key),
+    keys: async (storeName) => [...(durable.get(storeName)?.keys() || [])],
+    putKeyed: async (storeName, value, key) => { durable.get(storeName).set(key, structuredClone(value)); },
+    delete: async (storeName, key) => { durable.get(storeName)?.delete(key); },
+    readBatch: async (ops) => ops.map((op) => ({ op, ok: true, value: durable.get(op.store)?.get(op.key) })),
+    readAllBatch: async (names) => Object.fromEntries(names.map((name) => [name, [...(durable.get(name)?.values() || [])]])),
+    writeBatch: async (ops) => {
+      for (const op of ops) {
+        if (op.op === "put") durable.get(op.store).set(op.key ?? op.value?.id, op.value);
+        else if (op.op === "delete") durable.get(op.store)?.delete(op.key);
+      }
+    },
+    mutateBatch: async (ops, options = {}) => {
+      const decisions = ops.map((op) => (op.decide ? op.decide(durable.get(op.store)?.get(op.key)) : { put: op.value }));
+      const failure = options.abortIf?.();
+      if (failure) throw failure;
+      ops.forEach((op, index) => {
+        const decision = decisions[index];
+        if (!decision) return;
+        if ("put" in decision) durable.get(op.store).set(op.key ?? decision.put?.id, decision.put);
+        else durable.get(op.store)?.delete(op.key);
+      });
+      return decisions;
     },
   };
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
+installDeskStateBridge(context);
+// writing-flow is lazy (P4 pre-B): state-stores reaches it through the
+// namespace, so resolve that namespace to this world's own stubs at call time
+// (missing members stay undefined, never a no-op).
+context.AISystem6WritingFlow = new Proxy({}, {
+  get: (_, key) => (typeof context[key] === "function" ? (...args) => context[key](...args) : undefined),
+});
+context.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof context[key] === "function" ? context[key] : async () => undefined) });
+context.window.AISystem6LazyLoader = context.AISystem6LazyLoader;
   for (const source of ["core/state-stores", "core/run-receipts", "core/markdown", "core/context-retrieval", "core/project-disk-backup", "core/project-backup-assembler", "features/export-import", "features/project-backup-export-data"]) {
-    vm.runInContext(read(`app/${source}.js`), context, { filename: `${source}.js` });
+    // Several of these keep their names private now; the contract drives their
+    // own functions (remap, atomic import), so each body runs at the top level.
+    vm.runInContext(unwrapSeamModule(read(`app/${source}.js`)), context, { filename: `${source}.js` });
   }
   return { context, durable, backup: context.AISystem6ProjectDiskBackup };
 }

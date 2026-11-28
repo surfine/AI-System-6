@@ -3,6 +3,7 @@
 // and the application lifecycle is idempotent and retryable without a DOM.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("runtime");
@@ -22,7 +23,8 @@ function createRuntimeContext() {
         canMutate: () => false,
       },
     },
-  });
+  })
+installTrBridge(context);;
   vm.runInContext(runtimeSource, context);
   return {
     context,

@@ -1,3 +1,7 @@
+// @ts-check
+
+// A local handle on the desk-state save (floppy budget).
+const saveWP = () => window.AISystem6DeskState.saveDeskState();
 // Workspace profile policy.
 //
 // "writing" is the complete writing environment. "desktop" keeps the shared
@@ -72,21 +76,25 @@ const studioActionNames = new Set([
 
 const studioActionPrefixes = ["ai-", "rebuild-", "review-"];
 
+/** @param {any} [value] */
 function normalizeWorkspaceProfile(value) {
   return value === workspaceProfileDesktop ? workspaceProfileDesktop : workspaceProfileWriting;
 }
 
+/** @param {any} [capability] @param {any} [profile] */
 function workspaceCapabilityVisible(capability, profile = workspaceProfile) {
   return normalizeWorkspaceProfile(profile) !== workspaceProfileDesktop
     || capability !== workspaceCapabilityStudio;
 }
 
+/** @param {any} [name] */
 function workspaceCapabilityForWindow(name) {
   return studioWindowNames.has(String(name || ""))
     ? workspaceCapabilityStudio
     : workspaceCapabilityShared;
 }
 
+/** @param {any} [action] */
 function workspaceCapabilityForAction(action) {
   const name = String(action || "");
   return studioActionNames.has(name) || studioActionPrefixes.some((prefix) => name.startsWith(prefix))
@@ -94,16 +102,19 @@ function workspaceCapabilityForAction(action) {
     : workspaceCapabilityShared;
 }
 
+/** @param {any} [name] @param {any} [profile] */
 function isWorkspaceWindowAllowed(name, profile = workspaceProfile) {
   return workspaceCapabilityVisible(workspaceCapabilityForWindow(name), profile);
 }
 
+/** @param {any} [action] @param {any} [profile] */
 function isWorkspaceActionAllowed(action, profile = workspaceProfile) {
   return workspaceCapabilityVisible(workspaceCapabilityForAction(action), profile);
 }
 
+/** @param {any} [items] @param {any} [profile] */
 function filterWorkspaceItems(items = [], profile = workspaceProfile) {
-  return items.filter((item) => {
+  return items.filter((/** @type {any} */ item) => {
     if (Array.isArray(item.workspaceProfiles) && !item.workspaceProfiles.includes(profile)) return false;
     return workspaceCapabilityVisible(
       item.workspaceCapability || workspaceCapabilityShared,
@@ -114,26 +125,28 @@ function filterWorkspaceItems(items = [], profile = workspaceProfile) {
 
 function syncWorkspaceProfileDom(root = document) {
   document.body.dataset.workspaceProfile = workspaceProfile;
-  root.querySelectorAll("[data-workspace-capability]").forEach((element) => {
+  root.querySelectorAll("[data-workspace-capability]").forEach((/** @type {any} */ element) => {
     const visible = workspaceCapabilityVisible(element.dataset.workspaceCapability);
     element.classList.toggle("is-hidden", !visible);
     element.setAttribute("aria-hidden", visible ? "false" : "true");
   });
+  /** @type {any} */
   const selector = document.getElementById("workspace-profile");
   if (selector) selector.value = workspaceProfile;
   const aboutKey = workspaceProfile === workspaceProfileDesktop ? "about_finder" : "about_menu";
   // The bold application menu's About row names the front application
   // (menus.js syncCurrentApplicationMenu); only the Apple menu's copy follows
   // the workspace profile.
-  document.querySelectorAll('[data-action="open-about"]:not(.menu-bar-current-app *), #about-title').forEach((element) => {
+  document.querySelectorAll('[data-action="open-about"]:not(.menu-bar-current-app *), #about-title').forEach((/** @type {any} */ element) => {
     element.dataset.i18n = aboutKey;
-    element.textContent = t(aboutKey);
+    element.textContent = tr(aboutKey);
   });
+  /** @type {any} */
   const aboutBody = document.querySelector(".about-pane [data-i18n='about_body'], .about-pane [data-i18n='about_finder_body']");
   if (aboutBody) {
     const bodyKey = workspaceProfile === workspaceProfileDesktop ? "about_finder_body" : "about_body";
     aboutBody.dataset.i18n = bodyKey;
-    aboutBody.textContent = t(bodyKey);
+    aboutBody.textContent = tr(bodyKey);
   }
   syncWorkspaceDesktopIcon();
   if (typeof scheduleWritingSpineAvoidance === "function") {
@@ -149,7 +162,7 @@ function syncWorkspaceDesktopIcon() {
   const studioOpen = workspaceProfile === workspaceProfileWriting;
   button.classList.toggle("is-hidden", !finderSingleTask);
   button.dataset.action = studioOpen ? "exit-writing-studio" : "open-writing-studio";
-  label.textContent = studioOpen ? t("quit_app", t("writing_studio")) : t("writing_studio");
+  label.textContent = studioOpen ? tr("quit_app", tr("writing_studio")) : tr("writing_studio");
 }
 
 function hideWorkspaceDisallowedWindows() {
@@ -157,7 +170,7 @@ function hideWorkspaceDisallowedWindows() {
   // the manager and belongs to whatever is showing it -- Theme Lab's specimens
   // are real windows so the era paints them, and a profile sweep that hid them
   // would empty the board. `""` is not an unknown app; it is not an app.
-  document.querySelectorAll(".window[data-window]").forEach((win) => {
+  document.querySelectorAll(".window[data-window]").forEach((/** @type {any} */ win) => {
     const name = win.dataset.window || "";
     if (isWorkspaceWindowAllowed(name)) return;
     win.classList.add("is-hidden");
@@ -180,6 +193,7 @@ function refreshWorkspaceProfileSurfaces() {
   if (typeof renderMultiFinderMenu === "function") renderMultiFinderMenu();
 }
 
+/** @param {any} [value] @param {any} [options] */
 async function activateWorkspaceProfile(value, options = {}) {
   const nextProfile = setWorkspaceProfile(value, { persist: false, transient: options.transient === true });
   hideWorkspaceDisallowedWindows();
@@ -187,17 +201,17 @@ async function activateWorkspaceProfile(value, options = {}) {
     nextProfile === workspaceProfileDesktop
     && typeof isTeachTextManuscriptRole === "function"
     && isTeachTextManuscriptRole()
-    && !getWindow("teachText")?.classList.contains("is-hidden")
+    && !AISystem6WindowManager.getWindow("teachText")?.classList.contains("is-hidden")
     && typeof openDesktopTeachTextWindow === "function"
   ) {
     openDesktopTeachTextWindow();
   }
   refreshWorkspaceProfileSurfaces();
   if (options.openDefault !== false) {
-    await openWindow(nextProfile === workspaceProfileDesktop ? "disk" : "assistant");
+    await window.AISystem6WindowManager.openWindow(nextProfile === workspaceProfileDesktop ? "disk" : "assistant");
   }
-  if (options.persist !== false && typeof saveDeskState === "function") await saveDeskState();
-  if (typeof scheduleWorkingSessionSave === "function") scheduleWorkingSessionSave();
+  if (options.persist !== false && typeof window.AISystem6DeskState?.saveDeskState === "function") await saveWP();
+  if (typeof window.AISystem6WorkingSession.scheduleWorkingSessionSave === "function") window.AISystem6WorkingSession.scheduleWorkingSessionSave();
   return nextProfile;
 }
 
@@ -227,7 +241,7 @@ function writingStudioDefaultEntry(project = typeof getActiveProject === "functi
   if (!questionSheet) return "questionSheet";
   const hasOutline = (project.outlineSections || []).length > 1
     || /^##\s+/m.test(String(project.outline || ""));
-  const hasDraftBody = (project.drafts || []).some((draft) => String(draft.body || "").trim());
+  const hasDraftBody = (project.drafts || []).some((/** @type {any} */ draft) => String(draft.body || "").trim());
   const reviewing = project.flowState?.check === true;
   const workflowFinal = typeof teachTextWorkflowState === "string"
     ? teachTextWorkflowState === "final"
@@ -242,7 +256,7 @@ function writingStudioDefaultEntry(project = typeof getActiveProject === "functi
 async function openWritingStudioDefaultSurface() {
   const entry = writingStudioDefaultEntry();
   if (entry === "projects") {
-    openWindow("projects");
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
   if (entry === "reviewDesk") {
@@ -253,18 +267,18 @@ async function openWritingStudioDefaultSurface() {
     // resurrect itself over Review Desk), and skipFocus keeps the companion
     // from taking the focus its opener never asked it to have.
     await openReviewDesk("style");
-    await openWindow("teachText", { skipFocus: true });
+    await window.AISystem6WindowManager.openWindow("teachText", { skipFocus: true });
     return;
   }
   if (entry === "teachText") {
     if (typeof openTeachTextManuscriptWindow === "function") {
       openTeachTextManuscriptWindow();
     } else {
-      openWindow("teachText");
+      window.AISystem6WindowManager.openWindow("teachText");
     }
     return;
   }
-  openWindow(entry);
+  window.AISystem6WindowManager.openWindow(entry);
 }
 
 async function exitWritingStudio() {
@@ -287,9 +301,10 @@ async function exitWritingStudio() {
   runningApps?.delete?.("writingStudio");
   hiddenAppIds?.delete?.("writingStudio");
   await activateWorkspaceProfile(workspaceProfileDesktop);
-  setStatus(t("app_quit", t("writing_studio")));
+  setStatus(tr("app_quit", tr("writing_studio")));
 }
 
+/** @param {any} [value] @param {any} [options] */
 function setWorkspaceProfile(value, options = {}) {
   const previousProfile = workspaceProfile;
   const nextProfile = normalizeWorkspaceProfile(value);
@@ -300,8 +315,8 @@ function setWorkspaceProfile(value, options = {}) {
     ? (workspaceProfileTransientFrom || previousProfile)
     : "";
   syncWorkspaceProfileDom();
-  if (changed && options.persist !== false && typeof saveDeskState === "function") {
-    saveDeskState();
+  if (changed && options.persist !== false && typeof window.AISystem6DeskState?.saveDeskState === "function") {
+    saveWP();
   }
   if (typeof updateMenuState === "function") updateMenuState();
   return workspaceProfile;

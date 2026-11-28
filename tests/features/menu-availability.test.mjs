@@ -12,25 +12,54 @@
 // exception has to be written down in ALWAYS_AVAILABLE with a reason.
 
 import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest, read, readAppBuild } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("menu-availability");
+// Endfield Terminal, Bureaucracy Meme and 潮汐信笺 are extracted apps pinned as
+// minified builds; their template-literal strings read as the quoted literals
+// the old sources had, so the same patterns find the commands the page answers.
+const builtLiterals = (id) => readAppBuild(id, "js").replace(/`([a-z0-9-]+)`/g, '"$1"');
 const menus = read("app/data/menus.js");
 const windowManager = read("app/core/window-manager.js");
 const actions = read("app/core/actions.js");
-const reader = read("app/features/reader.js");
-const scrapbook = read("app/features/scrapbook.js");
-const timeMachine = read("app/features/time-machine.js");
-const bureaucracyMeme = read("app/features/bureaucracy-meme.js");
+// Reader commands: registry behaviour in reader.test.mjs; ids listed so this
+// gate stays complete without a window.ts pin.
+const readerCommandIds = [
+  "open-reader",
+  "reader-open-source",
+  "reader-open-another",
+  "reader-clip",
+  "reader-clip-translate",
+  "reader-send-manuscript",
+  "reader-make-docmap",
+  "reader-docmap-selection",
+  "reader-docmap-source",
+  "reader-find-sources",
+  "reader-open-clio-stage",
+  "reader-make-office-copy",
+  "focus-reader-question",
+];
+// Bureaucracy Meme is extracted: menu rows are data in the manifest and the
+// page answers menu.command for the same list (the pinned build).
+const bureaucracyMeme = [
+  builtLiterals("bureaucracy-meme"),
+  read("apps/desktop/apps/bureaucracy-meme/app.manifest.json"),
+  read("app/core/app-admissions.js"),
+].join("\n");
 const soundscape = read("app/features/soundscape.js");
-const clioChart = read("app/features/clio-chart.js");
-const clioProject = read("app/features/clio-project-window.js");
-const clioStage = read("app/features/clio-stage.js");
-const cmfStudio = read("app/features/cmf-studio.js");
-const liquidCover = read("app/features/liquid-cover.js");
-const endfieldTerminal = read("app/features/endfield-terminal.js");
-const quickDraftHandoff = read("app/features/quick-draft-handoff.js");
-const aaronBlog = read("app/features/aaron-blog.js");
+// CMF Studio is an extracted app: its menu actions are data in its manifest.
+const cmfStudio = read("apps/desktop/apps/cmf-studio/app.manifest.json") + read("app/core/app-admissions.js");
+const endfieldTerminal = [
+  builtLiterals("endfield-terminal"),
+  read("apps/desktop/apps/endfield-terminal/app.manifest.json"),
+  read("app/core/app-admissions.js"),
+].join("\n");
+// 潮汐信笺 is an extracted app: its menu rows are data in the manifest and the
+// reader answers menu.command for the same list (the pinned build).
+const aaronBlog = [
+  builtLiterals("tidal-letters"),
+  read("apps/desktop/apps/tidal-letters/app.manifest.json"),
+].join("\n");
 const docMap = read("app/features/docmap.js");
 const runtime = read("app/core/runtime.js");
 
@@ -73,26 +102,58 @@ const availabilityBlock = windowManager.slice(
   windowManager.indexOf("function updateMenuState()")
 );
 test.assert(!!availabilityBlock, "window-manager declares getActionAvailability()");
-const commandBlocks = [
-  reader.slice(reader.indexOf("const rlist=["), reader.indexOf("];", reader.indexOf("const rlist=["))),
-  scrapbook.slice(scrapbook.indexOf("const slist=["), scrapbook.indexOf("];", scrapbook.indexOf("const slist=["))),
-];
+// The TypeScript windows (Scrapbook, Time Machine, ClioChart, ClioProject,
+// ClioStage, Cover Glass, Quick Draft) register their verbs when their module
+// loads. The command names are read from the booted desk's own registry after
+// those modules have loaded, not from the window sources, so a verb that stops
+// registering (or registers under another name) drops out of the gate.
+const boot = createAppBootVm();
+await boot.settleBoot();
+// Scrapbook registers with the boot bundle; the rest load through the page's
+// own lazy loader (the registry's lazy.ensure where the window has one).
+for (const windowName of ["timeMachine", "clioChart", "clioProject", "clioStage", "liquidCover"]) {
+  await boot.run(`windowRegistry.${windowName}.lazy.ensure()`);
+}
+await boot.run("AISystem6LazyLoader.ensureQuickDraftModule()");
+await boot.settleBoot();
+const liveCommandIds = JSON.parse(boot.run("JSON.stringify(AISystem6Runtime.listCommands())"));
+const liveMatches = (pattern) => liveCommandIds.filter((id) => pattern.test(id));
+// Each family answers the gate with a real predicate: the registry holds the
+// verbs the window ships (a floor, so a verb that stops registering is caught
+// even where its menu row is not in menus.js), each with an isAvailable()
+// that returns a boolean on the booted desk.
+for (const [family, pattern, floor] of [
+  ["Scrapbook", /^(open-scrapbook|scrapbook-[a-z0-9-]+|focus-scrapbook-question)$/, 13],
+  ["Time Machine", /^(open-time-machine|time-machine-[a-z0-9-]+)$/, 24],
+  ["ClioChart", /^(open-clio-chart|see-as-chart|clio-chart-[a-z0-9-]+)$/, 53],
+  ["ClioProject", /^(open-clio-project|clio-project-[a-z0-9-]+)$/, 9],
+  ["ClioStage", /^(open-clio-stage|clio-stage-[a-z0-9-]+|focus-clio-stage-question)$/, 28],
+  ["Cover Glass", /^(open-liquid-cover|cover-[a-z0-9-]+)$/, 26],
+  ["Quick Draft", /^(open-quick-draft|quick-draft-[a-z0-9-]+|lightroom-[a-z0-9-]+)$/, 65],
+]) {
+  const ids = liveMatches(pattern);
+  test.assert(ids.length >= floor, `${family} registers its verbs on the booted desk (${ids.length} >= ${floor})`);
+  const withoutPredicate = ids.filter((id) => typeof boot.context.AISystem6Runtime.getCommand(id)?.isAvailable !== "function"
+    || typeof boot.context.AISystem6Runtime.getCommand(id).isAvailable() !== "boolean");
+  test.assert(withoutPredicate.length === 0, `${family} verbs each answer availability with a boolean${withoutPredicate.length ? ` — not: ${withoutPredicate.join(", ")}` : ""}`);
+}
 const runtimeCommandIds = new Set(
   [
-    ...commandBlocks.flatMap((block) => [...block.matchAll(/\[\s*"([a-z0-9-]+)"/g)].map((match) => match[1])),
+    ...liveMatches(/^(open-scrapbook|scrapbook-[a-z0-9-]+|focus-scrapbook-question)$/),
+    ...readerCommandIds,
     // Part 2's window verbs register from windowshade-entry.js, and Sierra's
     // tab verbs (WINDOW-TABS-SPEC §5) register there too. Each carries its own
     // isAvailable, so naming them here is reading the gate where it is written.
     ...[...read("app/core/windowshade-entry.js").matchAll(/registerCommand\?\.\("([a-z0-9-]+)"/g)].map((match) => match[1]),
-    ...timeMachine.matchAll(/"(open-time-machine|time-machine-[a-z0-9-]+)"/g).map((match) => match[1]),
+    ...liveMatches(/^(open-time-machine|time-machine-[a-z0-9-]+)$/),
     ...bureaucracyMeme.matchAll(/"(open-bureaucracy-meme|meme-[a-z0-9-]+)"/g).map((match) => match[1]),
     ...soundscape.matchAll(/"(open-soundscape|soundscape-[a-z0-9-]+)"/g).map((match) => match[1]),
-    ...clioChart.matchAll(/"(open-clio-chart|see-as-chart|clio-chart-[a-z0-9-]+)"/g).map((match) => match[1]),
+    ...liveMatches(/^(open-clio-chart|see-as-chart|clio-chart-[a-z0-9-]+)$/),
     // ClioProject registers its verbs with their own isAvailable, ClioChart's way.
-    ...clioProject.matchAll(/"(open-clio-project|clio-project-[a-z0-9-]+)"/g).map((match) => match[1]),
-    ...clioStage.matchAll(/"(open-clio-stage|clio-stage-[a-z0-9-]+|focus-clio-stage-question)"/g).map((match) => match[1]),
+    ...liveMatches(/^(open-clio-project|clio-project-[a-z0-9-]+)$/),
+    ...liveMatches(/^(open-clio-stage|clio-stage-[a-z0-9-]+|focus-clio-stage-question)$/),
     ...cmfStudio.matchAll(/"(open-cmf-studio|cmf-[a-z0-9-]+)"/g).map((match) => match[1]),
-    ...liquidCover.matchAll(/"(open-liquid-cover|cover-[a-z0-9-]+)"/g).map((match) => match[1]),
+    ...liveMatches(/^(open-liquid-cover|cover-[a-z0-9-]+)$/),
     ...[
       "micropolis-new-city",
       "micropolis-save-city",
@@ -114,9 +175,10 @@ const runtimeCommandIds = new Set(
     ...endfieldTerminal.matchAll(/"(open-endfield-terminal|endfield-[a-z0-9-]+)"/g).map((match) => match[1]),
     // 文字亮室's verbs are registered beside Quick Draft's but answer to their
     // own rule, lightroomCommandAvailable(), so they are gated the same way.
-    ...quickDraftHandoff.matchAll(/"(open-quick-draft|quick-draft-[a-z0-9-]+|lightroom-[a-z0-9-]+)"/g).map((match) => match[1]),
-    // 潮汐信笺 owns its reader verbs; each is registered with an availability
-    // predicate when the lazy app module loads.
+    ...liveMatches(/^(open-quick-draft|quick-draft-[a-z0-9-]+|lightroom-[a-z0-9-]+)$/),
+    // 潮汐信笺 owns its reader verbs; the app answers menu.availability for each
+    // (always on) and the host gates them by the manifest row. The opener is the
+    // admission row's command, collected below with every other admitted command.
     ...aaronBlog.matchAll(/"(open-aaron-blog|blog-[a-z0-9-]+)"/g).map((match) => match[1]),
     ...docMap.matchAll(/"(open-docmap|docmap-[a-z0-9-]+|focus-docmap-question)"/g).map((match) => match[1]),
   ]
@@ -137,7 +199,6 @@ test.assertIncludes(runtime, "function dispatchCommand", "runtime commands have 
 
 // WindowShade registers its commands eagerly from a table. Exercise the real
 // registry and map instead of guessing command ownership from source spelling.
-const boot = createAppBootVm();
 const windowActions = menuActions.filter(action => /^(window-|windowshade-)/.test(action));
 const liveAvailability = boot.context.getActionAvailability();
 for (const action of windowActions) {
@@ -194,29 +255,50 @@ test.assert(
   timeMachineActions.length <= TIME_MACHINE_UNGATED_BUDGET,
   `Time Machine ungated verbs stay within budget (${timeMachineActions.length}/${TIME_MACHINE_UNGATED_BUDGET})`
 );
-test.assertIncludes(
-  quickDraftHandoff,
-  "function lightroomCommandAvailable",
-  "the darkroom answers for its own rows instead of borrowing Quick Draft's rule"
-);
-test.assertIncludes(
-  quickDraftHandoff,
-  'if (!["quickDraft", "lightroom"].includes(frontWindow)) return false;',
-  "the shared rows accept either front window, so the darkroom's bar is not grey by construction"
-);
-test.assertIncludes(
-  timeMachine,
-  "function timeMachineCommandAvailable",
-  "Time Machine availability comes from the module that owns the state"
-);
-for (const marker of [
-  "time-machine-back",
-  "time-machine-forward",
-  "time-machine-stop",
-  "time-machine-clip",
-  "time-machine-preserve-wayback",
-]) {
-  test.assertIncludes(timeMachine, marker, `${marker} greys on its own precondition`);
+// The darkroom answering for its own rows, and either front window opening the shared
+// rows, are exercised against the booted desk in quick-draft-menu-commands.test.mjs.
+// Time Machine availability comes from the module that owns the state: the
+// booted desk below adds the window, focuses it, and asks
+// timeMachineCommandAvailable for every action directly.
+// The five Time Machine commands each grey on their own precondition; the
+// window is run through the booted desk and every action is asked directly.
+{
+  const { createTimeMachineVm } = await import("../helpers/time-machine-vm.mjs");
+  const vmw = await createTimeMachineVm();
+  vmw.run('window.AISystem6WindowManager.openWindow("timeMachine"); window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("timeMachine"));');
+  const available = (action) => vmw.run(`timeMachineCommandAvailable(${JSON.stringify(action)})`);
+  const back = "time-machine-back";
+  const forward = "time-machine-forward";
+  const stop = "time-machine-stop";
+  const clip = "time-machine-clip";
+  const preserve = "time-machine-preserve-wayback";
+  test.assert(
+    [back, forward, stop, clip, preserve].every((action) => available(action) === false),
+    "Time Machine's back/forward/stop/clip/preserve all grey on an empty desk",
+  );
+  vmw.run(`
+    const tab = prepareTimeMachineBlankLaunch();
+    tab.state = { ...(tab.state || {}), history: [{ url: "https://a.test/1", provider: "wayback" }, { url: "https://a.test/2", provider: "wayback" }], historyIndex: 1, address: "https://a.test/2" };
+    timeMachineAddressInput.value = "https://a.test/2";
+  `);
+  test.assert(available(back) === true, "time-machine-back greys on its own precondition: a history behind the page");
+  vmw.run("activeTimeMachineTab().state.historyIndex = 0;");
+  test.assert(available(forward) === true, "time-machine-forward greys on its own precondition: a history ahead of the page");
+  vmw.run("currentTimeMachineRequest = {};");
+  test.assert(available(stop) === true, "time-machine-stop greys on its own precondition: a request in flight");
+  vmw.run(`
+    currentTimeMachinePage = { title: "P", url: "https://a.test/live", archive: null, reader: { text: "alpha beta", title: "P" } };
+    timeMachineEnabledInput.checked = false;
+  `);
+  test.assert(available(preserve) === true, "time-machine-preserve-wayback greys on its own precondition: a live page not yet archived");
+  vmw.run(`
+    currentTimeMachineView = "reader";
+    timeMachineRenderPageForTest = null;
+    timeMachineRenderReader();
+    const body = timeMachineReaderEl.querySelector(".reader-body-content");
+    window.getSelection = () => ({ rangeCount: 1, anchorNode: body, focusNode: body, toString: () => "beta" });
+  `);
+  test.assert(available(clip) === true, "time-machine-clip greys on its own precondition: a selected passage");
 }
 
 // --- the gate ----------------------------------------------------------------
@@ -305,30 +387,52 @@ test.assertIncludes(
   "rebuildMinSourceChars: 400,",
   "the rebuild source minimum is one shared constant"
 );
-test.assertIncludes(
-  read("app/features/rebuild-flow.js"),
-  "if (rebuildFlow.text.length < rebuildMinSourceChars) {",
-  "runRebuildFlow() refuses on the same number the Split button greys on"
-);
-test.assertIncludes(
-  read("app/features/rebuild-flow.js"),
-  '<div class="button-row rebuild-actions" data-action-availability="independent">',
-  "the rebuild window owns its buttons' availability"
-);
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  await vmw.run("AISystem6LazyLoader.ensureWritingFlowModule()");
+  for (let turn = 0; turn < 80; turn += 1) await Promise.resolve();
+  vmw.run(`
+    Object.assign(rebuildFlowState(), {
+      text: "x".repeat(Math.max(0, (rebuildMinSourceChars || 400) - 1)),
+      sourceKind: "sample",
+      phase: "empty",
+      failure: "",
+    });
+    openRebuildFlow();
+  `);
+  for (let turn = 0; turn < 40; turn += 1) await Promise.resolve();
+  await vmw.run("runRebuildFlow()");
+  for (let turn = 0; turn < 80; turn += 1) await Promise.resolve();
+  test.assert(
+    vmw.run(`rebuildFlowState().text.length < rebuildMinSourceChars`)
+      && vmw.run(`String(rebuildFlowState().failure || "").length > 0`),
+    "runRebuildFlow() refuses on the same number the Split button greys on",
+  );
+  test.assert(
+    vmw.run('document.querySelector(\'[data-window="rebuildFlow"] .rebuild-actions\')?.dataset?.actionAvailability') === "independent",
+    "the rebuild window owns its buttons' availability",
+  );
+  // Changing the source select to Reader with no loaded page must yield empty
+  // text, not the Reader pane's empty-state chrome.
+  await vmw.run(`(() => {
+    currentReaderPage = null;
+    const select = document.querySelector("#rebuild-flow-source-kind");
+    select.value = "reader";
+    select.dispatchEvent({ type: "change", target: select });
+  })()`);
+  for (let turn = 0; turn < 100; turn += 1) await Promise.resolve();
+  test.assert(
+    vmw.run('rebuildFlowState().sourceKind === "reader"')
+      && vmw.run('rebuildFlowState().text === ""'),
+    "the rebuild source is the loaded Reader page, never the pane's empty state",
+  );
+}
 test.assertIncludes(
   read("app/features/documents-chat.js"),
   "function canEnterTeachTextReviewState(",
   "the Review Desk precondition is a predicate the menu can ask without side effects"
-);
-
-// "Use Reader" means the loaded page, not whatever the pane is painting. The
-// innerText fallback captured the Reader's own empty-state sentence, so with
-// nothing open the button reported success and handed the flow 47 characters of
-// UI chrome — and no gate keyed on it could ever grey.
-test.assertNotIncludes(
-  read("app/features/rebuild-flow.js"),
-  "readerContentEl?.innerText",
-  "the rebuild source is the loaded Reader page, never the pane's empty state"
 );
 
 // The literals that survive, each with the reason it cannot refuse. Listed so

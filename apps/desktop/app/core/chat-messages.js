@@ -1,20 +1,46 @@
+// @ts-check
 // Core runtime module: chat-messages.
 
 // Loaded before app.js as a classic script; shares the AI System 6 global scope.
 
+// A local handle on the desk-state save (floppy budget); the namespace's
+// arrow still resolves the live function on every call.
+const saveC = window.AISystem6DeskState.saveDeskState;
 
 
-function translationButtonLabel(targetLanguage) {
-  return targetLanguage === "zh" ? t("translate_to_chinese") : t("translate_to_english");
+
+// One query for a message's content node; every reader of a bubble's body
+// goes through here so the selector has a single spelling.
+/**
+ * @param {any} item
+ * @returns {any}
+ */
+function messageBody(item) {
+  return item.querySelector(".message-content");
 }
 
+/**
+ * @param {any} targetLanguage
+ * @returns {any}
+ */
+function translationButtonLabel(targetLanguage) {
+  return targetLanguage === "zh" ? tr("translate_to_chinese") : tr("translate_to_english");
+}
+
+/**
+ * @param {any} actions
+ * @param {any} item
+ * @param {any} role
+ * @param {any} content
+ * @returns {any}
+ */
 function appendMessageTranslation(actions, item, role, content) {
-  const targetLanguage = getTranslationTargetForUi(content);
+  const targetLanguage = window.AISystem6Translation.getTranslationTargetForUi(content);
   if (!targetLanguage) return;
 
   const translateBtn = document.createElement("button");
   translateBtn.className = "btn mini-btn";
-  translateBtn.textContent = role === "user" ? t("show_translation") : translationButtonLabel(targetLanguage);
+  translateBtn.textContent = role === "user" ? tr("show_translation") : translationButtonLabel(targetLanguage);
   translateBtn.onclick = async () => {
     const existing = item.querySelector(".message-translation");
     if (existing) {
@@ -24,19 +50,20 @@ function appendMessageTranslation(actions, item, role, content) {
 
     translateBtn.disabled = true;
     const originalLabel = translateBtn.textContent;
-    translateBtn.textContent = t("translating_selection");
-    setStatus(t("translating_selection"));
+    translateBtn.textContent = tr("translating_selection");
+    setStatus(tr("translating_selection"));
 
     try {
       const translated = await translateTextWithLocalModel(content, targetLanguage, { preserveMarkdown: true });
       const translation = document.createElement("div");
       translation.className = "message-translation";
-      translation.innerHTML = html`<b>${formatTranslationMeta(targetLanguage, new Date().toISOString(), role === "user" ? t("you") : t("assistant"), currentTranslationModel())}</b><div>${html.raw(markdownToSystemHtml(translated))}</div>`;
-      item.querySelector(".message-content")?.append(translation);
+      translation.innerHTML = html`<b>${window.AISystem6Translation.formatTranslationMeta(targetLanguage, new Date().toISOString(), role === "user" ? tr("you") : tr("assistant"), window.AISystem6Translation.currentTranslationModel())}</b><div>${html.raw(markdownToSystemHtml(translated))}</div>`;
+      messageBody(item)?.append(translation);
       scrollMessagesToLatest();
       clearStatus();
-    } catch (error) {
-      setStatus(t("translation_failed", friendlyErrorDetail(error)));
+    } catch (rawError) {
+    const error = /** @type {any} */ (rawError);
+      setStatus(tr("translation_failed", friendlyErrorDetail(error)));
     } finally {
       translateBtn.disabled = false;
       translateBtn.textContent = originalLabel;
@@ -46,6 +73,10 @@ function appendMessageTranslation(actions, item, role, content) {
   actions.append(translateBtn);
 }
 
+/**
+ * @param {any} contextItem
+ * @returns {any}
+ */
 function formatClioTalkGroundingSource(contextItem) {
   if (!contextItem) return null;
   const label = typeof contextSourceLabel === "function"
@@ -63,16 +94,16 @@ function formatClioTalkGroundingSource(contextItem) {
 
 function clioTalkAttachedClipSources() {
   if (!attachedClipIds?.size) return [];
-  return [...attachedClipIds].map((id) => {
-    const scrap = scraps.find((item) => item.id === id && isInActiveProject(item));
+  return [...attachedClipIds].map((/** @type {any} */ id) => {
+    const scrap = scraps.find((/** @type {any} */ item) => item.id === id && isInActiveProject(item));
     if (!scrap) return null;
     return formatClioTalkGroundingSource({
       id: scrap.id,
       title: scrap.title,
-      source: scrap.source?.url || scrap.title,
-      sourceType: scrap.source?.type || "",
-      site: scrap.source?.site || "",
-      url: scrap.source?.url || "",
+      source: /** @type {any} */ (scrap.source)?.url || scrap.title,
+      sourceType: /** @type {any} */ (scrap.source)?.type || "",
+      site: /** @type {any} */ (scrap.source)?.site || "",
+      url: /** @type {any} */ (scrap.source)?.url || "",
       kind: "scrap",
       projectId: scrap.projectId,
       tags: scrap.tags || [],
@@ -80,8 +111,10 @@ function clioTalkAttachedClipSources() {
   }).filter(Boolean);
 }
 
+/** @type {any} */
 let sideAskClioTalkSession = null;
 let sideAskClioTalkAnchor = "";
+/** @type {any} */
 let quickDraftClioTalkSession = null;
 let clioTalkAutoFollow = true;
 let clioTalkTemporaryMode = false;
@@ -92,7 +125,7 @@ let pendingClioTalkFileName = "";
 const clioTalkUseResultUndoByMessageId = new Map();
 
 function getPendingClioTalkFileName() {
-  if (!pendingClioTalkFileName) pendingClioTalkFileName = getChatFileTitle();
+  if (!pendingClioTalkFileName) pendingClioTalkFileName = window.AISystem6ExportImport.getChatFileTitle();
   return pendingClioTalkFileName;
 }
 
@@ -107,7 +140,7 @@ function clioTalkPendingObjectPath() {
   const folder = getPendingClioTalkFolder();
   const folderPath = folder && typeof getFolderPath === "function"
     ? getFolderPath(folder.id).join(" / ")
-    : (typeof preferredFolderName === "function" ? preferredFolderName() : "");
+    : (typeof window.AISystem6ProjectDisk.preferredFolderName === "function" ? window.AISystem6ProjectDisk.preferredFolderName() : "");
   return [project.name, folderPath, getPendingClioTalkFileName()].filter(Boolean).join(" / ");
 }
 
@@ -145,27 +178,32 @@ function scrollMessagesToLatest({ force = false } = {}) {
   requestAnimationFrame(scroll);
 }
 
+/**
+ * @param {any} [query]
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function findInClioTalkConversation(query = "", options = {}) {
   let requested = String(query || "").trim();
   if (!requested && options.prompt !== false) {
     requested = String(await showInputDialog({
-      message: t("clio_find_prompt"),
+      message: tr("clio_find_prompt"),
       defaultValue: clioTalkFindQuery,
     }) || "").trim();
   }
   if (!requested) {
-    setStatus(t("clio_find_empty"));
+    setStatus(tr("clio_find_empty"));
     return null;
   }
 
   const normalized = requested.toLocaleLowerCase();
-  const matches = conversation.filter((message) => (
+  const matches = conversation.filter((/** @type {any} */ message) => (
     String(message?.content || "").toLocaleLowerCase().includes(normalized)
   ));
   if (!matches.length) {
     clioTalkFindQuery = requested;
     clioTalkFindMatchIndex = -1;
-    setStatus(t("clio_find_no_match", requested));
+    setStatus(tr("clio_find_no_match", requested));
     return null;
   }
 
@@ -183,11 +221,11 @@ async function findInClioTalkConversation(query = "", options = {}) {
     ? messagesEl?.querySelector(`[data-message-id="${record.id}"]`)
     : null;
   if (item) {
-    item.tabIndex = -1;
-    item.scrollIntoView({ behavior: "smooth", block: "center" });
-    item.focus({ preventScroll: true });
+    /** @type {HTMLElement} */ (item).tabIndex = -1;
+    /** @type {HTMLElement} */ (item).scrollIntoView({ behavior: "smooth", block: "center" });
+    /** @type {HTMLElement} */ (item).focus({ preventScroll: true });
   }
-  setStatus(t("clio_find_result", clioTalkFindMatchIndex + 1, matches.length));
+  setStatus(tr("clio_find_result", clioTalkFindMatchIndex + 1, matches.length));
   return record;
 }
 
@@ -246,12 +284,12 @@ function renderClioTalkWelcome() {
       : (sideAskEnabled && !isMultiFinderMode()
         ? "sideask_welcome_message"
         : (clioTalkTemporaryMode ? "temporary_welcome_message" : "welcome_message"));
-  body.innerHTML = html`<p>${html.raw(t(welcomeKey))}</p>`;
+  body.innerHTML = html`<p>${html.raw(tr(welcomeKey))}</p>`;
   // The website's own AI is what a visitor gets by default, so the honest
   // reason they cannot send is usually not "connect a model" -- it is that the
   // shared budget for today is spent. The resolver already knows which it is.
   if (!modelReady && !providerResolving && providerState.quota?.state === "exhausted") {
-    body.insertAdjacentHTML("beforeend", `<p><span>${t("clio_shared_quota_spent")}</span></p>`);
+    body.insertAdjacentHTML("beforeend", `<p><span>${tr("clio_shared_quota_spent")}</span></p>`);
   }
 
   if (modelReady && !sideAskEnabled && !clioTalkTemporaryMode) {
@@ -266,7 +304,7 @@ function renderClioTalkWelcome() {
       button.type = "button";
       button.className = "btn";
       button.dataset.action = action;
-      button.textContent = t(labelKey);
+      button.textContent = tr(String(labelKey || ""));
       button.disabled = action === "open-clio-attachment-picker" && !getActiveProject();
       actions.append(button);
     });
@@ -286,9 +324,7 @@ function clioTalkModelReady() {
     && cloudCredentialReady()
     && cloudConfig?.model
   );
-  const localReady = typeof localModelState !== "undefined"
-    && (localModelState?.ready || localModelState?.loaded);
-  return cloudReady || localReady || window.AISystem6BuiltInLocal?.active === true;
+  return cloudReady || localModelConnectedForRequests() || window.AISystem6BuiltInLocal?.active === true;
 }
 
 // One readiness question for the whole product. ClioTalk owns the original
@@ -307,6 +343,7 @@ let pendingClioImageInputs = new Map();
 let activeClioImageInputs = new Map();
 let clioImageGeneration = 0;
 let clioImageCredentialGeneration = 0;
+/** @type {any} */
 let clioImageExpiryTimer = null;
 let clioImagePreparationTail = Promise.resolve();
 let clioImageOriginRevision = 0;
@@ -324,6 +361,10 @@ function currentClioImageCredentialScope() {
   return `deepseek:${mode}:${String(cloudConfig?.credentialId || clioImageCredentialGeneration)}`;
 }
 
+/**
+ * @param {any} input
+ * @returns {any}
+ */
 function clioImageSafeDescriptor(input) {
   return normalizeClioImageInput(input) || null;
 }
@@ -333,13 +374,17 @@ function invalidateClioImageOriginCache() {
   clioImageOriginCache = { revision: -1, origins: new Map() };
 }
 
+/**
+ * @param {any} [messages]
+ * @returns {any}
+ */
 function clioImageInputOrigins(messages = conversation) {
   if (messages === conversation && clioImageOriginCache.revision === clioImageOriginRevision) {
     return clioImageOriginCache.origins;
   }
   const byId = new Map();
-  (Array.isArray(messages) ? messages : []).forEach((message) => {
-    normalizeClioImageInputs(message?.imageInputs || []).forEach((input) => byId.set(input.clientId, input));
+  (Array.isArray(messages) ? messages : []).forEach((/** @type {any} */ message) => {
+    normalizeClioImageInputs(message?.imageInputs || []).forEach((/** @type {any} */ input) => byId.set(input.clientId, input));
   });
   if (messages === conversation) {
     clioImageOriginCache = { revision: clioImageOriginRevision, origins: byId };
@@ -347,38 +392,50 @@ function clioImageInputOrigins(messages = conversation) {
   return byId;
 }
 
+/**
+ * @param {any} [messages]
+ * @returns {any}
+ */
 function clioImageInlineCharsForMessages(messages = []) {
   return [...clioImageInputOrigins(messages).values()]
-    .reduce((sum, input) => sum + String(input.inlineDataUrl || "").length, 0);
+    .reduce((/** @type {any} */ sum, /** @type {any} */ input) => sum + String(input.inlineDataUrl || "").length, 0);
 }
 
 function clioImageProjectInlineChars() {
   const files = typeof getProjectFiles === "function" ? getProjectFiles() : [];
   const stored = files
-    .filter((file) => file?.type === "chat")
-    .reduce((sum, file) => sum + clioImageInlineCharsForMessages(file.messages || []), 0);
+    .filter((/** @type {any} */ file) => file?.type === "chat")
+    .reduce((/** @type {any} */ sum, /** @type {any} */ file) => sum + clioImageInlineCharsForMessages(file.messages || []), 0);
   const activeFile = typeof getActiveConversationFile === "function" ? getActiveConversationFile() : null;
   return activeFile ? stored - clioImageInlineCharsForMessages(activeFile.messages || []) + clioImageInlineCharsForMessages(conversation) : stored;
 }
 
+/**
+ * @param {any} [ids]
+ * @returns {any}
+ */
 function clioImagePersistentDescriptors(ids = []) {
   return Array.from(ids || [])
-    .map((id) => activeClioImageInputs.get(String(id || "")))
+    .map((/** @type {any} */ id) => activeClioImageInputs.get(String(id || "")))
     .map(clioImageSafeDescriptor)
     .filter(Boolean);
 }
 
+/**
+ * @param {any} [ids]
+ * @returns {any}
+ */
 function clioImageReceiptDescriptors(ids = []) {
-  return clioImagePersistentDescriptors(ids).map(({ inlineDataUrl, ...input }) => ({
-    ...input,
-    inlineBytes: imageDataUrlDecodedBytes(inlineDataUrl),
-  }));
+  return clioImagePersistentDescriptors(ids).map((/** @type {any} */ descriptor) => {
+    const { inlineDataUrl, ...input } = /** @type {any} */ (descriptor);
+    return { ...input, inlineBytes: imageDataUrlDecodedBytes(inlineDataUrl) };
+  });
 }
 
 function clioImageActiveIds() {
   const now = Date.now();
   const scope = currentClioImageCredentialScope();
-  activeClioImageInputs.forEach((input) => {
+  activeClioImageInputs.forEach((/** @type {any} */ input) => {
     if (input.fileToken && (input.fileExpiresAt <= now || input.credentialScope !== scope)) {
       input.fileToken = "";
       input.fileExpiresAt = 0;
@@ -386,30 +443,34 @@ function clioImageActiveIds() {
     }
   });
   return [...activeClioImageInputs.values()]
-    .filter((input) => !input.removedAt && input.inlineDataUrl)
+    .filter((/** @type {any} */ input) => !input.removedAt && input.inlineDataUrl)
     .slice(0, IMAGE_ATTACHMENT_MODEL_LIMIT)
-    .map((input) => input.clientId);
+    .map((/** @type {any} */ input) => input.clientId);
 }
 
+/**
+ * @param {any} [ids]
+ * @returns {any}
+ */
 function clioImageInputsForIds(ids = []) {
   const requested = Array.isArray(ids) && ids.length ? ids : clioImageActiveIds();
   const scope = currentClioImageCredentialScope();
   const now = Date.now();
-  return requested.map((id) => activeClioImageInputs.get(String(id || ""))).filter(Boolean).map((input) => {
+  return requested.map((/** @type {any} */ id) => activeClioImageInputs.get(String(id || ""))).filter(Boolean).map((/** @type {any} */ input) => {
     if (input.fileToken && (input.fileExpiresAt <= now || input.credentialScope !== scope)) {
       input.fileToken = "";
       input.fileExpiresAt = 0;
       input.transport = "inline";
     }
     return input;
-  }).filter((input) => input.inlineDataUrl && !input.removedAt).slice(0, IMAGE_ATTACHMENT_MODEL_LIMIT);
+  }).filter((/** @type {any} */ input) => input.inlineDataUrl && !input.removedAt).slice(0, IMAGE_ATTACHMENT_MODEL_LIMIT);
 }
 
 function scheduleClioImageExpiry() {
   clearTimeout(clioImageExpiryTimer);
   const expiries = [...activeClioImageInputs.values()]
-    .map((input) => Number(input.fileExpiresAt || 0))
-    .filter((value) => value > Date.now());
+    .map((/** @type {any} */ input) => Number(input.fileExpiresAt || 0))
+    .filter((/** @type {any} */ value) => value > Date.now());
   if (!expiries.length) return;
   const delay = Math.max(50, Math.min(...expiries) - Date.now() + 25);
   clioImageExpiryTimer = setTimeout(() => {
@@ -420,6 +481,7 @@ function scheduleClioImageExpiry() {
 }
 
 function clioImageCredentialHeaders() {
+  /** @type {any} */
   const headers = {};
   if (typeof cloudRuntimeApiKey === "string" && cloudRuntimeApiKey) {
     headers["X-AI-System6-Cloud-API-Key"] = cloudRuntimeApiKey;
@@ -429,6 +491,11 @@ function clioImageCredentialHeaders() {
   return headers;
 }
 
+/**
+ * @param {any} input
+ * @param {any} [signal]
+ * @returns {Promise<any>}
+ */
 async function deleteClioRemoteImage(input, signal = null) {
   const token = String(input?.fileToken || "");
   if (!token) return false;
@@ -447,15 +514,23 @@ async function deleteClioRemoteImage(input, signal = null) {
   }
 }
 
+/**
+ * @param {any} clientId
+ * @returns {any}
+ */
 function markClioImageRemoved(clientId) {
   const removedAt = new Date().toISOString();
-  conversation.forEach((message) => {
+  conversation.forEach((/** @type {any} */ message) => {
     if (!Array.isArray(message?.imageInputs)) return;
-    message.imageInputs = message.imageInputs.map((input) => input?.clientId === clientId ? { ...input, removedAt } : input);
+    message.imageInputs = message.imageInputs.map((/** @type {any} */ input) => input?.clientId === clientId ? { ...input, removedAt } : input);
   });
   invalidateClioImageOriginCache();
 }
 
+/**
+ * @param {any} pending
+ * @returns {any}
+ */
 function releasePendingClioImageSource(pending) {
   pending?.prepareController?.abort?.();
   if (pending?.objectUrl) URL.revokeObjectURL(pending.objectUrl);
@@ -467,6 +542,10 @@ function releasePendingClioImageSource(pending) {
   }
 }
 
+/**
+ * @param {any} input
+ * @returns {any}
+ */
 function releaseActiveClioImageSource(input) {
   if (!input) return;
   if (input.objectUrl) URL.revokeObjectURL(input.objectUrl);
@@ -475,6 +554,11 @@ function releaseActiveClioImageSource(input) {
   input.inlineBlob = null;
 }
 
+/**
+ * @param {any} clientId
+ * @param {any} [options]
+ * @returns {any}
+ */
 function removeClioImageInput(clientId, options = {}) {
   const id = String(clientId || "");
   const pending = pendingClioImageInputs.get(id);
@@ -493,33 +577,41 @@ function removeClioImageInput(clientId, options = {}) {
   return !!(pending || active);
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function clearClioImageInputs(options = {}) {
-  if ([...pendingClioImageInputs.values()].some((input) => input.state === "uploading")) {
+  if ([...pendingClioImageInputs.values()].some((/** @type {any} */ input) => input.state === "uploading")) {
     activeAbortController?.abort();
   }
   clioImageGeneration += 1;
-  [...pendingClioImageInputs.keys()].forEach((id) => removeClioImageInput(id, { persist: options.persist }));
-  [...activeClioImageInputs.keys()].forEach((id) => removeClioImageInput(id, { persist: options.persist }));
+  [...pendingClioImageInputs.keys()].forEach((/** @type {any} */ id) => removeClioImageInput(id, { persist: options.persist }));
+  [...activeClioImageInputs.keys()].forEach((/** @type {any} */ id) => removeClioImageInput(id, { persist: options.persist }));
   pendingClioImageInputs = new Map();
   activeClioImageInputs = new Map();
   clearTimeout(clioImageExpiryTimer);
   renderAttachedClips();
 }
 
+/**
+ * @param {any} [reasonKey]
+ * @returns {any}
+ */
 function invalidateClioImageFileTokens(reasonKey = "clio_image_credential_changed") {
-  if ([...pendingClioImageInputs.values()].some((input) => input.state === "uploading")) {
+  if ([...pendingClioImageInputs.values()].some((/** @type {any} */ input) => input.state === "uploading")) {
     activeAbortController?.abort();
   }
   clioImageGeneration += 1;
   clioImageCredentialGeneration += 1;
-  activeClioImageInputs.forEach((input) => {
+  activeClioImageInputs.forEach((/** @type {any} */ input) => {
     if (input.fileToken) void deleteClioRemoteImage(input);
     input.fileToken = "";
     input.fileExpiresAt = 0;
     input.transport = "inline";
     input.credentialScope = "";
   });
-  if (activeClioImageInputs.size && typeof setStatus === "function") setStatus(t(reasonKey));
+  if (activeClioImageInputs.size && typeof setStatus === "function") setStatus(tr(reasonKey));
   renderAttachedClips();
 }
 
@@ -529,13 +621,17 @@ function restoreClioImageInputsFromConversation() {
   const origins = clioImageInputOrigins(conversation);
   for (const input of origins.values()) {
     if (input.removedAt || !input.inlineDataUrl) continue;
-    const runtime = normalizeClioImageInput({ ...input, state: "active", transport: "inline" }, { includeRuntime: true });
+    const runtime = /** @type {any} */ (normalizeClioImageInput({ ...input, state: "active", transport: "inline" }, { includeRuntime: true }));
     if (runtime) activeClioImageInputs.set(runtime.clientId, runtime);
     if (activeClioImageInputs.size >= IMAGE_ATTACHMENT_MODEL_LIMIT) break;
   }
   renderAttachedClips();
 }
 
+/**
+ * @param {any} pending
+ * @returns {any}
+ */
 function startPendingClioImagePreparation(pending) {
   if (pending?.prepared) return Promise.resolve(pending.prepared);
   if (pending?.preparePromise && !pending.prepareError && !pending.prepareController?.signal?.aborted) {
@@ -552,14 +648,14 @@ function startPendingClioImagePreparation(pending) {
     renderAttachedClips();
     return prepareClioImageInline(pending.file, { signal: controller.signal });
   });
-  pending.preparePromise = queued.then((prepared) => {
+  pending.preparePromise = queued.then((/** @type {any} */ prepared) => {
     if (pendingClioImageInputs.get(pending.clientId) !== pending) return null;
     pending.prepared = prepared;
     pending.prepareError = null;
     pending.state = "pending";
     renderAttachedClips();
     return prepared;
-  }, (error) => {
+  }, (/** @type {any} */ error) => {
     pending.prepareError = error;
     if (pendingClioImageInputs.get(pending.clientId) === pending) {
       pending.state = error?.name === "AbortError" ? "pending" : "failed";
@@ -571,6 +667,10 @@ function startPendingClioImagePreparation(pending) {
   return pending.preparePromise;
 }
 
+/**
+ * @param {any} [files]
+ * @returns {any}
+ */
 function addPendingClioImageFiles(files = []) {
   const available = Math.max(0, IMAGE_ATTACHMENT_MODEL_LIMIT - activeClioImageInputs.size - pendingClioImageInputs.size);
   const accepted = clioVisionImageFilesFromList(files);
@@ -579,7 +679,7 @@ function addPendingClioImageFiles(files = []) {
   for (const entry of incoming) {
     const { file, type } = entry;
     if ((file.size || 0) > CLIO_IMAGE_MAX_SOURCE_BYTES) {
-      setStatus(t("clio_image_too_large", file.name || t("image_attachment")));
+      setStatus(tr("clio_image_too_large", file.name || tr("image_attachment")));
       continue;
     }
     const clientId = crypto.randomUUID();
@@ -587,7 +687,7 @@ function addPendingClioImageFiles(files = []) {
       clientId,
       file,
       objectUrl: "",
-      name: file.name || t("image_attachment"),
+      name: file.name || tr("image_attachment"),
       type,
       size: Number(file.size || 0),
       state: "pending",
@@ -604,10 +704,10 @@ function addPendingClioImageFiles(files = []) {
     startPendingClioImagePreparation(pending);
     added += 1;
   }
-  if ([...(files || [])].length > accepted.length) setStatus(t("clio_image_unsupported"));
-  else if (accepted.length > incoming.length) setStatus(t("clio_image_limit", IMAGE_ATTACHMENT_MODEL_LIMIT));
+  if ([...(files || [])].length > accepted.length) setStatus(tr("clio_image_unsupported"));
+  else if (accepted.length > incoming.length) setStatus(tr("clio_image_limit", IMAGE_ATTACHMENT_MODEL_LIMIT));
   renderAttachedClips();
-  scheduleWorkingSessionSave?.();
+  window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
   return added;
 }
 
@@ -622,11 +722,11 @@ function openClioImagePicker() {
 function clioTalkImageChipRecords() {
   const now = Date.now();
   return [
-    ...[...pendingClioImageInputs.values()].map((input) => ({
+    ...[...pendingClioImageInputs.values()].map((/** @type {any} */ input) => ({
       clientId: input.clientId,
       name: input.name,
       state: input.state || "pending",
-      label: t(input.state === "preparing"
+      label: tr(input.state === "preparing"
         ? "clio_image_preparing"
         : input.state === "uploading"
           ? "clio_image_uploading"
@@ -635,18 +735,24 @@ function clioTalkImageChipRecords() {
             : "clio_image_pending", input.name),
       remove: () => removeClioImageInput(input.clientId, { persist: false }),
     })),
-    ...[...activeClioImageInputs.values()].map((input) => ({
+    ...[...activeClioImageInputs.values()].map((/** @type {any} */ input) => ({
       clientId: input.clientId,
       name: input.name,
       state: input.fileToken && input.fileExpiresAt > now ? "active" : "inline",
       label: input.fileToken && input.fileExpiresAt > now
-        ? t("clio_image_active", input.name, Math.max(1, Math.ceil((input.fileExpiresAt - now) / 60000)))
-        : t("clio_image_inline_active", input.name),
+        ? tr("clio_image_active", input.name, Math.max(1, Math.ceil((input.fileExpiresAt - now) / 60000)))
+        : tr("clio_image_inline_active", input.name),
       remove: () => removeClioImageInput(input.clientId),
     })),
   ];
 }
 
+/**
+ * @param {any} input
+ * @param {any} body
+ * @param {any} signal
+ * @returns {Promise<any>}
+ */
 async function uploadClioImageFile(input, body, signal) {
   const response = await window.AISystem6Capabilities.requestService("cloud.files.upload", {
     init: {
@@ -673,16 +779,21 @@ async function uploadClioImageFile(input, body, signal) {
   };
 }
 
+/**
+ * @param {any} signal
+ * @returns {Promise<any>}
+ */
 async function preparePendingClioImages(signal) {
   if (!pendingClioImageInputs.size) return { ok: true, newIds: [] };
   const generation = ++clioImageGeneration;
+  /** @type {any} */
   const staged = [];
   let addedChars = 0;
   const existingChatImageChars = clioImageInlineCharsForMessages(conversation);
   const existingProjectImageChars = clioImageProjectInlineChars();
   let requestFileBytes = [...activeClioImageInputs.values()]
-    .filter((input) => input.fileToken && input.fileExpiresAt > Date.now())
-    .reduce((sum, input) => sum + Math.max(0, Number(input.fileBytes || input.size || 0) || 0), 0);
+    .filter((/** @type {any} */ input) => input.fileToken && input.fileExpiresAt > Date.now())
+    .reduce((/** @type {any} */ sum, /** @type {any} */ input) => sum + Math.max(0, Number(input.fileBytes || input.size || 0) || 0), 0);
   try {
     for (const pending of pendingClioImageInputs.values()) {
       signal?.throwIfAborted?.();
@@ -727,67 +838,81 @@ async function preparePendingClioImages(signal) {
         }
         requestFileBytes += uploadBody.size;
         Object.assign(runtime, await uploadClioImageFile(runtime, uploadBody, signal));
-        runtime.credentialScope = currentClioImageCredentialScope();
-        runtime.expiresAt = new Date(runtime.fileExpiresAt).toISOString();
+        /** @type {any} */ (runtime).credentialScope = currentClioImageCredentialScope();
+        /** @type {any} */ (runtime).expiresAt = new Date(/** @type {any} */ (runtime).fileExpiresAt).toISOString();
       }
       releaseActiveClioImageSource(runtime);
       staged.push(runtime);
     }
     if (generation !== clioImageGeneration) throw new DOMException("Aborted", "AbortError");
-    staged.forEach((input) => activeClioImageInputs.set(input.clientId, input));
-    staged.forEach((input) => {
+    staged.forEach((/** @type {any} */ input) => activeClioImageInputs.set(input.clientId, input));
+    staged.forEach((/** @type {any} */ input) => {
       const pending = pendingClioImageInputs.get(input.clientId);
       releasePendingClioImageSource(pending);
       pendingClioImageInputs.delete(input.clientId);
     });
     renderAttachedClips();
     scheduleClioImageExpiry();
-    return { ok: true, newIds: staged.map((input) => input.clientId) };
-  } catch (error) {
+    return { ok: true, newIds: staged.map((/** @type {any} */ input) => input.clientId) };
+  } catch (rawError) {
+    const error = /** @type {any} */ (rawError);
     const cleanupSignal = typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
       ? AbortSignal.timeout(10000)
       : null;
     await Promise.all(staged
-      .filter((input) => input.fileToken)
-      .map((input) => deleteClioRemoteImage(input, cleanupSignal)));
+      .filter((/** @type {any} */ input) => input.fileToken)
+      .map((/** @type {any} */ input) => deleteClioRemoteImage(input, cleanupSignal)));
     staged.forEach(releaseActiveClioImageSource);
-    pendingClioImageInputs.forEach((input) => { input.state = signal?.aborted ? "pending" : "failed"; });
+    pendingClioImageInputs.forEach((/** @type {any} */ input) => { input.state = signal?.aborted ? "pending" : "failed"; });
     renderAttachedClips();
     if (signal?.aborted) {
       // Abort must leave a visible status — silent cancel looked like a dual Send
       // (button idle, no receipt).
-      setStatus(t("stopped"));
+      setStatus(tr("stopped"));
     } else {
       const budgetError = ["clio_image_chat_budget", "clio_image_project_budget", "clio_image_request_budget"]
-        .includes(error?.message);
-      setStatus(t(budgetError ? error.message : "clio_image_upload_failed", ""));
+        .includes(/** @type {any} */ (error)?.message);
+      setStatus(tr(budgetError ? /** @type {any} */ (error).message : "clio_image_upload_failed", ""));
     }
     return { ok: false, newIds: [], error };
   }
 }
 
+/**
+ * @param {any} messages
+ * @param {any} [ids]
+ * @returns {any}
+ */
 function attachClioImageInputsToMessages(messages, ids = []) {
   const inputs = clioImageInputsForIds(ids);
   if (!inputs.length) return messages;
   return attachImagesToModelMessages(messages, inputs, { limit: IMAGE_ATTACHMENT_MODEL_LIMIT });
 }
 
+/**
+ * @param {any} [messages]
+ * @returns {any}
+ */
 function clioPayloadCarriesFileToken(messages = []) {
-  return Array.isArray(messages) && messages.some((message) => Array.isArray(message?.content)
-    && message.content.some((block) => block?.type === "file" && block.file_id));
+  return Array.isArray(messages) && messages.some((/** @type {any} */ message) => Array.isArray(message?.content)
+    && message.content.some((/** @type {any} */ block) => block?.type === "file" && block.file_id));
 }
 
+/**
+ * @param {any} payload
+ * @returns {any}
+ */
 function clioInlineFallbackPayload(payload) {
   const byToken = new Map(
     [...activeClioImageInputs.values()]
-      .filter((input) => input.fileToken && input.inlineDataUrl)
-      .map((input) => [input.fileToken, input.inlineDataUrl])
+      .filter((/** @type {any} */ input) => input.fileToken && input.inlineDataUrl)
+      .map((/** @type {any} */ input) => [input.fileToken, input.inlineDataUrl])
   );
   return {
     ...payload,
-    messages: (payload.messages || []).map((message) => !Array.isArray(message?.content) ? message : ({
+    messages: (payload.messages || []).map((/** @type {any} */ message) => !Array.isArray(message?.content) ? message : ({
       ...message,
-      content: message.content.map((block) => {
+      content: message.content.map((/** @type {any} */ block) => {
         if (block?.type !== "file") return block;
         const inlineDataUrl = byToken.get(String(block.file_id || ""));
         return inlineDataUrl
@@ -798,6 +923,13 @@ function clioInlineFallbackPayload(payload) {
   };
 }
 
+/**
+ * @param {any} response
+ * @param {any} payload
+ * @param {any} signal
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function retryCloudFilePayloadInline(response, payload, signal, options = {}) {
   assertClioTaskInvocationActive(options.invocation, signal);
   if (response.ok || !clioPayloadCarriesFileToken(payload?.messages)) return response;
@@ -837,11 +969,20 @@ function syncClioTalkModelAvailability() {
 // (#context-panel-budget, built by renderContextPanel). The composer used to
 // mirror it into a button that could never be shown; that button is gone and
 // the estimate keeps its one home.
+/**
+ * @param {any} [body]
+ * @returns {any}
+ */
 function clioRunHash(body = "") {
   return window.AISystem6PromptFilesRuntime?.hashPromptBody(String(body || ""))
     || `length-${String(body || "").length}`;
 }
 
+/**
+ * @param {any} file
+ * @param {any} [fallback]
+ * @returns {any}
+ */
 function clioTalkProjectObjectPath(file, fallback = "") {
   if (!file) return fallback;
   if (file.path) return String(file.path);
@@ -851,6 +992,11 @@ function clioTalkProjectObjectPath(file, fallback = "") {
   return [getActiveProject()?.name, folderPath, file.name].filter(Boolean).join(" / ") || fallback || file.name;
 }
 
+/**
+ * @param {any} file
+ * @param {any} [overrides]
+ * @returns {any}
+ */
 function clioTalkFileDescriptor(file, overrides = {}) {
   const body = String(overrides.body ?? file?.body ?? "");
   return {
@@ -873,8 +1019,8 @@ function getClioTalkPromptFileDescriptors() {
     ["cliotalk.main", "prompt"],
     ["system.model-boundaries", "policy"],
   ].map(([id, kind]) => {
-    const resolved = runtime.resolvePromptFile(id, kind === "prompt" ? activeProjectId : null, currentLanguage);
-    const system = (window.AISystem6PromptFiles || []).find((item) => item.id === id);
+    const resolved = /** @type {any} */ (runtime.resolvePromptFile(String(id || ""), kind === "prompt" ? activeProjectId : null, currentLanguage));
+    const system = (window.AISystem6PromptFiles || []).find((/** @type {any} */ item) => item.id === id);
     return resolved?.status === "ready"
       ? clioTalkFileDescriptor(null, {
           id,
@@ -889,16 +1035,21 @@ function getClioTalkPromptFileDescriptors() {
   }).filter(Boolean);
 }
 
+/**
+ * @param {any} [userText]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function getClioTalkPendingSkillDescriptors(userText = "", options = {}) {
   const temporaryChat = options.temporaryChat === true || clioTalkTemporaryMode;
   const manual = [...(window.nextTaskSkillIds || [])]
-    .map((id) => getProjectFiles().find((file) => file.id === id && file.artifactKind === "ai-skill"))
-    .map((file) => ({ file, parsed: file && typeof parseProjectSkillFile === "function" ? parseProjectSkillFile(file) : null, reason: "user order" }))
-    .filter((entry) => entry.file && entry.parsed?.valid);
+    .map((/** @type {any} */ id) => getProjectFiles().find((/** @type {any} */ file) => file.id === id && file.artifactKind === "ai-skill"))
+    .map((/** @type {any} */ file) => ({ file, parsed: file && typeof parseProjectSkillFile === "function" ? parseProjectSkillFile(file) : null, reason: "user order" }))
+    .filter((/** @type {any} */ entry) => entry.file && entry.parsed?.valid);
   const automatic = !temporaryChat && typeof getAutoCallableProjectSkills === "function"
     ? getAutoCallableProjectSkills(String(userText || ""))
-        .filter((entry) => !manual.some((selected) => selected.file.id === entry.file.id))
-        .map((entry) => ({ ...entry, reason: "project opt-in auto call" }))
+        .filter((/** @type {any} */ entry) => !manual.some((/** @type {any} */ selected) => selected.file.id === entry.file.id))
+        .map((/** @type {any} */ entry) => ({ ...entry, reason: "project opt-in auto call" }))
     : [];
   return [...manual, ...automatic].map(({ file, parsed, reason }) => clioTalkFileDescriptor(file, {
     kind: "skill",
@@ -911,20 +1062,25 @@ function getClioTalkPendingSkillDescriptors(userText = "", options = {}) {
 function getClioTalkPendingHarnessDescriptor() {
   const id = String(window.nextTaskHarnessFileId || "");
   if (!id) return null;
-  const file = getProjectFiles().find((item) => item.id === id && item.artifactKind === "task-config");
+  const file = getProjectFiles().find((/** @type {any} */ item) => item.id === id && item.artifactKind === "task-config");
   return file ? clioTalkFileDescriptor(file, { kind: "harness" }) : null;
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function getClioTalkPendingInputDescriptors(options = {}) {
   const temporaryChat = options.temporaryChat === true || clioTalkTemporaryMode;
+  /** @type {any} */
   const inputs = [];
   const activeChat = typeof getActiveConversationFile === "function" ? getActiveConversationFile() : null;
   if (!temporaryChat && activeChat) inputs.push(clioTalkFileDescriptor(activeChat, {
     kind: "chat",
     body: typeof formatChatFileMarkdown === "function" ? formatChatFileMarkdown(activeChat) : formatChatFile(activeChat),
   }));
-  [...(window.nextTaskInputFileIds || [])].forEach((id) => {
-    const file = getProjectFiles().find((item) => item.id === id);
+  [...(window.nextTaskInputFileIds || [])].forEach((/** @type {any} */ id) => {
+    const file = getProjectFiles().find((/** @type {any} */ item) => item.id === id);
     if (file) inputs.push(clioTalkFileDescriptor(file, {
       kind: "input",
       body: file.type === "chat" && typeof formatChatFileMarkdown === "function"
@@ -932,8 +1088,8 @@ function getClioTalkPendingInputDescriptors(options = {}) {
         : String(file.body || ""),
     }));
   });
-  [...(attachedClipIds || [])].forEach((id) => {
-    const scrap = scraps.find((item) => item.id === id && isInActiveProject(item));
+  [...(attachedClipIds || [])].forEach((/** @type {any} */ id) => {
+    const scrap = scraps.find((/** @type {any} */ item) => item.id === id && isInActiveProject(item));
     if (scrap) inputs.push(clioTalkFileDescriptor(scrap, {
       kind: "scrap",
       name: scrap.title,
@@ -942,23 +1098,23 @@ function getClioTalkPendingInputDescriptors(options = {}) {
     }));
   });
   if (!temporaryChat && typeof hasMountedFileDiskContext === "function" && hasMountedFileDiskContext()) {
-    mountedTextDisk.files.forEach((name) => inputs.push(clioTalkFileDescriptor(null, {
+    mountedTextDisk.files.forEach((/** @type {any} */ name) => inputs.push(clioTalkFileDescriptor(null, {
       id: `file-floppy:${name}`,
       kind: "file-floppy",
       name,
-      path: `${t("file_floppy")} / ${name}`,
+      path: `${tr("file_floppy")} / ${name}`,
       body: mountedTextDisk.fileBodies?.[name] || "",
     })));
   }
   if (!temporaryChat && typeof getProjectMemoryFiles === "function") {
-    getProjectMemoryFiles({ activeOnly: true }).forEach((file) => inputs.push(clioTalkFileDescriptor(file, { kind: "project-memory" })));
+    getProjectMemoryFiles({ activeOnly: true }).forEach((/** @type {any} */ file) => inputs.push(clioTalkFileDescriptor(file, { kind: "project-memory" })));
   }
-  [...(window.nextTaskRetrospectiveIds || [])].forEach((id) => {
-    const file = getProjectFiles().find((item) => item.id === id && item.artifactKind === "retrospective");
+  [...(window.nextTaskRetrospectiveIds || [])].forEach((/** @type {any} */ id) => {
+    const file = getProjectFiles().find((/** @type {any} */ item) => item.id === id && item.artifactKind === "retrospective");
     if (file) inputs.push(clioTalkFileDescriptor(file, { kind: "retrospective" }));
   });
   const seen = new Set();
-  return inputs.filter((input) => {
+  return inputs.filter((/** @type {any} */ input) => {
     const key = input.id || `${input.kind}:${input.name}`;
     if (seen.has(key)) return false;
     seen.add(key);
@@ -971,16 +1127,16 @@ function getClioTalkPendingInputDescriptors(options = {}) {
 // matters — it is the only place the product's central rule appears as a
 // running total rather than as a per-message state.
 function renderClioTalkTally() {
-  const tally = document.querySelector("#clio-tally");
+  const tally = /** @type {HTMLElement | null} */ (document.querySelector("#clio-tally"));
   if (!tally) return;
-  const turns = conversation.filter((message) => ["user", "assistant"].includes(message.role)).length;
-  const replies = conversation.filter((message) => message.role === "assistant");
-  const unkept = replies.filter((message) => (
+  const turns = conversation.filter((/** @type {any} */ message) => ["user", "assistant"].includes(message.role)).length;
+  const replies = conversation.filter((/** @type {any} */ message) => message.role === "assistant");
+  const unkept = replies.filter((/** @type {any} */ message) => (
     !["inserted", "clipped", "saved"].includes(String(message?.replyReceipt?.state || "temporary"))
   )).length;
   const basis = new Set();
-  replies.forEach((message) => {
-    (message.grounding?.sources || []).forEach((source) => basis.add(source.key || source.label || ""));
+  replies.forEach((/** @type {any} */ message) => {
+    (message.grounding?.sources || []).forEach((/** @type {any} */ source) => basis.add(source.key || source.label || ""));
   });
   basis.delete("");
 
@@ -991,13 +1147,13 @@ function renderClioTalkTally() {
   }
   tally.hidden = false;
   const counts = document.createElement("span");
-  counts.textContent = t("clio_tally_counts", turns, basis.size);
+  counts.textContent = tr("clio_tally_counts", turns, basis.size);
   tally.append(counts);
   if (unkept > 0) {
     const unkeptButton = document.createElement("button");
     unkeptButton.type = "button";
     unkeptButton.className = "clio-tally-unkept";
-    unkeptButton.textContent = t("clio_tally_unkept", unkept);
+    unkeptButton.textContent = tr("clio_tally_unkept", unkept);
     unkeptButton.onclick = () => {
       const first = messagesEl?.querySelector('.message.assistant[data-reply-state="temporary"]');
       first?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -1007,13 +1163,13 @@ function renderClioTalkTally() {
 }
 
 function renderClioTalkFileBar() {
-  const button = document.querySelector("#clio-chat-file-link");
-  const name = document.querySelector("#clio-chat-file-name");
-  const path = document.querySelector("#clio-chat-file-path");
+  const button = /** @type {HTMLButtonElement | null} */ (document.querySelector("#clio-chat-file-link"));
+  const name = /** @type {HTMLElement | null} */ (document.querySelector("#clio-chat-file-name"));
+  const path = /** @type {HTMLElement | null} */ (document.querySelector("#clio-chat-file-path"));
   if (!button || !name || !path) return;
   const file = typeof getActiveConversationFile === "function" ? getActiveConversationFile() : null;
   const project = getActiveProject();
-  const keepButton = document.querySelector("#clio-keep-temporary");
+  const keepButton = /** @type {HTMLElement | null} */ (document.querySelector("#clio-keep-temporary"));
   // SideAsk and "temporary conversation" were two names for one state. The
   // info bar now carries the single fact that separates them — whether this
   // conversation is bound to a window — and both render the same way.
@@ -1021,10 +1177,10 @@ function renderClioTalkFileBar() {
   if (clioTalkTemporaryMode) {
     button.hidden = false;
     button.disabled = true;
-    name.textContent = t("clio_temporary_chat");
+    name.textContent = tr("clio_temporary_chat");
     path.textContent = sideAskEnabled && !isMultiFinderMode()
-      ? t("clio_temporary_chat_bound", sideAskSourceDisplayLabel())
-      : t("clio_temporary_chat_path");
+      ? tr("clio_temporary_chat_bound", sideAskSourceDisplayLabel())
+      : tr("clio_temporary_chat_path");
     button.title = path.textContent;
     return;
   }
@@ -1036,25 +1192,25 @@ function renderClioTalkFileBar() {
   // is the time of the save rather than the time the window opened.
   const started = Array.isArray(conversation) && conversation.length > 0;
   name.textContent = file?.name
-    || (project ? (started ? getPendingClioTalkFileName() : t("clio_chat_file_waiting")) : t("clio_chat_file_no_project"));
+    || (project ? (started ? getPendingClioTalkFileName() : tr("clio_chat_file_waiting")) : tr("clio_chat_file_no_project"));
   path.textContent = file
     ? clioTalkProjectObjectPath(file)
-    : (project && started ? t("clio_chat_file_path_pending", clioTalkPendingObjectPath()) : "");
+    : (project && started ? tr("clio_chat_file_path_pending", clioTalkPendingObjectPath()) : "");
   button.title = path.textContent || name.textContent;
 }
 
 function syncClioTalkConnectTitlebar() {
-  const button = document.getElementById("clio-connect-ai");
+  const button = /** @type {HTMLElement | null} */ (document.getElementById("clio-connect-ai"));
   if (!button) return;
   const ready = clioTalkModelReady();
   const resolving = !ready && ["idle", "resolving"].includes(window.AISystem6ClioProvider?.snapshot?.()?.status || "idle");
   button.hidden = ready || resolving;
-  button.textContent = t("clio_connect_ai");
+  button.textContent = tr("clio_connect_ai");
 }
 
 function syncClioTalkSendButton() {
   syncClioTalkConnectTitlebar();
-  const sendButton = form?.querySelector("#send");
+  const sendButton = /** @type {HTMLButtonElement | null} */ (form?.querySelector("#send") || null);
   if (!sendButton) return;
   if (sendButton.dataset.mode === "stop") {
     sendButton.disabled = false;
@@ -1068,8 +1224,12 @@ function syncClioTalkSendButton() {
   sendButton.disabled = (!clioTalkModelReady() && !canResolve && !agent) || isBusy || !String(promptInput?.value || "").trim();
 }
 
+/**
+ * @param {any} isBusy
+ * @returns {any}
+ */
 function setComposerSubmitMode(isBusy) {
-  const button = form?.querySelector("#send");
+  const button = /** @type {HTMLButtonElement | null} */ (form?.querySelector("#send") || null);
   if (!button) return;
   const mode = isBusy ? "stop" : "send";
   button.dataset.mode = mode;
@@ -1077,16 +1237,16 @@ function setComposerSubmitMode(isBusy) {
   button.classList.toggle("is-stop", isBusy);
   button.dataset.i18nAriaLabel = mode;
   button.dataset.i18nTitle = mode;
-  button.setAttribute("aria-label", t(mode));
-  button.title = t(mode);
+  button.setAttribute("aria-label", tr(mode));
+  button.title = tr(mode);
   // The balloon has to follow the button. Left on the Send text, it described
   // sending while the control did the opposite, and the stop balloon is also
   // where a writer learns that Esc and Command-period reach the same brake.
   button.dataset.balloonHelp = isBusy ? "balloon_clio_stop" : "balloon_clio_send";
-  const label = button.querySelector(".composer-submit-label");
+  const label = /** @type {HTMLElement | null} */ (button.querySelector(".composer-submit-label"));
   if (label) {
     label.dataset.i18n = mode;
-    label.textContent = t(mode);
+    label.textContent = tr(mode);
   }
   if (isBusy) button.disabled = false;
   else syncClioTalkSendButton();
@@ -1114,16 +1274,16 @@ const CLIO_ENTRY_SHELF_INPUT_KINDS = new Set(["input", "scrap"]);
 
 function renderClioTalkRunAssembly() {
   syncClioTalkSendButton();
-  const loadout = document.querySelector("#clio-entry-loadout");
+  const loadout = /** @type {HTMLButtonElement | null} */ (document.querySelector("#clio-entry-loadout"));
   if (!loadout) return;
   const inputs = getClioTalkPendingInputDescriptors({ temporaryChat: clioTalkTemporaryMode })
-    .filter((entry) => !CLIO_ENTRY_AMBIENT_INPUT_KINDS.has(entry.kind) && !CLIO_ENTRY_SHELF_INPUT_KINDS.has(entry.kind));
+    .filter((/** @type {any} */ entry) => !CLIO_ENTRY_AMBIENT_INPUT_KINDS.has(entry.kind) && !CLIO_ENTRY_SHELF_INPUT_KINDS.has(entry.kind));
   const skills = getClioTalkPendingSkillDescriptors(promptInput?.value || "", { temporaryChat: clioTalkTemporaryMode });
-  const webSearchEntry = clioWebSearchToggleActive() ? [{ name: t("clio_entry_web_search") }] : [];
-  const carried = [...webSearchEntry, ...inputs, ...skills].map((entry) => entry.label || entry.name).filter(Boolean);
-  loadout.textContent = carried.length ? t("clio_entry_carrying", carried.join(" · ")) : "";
-  loadout.title = carried.length ? `${loadout.textContent}\n${t("clio_entry_carrying_help")}` : "";
-  loadout.setAttribute("aria-label", carried.length ? `${loadout.textContent} — ${t("clio_entry_carrying_help")}` : "");
+  const webSearchEntry = clioWebSearchToggleActive() ? [{ name: tr("clio_entry_web_search") }] : [];
+  const carried = [...webSearchEntry, ...inputs, ...skills].map((/** @type {any} */ entry) => entry.label || entry.name).filter(Boolean);
+  loadout.textContent = carried.length ? tr("clio_entry_carrying", carried.join(" · ")) : "";
+  loadout.title = carried.length ? `${loadout.textContent}\n${tr("clio_entry_carrying_help")}` : "";
+  loadout.setAttribute("aria-label", carried.length ? `${loadout.textContent} — ${tr("clio_entry_carrying_help")}` : "");
   loadout.disabled = !carried.length;
   renderClioTalkFileBar();
   renderClioTalkTally();
@@ -1131,10 +1291,14 @@ function renderClioTalkRunAssembly() {
 
 // Invocation receipts own snapshots. The window fields are only the latest
 // Context Panel view; another task finishing cannot change an older receipt.
+/**
+ * @param {any} value
+ * @returns {any}
+ */
 function clioTaskSnapshot(value) {
   if (value == null) return value;
   const copy = JSON.parse(JSON.stringify(value));
-  const freeze = (item) => {
+  const freeze = (/** @type {any} */ item) => {
     if (item && typeof item === "object") {
       Object.values(item).forEach(freeze);
       Object.freeze(item);
@@ -1144,6 +1308,10 @@ function clioTaskSnapshot(value) {
   return freeze(copy);
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function createClioTaskInvocation(options = {}) {
   const invocation = {
     id: crypto.randomUUID(),
@@ -1163,6 +1331,12 @@ function createClioTaskInvocation(options = {}) {
   return invocation;
 }
 
+/**
+ * @param {any} invocation
+ * @param {any} signal
+ * @param {any} [requireProjectMatch]
+ * @returns {any}
+ */
 function assertClioTaskInvocationActive(invocation, signal, requireProjectMatch = false) {
   if (signal?.aborted || (requireProjectMatch && invocation
       && invocation.projectId !== String(activeProjectId || ""))) {
@@ -1172,6 +1346,11 @@ function assertClioTaskInvocationActive(invocation, signal, requireProjectMatch 
   }
 }
 
+/**
+ * @param {any} invocation
+ * @param {any} [patch]
+ * @returns {any}
+ */
 function updateClioTaskInvocation(invocation, patch = {}) {
   if (!invocation) return null;
   if (Object.hasOwn(patch, "servedModel") && invocation.contextManifest) {
@@ -1189,9 +1368,14 @@ function updateClioTaskInvocation(invocation, patch = {}) {
   return invocation.runManifest;
 }
 
+/**
+ * @param {any} payload
+ * @param {any} invocation
+ * @returns {any}
+ */
 function recordContextLoadout(payload, invocation) {
   const messages = Array.isArray(payload?.messages) ? payload.messages : [];
-  const entries = messages.map((message, index) => {
+  const entries = messages.map((/** @type {any} */ message, /** @type {any} */ index) => {
     const rawContent = message?.content || "";
     const content = modelMessageContentReceipt(rawContent);
     const kind = /Project Memory|项目长期记忆/.test(content) ? "project-memory"
@@ -1203,19 +1387,19 @@ function recordContextLoadout(payload, invocation) {
     return { id: `${kind}:${index}`, kind, label: kind, estimatedTokens: estimateTokenCount(rawContent) + 6, content };
   });
   const skipped = (invocation?.assembly?.contextItems || [])
-    .filter((item) => item.included === false || item.excluded)
-    .map((item) => ({ id: item.id || getContextSourceKey(item), kind: "skipped", label: contextSourceLabel(item), estimatedTokens: 0, reason: item.excluded ? "disabled by user" : "budget or ranking" }));
+    .filter((/** @type {any} */ item) => item.included === false || item.excluded)
+    .map((/** @type {any} */ item) => ({ id: item.id || getContextSourceKey(item), kind: "skipped", label: contextSourceLabel(item), estimatedTokens: 0, reason: item.excluded ? "disabled by user" : "budget or ranking" }));
   // C08: compaction coverage rides the loadout (built by the lazy module).
   const compaction = window.AISystem6ChatCompaction?.compactionCoverage(compressedConversationMemory) || null;
   const loadout = {
     capturedAt: new Date().toISOString(), entries, skipped, compaction,
-    promptTokens: entries.reduce((sum, entry) => sum + entry.estimatedTokens, 0),
+    promptTokens: entries.reduce((/** @type {any} */ sum, /** @type {any} */ entry) => sum + entry.estimatedTokens, 0),
     contextTokens: Number(invocation?.contextBudget?.contextTokens || 0),
   };
-  const promptFiles = (invocation?.assembly?.promptFiles || []).map((file) => ({ ...file }));
-  const labelPromptMessage = (message, index) => {
+  const promptFiles = (invocation?.assembly?.promptFiles || []).map((/** @type {any} */ file) => ({ ...file }));
+  const labelPromptMessage = (/** @type {any} */ message, /** @type {any} */ index) => {
     const content = modelMessageContentReceipt(message?.content || "");
-    const matchedFile = promptFiles.find((file) => file.hash === clioRunHash(content));
+    const matchedFile = promptFiles.find((/** @type {any} */ file) => file.hash === clioRunHash(content));
     if (matchedFile) return matchedFile.name;
     if (content.includes(window.AISystem6SystemIntegrity?.marker || "\u0000")) return "System Integrity · runtime";
     if (content.includes(window.AISystem6Humanizer?.marker || "\u0000")) return "Humanizer · runtime";
@@ -1225,7 +1409,7 @@ function recordContextLoadout(payload, invocation) {
     if (/retrospective files|复盘文件/.test(content)) return "Retrospective Envelope · runtime";
     return `Application message ${index + 1}`;
   };
-  const messageStack = messages.map((message, index) => ({
+  const messageStack = messages.map((/** @type {any} */ message, /** @type {any} */ index) => ({
     index,
     role: String(message?.role || ""),
     label: labelPromptMessage(message, index),
@@ -1245,7 +1429,7 @@ function recordContextLoadout(payload, invocation) {
     documentId: invocation?.documentId || "",
     schemaVersion: 1,
     scope: "application-supplied",
-    scopeNote: t("clio_run_runtime_note"),
+    scopeNote: tr("clio_run_runtime_note"),
     capturedAt: new Date().toISOString(),
     taskKind: String(payload?.ai_system6_task_kind || "chat"),
     model: String(payload?._cloud_model || payload?.model || ""),
@@ -1259,13 +1443,13 @@ function recordContextLoadout(payload, invocation) {
       stream: !!payload?.stream,
     },
     promptFiles,
-    policyFiles: promptFiles.filter((file) => file.kind === "policy"),
-    promptStack: messageStack.filter((message) => message.role === "system"),
+    policyFiles: promptFiles.filter((/** @type {any} */ file) => file.kind === "policy"),
+    promptStack: messageStack.filter((/** @type {any} */ message) => message.role === "system"),
     messageStack,
-    skillFiles: (invocation?.assembly?.skillFiles || []).map((file) => ({ ...file })),
+    skillFiles: (invocation?.assembly?.skillFiles || []).map((/** @type {any} */ file) => ({ ...file })),
     harnessFile: invocation?.assembly?.harnessFile || null,
-    inputFiles: (invocation?.assembly?.inputFiles || []).map((file) => ({ ...file })),
-    imageInputs: (invocation?.assembly?.imageInputs || []).map((input) => ({ ...input })),
+    inputFiles: (invocation?.assembly?.inputFiles || []).map((/** @type {any} */ file) => ({ ...file })),
+    imageInputs: (invocation?.assembly?.imageInputs || []).map((/** @type {any} */ input) => ({ ...input })),
     contextManifest,
     productHelpTopics: clioProductHelpReceipt(),
   };
@@ -1281,6 +1465,10 @@ function recordContextLoadout(payload, invocation) {
   scheduleRenderTasks("contextPanel");
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function resetClioTalkRuntimeState(options = {}) {
   clearClioImageInputs({ persist: false });
   conversation.length = 0;
@@ -1324,7 +1512,7 @@ function resetClioTalkRuntimeState(options = {}) {
 
 function snapshotClioTalkRuntimeState() {
   return {
-    conversation: conversation.map((item) => ({ ...item })),
+    conversation: conversation.map((/** @type {any} */ item) => ({ ...item })),
     activeChatFileId,
     compressedConversationMemory: { ...compressedConversationMemory },
     attachedClipIds: [...attachedClipIds],
@@ -1336,11 +1524,15 @@ function snapshotClioTalkRuntimeState() {
   };
 }
 
+/**
+ * @param {any} [state]
+ * @returns {any}
+ */
 function restoreClioTalkRuntimeState(state = null) {
   clioTalkTemporaryMode = false;
   resetClioTalkRuntimeState({ clearPrompt: true });
   if (!state) return false;
-  conversation.push(...(Array.isArray(state.conversation) ? state.conversation : []).map((item) => ({
+  conversation.push(...(Array.isArray(state.conversation) ? state.conversation : []).map((/** @type {any} */ item) => ({
     ...item,
     id: String(item.id || crypto.randomUUID()),
     role: item.role === "assistant" ? "assistant" : "user",
@@ -1378,7 +1570,7 @@ function restoreClioTalkRuntimeState(state = null) {
   } else {
     compressedConversationMemory = { text: "", sourceMessages: 0, updatedAt: "" };
   }
-  (Array.isArray(state.attachedClipIds) ? state.attachedClipIds : []).forEach((id) => attachedClipIds.add(id));
+  (Array.isArray(state.attachedClipIds) ? state.attachedClipIds : []).forEach((/** @type {any} */ id) => attachedClipIds.add(id));
   window.nextTaskInputFileIds = new Set(
     Array.isArray(state.nextTaskInputFileIds) ? state.nextTaskInputFileIds : []
   );
@@ -1413,10 +1605,14 @@ function isSideAskClioTalkActive() {
 
 function clioTalkAssistantDisplayName() {
   return sideAskEnabled && !isMultiFinderMode()
-    ? t("sideask")
-    : t("assistant");
+    ? tr("sideask")
+    : tr("assistant");
 }
 
+/**
+ * @param {any} [anchorAppId]
+ * @returns {any}
+ */
 function enterSideAskClioTalkSession(anchorAppId = sideAskAnchorAppId || "teachText") {
   const anchor = anchorAppId || "teachText";
   if (sideAskClioTalkSession) {
@@ -1432,6 +1628,10 @@ function enterSideAskClioTalkSession(anchorAppId = sideAskAnchorAppId || "teachT
   return true;
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function exitSideAskClioTalkSession(options = {}) {
   if (!sideAskClioTalkSession) {
     if (options.clear === true) resetClioTalkRuntimeState({ clearPrompt: true });
@@ -1451,6 +1651,10 @@ function enterQuickDraftClioTalkSession() {
   return enterSideAskClioTalkSession("quickDraft");
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function exitQuickDraftClioTalkSession(options = {}) {
   if (!isQuickDraftClioTalkActive()) {
     if (options.clear === true) resetClioTalkRuntimeState({ clearPrompt: true });
@@ -1469,68 +1673,70 @@ function formatQuickDraftForClioTalk() {
   const record = currentQuickDraftForClioTalk();
   const setupRecord = record.setup && typeof record.setup === "object" ? record.setup : {};
   const launchDayFormat = setupRecord.scenario === "first-day-hands-on" || setupRecord.scenario === "hands-on-review";
+  /** @type {any} */
   const lines = [];
+  /** @param {any} heading @param {any} body @param {number} [limit] */
   const pushSection = (heading, body, limit = 10000) => {
     const text = String(body || "").trim();
     if (!text) return;
     lines.push(`## ${heading}`, clipContextContent(text, limit), "");
   };
 
-  pushSection(t(launchDayFormat ? "quick_draft_first_day_title" : "quick_draft_title"), record.title, 1200);
-  pushSection(t("quick_draft_draft_label"), record.body, 12000);
-  pushSection(t("quick_draft_thesis_label"), setupRecord.thesis, 2400);
+  pushSection(tr(launchDayFormat ? "quick_draft_first_day_title" : "quick_draft_title"), record.title, 1200);
+  pushSection(tr("quick_draft_draft_label"), record.body, 12000);
+  pushSection(tr("quick_draft_thesis_label"), setupRecord.thesis, 2400);
   if (launchDayFormat) {
-    pushSection(t("quick_draft_first_day_subject"), setupRecord.firstDaySubject || record.title, 1200);
-    pushSection(t("quick_draft_hands_on"), setupRecord.handsOnNotes, 6000);
-    pushSection(t("quick_draft_official_materials"), setupRecord.officialMaterials, 9000);
-    pushSection(t("quick_draft_unavailable"), setupRecord.unavailableNotes, 4000);
-    pushSection(t("quick_draft_audience_concerns"), setupRecord.audienceConcerns, 3000);
-    pushSection(t("quick_draft_first_impression"), setupRecord.firstImpression, 2400);
+    pushSection(tr("quick_draft_first_day_subject"), setupRecord.firstDaySubject || record.title, 1200);
+    pushSection(tr("quick_draft_hands_on"), setupRecord.handsOnNotes, 6000);
+    pushSection(tr("quick_draft_official_materials"), setupRecord.officialMaterials, 9000);
+    pushSection(tr("quick_draft_unavailable"), setupRecord.unavailableNotes, 4000);
+    pushSection(tr("quick_draft_audience_concerns"), setupRecord.audienceConcerns, 3000);
+    pushSection(tr("quick_draft_first_impression"), setupRecord.firstImpression, 2400);
   }
   const intake = record.intake && typeof record.intake === "object" ? record.intake : {};
   const ventLog = Array.isArray(intake.ventLog) ? intake.ventLog : [];
   const chatMaterials = Array.isArray(intake.chatMaterials) ? intake.chatMaterials : [];
   const stanceCandidates = Array.isArray(intake.stanceCandidates) ? intake.stanceCandidates : [];
   pushSection(
-    t("quick_draft_vent_log"),
-    ventLog.map((entry, index) => `${index + 1}. ${entry?.text || entry}`).join("\n"),
+    tr("quick_draft_vent_log"),
+    ventLog.map((/** @type {any} */ entry, /** @type {any} */ index) => `${index + 1}. ${entry?.text || entry}`).join("\n"),
     6000
   );
   pushSection(
-    t("quick_draft_chat_materials"),
-    chatMaterials.map((item, index) => [
+    tr("quick_draft_chat_materials"),
+    chatMaterials.map((/** @type {any} */ item, /** @type {any} */ index) => [
       `### ${item?.name || `Chat ${index + 1}`}`,
       `Platform: ${item?.platform || "generic-chat"}`,
       item?.text || "",
     ].filter(Boolean).join("\n")).join("\n\n"),
     9000
   );
-  pushSection(t("quick_draft_stance_candidates"), stanceCandidates.join("\n"), 2400);
-  pushSection(t("quick_draft_outline_seed"), intake.outlineSeed || "", 6000);
+  pushSection(tr("quick_draft_stance_candidates"), stanceCandidates.join("\n"), 2400);
+  pushSection(tr("quick_draft_outline_seed"), intake.outlineSeed || "", 6000);
   const strategyReport = record.strategy && typeof record.strategy === "object" ? record.strategy : {};
-  pushSection(t("quick_draft_editorial_strategy"), strategyReport.editorial, 4000);
-  pushSection(t("quick_draft_material_ledger"), strategyReport.materialLedger, 5000);
-  pushSection(t("quick_draft_adoption_table"), strategyReport.adoptionTable, 5000);
+  pushSection(tr("quick_draft_editorial_strategy"), strategyReport.editorial, 4000);
+  pushSection(tr("quick_draft_material_ledger"), strategyReport.materialLedger, 5000);
+  pushSection(tr("quick_draft_adoption_table"), strategyReport.adoptionTable, 5000);
   const setup = [
-    setupRecord.scenario ? `${t("quick_draft_format")}: ${setupRecord.scenario}` : "",
-    setupRecord.targetDuration ? `${t(setupRecord.scenario === "bili-dynamic" ? "quick_draft_word_count" : "quick_draft_duration")}: ${setupRecord.targetDuration}` : "",
-    setupRecord.tone ? `${t("quick_draft_tone")}: ${setupRecord.tone}` : "",
-    setupRecord.mustInclude ? `${t("quick_draft_must_include")}: ${setupRecord.mustInclude}` : "",
-    setupRecord.mustAvoid ? `${t("quick_draft_must_avoid")}: ${setupRecord.mustAvoid}` : "",
+    setupRecord.scenario ? `${tr("quick_draft_format")}: ${setupRecord.scenario}` : "",
+    setupRecord.targetDuration ? `${tr(setupRecord.scenario === "bili-dynamic" ? "quick_draft_word_count" : "quick_draft_duration")}: ${setupRecord.targetDuration}` : "",
+    setupRecord.tone ? `${tr("quick_draft_tone")}: ${setupRecord.tone}` : "",
+    setupRecord.mustInclude ? `${tr("quick_draft_must_include")}: ${setupRecord.mustInclude}` : "",
+    setupRecord.mustAvoid ? `${tr("quick_draft_must_avoid")}: ${setupRecord.mustAvoid}` : "",
   ].filter(Boolean).join("\n");
   pushSection(currentLanguage === "zh" ? "出稿设置" : "Draft Settings", setup, 2000);
-  pushSection(t("quick_draft_sources_label"), setupRecord.pastedSources, 9000);
-  pushSection(t("quick_draft_first_day_annotated_hands_on"), record.annotations.firsthand, 6000);
-  pushSection(t("quick_draft_first_day_annotated_official"), record.annotations.official, 4000);
-  pushSection(t("quick_draft_first_day_annotated_uncertain"), record.annotations.uncertainty, 4000);
-  pushSection(t("quick_draft_first_day_annotated_followup"), record.annotations.followup, 4000);
+  pushSection(tr("quick_draft_sources_label"), setupRecord.pastedSources, 9000);
+  pushSection(tr("quick_draft_first_day_annotated_hands_on"), record.annotations.firsthand, 6000);
+  pushSection(tr("quick_draft_first_day_annotated_official"), record.annotations.official, 4000);
+  pushSection(tr("quick_draft_first_day_annotated_uncertain"), record.annotations.uncertainty, 4000);
+  pushSection(tr("quick_draft_first_day_annotated_followup"), record.annotations.followup, 4000);
 
   if (record.materials.length) {
     const sourceMap = record.materials
-      .map((item) => `- ${item.label || item.id || ""}`.trim())
-      .filter((item) => item !== "-")
+      .map((/** @type {any} */ item) => `- ${item.label || item.id || ""}`.trim())
+      .filter((/** @type {any} */ item) => item !== "-")
       .join("\n");
-    pushSection(t("quick_draft_source_map"), sourceMap, 2000);
+    pushSection(tr("quick_draft_source_map"), sourceMap, 2000);
   }
   return lines.join("\n").trim()
     || (currentLanguage === "zh"
@@ -1540,6 +1746,10 @@ function formatQuickDraftForClioTalk() {
 
 // A lazy app can register itself as a retrieval anchor (prepare, grounding,
 // context, label, reveal); 潮汐信笺 does (app/core/aaron-blog-grounding.js).
+/**
+ * @param {any} [id]
+ * @returns {any}
+ */
 function anchorHook(id = sideAskAnchorAppId) {
   return sideAskEnabled && !isMultiFinderMode() ? window.AISystem6SideAskAnchors?.[id] : null;
 }
@@ -1548,37 +1758,42 @@ function clioTalkSideAskGroundingSource() {
   if (!sideAskEnabled || isMultiFinderMode()) return null;
   const anchor = sideAskAnchorAppId || "teachText";
   if (anchor === "quickDraft") {
-    return { key: "sideask:quickDraft", citation: "", label: t("quick_draft_label"), kind: "sideask" };
+    return { key: "sideask:quickDraft", citation: "", label: tr("quick_draft_label"), kind: "sideask" };
   }
   if (anchor === "teachText") {
     const title = typeof getTeachTextDocumentName === "function"
-      ? getTeachTextDocumentName({ fallback: teachTextNameInput?.value?.trim() || t("teachtext_label") })
-      : t("teachtext_label");
-    return { key: "sideask:teachText", citation: "", label: `${t("teachtext_label")} / ${title}`, kind: "sideask" };
+      ? getTeachTextDocumentName({ fallback: teachTextNameInput?.value?.trim() || tr("teachtext_label") })
+      : tr("teachtext_label");
+    return { key: "sideask:teachText", citation: "", label: `${tr("teachtext_label")} / ${title}`, kind: "sideask" };
   }
   if (anchor === "reader" && currentReaderPage) {
-    return { key: "sideask:reader", citation: "", label: `${t("reader")} / ${currentReaderPage.title || t("reader")}`, kind: "sideask" };
+    return { key: "sideask:reader", citation: "", label: `${tr("reader")} / ${currentReaderPage.title || tr("reader")}`, kind: "sideask" };
   }
-  if (anchor === "scrapbook") return { key: "sideask:scrapbook", citation: "", label: t("scrapbook"), kind: "sideask" };
+  if (anchor === "scrapbook") return { key: "sideask:scrapbook", citation: "", label: tr("scrapbook"), kind: "sideask" };
   if (anchor === "docMap" && currentDocMap) {
-    return { key: "sideask:docMap", citation: "", label: `${t("docmap")} / ${currentDocMap.sourceLabel || t("docmap")}`, kind: "sideask" };
+    return { key: "sideask:docMap", citation: "", label: `${tr("docmap")} / ${currentDocMap.sourceLabel || tr("docmap")}`, kind: "sideask" };
   }
-  if (anchor === "clioStage" && typeof clioStageState !== "undefined" && clioStageState?.source?.markdown) {
-    return { key: "sideask:clioStage", citation: "", label: `${t("clio_stage_label")} / ${clioStageState.source.title || t("clio_stage_label")}`, kind: "sideask" };
+  const stageDeck = anchor === "clioStage" ? window.AISystem6ClioStage?.auditContext?.().state : null;
+  if (anchor === "clioStage" && stageDeck?.source?.markdown) {
+    return { key: "sideask:clioStage", citation: "", label: `${tr("clio_stage_label")} / ${stageDeck.source.title || tr("clio_stage_label")}`, kind: "sideask" };
   }
   if (anchor === "clioChart" && window.AISystem6ClioChart?.sideAskContext?.()) {
-    return { key: "sideask:clioChart", citation: "", label: t("clio_chart_label"), kind: "sideask" };
+    return { key: "sideask:clioChart", citation: "", label: tr("clio_chart_label"), kind: "sideask" };
   }
-  if (anchor === "timeMachine" && typeof currentTimeMachinePage !== "undefined" && currentTimeMachinePage?.reader?.text) {
-    const page = currentTimeMachinePage;
-    return { key: "sideask:timeMachine", citation: "", label: `${t("time_machine")} / ${page.reader.title || page.title || t("time_machine")}`, kind: "sideask" };
+  if (anchor === "timeMachine" && typeof currentTimeMachinePage !== "undefined" && /** @type {any} */ (currentTimeMachinePage)?.reader?.text) {
+    const page = /** @type {any} */ (currentTimeMachinePage);
+    return { key: "sideask:timeMachine", citation: "", label: `${tr("time_machine")} / ${page.reader.title || page.title || tr("time_machine")}`, kind: "sideask" };
   }
   return null;
 }
 
+/**
+ * @param {any} [sources]
+ * @returns {any}
+ */
 function uniqueClioTalkGroundingSources(sources = []) {
   const seen = new Set();
-  return sources.filter((source) => {
+  return sources.filter((/** @type {any} */ source) => {
     if (!source?.label) return false;
     const key = source.key || source.label;
     if (seen.has(key)) return false;
@@ -1594,12 +1809,21 @@ function isChatConversationTaskKind(taskKind = "chat") {
   return kind === "chat" || kind === "sideask" || kind === "side-ask" || kind === "";
 }
 
+/**
+ * @param {any} [taskKind]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function isClioTalkAnswerContractTask(taskKind = "chat", options = {}) {
   if (options.skipContext === true) return false;
   const kind = String(taskKind || "chat").toLowerCase();
   return !/writing-tool|translation|reader|scrapbook|docmap-question|clio-stage|slides|marp|dictation|speech|transcript/.test(kind);
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function captureClioTalkGroundingSnapshot(options = {}) {
   if (!isClioTalkAnswerContractTask(options.taskKind || "chat", options)) return null;
   const temporaryChat = options.temporaryChat === true || clioTalkTemporaryMode;
@@ -1627,15 +1851,16 @@ function captureClioTalkGroundingSnapshot(options = {}) {
     ...(endfieldSourceGrounding?.sources || []),
     ...clioTalkAttachedClipSources(),
     ...usedContextItems.map(formatClioTalkGroundingSource),
-    ...[...(window.lastTaskRetrospectiveIds || [])].map((id) => {
-      const file = getProjectFiles().find((item) => item.id === id && item.artifactKind === "retrospective");
+    ...[...(window.lastTaskRetrospectiveIds || [])].map((/** @type {any} */ id) => {
+      const file = getProjectFiles().find((/** @type {any} */ item) => item.id === id && item.artifactKind === "retrospective");
       return file ? { key: `retrospective:${file.id}`, label: file.name, kind: "retrospective" } : null;
     }).filter(Boolean),
-    ...[...(window.lastTaskSkillIds || [])].map((id) => {
-      const file = getProjectFiles().find((item) => item.id === id && item.artifactKind === "ai-skill");
-      return file ? { key: `skill:${file.id}`, label: `${file.skillManifest?.name || file.name} v${file.skillManifest?.version || ""}`, kind: "skill" } : null;
+    ...[...(window.lastTaskSkillIds || [])].map((/** @type {any} */ id) => {
+      const file = getProjectFiles().find((/** @type {any} */ item) => item.id === id && item.artifactKind === "ai-skill");
+      const manifest = /** @type {any} */ (file)?.skillManifest;
+      return file ? { key: `skill:${file.id}`, label: `${manifest?.name || file.name} v${manifest?.version || ""}`, kind: "skill" } : null;
     }).filter(Boolean),
-    ...(window.lastTaskExplicitInputFiles || []).map((file) => ({
+    ...(window.lastTaskExplicitInputFiles || []).map((/** @type {any} */ file) => ({
       key: `input:${file.id || file.name}`,
       label: file.name,
       kind: file.kind || "input",
@@ -1652,14 +1877,14 @@ function captureClioTalkGroundingSnapshot(options = {}) {
     || hasMountedFileDiskContext()
   );
   const missing = contextWasRequested && !sources.length
-    ? [t("clio_grounding_missing_no_relevant_sources")]
+    ? [tr("clio_grounding_missing_no_relevant_sources")]
     : [];
   // A capped tool loop is a kind of missing, so it is stated in the slot that
   // already exists for missing things rather than in furniture of its own.
   // Silence here would be the System Integrity rule inverted: the answer is
   // shorter than the question deserved and nothing on screen says so.
   if (window.lastWritingAgentGenerated?.toolLoopTruncated === true) {
-    missing.push(t("clio_grounding_reading_capped"));
+    missing.push(tr("clio_grounding_reading_capped"));
   }
   return {
     sources: sources.slice(0, anchorGrounding ? 24 : 4),
@@ -1668,7 +1893,7 @@ function captureClioTalkGroundingSnapshot(options = {}) {
     contextPanelAvailable: !!(sources.length || lastRetrievedContextItems?.length || lastContextBudget),
     usedContext: !!sources.length,
     projectMemoryIds: !temporaryChat && typeof getProjectMemoryFiles === "function"
-      ? getProjectMemoryFiles({ activeOnly: true }).map((file) => file.id)
+      ? getProjectMemoryFiles({ activeOnly: true }).map((/** @type {any} */ file) => file.id)
       : [],
   };
 }
@@ -1677,10 +1902,15 @@ function captureClioTalkGroundingSnapshot(options = {}) {
 // per file, each openable — rather than as a run-on line of grey small print.
 // When nothing was used, that is stated outright: silence would let the reader
 // assume grounding that never happened.
+/**
+ * @param {any} item
+ * @param {any} grounding
+ * @returns {any}
+ */
 function appendMessageGrounding(item, grounding) {
   item.querySelector(".message-grounding-strip")?.remove();
   if (!grounding) return;
-  const body = item.querySelector(".message-content");
+  const body = messageBody(item);
   if (!body) return;
 
   const strip = document.createElement("div");
@@ -1689,12 +1919,12 @@ function appendMessageGrounding(item, grounding) {
 
   const label = document.createElement("span");
   label.className = "message-grounding-label";
-  label.textContent = t("clio_grounding_label");
+  label.textContent = tr("clio_grounding_label");
   strip.append(label);
 
   const sources = Array.isArray(grounding.sources) ? grounding.sources : [];
   if (sources.length) {
-    sources.forEach((source, index) => {
+    sources.forEach((/** @type {any} */ source, /** @type {any} */ index) => {
       const chip = document.createElement("button");
       chip.type = "button";
       chip.className = "clio-basis-chip";
@@ -1711,20 +1941,20 @@ function appendMessageGrounding(item, grounding) {
     if (grounding.sourceCount > sources.length) {
       const more = document.createElement("span");
       more.className = "message-grounding-more";
-      more.textContent = t("clio_grounding_more_sources", grounding.sourceCount - sources.length);
+      more.textContent = tr("clio_grounding_more_sources", grounding.sourceCount - sources.length);
       strip.append(more);
     }
   } else {
     const none = document.createElement("span");
     none.className = "message-grounding-none";
-    none.textContent = t("clio_grounding_none_stated");
+    none.textContent = tr("clio_grounding_none_stated");
     strip.append(none);
   }
 
   if (grounding.missing?.length) {
     const missing = document.createElement("span");
     missing.className = "message-grounding-more";
-    missing.textContent = `${t("clio_grounding_missing")}: ${grounding.missing.join(" · ")}`;
+    missing.textContent = `${tr("clio_grounding_missing")}: ${grounding.missing.join(" · ")}`;
     strip.append(missing);
   }
 
@@ -1734,25 +1964,31 @@ function appendMessageGrounding(item, grounding) {
 // A basis chip has to land on the thing it names. Project files reveal in the
 // Finder; anything else falls back to the context panel, which is where the
 // retrieval detail actually lives.
+/**
+ * @param {any} source
+ * @returns {any}
+ */
 function revealClioTalkGroundingSource(source) {
-  const anchor = window.AISystem6SideAskAnchors?.[source?.kind];
+  const anchor = /** @type {any} */ (window.AISystem6SideAskAnchors?.[source?.kind]);
   if (anchor) return void anchor.reveal(source);
   if (source?.kind === "endfield") {
-    if (typeof openWindow === "function") openWindow("endfieldTerminal");
-    const terminalWin = typeof getWindow === "function"
-      ? getWindow("endfieldTerminal")
-      : document.querySelector('.window[data-window="endfieldTerminal"]');
-    if (typeof focusWindow === "function" && terminalWin) focusWindow(terminalWin);
+    // Framed terminal: desk-made launch carries { evidence: n }; the app
+    // scrolls to the row. Host may not be loaded yet.
     const index = Number(source.index) || 0;
-    const evidence = index ? document.getElementById(`endfield-evidence-${index}`) : null;
-    if (evidence) {
-      evidence.open = true;
-      evidence.scrollIntoView({ block: "center", behavior: "smooth" });
-      evidence.focus({ preventScroll: true });
-      return;
-    }
+    const launch = index ? { evidence: index } : null;
+    const open = async () => {
+      if (typeof ensureAppHost === "function") await ensureAppHost().catch(() => {});
+      const frames = window.AISystem6AppFrames;
+      if (typeof /** @type {any} */ (frames)?.openWithLaunch === "function") {
+        await /** @type {any} */ (frames).openWithLaunch("endfieldTerminal", launch);
+        return;
+      }
+      if (typeof window.AISystem6WindowManager.openWindow === "function") window.AISystem6WindowManager.openWindow("endfieldTerminal");
+    };
+    void open();
+    return;
   }
-  const contextItem = lastRetrievedContextItems?.find((item) => (
+  const contextItem = lastRetrievedContextItems?.find((/** @type {any} */ item) => (
     typeof getContextSourceKey === "function" && getContextSourceKey(item) === source?.key
   ));
   if (contextItem && typeof openCitationContextItem === "function") {
@@ -1761,7 +1997,7 @@ function revealClioTalkGroundingSource(source) {
   }
 
   const registrySource = typeof buildProjectSourceRegistry === "function"
-    ? buildProjectSourceRegistry().find((item) => item.key === source?.key)
+    ? buildProjectSourceRegistry().find((/** @type {any} */ item) => item.key === source?.key)
     : null;
   if (registrySource && typeof openCitationContextItem === "function") {
     const projectId = activeProjectId;
@@ -1779,22 +2015,27 @@ function revealClioTalkGroundingSource(source) {
   const key = String(source?.key || "");
   const id = key.includes(":") ? key.slice(key.indexOf(":") + 1) : "";
   const file = id && typeof getProjectFiles === "function"
-    ? getProjectFiles().find((item) => item.id === id)
+    ? getProjectFiles().find((/** @type {any} */ item) => item.id === id)
     : null;
   if (file && typeof revealChatFileInFinder === "function") {
     revealChatFileInFinder(file.id);
     return;
   }
-  if (typeof openWindow === "function") openWindow("contextPanel");
+  if (typeof window.AISystem6WindowManager.openWindow === "function") window.AISystem6WindowManager.openWindow("contextPanel");
 }
 
+/**
+ * @param {any} item
+ * @param {any} grounding
+ * @returns {any}
+ */
 function decorateClioTalkInlineCitations(item, grounding) {
-  const body = item.querySelector(".message-content");
+  const body = messageBody(item);
   const sources = Array.isArray(grounding?.sources) ? grounding.sources : [];
   if (!body || !sources.length) return;
 
   const sourceById = new Map();
-  sources.forEach((source, index) => {
+  sources.forEach((/** @type {any} */ source, /** @type {any} */ index) => {
     const sourceId = String(source?.citation || "").match(/\[(S\d+)(?::\d+)?\]/)?.[1];
     if (sourceId && !sourceById.has(sourceId)) sourceById.set(sourceId, { source, index });
   });
@@ -1807,10 +2048,11 @@ function decorateClioTalkInlineCitations(item, grounding) {
         : NodeFilter.FILTER_ACCEPT;
     },
   });
+  /** @type {any} */
   const textNodes = [];
   while (walker.nextNode()) textNodes.push(walker.currentNode);
 
-  textNodes.forEach((node) => {
+  textNodes.forEach((/** @type {any} */ node) => {
     const text = node.nodeValue || "";
     const pattern = /\[(S\d+)(?::\d+)?\]/g;
     let match;
@@ -1827,7 +2069,7 @@ function decorateClioTalkInlineCitations(item, grounding) {
       button.className = "clio-inline-citation";
       button.dataset.citation = match[0];
       button.textContent = String(mapped.index + 1);
-      button.setAttribute("aria-label", t("clio_inline_citation", mapped.index + 1, mapped.source.label || ""));
+      button.setAttribute("aria-label", tr("clio_inline_citation", mapped.index + 1, mapped.source.label || ""));
       button.onclick = () => revealClioTalkGroundingSource(mapped.source);
       fragment.append(button);
       cursor = match.index + match[0].length;
@@ -1838,12 +2080,22 @@ function decorateClioTalkInlineCitations(item, grounding) {
   });
 }
 
+/**
+ * @param {any} [content]
+ * @returns {any}
+ */
 function clioTalkHasChartableTable(content = "") {
   const text = String(content || "");
   return /(?:^|\n)\s*\|?.+\|.+\r?\n\s*\|?\s*:?-{3,}.*\|.*\r?\n(?:\s*\|?.*\d.*\|.*(?:\n|$)){2,}/m.test(text);
 }
 
+/**
+ * @param {any} [options]
+ * @param {any} [taskKind]
+ * @returns {any}
+ */
 function clioTalkReplayOptions(options = {}, taskKind = "chat") {
+  /** @type {Record<string, any>} */
   const replay = {
     taskKind: String(options.taskKind || taskKind || "chat"),
   };
@@ -1859,15 +2111,19 @@ function clioTalkReplayOptions(options = {}, taskKind = "chat") {
     replay.continuationMessageId = String(options.continuationMessageId);
   }
   if (Array.isArray(options.imageInputIds) && options.imageInputIds.length) {
-    replay.imageInputIds = options.imageInputIds.map((id) => String(id || "")).filter(Boolean).slice(0, IMAGE_ATTACHMENT_MODEL_LIMIT);
+    replay.imageInputIds = options.imageInputIds.map((/** @type {any} */ id) => String(id || "")).filter(Boolean).slice(0, IMAGE_ATTACHMENT_MODEL_LIMIT);
   }
   return replay;
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function clioTalkContinuationMessages(options = {}) {
   const messageId = String(options.continuationMessageId || "");
   if (!messageId) return [];
-  const assistantIndex = conversation.findIndex((message) => (
+  const assistantIndex = conversation.findIndex((/** @type {any} */ message) => (
     message.id === messageId
     && message.role === "assistant"
     && String(message.content || "").trim()
@@ -1875,8 +2131,8 @@ function clioTalkContinuationMessages(options = {}) {
   if (assistantIndex < 0) return [];
   const assistant = conversation[assistantIndex];
   const request = assistant.requestMessageId
-    ? conversation.find((message) => message.id === assistant.requestMessageId && message.role === "user")
-    : [...conversation.slice(0, assistantIndex)].reverse().find((message) => message.role === "user");
+    ? conversation.find((/** @type {any} */ message) => message.id === assistant.requestMessageId && message.role === "user")
+    : [...conversation.slice(0, assistantIndex)].reverse().find((/** @type {any} */ message) => message.role === "user");
   if (!request?.content) return [];
   return [
     { role: "user", content: request.content },
@@ -1888,23 +2144,30 @@ function persistClioTalkConversationMutation() {
   if (clioTalkTemporaryMode) return true;
   let persisted = true;
   try {
-    if (typeof persistActiveChatFile === "function") persistActiveChatFile();
-  } catch (error) {
+    if (typeof window.AISystem6DocumentsChat.persistActiveChatFile === "function") window.AISystem6DocumentsChat.persistActiveChatFile();
+  } catch (rawError) {
+    const error = /** @type {any} */ (rawError);
     persisted = false;
     console.warn("ClioTalk Chat file persistence failed.", error);
   }
   try {
-    if (typeof scheduleWorkingSessionSave === "function") scheduleWorkingSessionSave();
-  } catch (error) {
+    if (typeof window.AISystem6WorkingSession.scheduleWorkingSessionSave === "function") window.AISystem6WorkingSession.scheduleWorkingSessionSave();
+  } catch (rawError) {
+    const error = /** @type {any} */ (rawError);
     persisted = false;
     console.warn("ClioTalk Working Session persistence failed.", error);
   }
   return persisted;
 }
 
+/**
+ * @param {any} messageId
+ * @param {any} [updates]
+ * @returns {any}
+ */
 function updateClioTalkMessageRecord(messageId, updates = {}) {
   if (!messageId) return null;
-  const record = conversation.find((candidate) => candidate.id === messageId);
+  const record = conversation.find((/** @type {any} */ candidate) => candidate.id === messageId);
   if (!record) return null;
   Object.assign(record, updates);
   if (Object.prototype.hasOwnProperty.call(updates, "imageInputs")
@@ -1915,35 +2178,44 @@ function updateClioTalkMessageRecord(messageId, updates = {}) {
   return record;
 }
 
+/**
+ * @param {any} messageId
+ * @returns {any}
+ */
 function removeClioTalkMessageRecord(messageId) {
   if (!messageId) return false;
-  const index = conversation.findIndex((candidate) => candidate.id === messageId);
+  const index = conversation.findIndex((/** @type {any} */ candidate) => candidate.id === messageId);
   if (index < 0) return false;
   conversation.splice(index, 1);
   invalidateClioImageOriginCache();
-  lastAssistantText = [...conversation].reverse().find((candidate) => candidate.role === "assistant")?.content || "";
-  lastUserText = [...conversation].reverse().find((candidate) => candidate.role === "user")?.content || "";
+  lastAssistantText = [...conversation].reverse().find((/** @type {any} */ candidate) => candidate.role === "assistant")?.content || "";
+  lastUserText = [...conversation].reverse().find((/** @type {any} */ candidate) => candidate.role === "user")?.content || "";
   persistClioTalkConversationMutation();
   return true;
 }
 
 // Discard a reply so that Edit > Undo can put the turn back where it stood.
+/**
+ * @param {any} messageId
+ * @param {any} item
+ * @returns {any}
+ */
 function discardClioTalkReply(messageId, item) {
-  const index = conversation.findIndex((candidate) => candidate.id === messageId);
+  const index = conversation.findIndex((/** @type {any} */ candidate) => candidate.id === messageId);
   const record = conversation[index];
   const parent = item?.parentNode;
   const after = item?.nextSibling;
   if (!removeClioTalkMessageRecord(messageId)) return false;
   item?.remove();
   renderClioTalkTally();
-  AISystem6DeskUndo.push({
+  /** @type {any} */ (window.AISystem6DeskUndo)?.push?.({
     label: "undo_label_discard_reply",
     undo: () => {
-      if (conversation.some((candidate) => candidate.id === messageId)) return false;
+      if (conversation.some((/** @type {any} */ candidate) => candidate.id === messageId)) return false;
       conversation.splice(Math.min(index, conversation.length), 0, record);
       invalidateClioImageOriginCache();
-      lastAssistantText = [...conversation].reverse().find((candidate) => candidate.role === "assistant")?.content || "";
-      lastUserText = [...conversation].reverse().find((candidate) => candidate.role === "user")?.content || "";
+      lastAssistantText = [...conversation].reverse().find((/** @type {any} */ candidate) => candidate.role === "assistant")?.content || "";
+      lastUserText = [...conversation].reverse().find((/** @type {any} */ candidate) => candidate.role === "user")?.content || "";
       persistClioTalkConversationMutation();
       if (parent?.isConnected) parent.insertBefore(item, after?.parentNode === parent ? after : null);
       renderClioTalkTally();
@@ -1954,35 +2226,53 @@ function discardClioTalkReply(messageId, item) {
   return true;
 }
 
+/**
+ * @param {any} record
+ * @returns {any}
+ */
 function clioTalkReplyReceiptState(record) {
   const state = String(record?.replyReceipt?.state || "temporary");
   return ["inserted", "clipped", "saved", "undone"].includes(state) ? state : "temporary";
 }
 
+/**
+ * @param {any} state
+ * @returns {any}
+ */
+/** @param {any} state @returns {string} */
 function clioTalkReplyReceiptKey(state) {
-  return {
+  return /** @type {Record<string, string>} */ ({
     inserted: "clio_reply_inserted",
     clipped: "clio_reply_clipped",
     saved: "clio_reply_saved_document",
     undone: "clio_reply_undone",
-  }[state] || "clio_reply_temporary";
+  })[state] || "clio_reply_temporary";
 }
 
+/**
+ * @param {any} record
+ * @returns {any}
+ */
 function clioTalkReplyReceiptLabel(record) {
   const state = clioTalkReplyReceiptState(record);
   const targetName = String(record?.replyReceipt?.destinationName || "").trim();
   if (targetName && ["inserted", "clipped", "saved"].includes(state)) {
-    return t("clio_reply_written_to", targetName);
+    return tr("clio_reply_written_to", targetName);
   }
-  return t(clioTalkReplyReceiptKey(state));
+  return tr(clioTalkReplyReceiptKey(state));
 }
 
+/**
+ * @param {any} item
+ * @param {any} record
+ * @returns {any}
+ */
 function appendClioTalkRunState(item, record) {
   item.querySelector(".message-run-state")?.remove();
   const isPartialReply = record?.role === "assistant" && (record?.stopped || record?.incomplete);
   const isFailedMessage = record?.role === "user" && record?.deliveryState === "failed";
   if (!isPartialReply && !isFailedMessage) return;
-  const body = item.querySelector(".message-content");
+  const body = messageBody(item);
   if (!body) return;
   const state = document.createElement("div");
   state.className = "message-run-state";
@@ -1994,17 +2284,17 @@ function appendClioTalkRunState(item, record) {
       : record?.finishReason === "interrupted"
         ? "clio_reply_interrupted"
         : "clio_reply_stopped";
-  label.textContent = t(isPartialReply ? partialStateKey : "clio_message_not_sent");
+  label.textContent = tr(isPartialReply ? partialStateKey : "clio_message_not_sent");
   const actionButton = document.createElement("button");
   actionButton.type = "button";
   actionButton.className = "btn mini-btn";
-  actionButton.textContent = t(isPartialReply ? "clio_continue_reply" : "retry");
+  actionButton.textContent = tr(isPartialReply ? "clio_continue_reply" : "retry");
   actionButton.onclick = () => {
     if (isPartialReply) {
       const replayOptions = clioTalkReplayOptions(record.requestOptions || {}, record.taskKind || "chat");
-      submitUserText(t("clio_continue_message"), {
+      submitUserText(tr("clio_continue_message"), {
         ...replayOptions,
-        displayText: t("clio_continue_reply"),
+        displayText: tr("clio_continue_reply"),
         taskKind: record.taskKind || "chat",
         continuationMessageId: record.id,
       });
@@ -2013,8 +2303,8 @@ function appendClioTalkRunState(item, record) {
     const retryText = String(record.content || "").trim();
     if (!retryText) return;
     const retryOptions = clioTalkReplayOptions(record.requestOptions || {}, record.taskKind || "chat");
-    if (retryOptions.imageInputIds?.some((id) => !activeClioImageInputs.has(id))) {
-      setStatus(t("clio_image_reattach_required"));
+    if (retryOptions.imageInputIds?.some((/** @type {any} */ id) => !activeClioImageInputs.has(id))) {
+      setStatus(tr("clio_image_reattach_required"));
       openClioImagePicker();
       return;
     }
@@ -2029,31 +2319,36 @@ function appendClioTalkRunState(item, record) {
   body.append(state);
 }
 
+/**
+ * @param {any} item
+ * @param {any} record
+ * @returns {any}
+ */
 function appendClioTalkRunReceipt(item, record) {
   item.querySelector(".message-run-receipt")?.remove();
   if (!record?.runManifest || (!record.runRecordId && !record.temporaryChat)) return;
-  const body = item.querySelector(".message-content");
+  const body = messageBody(item);
   if (!body) return;
   const receipt = document.createElement("div");
   receipt.className = "message-run-receipt";
   const manifest = record.runManifest;
-  const summary = t(
+  const summary = tr(
     record.temporaryChat ? "clio_temporary_run_summary" : "clio_run_record_summary",
     manifest.promptStack?.length || 0,
     manifest.skillFiles?.length || 0,
-    manifest.harnessFile?.name || t("clio_run_direct")
+    manifest.harnessFile?.name || tr("clio_run_direct")
   );
   if (record.temporaryChat) {
     const label = document.createElement("span");
     label.textContent = summary;
-    label.title = t("clio_temporary_chat_path");
+    label.title = tr("clio_temporary_chat_path");
     receipt.append(label);
   } else {
     const link = document.createElement("button");
     link.type = "button";
     link.className = "clio-context-link";
     link.textContent = summary;
-    link.title = t("reveal_in_project_disk");
+    link.title = tr("reveal_in_project_disk");
     link.addEventListener("click", () => revealChatFileInFinder(record.runRecordId));
     receipt.append(link);
   }
@@ -2062,21 +2357,30 @@ function appendClioTalkRunReceipt(item, record) {
 
 // Before/After are a confirmation, not a reading surface: a short excerpt keeps
 // the pinned outcome block a predictable height in both themes.
+/** @param {any} value @param {{ fromEnd?: boolean, limit?: number }} [options] */
 function compactClioTalkUseResultPreview(value, { fromEnd = false, limit = 180 } = {}) {
   const normalized = String(value || "").replace(/\r\n?/g, "\n").trim();
-  if (!normalized) return t("clio_preview_empty");
+  if (!normalized) return tr("clio_preview_empty");
   if (normalized.length <= limit) return normalized;
   return fromEnd ? `…${normalized.slice(-limit)}` : `${normalized.slice(0, limit)}…`;
 }
 
 // The dialog subject is one ellipsized line, so the reply must collapse to a
 // single run of text before the browser truncates it.
+/**
+ * @param {any} content
+ * @returns {any}
+ */
 function clioTalkUseResultSubjectLine(content) {
   const normalized = String(content || "").replace(/\s+/g, " ").trim();
-  if (!normalized) return t("clio_preview_empty");
+  if (!normalized) return tr("clio_preview_empty");
   return normalized.length <= 200 ? normalized : `${normalized.slice(0, 200)}…`;
 }
 
+/**
+ * @param {any} input
+ * @returns {any}
+ */
 function clioTalkUseResultSelection(input) {
   if (!input || !("selectionStart" in input) || !("selectionEnd" in input)) {
     return { start: 0, end: 0, text: "" };
@@ -2090,6 +2394,11 @@ function clioTalkUseResultSelection(input) {
   };
 }
 
+/**
+ * @param {any} current
+ * @param {any} addition
+ * @returns {any}
+ */
 function appendClioTalkUseResultText(current, addition) {
   const before = String(current || "");
   const next = String(addition || "").trim();
@@ -2099,6 +2408,12 @@ function appendClioTalkUseResultText(current, addition) {
   return `${before}${separator}${next}`;
 }
 
+/**
+ * @param {any} current
+ * @param {any} addition
+ * @param {any} selection
+ * @returns {any}
+ */
 function replaceClioTalkUseResultSelection(current, addition, selection) {
   const before = String(current || "");
   const start = Math.max(0, Math.min(before.length, Number(selection?.start || 0)));
@@ -2106,6 +2421,13 @@ function replaceClioTalkUseResultSelection(current, addition, selection) {
   return `${before.slice(0, start)}${String(addition || "").trim()}${before.slice(end)}`;
 }
 
+/**
+ * @param {any} target
+ * @param {any} content
+ * @param {any} mode
+ * @param {any} [patch]
+ * @returns {any}
+ */
 function clioTalkUseResultNextText(target, content, mode, patch = null) {
   // A proposal writes the sentence it named, not the reply that explained it.
   // Everything downstream is unchanged: the caller still re-reads the target
@@ -2119,10 +2441,16 @@ function clioTalkUseResultNextText(target, content, mode, patch = null) {
     : appendClioTalkUseResultText(target.before, content);
 }
 
+/**
+ * @param {any} target
+ * @param {any} patch
+ * @returns {any}
+ */
 function clioTalkPatchFitsTarget(target, patch) {
   return !!patch && !!target && target.kind !== "create" && String(target.before || "").includes(patch.target);
 }
 
+/** @param {{ id?: string, labelKey?: string, helpKey?: string, input?: any, before?: any, available?: boolean, unavailableReason?: string, write?: any }} [options] */
 function clioTalkUseResultTextTarget({
   id,
   labelKey,
@@ -2136,8 +2464,8 @@ function clioTalkUseResultTextTarget({
   return {
     id,
     kind: "text",
-    label: t(labelKey),
-    help: t(helpKey),
+    label: tr(String(labelKey || "")),
+    help: tr(String(helpKey || "")),
     input,
     before: String(before || ""),
     selection: clioTalkUseResultSelection(input),
@@ -2156,8 +2484,8 @@ function getClioTalkUseResultTargets() {
   const draftBefore = selectedDraft?.body || block?.body || "";
   const teachTextIsRouteManuscript = typeof isTeachTextManuscriptRole === "function" && isTeachTextManuscriptRole();
   const teachTextLocked = teachTextIsRouteManuscript
-    && typeof manuscriptPhase === "function"
-    && manuscriptPhase() === "drafting";
+    && typeof window.AISystem6WritingFlow?.manuscriptPhase === "function"
+    && window.AISystem6WritingFlow?.manuscriptPhase?.() === "drafting";
   const hasTeachTextTarget = !!(activeTextFileId || teachTextIsRouteManuscript || String(teachTextBodyInput?.value || "").trim());
 
   return [
@@ -2167,11 +2495,11 @@ function getClioTalkUseResultTargets() {
       helpKey: "clio_target_question_sheet_help",
       input: questionSheetBodyInput,
       before: project?.questionSheet || questionSheetBodyInput?.value || "",
-      write: (value) => {
+      write: (/** @type {any} */ value) => {
         questionSheetBodyInput.value = value;
-        if (typeof noteWritingSurfaceEdit === "function") noteWritingSurfaceEdit("questionSheet");
-        savePipelineData();
-        refreshTeachTextSurfacePreview("questionSheet");
+        if (typeof window.AISystem6WritingFlow?.noteWritingSurfaceEdit === "function") window.AISystem6WritingFlow?.noteWritingSurfaceEdit?.("questionSheet");
+        window.AISystem6WritingFlow?.savePipelineData?.();
+        window.AISystem6WritingFlow?.refreshTeachTextSurfacePreview?.("questionSheet");
         return true;
       },
     }),
@@ -2181,11 +2509,11 @@ function getClioTalkUseResultTargets() {
       helpKey: "clio_target_outline_help",
       input: outlineContentEl,
       before: project?.outline || outlineContentEl?.value || "",
-      write: (value) => {
+      write: (/** @type {any} */ value) => {
         outlineContentEl.value = value;
-        if (typeof noteWritingSurfaceEdit === "function") noteWritingSurfaceEdit("outline");
-        savePipelineData();
-        refreshTeachTextSurfacePreview("outline");
+        if (typeof window.AISystem6WritingFlow?.noteWritingSurfaceEdit === "function") window.AISystem6WritingFlow?.noteWritingSurfaceEdit?.("outline");
+        window.AISystem6WritingFlow?.savePipelineData?.();
+        window.AISystem6WritingFlow?.refreshTeachTextSurfacePreview?.("outline");
         return true;
       },
     }),
@@ -2196,15 +2524,15 @@ function getClioTalkUseResultTargets() {
       input: draftBodyInput,
       before: draftBefore,
       available: !!block,
-      unavailableReason: t("clio_target_section_missing"),
-      write: (value) => {
+      unavailableReason: tr("clio_target_section_missing"),
+      write: (/** @type {any} */ value) => {
         const draft = ensureDraftForOutlineBlock(block, { seedBody: true });
         if (!draft) return false;
         draftBodyInput.value = value;
-        if (typeof noteWritingSurfaceEdit === "function") noteWritingSurfaceEdit("draft");
-        savePipelineData();
+        if (typeof window.AISystem6WritingFlow?.noteWritingSurfaceEdit === "function") window.AISystem6WritingFlow?.noteWritingSurfaceEdit?.("draft");
+        window.AISystem6WritingFlow?.savePipelineData?.();
         updateDraftVoiceStats(value);
-        refreshTeachTextSurfacePreview("sectionDrafts");
+        window.AISystem6WritingFlow?.refreshTeachTextSurfacePreview?.("sectionDrafts");
         return true;
       },
     }),
@@ -2215,14 +2543,14 @@ function getClioTalkUseResultTargets() {
       input: teachTextBodyInput,
       before: teachTextBodyInput?.value || "",
       available: hasTeachTextTarget && !teachTextLocked,
-      unavailableReason: teachTextLocked ? t("clio_target_teachtext_locked") : t("clio_target_unavailable"),
-      write: (value) => {
+      unavailableReason: teachTextLocked ? tr("clio_target_teachtext_locked") : tr("clio_target_unavailable"),
+      write: (/** @type {any} */ value) => {
         teachTextBodyInput.value = value;
         const cursor = value.length;
         teachTextBodyInput.setSelectionRange(cursor, cursor);
-        if (teachTextIsRouteManuscript && typeof noteWritingSurfaceEdit === "function") {
-          noteWritingSurfaceEdit("manuscript");
-          savePipelineData();
+        if (teachTextIsRouteManuscript && typeof window.AISystem6WritingFlow?.noteWritingSurfaceEdit === "function") {
+          window.AISystem6WritingFlow?.noteWritingSurfaceEdit?.("manuscript");
+          window.AISystem6WritingFlow?.savePipelineData?.();
         }
         markTeachTextModified();
         updateTeachTextBoundaries();
@@ -2235,8 +2563,8 @@ function getClioTalkUseResultTargets() {
     {
       id: "scrapbook",
       kind: "create",
-      label: t("clio_target_scrapbook"),
-      help: t("clio_target_scrapbook_help"),
+      label: tr("clio_target_scrapbook"),
+      help: tr("clio_target_scrapbook_help"),
       before: "",
       selection: { start: 0, end: 0, text: "" },
       available: true,
@@ -2244,8 +2572,8 @@ function getClioTalkUseResultTargets() {
     {
       id: "project-document",
       kind: "create",
-      label: t("clio_target_project_document"),
-      help: t("clio_target_project_document_help"),
+      label: tr("clio_target_project_document"),
+      help: tr("clio_target_project_document_help"),
       before: "",
       selection: { start: 0, end: 0, text: "" },
       available: true,
@@ -2256,6 +2584,7 @@ function getClioTalkUseResultTargets() {
 // A destination row says what it is; the detail pane beside it says what the
 // write will do. Only a destination the user cannot pick has to carry a second
 // line, because its reason is the difference between "broken" and "not yet".
+/** @param {any} name @param {any} value @param {any} label @param {any} help @param {{ checked?: boolean, disabled?: boolean }} [options] */
 function createClioTalkUseResultChoice(name, value, label, help, { checked = false, disabled = false } = {}) {
   const row = document.createElement("label");
   row.className = "finder-operation-item";
@@ -2279,29 +2608,38 @@ function createClioTalkUseResultChoice(name, value, label, help, { checked = fal
   return { row, input };
 }
 
+/**
+ * @param {any} targets
+ * @returns {any}
+ */
 function clioTalkUseResultDefaultTarget(targets) {
-  const stageTarget = {
+  const stageTarget = /** @type {Record<string, string>} */ ({
     questionSheet: "question-sheet",
     outline: "outline",
     sectionDrafts: "section-draft",
     teachText: "teachtext",
     reviewDesk: "teachtext",
     scrapbook: "scrapbook",
-  }[inferClioTalkWritingStage()];
-  return targets.find((target) => target.available && target.selection?.text)
-    || targets.find((target) => target.available && target.id === stageTarget)
-    || targets.find((target) => target.available);
+  })[inferClioTalkWritingStage()];
+  return targets.find((/** @type {any} */ target) => target.available && target.selection?.text)
+    || targets.find((/** @type {any} */ target) => target.available && target.id === stageTarget)
+    || targets.find((/** @type {any} */ target) => target.available);
 }
 
+/**
+ * @param {any} content
+ * @param {any} messageRecord
+ * @returns {Promise<any>}
+ */
 async function chooseClioTalkUseResult(content, messageRecord) {
   if (!getActiveProject()) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return null;
   }
-  if (typeof ensureWritingFlowModule === "function") await ensureWritingFlowModule();
+  if (typeof window.AISystem6LazyLoader.ensureWritingFlowModule === "function") await window.AISystem6LazyLoader.ensureWritingFlowModule();
 
-  const dialog = document.querySelector("#clio-use-result-modal");
+  const dialog = /** @type {HTMLDialogElement | null} */ (document.querySelector("#clio-use-result-modal"));
   const targetsEl = document.querySelector("#clio-use-result-targets");
   const modesEl = document.querySelector("#clio-use-result-modes");
   const beforeEl = document.querySelector("#clio-use-result-before");
@@ -2309,12 +2647,12 @@ async function chooseClioTalkUseResult(content, messageRecord) {
   const recordEl = document.querySelector("#clio-use-result-record");
   const purposeEl = document.querySelector("#clio-use-result-purpose");
   const subjectEl = document.querySelector("#clio-use-result-subject");
-  const confirmButton = document.querySelector("#clio-use-result-confirm");
+  const confirmButton = /** @type {HTMLButtonElement | null} */ (document.querySelector("#clio-use-result-confirm"));
   if (!dialog || !targetsEl || !modesEl || !beforeEl || !afterEl || !recordEl || !confirmButton) return null;
 
   const targets = getClioTalkUseResultTargets();
   const patch = messageRecord?.manuscriptPatch || null;
-  const modeForTarget = (target) => {
+  const modeForTarget = (/** @type {any} */ target) => {
     if (target?.kind === "create") return "create";
     // A proposal is the most specific offer on the table, so it leads when the
     // sentence it named is still there to replace.
@@ -2338,7 +2676,7 @@ async function chooseClioTalkUseResult(content, messageRecord) {
     // A proposal previews the one sentence it swaps, not the whole document
     // around it: the writer is deciding on that sentence.
     beforeEl.textContent = selectedTarget.kind === "create"
-      ? t("clio_preview_created")
+      ? tr("clio_preview_created")
       : compactClioTalkUseResultPreview(
           selectedMode === "replace-proposal" ? patch?.target || "" :
           selectedMode === "replace-selection" ? selectedTarget.selection.text : selectedTarget.before,
@@ -2350,8 +2688,8 @@ async function chooseClioTalkUseResult(content, messageRecord) {
       { fromEnd: selectedMode === "append" }
     );
     recordEl.textContent = messageRecord?.temporaryChat
-      ? t("clio_temporary_delivery_record")
-      : t("clio_run_record_delivery");
+      ? tr("clio_temporary_delivery_record")
+      : tr("clio_run_record_delivery");
     confirmButton.disabled = !selectedTarget.available
       || (selectedMode === "replace-selection" && !selectedTarget.selection.text)
       || (selectedMode === "replace-proposal" && !clioTalkPatchFitsTarget(selectedTarget, patch));
@@ -2360,34 +2698,34 @@ async function chooseClioTalkUseResult(content, messageRecord) {
   const renderModes = () => {
     modesEl.replaceChildren();
     const modes = selectedTarget?.kind === "create"
-      ? [{ id: "create", label: t("clio_mode_create"), help: t("clio_mode_create_help"), available: true }]
+      ? [{ id: "create", label: tr("clio_mode_create"), help: tr("clio_mode_create_help"), available: true }]
       : [
           ...(patch ? [{
             id: "replace-proposal",
-            label: t("clio_mode_replace_proposal"),
+            label: tr("clio_mode_replace_proposal"),
             help: clioTalkPatchFitsTarget(selectedTarget, patch)
-              ? patch.reason || t("clio_mode_replace_proposal_help")
-              : t("clio_mode_replace_proposal_stale"),
+              ? patch.reason || tr("clio_mode_replace_proposal_help")
+              : tr("clio_mode_replace_proposal_stale"),
             available: clioTalkPatchFitsTarget(selectedTarget, patch),
           }] : []),
-          { id: "append", label: t("clio_mode_append"), help: t("clio_mode_append_help"), available: true },
+          { id: "append", label: tr("clio_mode_append"), help: tr("clio_mode_append_help"), available: true },
           {
             id: "replace-selection",
-            label: t("clio_mode_replace_selection"),
-            help: selectedTarget?.selection?.text ? t("clio_mode_replace_selection_help") : t("clio_no_selection"),
+            label: tr("clio_mode_replace_selection"),
+            help: selectedTarget?.selection?.text ? tr("clio_mode_replace_selection_help") : tr("clio_no_selection"),
             available: !!selectedTarget?.selection?.text,
           },
         ];
-    if (!modes.some((mode) => mode.id === selectedMode && mode.available)) {
-      selectedMode = modes.find((mode) => mode.available)?.id || "";
+    if (!modes.some((/** @type {any} */ mode) => mode.id === selectedMode && mode.available)) {
+      selectedMode = modes.find((/** @type {any} */ mode) => mode.available)?.id || "";
     }
     // Write method as one segmented row + a single contextual help line:
     // the previous per-mode radio rows with their own help text made the
     // dialog read as two stacked choice lists.
     const segmented = document.createElement("div");
     segmented.className = "finder-operation-modes";
-    const activeMode = modes.find((mode) => mode.id === selectedMode);
-    modes.forEach((mode) => {
+    const activeMode = modes.find((/** @type {any} */ mode) => mode.id === selectedMode);
+    modes.forEach((/** @type {any} */ mode) => {
       const button = document.createElement("button");
       button.type = "button";
       button.className = `btn${mode.id === selectedMode ? " default" : ""}`;
@@ -2409,7 +2747,7 @@ async function chooseClioTalkUseResult(content, messageRecord) {
   };
 
   targetsEl.replaceChildren();
-  targets.forEach((target) => {
+  targets.forEach((/** @type {any} */ target) => {
     const choice = createClioTalkUseResultChoice(
       "clio-use-result-target",
       target.id,
@@ -2426,7 +2764,7 @@ async function chooseClioTalkUseResult(content, messageRecord) {
   });
   renderModes();
 
-  return new Promise((resolve) => {
+  return new Promise((/** @type {any} */ resolve) => {
     if (typeof closeMenus === "function") closeMenus();
     document.body.classList.add("has-system-modal");
     modalScrim.classList.remove("is-hidden");
@@ -2447,28 +2785,44 @@ async function chooseClioTalkUseResult(content, messageRecord) {
   });
 }
 
+/**
+ * @param {any} messageRecord
+ * @param {any} delivery
+ * @returns {any}
+ */
 function persistClioTalkUseResultRunReceipt(messageRecord, delivery) {
   const recordFile = messageRecord?.runRecordId
-    ? chatFiles.find((file) => file.id === messageRecord.runRecordId && file.artifactKind === "clio-run-record")
+    ? chatFiles.find((/** @type {any} */ file) => file.id === messageRecord.runRecordId && file.artifactKind === "clio-run-record")
     : null;
   if (!recordFile?.runRecord || typeof formatClioTalkRunRecordBody !== "function") return false;
-  recordFile.runRecord.resultUse = structuredClone(delivery);
+  /** @type {any} */ (recordFile.runRecord).resultUse = structuredClone(delivery);
   recordFile.body = formatClioTalkRunRecordBody(recordFile.runRecord);
   recordFile.hash = contentHash(recordFile.body);
   recordFile.updatedAt = new Date().toISOString();
-  saveDeskState();
+  saveC();
   renderDocuments();
   return true;
 }
 
+/**
+ * @param {any} messageId
+ * @returns {any}
+ */
 function refreshClioTalkMessageActions(messageId) {
   const item = messagesEl?.querySelector(`[data-message-id="${messageId}"]`);
-  const record = conversation.find((candidate) => candidate.id === messageId);
+  const record = conversation.find((/** @type {any} */ candidate) => candidate.id === messageId);
   if (!item || !record) return;
   appendMessageActions(item, record.role, record.content, { messageRecord: record });
   renderClioTalkTally();
 }
 
+/**
+ * @param {any} messageRecord
+ * @param {any} state
+ * @param {any} destination
+ * @param {any} delivery
+ * @returns {any}
+ */
 function finishClioTalkUseResult(messageRecord, state, destination, delivery) {
   const updated = updateClioTalkMessageRecord(messageRecord.id, {
     replyReceipt: {
@@ -2495,9 +2849,13 @@ function finishClioTalkUseResult(messageRecord, state, destination, delivery) {
   refreshClioTalkMessageActions(messageRecord.id);
 }
 
+/**
+ * @param {any} undo
+ * @returns {any}
+ */
 function removeClioTalkCreatedResult(undo) {
   if (undo.kind === "scrapbook") {
-    const index = scraps.findIndex((scrap) => scrap.id === undo.createdId && isInActiveProject(scrap));
+    const index = scraps.findIndex((/** @type {any} */ scrap) => scrap.id === undo.createdId && isInActiveProject(scrap));
     if (index < 0) return false;
     scraps.splice(index, 1);
     if (selectedScrapId === undo.createdId) selectedScrapId = getProjectScraps()[0]?.id || null;
@@ -2505,7 +2863,7 @@ function removeClioTalkCreatedResult(undo) {
     return true;
   }
   if (undo.kind === "project-document") {
-    const index = chatFiles.findIndex((file) => file.id === undo.createdId && isInActiveProject(file));
+    const index = chatFiles.findIndex((/** @type {any} */ file) => file.id === undo.createdId && isInActiveProject(file));
     if (index < 0) return false;
     chatFiles.splice(index, 1);
     if (selectedChatFileId === undo.createdId) selectedChatFileId = null;
@@ -2516,21 +2874,28 @@ function removeClioTalkCreatedResult(undo) {
   return false;
 }
 
+/**
+ * @param {any} content
+ * @param {any} messageRecord
+ * @param {any} choice
+ * @returns {Promise<any>}
+ */
 async function applyClioTalkUseResult(content, messageRecord, choice) {
   const target = choice?.target;
   if (!target || !messageRecord) return false;
   const now = new Date().toISOString();
   let destination = { type: target.id, id: "", name: target.label };
   let state = "inserted";
+  /** @type {any} */
   let undo = null;
   let beforeHash = contentHash(target.before || "");
   let afterHash = "";
 
   if (target.kind === "text") {
     const currentTargets = getClioTalkUseResultTargets();
-    const currentTarget = currentTargets.find((candidate) => candidate.id === target.id);
+    const currentTarget = currentTargets.find((/** @type {any} */ candidate) => candidate.id === target.id);
     if (!currentTarget?.available || contentHash(currentTarget.before) !== beforeHash) {
-      setStatus(t("clio_result_write_failed"));
+      setStatus(tr("clio_result_write_failed"));
       return false;
     }
     const next = clioTalkUseResultNextText(target, content, choice.mode, choice.patch);
@@ -2550,7 +2915,7 @@ async function applyClioTalkUseResult(content, messageRecord, choice) {
       source: {
         type: "clio-talk-reply",
         sourceId: messageRecord.id,
-        sourceTitle: t("assistant"),
+        sourceTitle: tr("assistant"),
       },
     });
     if (!scrap) return false;
@@ -2581,33 +2946,37 @@ async function applyClioTalkUseResult(content, messageRecord, choice) {
   clioTalkUseResultUndoByMessageId.set(messageRecord.id, { ...undo, delivery });
   finishClioTalkUseResult(messageRecord, state, destination, delivery);
   // Edit > Undo takes the same step as the reply's own Undo button.
-  AISystem6DeskUndo.push({ label: "undo_label_use_result", undo: () => undoClioTalkUseResult(messageRecord.id) });
+  /** @type {any} */ (window.AISystem6DeskUndo)?.push?.({ label: "undo_label_use_result", undo: () => undoClioTalkUseResult(messageRecord.id) });
   // [lane-honesty] The apply above already landed in memory; don't claim the
   // desk record itself was written unless saveDeskState's own result says
   // so (it can be refused - write lease held elsewhere, desk not writable).
-  const saved = await saveDeskState();
-  setStatus(saved ? t("clio_result_written", destination.name) : t("clio_result_written_unsaved", destination.name));
+  const saved = await saveC();
+  setStatus(saved ? tr("clio_result_written", destination.name) : tr("clio_result_written_unsaved", destination.name));
   return true;
 }
 
+/**
+ * @param {any} messageId
+ * @returns {Promise<any>}
+ */
 async function undoClioTalkUseResult(messageId) {
   const undo = clioTalkUseResultUndoByMessageId.get(messageId);
-  const messageRecord = conversation.find((candidate) => candidate.id === messageId);
+  const messageRecord = conversation.find((/** @type {any} */ candidate) => candidate.id === messageId);
   if (!undo || !messageRecord) return false;
   let restored = false;
 
   if (undo.kind === "text") {
-    if (typeof ensureWritingFlowModule === "function") await ensureWritingFlowModule();
-    const target = getClioTalkUseResultTargets().find((candidate) => candidate.id === undo.targetId);
+    if (typeof window.AISystem6LazyLoader.ensureWritingFlowModule === "function") await window.AISystem6LazyLoader.ensureWritingFlowModule();
+    const target = getClioTalkUseResultTargets().find((/** @type {any} */ candidate) => candidate.id === undo.targetId);
     if (target?.available && contentHash(target.before) === contentHash(undo.after)) {
-      restored = !!target.write(undo.before);
+      restored = !! /** @type {any} */ (target).write(undo.before);
     }
   } else {
     restored = removeClioTalkCreatedResult(undo);
   }
 
   if (!restored) {
-    setStatus(t("clio_result_undo_unavailable"));
+    setStatus(tr("clio_result_undo_unavailable"));
     return false;
   }
   const delivery = {
@@ -2617,14 +2986,19 @@ async function undoClioTalkUseResult(messageId) {
   };
   clioTalkUseResultUndoByMessageId.delete(messageId);
   finishClioTalkUseResult(messageRecord, "undone", undo.destination, delivery);
-  saveDeskState();
-  setStatus(t("clio_result_undone"));
+  saveC();
+  setStatus(tr("clio_result_undone"));
   return true;
 }
 
 // Whether a reply has been written anywhere yet is the product's central rule,
 // so it is a state of the message element, not a line of small print inside it:
 // `data-reply-state` drives the slip's border in both themes.
+/**
+ * @param {any} item
+ * @param {any} messageRecord
+ * @returns {any}
+ */
 function syncClioTalkReplyState(item, messageRecord) {
   if (!item?.classList.contains("assistant")) return "temporary";
   const state = clioTalkReplyReceiptState(messageRecord);
@@ -2642,6 +3016,10 @@ function syncClioTalkReplyState(item, messageRecord) {
 // the state line ("Not saved to project") stays on every reply because it is
 // evidence, not a verb. It is the Finder's own grammar — an unselected object
 // is just an object; select it and the verbs come back to it.
+/**
+ * @param {any} item
+ * @returns {any}
+ */
 function markClioTalkCurrentTurn(item) {
   if (!item || !messagesEl?.contains(item)) return;
   messagesEl.querySelector(".message.is-current-turn")?.classList.remove("is-current-turn");
@@ -2651,6 +3029,13 @@ function markClioTalkCurrentTurn(item) {
   item.tabIndex = 0;
 }
 
+/**
+ * @param {any} item
+ * @param {any} role
+ * @param {any} content
+ * @param {any} [options]
+ * @returns {any}
+ */
 function appendMessageActions(item, role, content, options = {}) {
   item.querySelector(".message-actions")?.remove();
   const actions = document.createElement("div");
@@ -2663,7 +3048,7 @@ function appendMessageActions(item, role, content, options = {}) {
     if (!options.messageRecord?.temporaryChat) {
       const editBtn = document.createElement("button");
       editBtn.className = "btn mini-btn";
-      editBtn.textContent = t("clio_edit_and_branch");
+      editBtn.textContent = tr("clio_edit_and_branch");
       editBtn.onclick = () => editAndResendConversationMessage({
         messageId: options.messageRecord?.id || item.dataset.messageId || "",
         messageIndex: Number.isInteger(options.messageIndex) ? options.messageIndex : -1,
@@ -2683,7 +3068,7 @@ function appendMessageActions(item, role, content, options = {}) {
 
     const copyBtn = document.createElement("button");
     copyBtn.className = "btn mini-btn";
-    copyBtn.textContent = t("copy");
+    copyBtn.textContent = tr("copy");
     copyBtn.onclick = async () => {
       try {
         if (navigator.clipboard?.writeText) {
@@ -2700,9 +3085,9 @@ function appendMessageActions(item, role, content, options = {}) {
             copyTarget.remove();
           }
         }
-        setStatus(t("selection_copied"));
+        setStatus(tr("selection_copied"));
       } catch {
-        setStatus(t("copy_failed"));
+        setStatus(tr("copy_failed"));
       }
     };
     // One flat row of real buttons, always visible. The old shape was two
@@ -2710,7 +3095,7 @@ function appendMessageActions(item, role, content, options = {}) {
     // disposition line — three ways to hide the same four verbs.
     const useResultBtn = document.createElement("button");
     useResultBtn.className = "btn mini-btn default";
-    useResultBtn.textContent = t("clio_use_reply");
+    useResultBtn.textContent = tr("clio_use_reply");
     useResultBtn.disabled = !options.messageRecord;
     useResultBtn.hidden = kept;
     useResultBtn.onclick = async () => {
@@ -2720,38 +3105,38 @@ function appendMessageActions(item, role, content, options = {}) {
 
     const chartBtn = document.createElement("button");
     chartBtn.className = "btn mini-btn";
-    chartBtn.textContent = t("clio_chart_make_chart");
+    chartBtn.textContent = tr("clio_chart_make_chart");
     chartBtn.hidden = kept || !clioTalkHasChartableTable(content);
     chartBtn.onclick = async () => {
-      if (typeof ensureClioChartModule === "function") await ensureClioChartModule();
-      window.AISystem6ClioChart?.open?.({ markdown: content, title: t("clio_chart_label") });
+      if (typeof window.AISystem6LazyLoader.ensureClioChartModule === "function") await window.AISystem6LazyLoader.ensureClioChartModule();
+      window.AISystem6ClioChart?.open?.({ markdown: content, title: tr("clio_chart_label") });
     };
 
     const undoBtn = document.createElement("button");
     undoBtn.className = "btn mini-btn";
-    undoBtn.textContent = t("clio_result_undo");
+    undoBtn.textContent = tr("clio_result_undo");
     undoBtn.hidden = !kept;
     undoBtn.disabled = kept && !clioTalkUseResultUndoByMessageId.has(messageId);
-    if (undoBtn.disabled) undoBtn.title = t("clio_result_undo_unavailable");
+    if (undoBtn.disabled) undoBtn.title = tr("clio_result_undo_unavailable");
     undoBtn.onclick = () => undoClioTalkUseResult(messageId);
 
     // Discarding drops the turn from the .talk file; Edit > Undo brings it back.
     const ignoreBtn = document.createElement("button");
     ignoreBtn.className = "btn mini-btn";
-    ignoreBtn.textContent = t("clio_discard_reply");
+    ignoreBtn.textContent = tr("clio_discard_reply");
     ignoreBtn.hidden = kept;
     ignoreBtn.onclick = () => discardClioTalkReply(messageId, item);
 
     const runRecordBtn = document.createElement("button");
     runRecordBtn.className = "btn mini-btn";
-    runRecordBtn.textContent = t("clio_view_run_record");
+    runRecordBtn.textContent = tr("clio_view_run_record");
     runRecordBtn.hidden = !options.messageRecord?.runRecordId;
     runRecordBtn.onclick = () => revealChatFileInFinder(options.messageRecord.runRecordId);
 
     actions.append(disposition, useResultBtn, chartBtn, undoBtn, copyBtn, runRecordBtn, ignoreBtn);
     (Array.isArray(options.messageRecord?.helpActions) ? options.messageRecord.helpActions : [])
       .slice(0, 3)
-      .forEach((helpAction) => {
+      .forEach((/** @type {any} */ helpAction) => {
         if (!helpAction?.action || !getApplicationCommandRegistry()?.has(helpAction.action)) return;
         const button = document.createElement("button");
         button.className = "btn mini-btn clio-help-action";
@@ -2772,42 +3157,53 @@ function appendMessageActions(item, role, content, options = {}) {
 }
 
 function refreshMessageTranslationButtons() {
-  messagesEl?.querySelectorAll(".message").forEach((item) => {
+  messagesEl?.querySelectorAll(".message").forEach((/** @type {any} */ item) => {
     const content = item.dataset.rawContent;
     if (!content) return;
     const role = item.classList.contains("user") ? "user" : "assistant";
-    const messageRecord = conversation.find((candidate) => candidate.id === item.dataset.messageId) || null;
+    const messageRecord = conversation.find((/** @type {any} */ candidate) => candidate.id === item.dataset.messageId) || null;
     appendMessageActions(item, role, content, { messageRecord });
   });
 }
 
+/**
+ * @param {any} item
+ * @param {any} messageRecord
+ * @returns {any}
+ */
 function appendClioTalkImageHistory(item, messageRecord) {
   item?.querySelector?.("[data-clio-image-history]")?.remove();
   const ids = Array.isArray(messageRecord?.imageInputIds)
-    ? [...new Set(messageRecord.imageInputIds.map((id) => String(id || "")).filter(Boolean))]
+    ? [...new Set(messageRecord.imageInputIds.map((/** @type {any} */ id) => String(id || "")).filter(Boolean))]
     : [];
   if (!ids.length) return;
   const origins = clioImageInputOrigins(conversation);
-  const names = ids.map((id, index) => (
-    origins.get(id)?.name || `${t("image_attachment")} ${index + 1}`
+  const names = ids.map((/** @type {any} */ id, /** @type {any} */ index) => (
+    origins.get(id)?.name || `${tr("image_attachment")} ${index + 1}`
   ));
   const marker = document.createElement("div");
   marker.className = "hint";
   marker.dataset.clioImageHistory = "true";
-  marker.textContent = t("clio_message_images", names.join(" · "));
-  item.querySelector(".message-content")?.append(marker);
+  marker.textContent = tr("clio_message_images", names.join(" · "));
+  messageBody(item)?.append(marker);
 }
 
+/**
+ * @param {any} role
+ * @param {any} content
+ * @param {any} [options]
+ * @returns {any}
+ */
 function addMessage(role, content, options = {}) {
   const item = document.createElement("article");
   item.className = `message ${role}`;
-  item.setAttribute("aria-label", role === "user" ? t("you") : clioTalkAssistantDisplayName());
+  item.setAttribute("aria-label", role === "user" ? tr("you") : clioTalkAssistantDisplayName());
   item.dataset.rawContent = content;
   if (options.messageRecord?.id) item.dataset.messageId = options.messageRecord.id;
 
   const speaker = document.createElement("div");
   speaker.className = "speaker";
-  speaker.textContent = role === "user" ? t("you") : clioTalkAssistantDisplayName();
+  speaker.textContent = role === "user" ? tr("you") : clioTalkAssistantDisplayName();
 
   const body = document.createElement("div");
   body.className = "message-content";
@@ -2832,13 +3228,17 @@ function addMessage(role, content, options = {}) {
   scrollMessagesToLatest();
 }
 
+/**
+ * @param {any} content
+ * @returns {any}
+ */
 function saveMessageAsDocument(content) {
   if (!getActiveProject()) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return null;
   }
-  const folder = ensureFolder(t("default_folder"));
+  const folder = ensureFolder(tr("default_folder"));
   const name = `Response ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
   const file = {
     id: crypto.randomUUID(),
@@ -2852,8 +3252,8 @@ function saveMessageAsDocument(content) {
   };
   chatFiles.unshift(file);
   renderDocuments();
-  saveDeskState();
-  setStatus(t("saved"));
+  saveC();
+  setStatus(tr("saved"));
   return file;
 }
 
@@ -2861,8 +3261,13 @@ function isCloudModelActive() {
   return typeof cloudConfig !== "undefined" && cloudConfig && cloudConfig.active && cloudConfig.provider && cloudCredentialReady();
 }
 
+/**
+ * @param {any} localKey
+ * @param {any} cloudKey
+ * @returns {any}
+ */
 function modelRouteText(localKey, cloudKey) {
-  return isCloudModelActive() ? t(cloudKey) : t(localKey);
+  return isCloudModelActive() ? tr(cloudKey) : tr(localKey);
 }
 
 function createPendingMessage() {
@@ -2879,12 +3284,12 @@ function createPendingMessage() {
   body.className = "message-content system-wait";
   body.innerHTML = html`
     <div class="wait-title">${modelRouteText("working_locally", "working_cloud")}</div>
-    <div class="progress-track" role="progressbar" aria-label="${html.raw(t("clio_progress"))}" aria-valuetext="${modelRouteText("wait_opening", "wait_opening_cloud")}"><div class="progress-bar"></div></div>
+    <div class="progress-track" role="progressbar" aria-label="${html.raw(tr("clio_progress"))}" aria-valuetext="${modelRouteText("wait_opening", "wait_opening_cloud")}"><div class="progress-bar"></div></div>
     <div class="wait-copy">${modelRouteText("wait_opening", "wait_opening_cloud")}</div>
-    <div class="wait-steps" aria-label="${html.raw(t("clio_working_steps"))}">
-      <div class="wait-step is-active" data-step="0">${html.raw(t("checking_context"))}</div>
+    <div class="wait-steps" aria-label="${html.raw(tr("clio_working_steps"))}">
+      <div class="wait-step is-active" data-step="0">${html.raw(tr("checking_context"))}</div>
       <div class="wait-step" data-step="1">${modelRouteText("consulting_model", "consulting_cloud_model")}</div>
-      <div class="wait-step" data-step="2">${html.raw(t("typesetting_reply"))}</div>
+      <div class="wait-step" data-step="2">${html.raw(tr("typesetting_reply"))}</div>
     </div>
   `;
 
@@ -2895,6 +3300,12 @@ function createPendingMessage() {
   return item;
 }
 
+/**
+ * @param {any} item
+ * @param {any} step
+ * @param {any} copy
+ * @returns {any}
+ */
 function updatePendingMessage(item, step, copy) {
   if (!item) return;
 
@@ -2902,7 +3313,7 @@ function updatePendingMessage(item, step, copy) {
   if (!copyEl) return;
   copyEl.textContent = copy;
   item.querySelector(".progress-track")?.setAttribute("aria-valuetext", copy);
-  item.querySelectorAll(".wait-step").forEach((node, index) => {
+  item.querySelectorAll(".wait-step").forEach((/** @type {any} */ node, /** @type {any} */ index) => {
     node.classList.toggle("is-active", index === step);
     if (index === step) node.setAttribute("aria-current", "step");
     else node.removeAttribute("aria-current");
@@ -2913,6 +3324,7 @@ function updatePendingMessage(item, step, copy) {
 // writer, so it names the object instead: "Reading the project dictionary", not
 // "readProjectTerms". A tool with no entry here says nothing rather than
 // leaking its identifier onto the desk.
+/** @type {Record<string, string>} */
 const clioTalkToolActivityKeys = Object.freeze({
   searchProjectSources: "clio_tool_search_sources",
   readSourceDocMap: "clio_tool_read_docmap",
@@ -2929,16 +3341,21 @@ const clioTalkToolActivityKeys = Object.freeze({
 // finished turn by the reading trace below, because the basis strip only
 // names sources the answer cites and stays silent about reading that cited
 // nothing — which read as "the model's own words" after four tools had run.
+/**
+ * @param {any} item
+ * @param {any} [calls]
+ * @returns {any}
+ */
 function reportClioTalkToolActivity(item, calls = []) {
   const labels = calls
-    .map((call) => clioTalkToolActivityKeys[String(call?.name || "")])
+    .map((/** @type {any} */ call) => clioTalkToolActivityKeys[String(call?.name || "")])
     .filter(Boolean)
-    .map((key) => t(key));
+    .map((/** @type {any} */ key) => tr(key));
   if (!labels.length || !item) return;
   // Real events replace the timed stage cycle: a rotating caption that keeps
   // moving while nothing happens is the fake progress this product forbids.
   stopWaitCycle();
-  updatePendingMessage(item, 1, t("clio_tool_activity_line", [...new Set(labels)]));
+  updatePendingMessage(item, 1, tr("clio_tool_activity_line", [...new Set(labels)]));
 }
 
 // What the finished run actually opened, in the writer's vocabulary, small
@@ -2949,7 +3366,7 @@ function clioTalkReadingTrace() {
   if (!Array.isArray(calls) || !calls.length) return [];
   return calls
     .filter((call) => clioTalkToolActivityKeys[String(call?.name || "")])
-    .map((call) => ({
+    .map((/** @type {any} */ call) => ({
       name: String(call.name),
       round: Number(call.round) || 0,
       ok: call.result?.ok !== false,
@@ -2960,11 +3377,16 @@ function clioTalkReadingTrace() {
 // finished turn keeps a record of it. Collapsed by default: this is evidence
 // on request, not a construction site in the middle of a quiet desk. It never
 // says more than the run reported — no counts are inferred from an empty list.
+/**
+ * @param {any} item
+ * @param {any} record
+ * @returns {any}
+ */
 function appendClioTalkReadingTrace(item, record) {
   item.querySelector(".message-reading-trace")?.remove();
   const reading = Array.isArray(record?.reading) ? record.reading : [];
   if (!reading.length) return;
-  const body = item.querySelector(".message-content");
+  const body = messageBody(item);
   if (!body) return;
 
   const trace = document.createElement("div");
@@ -2977,13 +3399,13 @@ function appendClioTalkReadingTrace(item, record) {
   list.className = "message-reading-list";
   list.id = `reading-trace-${crypto.randomUUID()}`;
   list.hidden = true;
-  reading.forEach((entry) => {
+  reading.forEach((/** @type {any} */ entry) => {
     const key = clioTalkToolActivityKeys[String(entry?.name || "")];
     if (!key) return;
     const row = document.createElement("li");
     row.textContent = entry?.ok === false
-      ? t("clio_reading_trace_failed", t(key))
-      : t(key);
+      ? tr("clio_reading_trace_failed", tr(key))
+      : tr(key);
     list.append(row);
   });
 
@@ -2992,7 +3414,7 @@ function appendClioTalkReadingTrace(item, record) {
   summary.className = "message-reading-summary";
   summary.setAttribute("aria-expanded", "false");
   summary.setAttribute("aria-controls", list.id);
-  summary.textContent = t("clio_reading_trace_summary", reading.length);
+  summary.textContent = tr("clio_reading_trace_summary", reading.length);
   summary.onclick = () => {
     const open = list.hidden;
     list.hidden = !open;
@@ -3003,12 +3425,16 @@ function appendClioTalkReadingTrace(item, record) {
   body.append(trace);
 }
 
+/**
+ * @param {any} item
+ * @returns {any}
+ */
 function startWaitCycle(item) {
   const stages = [
-    `${t("checking_context")}.`,
+    `${tr("checking_context")}.`,
     `${modelRouteText("consulting_model", "consulting_cloud_model")}.`,
-    t("waiting_ribbon"),
-    `${t("typesetting_reply")}.`,
+    tr("waiting_ribbon"),
+    `${tr("typesetting_reply")}.`,
   ];
   let index = 0;
 
@@ -3024,6 +3450,13 @@ function stopWaitCycle() {
   waitTimer = null;
 }
 
+/**
+ * @param {any} item
+ * @param {any} role
+ * @param {any} content
+ * @param {any} [options]
+ * @returns {any}
+ */
 function resolvePendingMessage(item, role, content, options = {}) {
   stopWaitCycle();
 
@@ -3033,11 +3466,11 @@ function resolvePendingMessage(item, role, content, options = {}) {
   }
 
   item.className = `message ${role}`;
-  item.setAttribute("aria-label", role === "user" ? t("you") : clioTalkAssistantDisplayName());
+  item.setAttribute("aria-label", role === "user" ? tr("you") : clioTalkAssistantDisplayName());
   item.dataset.rawContent = content;
   if (options.messageRecord?.id) item.dataset.messageId = options.messageRecord.id;
-  item.querySelector(".speaker").textContent = role === "user" ? t("you") : clioTalkAssistantDisplayName();
-  const body = item.querySelector(".message-content");
+  item.querySelector(".speaker").textContent = role === "user" ? tr("you") : clioTalkAssistantDisplayName();
+  const body = messageBody(item);
   body.className = "message-content";
   body.innerHTML = markdownToSystemHtml(options.messageRecord?.displayContent || content);
 
@@ -3055,6 +3488,11 @@ function resolvePendingMessage(item, role, content, options = {}) {
   scrollMessagesToLatest();
 }
 
+/**
+ * @param {any} item
+ * @param {any} content
+ * @returns {any}
+ */
 function updatePendingStreamContent(item, content) {
   if (!item) return;
   stopWaitCycle();
@@ -3062,12 +3500,18 @@ function updatePendingStreamContent(item, content) {
   item.setAttribute("aria-label", clioTalkAssistantDisplayName());
   item.dataset.rawContent = content;
   item.querySelector(".speaker").textContent = clioTalkAssistantDisplayName();
-  const body = item.querySelector(".message-content");
+  const body = messageBody(item);
   body.className = "message-content";
   body.innerHTML = renderStreamingMarkdownHtml(content || "...");
   scrollMessagesToLatest();
 }
 
+/**
+ * @param {any} item
+ * @param {any} content
+ * @param {any} [options]
+ * @returns {any}
+ */
 function resolvePendingStatus(item, content, options = {}) {
   stopWaitCycle();
   if (item && options.retryText) {
@@ -3075,7 +3519,7 @@ function resolvePendingStatus(item, content, options = {}) {
     item.setAttribute("role", "alert");
     item.setAttribute("aria-label", `${clioTalkAssistantDisplayName()}: ${content}`);
     item.querySelector(".speaker").textContent = clioTalkAssistantDisplayName();
-    const body = item.querySelector(".message-content");
+    const body = messageBody(item);
     body.className = "message-content message-error";
     body.replaceChildren();
     const copy = document.createElement("p");
@@ -3083,7 +3527,7 @@ function resolvePendingStatus(item, content, options = {}) {
     const retry = document.createElement("button");
     retry.type = "button";
     retry.className = "btn mini-btn message-retry-button";
-    retry.textContent = t("retry");
+    retry.textContent = tr("retry");
     retry.onclick = () => {
       removeClioTalkMessageRecord(options.userRecordId);
       const failedUserItem = item.previousElementSibling;
@@ -3098,7 +3542,7 @@ function resolvePendingStatus(item, content, options = {}) {
     };
     body.append(copy, retry);
     scrollMessagesToLatest();
-    setStatus(t("clio_message_not_sent"));
+    setStatus(tr("clio_message_not_sent"));
   } else {
     item?.remove();
     setStatus(content);
@@ -3106,6 +3550,10 @@ function resolvePendingStatus(item, content, options = {}) {
   updateMenuState();
 }
 
+/**
+ * @param {any} entry
+ * @returns {any}
+ */
 function localizedProductHelpDefinition(entry) {
   if (!entry) return "";
   return currentLanguage === "zh"
@@ -3114,11 +3562,11 @@ function localizedProductHelpDefinition(entry) {
 }
 
 function clioProductHelpContext() {
-  const topics = Array.isArray(clioProductHelpRoute?.topics) ? clioProductHelpRoute.topics : [];
+  const topics = Array.isArray(/** @type {any} */ (clioProductHelpRoute)?.topics) ? /** @type {any} */ (clioProductHelpRoute).topics : [];
   if (clioProductHelpRoute?.route !== "product-help" || !topics.length) return "";
-  return topics.map((topic, index) => {
+  return topics.map((/** @type {any} */ topic, /** @type {any} */ index) => {
     const entry = topic.entry || {};
-    const aliases = (entry.aliases || []).filter((alias) => alias !== entry.term).slice(0, 3);
+    const aliases = (entry.aliases || []).filter((/** @type {any} */ alias) => alias !== entry.term).slice(0, 3);
     const aliasText = aliases.length ? `; aliases: ${aliases.join(", ")}` : "";
     return `[H${index + 1}] ${entry.term || topic.id}${aliasText}: ${clipContextContent(localizedProductHelpDefinition(entry), 760)}`;
   }).join("\n\n");
@@ -3131,6 +3579,10 @@ function clioProductRuntimeStateContext() {
   return JSON.stringify(snapshot);
 }
 
+/**
+ * @param {any} [query]
+ * @returns {Promise<any>}
+ */
 async function prepareClioProductHelp(query = "") {
   await ensureProductHelpRuntime();
   await ensureSystemDictionaryData();
@@ -3145,11 +3597,11 @@ async function prepareClioProductHelp(query = "") {
 }
 
 function clioProductHelpReceipt() {
-  return (clioProductHelpRoute?.topics || []).map((topic) => ({
+  return (clioProductHelpRoute?.topics || []).map((/** @type {any} */ topic) => ({
     id: String(topic.id || topic.entry?.id || ""),
     hash: clioRunHash(localizedProductHelpDefinition(topic.entry)),
     action: String(topic.entry?.action || ""),
-  })).filter((topic) => topic.id);
+  })).filter((/** @type {any} */ topic) => topic.id);
 }
 
 const clioStudioHelpActions = new Set([
@@ -3163,7 +3615,7 @@ const clioStudioHelpActions = new Set([
 
 function clioProductHelpActions() {
   const seen = new Set();
-  return (clioProductHelpRoute?.topics || []).map((topic) => {
+  return (clioProductHelpRoute?.topics || []).map((/** @type {any} */ topic) => {
     const entry = topic.entry || {};
     let action = String(entry.action || "");
     if (workspaceProfile === workspaceProfileDesktop && clioStudioHelpActions.has(action)) {
@@ -3175,7 +3627,7 @@ function clioProductHelpActions() {
     const term = currentLanguage === "zh" ? entry.termZh || entry.term : entry.term;
     return {
       action,
-      label: ownLabel || (action === "open-writing-studio" ? t("open_writing_studio") : `${t("open")} ${term}`),
+      label: ownLabel || (action === "open-writing-studio" ? tr("open_writing_studio") : `${tr("open")} ${term}`),
     };
   }).filter(Boolean).slice(0, 3);
 }
@@ -3186,13 +3638,17 @@ function clioTalkLanguageInstruction() {
     : "Interface language is English. Answer in English by default unless the user clearly asks for another language, translation, or preserved source wording.";
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function clioTalkPromptMessages(options = {}) {
   const runtime = window.AISystem6PromptFilesRuntime;
   const resolved = runtime?.resolvePromptFile("cliotalk.main", activeProjectId, currentLanguage);
   if (!resolved || resolved.status !== "ready") {
-    throw new Error(t("the_cliotalk_main_prompt_file_is"));
+    throw new Error(tr("the_cliotalk_main_prompt_file_is"));
   }
-  const boundary = runtime.resolvePromptFile("system.model-boundaries", null, currentLanguage);
+  const boundary = /** @type {any} */ (runtime.resolvePromptFile("system.model-boundaries", null, currentLanguage));
   if (options.temporaryChat !== true) {
     runtime.recordPromptRun?.(activeProjectId, "cliotalk.main", resolved);
     if (boundary.status === "ready") runtime.recordPromptRun?.(activeProjectId, "system.model-boundaries", boundary);
@@ -3220,10 +3676,14 @@ function aiSystem6IdentityContext() {
   ].join("\n");
 }
 
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function formatProjectDictionaryTermsForContext(project = getActiveProject()) {
   const terms = Array.isArray(project?.dictionaryTerms) ? project.dictionaryTerms : [];
   if (!terms.length) return "";
-  return terms.slice(0, 12).map((term, index) => {
+  return terms.slice(0, 12).map((/** @type {any} */ term, /** @type {any} */ index) => {
     const definition = term.definition || term.chineseExplanation || "";
     const kind = term.kind ? ` (${term.kind})` : "";
     // The writer's own ban list travels with the word that owns it. It is the
@@ -3254,6 +3714,10 @@ function sideAskAnswerStyleInstruction() {
       ].join("\n");
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function clioTalkResponseContractInstruction(options = {}) {
   const zh = currentLanguage === "zh";
   const sideAskNote = options.isSideAskChat
@@ -3283,12 +3747,12 @@ function clioTalkResponseContractInstruction(options = {}) {
 }
 
 function visibleWritingWindowName() {
-  const active = document.querySelector(".window.is-active:not(.is-hidden):not(.is-app-hidden):not(.is-collapsed)");
+  const active = /** @type {HTMLElement | null} */ (document.querySelector(".window.is-active:not(.is-hidden):not(.is-app-hidden):not(.is-collapsed)"));
   const activeName = active?.dataset.window || "";
   if (activeName && activeName !== "assistant") return activeName;
   const priority = ["questionSheet", "outline", "sectionDrafts", "teachText", "reviewDesk", "projectCd"];
-  return priority.find((name) => {
-    const win = typeof getWindow === "function" ? getWindow(name) : document.querySelector(`[data-window="${name}"]`);
+  return priority.find((/** @type {any} */ name) => {
+    const win = typeof window.AISystem6WindowManager?.getWindow === "function" ? window.AISystem6WindowManager.getWindow(name) : document.querySelector(`[data-window="${name}"]`);
     return win && !win.classList.contains("is-hidden") && !win.classList.contains("is-app-hidden") && !win.classList.contains("is-collapsed");
   }) || "";
 }
@@ -3308,21 +3772,25 @@ function inferClioTalkWritingStage() {
 
   const visible = visibleWritingWindowName();
   if (visible) return visible;
-  if (typeof lastEditedWritingSurface !== "undefined" && lastEditedWritingSurface) {
-    if (lastEditedWritingSurface === "draft") return "sectionDrafts";
-    if (lastEditedWritingSurface === "manuscript") return "teachText";
-    return lastEditedWritingSurface;
+  if (typeof window.lastEditedWritingSurface !== "undefined" && window.lastEditedWritingSurface) {
+    if (window.lastEditedWritingSurface === "draft") return "sectionDrafts";
+    if (window.lastEditedWritingSurface === "manuscript") return "teachText";
+    return window.lastEditedWritingSurface;
   }
 
   const project = typeof getActiveProject === "function" ? getActiveProject() : null;
   if (typeof getProjectCdItems === "function" && getProjectCdItems().length) return "projectCd";
   if ((teachTextBodyInput?.value || "").trim()) return "teachText";
-  if (Array.isArray(project?.drafts) && project.drafts.some((draft) => String(draft?.body || "").trim())) return "sectionDrafts";
+  if (Array.isArray(project?.drafts) && project.drafts.some((/** @type {any} */ draft) => String(draft?.body || "").trim())) return "sectionDrafts";
   if (String(project?.outline || outlineContentEl?.value || "").trim()) return "outline";
   if (String(project?.questionSheet || questionSheetBodyInput?.value || "").trim()) return "questionSheet";
   return "questionSheet";
 }
 
+/**
+ * @param {any} [stage]
+ * @returns {any}
+ */
 function clioTalkWritingStageInstruction(stage = inferClioTalkWritingStage()) {
   const zh = currentLanguage === "zh";
   const normalized = String(stage || "questionSheet");
@@ -3429,7 +3897,7 @@ function clioTalkWritingStageInstruction(stage = inferClioTalkWritingStage()) {
 
   const sections = [
     zh ? `ClioTalk 当前写作阶段：${stageName}` : `ClioTalk current writing stage: ${stageName}`,
-    ...(zh ? (zhGuidance[normalized] || zhGuidance.questionSheet) : (enGuidance[normalized] || enGuidance.questionSheet)),
+    ...(zh ? (/** @type {Record<string, string[]>} */ (zhGuidance)[normalized] || zhGuidance.questionSheet) : (/** @type {Record<string, string[]>} */ (enGuidance)[normalized] || enGuidance.questionSheet)),
     zh
       ? "除非用户明确要求跨阶段规划，否则回答要服务当前阶段的下一个可执行判断。"
       : "Unless the user explicitly asks for cross-stage planning, serve the next actionable decision for the current stage.",
@@ -3450,6 +3918,10 @@ function clioTalkWritingStageInstruction(stage = inferClioTalkWritingStage()) {
   return sections.join("\n");
 }
 
+/**
+ * @param {any} [sourceLabel]
+ * @returns {any}
+ */
 function ragGroundingInstruction(sourceLabel = "") {
   const zh = currentLanguage === "zh";
   const label = String(sourceLabel || "").trim();
@@ -3473,6 +3945,7 @@ function formatSideAskAnchorContext() {
   const heading = zh
     ? "SideAsk 当前配对材料。用户正在对这个可见窗口持续追问；把它作为主要依据，同时区分原文、推断和需要核对的部分："
     : "Current SideAsk paired material. The user is asking follow-ups about this visible window; use it as primary grounding while distinguishing source text, inference, and points to check:";
+  /** @param {any} label @param {any} text @param {number} [limit] */
   const section = (label, text, limit = 12000) => {
     const body = String(text || "").trim();
     return body ? [heading, `${label}:`, clipContextContent(body, limit)].join("\n") : "";
@@ -3480,25 +3953,26 @@ function formatSideAskAnchorContext() {
 
   if (anchor === "teachText") {
     const title = typeof getTeachTextDocumentName === "function"
-      ? getTeachTextDocumentName({ fallback: teachTextNameInput?.value?.trim() || t("teachtext_label") })
-      : t("teachtext_label");
-    return section(`${t("teachtext_label")} / ${title}`, teachTextBodyInput?.value || "", 14000);
+      ? getTeachTextDocumentName({ fallback: teachTextNameInput?.value?.trim() || tr("teachtext_label") })
+      : tr("teachtext_label");
+    return section(`${tr("teachtext_label")} / ${title}`, teachTextBodyInput?.value || "", 14000);
   }
   if (anchor === "quickDraft") {
-    return section(t("quick_draft_label"), formatQuickDraftForClioTalk(), 18000);
+    return section(tr("quick_draft_label"), formatQuickDraftForClioTalk(), 18000);
   }
   if (anchor === "reader" && currentReaderPage) {
-    return section(`${t("reader")} / ${currentReaderPage.title || t("reader")}`, currentReaderPage.text || "", 14000);
+    return section(`${tr("reader")} / ${currentReaderPage.title || tr("reader")}`, currentReaderPage.text || "", 14000);
   }
   if (anchor === "scrapbook") {
     const selected = typeof getSelectedScraps === "function" ? getSelectedScraps() : [];
-    const sourceScraps = selected.length ? selected : scraps.filter((scrap) => isInActiveProject(scrap));
-    return section(t("scrapbook"), typeof formatScrapsForTransfer === "function" ? formatScrapsForTransfer(sourceScraps) : "", selected.length ? 9000 : 14000);
+    const sourceScraps = selected.length ? selected : scraps.filter((/** @type {any} */ scrap) => isInActiveProject(scrap));
+    return section(tr("scrapbook"), typeof window.AISystem6Scrapbook?.formatScrapsForTransfer === "function" ? window.AISystem6Scrapbook.formatScrapsForTransfer(sourceScraps) : "", selected.length ? 9000 : 14000);
   }
   if (anchor === "docMap" && currentDocMap && typeof formatDocMapMarkdown === "function") {
-    return section(`${t("docmap")} / ${currentDocMap.sourceLabel || t("docmap")}`, formatDocMapMarkdown(currentDocMap), 12000);
+    return section(`${tr("docmap")} / ${currentDocMap.sourceLabel || tr("docmap")}`, formatDocMapMarkdown(currentDocMap), 12000);
   }
-  if (anchor === "clioStage" && typeof clioStageState !== "undefined" && clioStageState?.source?.markdown) {
+  const stageDeck = anchor === "clioStage" ? window.AISystem6ClioStage?.auditContext?.().state : null;
+  if (anchor === "clioStage" && stageDeck?.source?.markdown) {
     // The page in front, and the part selected on it, come first: "this page"
     // in a question means this one.
     const focus = window.AISystem6ClioStage?.sideAskContext?.();
@@ -3510,7 +3984,7 @@ function formatSideAskAnchorContext() {
         zh ? "整份幻灯片：" : "Whole deck:",
       ].filter(Boolean).join("\n")
       : "";
-    return section(`${t("clio_stage_label")} / ${clioStageState.source.title || t("clio_stage_label")}`, `${lead}\n${clioStageState.source.markdown}`, 14000);
+    return section(`${tr("clio_stage_label")} / ${stageDeck.source.title || tr("clio_stage_label")}`, `${lead}\n${stageDeck.source.markdown}`, 14000);
   }
   if (anchor === "clioChart") {
     const focus = window.AISystem6ClioChart?.sideAskContext?.();
@@ -3520,42 +3994,45 @@ function formatSideAskAnchorContext() {
       : [
         `${zh ? "画法" : "Drawing"}: ${focus.kind}${focus.title ? ` · ${focus.title}` : ""}`,
         focus.scope === "selection" ? (zh ? "选中的方框：" : "Selected boxes:") : (zh ? "全部方框：" : "All boxes:"),
-        ...focus.nodes.map((node) => `- ${node.label}${node.quote ? (zh ? `（出处：「${node.quote}」）` : ` (source: "${node.quote}")`) : (zh ? "（无出处）" : " (no source)")}`),
+        ...focus.nodes.map((/** @type {any} */ node) => `- ${node.label}${node.quote ? (zh ? `（出处：「${node.quote}」）` : ` (source: "${node.quote}")`) : (zh ? "（无出处）" : " (no source)")}`),
       ].join("\n");
-    return section(t("clio_chart_label"), body, 12000);
+    return section(tr("clio_chart_label"), body, 12000);
   }
-  if (anchor === "timeMachine" && typeof currentTimeMachinePage !== "undefined" && currentTimeMachinePage?.reader?.text) {
-    const page = currentTimeMachinePage;
-    return section(`${t("time_machine")} / ${page.reader.title || page.title || t("time_machine")}`, page.reader.text, 12000);
+  if (anchor === "timeMachine" && typeof currentTimeMachinePage !== "undefined" && /** @type {any} */ (currentTimeMachinePage)?.reader?.text) {
+    const page = /** @type {any} */ (currentTimeMachinePage);
+    return section(`${tr("time_machine")} / ${page.reader.title || page.title || tr("time_machine")}`, page.reader.text, 12000);
   }
   if (anchor === "imagePromptStudio") {
     const studio = document.querySelector('[data-window="imagePromptStudio"]');
     if (!studio) return "";
-    const idea = studio.querySelector("#ips-idea")?.value?.trim() || "";
-    const title = studio.querySelector("#ips-title")?.value?.trim() || "";
-    const gptImage = studio.querySelector("#ips-gpt-out")?.value?.trim() || "";
-    const universal = studio.querySelector("#ips-universal-out")?.value?.trim() || "";
+    const idea = /** @type {HTMLInputElement | null} */ (studio.querySelector("#ips-idea"))?.value?.trim() || "";
+    const title = /** @type {HTMLInputElement | null} */ (studio.querySelector("#ips-title"))?.value?.trim() || "";
+    const gptImage = /** @type {HTMLTextAreaElement | null} */ (studio.querySelector("#ips-gpt-out"))?.value?.trim() || "";
+    const universal = /** @type {HTMLTextAreaElement | null} */ (studio.querySelector("#ips-universal-out"))?.value?.trim() || "";
     const content = [
       idea ? `Idea / brief:\n${idea}` : "",
       title ? `Title / overlay text:\n${title}` : "",
       gptImage ? `GPT-Image prompt:\n${gptImage}` : "",
       universal ? `Universal prompt:\n${universal}` : "",
     ].filter(Boolean).join("\n\n");
-    return section(t("image_prompt_studio_label"), content, 12000);
+    return section(tr("image_prompt_studio_label"), content, 12000);
   }
   const hook = anchorHook(anchor);
   if (hook) return section(hook.label(), hook.context(currentLanguage), 16000);
   if (anchor === "endfieldTerminal") {
     const adapter = window.AISystem6EndfieldGrounding;
     const fresh = adapter?.snapshot?.();
-    const cached = window.AISystem6EndfieldSideAsk;
-    const query = fresh?.query || cached?.query || "";
-    const results = (fresh && fresh.results && fresh.results.length)
-      ? fresh.results
-      : (Array.isArray(cached?.results) ? cached.results : []);
+    // Null-safe: the bridge host may not be loaded yet; empty publish clears.
+    const cached = window.AISystem6AppBridgeHost?.publishedContext?.("endfieldTerminal") || null;
+    const cachedQuery = String(cached?.query || "").trim();
+    const query = fresh?.query || cachedQuery || "";
+    const results = (/** @type {any} */ (fresh)?.results?.length)
+      ? /** @type {any} */ (fresh).results
+      : (cachedQuery && Array.isArray(/** @type {any} */ (cached)?.results) ? /** @type {any} */ (cached).results : []);
+    if (!query && !results.length) return "";
     const label = query
-      ? `${t("endfield_terminal_label")} / ${query}`
-      : t("endfield_terminal_label");
+      ? `${tr("endfield_terminal_label")} / ${query}`
+      : tr("endfield_terminal_label");
     const body = adapter
       ? adapter.toSideAskContext(query, results, { lang: currentLanguage === "zh" ? "zh" : "en" })
       : "";
@@ -3589,6 +4066,11 @@ function buildEndfieldSourceContext() {
   return `${label}\n\n${body}`;
 }
 
+/**
+ * @param {any} userText
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function buildPayload(userText, options = {}) {
   const invocation = options.invocation || createClioTaskInvocation({ ...options, userText });
   assertClioTaskInvocationActive(invocation, options.signal, true);
@@ -3598,6 +4080,7 @@ async function buildPayload(userText, options = {}) {
   if (typeof ensureChatRunDetailsModule === "function") ensureChatRunDetailsModule();
   // C02: prepare the candidate; the send path commits coverage (CAS).
   await compactConversationMemoryIfNeeded(options);
+  /** @type {any} */
   const contextSections = [];
   const skipContext = options.skipContext === true;
   const temporaryChat = options.temporaryChat === true || clioTalkTemporaryMode;
@@ -3607,7 +4090,7 @@ async function buildPayload(userText, options = {}) {
   window.lastTaskHarnessFile = getClioTalkPendingHarnessDescriptor();
   const explicitInputIds = new Set(window.nextTaskInputFileIds || []);
   window.lastTaskInputFiles = getClioTalkPendingInputDescriptors({ temporaryChat });
-  window.lastTaskExplicitInputFiles = window.lastTaskInputFiles.filter((file) => explicitInputIds.has(file.id));
+  window.lastTaskExplicitInputFiles = window.lastTaskInputFiles.filter((/** @type {any} */ file) => explicitInputIds.has(file.id));
   window.nextTaskHarnessFileId = "";
   window.nextTaskInputFileIds = new Set();
   renderAttachedClips();
@@ -3657,12 +4140,12 @@ async function buildPayload(userText, options = {}) {
 
   if (!skipContext && !isScopedSideAskChat && attachedClipIds.size > 0) {
     const attachedScraps = [...attachedClipIds]
-      .map((id) => scraps.find((scrap) => scrap.id === id && isInActiveProject(scrap)))
+      .map((/** @type {any} */ id) => scraps.find((/** @type {any} */ scrap) => scrap.id === id && isInActiveProject(scrap)))
       .filter(Boolean);
     const clipTexts = takeWithinBudget(
       attachedScraps,
       maxAttachedContextChars,
-      (scrap, index) => {
+      (/** @type {any} */ scrap, /** @type {any} */ index) => {
         const contextItem = {
           id: scrap.id,
           kind: "scrap",
@@ -3732,39 +4215,39 @@ async function buildPayload(userText, options = {}) {
     ? getProjectMemoryFiles({ activeOnly: true })
     : [];
   const retrospectiveFiles = [...(window.nextTaskRetrospectiveIds || [])]
-    .map((id) => getProjectFiles().find((file) => file.id === id && file.artifactKind === "retrospective"))
+    .map((/** @type {any} */ id) => getProjectFiles().find((/** @type {any} */ file) => file.id === id && file.artifactKind === "retrospective"))
     .filter(Boolean);
-  window.lastTaskRetrospectiveIds = retrospectiveFiles.map((file) => file.id);
+  window.lastTaskRetrospectiveIds = retrospectiveFiles.map((/** @type {any} */ file) => file.id);
   window.nextTaskRetrospectiveIds = new Set();
   const retrospectiveMessage = retrospectiveFiles.length
     ? {
         role: "system",
         content: [
           currentLanguage === "zh" ? "以下是用户明确附加给本次任务的复盘文件。把它当作可见项目来源，而非自动安装的技能。" : "These are retrospective files explicitly attached to this task. Treat them as visible project sources, not automatically installed Skills.",
-          ...retrospectiveFiles.map((file) => `## ${file.name} [retrospective:${file.id}]\n${String(file.body || "").trim()}`),
+          ...retrospectiveFiles.map((/** @type {any} */ file) => `## ${file.name} [retrospective:${file.id}]\n${String(file.body || "").trim()}`),
         ].join("\n\n"),
       }
     : null;
   const manuallySelectedSkills = [...(window.nextTaskSkillIds || [])]
-    .map((id) => getProjectFiles().find((file) => file.id === id && file.artifactKind === "ai-skill"))
-    .map((file) => ({ file, parsed: typeof parseProjectSkillFile === "function" ? parseProjectSkillFile(file) : { valid: false } }))
-    .filter((entry) => entry.parsed.valid);
+    .map((/** @type {any} */ id) => getProjectFiles().find((/** @type {any} */ file) => file.id === id && file.artifactKind === "ai-skill"))
+    .map((/** @type {any} */ file) => ({ file, parsed: typeof parseProjectSkillFile === "function" ? parseProjectSkillFile(file) : { valid: false } }))
+    .filter((/** @type {any} */ entry) => entry.parsed.valid);
   const autoCalledSkills = !temporaryChat && typeof getAutoCallableProjectSkills === "function"
     ? getAutoCallableProjectSkills(userText)
     : [];
-  const selectedSkills = [...manuallySelectedSkills, ...autoCalledSkills.filter((entry) => !manuallySelectedSkills.some((selected) => selected.file.id === entry.file.id))];
-  const skillConflicts = selectedSkills.flatMap((entry, index) => selectedSkills.slice(index + 1).flatMap((other) => (
+  const selectedSkills = [...manuallySelectedSkills, ...autoCalledSkills.filter((/** @type {any} */ entry) => !manuallySelectedSkills.some((/** @type {any} */ selected) => selected.file.id === entry.file.id))];
+  const skillConflicts = selectedSkills.flatMap((/** @type {any} */ entry, /** @type {any} */ index) => selectedSkills.slice(index + 1).flatMap((/** @type {any} */ other) => (
     /\b(always|must)\b/i.test(entry.file.body) && /\b(never|must not)\b/i.test(other.file.body)
       ? [`${entry.parsed.manifest.id} ↔ ${other.parsed.manifest.id}`] : []
   )));
-  window.lastTaskSkillReceipt = selectedSkills.map((entry) => ({ id: entry.file.id, version: entry.parsed.manifest.version, adopted: true, reason: autoCalledSkills.some((auto) => auto.file.id === entry.file.id) ? "project opt-in auto call" : "user order" }));
+  window.lastTaskSkillReceipt = selectedSkills.map((/** @type {any} */ entry) => ({ id: entry.file.id, version: entry.parsed.manifest.version, adopted: true, reason: autoCalledSkills.some((/** @type {any} */ auto) => auto.file.id === entry.file.id) ? "project opt-in auto call" : "user order" }));
   if (window.lastSkillSuggestion) window.lastTaskSkillReceipt.push({ id: window.lastSkillSuggestion.selected || "suggestion-declined", version: "", adopted: !!window.lastSkillSuggestion.selected, reason: `${window.lastSkillSuggestion.reason}; candidates: ${window.lastSkillSuggestion.candidates.join(", ")}` });
-  window.lastTaskSkillIds = selectedSkills.map((entry) => entry.file.id);
+  window.lastTaskSkillIds = selectedSkills.map((/** @type {any} */ entry) => entry.file.id);
   window.lastTaskSkillFiles = selectedSkills.map(({ file, parsed }) => clioTalkFileDescriptor(file, {
     kind: "skill",
-    name: parsed.manifest.name,
-    version: parsed.manifest.version,
-    reason: autoCalledSkills.some((auto) => auto.file.id === file.id) ? "project opt-in auto call" : "user order",
+    name: /** @type {any} */ (parsed).manifest.name,
+    version: /** @type {any} */ (parsed).manifest.version,
+    reason: autoCalledSkills.some((/** @type {any} */ auto) => auto.file.id === file.id) ? "project opt-in auto call" : "user order",
   }));
   window.lastAutoSkillCall = autoCalledSkills;
   window.nextTaskSkillIds = new Set();
@@ -3774,7 +4257,10 @@ async function buildPayload(userText, options = {}) {
         content: [
           currentLanguage === "zh" ? "以下是本次任务选择或经项目主动开启的只读自动调用的 Skill。仅执行其中的提示词和参考资料，不获得写入或脚本能力。" : "These Skills were selected for this task or auto-called through the project's explicit read-only opt-in. Use only their prompts and references; they grant no write or script capability.",
           skillConflicts.length ? `Potential conflicts: ${skillConflicts.join(", ")}. Follow user-selected order; later Skills do not override safety boundaries.` : "",
-          ...selectedSkills.map(({ file, parsed }) => [`## ${parsed.manifest.name} v${parsed.manifest.version} [skill:${file.id}]`, file.body, ...(parsed.references || [])].join("\n\n")),
+          ...selectedSkills.map((entry) => {
+            const { file, parsed } = /** @type {any} */ (entry);
+            return [`## ${parsed.manifest.name} v${parsed.manifest.version} [skill:${file.id}]`, file.body, ...(parsed.references || [])].join("\n\n");
+          }),
         ].join("\n\n"),
       }
     : null;
@@ -3783,7 +4269,7 @@ async function buildPayload(userText, options = {}) {
         role: "system",
         content: [
           currentLanguage === "zh" ? "以下是用户明确保存的项目长期记忆。它们可在项目硬盘中编辑或停用；仅在相关时使用。" : "These are explicitly saved project memories. They are editable or disableable on the Project Hard Disk; use them only when relevant.",
-          ...projectMemoryFiles.map((file) => `## ${file.name} [memory:${file.id}]\n${String(file.body || "").trim()}`),
+          ...projectMemoryFiles.map((/** @type {any} */ file) => `## ${file.name} [memory:${file.id}]\n${String(file.body || "").trim()}`),
         ].join("\n\n"),
       }
     : null;
@@ -3794,7 +4280,7 @@ async function buildPayload(userText, options = {}) {
           currentLanguage === "zh"
             ? "以下是用户明确附加给本次消息的项目文件。只在相关时使用，并把文件内容与推断分开。"
             : "These project files were explicitly attached to this message. Use them when relevant and keep file content separate from inference.",
-          ...window.lastTaskExplicitInputFiles.slice(0, 6).map((file, index) => [
+          ...window.lastTaskExplicitInputFiles.slice(0, 6).map((/** @type {any} */ file, /** @type {any} */ index) => [
             `## I${index + 1} · ${file.name} [input:${file.id || index + 1}]`,
             clipContextContent(file.body || "", 12000),
           ].join("\n")),
@@ -3817,7 +4303,7 @@ async function buildPayload(userText, options = {}) {
       ...(memoryMessage ? [memoryMessage] : []),
       ...continuationMessages,
       ...recentMessages
-        .filter((message) => (
+        .filter((/** @type {any} */ message) => (
           conversation.indexOf(message) >= Number(compressedConversationMemory?.sourceMessages || 0)
         ))
         .map((message) => ({ role: message.role, content: message.content })),
@@ -3830,7 +4316,7 @@ async function buildPayload(userText, options = {}) {
   };
   const localDefaults = localChatDefaults(payload.model, options);
   Object.assign(payload, localDefaults);
-  if (Number.isFinite(options.maxTokens)) payload.max_tokens = Math.max(1, Math.round(options.maxTokens));
+  if (Number.isFinite(options.maxTokens)) /** @type {any} */ (payload).max_tokens = Math.max(1, Math.round(options.maxTokens));
 
   attachClioImageInputsToMessages(payload.messages, options.imageInputIds || []);
   window.lastTaskImageInputs = clioImageReceiptDescriptors(options.imageInputIds || []);
@@ -3847,14 +4333,26 @@ async function buildPayload(userText, options = {}) {
   return payload;
 }
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function isQwen35ModelName(value = "") {
   return /qwen[-_/ ]?3\.[5-9]|bonsai/i.test(String(value || ""));
 }
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function isGemma4ModelName(value = "") {
   return /gemma[-_/ ]?4/i.test(String(value || ""));
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function scrubVisibleModelOutput(text = "") {
   if (window.AISystem6ModelTaskRuntime?.scrubVisibleModelOutput) {
     return window.AISystem6ModelTaskRuntime.scrubVisibleModelOutput(text);
@@ -3870,10 +4368,19 @@ function scrubVisibleModelOutput(text = "") {
 // owner: the shared model-task runtime, which boots before this file and is
 // what the server tunes with too. The copy that used to sit here could only
 // run if that runtime were missing, which it never is.
+/**
+ * @param {any} modelName
+ * @param {any} [options]
+ * @returns {any}
+ */
 function localChatDefaults(modelName, options = {}) {
   return window.AISystem6ModelTaskRuntime?.localChatDefaults?.(modelName, options) || {};
 }
 
+/**
+ * @param {any} [taskKind]
+ * @returns {any}
+ */
 function qwen35AppMaxTokens(taskKind = "chat") {
   const kind = String(taskKind || "chat").toLowerCase();
   if (/mingming/.test(kind)) return 5200;
@@ -3891,6 +4398,10 @@ function qwen35AppMaxTokens(taskKind = "chat") {
   return 1600;
 }
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function isDeepSeekCloudModelName(value = "") {
   return /^(?:deepseek-)?(?:flash|v4-(?:pro|flash)(?:-vision-exp)?)$/i.test(String(value || ""));
 }
@@ -3902,15 +4413,20 @@ const CLOUD_VISION_MODEL_ID = "deepseek-flash";
  * that carries an image must be sent to the vision model whatever the picker
  * says. One test here covers every surface that builds image content.
  */
+/** @param {any} messages @returns {boolean} */
 function cloudPayloadCarriesImage(messages) {
   if (!Array.isArray(messages)) return false;
-  return messages.some((message) => Array.isArray(message?.content)
-    && message.content.some((block) => block && (
+  return messages.some((/** @type {any} */ message) => Array.isArray(message?.content)
+    && message.content.some((/** @type {any} */ block) => block && (
       (block.type === "image_url" && block.image_url?.url)
       || (block.type === "file" && (block.file_id || block.file_data))
     )));
 }
 
+/**
+ * @param {any} [taskKind]
+ * @returns {any}
+ */
 function cloudTaskMaxTokens(taskKind = "chat") {
   const kind = String(taskKind || "chat").toLowerCase();
   if (/mingming/.test(kind)) return 5200;
@@ -3926,6 +4442,11 @@ function cloudTaskMaxTokens(taskKind = "chat") {
   return 1800;
 }
 
+/**
+ * @param {any} modelName
+ * @param {any} [taskKind]
+ * @returns {any}
+ */
 function deepSeekCloudDefaults(modelName, taskKind = "chat") {
   if (!isDeepSeekCloudModelName(modelName)) return {};
   const kind = String(taskKind || "chat").toLowerCase();
@@ -3935,6 +4456,10 @@ function deepSeekCloudDefaults(modelName, taskKind = "chat") {
   };
 }
 
+/**
+ * @param {any} payload
+ * @returns {any}
+ */
 function sanitizeDeepSeekCloudPayload(payload) {
   if (!payload || typeof payload !== "object") return payload;
   if (!isDeepSeekCloudModelName(payload.model)) return payload;
@@ -3947,6 +4472,10 @@ function sanitizeDeepSeekCloudPayload(payload) {
   return nextPayload;
 }
 
+/**
+ * @param {any} payload
+ * @returns {any}
+ */
 function sanitizeCloudChatPayload(payload) {
   if (!payload || typeof payload !== "object") return payload;
   const nextPayload = { ...payload };
@@ -3960,23 +4489,37 @@ function sanitizeCloudChatPayload(payload) {
   return nextPayload;
 }
 
+/**
+ * @param {any} role
+ * @returns {any}
+ */
 function messageRoleLabel(role) {
   return role === "assistant" ? clioTalkAssistantDisplayName() : role === "user" ? "User" : "System";
 }
 
 const memoryLinePattern = /^#{1,4}\s|^[-*+]\s|\d+\.\s|^(Title|标题|Goal|目标|Constraint|限制|Decision|决定|TODO|Next|下一步)[:：]|必须|不要|保留|修改|失败|错误|上下文|预算|模型|写作对象|DocMap|outline|draft|context|budget|must|should|avoid|error|failed/i;
 
+/**
+ * @param {any} text
+ * @param {any} [limit]
+ * @returns {any}
+ */
 function importantConversationLines(text, limit = 8) {
   return String(text || "")
     .split(/\n+/)
-    .map((line) => line.trim())
+    .map((/** @type {any} */ line) => line.trim())
     .filter(Boolean)
-    .filter((line) => memoryLinePattern.test(line))
+    .filter((/** @type {any} */ line) => memoryLinePattern.test(line))
     .slice(0, limit)
-    .map((line) => line.length > 260 ? `${line.slice(0, 257).trim()}...` : line);
+    .map((/** @type {any} */ line) => line.length > 260 ? `${line.slice(0, 257).trim()}...` : line);
 }
 
 
+/**
+ * @param {any} message
+ * @param {any} index
+ * @returns {any}
+ */
 function compactMessageForMemory(message, index) {
   const api = chatCompactionApi();
   if (!api) return "";
@@ -3993,6 +4536,10 @@ function root_setCompactionRoleLabel() {
   if (typeof window !== "undefined") window.__compactionRoleLabel = messageRoleLabel;
 }
 
+/**
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function compactConversationMemoryIfNeeded(options = {}) {
   if (sideAskEnabled && !isMultiFinderMode()) return false;
   if (!window.AISystem6ChatCompaction && typeof ensureChatCompactionModule === "function") {
@@ -4011,7 +4558,12 @@ async function compactConversationMemoryIfNeeded(options = {}) {
     model: options.model || "",
     projectId: activeProjectId || "",
     chatId: activeChatFileId || "",
-    contextEpoch: workingSessionContextEpoch?.() || 0,
+    // The working-session epoch was never installed on this desk: the bare
+    // `workingSessionContextEpoch?.()` threw ReferenceError on every chat send
+    // (the optional call does not save an undeclared identifier), so the send
+    // died before the model was asked. The original guarded form is restored:
+    // no function, no epoch.
+    contextEpoch: typeof workingSessionContextEpoch === "function" ? workingSessionContextEpoch() : 0,
     providerScope: window.AISystem6ChatContextCapabilities
       ?.resolveInputLimit(clioCloudRouteActive?.() ? "cloud" : "local", cloudConfig?.provider || "", options.model || "")?.providerScope || "local",
     uniqueTurns: uniqueMessages,
@@ -4026,17 +4578,22 @@ async function compactConversationMemoryIfNeeded(options = {}) {
 
 /** C02: commit a candidate compaction — the CAS-style coverage advance.
  * Delegates to the lazy module; the store callback lands the committed record. */
+/** @param {any} record @returns {any} */
 function commitCompactionRecord(record) {
   const api = chatCompactionApi();
   if (!api || !record || record.committed) return record;
   return api.commitCompactionRecord(record, conversation, {
-    commit: (committed) => {
+    commit: (/** @type {any} */ committed) => {
       compressedConversationMemory = committed;
       scheduleSettingsSave();
     },
   });
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function conversationMemorySystemMessage(options = {}) {
   if (sideAskEnabled && !isMultiFinderMode()) return null;
   const temporaryChat = options.temporaryChat === true || clioTalkTemporaryMode;
@@ -4058,6 +4615,10 @@ function invalidateSessionContextAfterTrash() {
   resetClioTalkRuntimeState({ clearPrompt: false });
 }
 
+/**
+ * @param {any} message
+ * @returns {any}
+ */
 function isConversationMemoryMessage(message) {
   if (message?.ai_system6_compaction_envelope === true) return true;
   if (typeof message?.content === "string" && message.content.startsWith("{")) {
@@ -4069,13 +4630,21 @@ function isConversationMemoryMessage(message) {
   return /^# Conversation Memory\b/.test(String(message?.content || ""));
 }
 
+/**
+ * @param {any} message
+ * @returns {any}
+ */
 function isRetrievedContextMessage(message) {
   return /^Use this small, curated local context\b/.test(String(message?.content || ""));
 }
 
+/**
+ * @param {any} content
+ * @returns {any}
+ */
 function modelMessageContentIdentity(content) {
   if (!Array.isArray(content)) return String(content || "");
-  return JSON.stringify(content.map((block) => {
+  return JSON.stringify(content.map((/** @type {any} */ block) => {
     if (!block || typeof block !== "object") return block;
     if (block.type === "image_url") return { type: "image_url", url: String(block.image_url?.url || "") };
     if (block.type === "file") return { type: "file", file_id: String(block.file_id || "") };
@@ -4084,9 +4653,13 @@ function modelMessageContentIdentity(content) {
   }));
 }
 
+/**
+ * @param {any} content
+ * @returns {any}
+ */
 function modelMessageContentReceipt(content) {
   if (!Array.isArray(content)) return String(content || "");
-  return content.map((block) => {
+  return content.map((/** @type {any} */ block) => {
     if (!block) return "";
     if (block.type === "text") return String(block.text || "");
     if (block.type === "image_url") return "[Image: inline data omitted]";
@@ -4095,6 +4668,10 @@ function modelMessageContentReceipt(content) {
   }).filter(Boolean).join("\n");
 }
 
+/**
+ * @param {any} messages
+ * @returns {any}
+ */
 function uniqueMessages(messages) {
   // C01 (unified spec): two messages with different places in the
   // conversation are two messages even when their text is identical — the
@@ -4102,7 +4679,7 @@ function uniqueMessages(messages) {
   // Deduplicate only true structural duplicates (the same OBJECT twice),
   // which come from building the payload, not from the user's history.
   const seen = new Set();
-  return messages.filter((message) => {
+  return messages.filter((/** @type {any} */ message) => {
     if (!message) return false;
     const key = String(message.id || "");
     if (key) {
@@ -4118,14 +4695,24 @@ function uniqueMessages(messages) {
   });
 }
 
+/**
+ * @param {any} [messages]
+ * @returns {any}
+ */
 function slimMessagesForContinuity(messages = []) {
   const firstSystem = messages[0] || null;
   const memory = messages.find(isConversationMemoryMessage);
   const context = messages.find(isRetrievedContextMessage);
-  const lastUser = [...messages].reverse().find((message) => message.role === "user") || messages.at(-1);
+  const lastUser = [...messages].reverse().find((/** @type {any} */ message) => message.role === "user") || messages.at(-1);
   return uniqueMessages([firstSystem, memory, context, lastUser]);
 }
 
+/**
+ * @param {any} text
+ * @param {any} limit
+ * @param {any} label
+ * @returns {any}
+ */
 function compressMarkdownForContinuity(text, limit, label) {
   // Content blocks: compress the text blocks and keep every image block whole.
   // String() on the array would flatten it to "[object Object]" and the model
@@ -4137,9 +4724,9 @@ function compressMarkdownForContinuity(text, limit, label) {
   }
   const clean = String(text || "").trim();
   if (clean.length <= limit) return clean;
-  const lines = clean.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+  const lines = clean.split(/\n+/).map((/** @type {any} */ line) => line.trim()).filter(Boolean);
   const highSignal = [
-    ...lines.filter((line) => /^#{1,4}\s/.test(line)).slice(0, 40),
+    ...lines.filter((/** @type {any} */ line) => /^#{1,4}\s/.test(line)).slice(0, 40),
     ...importantConversationLines(clean, 40),
   ];
   const headSize = Math.max(600, Math.floor(limit * 0.34));
@@ -4163,6 +4750,12 @@ function compressMarkdownForContinuity(text, limit, label) {
   ].filter(Boolean).join("\n\n").slice(0, limit).trim();
 }
 
+/**
+ * @param {any} payload
+ * @param {any} [budget]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function compressPayloadForContinuity(payload, budget = {}, options = {}) {
   const contextLength = Math.max(4096, Number(budget.context_length || contextLengthInput?.value || 8192) || 8192);
   const outputReserve = defaultRequestedOutputTokens(options);
@@ -4175,7 +4768,7 @@ function compressPayloadForContinuity(payload, budget = {}, options = {}) {
     user: hard ? 36000 : Math.max(12000, Math.floor(promptCharBudget * 0.52)),
   };
 
-  const messages = slimMessagesForContinuity(payload.messages || []).map((message) => {
+  const messages = slimMessagesForContinuity(payload.messages || []).map((/** @type {any} */ message) => {
     if (!message) return message;
     const kind = isConversationMemoryMessage(message) ? "memory"
       : isRetrievedContextMessage(message) ? "context"
@@ -4198,6 +4791,10 @@ function compressPayloadForContinuity(payload, budget = {}, options = {}) {
   return { ...payload, messages: uniqueMessages(messages) };
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function defaultRequestedOutputTokens(options = {}) {
   if (Number.isFinite(options.maxTokens)) return Math.max(1, Math.round(options.maxTokens));
   if (isQwen35ModelName(getLocalModelRequestName())) return qwen35AppMaxTokens(options.taskKind || "chat");
@@ -4205,6 +4802,12 @@ function defaultRequestedOutputTokens(options = {}) {
   return Math.max(reservedOutputTokens, 4096);
 }
 
+/**
+ * @param {any} payload
+ * @param {any} [options]
+ * @param {any} [signal]
+ * @returns {Promise<any>}
+ */
 async function readModelBudget(payload, options = {}, signal = null) {
   const endPerf = window.AISystem6Perf?.start("budget_preflight", { taskKind: options.taskKind || "chat" });
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
@@ -4217,7 +4820,7 @@ async function readModelBudget(payload, options = {}, signal = null) {
   // sources, memory, history), plus the format schema overhead per message.
   // The estimate is the same one the vendor contextBudget contract assumes.
   const promptTokens = (payload.messages || []).reduce(
-    (sum, message) => sum + estimateTokenCount(message?.content || "") + 6,
+    (/** @type {any} */ sum, /** @type {any} */ message) => sum + estimateTokenCount(message?.content || "") + 6,
     0
   );
   const requestedOutputTokens = defaultRequestedOutputTokens(options);
@@ -4248,6 +4851,10 @@ async function readModelBudget(payload, options = {}, signal = null) {
   return budget;
 }
 
+/**
+ * @param {any} budget
+ * @returns {any}
+ */
 function recordModelBudget(budget) {
   if (!budget) return;
   lastContextBudget = {
@@ -4264,12 +4871,25 @@ function recordModelBudget(budget) {
   scheduleRenderTasks("contextPanel");
 }
 
+/**
+ * @param {any} payload
+ * @param {any} options
+ * @param {any} signal
+ * @param {any} [compressed]
+ * @returns {Promise<any>}
+ */
 async function checkedBudget(payload, options, signal, compressed = false) {
   const budget = await readModelBudget(payload, options, signal);
   recordModelBudget(compressed ? { ...budget, budget_source: `${budget.budget_source}+compressed` } : budget);
   return budget;
 }
 
+/**
+ * @param {any} payload
+ * @param {any} [options]
+ * @param {any} [signal]
+ * @returns {Promise<any>}
+ */
 async function fitPayloadWithModelBudget(payload, options = {}, signal = null) {
   let candidate = payload;
   try {
@@ -4295,6 +4915,11 @@ async function fitPayloadWithModelBudget(payload, options = {}, signal = null) {
   return fitChatPayloadToContext(candidate, options);
 }
 
+/**
+ * @param {any} payload
+ * @param {any} [options]
+ * @returns {any}
+ */
 function fitChatPayloadToContext(payload, options = {}) {
   const contextTokens = Number.isFinite(options.contextTokens)
     ? Math.max(1024, Math.round(options.contextTokens))
@@ -4306,8 +4931,8 @@ function fitChatPayloadToContext(payload, options = {}) {
     : defaultRequestedOutputTokens(options);
   const promptBudget = Math.max(512, contextTokens - outputReserve - reservedSafetyTokens);
   let messages = [...(payload.messages || [])];
-  const messageTokens = (message) => estimateTokenCount(message?.content || "") + 6;
-  const promptTokensFor = (items) => items.reduce((sum, message) => sum + messageTokens(message), 0);
+  const messageTokens = (/** @type {any} */ message) => estimateTokenCount(message?.content || "") + 6;
+  const promptTokensFor = (/** @type {any} */ items) => items.reduce((/** @type {any} */ sum, /** @type {any} */ message) => sum + messageTokens(message), 0);
   if (promptTokensFor(messages) <= promptBudget) return payload;
 
   const headMessages = messages.slice(0, 2);
@@ -4321,23 +4946,24 @@ function fitChatPayloadToContext(payload, options = {}) {
 
   const fixedTokens = messages
     .slice(0, -1)
-    .reduce((sum, message) => sum + messageTokens(message), 0);
+    .reduce((/** @type {any} */ sum, /** @type {any} */ message) => sum + messageTokens(message), 0);
   const userBudget = Math.max(120, promptBudget - fixedTokens - 6);
   const userMessage = messages.at(-1) || { role: "user", content: "" };
   const structured = Array.isArray(userMessage.content);
   const atomicTokens = structured
-    ? userMessage.content.reduce((sum, block) => block?.type === "text" ? sum : sum + estimateTokenCount([block]), 0)
+    ? userMessage.content.reduce((/** @type {any} */ sum, /** @type {any} */ block) => block?.type === "text" ? sum : sum + estimateTokenCount([block]), 0)
     : 0;
   // The clip is measured in characters, so it has to use the same ratio the
   // token estimate does or Chinese text is trimmed to a quarter of the cut.
   const charBudget = Math.max(0, Math.floor(Math.max(0, userBudget - atomicTokens) / tokensPerChar(
     structured
-      ? userMessage.content.map((block) => block?.type === "text" ? block.text || "" : "").join("")
+      ? userMessage.content.map((/** @type {any} */ block) => block?.type === "text" ? block.text || "" : "").join("")
       : userMessage.content
   )));
   const notice = currentLanguage === "zh"
     ? "\n\n[已裁剪]\n\n"
     : "\n\n[Clipped]\n\n";
+  /** @param {any} value @param {number} [budget] */
   const clipText = (value, budget = charBudget) => {
     const clean = String(value || "").trim();
     const normalizedBudget = Math.max(0, Number(budget) || 0);
@@ -4349,12 +4975,12 @@ function fitChatPayloadToContext(payload, options = {}) {
   };
   let remainingTextBudget = charBudget;
   let remainingTextBlocks = structured
-    ? userMessage.content.filter((block) => block?.type === "text").length
+    ? userMessage.content.filter((/** @type {any} */ block) => block?.type === "text").length
     : 0;
   messages[messages.length - 1] = {
     ...userMessage,
     content: structured
-      ? userMessage.content.map((block) => {
+      ? userMessage.content.map((/** @type {any} */ block) => {
           if (block?.type !== "text") return block;
           const fairBudget = remainingTextBlocks > 0
             ? Math.floor(remainingTextBudget / remainingTextBlocks)
@@ -4391,6 +5017,10 @@ function getChatCompletionsEndpoint() {
   return endpoint;
 }
 
+/**
+ * @param {any} text
+ * @returns {any}
+ */
 function normalizeMountedChunkText(text) {
   return String(text || "")
     .replace(/\r\n?/g, "\n")
@@ -4401,6 +5031,10 @@ function normalizeMountedChunkText(text) {
     .trim();
 }
 
+/**
+ * @param {any} isBusy
+ * @returns {any}
+ */
 function setComposerBusy(isBusy) {
   document.body.classList.toggle("is-busy", isBusy);
   form.classList.toggle("is-generating", isBusy);
@@ -4412,7 +5046,7 @@ function setComposerBusy(isBusy) {
   if (composerKeyHintEl) {
     const hintKey = isBusy ? "clio_composer_draft_hint" : "clio_composer_key_hint";
     composerKeyHintEl.dataset.i18n = hintKey;
-    composerKeyHintEl.textContent = t(hintKey);
+    composerKeyHintEl.textContent = tr(hintKey);
   }
 }
 
@@ -4447,15 +5081,23 @@ const IMAGE_BLOCK_TOKEN_ESTIMATE = 1024;
 // 0.3 per other character. Reading every character as a quarter of a token
 // under-counted Chinese by 2.4x, so a payload could pass the browser's own
 // budget check and still overflow the window it was measured against.
+/**
+ * @param {any} text
+ * @returns {any}
+ */
 function tokensPerChar(text) {
   const value = String(text || "");
   const wide = (value.match(/[^\x00-\x7f]/g) || []).length;
   return value.length ? 0.3 + (wide * 0.3) / value.length : 1 / contextCharsPerToken;
 }
 
+/**
+ * @param {any} text
+ * @returns {any}
+ */
 function estimateTokenCount(text) {
   if (Array.isArray(text)) {
-    return text.reduce((sum, block) => {
+    return text.reduce((/** @type {any} */ sum, /** @type {any} */ block) => {
       if (!block) return sum;
       if (block.type === "image_url" || block.type === "file") return sum + IMAGE_BLOCK_TOKEN_ESTIMATE;
       return sum + estimateTokenCount(block.text || "");
@@ -4466,10 +5108,18 @@ function estimateTokenCount(text) {
   return Math.max(1, Math.ceil(normalized.length * tokensPerChar(normalized)));
 }
 
+/**
+ * @param {any} value
+ * @returns {any}
+ */
 function normalizeStopReason(value) {
   return String(value || "--").replace(/_/g, " ");
 }
 
+/**
+ * @param {any} ms
+ * @returns {any}
+ */
 function formatMetricDuration(ms) {
   const value = Number(ms);
   if (!Number.isFinite(value) || value <= 0) return "--";
@@ -4482,6 +5132,10 @@ function updateModelMeterVisibility() {
   updateMenuState();
 }
 
+/**
+ * @param {any} metrics
+ * @returns {any}
+ */
 function updateModelMeter(metrics) {
   lastModelMetrics = metrics;
   const emptyNote = document.getElementById("model-meter-empty");
@@ -4499,7 +5153,7 @@ function updateModelMeter(metrics) {
   const tokenText = `${metrics.tokens} tok`;
   const elapsedText = formatMetricDuration(metrics.elapsedMs);
   const stopText = normalizeStopReason(metrics.stopReason);
-  const slow = window.AISystem6Perf?.slowEvents?.().at(-1);
+  const slow = /** @type {any} */ (window.AISystem6Perf)?.slowEvents?.().at(-1);
   const slowText = slow ? `${slow.name} ${formatMetricDuration(slow.duration)}` : "";
 
   // Throughput only. Which model is answering is already named in the menu
@@ -4521,6 +5175,7 @@ function updateModelMeter(metrics) {
 // 09:00-12:00 and 14:00-18:00 Beijing time, and every other hour is off-peak
 // at half of peak. Flash reads images at this same rate: the guide bills
 // image tokens like text tokens.
+/** @type {Record<string, any>} */
 const CLOUD_PRICING_CNY_PER_1M = {
   "deepseek-flash": {
     peak: { inputCacheHit: 0.04, inputCacheMiss: 2.0, output: 8.0 },
@@ -4531,12 +5186,22 @@ const CLOUD_PRICING_CNY_PER_1M = {
     offPeak: { inputCacheHit: 0.15, inputCacheMiss: 4.5, output: 13.5 },
   },
 };
+/**
+ * @param {any} when
+ * @returns {any}
+ */
 function cloudPricingBand(when) {
   const beijingHour = new Date(when.getTime() + 8 * 60 * 60 * 1000).getUTCHours();
   const peak = (beijingHour >= 9 && beijingHour < 12) || (beijingHour >= 14 && beijingHour < 18);
   return peak ? "peak" : "offPeak";
 }
 
+/**
+ * @param {any} modelName
+ * @param {any} when
+ * @returns {any}
+ */
+/** @param {string} modelName @param {Date} [when] @returns {any} */
 function cloudPricingFor(modelName, when) {
   const id = String(modelName || "").trim().toLowerCase();
   // Retired DeepSeek ids bill at the one table row they resolve to: both
@@ -4554,7 +5219,16 @@ var latestCloudUsage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0
 var sessionCloudUsage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0, cached_tokens: 0, reasoning_tokens: 0, cost_cny: 0 };
 
 // t() with a fallback for callers that run before translations load.
-function tOr(key, fallback) { return typeof t === "function" ? t(key) : fallback; }
+/**
+ * @param {any} key
+ * @param {any} fallback
+ * @returns {any}
+ */
+function tOr(key, fallback) { return typeof tr === "function" ? tr(key) : fallback; }
+/**
+ * @param {any} provider
+ * @returns {any}
+ */
 function cloudProviderDisplayName(provider) {
   if (provider === "deepseek") return "DeepSeek";
   if (provider === "claude-subscription" || provider === "codex-subscription") {
@@ -4563,42 +5237,70 @@ function cloudProviderDisplayName(provider) {
   return provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : (tOr("cloud_model", "Cloud Model"));
 }
 
+/**
+ * @param {any} model
+ * @returns {any}
+ */
 function cloudModelShortName(model) {
   if (model === "default") return tOr("cloud_model_cli_default", "default");
   return String(model || "").replace(/^deepseek-/, "") || "-";
 }
 
+/**
+ * @param {any} [config]
+ * @returns {any}
+ */
 function cloudModelRouteLabel(config = cloudConfig) {
   const provider = cloudProviderDisplayName(config?.provider);
   const model = cloudModelShortName(config?.model);
   return model === "-" ? provider : `${provider} · ${model}`;
 }
 
+/**
+ * @param {any} usage
+ * @returns {any}
+ */
 function cloudUsageText(usage) {
   if (!usage?.total_tokens) return "-";
   const parts = [`${formatTokenCount(usage.total_tokens)} tok`];
-  if (usage.cached_tokens) parts.push(t("usage_cache_hit", formatTokenCount(usage.cached_tokens)));
-  if (usage.reasoning_tokens) parts.push(t("usage_reasoning_tokens", formatTokenCount(usage.reasoning_tokens)));
+  if (usage.cached_tokens) parts.push(tr("usage_cache_hit", formatTokenCount(usage.cached_tokens)));
+  if (usage.reasoning_tokens) parts.push(tr("usage_reasoning_tokens", formatTokenCount(usage.reasoning_tokens)));
   if (usage.cost_cny) parts.push(`¥${usage.cost_cny.toFixed(4)}`);
   return parts.join(" · ");
 }
 
+/**
+ * @param {any} [config]
+ * @returns {any}
+ */
 function cloudBalanceText(config = cloudConfig) {
   return config?.balance
     ? `${config.balance.currency || "CNY"} ${Number(config.balance.total).toFixed(2)}`
     : "-";
 }
 
+/**
+ * @param {any} value
+ * @returns {any}
+ */
 function formatContextWindowSize(value) {
   const numeric = Number(value);
   return Number.isFinite(numeric) && numeric > 0 ? numeric.toLocaleString("en-US") : "-";
 }
 
+/**
+ * @param {any} [config]
+ * @returns {any}
+ */
 function knownCloudContextWindow(config = cloudConfig) {
   if (!config?.model || typeof CLOUD_MODEL_CONTEXT_LENGTHS === "undefined") return 0;
-  return Number(CLOUD_MODEL_CONTEXT_LENGTHS[config.model] || 0);
+  return Number(/** @type {Record<string, number>} */ (CLOUD_MODEL_CONTEXT_LENGTHS)[config.model] || 0);
 }
 
+/**
+ * @param {any} [config]
+ * @returns {any}
+ */
 function currentContextWindowText(config = cloudConfig) {
   const activeCloud = config?.active && config?.model;
   if (activeCloud) return formatContextWindowSize(knownCloudContextWindow(config));
@@ -4606,17 +5308,35 @@ function currentContextWindowText(config = cloudConfig) {
 }
 
 function isLocalModelIndicatorReady() {
-  return window.AISystem6BuiltInLocal?.active === true || (typeof localModelState !== "undefined"
-    && !!(localModelState?.ready || localModelState?.loaded));
+  return window.AISystem6BuiltInLocal?.active === true || localModelConnectedForRequests();
 }
 
+// Can the desk ask its local model right now?
+//
+// A resident instance is the strongest yes, but it is not the only one. A
+// connected desk with a chosen model can send the request: LM Studio loads on
+// demand, and the client asks it to load the model when it answers "no models
+// loaded". Before this, a listed-but-unloaded model left Send disabled and
+// Endfield's local answer skipped — a silent refusal — even though the next
+// step was one request away. `localModelState.loaded` still records whether an
+// instance is resident, which is what Control Panel's Load step shows.
+function localModelConnectedForRequests() {
+  if (typeof localModelState === "undefined") return false;
+  if (localModelState?.ready || localModelState?.loaded) return true;
+  return typeof localLmStudioConnectionEnabled !== "undefined"
+    && localLmStudioConnectionEnabled === true
+    && localModelState?.models === true
+    && localModelState?.selected === true;
+}
+
+
 function refreshCloudUsageDisplay() {
-  var indicator = document.querySelector("#cloud-model-indicator");
+  var indicator = /** @type {HTMLElement} */ (document.querySelector("#cloud-model-indicator"));
   if (!indicator) return;
-  var labelEl = document.querySelector("#cloud-model-label");
-  var iconEl = indicator.querySelector("[data-system-icon]");
+  var labelEl = /** @type {HTMLElement | null} */ (document.querySelector("#cloud-model-label"));
+  var iconEl = /** @type {HTMLElement | null} */ (indicator.querySelector("[data-system-icon]"));
   var hasCloudConfig = typeof cloudConfig !== "undefined" && cloudConfig && cloudConfig.provider && cloudCredentialReady();
-  var isCloudActive = !!(hasCloudConfig && cloudConfig.active);
+  var isCloudActive = !!(hasCloudConfig && /** @type {any} */ (cloudConfig).active);
   var localReady = isLocalModelIndicatorReady();
   // A busy 代理 names its engine here.
   var agentLabel = window.AISystem6ClioTalkAgent?.indicatorLabel?.() || "";
@@ -4640,7 +5360,7 @@ function refreshCloudUsageDisplay() {
     return;
   }
   var modelName = isCloudActive
-    ? (cloudConfig.model || "cloud")
+    ? (/** @type {any} */ (cloudConfig).model || "cloud")
     : localReady ? getLocalModelDisplayName() : fallbackText;
   var displayName = isCloudActive ? cloudModelShortName(modelName) : modelName;
   if (labelEl) labelEl.textContent = displayName;
@@ -4666,12 +5386,23 @@ function refreshCloudUsageDisplay() {
   syncClioTalkModelAvailability();
 }
 
+/**
+ * @param {any} n
+ * @returns {any}
+ */
 function formatTokenCount(n) {
   if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
   if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
   return String(n);
 }
 
+/**
+ * @param {any} promptTokens
+ * @param {any} completionTokens
+ * @param {any} [usage]
+ * @param {any} [modelName]
+ * @returns {any}
+ */
 function estimateCloudCostCny(promptTokens, completionTokens, usage = {}, modelName = "") {
   // Price the model that actually ran, not the one the panel shows: on the
   // automatic setting the server picks the tier per task.
@@ -4686,6 +5417,14 @@ function estimateCloudCostCny(promptTokens, completionTokens, usage = {}, modelN
     + (Number(completionTokens || 0) / 1e6) * pricing.output;
 }
 
+/**
+ * @param {any} promptTokens
+ * @param {any} completionTokens
+ * @param {any} totalTokens
+ * @param {any} [usage]
+ * @param {any} [modelName]
+ * @returns {any}
+ */
 function trackCloudTokenUsage(promptTokens, completionTokens, totalTokens, usage = {}, modelName = "") {
   if (typeof cloudConfig === "undefined" || !cloudConfig || !cloudConfig.active) return;
 
@@ -4706,6 +5445,7 @@ function trackCloudTokenUsage(promptTokens, completionTokens, totalTokens, usage
   sessionCloudUsage.cost_cny += latestCloudUsage.cost_cny;
 
   var key = "ai-system6-cloud-usage";
+  /** @type {Record<string, any>} */
   var storedUsage = {};
   try {
     var raw = localStorage.getItem(key);
@@ -4721,6 +5461,12 @@ function trackCloudTokenUsage(promptTokens, completionTokens, totalTokens, usage
   refreshCloudUsageDisplay();
 }
 
+/**
+ * @param {any} data
+ * @param {any} content
+ * @param {any} elapsedMs
+ * @returns {any}
+ */
 function modelMetricsFromResponse(data, content, elapsedMs) {
   const serverMetrics = data?.ai_system6_metrics || {};
   const usage = data?.usage || serverMetrics.usage || {};
@@ -4744,17 +5490,31 @@ function modelMetricsFromResponse(data, content, elapsedMs) {
   };
 }
 
+/**
+ * @param {any} content
+ * @param {any} elapsedMs
+ * @param {any} [stopReason]
+ * @returns {any}
+ */
 function modelMetricsFromStream(content, elapsedMs, stopReason = "stop") {
   return modelMetricsFromResponse({ choices: [{ finish_reason: stopReason }] }, content, elapsedMs);
 }
 
+/**
+ * @param {any} response
+ * @param {any} onToken
+ * @param {any} signal
+ * @returns {Promise<any>}
+ */
 async function readChatCompletionStream(response, onToken, signal) {
+  /** @type {any} */
   let streamUsage = null;
   let finishReason = "";
   let responseId = "";
   let responseApi = "";
   let servedModel = "";
   let latestContent = "";
+  /** @type {any} */
   let toolCalls = [];
   let streamCompleted = true;
   try {
@@ -4765,44 +5525,46 @@ async function readChatCompletionStream(response, onToken, signal) {
       // A connection that just stops is not the same claim as an answer that
       // finished, and the difference is what keeps a truncated reply from
       // being filed as complete.
-      onStreamEnd: (result) => {
+      onStreamEnd: (/** @type {any} */ result) => {
         streamCompleted = result?.completed !== false;
       },
-      onToolCalls: (calls) => {
+      onToolCalls: (/** @type {any} */ calls) => {
         toolCalls = Array.isArray(calls) ? calls : [];
       },
-      onSnapshot: (snapshot) => {
+      onSnapshot: (/** @type {any} */ snapshot) => {
         latestContent = String(snapshot || "");
         onToken?.(latestContent);
       },
-      onUsage: (usage) => {
+      onUsage: (/** @type {any} */ usage) => {
         streamUsage = usage;
       },
-      onFinishReason: (reason) => {
+      onFinishReason: (/** @type {any} */ reason) => {
         finishReason = String(reason || "");
       },
-      onResponseId: (id) => {
+      onResponseId: (/** @type {any} */ id) => {
         responseId = String(id || "");
       },
-      onResponseApi: (api) => {
+      onResponseApi: (/** @type {any} */ api) => {
         responseApi = String(api || "");
       },
-      onModel: (name) => {
+      onModel: (/** @type {any} */ name) => {
         servedModel = String(name || "");
       },
     });
     if (!streamCompleted) {
-      const error = new Error("The model stream ended before it reported that it had finished.");
+      const error = /** @type {any} */ (new Error("The model stream ended before it reported that it had finished."));
       error.code = "model_stream_incomplete";
       error.partialContent = String(content || "");
       error.finishReason = "interrupted";
       throw error;
     }
     return { content, usage: streamUsage, finishReason, responseId, responseApi, servedModel, toolCalls };
-  } catch (error) {
+  } catch (rawError) {
+    const error = /** @type {any} */ (rawError);
+    const failure = /** @type {any} */ (error);
     if (latestContent.trim()) {
-      error.partialContent = latestContent.trim();
-      error.finishReason = "interrupted";
+      failure.partialContent = latestContent.trim();
+      failure.finishReason = "interrupted";
     }
     throw error;
   }
@@ -4811,12 +5573,16 @@ async function readChatCompletionStream(response, onToken, signal) {
 // One place decides what counts as the assistant's words, because every
 // caller was reading message.content directly and each would have to learn
 // every shape on its own.
+/**
+ * @param {any} message
+ * @returns {any}
+ */
 function modelMessageText(message) {
   if (!message) return "";
   if (typeof message.content === "string" && message.content.trim()) return message.content;
   if (Array.isArray(message.content)) {
     const joined = message.content
-      .map((part) => (typeof part === "string" ? part : String(part?.text || part?.content || "")))
+      .map((/** @type {any} */ part) => (typeof part === "string" ? part : String(part?.text || part?.content || "")))
       .filter(Boolean)
       .join("");
     if (joined.trim()) return joined;
@@ -4827,6 +5593,11 @@ function modelMessageText(message) {
   return typeof message.content === "string" ? message.content : "";
 }
 
+/**
+ * @param {any} data
+ * @param {any} invocation
+ * @returns {any}
+ */
 function chargeClioServerModelCalls(data, invocation) {
   const runtime = window.AISystem6WritingAgentRuntime;
   const budget = invocation?.callBudget;
@@ -4848,6 +5619,15 @@ function chargeClioServerModelCalls(data, invocation) {
   }
 }
 
+/**
+ * @param {any} response
+ * @param {any} startedAt
+ * @param {any} endPerf
+ * @param {any} [streamFallback]
+ * @param {any} [invocation]
+ * @param {any} [signal]
+ * @returns {Promise<any>}
+ */
 async function readJsonModelResult(response, startedAt, endPerf, streamFallback = false, invocation = null, signal = null) {
   const data = await response.json();
   assertClioTaskInvocationActive(invocation, signal);
@@ -4884,11 +5664,18 @@ async function readJsonModelResult(response, startedAt, endPerf, streamFallback 
   };
 }
 
+/**
+ * @param {any} [messages]
+ * @param {any} [taskKind]
+ * @param {any} [payload]
+ * @returns {any}
+ */
 function withBrowserLocalSafetyMessages(messages = [], taskKind = "", payload = {}) {
   const normalized = Array.isArray(messages) ? messages : [];
   const integrity = window.AISystem6SystemIntegrity;
   const humanizer = window.AISystem6Humanizer;
   const taskContract = window.AISystem6ModelTaskRuntime?.taskContractRegistry?.forPayload({ ...payload, ai_system6_task_kind: taskKind });
+  /** @type {any} */
   const additions = [];
   if (integrity && !integrity.hasIntegrityInstruction(normalized)) {
     additions.push({ role: "system", content: integrity.instruction() });
@@ -4900,6 +5687,16 @@ function withBrowserLocalSafetyMessages(messages = [], taskKind = "", payload = 
   return [...additions, ...normalized];
 }
 
+/**
+ * @param {any} result
+ * @param {any} requestPayload
+ * @param {any} taskKind
+ * @param {any} streamPreference
+ * @param {any} signal
+ * @param {any} [servedRoute]
+ * @param {any} [invocation]
+ * @returns {Promise<any>}
+ */
 async function maybeRepairBrowserLocalResult(result, requestPayload, taskKind, streamPreference, signal, servedRoute = "", invocation = null) {
   const isCloud = servedRoute
     ? servedRoute === "cloud"
@@ -4917,7 +5714,7 @@ async function maybeRepairBrowserLocalResult(result, requestPayload, taskKind, s
     stream: false,
     ai_system6_task_kind: "humanizer-repair",
   }, signal, { route: servedRoute, invocation, callKind: "repair" });
-  if (!repairResponse.ok) await throwModelResponseError(repairResponse);
+  if (!repairResponse.ok) await /** @type {any} */ (throwModelResponseError)(repairResponse);
 
   const data = await repairResponse.json().catch(() => null);
   assertClioTaskInvocationActive(invocation, signal);
@@ -4950,10 +5747,14 @@ function currentClioTalkNativeResponseScope() {
   }
 }
 
+/**
+ * @param {any} [taskKind]
+ * @returns {any}
+ */
 function clioTalkPreviousNativeResponseId(taskKind = "") {
   if (!/^(chat|sideask)$/.test(String(taskKind || "").toLowerCase())) return null;
   const currentUserIndex = conversation.findLastIndex(
-    (record) => record?.role === "user" && record.deliveryState === "sending"
+    (/** @type {any} */ record) => record?.role === "user" && record.deliveryState === "sending"
   );
   if (currentUserIndex <= 0) return null;
   const previous = conversation[currentUserIndex - 1];
@@ -4977,6 +5778,12 @@ function clioTalkPreviousNativeResponseId(taskKind = "") {
   };
 }
 
+/**
+ * @param {any} payload
+ * @param {any} signal
+ * @param {any} [options]
+ * @returns {any}
+ */
 function fetchModelPayload(payload, signal, options = {}) {
   const forcedRoute = options && (options.route === "cloud" || options.route === "local") ? options.route : "";
   const isCloud = forcedRoute === "cloud"
@@ -4999,7 +5806,7 @@ function fetchModelPayload(payload, signal, options = {}) {
     const carriesImage = cloudPayloadCarriesImage(nextPayload.messages);
     const cloudModel = carriesImage
       ? CLOUD_VISION_MODEL_ID
-      : (cloudConfig.model || nextPayload.model);
+      : (/** @type {any} */ (cloudConfig).model || nextPayload.model);
     nextPayload = {
       ...deepSeekCloudDefaults(cloudModel, nextPayload.ai_system6_task_kind || "chat"),
       ...nextPayload,
@@ -5010,7 +5817,7 @@ function fetchModelPayload(payload, signal, options = {}) {
     }
     nextPayload = sanitizeCloudChatPayload(nextPayload);
     Object.assign(nextPayload, cloudCredentialTransportFields());
-    nextPayload._cloud_base_url = cloudConfig.baseUrl;
+    nextPayload._cloud_base_url = /** @type {any} */ (cloudConfig).baseUrl;
     nextPayload._cloud_model = cloudModel;
     if (nextPayload.stream) nextPayload.stream_options = { include_usage: true };
     delete nextPayload.ai_system6_record_loadout;
@@ -5081,7 +5888,7 @@ function fetchModelPayload(payload, signal, options = {}) {
       },
     });
   }
-  return fetch(endpoint, {
+  return window.AISystem6ApiOrigin.fetch(endpoint, {
     method: "POST",
     signal,
     headers: { "Content-Type": "application/json" },
@@ -5089,6 +5896,10 @@ function fetchModelPayload(payload, signal, options = {}) {
   });
 }
 
+/**
+ * @param {any} code
+ * @returns {any}
+ */
 function builtInModelErrorKey(code) {
   if (code === "context-budget-exceeded") return "device_model_error_too_long";
   if (code === "device_busy" || code === "rate_limit") return "device_model_error_busy";
@@ -5096,6 +5907,12 @@ function builtInModelErrorKey(code) {
   return /^device_/.test(code) ? "device_model_error_failed" : "";
 }
 
+/**
+ * @param {any} response
+ * @param {any} endPerf
+ * @param {any} [invocation]
+ * @returns {Promise<any>}
+ */
 async function throwModelResponseError(response, endPerf, invocation = null) {
   const detail = await response.text();
   const structured = (() => {
@@ -5108,15 +5925,15 @@ async function throwModelResponseError(response, endPerf, invocation = null) {
     : "";
   const routeLabel = cloudRoute ? "Cloud API" : "LM Studio";
   const message = builtInKey
-    ? t(builtInKey)
+    ? tr(builtInKey)
     : `${routeLabel} returned ${response.status}: ${serviceErrorDetail(response.status, detail)}`;
   const code = String(structured?.code || (response.status === 402 ? "cloud_insufficient_balance" : "") || (
     typeof classifyLmStudioError === "function" ? classifyLmStudioError(message, response) : ""
   ));
   endPerf?.({ error: true, status: response.status });
   const error = new Error([code, message].filter(Boolean).join(": "));
-  error.status = response.status;
-  error.code = code;
+  /** @type {any} */ (error).status = response.status;
+  /** @type {any} */ (error).code = code;
   chargeClioServerModelCalls(structured, invocation);
   throw error;
 }
@@ -5141,6 +5958,10 @@ function clioCloudRouteActive() {
     && cloudCredentialReady());
 }
 
+/**
+ * @param {any} route
+ * @returns {any}
+ */
 function clioBackupAvailable(route) {
   if (route === "local") {
     return typeof localModelState !== "undefined"
@@ -5150,6 +5971,11 @@ function clioBackupAvailable(route) {
   return false;
 }
 
+/**
+ * @param {any} error
+ * @param {any} context
+ * @returns {any}
+ */
 function clioBackupRecoverable(error, context) {
   if (!error) return false;
   const kind = typeof window.AISystem6ModelUserErrors?.classify === "function"
@@ -5171,9 +5997,10 @@ function clioBackupRecoverable(error, context) {
   return true;
 }
 
+/** @param {any} finalPayload @param {any} signal @param {{ taskKind?: string, endPerf?: any, invocation?: any }} [options] @returns {Promise<any>} */
 async function requestModelResponse(finalPayload, signal, { taskKind, endPerf, invocation } = {}) {
   const currentRoute = clioCloudRouteActive() ? "cloud" : "local";
-  const attempt = async (route) => {
+  const attempt = async (/** @type {any} */ route) => {
     let response = await fetchModelPayload(finalPayload, signal, { route, invocation });
     assertClioTaskInvocationActive(invocation, signal);
     response = await retryCloudFilePayloadInline(response, finalPayload, signal, { route, invocation });
@@ -5183,7 +6010,8 @@ async function requestModelResponse(finalPayload, signal, { taskKind, endPerf, i
   try {
     const response = await attempt(currentRoute);
     return { response, route: currentRoute, fallbackTaken: false };
-  } catch (error) {
+  } catch (rawError) {
+    const error = /** @type {any} */ (rawError);
     if (window.AISystem6WritingAgentRuntime?.stopWritingCallBudget?.(invocation?.callBudget, error)) throw error;
     // The only automatic backup the product may take is cloud -> local. It is
     // the real "connected AI silently failed" case (shared allowance / relay
@@ -5204,7 +6032,7 @@ async function requestModelResponse(finalPayload, signal, { taskKind, endPerf, i
       assertClioTaskInvocationActive(invocation, signal);
       updateClioTaskInvocation(invocation, {
         aiBackupRoute: "local",
-        aiBackupReason: String(error?.code || error?.message || ""),
+        aiBackupReason: String(/** @type {any} */ (error)?.code || /** @type {any} */ (error)?.message || ""),
       });
       return { response, route: "local", fallbackTaken: true };
     } catch (backupError) {
@@ -5214,6 +6042,10 @@ async function requestModelResponse(finalPayload, signal, { taskKind, endPerf, i
   }
 }
 
+/**
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function sendLocalModelTask(options = {}) {
   const invocation = options.invocation || createClioTaskInvocation(options);
   options = { ...options, invocation };
@@ -5260,7 +6092,7 @@ async function sendLocalModelTask(options = {}) {
   if (chatPath) {
     const budget = await checkedBudget(requestPayload, { ...options, taskKind }, signal);
     if (budget?.fits === false) {
-      const error = new Error(t("chat_payload_too_large"));
+      const error = /** @type {any} */ (new Error(tr("chat_payload_too_large")));
       error.code = "CHAT_PAYLOAD_TOO_LARGE";
       error.userText = userText;
       throw error;
@@ -5304,7 +6136,7 @@ async function sendLocalModelTask(options = {}) {
       // complete turn, not an empty one. Mirrors the JSON reader's rule.
       if (!text && !toolCalls.length) {
         throw new Error(window.AISystem6BuiltInLocal?.active && servedRoute !== "cloud"
-          ? t("device_model_error_failed")
+          ? tr("device_model_error_failed")
           : "LM Studio stream did not include content.");
       }
       if (isCloud && streamUsage?.prompt_tokens) {
@@ -5339,7 +6171,7 @@ async function sendLocalModelTask(options = {}) {
       };
       invocation.modelResult = clioTaskSnapshot(result);
       return result;
-    } catch (streamError) {
+    } catch (/** @type {any} */ streamError) {
       if (signal?.aborted || window.AISystem6WritingAgentRuntime?.stopWritingCallBudget?.(invocation.callBudget, streamError)) throw streamError;
       if (String(streamError?.partialContent || "").trim()) throw streamError;
       window.AISystem6Perf?.record("model_request", performance.now() - startedAt, { streamFallback: true });
@@ -5359,7 +6191,8 @@ async function sendLocalModelTask(options = {}) {
       let repairedResult;
       try {
         repairedResult = await maybeRepairBrowserLocalResult(fallbackResult, budgetedPayload, taskKind, streamPreference, signal, servedRoute, invocation);
-      } catch (error) {
+      } catch (rawError) {
+    const error = /** @type {any} */ (rawError);
         if (window.AISystem6WritingAgentRuntime?.stopWritingCallBudget?.(invocation.callBudget, error)) {
           error.partialContent = String(error.partialContent || fallbackResult.text || "");
           updateClioTaskInvocation(invocation, { servedModel: String(fallbackResult.model || ""), model: String(fallbackResult.model || ""), servedProvider: servedRoute });
@@ -5390,7 +6223,8 @@ async function sendLocalModelTask(options = {}) {
   let finalResult;
   try {
     finalResult = await maybeRepairBrowserLocalResult(jsonResult, budgetedPayload, taskKind, streamPreference, signal, servedRoute, invocation);
-  } catch (error) {
+  } catch (rawError) {
+    const error = /** @type {any} */ (rawError);
     if (window.AISystem6WritingAgentRuntime?.stopWritingCallBudget?.(invocation.callBudget, error)) {
       error.partialContent = String(error.partialContent || jsonResult.text || "");
       updateClioTaskInvocation(invocation, { servedModel: String(jsonResult.model || ""), model: String(jsonResult.model || ""), servedProvider: servedRoute });
@@ -5415,6 +6249,12 @@ async function sendLocalModelTask(options = {}) {
 
 if (typeof window !== "undefined") window.AISystem6SendLocalModelTask = sendLocalModelTask;
 
+/**
+ * @param {any} userText
+ * @param {any} signal
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function sendToLmStudio(userText, signal, options = {}) {
   return runWritingTask({
     ...options,
@@ -5424,6 +6264,10 @@ async function sendToLmStudio(userText, signal, options = {}) {
   });
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function shouldCaptureQuickDraftVentInput(options = {}) {
   if (options.skipQuickDraftVent === true) return false;
   const kind = String(options.taskKind || "").toLowerCase();
@@ -5434,6 +6278,10 @@ function shouldCaptureQuickDraftVentInput(options = {}) {
     && window.AISystem6QuickDraft.isVentIntakeActive();
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function quickDraftActionFromText(text = "") {
   if (!sideAskEnabled || isMultiFinderMode() || sideAskAnchorAppId !== "quickDraft") return "";
   const value = String(text || "").trim().toLowerCase();
@@ -5457,6 +6305,7 @@ function quickDraftActionFromText(text = "") {
 // buffered retry, or a local reply a repair pass answers again. The manifest
 // keeps every attempt in the order it happened, so a receipt can name the model
 // that actually answered without losing the ones tried before it.
+/** @param {{ model?: string, provider?: string, outcome?: string }} [options] @param {any} [invocation] */
 function noteClioTalkModelAttempt({ model = "", provider = "", outcome = "served" } = {}, invocation) {
   const manifest = invocation?.runManifest;
   if (!manifest) return;
@@ -5470,43 +6319,54 @@ function noteClioTalkModelAttempt({ model = "", provider = "", outcome = "served
   updateClioTaskInvocation(invocation, { attempts: [...(manifest.attempts || []), entry] });
 }
 
+/**
+ * @param {any} [taskKind]
+ * @param {any} [error]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function createClioTalkPreflightRunManifest(taskKind = "chat", error = "", options = {}) {
   const temporaryChat = options.temporaryChat === true || clioTalkTemporaryMode;
   const promptFiles = getClioTalkPromptFileDescriptors()
-    .map((file) => ({ ...file }));
+    .map((/** @type {any} */ file) => ({ ...file }));
   return {
     schemaVersion: 1,
     scope: "application-supplied-preflight",
     scopeNote: error
-      ? `${t("clio_run_runtime_note")} Error before or during transport: ${error}`
-      : t("clio_run_runtime_note"),
+      ? `${tr("clio_run_runtime_note")} Error before or during transport: ${error}`
+      : tr("clio_run_runtime_note"),
     capturedAt: new Date().toISOString(),
     taskKind,
     model: getLocalModelRequestName(),
     parameters: {},
     promptFiles,
-    policyFiles: promptFiles.filter((file) => file.kind === "policy"),
+    policyFiles: promptFiles.filter((/** @type {any} */ file) => file.kind === "policy"),
     promptStack: [],
     messageStack: [],
     skillFiles: (options.invocation?.assembly?.skillFiles || getClioTalkPendingSkillDescriptors(promptInput?.value || "", { temporaryChat }))
-      .map((file) => ({ ...file })),
+      .map((/** @type {any} */ file) => ({ ...file })),
     harnessFile: options.invocation?.assembly?.harnessFile || getClioTalkPendingHarnessDescriptor(),
     inputFiles: (options.invocation?.assembly?.inputFiles || getClioTalkPendingInputDescriptors({ temporaryChat }))
-      .map((file) => ({ ...file })),
+      .map((/** @type {any} */ file) => ({ ...file })),
     productHelpTopics: clioProductHelpReceipt(),
     agentRun: options.invocation?.runManifest?.agentRun || null,
   };
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function captureClioTalkGroundingSafely(options = {}) {
   if (options.invocation?.grounding) {
     const grounding = JSON.parse(JSON.stringify(options.invocation.grounding));
-    if (options.invocation.generated?.toolLoopTruncated === true) grounding.missing.push(t("clio_grounding_reading_capped"));
+    if (options.invocation.generated?.toolLoopTruncated === true) grounding.missing.push(tr("clio_grounding_reading_capped"));
     return grounding;
   }
   try {
     return captureClioTalkGroundingSnapshot(options);
-  } catch (error) {
+  } catch (rawError) {
+    const error = /** @type {any} */ (rawError);
     console.warn("ClioTalk grounding receipt failed; preserving the reply without it.", error);
     return null;
   }
@@ -5519,6 +6379,10 @@ async function ensureEndfieldGroundingLoaded() {
   }
 }
 
+/**
+ * @param {any} [reason]
+ * @returns {any}
+ */
 function isIncompleteModelFinishReason(reason = "") {
   return ["length", "content_filter", "insufficient_system_resource", "interrupted"].includes(String(reason));
 }
@@ -5532,7 +6396,7 @@ function clioTalkProposedManuscriptPatch() {
   if (!Array.isArray(calls)) return null;
   const proposal = [...calls]
     .reverse()
-    .find((call) => call?.name === "proposeManuscriptPatch" && call?.result?.ok !== false);
+    .find((/** @type {any} */ call) => call?.name === "proposeManuscriptPatch" && call?.result?.ok !== false);
   const data = proposal?.result?.data;
   if (!data || data.kind !== "manuscript-patch") return null;
   const target = String(data.target || "");
@@ -5541,6 +6405,7 @@ function clioTalkProposedManuscriptPatch() {
   return { target, replacement, reason: String(data.reason || "") };
 }
 
+/** @param {{ content?: any, taskKind?: any, requestRecord?: any, requestOptions?: any, grounding?: any, finishReason?: string, stopped?: boolean, temporaryChat?: boolean, webSearch?: any, providerResponseId?: string, providerResponseApi?: string, invocation?: any }} [options] @returns {any} */
 function createClioTalkAssistantRecord({
   content,
   taskKind,
@@ -5567,7 +6432,7 @@ function createClioTalkAssistantRecord({
   const runManifest = invocation?.runManifest || requestRecord?.runManifest || null;
   const servedModelName = String(runManifest?.servedModel || "");
   const modelAttempts = Array.isArray(runManifest?.attempts)
-    ? runManifest.attempts.map((attempt) => ({ ...attempt }))
+    ? runManifest.attempts.map((/** @type {any} */ attempt) => ({ ...attempt }))
     : [];
   const servedProviderName = String(
     runManifest?.servedProvider || modelAttempts[modelAttempts.length - 1]?.provider || "",
@@ -5636,20 +6501,27 @@ function createClioTalkAssistantRecord({
       usage: invocation?.modelResult?.metrics?.usageSummary || null,
       runManifest,
       answerText: receiptAnswerText,
-    }).then((recorded) => {
-      if (recorded?.receiptId) record.aiSystem6ReceiptId = recorded.receiptId;
-    }).catch((error) => {
+    }).then((/** @type {any} */ recorded) => {
+      if (recorded?.receiptId) /** @type {any} */ (record).aiSystem6ReceiptId = recorded.receiptId;
+    }).catch((/** @type {any} */ error) => {
       console.warn("ClioTalk answer receipt failed.", error);
     });
   }
   return record;
 }
 
+/**
+ * @param {any} pendingMessage
+ * @param {any} content
+ * @param {any} [options]
+ * @returns {any}
+ */
 function resolveClioTalkReplySafely(pendingMessage, content, options = {}) {
   try {
     resolvePendingMessage(pendingMessage, "assistant", content, options);
     return true;
-  } catch (error) {
+  } catch (rawError) {
+    const error = /** @type {any} */ (rawError);
     console.error("ClioTalk rich reply rendering failed; using plain text.", error);
     stopWaitCycle();
     if (!pendingMessage) return false;
@@ -5659,11 +6531,11 @@ function resolveClioTalkReplySafely(pendingMessage, content, options = {}) {
     if (options.messageRecord?.id) pendingMessage.dataset.messageId = options.messageRecord.id;
     const speaker = pendingMessage.querySelector(".speaker");
     if (speaker) speaker.textContent = clioTalkAssistantDisplayName();
-    const body = pendingMessage.querySelector(".message-content");
+    const body = messageBody(pendingMessage);
     if (body) {
       body.className = "message-content";
       body.replaceChildren();
-      String(content || "").split("\n").forEach((line, index) => {
+      String(content || "").split("\n").forEach((/** @type {any} */ line, /** @type {any} */ index) => {
         if (index) body.append(document.createElement("br"));
         body.append(document.createTextNode(line));
       });
@@ -5676,17 +6548,23 @@ function resolveClioTalkReplySafely(pendingMessage, content, options = {}) {
   }
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function saveClioTalkRunRecordSafely(options = {}) {
   if (options.messageRecord?.temporaryChat || clioTalkTemporaryMode) return { file: null, error: null };
   if (typeof saveClioTalkRunRecord !== "function") return { file: null, error: null };
   try {
     return { file: saveClioTalkRunRecord(options), error: null };
-  } catch (error) {
+  } catch (rawError) {
+    const error = /** @type {any} */ (rawError);
     console.warn("ClioTalk Run Record persistence failed; preserving the reply.", error);
     return { file: null, error };
   }
 }
 
+/** @param {{ pendingMessage?: any, activeConversationFile?: any, submittedUserRecord?: any, assistantRecord?: any, runStatus?: string }} [options] @returns {any} */
 function finalizeClioTalkAssistantReply({
   pendingMessage,
   activeConversationFile,
@@ -5695,10 +6573,10 @@ function finalizeClioTalkAssistantReply({
   runStatus = "completed",
 } = {}) {
   submittedUserRecord.deliveryState = "sent";
-  if (!conversation.some((record) => record.id === submittedUserRecord.id)) {
+  if (!conversation.some((/** @type {any} */ record) => record.id === submittedUserRecord.id)) {
     conversation.push(submittedUserRecord);
   }
-  if (!conversation.some((record) => record.id === assistantRecord.id)) {
+  if (!conversation.some((/** @type {any} */ record) => record.id === assistantRecord.id)) {
     conversation.push(assistantRecord);
   }
 
@@ -5722,7 +6600,8 @@ function finalizeClioTalkAssistantReply({
   if (!assistantRecord.temporaryChat && window.lastAutoSkillCall?.length && typeof saveSkillAutoCallReceipt === "function") {
     try {
       saveSkillAutoCallReceipt(window.lastAutoSkillCall);
-    } catch (error) {
+    } catch (rawError) {
+    const error = /** @type {any} */ (rawError);
       console.warn("ClioTalk Skill receipt persistence failed.", error);
     }
   }
@@ -5738,13 +6617,14 @@ function finalizeClioTalkAssistantReply({
 }
 
 function clioWebSearchSetting() {
-  const input = document.getElementById("clio-web-search");
+  const input = /** @type {HTMLInputElement | null} */ (document.getElementById("clio-web-search"));
   return !!input?.checked;
 }
 
 // The most recent web_search_call item from a ClioTalk web-search reply.
 // Follow-up messages pass it back so the model reuses the prior search
 // results instead of searching again (verified against the live API).
+/** @type {any} */
 let lastClioWebSearchCall = null;
 
 function clioWebSearchToggleActive() {
@@ -5800,7 +6680,7 @@ async function runClioTalkWebSearch(query, signal, options = {}) {
   });
   if (!response.ok) throw new Error(await response.text());
   const result = await readWebSearchStream(response, {
-    onDelta: (content) => options.onDelta?.(content),
+    onDelta: (/** @type {any} */ content) => options.onDelta?.(content),
   });
   if (Array.isArray(result?.searchCalls) && result.searchCalls.length) {
     lastClioWebSearchCall = result.searchCalls[result.searchCalls.length - 1];
@@ -5808,12 +6688,16 @@ async function runClioTalkWebSearch(query, signal, options = {}) {
   return result;
 }
 
+/**
+ * @param {any} url
+ * @returns {any}
+ */
 function openClioWebCitationInReader(url) {
   if (!url) return;
   readerUrlInput.value = url;
-  openWindow("reader");
+  window.AISystem6WindowManager.openWindow("reader");
   fetchReaderPage(url);
-  setStatus(t("claim_check_online_opened_source"));
+  setStatus(tr("claim_check_online_opened_source"));
 }
 
 /**
@@ -5829,9 +6713,9 @@ function appendClioTalkWebSearchCitations(messageElement, citations) {
   const wrap = document.createElement("div");
   wrap.className = "clio-web-search-citations";
   const label = document.createElement("b");
-  label.textContent = t("clio_web_search_citations");
+  label.textContent = tr("clio_web_search_citations");
   wrap.append(label);
-  citations.forEach((citation) => {
+  citations.forEach((/** @type {any} */ citation) => {
     if (!citation.url) return;
     const button = document.createElement("button");
     button.type = "button";
@@ -5842,20 +6726,21 @@ function appendClioTalkWebSearchCitations(messageElement, citations) {
   });
   const note = document.createElement("div");
   note.className = "hint";
-  note.textContent = t("clio_web_search_note");
+  note.textContent = tr("clio_web_search_note");
   wrap.append(note);
   messageElement.append(wrap);
 }
 
+/** @param {any} userText @param {any} [options] @returns {Promise<any>} */
 async function submitUserTextCore(userText, options = {}) {
   if (!userText) return;
   await ensureModelUserErrors();
   await ensureClioProviderResolver();
   if (!clioTalkModelReady()) {
-    setStatus(t("clio_provider_resolving_status"));
+    setStatus(tr("clio_provider_resolving_status"));
     await window.AISystem6ClioProvider?.resolve?.({ reason: "submit" });
     if (!clioTalkModelReady()) {
-      setStatus(t("clio_model_required_status"));
+      setStatus(tr("clio_model_required_status"));
       syncClioTalkModelAvailability();
       return;
     }
@@ -5864,11 +6749,11 @@ async function submitUserTextCore(userText, options = {}) {
   const useWebSearch = clioWebSearchToggleActive() || clioProductHelpRoute?.route === "web";
   const hasClioImages = pendingClioImageInputs.size > 0 || activeClioImageInputs.size > 0 || (options.imageInputIds?.length || 0) > 0;
   if (hasClioImages && !currentModelSupportsImageInputs()) {
-    setStatus(t("clio_image_local_vision_required"));
+    setStatus(tr("clio_image_local_vision_required"));
     return;
   }
   if (useWebSearch && !clioTalkWebSearchReady()) {
-    setStatus(t("clio_web_search_cloud_required"));
+    setStatus(tr("clio_web_search_cloud_required"));
     return;
   }
 
@@ -5889,12 +6774,12 @@ async function submitUserTextCore(userText, options = {}) {
     addMessage("user", options.displayText || userText);
     promptInput.value = "";
     promptInput.focus();
-    await window.AISystem6QuickDraft.runClioTalkAction(quickDraftAction);
+    await window.AISystem6QuickDraft?.runClioTalkAction(quickDraftAction);
     return;
   }
 
   if (!hasClioImages && shouldCaptureQuickDraftVentInput(options)) {
-    const captured = await window.AISystem6QuickDraft.captureVentText(userText, {
+    const captured = await window.AISystem6QuickDraft?.captureVentText(userText, {
       sourceKind: "clioTalk-vent",
     });
     if (captured) {
@@ -5902,7 +6787,7 @@ async function submitUserTextCore(userText, options = {}) {
       promptInput.value = "";
       promptInput.focus();
       const count = Number(captured.count) || window.AISystem6QuickDraft?.ventEntryCount?.() || 0;
-      const feedback = t(captured.strategyCaptured ? "quick_draft_strategy_captured" : "quick_draft_vent_captured", count);
+      const feedback = tr(captured.strategyCaptured ? "quick_draft_strategy_captured" : "quick_draft_vent_captured", count);
       addMessage("assistant", feedback);
       setStatus(feedback);
       return;
@@ -5910,7 +6795,7 @@ async function submitUserTextCore(userText, options = {}) {
   }
 
   if (activeAbortController) {
-    setStatus(t("task_already_running", localModelState.task || t("working_locally")));
+    setStatus(tr("task_already_running", localModelState.task || tr("working_locally")));
     return;
   }
 
@@ -5923,11 +6808,12 @@ async function submitUserTextCore(userText, options = {}) {
     && !sideAskEnabled
     && isClioTalkAnswerContractTask(messageTaskKind, runtimeOptions);
   if (requiresDurableChatFile && !getActiveProject()) {
-    setStatus(t("clio_project_required_for_chat"));
-    openWindow("projects");
+    setStatus(tr("clio_project_required_for_chat"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
+  /** @type {any} */
   let newlyPreparedImageIds = [];
   if (pendingClioImageInputs.size) {
     activeAbortController = new AbortController();
@@ -5936,8 +6822,8 @@ async function submitUserTextCore(userText, options = {}) {
     const preflightStatusKey = clioImageOwnKeyMode() && firstPendingImage?.prepared
       ? "clio_image_uploading"
       : "clio_image_preparing";
-    setStatus(t(preflightStatusKey, firstPendingImage?.name || t("image_attachment")));
-    updateLocalModelState({ running: true, task: t(preflightStatusKey, "") });
+    setStatus(tr(preflightStatusKey, firstPendingImage?.name || tr("image_attachment")));
+    updateLocalModelState({ running: true, task: tr(preflightStatusKey, "") });
     const prepared = await preparePendingClioImages(activeAbortController.signal);
     activeAbortController = null;
     setComposerBusy(false);
@@ -5948,12 +6834,12 @@ async function submitUserTextCore(userText, options = {}) {
   const requestedImageIds = Array.isArray(options.imageInputIds) && options.imageInputIds.length
     ? options.imageInputIds.map(String)
     : clioImageActiveIds();
-  if (requestedImageIds.some((id) => !activeClioImageInputs.has(id))) {
-    setStatus(t("clio_image_reattach_required"));
+  if (requestedImageIds.some((/** @type {any} */ id) => !activeClioImageInputs.has(id))) {
+    setStatus(tr("clio_image_reattach_required"));
     return;
   }
   const existingImageOrigins = clioImageInputOrigins(conversation);
-  const imageIdsNeedingOrigin = requestedImageIds.filter((id) =>
+  const imageIdsNeedingOrigin = requestedImageIds.filter((/** @type {any} */ id) =>
     newlyPreparedImageIds.includes(id) || !existingImageOrigins.has(id));
 
   lastUserText = userText;
@@ -5968,6 +6854,7 @@ async function submitUserTextCore(userText, options = {}) {
   window.lastClioBackupError = null;
   runtimeOptions.imageInputIds = requestedImageIds;
   const replayOptions = clioTalkReplayOptions(runtimeOptions, messageTaskKind);
+  /** @type {any} */
   const submittedUserRecord = {
     id: crypto.randomUUID(),
     role: "user",
@@ -5990,21 +6877,21 @@ async function submitUserTextCore(userText, options = {}) {
   // either hit its temporal dead zone or reference a missing global, so both
   // Enter and button submits rejected before adding a message.
   const conversationFile = requiresDurableChatFile
-    ? ensureCurrentConversationFile()
+    ? window.AISystem6DocumentsChat.ensureCurrentConversationFile()
     : (isTemporaryChat ? null : getActiveConversationFile());
   if (requiresDurableChatFile && !conversationFile) {
     conversation.pop();
     invalidateClioImageOriginCache();
-    setStatus(t("clio_project_required_for_chat"));
-    openWindow("projects");
+    setStatus(tr("clio_project_required_for_chat"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
   if (
     requiresDurableChatFile
-    && typeof isClioIntroductionActive === "function"
-    && isClioIntroductionActive()
+    && typeof window.AISystem6WriterGuide?.isClioIntroductionActive === "function"
+    && window.AISystem6WriterGuide.isClioIntroductionActive()
   ) {
-    void completeClioOnboarding("first-chat");
+    void window.AISystem6WriterGuide.completeClioOnboarding("first-chat");
   }
   clioTalkAutoFollow = true;
   addMessage("user", userText, { messageRecord: submittedUserRecord });
@@ -6017,13 +6904,13 @@ async function submitUserTextCore(userText, options = {}) {
   const requestAbortController = new AbortController();
   activeAbortController = requestAbortController;
   setComposerBusy(true);
-  setStatus(t("thinking"));
+  setStatus(tr("thinking"));
   updateLocalModelState({ running: true, task: modelRouteText("consulting_model", "consulting_cloud_model") });
   let receivedAssistantText = "";
 
   try {
-    const hasMountedProjectDisk = ragChunks.some((chunk) => chunk.projectId === activeProjectId);
-    updatePendingMessage(pendingMessage, hasMountedProjectDisk ? 0 : 1, hasMountedProjectDisk ? t("searching_scraps") : `${modelRouteText("consulting_model", "consulting_cloud_model")}.`);
+    const hasMountedProjectDisk = ragChunks.some((/** @type {any} */ chunk) => chunk.projectId === activeProjectId);
+    updatePendingMessage(pendingMessage, hasMountedProjectDisk ? 0 : 1, hasMountedProjectDisk ? tr("searching_scraps") : `${modelRouteText("consulting_model", "consulting_cloud_model")}.`);
     await prepareStreamingMarkdownPreview();
     // Paired with the Endfield Terminal, every SideAsk question re-runs the
     // shared corpus search for THAT question; the adapter stores the fresh
@@ -6042,13 +6929,13 @@ async function submitUserTextCore(userText, options = {}) {
     }
     await anchorHook()?.prepare(userText, requestAbortController.signal);
     if (useWebSearch && !hasClioImages) {
-      updatePendingMessage(pendingMessage, 1, t("clio_web_search_running"));
+      updatePendingMessage(pendingMessage, 1, tr("clio_web_search_running"));
       const webResult = await runClioTalkWebSearch(userText, requestAbortController.signal, {
-        onDelta: (content) => updatePendingStreamContent(pendingMessage, content),
+        onDelta: (/** @type {any} */ content) => updatePendingStreamContent(pendingMessage, content),
       });
       receivedAssistantText = String(webResult.answer || "").trim();
-      if (!receivedAssistantText) throw new Error(t("clio_web_search_empty"));
-      updatePendingMessage(pendingMessage, 2, `${t("typesetting_reply")}.`);
+      if (!receivedAssistantText) throw new Error(tr("clio_web_search_empty"));
+      updatePendingMessage(pendingMessage, 2, `${tr("typesetting_reply")}.`);
       const grounding = captureClioTalkGroundingSafely({
         ...runtimeOptions,
         taskKind: messageTaskKind,
@@ -6076,37 +6963,38 @@ async function submitUserTextCore(userText, options = {}) {
       });
       appendClioTalkWebSearchCitations(pendingMessage, webResult.citations);
       updateLocalModelState({ server: true, selected: true, ready: true, running: false, task: "" });
-      if (finalization.warnings.length) setStatus(t("clio_reply_preserved_record_warning"));
+      if (finalization.warnings.length) setStatus(tr("clio_reply_preserved_record_warning"));
       else clearStatus();
       return;
     }
     // 联网搜索 + 带图共用：先跑云端检索拿带引用的答案，作为上下文注入，
     // 再连图片一起送视觉模型，让二者都参与这次回答（而非二选一）。
     let modelUserText = userText;
+    /** @type {any} */
     let clioWebResult = null;
     if (useWebSearch && hasClioImages) {
-      updatePendingMessage(pendingMessage, 1, t("clio_web_search_running"));
+      updatePendingMessage(pendingMessage, 1, tr("clio_web_search_running"));
       clioWebResult = await runClioTalkWebSearch(userText, requestAbortController.signal, {
-        onDelta: (content) => updatePendingStreamContent(pendingMessage, content),
+        onDelta: (/** @type {any} */ content) => updatePendingStreamContent(pendingMessage, content),
       });
       if (String(clioWebResult?.answer || "").trim()) {
-        modelUserText = `${t("clio_web_search_context")}${clioWebResult.answer}${t("clio_web_search_end")}${userText}`;
+        modelUserText = `${tr("clio_web_search_context")}${clioWebResult.answer}${tr("clio_web_search_end")}${userText}`;
       }
     }
     receivedAssistantText = await sendToLmStudio(modelUserText, requestAbortController.signal, {
       ...runtimeOptions,
       taskKind: messageTaskKind,
       streamPreference: "auto",
-      onToken: (content) => updatePendingStreamContent(pendingMessage, content),
-      onAutoSkillCall: (skills) => updatePendingMessage(pendingMessage, 0, currentLanguage === "zh" ? `正在自动调用只读技能：${skills.map((entry) => entry.parsed.manifest.name).join("、")}` : `Auto-calling read-only Skill: ${skills.map((entry) => entry.parsed.manifest.name).join(", ")}`),
-      onToolActivity: (calls) => reportClioTalkToolActivity(pendingMessage, calls),
+      onToken: (/** @type {any} */ content) => updatePendingStreamContent(pendingMessage, content),
+      onAutoSkillCall: (/** @type {any} */ skills) => updatePendingMessage(pendingMessage, 0, currentLanguage === "zh" ? `正在自动调用只读技能：${skills.map((/** @type {any} */ entry) => entry.parsed.manifest.name).join("、")}` : `Auto-calling read-only Skill: ${skills.map((/** @type {any} */ entry) => entry.parsed.manifest.name).join(", ")}`),
+      onToolActivity: (/** @type {any} */ calls) => reportClioTalkToolActivity(pendingMessage, calls),
     });
     assertClioTaskInvocationActive(invocation, requestAbortController.signal, true);
     const grounding = captureClioTalkGroundingSafely({
       ...runtimeOptions,
       taskKind: messageTaskKind,
     });
-    updatePendingMessage(pendingMessage, 2, `${t("typesetting_reply")}.`);
+    updatePendingMessage(pendingMessage, 2, `${tr("typesetting_reply")}.`);
     const finishReason = String(invocation.modelResult?.metrics?.stopReason || "stop");
     const assistantRecord = createClioTalkAssistantRecord({
       invocation,
@@ -6132,10 +7020,11 @@ async function submitUserTextCore(userText, options = {}) {
       appendClioTalkWebSearchCitations(pendingMessage, clioWebResult.citations);
     }
     updateLocalModelState({ server: true, selected: true, ready: true, running: false, task: "" });
-    if (invocation.runManifest?.aiBackupRoute) setStatus(t("clio_backup_served"));
-    else if (finalization.warnings.length) setStatus(t("clio_reply_preserved_record_warning"));
+    if (invocation.runManifest?.aiBackupRoute) setStatus(tr("clio_backup_served"));
+    else if (finalization.warnings.length) setStatus(tr("clio_reply_preserved_record_warning"));
     else clearStatus();
-  } catch (error) {
+  } catch (rawError) {
+    const error = /** @type {any} */ (rawError);
     if (invocation.projectId !== String(activeProjectId || "")) {
       // A completed answer still belongs to the original project. Preserve
       // its receipt without adding it to the newly mounted conversation.
@@ -6176,8 +7065,8 @@ async function submitUserTextCore(userText, options = {}) {
       });
       updateLocalModelState({ server: true, selected: true, ready: true, running: false, task: "" });
       setStatus(finalization.warnings.length
-        ? t("clio_reply_preserved_record_warning")
-        : t("clio_reply_interrupted"));
+        ? tr("clio_reply_preserved_record_warning")
+        : tr("clio_reply_interrupted"));
     } else if (error?.name === "AbortError") {
       const partialContent = String(error?.partialContent || pendingMessage?.dataset.rawContent || "").trim();
       if (partialContent) {
@@ -6219,10 +7108,10 @@ async function submitUserTextCore(userText, options = {}) {
         submittedUserRecord.runRecordId = runResult.file?.id || "";
         const stoppedUserItem = messagesEl?.querySelector(`[data-message-id="${submittedUserRecord.id}"]`);
         if (stoppedUserItem) appendClioTalkRunReceipt(stoppedUserItem, submittedUserRecord);
-        resolvePendingStatus(pendingMessage, t("stopped"));
+        resolvePendingStatus(pendingMessage, tr("stopped"));
         persistClioTalkConversationMutation();
       }
-      setStatus(t("stopped"));
+      setStatus(tr("stopped"));
     } else if (receivedAssistantText) {
       const grounding = captureClioTalkGroundingSafely({
         ...runtimeOptions,
@@ -6240,7 +7129,7 @@ async function submitUserTextCore(userText, options = {}) {
         providerResponseId: invocation.modelResult?.responseId,
         providerResponseApi: invocation.modelResult?.responseApi,
       });
-      assistantRecord.localCommitWarning = String(error?.message || error || "");
+      assistantRecord.localCommitWarning = String(/** @type {any} */ (error)?.message || error || "");
       finalizeClioTalkAssistantReply({
         pendingMessage,
         activeConversationFile: conversationFile,
@@ -6250,12 +7139,12 @@ async function submitUserTextCore(userText, options = {}) {
       });
       console.error("ClioTalk received a model reply but could not complete local bookkeeping.", error);
       updateLocalModelState({ server: true, selected: true, ready: true, running: false, task: "" });
-      setStatus(t("clio_reply_preserved_record_warning"));
+      setStatus(tr("clio_reply_preserved_record_warning"));
     } else if (error?.code === "CHAT_PAYLOAD_TOO_LARGE") {
       // C01: the message itself cannot fit — the input and attachments stay
       // in the composer untouched, and the pending bubble says exactly that.
-      resolvePendingStatus(pendingMessage, t("chat_payload_too_large"), {
-        retryText: cleanText,
+      resolvePendingStatus(pendingMessage, tr("chat_payload_too_large"), {
+        retryText: String(userText || "").trim(),
         retryOptions: clioTalkReplayOptions(options, options.taskKind || "chat"),
         userRecordId: submittedUserRecord?.id || "",
       });
@@ -6276,11 +7165,11 @@ async function submitUserTextCore(userText, options = {}) {
         cloud_invalid_request: "cloud_invalid_request",
         cloud_service_unavailable: "cloud_service_unavailable",
       }[code];
-      const prefix = cloudErrorKey ? t(cloudErrorKey)
-        : code === "lmstudio_context_length" ? t("lm_context_error")
-        : code === "lmstudio_context_mismatch" ? t("lm_context_mismatch_error")
-        : isCloudActive ? t("cloud_api_error")
-        : t("connection_error");
+      const prefix = cloudErrorKey ? tr(cloudErrorKey)
+        : code === "lmstudio_context_length" ? tr("lm_context_error")
+        : code === "lmstudio_context_mismatch" ? tr("lm_context_mismatch_error")
+        : isCloudActive ? tr("cloud_api_error")
+        : tr("connection_error");
       // Ordinary UI shows a localized message + next step, never a raw HTTP
       // code or fetch failure. The original error stays in the run record and
       // console for Advanced diagnostics / System Status.
@@ -6292,12 +7181,12 @@ async function submitUserTextCore(userText, options = {}) {
         && modelRecovery?.messageKey === "ai_error_unknown"
         && (window.lastClioBackupError || !clioBackupAvailable("local"));
       const userMessage = backupFailed
-        ? t(window.lastClioBackupError ? "clio_ai_backup_failed" : "clio_ai_no_backup")
+        ? tr(window.lastClioBackupError ? "clio_ai_backup_failed" : "clio_ai_no_backup")
         : cloudErrorKey || code === "lmstudio_context_length" || code === "lmstudio_context_mismatch"
           ? prefix
           : modelRecovery
-            ? `${t(modelRecovery.messageKey)} ${t(modelRecovery.actionKey)}`
-            : `${prefix} ${t("ai_error_unknown")} ${t("ai_action_view_connection")}`;
+            ? `${tr(modelRecovery.messageKey)} ${tr(modelRecovery.actionKey)}`
+            : `${prefix} ${tr("ai_error_unknown")} ${tr("ai_action_view_connection")}`;
       if (modelRecovery?.actionId && typeof window.AISystem6ModelUserErrors?.notify === "function") {
         window.AISystem6ModelUserErrors.notify(error, {
           provider: isCloudActive ? (cloudConfig?.provider || "deepseek") : "lm-studio",
@@ -6305,7 +7194,7 @@ async function submitUserTextCore(userText, options = {}) {
         });
       }
       submittedUserRecord.deliveryState = "failed";
-      if (!conversation.some((record) => record.id === submittedUserRecord.id)) {
+      if (!conversation.some((/** @type {any} */ record) => record.id === submittedUserRecord.id)) {
         conversation.push(submittedUserRecord);
       }
       submittedUserRecord.runManifest = cloneClioRunManifest(
@@ -6352,6 +7241,11 @@ async function submitUserTextCore(userText, options = {}) {
 // becomes a visible, retryable failed turn instead of making Enter and Send
 // appear to do nothing. Expected transport failures remain handled inside the
 // core path above, with their more specific recovery copy and Run Record.
+/**
+ * @param {any} userText
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function submitUserText(userText, options = {}) {
   try {
     return await submitUserTextCore(userText, options);
@@ -6367,7 +7261,7 @@ async function submitUserText(userText, options = {}) {
     const cleanText = String(userText || "").trim();
     let submittedUserRecord = [...conversation]
       .reverse()
-      .find((record) => record?.role === "user" && record.deliveryState === "sending");
+      .find((/** @type {any} */ record) => record?.role === "user" && record.deliveryState === "sending");
     if (!submittedUserRecord && cleanText) {
       submittedUserRecord = {
         id: crypto.randomUUID(),
@@ -6389,14 +7283,14 @@ async function submitUserText(userText, options = {}) {
       try {
         submittedUserRecord.runManifest = cloneClioRunManifest(
           submittedUserRecord.runManifest
-            || createClioTalkPreflightRunManifest(submittedUserRecord.taskKind, error?.message || String(error))
+            || createClioTalkPreflightRunManifest(submittedUserRecord.taskKind, /** @type {any} */ (error)?.message || String(error))
         );
         const runResult = saveClioTalkRunRecordSafely({
           chatFile: getActiveConversationFile(),
           messageRecord: submittedUserRecord,
           manifest: submittedUserRecord.runManifest,
           status: "failed",
-          error: error?.message || String(error),
+          error: /** @type {any} */ (error)?.message || String(error),
         });
         submittedUserRecord.runRecordId = runResult.file?.id || "";
       } catch (receiptError) {
@@ -6412,7 +7306,7 @@ async function submitUserText(userText, options = {}) {
 
     const pendingMessage = [...(messagesEl?.querySelectorAll(".message.assistant.pending") || [])].at(-1)
       || createPendingMessage();
-    resolvePendingStatus(pendingMessage, `${t("ai_error_unknown")} ${t("ai_action_view_connection")}`, {
+    resolvePendingStatus(pendingMessage, `${tr("ai_error_unknown")} ${tr("ai_action_view_connection")}`, {
       retryText: cleanText,
       retryOptions: clioTalkReplayOptions(options, options.taskKind || "chat"),
       userRecordId: submittedUserRecord?.id || "",

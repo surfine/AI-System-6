@@ -16,7 +16,7 @@ const run = (code) => vmw.run(code);
 // headless harness does not execute; evaluating the real source installs it in
 // the same runtime the app uses.
 // The window is built with the shared application shell, which loads with it.
-["app/core/application-shell.js", "app/core/edit-history.js", "app/core/edit-snap.js", "app/core/edit-layers.js", "app/core/edit-assets.js", "app/features/clio-paint.js"].forEach((path) => {
+["app/core/application-shell.js", "app/core/edit-history.js", "app/core/edit-snap.js", "app/core/edit-layers.js", "app/core/edit-assets.js", "app/islands/desk-runtime.js", "app/islands/desk-clio-paint.js", "app/features/clio-paint.js"].forEach((path) => {
   vm.runInContext(read(path), vmw.context, { filename: path });
 });
 
@@ -93,7 +93,9 @@ const lateAnswer = await run(`
     window.__project = { id: "project-a", questionSheet: "", outline: "", drafts: [] };
     getActiveProject = () => window.__project;
     imageAttachmentById = () => null;
-    clioPaintReadGoesToCloud = () => false;
+    // A local read: no cloud provider is active, so clioPaintReadGoesToCloud()
+    // (module-private since the TS move) answers false from its own inputs.
+    globalThis.cloudConfig = { active: false };
     validateGeneratedWritingOutline = (markdown) => markdown;
     window.AISystem6RunReceipts = { createReceipt: async () => ({ ok: false }), finishReceipt: async () => ({ ok: true }) };
     // The headless DOM has no canvas encoder; the guard under test is about
@@ -166,7 +168,7 @@ const driver = `
     fire("pointerup", points[points.length - 1], extra);
   };
   const key = (name, extra = {}) => document.dispatchEvent({ type: "keydown", key: name, target: viewport, defaultPrevented: false, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, preventDefault() { this.defaultPrevented = true; }, ...extra });
-  const px = (x, y) => clioPaintGetBit(clioPaintState.doc, x, y);
+  const px = (x, y) => clioPaintGetBit(window.AISystem6ClioPaint.auditState().doc, x, y);
   const labels = () => { const h = clioPaintHistory(); return { undo: h.undoLabel(), redo: h.redoLabel(), depth: h.size().undo }; };
 `;
 const moveRun = await run(`
@@ -182,7 +184,7 @@ const moveRun = await run(`
     drag([[10, 10], [70, 60]]);
     const selected = api.state().hasSelection;
     // pretend the picture was just saved, so only the float can make it unsaved
-    clioPaintState.savedSnapshot = clioPaintState.snapshot;
+    window.AISystem6ClioPaint.auditState().savedSnapshot = window.AISystem6ClioPaint.auditState().snapshot;
     clioPaintSyncDirtyFromSaved();
     drag([[40, 35], [140, 35]]);
     const floating = {
@@ -230,24 +232,24 @@ const snapRun = await run(`
     drag([[300, 200], [340, 230]]);
     api.setTool("marquee");
     drag([[290, 190], [350, 240]]);
-    const before = clioPaintState.selection.x;
+    const before = window.AISystem6ClioPaint.auditState().selection.x;
     // three pixels off the page's left edge: it lands on the edge
     drag([[300, 210], [13, 210]]);
-    const snapped = clioPaintState.selection.x;
+    const snapped = window.AISystem6ClioPaint.auditState().selection.x;
     key("Enter");
     // the same nudge near the edge, with and without Option held mid-drag
     drag([[0, 190], [60, 240]]);
     drag([[30, 210], [34, 210]]);
-    const withSnap = clioPaintState.selection.x;
+    const withSnap = window.AISystem6ClioPaint.auditState().selection.x;
     key("Escape");
     drag([[0, 190], [60, 240]]);
     drag([[30, 210], [34, 210]], {}, { altKey: true });
-    const withoutSnap = clioPaintState.selection.x;
+    const withoutSnap = window.AISystem6ClioPaint.auditState().selection.x;
     key("Escape");
     // a box lined up with the other layer's content box (left edge x = 100)
     drag([[290, 190], [350, 240]]);
     drag([[300, 210], [300 - 187, 210]]);
-    const toOther = clioPaintState.selection.x;
+    const toOther = window.AISystem6ClioPaint.auditState().selection.x;
     key("Escape");
     return { before, snapped, withSnap, withoutSnap, toOther };
   })()
@@ -265,7 +267,7 @@ const layerRun = await run(`
     api.setTool("rect-filled"); api.setPattern(1);
     const sig = () => JSON.stringify([
       api.layers(),
-      clioPaintState.layers.map((layer) => [...layer.doc.bits].reduce((hash, byte) => (hash * 31 + byte) >>> 0, 7)),
+      window.AISystem6ClioPaint.auditState().layers.map((layer) => [...layer.doc.bits].reduce((hash, byte) => (hash * 31 + byte) >>> 0, 7)),
     ]);
     const sigs = [sig()];
     const ops = [
@@ -312,7 +314,7 @@ const layerRun = await run(`
     out.redoReachedEnd = forward === sigs.length - 1;
     out.tracingLeftOutOfPicture = (() => {
       addClioPaintLayer("tracing"); drag([[300, 200], [340, 230]]);
-      const composite = clioPaintComposite(clioPaintState.layers.map((layer) => ({ kind: layer.kind, visible: layer.visible, bits: layer.doc.bits })));
+      const composite = clioPaintComposite(window.AISystem6ClioPaint.auditState().layers.map((layer) => ({ kind: layer.kind, visible: layer.visible, bits: layer.doc.bits })));
       const inPicture = (composite.ink[(215 * 480 + 320) >> 3] >> (7 - ((215 * 480 + 320) & 7))) & 1;
       const inGuides = (composite.trace[(215 * 480 + 320) >> 3] >> (7 - ((215 * 480 + 320) & 7))) & 1;
       edit.undo(); edit.undo();
@@ -368,7 +370,7 @@ const tileRun = await run(`
     // a different tile far away, and a long stroke through several tiles
     drag([[500, 700]]);
     const third = weight() - first - second;
-    const whole = clioPaintSnapshotCost(clioPaintState.snapshot, null);
+    const whole = clioPaintSnapshotCost(window.AISystem6ClioPaint.auditState().snapshot, null);
     return { first, second, third, whole, steps: labels().depth, bytesInAFullPicture: 576 * 720 / 8 };
   })()
 `);
@@ -437,7 +439,7 @@ const saveRun = await run(`
     addClioPaintLayer("tracing"); drag([[300, 200], [340, 230]]);
     ["Base", "Ink", "Guide"].forEach((name, index) => renameClioPaintLayer(api.layers()[index].id, name));
     toggleClioPaintLayerFlag(api.layers()[1].id, "locked");
-    const sig = () => JSON.stringify([api.layers(), clioPaintState.layers.map((layer) => [...layer.doc.bits].reduce((hash, byte) => (hash * 31 + byte) >>> 0, 7))]);
+    const sig = () => JSON.stringify([api.layers(), window.AISystem6ClioPaint.auditState().layers.map((layer) => [...layer.doc.bits].reduce((hash, byte) => (hash * 31 + byte) >>> 0, 7))]);
     const before = sig();
     const unsavedBefore = api.state().dirty;
     await api.save();

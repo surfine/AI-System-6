@@ -1,3 +1,4 @@
+// @ts-check
 // Shared prompt contracts for the System 6 Writing Tools menu.
 
 window.AISystem6WritingToolsPrompts = (() => {
@@ -54,7 +55,7 @@ window.AISystem6WritingToolsPrompts = (() => {
     const value = compactInstruction(instruction);
     const clauses = value.split(/[。；;，,\n]/).map((clause) => clause.trim());
     return clauses.some((clause) => {
-      if (/(?:不要|不是|不必|不用|无需|無需|別|别|not|don't|do not)\s*(?:只|仅|僅|only|just)\s*(?:标|標|指出|列|flag|identify|list)/i.test(clause)) return false;
+      if (/(?:不要|不是|不必|不用|无需|無需|別|别|not|don\x27t|do not)\s*(?:只|仅|僅|only|just)\s*(?:标|標|指出|列|flag|identify|list)/i.test(clause)) return false;
       return /^(?:请|請|帮我|幫我)?\s*(?:只|仅|僅)\s*(?:标(?:记|注)?|標(?:記|註)?|指出|列出|提)\s*(?:问题|問題|错误|錯誤|建议|建議)(?:与建议|與建議|和建议|和建議|即可|就好)?[。.!！]?$/i.test(clause)
         || /^(?:请|請)?\s*(?:不要|不需|无需|無需|請勿|请勿|別|别)\s*(?:改写|改寫|重写|重寫|修改)(?:原文|正文|全文)?[。.!！]?$/i.test(clause)
         || /^(?:please\s+)?(?:only|just)\s+(?:flag|identify|list|review|annotate)\b/i.test(clause)

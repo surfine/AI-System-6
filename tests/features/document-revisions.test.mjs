@@ -3,8 +3,10 @@
 // revision head. The UI is the existing File menu (Versions…), not a new app.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
 
 const test = createFeatureTest("document-revisions");
 const revisions = read("app/core/document-revisions.js");
@@ -54,9 +56,7 @@ const context = vm.createContext({
   chatFiles: [],
   setStatus: () => {},
   t: (key) => key,
-  openAppDb: () => Promise.resolve({ close: () => {} }),
   keyvalStoreName: "keyval",
-  idbRequest: (request) => request,
   saveDeskState: async () => true,
   renderDocuments: () => {},
   renderProjectDisks: () => {},
@@ -66,25 +66,23 @@ const context = vm.createContext({
   markDeskDeleted: () => {},
   markTeachTextModified: () => {},
   refreshTeachTextDocumentState: () => {},
-});
-context.window.AISystem6StorageTransactions = {
-  runTransaction: async (_db, _stores, _mode, operation) => {
-    const tx = {
-      objectStore: () => ({
-        get: async (key) => context.__revisionStore.get(key),
-        put: async (value, key) => {
-          if (context.__failRevisionWrites) throw new Error("forced revision write failure");
-          context.__revisionStore.set(key, structuredClone(value));
-        },
-      }),
-    };
-    return operation(tx);
+})
+installTrBridge(context);;
+context.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof context[key] === "function" ? context[key] : async () => undefined) });
+context.window.AISystem6LazyLoader = context.AISystem6LazyLoader;
+context.window.AISystem6StoragePort = {
+  get: async (_store, key) => context.__revisionStore.get(key),
+  putKeyed: async (_store, value, key) => {
+    if (context.__failRevisionWrites) throw new Error("forced revision write failure");
+    context.__revisionStore.set(key, structuredClone(value));
   },
+  delete: async (_store, key) => { context.__revisionStore.delete(key); },
 };
 context.__revisionStore = new Map();
 context.__failRevisionWrites = false;
 context.saveDeskState = async () => true;
 context.__saveResult = true;
+installDeskStateBridge(context);
 vm.runInContext(revisions, context);
 
 const first = await context.createDocumentRevision({

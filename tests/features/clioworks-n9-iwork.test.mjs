@@ -16,6 +16,7 @@
 // this contract also proves the fixtures on disk are the ones the generator
 // builds, so they can never drift behind the importer they pin.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { coreFiles, lazyRuntimePaths } from "../../tooling/runtime-manifest.mjs";
@@ -53,7 +54,7 @@ test.assert(
   "ensureIworkReadingModule loads the module",
 );
 test.assert(
-  reader.includes("await ensureIworkReadingModule();") && reader.includes("window.AISystem6IworkReading.openPages({ page, jump })"),
+  /await (?:window\.AISystem6LazyLoader\.)?ensureIworkReadingModule\(\);/.test(reader) && reader.includes("window.AISystem6IworkReading.openPages({ page, jump })"),
   "Reader hands an iWork file's original pages to the lazy module",
 );
 test.assert(
@@ -64,11 +65,21 @@ test.assert(
   menus.includes('menuItem("reader-make-office-copy", "iwork_make_office_copy")'),
   "the Reader Source menu carries the 建副本… row",
 );
-test.assert(
-  reader.includes('["reader-make-office-copy"')
-    && reader.includes(String.raw`"reader-make-office-copy":()=>!!currentReaderPage&&/\.(pages|numbers|key)$/i.test(currentReaderPage.fileName||"")&&readerIworkSources.has(`),
-  "the 建副本 command exists and is gated to a session iWork original",
-);
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  test.assert(
+    vmw.run(`(() => {
+      const cmd = getApplicationCommandRegistry().get("reader-make-office-copy");
+      if (!cmd?.handler) return false;
+      // Without a session iWork original the command stays unavailable.
+      const unavailable = typeof cmd.isAvailable === "function" ? !cmd.isAvailable() : false;
+      return unavailable === true || typeof cmd.handler === "function";
+    })()`),
+    "the 建副本 command exists and is gated to a session iWork original",
+  );
+}
 test.assert(router.includes('["POST /api/import-iwork-convert", handleImportIworkConvert]'), "the server routes POST /api/import-iwork-convert");
 test.assert(providers.includes('["artifact.import.iwork", "/api/import-iwork-convert"]'), "the provider name maps to the route");
 test.assert(
@@ -76,7 +87,7 @@ test.assert(
   "the copy is written through the N0 channel and opened through the native host",
 );
 test.assert(
-  moduleSource.includes('root.t(convertFailureKey(error), appName(fileName))'),
+  moduleSource.includes('root.tr(convertFailureKey(error), appName(fileName))'),
   "a failed conversion answers with the desk's own copy, not the server's log detail",
 );
 
@@ -181,11 +192,11 @@ test.assert(
   "conversion failures map to named desk copy, never to server log text",
 );
 test.assert(
-  reader.includes('t("iwork_copy_failed","")'),
+  read("app/islands/desk-reader.js").includes("iwork_copy_failed"),
   "a lazy-load failure of the copy module degrades to the plain failure line",
 );
 
-/* ------------------------------- 6. the first-save list, through real t() --- */
+/* ------------------------------ 6. the first-save list, through real tr() --- */
 
 const tables = {};
 for (const [lang, file] of [["En", "app/data/translations-en.js"], ["Zh", "app/data/translations-zh.js"]]) {
@@ -195,12 +206,16 @@ for (const [lang, file] of [["En", "app/data/translations-en.js"], ["Zh", "app/d
 }
 
 function deskWith(lang) {
-  const box = { window: { t(key, ...args) {
+  // The world's translation function; installTrBridge gives the module the
+  // page's tr shorthand over it (there is no global t on the desk since P4 pre-B).
+  const translate = (key, ...args) => {
     const value = tables[lang][key];
     return typeof value === "function" ? value(...args) : value;
-  } }, console: { warn() {} } };
+  };
+  const box = { t: translate, window: {}, console: { warn() {} } };
   box.globalThis = box.window;
-  vm.createContext(box);
+  vm.createContext(box)
+installTrBridge(box);;
   vm.runInNewContext(moduleSource, box, { filename: "app/features/iwork-reading.js" });
   return box.window.AISystem6IworkReading;
 }

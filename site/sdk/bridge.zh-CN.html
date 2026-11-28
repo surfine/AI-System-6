@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>桥接 · AI System 6 App SDK</title>
+<link rel="canonical" href="https://aisystem6.aaronlau.me/sdk/bridge.zh-CN">
+<link rel="alternate" type="text/markdown" href="bridge.zh-CN.md">
+<link rel="alternate" hreflang="en" href="bridge.html">
+<link rel="icon" href="../img/app-icon-192.png">
+<link rel="stylesheet" href="sdk.css">
+</head>
+<body>
+<header class="sdk-bar"><a class="sdk-home" href="zh-CN.html">AI System 6 App SDK</a><span class="sdk-links"><a href="bridge.zh-CN.md">Markdown 原文</a> · <a href="llms.txt">llms.txt</a> · <a href="bridge.html">English</a></span></header>
+<div class="sdk-layout">
+<nav class="sdk-nav" aria-label="SDK 页面"><ul><li><a href="zh-CN.html">总览</a></li><li><a href="getting-started.zh-CN.html">入门</a></li><li><a href="manifest.zh-CN.html">Manifest</a></li><li><a href="bridge.zh-CN.html" aria-current="page">桥接</a></li><li><a href="capabilities.zh-CN.html">能力与方法</a></li><li><a href="services.zh-CN.html">服务与上下文</a></li><li><a href="state-and-files.zh-CN.html">状态与文件</a></li><li><a href="styling.zh-CN.html">外观与样式</a></li><li><a href="publishing.zh-CN.html">发布与检查</a></li></ul></nav>
+<main class="sdk-page">
+<blockquote><p>英文版为准；本说明仅供人类参考。</p></blockquote>
+<h1 id="桥接">桥接</h1>
+<p>两边各一份实现：桌面的主机，以及每个 app 都附带的客户端 <code>ais6-bridge.js</code>。没有 app 自己手写 <code>postMessage</code>。</p>
+<h2 id="连接">连接</h2>
+<p><code>AIS6Bridge.connect({ appId, window, version, timeout?, applyAppearance? })</code>：<code>timeout</code> 是等待桌面的毫秒数（默认 10 秒）；<code>applyAppearance</code> 默认为 true，由 kit 套用桌面的 token。</p>
+<ol><li>桌面以 <code>src=&quot;/apps/&lt;id&gt;/&lt;entry&gt;?v=&lt;version&gt;&amp;lang=&lt;en|zh&gt;&quot;</code> 建立 iframe。</li><li>客户端向父页面发出 <code>{ ais6: &quot;hello&quot;, protocol: 1, appId, window }</code>。内建的框同源；安装进来的 app 的框是沙箱，来源不透明（<code>&quot;null&quot;</code>）。</li><li>桌面只接受来自它所建立的框（看来消息的 source 窗口，不看来源字符串）、且 <code>appId</code> 与 <code>window</code> 相符的 hello，回以 <code>welcome</code> 和一个 <code>MessagePort</code>，之后所有消息都走这个端口。</li><li>10 秒内没有 hello，窗口标为失败；之后再成功也不会覆盖。</li><li>没有父页面（<code>window.parent === window</code>）时，<code>connect</code> 改为得到<strong>独立</strong>客户端（见<a href="getting-started.zh-CN.html">入门</a>）。</li></ol>
+<p><code>version</code> 与桌面钉版的版本不同时，页面会重新载入一次；仍不同就报 <code>version-mismatch</code> 并拒绝。一个框只有一条连接：同一个框的第二次 hello（例如重新载入）得到新端口，旧端口先关闭。</p>
+<h2 id="安装进来的-app-跑在沙箱里">安装进来的 app 跑在沙箱里</h2>
+<p>内建 app 在仓库里钉版、审过，跑在桌面自己的来源里。作者经「取得更多」安装的 app 不是：它的框带 <code>sandbox=&quot;allow-scripts allow-downloads allow-forms&quot;</code>，没有 <code>allow-same-origin</code>，来源是不透明的。这是桌面的保护，不是可以绕过的东西：</p>
+<ul><li>除了发出 hello，碰不到 <code>window.parent</code>／<code>window.top</code>：桌面的 DOM 与全局变量读不到，桌面也不能被导航。</li><li>没有 <code>localStorage</code>、<code>sessionStorage</code>、<code>IndexedDB</code> 或 <code>document.cookie</code>：浏览器直接抛错，桌面的数据库碰不到。</li><li>没有 <code>fetch(&quot;/api/…&quot;)</code>：桌面 <code>/api</code> 会拒绝来自这个框的跨站请求，安装与移除也包括在内。</li><li>桌面给出或收下的一切，都走桥接。</li></ul>
+<p>例外是它自己的文件：静态服务器以 <code>Access-Control-Allow-Origin: *</code> 送出，所以脚本、样式、图片、字体，以及对自家资源的 <code>fetch()</code>，在不透明来源里都照常载入。hello 与 <code>MessagePort</code> 和以前一样，<code>connect()</code> 不用改。</p>
+<p>在本机桌面直接打开 <code>/apps/&lt;id&gt;/</code> 也一样：响应带 <code>sandbox</code> 策略，页面同样没有存储。</p>
+<h2 id="客户端">客户端</h2>
+<div class="table"><table><thead><tr><th>成员</th><th>作用</th></tr></thead><tbody><tr><td><code>client.welcome</code></td><td>welcome 对象（见下）</td></tr><tr><td><code>client.standalone</code></td><td>在 app 自己的页面上为 <code>true</code></td></tr><tr><td><code>client.call(method, params)</code></td><td>发出请求；成功得到结果，失败抛出 <code>BridgeError</code>（<code>code</code>、<code>message</code>）</td></tr><tr><td><code>client.on(event, fn)</code></td><td>监听桌面事件</td></tr><tr><td><code>client.handle(method, fn)</code></td><td>回应桌面请求（<code>menu.command</code>、<code>lifecycle.*</code>、<code>intent.deliver</code>、<code>window.snapshotRequest</code>）</td></tr><tr><td><code>client.ready()</code></td><td>首次绘制完成</td></tr><tr><td><code>client.status({ text?, key?, host? })</code></td><td>这个窗口在桌面上的状态行</td></tr><tr><td><code>client.menuState({ available, checked, reasons? })</code></td><td>哪些菜单动作可用或打勾；桌面缓存它，从不同步询问</td></tr><tr><td><code>client.setTitle(title)</code></td><td>窗口标题</td></tr><tr><td><code>client.enableSnapshots(config)</code>、<code>client.snapshotNow()</code></td><td>给窗口预览与最小化用的画面（见<a href="styling.zh-CN.html">样式</a>）</td></tr><tr><td><code>client.close()</code></td><td>断开连接</td></tr></tbody></table></div>
+<h2 id="welcome">Welcome</h2>
+<p>内容包括：<code>protocol</code>、<code>appId</code>、<code>window</code>、<code>version</code>；<code>language</code>（<code>en</code> 或 <code>zh</code>）；<code>appearance</code>（<code>id</code>、<code>colorMode</code>、<code>oneBit</code>、<code>touch</code>、<code>reducedMotion</code>、<code>tokens</code>、<code>kitUrl</code>）；<code>capabilities</code>（manifest 列表中被授予的部分）；<code>readOnly</code>（桌面此刻能否写入）；<code>profile</code>（<code>desktop</code> 或 <code>writing</code>）与 <code>phone</code>；<code>launch</code>（开启者交给它的内容，或 <code>null</code>）。</p>
+<h2 id="信封与错误">信封与错误</h2>
+<p>请求、成功回应、失败回应与事件的格式见英文版代码块。错误码是封闭集合：<code>unknown-method</code>、<code>not-permitted</code>、<code>read-only</code>、<code>not-found</code>、<code>conflict</code>、<code>invalid</code>、<code>timeout</code>、<code>cancelled</code>、<code>unavailable</code>、<code>internal</code>。除非方法另有说明，请求 15 秒超时。未知字段会被忽略。二进制数据以转移的 <code>ArrayBuffer</code> 传送。</p>
+<h2 id="生命周期与桌面事件">生命周期与桌面事件</h2>
+<div class="table"><table><thead><tr><th>方向</th><th>方法</th><th>种类</th><th>含义</th></tr></thead><tbody><tr><td>app → 桌面</td><td><code>app.ready</code></td><td>事件</td><td>首次绘制完成</td></tr><tr><td>app → 桌面</td><td><code>app.status</code></td><td>事件</td><td>状态行文字</td></tr><tr><td>app → 桌面</td><td><code>menu.state</code></td><td>事件</td><td>可用与打勾的菜单动作</td></tr><tr><td>app → 桌面</td><td><code>window.setTitle</code>、<code>window.activate</code></td><td>事件</td><td>标题；在框内按下指针会把窗口提到前面</td></tr><tr><td>app → 桌面</td><td><code>input.shortcut</code></td><td>事件</td><td>app 没用掉的修饰键组合，让 ⌘W 与菜单快捷键照常运作（客户端自动转发）</td></tr><tr><td>桌面 → app</td><td><code>menu.command</code></td><td>请求</td><td><code>{ action, arg? }</code> → <code>{ handled }</code></td></tr><tr><td>桌面 → app</td><td><code>language.changed</code>、<code>appearance.changed</code>、<code>lease.changed</code></td><td>事件</td><td>新语言、完整外观对象、<code>{ readOnly }</code></td></tr><tr><td>桌面 → app</td><td><code>launch.changed</code></td><td>事件</td><td>已开启窗口收到的 <code>{ launch }</code></td></tr><tr><td>桌面 → app</td><td><code>lifecycle.suspend</code>、<code>resume</code>、<code>dispose</code></td><td>请求</td><td>保存该保存的；桌面最多等 3 秒</td></tr><tr><td>桌面 → app</td><td><code>state.changed</code></td><td>事件</td><td>同一 app 的另一个窗口写了 <code>{ key }</code></td></tr></tbody></table></div>
+<p><code>lifecycle.suspend</code> 带有 <code>{ cause: &quot;close&quot; | &quot;away&quot; }</code>。只有 <code>close</code> 时，app 可以在状态行说明原因后回 <code>{ keepOpen: true }</code>（例如一座存档失败的城市），桌面便让窗口保持开启。回复迟到或没有回复，都不会让窗口留着。</p>
+</main>
+</div>
+</body>
+</html>

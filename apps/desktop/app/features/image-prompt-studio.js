@@ -1,3 +1,4 @@
+// @ts-check
 // Image Prompt Studio: turn a one-line idea (or a reference image) into a
 // ready-to-paste image-generation prompt in two styles. No image backend — the
 // text model writes the prompt, and the user pastes it into GPT-Image or a
@@ -13,35 +14,64 @@
   const UNIVERSAL_FIELDS = ["Subject", "Style", "Lighting", "Composition", "Negative", "Aspect ratio"];
   let referenceDataUrl = "";
   let referenceName = "";
+  /** @type {any} */
   let wiredWindow = null;
+  /** @type {any} */
   let activeRequest = null;
   // Set when a storyboard shot opened the studio (「精修这一镜…」): where the
   // idea came from, and the way back for the picture the writer generates.
+  /** @type {any} */
   let storyboardShot = null;
 
+  /** @param {any} id @returns {any} */
   function $(id) {
     return document.getElementById(id);
   }
 
+  /**
+   * @param {any} [key]
+   * @param {any} [fallback]
+   * @returns {any}
+   */
   function tr(key, fallback) {
-    return typeof t === "function" ? t(key) : fallback;
+    if (typeof (/** @type {any} */ (globalThis)).t === "function") return (/** @type {any} */ (globalThis)).t(key);
+    return typeof tr === "function" ? window.AISystem6I18n.t(key) : fallback;
   }
 
+  /**
+   * @param {any} [key]
+   * @param {any} [fallback]
+   * @returns {any}
+   */
   function setStatus(key, fallback) {
     const el = $("ips-status");
     if (el) el.textContent = tr(key, fallback);
   }
 
+  /**
+   * @param {any} [name]
+   * @returns {any}
+   */
   function radios(name) {
     return [...document.querySelectorAll(`[data-window="imagePromptStudio"] input[name="${name}"]`)];
   }
 
+  /**
+   * @param {any} [name]
+   * @param {any} [fallback]
+   * @returns {any}
+   */
   function selectedValue(name, fallback) {
-    return radios(name).find((input) => input.checked)?.value || fallback;
+    return radios(name).find((/** @type {any} */ input) => input.checked)?.value || fallback;
   }
 
+  /**
+   * @param {any} [name]
+   * @param {any} [value]
+   * @returns {any}
+   */
   function selectValue(name, value) {
-    const input = radios(name).find((candidate) => candidate.value === value);
+    const input = radios(name).find((/** @type {any} */ candidate) => candidate.value === value);
     if (input) input.checked = true;
     syncPlate();
   }
@@ -115,6 +145,10 @@
     syncReferenceWell();
   }
 
+  /**
+   * @param {any} [files]
+   * @returns {Promise<any>}
+   */
   async function attachReference(files) {
     const entry = clioVisionImageFilesFromList(files)[0];
     if (!entry || entry.file.size > CLIO_IMAGE_MAX_SOURCE_BYTES) {
@@ -168,6 +202,10 @@
     }
   }
 
+  /**
+   * @param {any} [entry]
+   * @returns {any}
+   */
   function saveHistory(entry) {
     const next = [entry, ...readHistory()].slice(0, MAX_HISTORY);
     try {
@@ -175,6 +213,10 @@
     } catch { /* noop */ }
   }
 
+  /**
+   * @param {any} [at]
+   * @returns {any}
+   */
   function historyTime(at) {
     const date = new Date(Number(at) || 0);
     if (!Number.isFinite(date.getTime()) || !at) return "";
@@ -190,6 +232,10 @@
   // An entry written before the prompts were kept carries only the idea and
   // the aspect; bringing it back fills in what it has and leaves the prompts
   // alone rather than blanking them.
+  /**
+   * @param {any} [item]
+   * @returns {any}
+   */
   function restoreHistory(item) {
     const idea = $("ips-idea");
     if (idea) idea.value = String(item.idea || "");
@@ -225,7 +271,7 @@
       list.append(empty);
       return;
     }
-    items.forEach((item) => {
+    items.forEach((/** @type {any} */ item) => {
       const li = document.createElement("li");
       const button = document.createElement("button");
       button.type = "button";
@@ -251,13 +297,17 @@
   // `Subject: …` lines become a two-column list; anything the model wrote
   // outside those six lines is kept as a plain row rather than dropped, since
   // the copy button hands over the raw text either way.
+  /**
+   * @param {any} [value]
+   * @returns {any}
+   */
   function renderUniversal(value) {
     const view = $("ips-universal-view");
     if (!view) return;
     view.replaceChildren();
-    String(value || "").split("\n").map((line) => line.trim()).filter(Boolean).forEach((line) => {
+    String(value || "").split("\n").map((/** @type {any} */ line) => line.trim()).filter(Boolean).forEach((/** @type {any} */ line) => {
       const match = line.match(/^([A-Za-z ]+):\s*(.*)$/);
-      const known = match && UNIVERSAL_FIELDS.some((field) => field.toLowerCase() === match[1].trim().toLowerCase());
+      const known = match && UNIVERSAL_FIELDS.some((/** @type {any} */ field) => field.toLowerCase() === match[1].trim().toLowerCase());
       const dt = document.createElement("dt");
       const dd = document.createElement("dd");
       if (known) {
@@ -271,6 +321,11 @@
     });
   }
 
+  /**
+   * @param {any} [gptImage]
+   * @param {any} [universal]
+   * @returns {any}
+   */
   function setOutputs(gptImage, universal) {
     const gpt = $("ips-gpt-out");
     if (gpt) gpt.value = String(gptImage || "");
@@ -294,6 +349,10 @@
     if (universalBlock) universalBlock.hidden = !values.universal;
   }
 
+  /**
+   * @param {any} [busy]
+   * @returns {any}
+   */
   function setBusy(busy) {
     const go = $("ips-go");
     if (go) go.disabled = busy;
@@ -352,10 +411,14 @@
     }
     openTransientFilePicker({
       accept: CLIO_IMAGE_ACCEPT,
-      onSelect: (files) => storyboardShot?.putBack?.choose?.(files),
+      onSelect: (/** @type {any} */ files) => storyboardShot?.putBack?.choose?.(files),
     });
   }
 
+  /**
+   * @param {any} [text]
+   * @returns {any}
+   */
   function setStatusText(text) {
     const el = $("ips-status");
     if (el) el.textContent = String(text || "");
@@ -378,7 +441,7 @@
     const style = selectedValue("ips-style", "default");
     const title = ($("ips-title").value || "").trim();
     const messages = window.AISystem6ImagePromptRuntime.buildImagePromptMessages({ idea, title, aspect, style });
-    const user = messages.find((message) => message.role === "user");
+    const user = messages.find((/** @type {any} */ message) => message.role === "user");
     if (user && referenceDataUrl) {
       if (!canUseReferenceImage()) {
         clearReference();
@@ -437,7 +500,7 @@
     } catch (error) {
       // A failed or cancelled run leaves the previous prompts where they were:
       // they are only replaced by a run that succeeded.
-      if (request.signal.aborted || error?.name === "AbortError") {
+      if (request.signal.aborted || /** @type {any} */ (error)?.name === "AbortError") {
         setStatus("ips_cancelled", "Stopped. The previous prompts are unchanged.");
       } else {
         console.error("Image Prompt Studio: prompt writing failed", error);
@@ -453,6 +516,11 @@
 
   // The confirmation lands on the button the eye is already on, and the status
   // bar says it too for anyone listening rather than looking.
+  /**
+   * @param {any} [button]
+   * @param {any} [id]
+   * @returns {Promise<any>}
+   */
   async function copy(button, id) {
     const value = ($(id)?.value || "").trim();
     if (!value) return;
@@ -480,14 +548,14 @@
     });
     const well = $("ips-well");
     if (!well) return;
-    const hasFiles = (event) => [...(event.dataTransfer?.types || [])].includes("Files");
-    well.addEventListener("dragover", (event) => {
+    const hasFiles = (/** @type {any} */ event) => [...(event.dataTransfer?.types || [])].includes("Files");
+    well.addEventListener("dragover", (/** @type {any} */ event) => {
       if (!hasFiles(event) || !canUseReferenceImage()) return;
       event.preventDefault();
       well.classList.add("is-dragging");
     });
     well.addEventListener("dragleave", () => well.classList.remove("is-dragging"));
-    well.addEventListener("drop", (event) => {
+    well.addEventListener("drop", (/** @type {any} */ event) => {
       well.classList.remove("is-dragging");
       if (!hasFiles(event) || !canUseReferenceImage()) return;
       event.preventDefault();
@@ -496,7 +564,7 @@
   }
 
   function aspectOptionsHtml() {
-    return ASPECTS.map((ratio, index) => [
+    return ASPECTS.map((/** @type {any} */ ratio, /** @type {any} */ index) => [
       '<label class="ips-aspect">',
       `<input type="radio" name="ips-aspect" value="${ratio}"${index === 0 ? " checked" : ""}>`,
       `<span class="ips-aspect-glyph" data-ratio="${ratio}" aria-hidden="true"></span>`,
@@ -609,12 +677,12 @@
     const copyUniversal = $("ips-copy-universal");
     copyUniversal?.addEventListener("click", () => copy(copyUniversal, "ips-universal-out"));
     $("ips-title")?.addEventListener("input", syncPlate);
-    win.querySelectorAll('input[name="ips-aspect"], input[name="ips-style"]').forEach((input) => {
+    win.querySelectorAll('input[name="ips-aspect"], input[name="ips-style"]').forEach((/** @type {any} */ input) => {
       input.addEventListener("change", syncPlate);
     });
     // Command-Return writes from either field, the way a default button answers
     // Return in a dialog; a plain Return in the idea still starts a new line.
-    win.addEventListener("keydown", (event) => {
+    win.addEventListener("keydown", (/** @type {any} */ event) => {
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && win.contains(event.target)) {
         event.preventDefault();
         generate();
@@ -665,7 +733,7 @@
     restore: render,
     commands: {
       "open-image-prompt-studio": {
-        handler: () => openWindow("imagePromptStudio"),
+        handler: () => window.AISystem6WindowManager.openWindow("imagePromptStudio"),
         isAvailable: () => true,
       },
     },

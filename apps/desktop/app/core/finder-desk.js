@@ -1,3 +1,4 @@
+// @ts-check
 // Spatial desktop layer (lazy): system icon positions, desktop clean up, clamp.
 //
 // Positions of the system icons (Startup Disk, File Floppy, project disks,
@@ -25,6 +26,7 @@
     }
   }
 
+  /** @param {any} [map] */
   function writePositions(map) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
@@ -34,6 +36,7 @@
     }
   }
 
+  /** @param {any} [el] */
   function iconKey(el) {
     if (el.dataset.finderKey) return el.dataset.finderKey;
     const id = el.id;
@@ -60,6 +63,7 @@
     return document.querySelector(".icon-column");
   }
 
+  /** @param {any} [col] */
   function visibleIcons(col) {
     return [...col.children].filter((el) => el.classList?.contains("desktop-icon")
       && !el.hidden
@@ -71,13 +75,15 @@
     return typeof getCurrentTheme === "function" ? getCurrentTheme() : "classic";
   }
 
+  /** @param {any} [icons] */
   function gridOf(icons) {
     const grid = space().gridFor(era(), {});
-    const width = Math.max(0, ...icons.map((el) => el.offsetWidth));
-    const height = Math.max(0, ...icons.map((el) => el.offsetHeight));
+    const width = Math.max(0, ...icons.map((/** @type {any} */ el) => el.offsetWidth));
+    const height = Math.max(0, ...icons.map((/** @type {any} */ el) => el.offsetHeight));
     return { ...grid, cellW: Math.max(grid.cellW, width), cellH: Math.max(grid.cellH, height + 4) };
   }
 
+  /** @param {any} [desktop] */
   function boundsOf(desktop) {
     const dock = typeof deskDockReserve === "function" ? deskDockReserve() : 0;
     return { x: 0, y: 0, width: desktop.clientWidth, height: Math.max(0, desktop.clientHeight - dock) };
@@ -86,11 +92,13 @@
   // Phones auto-arrange only, and a responsive shell that lays the column out
   // as a static row (60-responsive.css) owns it: stored places are kept, not
   // applied.
+  /** @param {any} [col] */
   function isSpatialAllowed(col) {
     if (typeof isPhoneFinderViewport === "function" && isPhoneFinderViewport()) return false;
     return !col || getComputedStyle(col).position !== "static";
   }
 
+  /** @param {any} [col] */
   function clearSpatial(col) {
     col.classList.remove("is-spatial");
     [...col.children].forEach((el) => {
@@ -105,6 +113,7 @@
   function desktopRecords() {
     const mounted = typeof isProjectMounted !== "undefined" && isProjectMounted && typeof activeProjectId !== "undefined" && activeProjectId;
     if (!mounted) return [];
+    /** @param {any} [record] */
     const own = (record) => record.projectId === activeProjectId && record.placement?.desktop;
     return [
       ...(typeof chatFolders !== "undefined" ? chatFolders : []).filter(own).map((record) => ({ type: "folder", record })),
@@ -112,6 +121,7 @@
     ];
   }
 
+  /** @param {any} [type] @param {any} [record] */
   function objectContent(type, record) {
     const item = type === "folder"
       ? (typeof getProjectFolderFinderItem === "function" ? getProjectFolderFinderItem(record) : { ...record, iconId: "folder" })
@@ -125,6 +135,7 @@
     return { html: `${icon}${label.outerHTML}`, name };
   }
 
+  /** @param {any} [col] */
   function renderDesktopObjects(col) {
     const wanted = desktopRecords();
     const drawn = new Map([...col.querySelectorAll(".desktop-object")].map((el) => [el.dataset.finderKey, el]));
@@ -162,6 +173,7 @@
     return wanted.length;
   }
 
+  /** @param {any} [el] */
   function objectPoint(el) {
     if (!el.classList.contains("desktop-object")) return null;
     const records = el.dataset.dragType === "file" ? chatFiles : chatFolders;
@@ -210,6 +222,7 @@
     });
   }
 
+  /** @param {any} [point] */
   function snapPoint(point) {
     const col = column();
     return col && space() ? space().snap(point, gridOf(visibleIcons(col))) : point;
@@ -217,20 +230,21 @@
 
   // entries: [{ el, x, y }] in desktop-layer px, from the pointer engine.
   // Desktop objects are Finder records: their places go through finder-ops.
+  /** @param {any} [entries] @param {any} [options] */
   function placeIcons(entries, options = {}) {
-    const objects = entries.filter(({ el }) => el.dataset.finderKey);
+    const objects = entries.filter((/** @type {any} */ { el }) => el.dataset.finderKey);
     if (objects.length) {
-      const positions = Object.fromEntries(objects.map(({ el, x, y }) => [el.dataset.finderKey, { x, y }]));
+      const positions = Object.fromEntries(objects.map((/** @type {any} */ { el, x, y }) => [el.dataset.finderKey, { x, y }]));
       ensureFinderOpsModule()
         .then(() => window.AISystem6FinderOps.place({ source: "desk" }, { positions }, options.snap ? { metaKey: true } : {}))
-        .catch((error) => console.warn("Finder operations failed to load.", error));
-      entries = entries.filter(({ el }) => !el.dataset.finderKey);
+        .catch((/** @type {any} */ error) => console.warn("Finder operations failed to load.", error));
+      entries = entries.filter((/** @type {any} */ { el }) => !el.dataset.finderKey);
       if (!entries.length) return true;
     }
     const col = column();
     const stored = readPositions();
     const grid = col && space() ? gridOf(visibleIcons(col)) : null;
-    entries.forEach(({ el, x, y }) => {
+    entries.forEach((/** @type {any} */ { el, x, y }) => {
       const key = iconKey(el);
       if (!key) return;
       let point = { x: Math.round(x), y: Math.round(y) };
@@ -243,6 +257,7 @@
     return ok;
   }
 
+  /** @param {any} [key] @param {any} [point] */
   function placeSystemIcon(key, point) {
     if (!key || !point) return false;
     const stored = readPositions();
@@ -254,6 +269,7 @@
   }
 
   // Special > Clean Up Desktop / Selection; Option arranges by name.
+  /** @param {any} [options] */
   async function cleanUpDesktop(options = {}) {
     if (!space()) await ensureFinderSpaceModule();
     const col = column();
@@ -276,7 +292,7 @@
     if (Object.keys(objectPositions).length) {
       ensureFinderOpsModule()
         .then(() => window.AISystem6FinderOps.place({ source: "clean-up" }, { positions: objectPositions }, { era: "classic" }))
-        .catch((error) => console.warn("Finder operations failed to load.", error));
+        .catch((/** @type {any} */ error) => console.warn("Finder operations failed to load.", error));
     }
     const stored = readPositions();
     Object.entries(moved).forEach(([key, point]) => {
@@ -319,7 +335,7 @@
     handler: () => {
       const folderId = typeof selectedDesktopIconEl !== "undefined" ? selectedDesktopIconEl?.dataset.folderId : "";
       if (!folderId || typeof openProjectFinderFolder !== "function") return;
-      Promise.resolve(openWindow("projects")).then(() => openProjectFinderFolder(folderId));
+      Promise.resolve(window.AISystem6WindowManager.openWindow("projects")).then(() => openProjectFinderFolder(folderId));
     },
     isAvailable: () => true,
   });

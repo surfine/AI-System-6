@@ -14,6 +14,7 @@
 //                the File Floppy.
 
 import http from "node:http";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import net from "node:net";
 import vm from "node:vm";
 import { createRequire } from "node:module";
@@ -183,7 +184,8 @@ try {
 const source = read("apps/desktop/app/features/mcp-servers.js");
 const context = { window: {}, t: (key, ...args) => `${key}:${args.join(",")}`, document: { getElementById: () => null } };
 context.window = context;
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 vm.runInContext(source, context, { filename: "mcp-servers.js" });
 const page = context.window.AISystem6McpServers;
 test.assert(typeof page?.searchArgumentsFor === "function", "the outbound module installs without a DOM");
@@ -206,14 +208,36 @@ test.assert(page.serverNameFromProvider("mcp:Local tools") === "Local tools" && 
 // --- Wiring -----------------------------------------------------------------
 
 test.assertIncludes(read("tooling/runtime-manifest.mjs"), '"app/features/mcp-servers.js"', "the outbound module is in the manifest");
-test.assertIncludes(read("apps/desktop/app/core/config.js"), 'createLazyModuleLoader("AISystem6McpServers", ["app/features/mcp-servers.js", "app/features/chooser-book.js"], false, ["styles.chooser-book.css"])', "a loader names it");
+test.assertIncludes(read("apps/desktop/app/core/config.js"), 'createLazyModuleLoader("AISystem6McpServers", ["app/islands/desk-islands.js", "app/features/mcp-servers.js", "app/features/chooser-book.js"], false, ["styles.chooser-book.css"])', "a loader names it");
 test.assertIncludes(read("apps/desktop/app/core/window-registry.js"), "ensureMcpServersModule()", "Chooser loads it");
 const html = read("apps/desktop/index.html");
-const chooserBook = read("apps/desktop/app/features/chooser-book.js");
-test.assertIncludes(chooserBook, 'id="chooser-server-list"', "Chooser carries the server list");
-test.assertIncludes(chooserBook, 'id="chooser-add-server"', "Chooser can add a server");
+// Chooser server list / add server: behaviour in chooser-book.test.mjs.
 test.assertIncludes(html, 'data-action="find-path-to-floppy"', "Searcher can put a result on the File Floppy");
-test.assertIncludes(read("apps/desktop/app/features/findpath.js"), 'provider.startsWith("mcp:")', "Searcher routes an MCP provider to the outbound module");
+// Searcher routes an MCP provider to the outbound module, run through the desk.
+{
+  const { createFindPathVm } = await import("../helpers/find-path-vm.mjs");
+  const vmw = await createFindPathVm();
+  await vmw.run("AISystem6LazyLoader.ensureMcpServersModule()").catch(() => {});
+  vmw.run(`
+    // The fallback path must answer too, so a mutation that skips the MCP
+    // branch fails the assertion instead of throwing on a missing service.
+    window.AISystem6Capabilities = {
+      ...window.AISystem6Capabilities,
+      requestService: async () => ({ ok: true, json: async () => ({ results: [] }) }),
+    };
+    window.AISystem6McpServers = {
+      serverNameFromProvider: (provider) => provider.slice("mcp:".length),
+      searchWithServer: async (name, query, limit) => { window.__mcpCall = { name, query, limit }; return []; },
+    };
+    searchProviderInput.value = "mcp:alpha";
+  `);
+  await vmw.run('searchFindPath("needle", 0)');
+  await vmw.waitFor(() => vmw.run("!!window.__mcpCall"));
+  test.assert(
+    vmw.run("JSON.stringify(window.__mcpCall)") === JSON.stringify({ name: "alpha", query: "needle", limit: 5 }),
+    "Searcher routes an MCP provider to the outbound module with the query and limit",
+  );
+}
 test.assertIncludes(read("apps/desktop/app/core/persistence-status.js"), "mcpServers: window.AISystem6GuestExecutor?.getServers?.() || {}", "the server list is part of the settings record");
 test.assertIncludes(read("apps/desktop/app/features/mcp-servers.js"), "syncSearchProviderOptions", "an enabled server joins the Search Engine menu");
 test.assertIncludes(read("apps/desktop/app/core/persistence-status.js"), 'savedSearchProvider.startsWith("mcp:")', "and a saved server provider survives a reload even before that lazy module arrives");

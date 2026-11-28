@@ -12,7 +12,7 @@
 // (16 m a cell, 64/96/128 cells a side), answers are cached, upstream calls
 // are serialised, and every request names this application. The mapping of
 // OSM features to Bonsai tiles is not done here; the browser's headless
-// importer owns it (apps/desktop/app/features/bonsai-osm-import.js), so it
+// importer owns it (apps/desktop/apps/bonsai-city/shared/bonsai-osm-import.js), so it
 // can be tested without the network.
 
 "use strict";

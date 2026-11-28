@@ -14,6 +14,8 @@
 // The reading is deterministic -- no model, no guess -- so it is executed here.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
+import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("question-sheet-reading");
@@ -22,7 +24,8 @@ const questionSheet = read("app/core/question-sheet.js");
 const markdown = read("app/core/markdown.js");
 const writingFlow = read("app/features/writing-flow.js");
 
-const context = vm.createContext({ window: {}, Math, globalThis: {}, currentLanguage: "zh" });
+const context = vm.createContext({ window: {}, Math, globalThis: {}, currentLanguage: "zh" })
+installTrBridge(context);;
 vm.runInContext(markdown, context);
 vm.runInContext(questionSheet, context);
 // A top-level `const` is not exposed as a property of the vm context; `var` is.
@@ -84,19 +87,52 @@ test.assert(
 
 // --- One gap, in the cell that already exists -----------------------------
 
-test.assertIncludes(writingFlow, "function questionSheetCellText", "the cell text has one owner");
-test.assertMatches(
-  writingFlow,
-  /function questionSheetCellText[\s\S]*?questionSheetFirstGap\(markdown\)/,
-  "which asks for the first gap, not for a count of gaps",
-);
-test.assertNotMatches(
-  writingFlow,
-  /questionSheetCellText[\s\S]{0,400}?covered\.size/,
-  "no score reaches the cell",
-);
+// The cell is painted by the Question Sheet window. Boot it and read what the
+// status cell shows: one first gap in plain words, never a score.
+{
+  const app = createAppBootVm();
+  await app.settleBoot();
+  app.run(`
+    projects.length = 0;
+    projects.push({ id: "qs-read", name: "Sheet", questionSheet: "", questionSheetView: "page", outline: "", drafts: [] });
+    activeProjectId = "qs-read"; isProjectMounted = true;
+  `);
+  await app.run("AISystem6LazyLoader.ensureWritingFlowModule()");
+  app.run("updateQuestionSheetCount()");
+  const emptyCell = String(app.run("questionCountEl.textContent || \"\""));
+  test.assert(
+    emptyCell.includes(app.run('tr("question_sheet_gap_recipient")')),
+    "the cell text has one owner: an empty sheet names the recipient gap",
+  );
+  test.assert(
+    emptyCell.includes(app.run('tr("questions_count", 0)'))
+      && !/\d+\s*\/\s*\d+/.test(emptyCell)
+      && !/\d+\s+of\s+\d+/i.test(emptyCell),
+    "which asks for the first gap, not for a count of gaps",
+  );
+  test.assert(
+    emptyCell === String(app.run('questionSheetCellText("")')),
+    "and the painted cell is exactly questionSheetCellText's words",
+  );
+  app.run(`
+    getActiveProject().questionSheet = "## 接收者 / 受众\\n\\n- 收件人\\n";
+    updateQuestionSheetCount();
+  `);
+  const afterRecipient = String(app.run("questionCountEl.textContent || \"\""));
+  test.assert(
+    afterRecipient.includes(app.run('tr("question_sheet_gap_originalQuestions")')),
+    "once the recipient is said, the cell names the next gap",
+  );
+  test.assert(
+    !afterRecipient.includes("covered") && !/\d+\s*\/\s*11/.test(afterRecipient),
+    "no score reaches the cell",
+  );
+}
+// Classic writing-flow still calls the one painter; it must not write the
+// cell itself (that would drift from questionSheetCellText).
 test.assert(
-  (writingFlow.match(/questionCountEl\.textContent = questionSheetCellText/g) || []).length === 2,
+  (writingFlow.match(/updateQuestionSheetCount\(project\);/g) || []).length === 2
+    && !/questionCountEl/.test(writingFlow),
   "every site that writes the cell goes through it, so the two cannot drift",
 );
 

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manifest · AI System 6 App SDK</title>
+<link rel="canonical" href="https://aisystem6.aaronlau.me/sdk/manifest.zh-CN">
+<link rel="alternate" type="text/markdown" href="manifest.zh-CN.md">
+<link rel="alternate" hreflang="en" href="manifest.html">
+<link rel="icon" href="../img/app-icon-192.png">
+<link rel="stylesheet" href="sdk.css">
+</head>
+<body>
+<header class="sdk-bar"><a class="sdk-home" href="zh-CN.html">AI System 6 App SDK</a><span class="sdk-links"><a href="manifest.zh-CN.md">Markdown 原文</a> · <a href="llms.txt">llms.txt</a> · <a href="manifest.html">English</a></span></header>
+<div class="sdk-layout">
+<nav class="sdk-nav" aria-label="SDK 页面"><ul><li><a href="zh-CN.html">总览</a></li><li><a href="getting-started.zh-CN.html">入门</a></li><li><a href="manifest.zh-CN.html" aria-current="page">Manifest</a></li><li><a href="bridge.zh-CN.html">桥接</a></li><li><a href="capabilities.zh-CN.html">能力与方法</a></li><li><a href="services.zh-CN.html">服务与上下文</a></li><li><a href="state-and-files.zh-CN.html">状态与文件</a></li><li><a href="styling.zh-CN.html">外观与样式</a></li><li><a href="publishing.zh-CN.html">发布与检查</a></li></ul></nav>
+<main class="sdk-page">
+<blockquote><p>英文版为准；本说明仅供人类参考。</p></blockquote>
+<h1 id="manifest">Manifest</h1>
+<p><code>app.manifest.json</code> 放在桌面托管内容的根目录。桌面在建立任何窗口之前读它，钉版时也检查它。示例见英文版。</p>
+<h2 id="顶层字段">顶层字段</h2>
+<div class="table"><table><thead><tr><th>字段</th><th>含义</th></tr></thead><tbody><tr><td><code>id</code></td><td>app 的 id：<code>/apps/</code> 下的文件夹名，也是仓库名。小写、以连字符分隔</td></tr><tr><td><code>version</code></td><td>语义化版本。发布的 tag 是 <code>v&lt;version&gt;</code>，客户端的 <code>connect({ version })</code> 也必须一致</td></tr><tr><td><code>protocol</code></td><td>桥接协议，<code>1</code></td></tr><tr><td><code>kit</code></td><td>构建时针对的 kit 范围，例如 <code>&quot;&gt;=1 &lt;2&quot;</code></td></tr><tr><td><code>windows</code></td><td>每个窗口一项（见下）</td></tr><tr><td><code>intents</code></td><td>app 接受桌面递送的意图（见<a href="capabilities.zh-CN.html">能力与方法</a>的意图一节）</td></tr><tr><td><code>strings</code></td><td><code>{ en: {...}, zh: {...} }</code>：桌面代 app 显示的每个键：窗口标题、菜单项、状态文字</td></tr></tbody></table></div>
+<h2 id="窗口字段">窗口字段</h2>
+<div class="table"><table><thead><tr><th>字段</th><th>含义</th></tr></thead><tbody><tr><td><code>window</code></td><td>窗口名，在桌面上唯一（camelCase）</td></tr><tr><td><code>app</code></td><td>窗口所属的应用；hello 必须报出它</td></tr><tr><td><code>entry</code></td><td>要载入的页面，相对于 app 根目录</td></tr><tr><td><code>titleKey</code></td><td>标题栏用的 <code>strings</code> 键</td></tr><tr><td><code>windowClass</code>、<code>paneClass</code></td><td>给窗口与窗格的额外 class。桌面总会加上自己的框架 class，见<a href="styling.zh-CN.html">样式</a></td></tr><tr><td><code>frameClass</code>、<code>statusClass</code></td><td>给 iframe 的额外 class；有 <code>statusClass</code> 时窗口会有详情栏，显示 app 的状态行</td></tr><tr><td><code>size</code></td><td>首选的 <code>width</code> 与 <code>height</code>（CSS 长度），桌面仍按屏幕限制</td></tr><tr><td><code>capabilities</code></td><td>窗口可向桥接申请的能力（封闭集合，见下）</td></tr><tr><td><code>services</code></td><td>窗口可调用的桌面服务名（见<a href="services.zh-CN.html">服务</a>）</td></tr><tr><td><code>menus</code></td><td>以数据表示的菜单：<code>{ id, labelKey, items: [{ type: &quot;item&quot;, action, labelKey, shortcutId?, conditionId? }, { type: &quot;separator&quot; }] }</code>。每个 <code>action</code> 都以 <code>menu.command</code> 送达 app</td></tr><tr><td><code>allow</code></td><td>框权限，以 <code>;</code> 分隔，限于封闭列表：<code>fullscreen</code>、<code>gamepad</code>。其他值在钉版时被拒</td></tr><tr><td><code>status</code></td><td>可选的 <code>{ loading, failed }</code> 字符串键，用于框载入或失败时的桌面状态行</td></tr></tbody></table></div>
+<h2 id="能力">能力</h2>
+<p><code>state</code>、<code>files</code>、<code>receipts</code>、<code>intents</code>、<code>snapshot</code>、<code>model</code>、<code>windows</code>、<code>appearance</code>、<code>access</code>、<code>wake</code>、<code>services</code>、<code>context</code>。只列窗口用得到的；其他一律回 <code>not-permitted</code>。桌面可能只授予其中一部分（<code>welcome.capabilities</code> 会说明）。</p>
+</main>
+</div>
+</body>
+</html>

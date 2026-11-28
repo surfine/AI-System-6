@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bridge · AI System 6 App SDK</title>
+<link rel="canonical" href="https://aisystem6.aaronlau.me/sdk/bridge">
+<link rel="alternate" type="text/markdown" href="bridge.md">
+<link rel="alternate" hreflang="zh-CN" href="bridge.zh-CN.html">
+<link rel="icon" href="../img/app-icon-192.png">
+<link rel="stylesheet" href="sdk.css">
+</head>
+<body>
+<header class="sdk-bar"><a class="sdk-home" href="index.html">AI System 6 App SDK</a><span class="sdk-links"><a href="bridge.md">Markdown</a> · <a href="llms.txt">llms.txt</a> · <a href="bridge.zh-CN.html">中文</a></span></header>
+<div class="sdk-layout">
+<nav class="sdk-nav" aria-label="SDK pages"><ul><li><a href="index.html">Overview</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="manifest.html">Manifest</a></li><li><a href="bridge.html" aria-current="page">Bridge</a></li><li><a href="capabilities.html">Capabilities and methods</a></li><li><a href="services.html">Services and context</a></li><li><a href="state-and-files.html">State and files</a></li><li><a href="styling.html">Appearance and styling</a></li><li><a href="publishing.html">Publishing and checks</a></li></ul></nav>
+<main class="sdk-page">
+<h1 id="bridge">Bridge</h1>
+<p>One implementation on each side: the desk's host and the client <code>ais6-bridge.js</code> that every app ships. No app writes <code>postMessage</code> by hand.</p>
+<h2 id="connecting">Connecting</h2>
+<pre><code class="language-ts">const client = await window.AIS6Bridge.connect({
+  appId: &quot;myApp&quot;, window: &quot;myApp&quot;, version: &quot;1.0.0&quot;,
+  timeout,        // optional, ms to wait for the desk (default 10 s)
+  applyAppearance // optional, default true: the kit applies the desk's tokens
+});</code></pre>
+<ol><li>The desk creates the iframe with <code>src=&quot;/apps/&lt;id&gt;/&lt;entry&gt;?v=&lt;version&gt;&amp;lang=&lt;en|zh&gt;&quot;</code>.</li><li>The client posts <code>{ ais6: &quot;hello&quot;, protocol: 1, appId, window }</code> to its parent. A built-in frame is same-origin; an installed app's frame is sandboxed and its origin is opaque (<code>&quot;null&quot;</code>).</li><li>The desk accepts it only from the frame it created (by the message's source window, not by an origin string), with the <code>appId</code> and <code>window</code> it expects, and answers with a <code>welcome</code> and one <code>MessagePort</code>. Every later message travels on that port.</li><li>No hello within 10 s marks the window as failed; a later success never overwrites that.</li><li>With no parent (<code>window.parent === window</code>) <code>connect</code> resolves a <strong>standalone</strong> client instead (see <a href="getting-started.html">Getting started</a>).</li></ol>
+<p>If <code>version</code> differs from the version the desk pinned, the page reloads once; if it still differs, the client reports <code>version-mismatch</code> and refuses.</p>
+<p>A frame has one connection. A second hello from the same frame (a reload) gets a new port and the earlier port is closed.</p>
+<h2 id="installed-apps-run-sandboxed">Installed apps run sandboxed</h2>
+<p>A built-in app is pinned and reviewed in the repository and runs in the desk's own origin. An app the writer installs through Get More is not: its frame carries <code>sandbox=&quot;allow-scripts allow-downloads allow-forms&quot;</code> and no <code>allow-same-origin</code>, so its origin is opaque. That is the desk's protection, not something to work around:</p>
+<ul><li>No <code>window.parent</code> or <code>window.top</code> beyond posting the hello: the desk's DOM and globals are unreadable, and the desk cannot be navigated.</li><li>No <code>localStorage</code>, <code>sessionStorage</code>, <code>IndexedDB</code> or <code>document.cookie</code>: the browser throws on them, and the desk's databases are out of reach.</li><li>No <code>fetch(&quot;/api/…&quot;)</code>: the desk's <code>/api</code> refuses a cross-site request from the frame, including install and remove.</li><li>Everything the desk gives or takes goes through the bridge.</li></ul>
+<p>Your own files are the exception: the static server sends them with <code>Access-Control-Allow-Origin: *</code>, so your scripts, styles, images, fonts and <code>fetch()</code> of your own assets load normally from the opaque origin. The hello and the <code>MessagePort</code> work exactly as before; <code>connect()</code> needs no change.</p>
+<p>The same holds when someone opens <code>/apps/&lt;id&gt;/</code> directly on the local desk: the response carries a <code>sandbox</code> policy, so the page has no storage.</p>
+<h2 id="the-client">The client</h2>
+<div class="table"><table><thead><tr><th>Member</th><th>Does</th></tr></thead><tbody><tr><td><code>client.welcome</code></td><td>The welcome object (below)</td></tr><tr><td><code>client.standalone</code></td><td><code>true</code> on the app's own page</td></tr><tr><td><code>client.call(method, params)</code></td><td>A request; resolves with the result or rejects with a <code>BridgeError</code> (<code>code</code>, <code>message</code>)</td></tr><tr><td><code>client.on(event, fn)</code></td><td>Listen to a desk event</td></tr><tr><td><code>client.handle(method, fn)</code></td><td>Answer a desk request (<code>menu.command</code>, <code>lifecycle.*</code>, <code>intent.deliver</code>, <code>window.snapshotRequest</code>)</td></tr><tr><td><code>client.ready()</code></td><td>First paint is done</td></tr><tr><td><code>client.status({ text?, key?, host? })</code></td><td>The desk's status line for this window</td></tr><tr><td><code>client.menuState({ available, checked, reasons? })</code></td><td>Which menu actions are enabled or checked; the desk caches it and never asks synchronously</td></tr><tr><td><code>client.setTitle(title)</code></td><td>The window title</td></tr><tr><td><code>client.enableSnapshots(config)</code>, <code>client.snapshotNow()</code></td><td>Pictures for window peek and minimize (see <a href="styling.html">Styling</a>)</td></tr><tr><td><code>client.close()</code></td><td>Drop the connection</td></tr></tbody></table></div>
+<p><code>AIS6Bridge.producers.canvas</code> and <code>.dom</code> are the two snapshot producers.</p>
+<h2 id="welcome">Welcome</h2>
+<pre><code>{ protocol: 1, appId, window, version,
+  language: &quot;en&quot; | &quot;zh&quot;,
+  appearance: { id, colorMode: &quot;light&quot; | &quot;dark&quot;, oneBit, touch, reducedMotion, tokens, kitUrl },
+  capabilities: [ ... ],      // the granted subset of the manifest's list
+  readOnly: bool,             // this desk cannot write right now
+  profile: &quot;desktop&quot; | &quot;writing&quot;, phone: 0 | 1 | 2,
+  launch: null | { ... } }    // what the opener handed over</code></pre>
+<h2 id="envelope-and-errors">Envelope and errors</h2>
+<pre><code>request   { v: 1, id, kind: &quot;request&quot;,  method, params }
+response  { v: 1, id, kind: &quot;response&quot;, ok: true,  result }
+          { v: 1, id, kind: &quot;response&quot;, ok: false, error: { code, message } }
+event     { v: 1,     kind: &quot;event&quot;,    method, params }</code></pre>
+<p>Error codes are a closed set: <code>unknown-method</code>, <code>not-permitted</code>, <code>read-only</code>, <code>not-found</code>, <code>conflict</code>, <code>invalid</code>, <code>timeout</code>, <code>cancelled</code>, <code>unavailable</code>, <code>internal</code>. Requests time out after 15 s unless the method says otherwise. Unknown fields are ignored. Binary data travels as a transferred <code>ArrayBuffer</code>.</p>
+<h2 id="lifecycle-and-desk-events">Lifecycle and desk events</h2>
+<div class="table"><table><thead><tr><th>Direction</th><th>Method</th><th>Kind</th><th>Meaning</th></tr></thead><tbody><tr><td>app → desk</td><td><code>app.ready</code></td><td>event</td><td>First paint done (<code>client.ready()</code>)</td></tr><tr><td>app → desk</td><td><code>app.status</code></td><td>event</td><td>Status line text</td></tr><tr><td>app → desk</td><td><code>menu.state</code></td><td>event</td><td>Enabled and checked menu actions</td></tr><tr><td>app → desk</td><td><code>window.setTitle</code>, <code>window.activate</code></td><td>event</td><td>Title; a pointer-down in the frame raises the window</td></tr><tr><td>app → desk</td><td><code>input.shortcut</code></td><td>event</td><td>A modified key the app did not use, so ⌘W and menu shortcuts keep working (the client forwards these itself)</td></tr><tr><td>desk → app</td><td><code>menu.command</code></td><td>request</td><td><code>{ action, arg? }</code> → <code>{ handled }</code></td></tr><tr><td>desk → app</td><td><code>language.changed</code>, <code>appearance.changed</code>, <code>lease.changed</code></td><td>event</td><td>New language, a full appearance object, <code>{ readOnly }</code></td></tr><tr><td>desk → app</td><td><code>launch.changed</code></td><td>event</td><td><code>{ launch }</code> for a window that was already open</td></tr><tr><td>desk → app</td><td><code>lifecycle.suspend</code>, <code>resume</code>, <code>dispose</code></td><td>request</td><td>Save what must be saved; the desk waits up to 3 s</td></tr><tr><td>desk → app</td><td><code>state.changed</code></td><td>event</td><td><code>{ key }</code> another window of the same app wrote</td></tr></tbody></table></div>
+<p><code>lifecycle.suspend</code> carries <code>{ cause: &quot;close&quot; | &quot;away&quot; }</code>. Only for <code>close</code> may the app answer <code>{ keepOpen: true }</code> (for example, an unsaved city that failed to save) after saying why on its status line; the desk then leaves the window open. A late or missing reply never holds a window open.</p>
+</main>
+</div>
+</body>
+</html>

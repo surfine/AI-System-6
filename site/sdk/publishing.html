@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publishing and checks · AI System 6 App SDK</title>
+<link rel="canonical" href="https://aisystem6.aaronlau.me/sdk/publishing">
+<link rel="alternate" type="text/markdown" href="publishing.md">
+<link rel="alternate" hreflang="zh-CN" href="publishing.zh-CN.html">
+<link rel="icon" href="../img/app-icon-192.png">
+<link rel="stylesheet" href="sdk.css">
+</head>
+<body>
+<header class="sdk-bar"><a class="sdk-home" href="index.html">AI System 6 App SDK</a><span class="sdk-links"><a href="publishing.md">Markdown</a> · <a href="llms.txt">llms.txt</a> · <a href="publishing.zh-CN.html">中文</a></span></header>
+<div class="sdk-layout">
+<nav class="sdk-nav" aria-label="SDK pages"><ul><li><a href="index.html">Overview</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="manifest.html">Manifest</a></li><li><a href="bridge.html">Bridge</a></li><li><a href="capabilities.html">Capabilities and methods</a></li><li><a href="services.html">Services and context</a></li><li><a href="state-and-files.html">State and files</a></li><li><a href="styling.html">Appearance and styling</a></li><li><a href="publishing.html" aria-current="page">Publishing and checks</a></li></ul></nav>
+<main class="sdk-page">
+<h1 id="publishing-and-checks">Publishing and checks</h1>
+<p>A published app is a public repository with a tag. A desk vendors the tag's build and pins it by commit and by the SHA-256 of the built tree, so what runs is exactly what anyone can rebuild.</p>
+<h2 id="the-repository">The repository</h2>
+<div class="table"><table><thead><tr><th>File</th><th>Contents</th></tr></thead><tbody><tr><td><code>README.md</code>, <code>README.zh-CN.md</code></td><td>What the app is, how to run its page, what a host needs, screenshots of it running in the desk, the licence line</td></tr><tr><td><code>LICENSE</code></td><td>The code's licence</td></tr><tr><td><code>LICENSES.md</code></td><td>One row per bundled asset or third-party file: origin, licence, evidence. Assets used with permission are marked so, and the <code>LICENSE</code> says it does not cover them</td></tr><tr><td><code>package.json</code></td><td><code>build</code> writes <code>dist/</code>; <code>start</code> serves the page; <code>check</code> runs typecheck, lint, tests and build</td></tr><tr><td><code>screenshots/</code></td><td>Pictures for the README; never part of <code>dist/</code></td></tr></tbody></table></div>
+<h2 id="before-a-tag">Before a tag</h2>
+<ol><li><strong>Scan the snapshot.</strong> The repository is built from a list of paths and scanned for local paths, credentials, personal details and private strings. Nothing outside the list is published.</li><li><strong>Build from a clean clone.</strong> Clone the tag into an empty folder, install, test and build there. A package that works only inside a larger checkout (a dependency the parent supplied) is not ready.</li><li>**<code>dist/</code> equals the tree.** The repository's build must reproduce, file for file, what the desk will vendor.</li><li><strong>The version.</strong> The manifest's <code>version</code>, the client's <code>connect({ version })</code> and the tag <code>v&lt;version&gt;</code> agree.</li></ol>
+<h2 id="after-the-tag">After the tag</h2>
+<p>The desk pins the app from the tag, which installs, builds and copies <code>dist/</code> into <code>apps/&lt;id&gt;/</code> and records the commit and tree hash. The desk's own checks then confirm, for every pinned app: the manifest's id, protocol and kit range; frame permissions from the closed list; that no file in the app names a desk global; and that the vendored bytes match the pin.</p>
+<p>A change that touches only the README or screenshots goes to the repository's main branch without a new tag; the desk keeps its pin.</p>
+<h2 id="checking-an-app-yourself">Checking an app yourself</h2>
+<p><code>ais6-app</code> runs the desk's own checks on your folder:</p>
+<pre><code>npx ais6-app check                 # the app folder you are in
+npx ais6-app check --build         # build first, then check dist/</code></pre>
+<p>It reports one line per check (<code>OK</code>, <code>NO</code> for something a desk would refuse, <code>--</code> for a warning) and exits 0 only when nothing is refused:</p>
+<div class="table"><table><thead><tr><th>Check</th><th>What it looks at</th></tr></thead><tbody><tr><td>manifest</td><td>ids, version, protocol, kit range, each window, capabilities from the closed set, services, menus, frame permissions, strings in both languages</td></tr><tr><td>kit</td><td>the bridge client beside the manifest</td></tr><tr><td>bridge only</td><td>no parent page, desk globals or desk storage in your code; the installed app's sandboxed frame enforces it anyway</td></tr><tr><td>versions</td><td>the manifest, <code>package.json</code> and the version your code connects with agree; a mismatch makes the desk refuse the connection and your app falls back to standalone mode inside the frame</td></tr><tr><td>repository</td><td>both READMEs, a licence, a build script</td></tr><tr><td>safe to publish</td><td>no keys, tokens, local paths or private files</td></tr></tbody></table></div>
+<p>The desk's own pin, boundary and release checks import the same rules, so an app that passes here passes there. Run it before every tag.</p>
+<h2 id="trying-it-in-a-desk-before-you-publish">Trying it in a desk before you publish</h2>
+<p>A built app can reach a local desk without a repository or a tag:</p>
+<pre><code>npx ais6-app install . --desk http://127.0.0.1:4173</code></pre>
+<p>It builds an app that has a <code>package.json</code>, runs the checks above, zips the built folder and stages it on the running local desk. It never installs. Open Applications → Get More on that desk, read the capabilities and services the app asks for, and approve them there. Get More's Choose button installs the same way from a zip of <code>dist/</code> or from the folder itself, and marks the app Unpublished until it is published and pinned.</p>
+<p>Once installed, the app runs in a sandboxed frame with an opaque origin: its state is the bridge, its own files are fetched with CORS, and it has no access to the desk's storage, cookies, parent page or <code>/api</code>. Try the note, the export and both appearances after install, not only on the app's own page.</p>
+</main>
+</div>
+</body>
+</html>

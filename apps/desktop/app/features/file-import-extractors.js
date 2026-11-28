@@ -1,3 +1,4 @@
+// @ts-check
 // Loaded only when a File Floppy import actually needs the browser's own
 // readers: a webp/heic/heif image that must be normalized through a canvas,
 // or a scan/PDF that PaddleOCR Tiny or PDF.js reads in the browser. Every
@@ -8,23 +9,28 @@
 window.AISystem6FileImportExtractors = (() => {
 const paddleOcrDetModelPath = "/assets/ocr/paddle/det/model.json";
 const paddleOcrRecModelPath = "/assets/ocr/paddle/rec/model.json";
+/** @type {any} */
 let paddleOcrBrowserPromise = null;
 
+/** @param {any} [file] */
 function canBrowserNormalizeImageFile(file) {
   return /\.(webp|heic|heif)$/i.test(file.name || "");
 }
 
+/** @param {any} [file] */
 function isImageImportFile(file) {
   return /\.(bmp|jpe?g|png|webp|heic|heif)$/i.test(file.name || "")
     || /^image\//i.test(file.type || "");
 }
 
+/** @param {any} [file] */
 function isBrowserPaddleOcrFile(file) {
   return isImageImportFile(file)
     || /\.(pdf|pages|numbers|key)$/i.test(file.name || "")
     || /^(application\/pdf|application\/vnd\.apple\.(numbers|keynote))$/i.test(file.type || "");
 }
 
+/** @param {any} [file] */
 function loadImageElementFromFile(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
@@ -41,6 +47,7 @@ function loadImageElementFromFile(file) {
   });
 }
 
+/** @param {any} [file] */
 async function convertImageFileToPngArrayBuffer(file) {
   const image = await loadImageElementFromFile(file);
   const width = image.naturalWidth || image.width;
@@ -52,6 +59,7 @@ async function convertImageFileToPngArrayBuffer(file) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
+  /** @type {any} */
   const context = canvas.getContext("2d");
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, width, height);
@@ -81,6 +89,7 @@ async function getBrowserPaddleOcr() {
   return paddleOcrBrowserPromise;
 }
 
+/** @param {any} [file] @param {any} [options] */
 async function extractImageTextWithBrowserPaddle(file, options = {}) {
   throwIfAborted(options.signal);
   const image = await loadImageElementFromFile(file);
@@ -89,11 +98,12 @@ async function extractImageTextWithBrowserPaddle(file, options = {}) {
   throwIfAborted(options.signal);
   const result = await ocr.recognize(image);
   const lines = Array.isArray(result?.text) ? result.text : [result?.text || ""];
-  const text = lines.map((line) => String(line || "").trim()).filter(Boolean).join("\n").trim();
+  const text = lines.map((/** @type {any} */ line) => String(line || "").trim()).filter(Boolean).join("\n").trim();
   if (!text) throw new Error("PaddleOCR Tiny did not return readable text.");
   return text;
 }
 
+/** @param {any} [base64] @param {any} [mimeType] */
 function base64ToBlobUrl(base64, mimeType = "image/png") {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
@@ -103,6 +113,7 @@ function base64ToBlobUrl(base64, mimeType = "image/png") {
   return URL.createObjectURL(new Blob([bytes], { type: mimeType }));
 }
 
+/** @param {any} [url] */
 async function loadImageElementFromBlobUrl(url) {
   return new Promise((resolve, reject) => {
     const image = new Image();
@@ -112,28 +123,30 @@ async function loadImageElementFromBlobUrl(url) {
   });
 }
 
+/** @param {any} [image] @param {any} [options] */
 async function recognizePaddleImageElement(image, options = {}) {
   throwIfAborted(options.signal);
   const ocr = await getBrowserPaddleOcr();
   throwIfAborted(options.signal);
   const result = await ocr.recognize(image);
   const lines = Array.isArray(result?.text) ? result.text : [result?.text || ""];
-  return lines.map((line) => String(line || "").trim()).filter(Boolean).join("\n").trim();
+  return lines.map((/** @type {any} */ line) => String(line || "").trim()).filter(Boolean).join("\n").trim();
 }
 
+/** @param {any} [file] @param {any} [options] */
 async function extractPdfTextInBrowser(file, options = {}) {
   const signal = options.signal;
   throwIfAborted(signal);
   if ((file.size || 0) > 20 * 1024 * 1024) {
-    throw new Error(t("public_import_pdf_too_large"));
+    throw new Error(tr("public_import_pdf_too_large"));
   }
 
-  const pdfjs = await getBrowserPdfJs();
+  const pdfjs = await window.AISystem6ExportImport.getBrowserPdfJs();
   const data = new Uint8Array(await file.arrayBuffer());
   throwIfAborted(signal);
   // pdfjs 6 decodes JBIG2 / JPEG 2000 / ICC through wasm; the options point it
   // at the served copies so image-heavy scans keep full fidelity.
-  const loadingTask = pdfjs.getDocument(pdfJsDocumentOptions(data));
+  const loadingTask = pdfjs.getDocument(window.AISystem6ExportImport.pdfJsDocumentOptions(data));
   const pdfDocument = await loadingTask.promise;
   const pageLimit = Math.min(pdfDocument.numPages, 20);
   const chunks = [];
@@ -145,12 +158,12 @@ async function extractPdfTextInBrowser(file, options = {}) {
       try {
         const textContent = await page.getTextContent();
         const embeddedText = (textContent.items || [])
-          .map((item) => String(item?.str || "").trim())
+          .map((/** @type {any} */ item) => String(item?.str || "").trim())
           .filter(Boolean)
           .join(" ")
           .trim();
         if (embeddedText) {
-          chunks.push(`${t("public_import_page", pageNumber)}\n${embeddedText}`);
+          chunks.push(`${tr("public_import_page", pageNumber)}\n${embeddedText}`);
           continue;
         }
 
@@ -174,7 +187,7 @@ async function extractPdfTextInBrowser(file, options = {}) {
         const text = await recognizePaddleImageElement(canvas, { signal });
         canvas.width = 1;
         canvas.height = 1;
-        if (text) chunks.push(`${t("public_import_page", pageNumber)}\n${text}`);
+        if (text) chunks.push(`${tr("public_import_page", pageNumber)}\n${text}`);
       } finally {
         page.cleanup();
       }
@@ -184,13 +197,14 @@ async function extractPdfTextInBrowser(file, options = {}) {
   }
 
   if (pdfDocument.numPages > pageLimit) {
-    chunks.push(t("public_import_pdf_truncated", pageLimit, pdfDocument.numPages));
+    chunks.push(tr("public_import_pdf_truncated", pageLimit, pdfDocument.numPages));
   }
   const text = chunks.join("\n\n").trim();
-  if (!text) throw new Error(t("public_import_pdf_empty"));
+  if (!text) throw new Error(tr("public_import_pdf_empty"));
   return text;
 }
 
+/** @param {any} [file] @param {any} [options] */
 async function extractRenderedPagesWithBrowserPaddle(file, options = {}) {
   const signal = options.signal;
   throwIfAborted(signal);
@@ -204,7 +218,7 @@ async function extractRenderedPagesWithBrowserPaddle(file, options = {}) {
       body: JSON.stringify({
         name: file.name,
         type: file.type,
-        data: arrayBufferToBase64(fileBuffer),
+        data: window.AISystem6ExportImport.arrayBufferToBase64(fileBuffer),
       }),
     },
   });
@@ -224,9 +238,10 @@ async function extractRenderedPagesWithBrowserPaddle(file, options = {}) {
       // ClioWorks v4.3 (I43-01/Q04): an iWork bundle without readable text
       // sends its single best PREVIEW image — one rendering of the first page,
       // not page 1 of a one-page document — so it is labelled for what it is.
+      /** @type {string} */
       const pageLabel = page.kind === "preview"
         ? (currentLanguage === "zh" ? "预览图" : "Preview image")
-        : t("public_import_page", page.pageNumber || chunks.length + 1);
+        : tr("public_import_page", page.pageNumber || chunks.length + 1);
       if (text) chunks.push(`${pageLabel}\n${text}`);
     } finally {
       URL.revokeObjectURL(url);

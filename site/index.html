@@ -24,10 +24,11 @@
 <meta name="twitter:description" content="A local-first writing desk where AI helps without quietly becoming the writer.">
 <meta name="twitter:image" content="https://aisystem6.aaronlau.me/img/og-poster.png">
 <script>try{var t=localStorage.getItem("s6-site-theme"),p={"system-7":"classic",tiger:"aqua",lion:"snow-leopard","drawing-board":"platinum"}[t]||t;if(t)document.documentElement.setAttribute("data-era",t);if(p&&p!=="classic")document.documentElement.setAttribute("data-theme",p)}catch(e){}</script>
-<link rel="stylesheet" href="site.css?v=20261010b">
+<link rel="stylesheet" href="site.css?v=20261122a">
 <link rel="stylesheet" href="desk.css?v=20261010b">
 </head>
 <body>
+<a class="skip-link" href="#top">Skip to content</a>
 
 <div class="boot-screen" id="boot" hidden aria-hidden="true">
   <div class="happy-mac"><span class="happy-mac-face"></span></div>
@@ -95,7 +96,7 @@
       <li><a href="#" data-appearance="lion"><span><span class="menu-check" aria-hidden="true">&#10003;</span>Lion</span><kbd>2011</kbd></a></li>
       <li><a href="#" data-appearance="yosemite"><span><span class="menu-check" aria-hidden="true">&#10003;</span>Yosemite</span><kbd>2014</kbd></a></li>
       <li><a href="#" data-appearance="big-sur"><span><span class="menu-check" aria-hidden="true">&#10003;</span>Big Sur</span><kbd>2020</kbd></a></li>
-      <li><a href="#" data-appearance="liquid-glass"><span><span class="menu-check" aria-hidden="true">&#10003;</span>Liquid Glass</span><kbd>2026</kbd></a></li>
+      <li><a href="#" data-appearance="liquid-glass"><span><span class="menu-check" aria-hidden="true">&#10003;</span>Dewfall</span><kbd>2026</kbd></a></li>
       <li class="menu-sep" aria-hidden="true"></li>
       <li><a href="#" data-appearance="nextstep"><span><span class="menu-check" aria-hidden="true">&#10003;</span>NeXTSTEP</span><kbd>1995</kbd></a></li>
       <li><a href="#" data-appearance="drawing-board"><span><span class="menu-check" aria-hidden="true">&#10003;</span>Drawing Board</span><kbd>1998</kbd></a></li>
@@ -120,11 +121,11 @@
   <a class="menu-link" href="https://github.com/surfine/AI-System-6">GitHub</a>
 </nav>
 
-<main class="desk" id="top">
+<main class="desk" id="top" tabindex="-1">
 
   <!-- ================= Hero ================= -->
   <header class="hero-scene" id="hero" aria-labelledby="hero-title">
-    <p class="hero-brand">AI SYSTEM 6</p>
+    <p class="hero-brand">AI System 6</p>
     <h1 class="hero-head" id="hero-title">Your words should<br>still sound like you.</h1>
     <p class="hero-sub">AI System 6 is a writing desk for your browser and your Mac, built on the rules of a 1988 Macintosh. Your sources, questions, drafts, and finished file each have a place you can see. The model may help, but it never quietly takes the pen.</p>
     <p class="btn-row hero-btns">
@@ -134,7 +135,7 @@
     <p class="hero-facts">Opens in your browser &middot; Mac beta for Apple silicon, macOS 15+ &middot; Free and MIT open source</p>
     <figure class="machine-figure dissolve-figure" id="hero-dissolve">
       <noscript>
-        <img src="img/frames/classic.webp?v=20261010a" width="2880" height="1800" style="width:100%;height:auto"
+        <img src="img/frames/classic.webp?v=20261010a" width="2880" height="1800" fetchpriority="high" style="width:100%;height:auto"
              alt="The AI System 6 desktop, captured from the real app: Searcher, Clio, Scrapbook, TeachText, and Review Desk around one manuscript.">
       </noscript>
     </figure>
@@ -175,7 +176,6 @@
   <!-- ================= The desk tour ================= -->
   <section class="scene scene-tour" id="desk" aria-labelledby="desk-title">
     <p class="scene-kicker">One desk</p>
-    <p class="scene-note">Expression edits keep your conditions, sources and judgment intact. Ask only to flag issues and the suggestions stay in Clio, without replacing your text. Ask explicitly for Taiwan usage to adapt it; Traditional characters alone do not select a regional voice. Results from a cancelled request or a different project cannot overwrite your draft. Model-output comparisons are still pending.</p>
     <h2 class="scene-head" id="desk-title" data-desk-chapter="desk">Every window does one job.</h2>
     <p class="scene-note">Scroll, and the camera walks across a real screenshot of the desk.</p>
     <div class="tour" id="tour">
@@ -211,7 +211,6 @@
       <li class="temp-card">
         <h3>Sources keep their identity</h3>
         <p>Searcher finds a source door. Reader opens the original. Scrapbook keeps only the passages you chose.</p>
-        <p>Back from a Walk in Quick Draft accepts a pasted transcript and keeps spoken marks as verbatim quotations. Confirm to add it as File Floppy material; your manuscript stays as you wrote it.</p>
       </li>
       <li class="temp-card">
         <h3>The desk reports what happened</h3>
@@ -233,7 +232,7 @@
       <div class="notes-copy">
         <p class="scene-kicker">Field Notes</p>
         <h2 class="scene-head" id="story-title">This desk's first line came<br>from George R.R. Martin.</h2>
-        <p class="scene-note">He writes A Song of Ice and Fire in WordStar 4.0, on a DOS machine that isn't connected to the internet, because it does what a writing program should and nothing else. AI System 6 was built overnight in May 2026, its first design document opens with his words, and every feature since has a story of its own.</p>
+        <p class="scene-note">He writes A Song of Ice and Fire in WordStar 4.0, on a DOS machine that isn't connected to the internet. It does what a writing program should and nothing else. AI System 6 was built overnight in May 2026. Its first design document opens with his words, and every feature since has a story of its own.</p>
         <p class="btn-row notes-btns"><a class="btn btn-default" href="history/">Read the Field Notes</a></p>
         <p class="notes-meta">Seven chapters &middot; a real 1988 Mac to boot &middot; every date sourced</p>
       </div>
@@ -279,8 +278,6 @@
       <figcaption class="proof-cap"><span class="proof-label">NeXTSTEP</span><span class="proof-line">1995. The same files, on the desk the modern Mac grew from.</span></figcaption>
     </figure>
     <p class="scene-fine" data-desk-chapter="eras">AI System 6 wears it as a branch, not a stop on the line: the same files and the same rules, on the desk the modern Mac grew from. Choose it from the Special menu.</p>
-    <p class="scene-fine">Rootline, Joyride and Plaintext now have artwork throughout the twelve appearances. Image Prompt Studio, Lightroom and the four games also have their own Big Sur and NeXTSTEP icons, redrawn individually with Image Gen and fitted to native sizes. These are original adaptations to each era.</p>
-    <p class="scene-fine">Endfield Terminal now searches 332 missions, 32 operators, 349 tutorials, 548 lore entries and 76 central documents from the refreshed v1.5 archive, including dialogue and radio. Older retained evidence keeps its original dates. Danqingdu preparation is ready for the announced October 15 update; previews are kept out of story answers.</p>
     <figure class="proof-card branch-card" id="branch-drawing-board">
       <img class="proof-shot" src="img/frames/drawing-board.webp?v=20261010a" width="1440" height="900" loading="lazy" decoding="async" alt="The same AI System 6 desk in the Drawing Board appearance: pencil-line window frames on drafting paper, Platinum controls underneath, and the same manuscript and disks in place.">
       <figcaption class="proof-cap"><span class="proof-label">Drawing Board</span><span class="proof-line">1998. An unreleased Mac OS 8.5 theme: pencil lines on drafting paper, the same objects underneath.</span></figcaption>
@@ -406,20 +403,19 @@
   <section class="scene" id="since-1057" aria-labelledby="since-1057-title">
     <p class="scene-kicker">Recent progress</p>
     <h2 class="scene-head" id="since-1057-title">More ways to work<br>with your own material.</h2>
-    <p class="scene-note">ClioTalk stays the name in 2.0; around it sit ClioWork for documents, ClioCode for code folders, three engines, and an MCP Chooser. Each one asks before it writes, and what it produces waits as a candidate until you take it.</p>
+    <p class="scene-note">ClioTalk stays the main chat window in 2.0. Around it sit ClioWork for documents, ClioCode for code folders, three coding engines, and a tool chooser (MCP). Each one asks before it writes, and what it produces waits as a candidate until you take it.</p>
     <ul class="temp-grid temp-grid-pairs">
-      <li class="temp-card"><h3>Clio, ClioWork and ClioCode</h3><p>ClioWork is a document studio entered from Clio's left column: pick up to three project documents, give Clio a job, and read the result beside it with its pending revisions. ClioCode works in place on a code folder you grant, in permission modes like Claude Code's. Read-only commands run without asking, dangerous ones ask every time, and every call leaves a checkpoint you can rewind to.</p></li>
-      <li class="temp-card"><h3>Three engines, long tasks</h3><p>Clio runs on the DeepSeek Harness, Codex or Claude Code over ACP, inside a sandbox where the desk keeps the files and answers every permission question. A task has a progress ledger and a stuck report, survives a restart, can be forked from any finished turn, and queues the follow-ups you type while it works.</p></li>
-      <li class="temp-card"><h3>Clio proposes, you accept</h3><p>Skills and memory, per project or for the whole desk, are proposed by Clio and active only once you accept. Alarm Clock can run read-only, capped schedules in the background; what they find comes back as candidates, and a missed run is asked about once and never replayed.</p></li>
-      <li class="temp-card"><h3>Chooser, redesigned for MCP</h3><p>A System 6 driver rail and an Active/Inactive switch. Each guest gets per-tool Allow, Ask each time or Off, and project mounts; Recent calls lists what each one did. Clio can use outside connectors through a local gateway with the same per-tool choice.</p></li>
+      <li class="temp-card"><h3>Clio, ClioWork and ClioCode</h3><p>Open ClioWork from Clio's left column to pick up to three project documents, give Clio a task, and review the revisions side by side. ClioCode works in place on a code folder you grant: read-only commands run without asking, dangerous ones ask every time, and every call leaves a checkpoint you can rewind to.</p></li>
+      <li class="temp-card"><h3>Three engines, long tasks</h3><p>Clio runs on the DeepSeek Harness, Codex, or Claude Code inside a sandbox where the desk holds the files and answers every permission prompt. Long tasks keep a progress log, survive a restart, can branch from any finished turn, and queue follow-ups while they run.</p></li>
+      <li class="temp-card"><h3>Clio proposes, you accept</h3><p>Clio can propose skills and memory, per project or for the whole desk, and they stay inactive until you accept. Alarm Clock can run read-only, capped schedules in the background and bring back findings as candidates; a missed run asks once and never replays.</p></li>
+      <li class="temp-card"><h3>Chooser, rebuilt for external tools</h3><p>Each external tool (MCP) gets a System 6 switch and per-tool permissions: Allow, Ask each time, or Off, plus project mounts and a log of recent calls. Clio can also reach outside connectors through a local gateway with the same per-tool control.</p></li>
       <li class="temp-card"><h3>The office suite</h3><p>ClioWrite edits table cells, headers, footers and page numbers, with Track Changes and Send for Review. ClioChart adds more functions, Page Setup and PDF print, and mail merge. ClioStage adds an animation pane, transitions and handouts.</p></li>
       <li class="temp-card"><h3>Read the blog on the desk</h3><p>潮汐信笺 opens aaronlau.me in a native AI System 6 window: the whole blog, with notes, tags, archive, series and full-text search, cached for offline reading.</p></li>
     </ul>
-    <p class="scene-fine">Review Desk keeps comments attached to the manuscript's words. ASCII storyboards need a connected model; their real-model acceptance steps are still pending.</p>
   </section>
   <section class="scene" id="windowshade" aria-labelledby="windowshade-title">
     <h2 class="scene-head" id="windowshade-title">Return to the right window.</h2>
-    <p class="scene-note">Window previews help you return to the right work. Hover over a Dock app or select a window in All Windows to see its picture; older captures are labelled. Slide an original window to either edge and fold it into a named tab, or link two visible windows with one adjustable divider. Pin controls can temporarily release and restore pinned windows together. These actions work across all twelve appearances; hidden work stays hidden, and arrangements that do not fit leave the windows unchanged.</p>
+    <p class="scene-note">Hover over a Dock app or select an entry in All Windows to preview a window before switching. Slide a window to either edge to fold it into a named tab, link two windows with a shared divider, or pin them in place across all twelve appearances.</p>
   </section>
   <!-- ================= One More Tune ================= -->
   <section class="scene" id="one-more-tune" aria-labelledby="tune-title">
@@ -428,7 +424,7 @@
     <p class="scene-note">One More Tune puts an Apple ad on a white-label record. Listen, choose, and follow ten track positions through the round. Come back later and continue with all ten questions at the place you reached. Two more rounds follow Apple's keynotes: Relay, about the people who handed the stage to one another, and Next Act, about what a famous line was doing and what came after it. An unofficial quiz, made by a fan.</p>
     <div class="games-wall games-wall-single">
       <figure class="proof-card" data-desk-chapter="afterHours" data-desk-open="open-one-more-tune">
-        <img class="proof-shot games-shot" src="img/proofs/one-more-tune-2026.webp?v=20260925a" alt="One More Tune in Liquid Glass: a record, ten track positions, the revealed answer and the next tune." loading="lazy" decoding="async">
+        <img class="proof-shot games-shot" src="img/proofs/one-more-tune-2026.webp?v=20260925a" alt="One More Tune in Dewfall: a record, ten track positions, the revealed answer and the next tune." loading="lazy" decoding="async">
         <figcaption class="proof-cap"><span class="proof-label">One More Tune</span><span class="proof-line">Ten tracks, one record, your next tune.</span></figcaption>
       </figure>
     </div>
@@ -491,7 +487,7 @@
         </details>
         <details class="faq">
           <summary>How is the Mac app different?</summary>
-          <p>The same desk, packaged with Node and its local server for Apple silicon and macOS 15 or later. TinyJS checks for complete app updates; you choose Install and Restart after saving and finishing active tasks. Clipboard collection starts off. Quick Look, selected-text collection and screenshot OCR are in the Mac Application panel. The 2.0.0-beta.3 download and OTA are signed with a Developer ID and notarized; macOS may still ask you to confirm a first install opened from a browser. The built-in model is a separate download in Control Panel, shown with its size and license before you agree.</p>
+          <p>It runs the same desk with a local server for Apple silicon on macOS 15 or later. The Mac app checks for updates, and you choose Install and Restart after saving your work. Clipboard collection starts off; Quick Look, selected-text collection, and screenshot OCR live in the Mac Application panel. The 2.0.0-beta.4 download and updates are signed with a Developer ID and notarized, though macOS may still ask once on first launch from a browser. The built-in model is a separate download in Control Panel, showing its size and license before you agree.</p>
         </details>
         <details class="faq">
           <summary>Why does it look like a 1988 Mac?</summary>

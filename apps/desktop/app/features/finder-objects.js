@@ -1,3 +1,9 @@
+// @ts-check
+(() => {
+  // Names other files still read as bare globals (see types/seam-exports.d.ts).
+  /** @type {any} */ (window).isStationeryCapableFile = isStationeryCapableFile;
+  /** @type {any} */ (window).resolveAliasTarget = resolveAliasTarget;
+  /** @type {any} */ (window).replaceAliasWithOriginal = replaceAliasWithOriginal;
 // Lazy feature module: Clipping Files and Finder Alias.
 //
 // Clipping Files are small movable pieces of material saved as project files.
@@ -10,8 +16,6 @@
 //
 // Loaded on demand through ensureFinderObjectsModule(); the floppy budget only
 // counts the startup bundle, so the heavy logic lives here.
-
-window.AISystem6FinderObjectsLoaded = true;
 
 // Stationery Pad: a project file flagged in Get Info opens as a fresh untitled
 // copy instead of the original. The copy keeps the template content and folder,
@@ -32,11 +36,64 @@ const stationeryResetFields = [
   "promptFolderKind",
 ];
 
+// The one place that writes the user label. The Get Info picker and the
+// suggestion accept button both route through here, so an AI suggestion can
+// never write finderLabel directly — it lives in its own field and must be
+// adopted by the user first.
+/**
+ * @param {any} [item]
+ * @param {any} [labelId]
+ * @returns {any}
+ */
+function applyFinderLabel(item, labelId) {
+  const target = resolveLabelableRecord(item) || item;
+  const value = labelId || "";
+  target.finderLabel = value;
+  if (item && item !== target) item.finderLabel = value;
+  target.updatedAt = new Date().toISOString();
+  if (item && item !== target && "updatedAt" in item) item.updatedAt = target.updatedAt;
+  delete target.finderLabelSuggestion;
+  if (item && item !== target && item.finderLabelSuggestion) delete item.finderLabelSuggestion;
+  window.AISystem6DeskState.saveDeskState();
+  renderDocuments();
+  renderProjectDisks();
+  renderFinderLabelInfo(item);
+}
+
+// Get Info receives live records for files but shallow copies for folders and
+// Project Disk items; resolve the backing record so label writes persist.
+/**
+ * @param {any} [item]
+ * @returns {any}
+ */
+function resolveLabelableRecord(item) {
+  if (item?.type === "folder") {
+    return chatFolders.find((/** @type {any} */ folder) => folder.id === item.id && isInActiveProject(folder)) || null;
+  }
+  return chatFiles.find((/** @type {any} */ file) => file.id === item.id && isInActiveProject(file)) || null;
+}
+
+
+// The File Info window is TypeScript:
+// packages/desk-islands/src/windows/file-info/window.ts, in the lazy islands
+// bundle. This module is lazy too, so the window installs here, when the module
+// loads (template §2); its loader brings the islands bundle in first. What
+// stays here is the record layer of Finder's objects: clippings, aliases,
+// stationery, labels and drag-back insertion.
+if (window.AISystem6DeskIslands?.installFileInfoWindow) {
+  window.AISystem6DeskIslands.installFileInfoWindow();
+}
+
 // N4: an Office document can be a stationery pad too. Its copy duplicates the
 // bytes row (below); a text/chat pad keeps the plain in-memory copy it always had.
+/**
+ * @param {any} [file]
+ * @returns {any}
+ */
 function isStationeryCapableFile(file) {
   return !!file
     && (file.type === "text" || file.type === "chat" || file.type === "office")
+    && file.readOnly !== true
     && !String(file.artifactKind || "").trim()
     && isInActiveProject(file);
 }
@@ -45,6 +102,10 @@ function isStationeryCapableFile(file) {
 // bytes row (same bytes, new row), then its item through the store's commit —
 // the N0 order, so a failure leaves neither bytes nor item behind — and its
 // own linked text copy, exactly as N0 makes one for a saved document.
+/**
+ * @param {any} [file]
+ * @returns {Promise<any>}
+ */
 async function createOfficeStationeryCopy(file) {
   if (typeof ensureNativeBinariesModule !== "function") return null;
   await ensureNativeBinariesModule();
@@ -52,12 +113,12 @@ async function createOfficeStationeryCopy(file) {
   if (!store) return null;
   const row = await store.readDocumentBytes(file.nativeDocumentId);
   if (!row) {
-    setStatus(t("clioworks_native_missing", file.name));
+    setStatus(tr("clioworks_native_missing", file.name));
     return null;
   }
   const copy = await store.createProjectDocument({
     projectId: file.projectId,
-    name: t("untitled"),
+    name: tr("untitled"),
     folderId: file.folderId || null,
     format: file.format,
     bytes: row.bytes,
@@ -67,6 +128,10 @@ async function createOfficeStationeryCopy(file) {
   return copy;
 }
 
+/**
+ * @param {any} [file]
+ * @returns {any}
+ */
 function createStationeryCopy(file) {
   if (!isStationeryCapableFile(file) || file.stationery !== true) return null;
   // An Office pad's copy is a real new document (bytes row + committed item),
@@ -75,57 +140,73 @@ function createStationeryCopy(file) {
   const now = new Date().toISOString();
   const copy = structuredClone(file);
   copy.id = crypto.randomUUID();
-  copy.name = nextAvailableFileName(t("untitled"), file.folderId);
+  copy.name = nextAvailableFileName(tr("untitled"), file.folderId);
   copy.createdAt = now;
   copy.updatedAt = now;
   copy.stationery = false;
-  stationeryResetFields.forEach((field) => {
+  stationeryResetFields.forEach((/** @type {any} */ field) => {
     delete copy[field];
   });
   chatFiles.unshift(copy);
   return copy;
 }
 
+/**
+ * @param {any} [copy]
+ * @returns {any}
+ */
 function presentStationeryCopy(copy) {
   selectedChatFileId = copy.id;
   selectedDocumentFolderId = null;
   selectedProjectRootItemId = null;
-  saveDeskState();
+  window.AISystem6DeskState.saveDeskState();
   renderDocuments();
   renderProjectDisks();
   if (copy.type === "text") openTextFile(copy.id);
   else if (copy.type === "chat") openChatFileWindow(copy.id);
   else return openOfficeStationeryCopy(copy);
-  setStatus(t("stationery_copy_created", copy.name));
+  setStatus(tr("stationery_copy_created", copy.name));
   return copy;
 }
 
 // The pad's copy opens through the same native host the Finder's open uses,
 // so it lands in its own editor with its own handle.
+/**
+ * @param {any} [copy]
+ * @returns {Promise<any>}
+ */
 async function openOfficeStationeryCopy(copy) {
   if (typeof ensureClioWorksLedgerModule === "function") await ensureClioWorksLedgerModule().catch(() => {});
   const host = window.AISystem6ClioWorks;
   if (!host || typeof host.openNativeDocument !== "function") {
-    setStatus(t("clio_write_unavailable"));
+    setStatus(tr("clio_write_unavailable"));
     return null;
   }
   const opened = await host.openNativeDocument(copy);
   if (!opened || opened.ok === false) return null;
-  setStatus(t("stationery_copy_created", copy.name));
+  setStatus(tr("stationery_copy_created", copy.name));
   return copy;
 }
 
+/**
+ * @param {any} [file]
+ * @returns {any}
+ */
 function openProjectFileWithStationery(file) {
   const copy = createStationeryCopy(file);
   if (!copy) return null;
   if (copy && typeof copy.then === "function") {
     return copy
-      .then((made) => (made ? presentStationeryCopy(made) : null))
+      .then((/** @type {any} */ made) => (made ? presentStationeryCopy(made) : null))
       .catch(() => null);
   }
   return presentStationeryCopy(copy);
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function clippingContentHash(text = "") {
   let hash = 2166136261;
   for (const char of String(text)) {
@@ -135,20 +216,24 @@ function clippingContentHash(text = "") {
   return `fnv1a-${(hash >>> 0).toString(16).padStart(8, "0")}`;
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function createClippingFile(options = {}) {
   if (!getActiveProject()) {
-    openWindow("projects");
-    setStatus(t("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
+    setStatus(tr("no_project_mounted"));
     return null;
   }
   const text = String(options.text || "").trim();
   if (!text) {
-    setStatus(t("select_text_first"));
+    setStatus(tr("select_text_first"));
     return null;
   }
   const now = new Date().toISOString();
   const folderId = options.folderId || null;
-  const baseName = String(options.sourceTitle || "").trim() || `${t("untitled")} Clip`;
+  const baseName = String(options.sourceTitle || "").trim() || `${tr("untitled")} Clip`;
   const file = {
     id: crypto.randomUUID(),
     projectId: activeProjectId,
@@ -175,16 +260,20 @@ function createClippingFile(options = {}) {
   selectedChatFileId = file.id;
   selectedDocumentFolderId = null;
   selectedProjectRootItemId = null;
-  saveDeskState();
+  window.AISystem6DeskState.saveDeskState();
   renderDocuments();
   renderProjectDisks();
-  setStatus(t("clipping_created", file.name));
+  setStatus(tr("clipping_created", file.name));
   return file;
 }
 
+/**
+ * @param {any} [context]
+ * @returns {any}
+ */
 function createClippingFromSelectionContext(context = {}) {
   if (!context?.text) {
-    setStatus(t("select_text_first"));
+    setStatus(tr("select_text_first"));
     return null;
   }
   const folderId = typeof getCurrentFinderParentId === "function" ? getCurrentFinderParentId() : null;
@@ -192,7 +281,7 @@ function createClippingFromSelectionContext(context = {}) {
     text: context.text,
     folderId,
     sourceType: context.surface || "selection",
-    sourceTitle: (typeof selectionLabelForContext === "function" ? selectionLabelForContext(context) : "") || context.source?.title || "",
+    sourceTitle: (typeof window.AISystem6SelectionServices?.selectionLabelForContext === "function" ? window.AISystem6SelectionServices.selectionLabelForContext(context) : "") || context.source?.title || "",
     sourceUrl: context.source?.url || "",
     capturedAt: new Date().toISOString(),
     before: context.before || "",
@@ -200,8 +289,13 @@ function createClippingFromSelectionContext(context = {}) {
   });
 }
 
+/**
+ * @param {any} [target]
+ * @param {any} [folderId]
+ * @returns {any}
+ */
 function createAliasFile(target, folderId = null) {
-  const source = chatFiles.find((item) => item.id === target?.id && isInActiveProject(item));
+  const source = chatFiles.find((/** @type {any} */ item) => item.id === target?.id && isInActiveProject(item));
   if (!source || (source.type !== "text" && source.type !== "chat")) return null;
   const now = new Date().toISOString();
   const alias = {
@@ -218,21 +312,26 @@ function createAliasFile(target, folderId = null) {
   return alias;
 }
 
+/**
+ * @param {any} [file]
+ * @param {any} [depth]
+ * @returns {any}
+ */
 function resolveAliasTarget(file, depth = 0) {
   if (!file || file.type !== "alias" || depth > 6) return null;
   const alias = file.aliasTarget;
   if (!alias) return null;
   if (alias.kind === "scrap") {
     // Scrapbook entries are an endpoint: aliases never chain through them.
-    return scraps.find((item) => item.id === alias.id && isInActiveProject(item)) || null;
+    return scraps.find((/** @type {any} */ item) => item.id === alias.id && isInActiveProject(item)) || null;
   }
   if (alias.kind === "reference") {
     // Project references are an endpoint too; the backup layer's alias
     // whitelist ("file" | "scrap" | "reference") matches these three kinds.
-    return projectReferences.find((item) => item.id === alias.id && item.projectId === activeProjectId) || null;
+    return projectReferences.find((/** @type {any} */ item) => item.id === alias.id && item.projectId === activeProjectId) || null;
   }
   if (alias.kind !== "file") return null;
-  const target = chatFiles.find((item) => item.id === alias.id && isInActiveProject(item)) || null;
+  const target = chatFiles.find((/** @type {any} */ item) => item.id === alias.id && isInActiveProject(item)) || null;
   if (!target) return null;
   return target.type === "alias" ? resolveAliasTarget(target, depth + 1) : target;
 }
@@ -245,6 +344,10 @@ function resolveAliasTarget(file, depth = 0) {
 // documents, so content consumers get target === null with a
 // "non-file-alias" reason. Stationery Pad files are read as templates here —
 // no copy is created at this boundary.
+/**
+ * @param {any} [file]
+ * @returns {any}
+ */
 function resolveProjectFileForUse(file) {
   if (!file) return { selected: null, target: null, reason: "missing" };
   if (file.type !== "alias") {
@@ -261,10 +364,14 @@ function resolveProjectFileForUse(file) {
   return { selected: file, target, reason: "" };
 }
 
+/**
+ * @param {any} [file]
+ * @returns {any}
+ */
 function openAliasFile(file) {
   const target = resolveAliasTarget(file);
   if (!target) {
-    setStatus(t("alias_broken", file.name));
+    setStatus(tr("alias_broken", file.name));
     return;
   }
   const targetKind = file.aliasTarget?.kind || "file";
@@ -273,7 +380,7 @@ function openAliasFile(file) {
     selectedScrapIds.clear();
     selectedScrapIds.add(target.id);
     renderScraps();
-    openWindow("scrapbook");
+    window.AISystem6WindowManager.openWindow("scrapbook");
     return;
   }
   if (targetKind === "reference") {
@@ -295,10 +402,14 @@ function openAliasFile(file) {
 
 // "Replace Original…" materializes the target into the alias record in place,
 // so the alias's own id stays stable for anything pointing at it.
+/**
+ * @param {any} [file]
+ * @returns {Promise<any>}
+ */
 async function replaceAliasWithOriginal(file) {
   const target = resolveAliasTarget(file);
   if (!target) {
-    setStatus(t("alias_broken", file.name));
+    setStatus(tr("alias_broken", file.name));
     return;
   }
   const index = chatFiles.indexOf(file);
@@ -316,22 +427,22 @@ async function replaceAliasWithOriginal(file) {
   selectedChatFileId = copy.id;
   // The alias record above is only in memory until the desk save actually
   // lands - don't claim it was replaced over a refused write.
-  const saved = await saveDeskState();
+  const saved = await window.AISystem6DeskState.saveDeskState();
   renderDocuments();
   renderProjectDisks();
-  setStatus(saved ? t("alias_replaced", copy.name) : t("alias_replaced_unsaved", copy.name));
+  setStatus(saved ? tr("alias_replaced", copy.name) : tr("alias_replaced_unsaved", copy.name));
 }
 
 async function makeAliasForFinderSelection() {
   const item = (typeof getCurrentFinderSelection === "function" ? getCurrentFinderSelection() : null)
     || (typeof getActiveItem === "function" ? getActiveItem() : null);
   if (!item || (item.type !== "text" && item.type !== "chat")) {
-    setStatus(t("make_alias_select_file"));
+    setStatus(tr("make_alias_select_file"));
     return;
   }
   const alias = createAliasFile(item);
   if (!alias) {
-    setStatus(t("make_alias_select_file"));
+    setStatus(tr("make_alias_select_file"));
     return;
   }
   selectedChatFileId = alias.id;
@@ -339,244 +450,16 @@ async function makeAliasForFinderSelection() {
   selectedProjectRootItemId = null;
   // The alias above is only in memory until the desk save actually lands -
   // don't claim it was created over a refused write.
-  const saved = await saveDeskState();
+  const saved = await window.AISystem6DeskState.saveDeskState();
   renderDocuments();
   renderProjectDisks();
-  setStatus(saved ? t("alias_created", alias.name) : t("alias_created_unsaved", alias.name));
+  setStatus(saved ? tr("alias_created", alias.name) : tr("alias_created_unsaved", alias.name));
 }
 
-function renderClippingFileInfo(item) {
-  const isClipping = item?.artifactKind === "clipping";
-  infoFinderObjectsBlockEl.hidden = !isClipping;
-  if (!isClipping) return;
-  const clipMeta = item.clipping || {};
-  const sourceLabel = escapeHtml(clipMeta.sourceTitle || "--");
-  const sourceUrl = escapeHtml(clipMeta.sourceUrl || "");
-  const captured = clipMeta.capturedAt
-    ? ` · ${t("clipping_captured_label")} ${new Date(clipMeta.capturedAt).toLocaleString()}`
-    : "";
-  infoFinderObjectsBlockEl.innerHTML = html`
-    <p class="hint">${html.raw(t("clipping_source_label"))}: ${sourceLabel}${html.raw(sourceUrl ? html` (${sourceUrl})` : "")}${captured}</p>
-    <label for="info-clipping-allow-quote">
-      <input type="checkbox" id="info-clipping-allow-quote" ${clipMeta.allowQuote === false ? "" : "checked"} />
-      <span data-i18n="clipping_allow_quote">${html.raw(t("clipping_allow_quote"))}</span>
-    </label>
-  `;
-  infoFinderObjectsBlockEl.querySelector("#info-clipping-allow-quote").addEventListener("change", (event) => {
-    if (!fileInfoItem || fileInfoItem.artifactKind !== "clipping") return;
-    fileInfoItem.clipping = fileInfoItem.clipping || {};
-    fileInfoItem.clipping.allowQuote = event.target.checked;
-    fileInfoItem.updatedAt = new Date().toISOString();
-    saveDeskState();
-  });
-}
-
-function renderAliasFileInfo(item) {
-  const isAlias = item?.type === "alias";
-  infoFinderObjectsBlockEl.hidden = !isAlias;
-  if (!isAlias) return;
-  const target = resolveAliasTarget(item);
-  const targetKind = item.aliasTarget?.kind || "file";
-  let targetText = "--";
-  if (target) {
-    if (targetKind === "scrap") {
-      const summary = String(target.body || target.title || "").replace(/\s+/g, " ").trim().slice(0, 24);
-      targetText = t("alias_target_scrap", escapeHtml(summary));
-    } else if (targetKind === "reference") {
-      targetText = t("alias_target_reference", escapeHtml(target.name || ""));
-    } else {
-      const kind = typeof getProjectFileFinderItem === "function"
-        ? getProjectFileFinderItem(target).kindLabel
-        : getFinderItemKindLabel(target);
-      targetText = `${escapeHtml(kind)} · ${escapeHtml(target.name)}`;
-    }
-  }
-  // Scrap and reference aliases cannot materialize their target into the
-  // alias record: that would produce a mis-typed chatFile. Replace Original
-  // stays gated — only file aliases can be replaced with the original.
-  const replaceGated = !!target && targetKind !== "file";
-  infoFinderObjectsBlockEl.innerHTML = html`
-    <p class="hint">${html.raw(t("alias_target_label"))}: ${targetText}</p>
-    <p class="hint">${target ? html.raw(t("alias_status_ok")) : html.raw(t("alias_status_broken"))}</p>
-    ${html.raw(replaceGated ? html`<p class="hint">${html.raw(t("alias_replace_file_only"))}</p>` : "")}
-    <div class="button-row">
-      <button class="btn" type="button" data-finder-alias-action="show" ${target ? "" : "disabled"} data-i18n="alias_show_original">${html.raw(t("alias_show_original"))}</button>
-      <button class="btn" type="button" data-finder-alias-action="replace" ${target && !replaceGated ? "" : "disabled"} data-i18n="alias_replace_original">${html.raw(t("alias_replace_original"))}</button>
-    </div>
-  `;
-  infoFinderObjectsBlockEl.querySelectorAll("[data-finder-alias-action]").forEach((button) => {
-    button.addEventListener("click", () => {
-      if (!fileInfoItem || fileInfoItem.type !== "alias") return;
-      if (button.dataset.finderAliasAction === "show") openAliasFile(fileInfoItem);
-      else replaceAliasWithOriginal(fileInfoItem);
-    });
-  });
-}
-
-// Finder Labels: user-set status colors on project files (Cite, To Verify,
-// Counter, Judgment, Final, Blocked). They live in their own field so they
-// never collide with the writing route's draft/ai/final workflow labels.
-// Users set them in Get Info; AI may suggest but never write them silently.
-const finderLabelVocabulary = Object.freeze([
-  { id: "cite", zh: "引用", en: "Cite" },
-  { id: "verify", zh: "待核实", en: "To Verify" },
-  { id: "counter", zh: "反方材料", en: "Counter" },
-  { id: "judgment", zh: "个人判断", en: "Judgment" },
-  { id: "final", zh: "最终稿", en: "Final" },
-  { id: "blocked", zh: "禁止使用", en: "Blocked" },
-]);
-
-function finderLabelDisplay(labelId) {
-  const entry = finderLabelVocabulary.find((item) => item.id === labelId);
-  return entry ? (currentLanguage === "zh" ? entry.zh : entry.en) : "";
-}
-
-// The one place that writes the user label. The Get Info picker and the
-// suggestion accept button both route through here, so an AI suggestion can
-// never write finderLabel directly — it lives in its own field and must be
-// adopted by the user first.
-function applyFinderLabel(item, labelId) {
-  const target = resolveLabelableRecord(item) || item;
-  const value = labelId || "";
-  target.finderLabel = value;
-  if (item && item !== target) item.finderLabel = value;
-  target.updatedAt = new Date().toISOString();
-  if (item && item !== target && "updatedAt" in item) item.updatedAt = target.updatedAt;
-  delete target.finderLabelSuggestion;
-  if (item && item !== target && item.finderLabelSuggestion) delete item.finderLabelSuggestion;
-  saveDeskState();
-  renderDocuments();
-  renderProjectDisks();
-  renderFinderLabelInfo(item);
-}
-
-// Get Info receives live records for files but shallow copies for folders and
-// Project Disk items; resolve the backing record so label writes persist.
-function resolveLabelableRecord(item) {
-  if (item?.type === "folder") {
-    return chatFolders.find((folder) => folder.id === item.id && isInActiveProject(folder)) || null;
-  }
-  return chatFiles.find((file) => file.id === item.id && isInActiveProject(file)) || null;
-}
-
-function renderFinderLabelInfo(item) {
-  const labelable = item && (item.type === "text" || item.type === "chat" || item.type === "alias" || item.type === "folder");
-  if (!labelable) return;
-  infoFinderObjectsBlockEl.querySelector("[data-finder-label-picker]")?.remove();
-  infoFinderObjectsBlockEl.hidden = false;
-  const noneLabel = currentLanguage === "zh" ? "无标签" : "No Label";
-  const options = [""].concat(finderLabelVocabulary.map((entry) => entry.id))
-    .map((id) => `<option value="${id}"${item.finderLabel === id ? " selected" : ""}>${id ? finderLabelDisplay(id) : noneLabel}</option>`)
-    .join("");
-  const picker = document.createElement("div");
-  picker.className = "info-comments";
-  picker.dataset.finderLabelPicker = "";
-  picker.innerHTML = html`
-    <label for="info-finder-label-select">${currentLanguage === "zh" ? "标签" : "Label"}:</label>
-    <div class="select-wrap"><select id="info-finder-label-select">${html.raw(options)}</select></div>
-  `;
-  infoFinderObjectsBlockEl.append(picker);
-  picker.querySelector("#info-finder-label-select").addEventListener("change", (event) => {
-    if (!fileInfoItem) return;
-    applyFinderLabel(fileInfoItem, event.target.value || "");
-  });
-
-  // AI suggestions render in Get Info only — never on file rows, icons, or
-  // lists. Adopting one is the same write path as the picker; ignoring it
-  // lets the next Claim Check overwrite the suggestion. A folder label does not inherit
-  // down to the files inside it, so "why is this blocked" stays traceable to
-  // the exact object the user judged.
-  const suggestion = item.finderLabelSuggestion;
-  if (suggestion?.id) {
-    const row = document.createElement("div");
-    row.className = "finder-label-suggestion";
-    const suggestionLabel = finderLabelDisplay(suggestion.id) || suggestion.id;
-    row.innerHTML = html`
-      <p class="hint">${html.raw(t("finder_label_suggestion", suggestionLabel, suggestion.reason || ""))}</p>
-      <button class="btn mini-btn" type="button" data-finder-label-accept>${html.raw(t("finder_label_accept"))}</button>
-    `;
-    picker.after(row);
-    row.querySelector("[data-finder-label-accept]").addEventListener("click", () => {
-      const pending = fileInfoItem && fileInfoItem.finderLabelSuggestion;
-      if (!pending?.id) return;
-      applyFinderLabel(fileInfoItem, pending.id);
-    });
-  }
-}
-
-function renderFinderObjectInfo(item) {
-  renderClippingFileInfo(item);
-  renderAliasFileInfo(item);
-  renderFinderLabelInfo(item);
-  renderRunReceiptInfo(item);
-}
-
-function ensureInfoRunReceiptBlock() {
-  if (typeof infoFinderObjectsBlockEl === "undefined" || !infoFinderObjectsBlockEl) return null;
-  let block = document.getElementById("info-run-receipt-block");
-  if (!block) {
-    block = document.createElement("div");
-    block.id = "info-run-receipt-block";
-    block.className = "info-comments";
-    infoFinderObjectsBlockEl.after(block);
-  }
-  return block;
-}
-
-function runReceiptInfoAppLabel(sourceAppId, record) {
-  if (String(sourceAppId || "").startsWith("guest:")) return t("guest_receipt_label", String(sourceAppId).slice("guest:".length));
-  if (sourceAppId) return String(sourceAppId);
-  if (record?.sourceChatId || record?.sourceMessageId) return "ClioTalk";
-  return "—";
-}
-
-function renderRunReceiptInfo(item) {
-  const block = ensureInfoRunReceiptBlock();
-  if (!block || !item) return;
-  block.replaceChildren();
-  const receipts = typeof window.AISystem6RunReceipts?.queryReceiptsByOutput === "function"
-    ? window.AISystem6RunReceipts.queryReceiptsByOutput(item.id)
-    : [];
-  const isReceiptFile = item.artifactKind === "clio-run-record";
-  if (!isReceiptFile && !receipts.length) {
-    block.hidden = true;
-    return;
-  }
-  block.hidden = false;
-  const title = document.createElement("b");
-  title.textContent = t("run_receipt_produced_by");
-  title.dataset.i18n = "run_receipt_produced_by";
-  block.append(title);
-  const list = document.createElement("ul");
-  list.className = "run-receipt-info-list";
-  const source = isReceiptFile ? [item] : receipts;
-  source.slice(0, 3).forEach((receipt) => {
-    const record = receipt.runReceipt || receipt.runRecord || {};
-    const status = String(record.status || "completed");
-    const li = document.createElement("li");
-    const stamp = receipt.createdAt ? new Date(receipt.createdAt).toLocaleString() : "";
-    li.textContent = `${t(`run_status_${status}`)} · ${runReceiptInfoAppLabel(record.sourceAppId, record)} · ${stamp}`;
-    list.append(li);
-  });
-  block.append(list);
-  if (isReceiptFile && item.runReceipt?.replayContract && typeof window.AISystem6RunReceipts?.repeatReceipt === "function") {
-    const row = document.createElement("div");
-    row.className = "button-row";
-    const repeat = document.createElement("button");
-    repeat.type = "button";
-    repeat.className = "btn mini-btn";
-    repeat.textContent = t("run_receipt_repeat");
-    repeat.addEventListener("click", async () => {
-      const result = await window.AISystem6RunReceipts.repeatReceipt(item.id);
-      if (!result?.ok && typeof setStatus === "function") {
-        setStatus(t("run_receipt_repeat_failed"));
-      }
-    });
-    row.append(repeat);
-    block.append(row);
-  }
-}
-
+/**
+ * @param {any} [item]
+ * @returns {any}
+ */
 // Clipping drag-back: dropping a clipping file onto an editable surface
 // inserts its text at the drop point. The insertion target follows the drop
 // point, not document.activeElement — during a drag the focus is usually still
@@ -587,84 +470,115 @@ function renderRunReceiptInfo(item) {
 // Three surfaces, three insertion forms: TeachText gets the provenance comment,
 // Question Sheet stays plain (a messy input area), ClioStage gets an explicit
 // blockquote because external material in a deck must read as a citation.
+/**
+ * @param {any} [dropTarget]
+ * @param {any} [dragData]
+ * @param {any} [event]
+ * @returns {any}
+ */
 function insertClippingIntoEditor(dropTarget, dragData, event) {
   if (!getActiveProject()) {
-    openWindow("projects");
-    setStatus(t("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
+    setStatus(tr("no_project_mounted"));
     return;
   }
   const surface = dropTarget.dataset.editorSurface || dropTarget.id || "";
   const clipping = findDroppedClipping(dragData);
   if (!clipping || !String(clipping.body || "").trim()) {
-    setStatus(t("clipping_drop_only_clipping"));
+    setStatus(tr("clipping_drop_only_clipping"));
     return;
   }
   if (clipping.clipping?.allowQuote === false) {
-    setStatus(t("clipping_drop_no_quote"));
+    setStatus(tr("clipping_drop_no_quote"));
     return;
   }
   const body = String(clipping.body).trim();
-  const title = clipping.clipping?.sourceTitle || clipping.name || t("untitled");
+  const title = clipping.clipping?.sourceTitle || clipping.name || tr("untitled");
   if (surface === "clioStage") return insertClippingIntoClioStage(body, title);
   if (surface === "questionSheet") return insertClippingIntoQuestionSheet(dropTarget, body, title);
   return insertClippingIntoTechText(dropTarget, clipping, body, title);
 }
 
+/**
+ * @param {any} [dragData]
+ * @returns {any}
+ */
 function findDroppedClipping(dragData) {
+  /** @type {any[]} */
   const ids = [];
   if (Array.isArray(dragData?.items)) {
-    dragData.items.filter((item) => item.type === "file").forEach((item) => ids.push(item.id));
+    dragData.items.filter((/** @type {any} */ item) => item.type === "file").forEach((/** @type {any} */ item) => ids.push(item.id));
   }
   if (dragData?.type === "file" && dragData.id) ids.push(dragData.id);
   for (const id of ids) {
-    const file = chatFiles.find((item) => item.id === id && isInActiveProject(item));
+    const file = chatFiles.find((/** @type {any} */ item) => item.id === id && isInActiveProject(item));
     if (file?.artifactKind === "clipping") return file;
   }
   return null;
 }
 
+/**
+ * @param {any} [dropTarget]
+ * @param {any} [clipping]
+ * @param {any} [body]
+ * @param {any} [title]
+ * @returns {any}
+ */
 function insertClippingIntoTechText(dropTarget, clipping, body, title) {
   if (teachTextBodyInput.readOnly) {
-    setStatus(t("clipping_drop_readonly", t("section_drafts")));
+    setStatus(tr("clipping_drop_readonly", tr("section_drafts")));
     return;
   }
   const offset = readDropCaretOffset(dropTarget, teachTextBodyInput);
   teachTextBodyInput.setSelectionRange(offset, offset);
-  insertIntoTeachText(body, {
+  insertIntoTeachText(body, /** @type {any} */ ({
     title,
     url: clipping.clipping?.sourceUrl || "",
     capturedAt: clipping.clipping?.capturedAt || "",
-  });
-  setStatus(t("clipping_inserted", title));
+  }));
+  setStatus(tr("clipping_inserted", title));
 }
 
+/**
+ * @param {any} [dropTarget]
+ * @param {any} [body]
+ * @param {any} [title]
+ * @returns {any}
+ */
 function insertClippingIntoQuestionSheet(dropTarget, body, title) {
   const offset = readDropCaretOffset(dropTarget, questionSheetBodyInput);
-  insertTextAtDropPoint(questionSheetBodyInput, offset, `${body}\n\n${t("clipping_drop_source_line", title)}`);
-  savePipelineData();
-  openWindow("questionSheet");
+  insertTextAtDropPoint(questionSheetBodyInput, offset, `${body}\n\n${tr("clipping_drop_source_line", title)}`);
+  window.AISystem6WritingFlow?.savePipelineData?.();
+  window.AISystem6WindowManager.openWindow("questionSheet");
   questionSheetBodyInput.focus();
-  setStatus(t("clipping_inserted", title));
+  setStatus(tr("clipping_inserted", title));
 }
 
+/**
+ * @param {any} [body]
+ * @param {any} [title]
+ * @returns {Promise<any>}
+ */
 async function insertClippingIntoClioStage(body, title) {
-  if (typeof clioStageState === "undefined" || !clioStageState?.source?.markdown) {
-    setStatus(t("clipping_drop_deck_readonly"));
+  // The deck's state is the window's own; the reader is its one door.
+  const deckState = window.AISystem6ClioStage?.auditContext?.().state;
+  if (!deckState?.source?.markdown) {
+    setStatus(tr("clipping_drop_deck_readonly"));
     return;
   }
-  const deckId = clioStageState.source.sourceItemId || "";
-  const deckFile = chatFiles.find((file) => file.id === deckId && file.type === "text" && isInActiveProject(file));
+  const deckId = deckState.source.sourceItemId || "";
+  const deckFile = chatFiles.find((/** @type {any} */ file) => file.id === deckId && file.type === "text" && isInActiveProject(file));
   if (!deckFile) {
-    setStatus(t("clipping_drop_deck_readonly"));
+    setStatus(tr("clipping_drop_deck_readonly"));
     return;
   }
-  const quote = body.split("\n").map((line) => `> ${line}`).join("\n");
-  const insertion = `\n\n---\n\n${quote}\n\n${t("clipping_drop_source_line", title)}`;
+  const quote = body.split("\n").map((/** @type {any} */ line) => `> ${line}`).join("\n");
+  const insertion = `\n\n---\n\n${quote}\n\n${tr("clipping_drop_source_line", title)}`;
   deckFile.body = `${deckFile.body || ""}${insertion}`;
   deckFile.updatedAt = new Date().toISOString();
-  clioStageState.source = { ...clioStageState.source, markdown: deckFile.body };
-  clioStageState.parsed = parseClioStageMarpDocument(deckFile.body) || clioStageState.parsed;
-  window.AISystem6ClioStage?.load?.(clioStageState.source);
+  deckState.source = { ...deckState.source, markdown: deckFile.body };
+  deckState.parsed = parseClioStageMarpDocument(deckFile.body) || deckState.parsed;
+  window.AISystem6ClioStage?.load?.(deckState.source);
   if (deckFile.id === activeTextFileId) {
     teachTextBodyInput.value = deckFile.body;
     markTeachTextModified();
@@ -672,11 +586,17 @@ async function insertClippingIntoClioStage(body, title) {
   }
   // The deck file above is already mutated in memory; only claim it landed
   // once the desk save actually confirms it.
-  const saved = await saveDeskState();
+  const saved = await window.AISystem6DeskState.saveDeskState();
   renderDocuments();
-  setStatus(saved ? t("clipping_inserted", title) : t("clipping_inserted_unsaved", title));
+  setStatus(saved ? tr("clipping_inserted", title) : tr("clipping_inserted_unsaved", title));
 }
 
+/**
+ * @param {any} [textarea]
+ * @param {any} [offset]
+ * @param {any} [text]
+ * @returns {any}
+ */
 function insertTextAtDropPoint(textarea, offset, text) {
   const value = textarea.value || "";
   const at = clampOffset(offset, value.length);
@@ -689,6 +609,11 @@ function insertTextAtDropPoint(textarea, offset, text) {
   textarea.setSelectionRange(before.length + inserted.length, before.length + inserted.length);
 }
 
+/**
+ * @param {any} [dropTarget]
+ * @param {any} [textarea]
+ * @returns {any}
+ */
 function readDropCaretOffset(dropTarget, textarea) {
   const stored = Number(dropTarget?.dataset?.dropCaretOffset);
   if (Number.isFinite(stored) && stored >= 0) return Math.floor(stored);
@@ -699,6 +624,11 @@ function readDropCaretOffset(dropTarget, textarea) {
 // set the drop effect. Chrome lets us read the payload here, so non-clipping
 // drags show no caret; Firefox hides payload data until the drop, so without
 // the payload we optimistically accept and validate precisely at the drop.
+/**
+ * @param {any} [dropTarget]
+ * @param {any} [event]
+ * @returns {any}
+ */
 function handleEditorInsertDragOver(dropTarget, event) {
   const surface = dropTarget.dataset.editorSurface || dropTarget.id || "";
   const textarea = surface === "teachtext"
@@ -730,6 +660,10 @@ function handleEditorInsertDragOver(dropTarget, event) {
   event.dataTransfer.dropEffect = "copy";
 }
 
+/**
+ * @param {any} [event]
+ * @returns {any}
+ */
 function readDragData(event) {
   try {
     const raw = event.dataTransfer.getData("application/json");
@@ -739,11 +673,20 @@ function readDragData(event) {
   }
 }
 
+/**
+ * @param {any} [dropTarget]
+ * @returns {any}
+ */
 function clearEditorInsertCaret(dropTarget) {
   const container = dropTarget.closest?.(".teachtext-editor-container") || dropTarget.parentElement;
   container?.querySelector?.(".drop-caret")?.remove();
 }
 
+/**
+ * @param {any} [textarea]
+ * @param {any} [event]
+ * @returns {any}
+ */
 function textareaDropOffset(textarea, event) {
   const value = textarea.value || "";
   const position = typeof document.caretPositionFromPoint === "function"
@@ -754,7 +697,7 @@ function textareaDropOffset(textarea, event) {
     : null;
   const node = position?.offsetNode || range?.startContainer || null;
   if (node === textarea) {
-    return clampOffset(position ? position.offset : range.startOffset, value.length);
+    return clampOffset(position ? position.offset : (range?.startOffset || 0), value.length);
   }
   // No caret from the browser (drop over padding or the scrollbar): fall back
   // to the nearest edge of the text so the drop still lands somewhere sane.
@@ -764,6 +707,11 @@ function textareaDropOffset(textarea, event) {
   return clampOffset(textarea.selectionStart ?? 0, value.length);
 }
 
+/**
+ * @param {any} [offset]
+ * @param {any} [length]
+ * @returns {any}
+ */
 function clampOffset(offset, length) {
   const value = Number(offset);
   if (!Number.isFinite(value)) return length;
@@ -771,6 +719,11 @@ function clampOffset(offset, length) {
 }
 
 const dropCaretMirrors = new WeakMap();
+/**
+ * @param {any} [textarea]
+ * @param {any} [offset]
+ * @returns {any}
+ */
 function measureTextareaPoint(textarea, offset) {
   const container = textarea.closest(".teachtext-editor-container") || textarea.parentElement;
   let mirror = dropCaretMirrors.get(textarea);
@@ -799,6 +752,12 @@ function measureTextareaPoint(textarea, offset) {
   return { x: rect.right, y: rect.bottom - lineHeight, lineHeight };
 }
 
+/**
+ * @param {any} [dropTarget]
+ * @param {any} [textarea]
+ * @param {any} [offset]
+ * @returns {any}
+ */
 function positionDropCaret(dropTarget, textarea, offset) {
   const container = dropTarget.closest(".teachtext-editor-container") || dropTarget.parentElement;
   if (!container) return;
@@ -821,4 +780,15 @@ window.AISystem6FinderObjects = {
   handleEditorInsertDragOver,
   clearEditorInsertCaret,
   resolveProjectFileForUse,
+  createClippingFile,
+  openProjectFileWithStationery,
+  textareaDropOffset,
+  positionDropCaret,
+  applyFinderLabel,
+  createClippingFromSelectionContext,
+  openAliasFile,
+  makeAliasForFinderSelection,
 };
+
+window.AISystem6FinderObjectsLoaded = true;
+})();

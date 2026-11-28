@@ -1,9 +1,11 @@
+// @ts-check
 // Small desk preferences and shared intent timing; no application state lives here.
 (() => {
   if (window.AISystem6WindowShadePreferences) return;
   const storageKey = "ai-system-6-windowshade-preferences";
   const defaults = { dockHoverPreview: true, edgeSlideOver: true };
   let values = read();
+  /** @type {any} */
   let hoverOwner = null;
   function read() {
     try {
@@ -11,7 +13,9 @@
       return Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => [key, typeof stored?.[key] === "boolean" ? stored[key] : fallback]));
     } catch (error) { return { ...defaults }; }
   }
+  /** @param {any} [key] */
   function get(key) { return values[key] === true; }
+  /** @param {any} [key] @param {any} [value] */
   function set(key, value) {
     if (!Object.hasOwn(defaults, key)) return false;
     values[key] = value !== false;
@@ -21,6 +25,7 @@
     document.dispatchEvent(new CustomEvent("ai-system6-windowshade-preferenceschange", { detail: { key, value: values[key] } }));
     return values[key];
   }
+  /** @param {any} [node] @param {any} [appId] */
   function bindDockHover(node, appId) {
     let timer = 0;
     let ticket = 0;
@@ -31,7 +36,7 @@
       suppressed = true; cancel();
       window.AISystem6WindowBrowse?.closeHover?.(node);
     };
-    node.addEventListener("pointerenter", (event) => {
+    node.addEventListener("pointerenter", (/** @type {any} */ event) => {
       inside = true;
       if (event.pointerType === "touch" || suppressed || !get("dockHoverPreview")) return;
       cancel();
@@ -54,14 +59,15 @@
     node.addEventListener("contextmenu", suppress);
     node.addEventListener("dragstart", suppress);
     node.addEventListener("pointerdown", suppress);
-    node.addEventListener("keydown", (event) => {
+    node.addEventListener("keydown", (/** @type {any} */ event) => {
       if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) suppress();
     });
   }
   function syncFields() {
     const anchor = document.querySelector(".liquid-tint-field");
     if (!anchor) return;
-    for (const [key, label] of [["dockHoverPreview", "window_dock_preview_setting"], ["edgeSlideOver", "window_edge_slide_setting"]]) {
+    for (const [key, label] of /** @type {Array<[string, string]>} */ ([["dockHoverPreview", "window_dock_preview_setting"], ["edgeSlideOver", "window_edge_slide_setting"]])) {
+      /** @type {any} */
       let input = document.getElementById(`windowshade-${key}`);
       if (!input) {
         const field = document.createElement("div");
@@ -74,7 +80,7 @@
         input.addEventListener("change", () => set(key, input.checked));
       }
       input.checked = get(key);
-      input.nextElementSibling.textContent = typeof t === "function" ? t(label) : label;
+      input.nextElementSibling.textContent = typeof tr === "function" ? tr(label) : label;
     }
   }
   window.addEventListener("storage", (event) => {

@@ -44,16 +44,16 @@ export function loadSim() {
   const previous = globalThis.window;
   globalThis.window = {};
   try {
-    (0, eval)(fs.readFileSync(path.join(root, "apps/desktop/app/features/bonsai-city-sim.js"), "utf8"));
-    return globalThis.window.AISystem6BonsaiSim;
+    (0, eval)(fs.readFileSync(path.join(root, "apps/desktop/apps/bonsai-city/shared/bonsai-city-sim.js"), "utf8"));
+    return globalThis.window.BonsaiSim;
   } finally {
     if (previous === undefined) delete globalThis.window; else globalThis.window = previous;
   }
 }
 export function loadSimInVm() {
   const context = vm.createContext({ window: {}, crypto: webcrypto, TextEncoder });
-  vm.runInContext(fs.readFileSync(path.join(root, "apps/desktop/app/features/bonsai-city-sim.js"), "utf8"), context);
-  return context.window.AISystem6BonsaiSim;
+  vm.runInContext(fs.readFileSync(path.join(root, "apps/desktop/apps/bonsai-city/shared/bonsai-city-sim.js"), "utf8"), context);
+  return context.window.BonsaiSim;
 }
 
 // The pacing table (spec 3.8) and the money rules (3.7). The table was set

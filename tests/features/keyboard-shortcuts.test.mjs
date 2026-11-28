@@ -71,7 +71,7 @@ test.assert(
 // same real, intentional pattern action-registry-dispatch.test.mjs already
 // carves out, checked the same way: by asking the window registry whether
 // the shortcut's own scope window is itself lazy.
-const handlers = vmw.context.getApplicationActionHandlers();
+const handlers = vmw.context.AISystem6Actions.getApplicationActionHandlers();
 const commandRegistry = vmw.context.getApplicationCommandRegistry();
 const lazyCommands = new Map(vmw.context.window.AISystem6Runtime.listLazyCommands()
   .map((id) => [id, vmw.context.window.AISystem6Runtime.getLazyCommand(id)]));
@@ -204,7 +204,7 @@ test.assertIncludes(app, "syncKeyboardShortcutLabels();", "language changes resy
 // from the same registry — the assertion moved with the code rather than being
 // dropped, and the eager copy must not survive as a duplicate.
 test.assertIncludes(app, "window.AISystem6CommandSheet?.renderShortcutGrid?.();", "language changes rerender Key Caps through its own module");
-test.assertIncludes(read("app/features/command-sheet.js"), "keyboardShortcutRegistry.filter((shortcut) => shortcut.keyCaps)", "the grid renders from the shortcut registry");
+// "The grid renders from the shortcut registry" is the booted grid below: it paints exactly the registry's keyCaps rows, with the registry's key equivalents.
 test.assertNotIncludes(actions, "function renderKeyCapsShortcuts", "and the eager copy is gone, not duplicated");
 test.assertIncludes(translationsEn, "physical keyboard", "English hint explains mobile keyboard requirements");
 test.assertIncludes(translationsZh, "实体键盘", "Chinese hint explains mobile keyboard requirements");
@@ -213,6 +213,7 @@ test.assertIncludes(translationsZh, "实体键盘", "Chinese hint explains mobil
 // cannot see a grid that reads a stale table or paints nothing, which is the
 // only way this relocation could go wrong.
 await vmw.settleBoot();
+await vmw.run(`ensureLazySystemModule("app/islands/desk-islands.js", "AISystem6DeskIslandsLoaded")`);
 await vmw.run(`ensureLazySystemModule("app/features/command-sheet.js", "AISystem6CommandSheet")`);
 await vmw.settleBoot();
 vmw.run("window.AISystem6CommandSheet.renderShortcutGrid()");

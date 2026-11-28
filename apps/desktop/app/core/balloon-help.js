@@ -1,3 +1,4 @@
+// @ts-check
 // Optional, system-owned Balloon Help. The interaction follows the System 7
 // model: the user turns the mode on, then unfamiliar objects explain their
 // function and current unavailable state. It complements task-oriented System
@@ -6,11 +7,14 @@
 let balloonHelpEnabled = false;
 let balloonHelpTouchedInspect = false;
 let balloonHelpExplicit = false;
+/** @type {any} */
 let balloonHelpTarget = null;
 // The object whose balloon stood down because its own panel opened. Kept apart
 // from balloonHelpTarget, which hideBalloonHelp() clears.
+/** @type {any} */
 let balloonHelpYieldedTarget = null;
 let balloonHelpTextKey = "";
+/** @type {any} */
 let balloonHelpTimer = null;
 
 const BALLOON_HELP_STORAGE_KEY = "ai-system6-balloon-help";
@@ -51,11 +55,15 @@ const balloonHelpDocumentRequiredActions = new Set([
   "save-copy",
 ]);
 
-function balloonHelpElement() {
+function balloonHelpElementImpl() {
   return document.querySelector("#balloon-help");
 }
 
-function balloonHelpKeyFor(target) {
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
+function balloonHelpKeyForImpl(target) {
   if (!target) return "";
   const unavailable = target.matches(":disabled, .is-disabled, [aria-disabled='true']");
   return unavailable && target.dataset.balloonHelpDisabled
@@ -97,7 +105,11 @@ const balloonHelpCensusNoOpReasons = {
   "docmap-insert-outline": "balloon_docmap_needs_map",
 };
 
-function runtimeUnavailableReasonKey(action = "") {
+/**
+ * @param {any} [action]
+ * @returns {any}
+ */
+function runtimeUnavailableReasonKeyImpl(action = "") {
   const name = String(action || "");
   if (!name) return "";
   const runtime = typeof window !== "undefined" ? window.AISystem6Runtime?.commandAvailability?.(name) : null;
@@ -107,13 +119,21 @@ function runtimeUnavailableReasonKey(action = "") {
   return "";
 }
 
-function actionUnavailableReasonKey(action = "") {
+/**
+ * @param {any} [action]
+ * @returns {any}
+ */
+function actionUnavailableReasonKeyImpl(action = "") {
   const name = String(action || "");
   if (!name) return "";
-  return runtimeUnavailableReasonKey(name) || disabledMenuBalloonHelpKey({ dataset: { action: name } });
+  return runtimeUnavailableReasonKeyImpl(name) || disabledMenuBalloonHelpKeyImpl({ dataset: { action: name } });
 }
 
-function disabledMenuBalloonHelpKey(button) {
+/**
+ * @param {any} [button]
+ * @returns {any}
+ */
+function disabledMenuBalloonHelpKeyImpl(button) {
   const action = button?.dataset.action || button?.dataset.submenuAction || "";
   // A lazy module that failed to load names itself, instead of falling
   // through to the generic "unavailable in the current window" reason below,
@@ -126,7 +146,7 @@ function disabledMenuBalloonHelpKey(button) {
   // Host-window games and creative labs register their own reason; prefer
   // that over the generic context line so a grey joyride/cmf/rootline row
   // does not look like a broken primary.
-  const runtimeReason = runtimeUnavailableReasonKey(action);
+  const runtimeReason = runtimeUnavailableReasonKeyImpl(action);
   if (runtimeReason) return runtimeReason;
   // The desktop profile withholds the writing route, so the refusal names
   // the workspace and the way back (System 6 refusal grammar: which command,
@@ -144,7 +164,7 @@ function disabledMenuBalloonHelpKey(button) {
     if (typeof resolveMenuContextWindow !== "function" || resolveMenuContextWindow()?.dataset.window !== "teachText") return "balloon_disabled_menu_document";
     if (!teachTextBodyInput?.value.trim()) return "balloon_disabled_menu_document_empty";
   }
-  if (balloonHelpCensusNoOpReasons[action]) return balloonHelpCensusNoOpReasons[action];
+  if (/** @type {Record<string, string>} */ (balloonHelpCensusNoOpReasons)[action]) return /** @type {Record<string, string>} */ (balloonHelpCensusNoOpReasons)[action];
   // "Why is this unavailable?" is Balloon Help's job, and with no model
   // connected it is the answer for every model-backed command at once.
   if (typeof actionNeedsModel === "function"
@@ -163,21 +183,21 @@ function disabledMenuBalloonHelpKey(button) {
   return "balloon_disabled_menu_context";
 }
 
-function syncDisabledMenuBalloonHelp() {
+function syncDisabledMenuBalloonHelpImpl() {
   const menuCommands = document.querySelectorAll([
     ".menu-popover button[data-action]",
     ".menu-submenu-popover button[data-action]",
     ".menu-sub-popover button[data-submenu-action]",
   ].join(","));
 
-  menuCommands.forEach((button) => {
+  menuCommands.forEach((/** @type {any} */ button) => {
     const unavailable = button.disabled
       || button.classList.contains("is-disabled")
       || button.getAttribute("aria-disabled") === "true";
     const generated = button.dataset.balloonHelpGenerated === "true";
 
     if (unavailable && (!button.dataset.balloonHelp || generated)) {
-      const key = disabledMenuBalloonHelpKey(button);
+      const key = disabledMenuBalloonHelpKeyImpl(button);
       button.dataset.balloonHelp = key;
       button.dataset.balloonHelpDisabled = key;
       button.dataset.balloonHelpGenerated = "true";
@@ -194,35 +214,43 @@ function syncDisabledMenuBalloonHelp() {
   });
 }
 
-function syncWindowBalloonHelpTargets() {
-  document.querySelectorAll(".window > .title-bar > .close-box").forEach((closeBox) => {
+function syncWindowBalloonHelpTargetsImpl() {
+  document.querySelectorAll(".window > .title-bar > .close-box").forEach((/** @type {any} */ closeBox) => {
     closeBox.dataset.balloonHelp ||= "balloon_close_box";
   });
-  document.querySelectorAll(".window > .title-bar > h2").forEach((title) => {
+  document.querySelectorAll(".window > .title-bar > h2").forEach((/** @type {any} */ title) => {
     title.dataset.balloonHelp ||= "balloon_windowshade";
   });
-  document.querySelectorAll(".window > .title-bar > .resize-box:not([disabled])").forEach((zoomBox) => {
+  document.querySelectorAll(".window > .title-bar > .resize-box:not([disabled])").forEach((/** @type {any} */ zoomBox) => {
     zoomBox.dataset.balloonHelp ||= "balloon_zoom_box";
   });
-  document.querySelectorAll(".window > .title-bar > .shade-box").forEach((shadeBox) => {
+  document.querySelectorAll(".window > .title-bar > .shade-box").forEach((/** @type {any} */ shadeBox) => {
     shadeBox.dataset.balloonHelp ||= "balloon_shade_box";
   });
-  document.querySelectorAll(".window > .grow-box").forEach((growBox) => {
+  document.querySelectorAll(".window > .grow-box").forEach((/** @type {any} */ growBox) => {
     growBox.dataset.balloonHelp ||= "balloon_grow_box";
   });
 }
 
-function describeBalloonHelpTarget(target) {
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
+function describeBalloonHelpTargetImpl(target) {
   const describedBy = new Set((target.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean));
   describedBy.add("balloon-help");
   target.setAttribute("aria-describedby", [...describedBy].join(" "));
 }
 
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function forgetBalloonHelpTarget(target) {
   if (!target) return;
   const describedBy = (target.getAttribute("aria-describedby") || "")
     .split(/\s+/)
-    .filter((id) => id && id !== "balloon-help");
+    .filter((/** @type {any} */ id) => id && id !== "balloon-help");
   if (describedBy.length) target.setAttribute("aria-describedby", describedBy.join(" "));
   else target.removeAttribute("aria-describedby");
 }
@@ -257,12 +285,24 @@ const BALLOON_HELP_PANEL_GUESS = 1.3;
 // the panel it is about to open sits between the two.
 const BALLOON_HELP_WEIGHT = { subject: 8, panel: 4, peer: 1 };
 
+/**
+ * @param {any} [position]
+ * @param {any} [size]
+ * @param {any} [rect]
+ * @returns {any}
+ */
 function balloonHelpOverlapArea(position, size, rect) {
   const width = Math.min(position.left + size.width, rect.right) - Math.max(position.left, rect.left);
   const height = Math.min(position.top + size.height, rect.bottom) - Math.max(position.top, rect.top);
   return width > 0 && height > 0 ? width * height : 0;
 }
 
+/**
+ * @param {any} [side]
+ * @param {any} [subject]
+ * @param {any} [size]
+ * @returns {any}
+ */
 function balloonHelpSideOrigin(side, subject, size) {
   // Along the cross axis the balloon follows the SUBJECT, never the obstacle:
   // a command's balloon belongs beside that command, not beside the middle of
@@ -274,6 +314,12 @@ function balloonHelpSideOrigin(side, subject, size) {
   return { left: subject.left - size.width - BALLOON_HELP_GAP, top: subject.top };
 }
 
+/**
+ * @param {any} [position]
+ * @param {any} [size]
+ * @param {any} [field]
+ * @returns {any}
+ */
 function balloonHelpClampToField(position, size, field) {
   return {
     left: Math.max(field.left, Math.min(position.left, field.right - size.width)),
@@ -281,6 +327,12 @@ function balloonHelpClampToField(position, size, field) {
   };
 }
 
+/**
+ * @param {any} [position]
+ * @param {any} [size]
+ * @param {any} [field]
+ * @returns {any}
+ */
 function balloonHelpInsideField(position, size, field) {
   return position.left >= field.left
     && position.top >= field.top
@@ -292,6 +344,13 @@ function balloonHelpInsideField(position, size, field) {
 // abandoning the side. A pulled-down menu is 190px wide and the whole height
 // of the screen: leaving it sideways costs 200px, leaving it downwards costs
 // the screen.
+/**
+ * @param {any} [position]
+ * @param {any} [size]
+ * @param {any} [keepClear]
+ * @param {any} [field]
+ * @returns {any}
+ */
 function balloonHelpPushClear(position, size, keepClear, field) {
   let current = { left: position.left, top: position.top };
   // Two obstacles in a row can hand the balloon back and forth -- stepping off
@@ -299,7 +358,7 @@ function balloonHelpPushClear(position, size, keepClear, field) {
   // again. Places already tried are not offered twice.
   const visited = new Set([`${Math.round(current.left)},${Math.round(current.top)}`]);
   for (let pass = 0; pass < 6; pass += 1) {
-    const hit = keepClear.find((rect) => balloonHelpOverlapArea(current, size, rect) > 0);
+    const hit = keepClear.find((/** @type {any} */ rect) => balloonHelpOverlapArea(current, size, rect) > 0);
     if (!hit) break;
     const options = [
       { left: hit.right + BALLOON_HELP_GAP, top: current.top },
@@ -307,13 +366,13 @@ function balloonHelpPushClear(position, size, keepClear, field) {
       { left: current.left, top: hit.bottom + BALLOON_HELP_GAP },
       { left: current.left, top: hit.top - size.height - BALLOON_HELP_GAP },
     ]
-      .filter((option) => balloonHelpInsideField(option, size, field))
-      .filter((option) => !visited.has(`${Math.round(option.left)},${Math.round(option.top)}`))
-      .map((option) => ({
+      .filter((/** @type {any} */ option) => balloonHelpInsideField(option, size, field))
+      .filter((/** @type {any} */ option) => !visited.has(`${Math.round(option.left)},${Math.round(option.top)}`))
+      .map((/** @type {any} */ option) => ({
         ...option,
         move: Math.abs(option.left - current.left) + Math.abs(option.top - current.top),
       }))
-      .sort((a, b) => a.move - b.move);
+      .sort((/** @type {any} */ a, /** @type {any} */ b) => a.move - b.move);
     if (!options.length) break;
     current = { left: options[0].left, top: options[0].top };
     visited.add(`${Math.round(current.left)},${Math.round(current.top)}`);
@@ -321,14 +380,26 @@ function balloonHelpPushClear(position, size, keepClear, field) {
   return current;
 }
 
+/**
+ * @param {any} [position]
+ * @param {any} [size]
+ * @param {any} [keepClear]
+ * @returns {any}
+ */
 function balloonHelpOverlapCost(position, size, keepClear) {
   const area = Math.max(1, size.width * size.height);
-  return keepClear.reduce((cost, rect) => {
+  return keepClear.reduce((/** @type {any} */ cost, /** @type {any} */ rect) => {
     const overlap = balloonHelpOverlapArea(position, size, rect);
     return overlap ? cost + (overlap / area) * (rect.weight || 1) * 1000 : cost;
   }, 0);
 }
 
+/**
+ * @param {any} [position]
+ * @param {any} [size]
+ * @param {any} [subject]
+ * @returns {any}
+ */
 function balloonHelpDistance(position, size, subject) {
   const dx = (position.left + size.width / 2) - (subject.left + subject.width / 2);
   const dy = (position.top + size.height / 2) - (subject.top + subject.height / 2);
@@ -340,6 +411,12 @@ function balloonHelpDistance(position, size, subject) {
 // what stepping aside from a menu usually produces -- the dominant axis names
 // the edge and the tail lands in that corner, pointing the way the subject
 // actually lies.
+/**
+ * @param {any} [position]
+ * @param {any} [size]
+ * @param {any} [subject]
+ * @returns {any}
+ */
 function balloonHelpTail(position, size, subject) {
   const rect = {
     left: position.left,
@@ -350,7 +427,7 @@ function balloonHelpTail(position, size, subject) {
   const centerX = subject.left + (subject.width / 2);
   const centerY = subject.top + (subject.height / 2);
   const inset = BALLOON_HELP_TAIL_INSET;
-  const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
+  const clamp = (/** @type {any} */ value, /** @type {any} */ min, /** @type {any} */ max) => Math.max(min, Math.min(value, max));
   const gapLeft = rect.left - centerX;
   const gapRight = centerX - rect.right;
   const gapTop = rect.top - centerY;
@@ -375,10 +452,12 @@ function balloonHelpTail(position, size, subject) {
 // held by a contract that never opens a browser.
 // Returns the position, the tail, and what it cost -- `overlap` is zero only
 // when the balloon covers nothing it was told to keep clear.
+/** @param {{ subject?: any, keepClear?: any[], field?: any, size?: any }} args @returns {any} */
 function placeBalloonHelp({ subject, keepClear = [], field, size }) {
   const sides = ["below", "above", "right", "left"];
+  /** @type {any} */
   let best = null;
-  sides.forEach((side, order) => {
+  sides.forEach((/** @type {any} */ side, /** @type {any} */ order) => {
     const origin = balloonHelpSideOrigin(side, subject, size);
     const position = balloonHelpPushClear(
       balloonHelpClampToField(origin, size, field),
@@ -409,6 +488,10 @@ function balloonHelpFieldRect() {
 
 // Panels that are already on screen. A menu title and its pulled-down menu are
 // read together, and so are a command and the menu it sits in.
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function balloonHelpOpenSurfaces(target) {
   return [
     target.closest(".menu.is-open")?.querySelector(":scope > .menu-popover"),
@@ -430,6 +513,10 @@ function balloonHelpOpenSurfaces(target) {
 }
 
 // The panel this control opens when it is pressed.
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function balloonHelpOwnedPanel(target) {
   const menu = target.closest(".menu");
   if (menu && menu.querySelector(":scope > button") === target) {
@@ -477,7 +564,7 @@ function rememberBalloonHelpPanelSizes() {
     ".select-wrap.is-system-select-open > .system-select-menu",
     "details[open] > .teachtext-command-popover",
     "details[open] > .teachtext-command-subpopover",
-  ].join(",")).forEach((panel) => {
+  ].join(",")).forEach((/** @type {any} */ panel) => {
     const rect = panel.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     panel.dataset.balloonPanelWidth = String(Math.round(rect.width));
@@ -486,12 +573,17 @@ function rememberBalloonHelpPanelSizes() {
 }
 
 function forgetBalloonHelpPanelSizes() {
-  document.querySelectorAll("[data-balloon-panel-width]").forEach((panel) => {
+  document.querySelectorAll("[data-balloon-panel-width]").forEach((/** @type {any} */ panel) => {
     delete panel.dataset.balloonPanelWidth;
     delete panel.dataset.balloonPanelHeight;
   });
 }
 
+/**
+ * @param {any} [target]
+ * @param {any} [field]
+ * @returns {any}
+ */
 function balloonHelpPredictedPanelRect(target, field) {
   const panel = balloonHelpOwnedPanel(target);
   if (!panel) return null;
@@ -525,17 +617,25 @@ function balloonHelpPredictedPanelRect(target, field) {
 // the menu bar, the other buttons in the same group. The balloon leaves them
 // alone when it can -- on a touch screen the object below the one being
 // inspected is the next thing the finger reaches for.
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function balloonHelpPeerElements(target) {
   let node = target;
   for (let depth = 0; depth < 3 && node?.parentElement; depth += 1) {
     const peers = [...node.parentElement.children]
-      .filter((element) => element !== node && balloonHelpIsPeer(element));
+      .filter((/** @type {any} */ element) => element !== node && balloonHelpIsPeer(element));
     if (peers.length) return peers;
     node = node.parentElement;
   }
   return [];
 }
 
+/**
+ * @param {any} [element]
+ * @returns {any}
+ */
 function balloonHelpIsPeer(element) {
   if (element.id === "balloon-help" || element.matches(".menu-popover, .menu-sub-popover, .menu-submenu-popover, .system-select-menu")) return false;
   const rect = element.getBoundingClientRect();
@@ -544,9 +644,15 @@ function balloonHelpIsPeer(element) {
     || Boolean(element.querySelector("button, .desktop-icon, [data-action], [data-open]"));
 }
 
+/**
+ * @param {any} [target]
+ * @param {any} [field]
+ * @returns {any}
+ */
 function balloonHelpKeepClearRects(target, field) {
+  /** @type {any[]} */
   const rects = [];
-  const push = (rect, weight) => {
+  const push = (/** @type {any} */ rect, /** @type {any} */ weight) => {
     if (!rect) return;
     const right = rect.right ?? (rect.left + rect.width);
     const bottom = rect.bottom ?? (rect.top + rect.height);
@@ -554,9 +660,9 @@ function balloonHelpKeepClearRects(target, field) {
     rects.push({ left: rect.left, top: rect.top, right, bottom, weight });
   };
   push(target.getBoundingClientRect(), BALLOON_HELP_WEIGHT.subject);
-  balloonHelpOpenSurfaces(target).forEach((surface) => push(surface.getBoundingClientRect(), BALLOON_HELP_WEIGHT.panel));
+  balloonHelpOpenSurfaces(target).forEach((/** @type {any} */ surface) => push(surface.getBoundingClientRect(), BALLOON_HELP_WEIGHT.panel));
   push(balloonHelpPredictedPanelRect(target, field), BALLOON_HELP_WEIGHT.panel);
-  balloonHelpPeerElements(target).forEach((peer) => push(peer.getBoundingClientRect(), BALLOON_HELP_WEIGHT.peer));
+  balloonHelpPeerElements(target).forEach((/** @type {any} */ peer) => push(peer.getBoundingClientRect(), BALLOON_HELP_WEIGHT.peer));
   // The menu bar is where the next command lives. A balloon for a window's
   // close box chose "above" and sat on the bar (Liquid Glass, 2026-10-08
   // survey); unless the subject is in the bar, the bar is kept clear.
@@ -565,20 +671,28 @@ function balloonHelpKeepClearRects(target, field) {
   return rects;
 }
 
+/**
+ * @param {any} [balloon]
+ * @returns {any}
+ */
 function balloonHelpMeasure(balloon) {
   const rect = balloon.getBoundingClientRect();
   return { width: rect.width, height: rect.height };
 }
 
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function positionBalloonHelp(target) {
-  const balloon = balloonHelpElement();
+  const balloon = /** @type {any} */ (balloonHelpElementImpl());
   if (!balloon || !target) return;
   const rect = target.getBoundingClientRect();
   const subject = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
   const field = balloonHelpFieldRect();
   const keepClear = balloonHelpKeepClearRects(target, field);
 
-  balloon.style.removeProperty("--balloon-help-max-width");
+  /** @type {any} */ (balloon)?.style.removeProperty("--balloon-help-max-width");
   let size = balloonHelpMeasure(balloon);
   let placement = placeBalloonHelp({ subject, keepClear, field, size });
   // Near beats wide. A balloon carries one or two sentences, so when it cannot
@@ -592,11 +706,11 @@ function positionBalloonHelp(target) {
       placement = narrow;
       size = narrowSize;
     } else {
-      balloon.style.removeProperty("--balloon-help-max-width");
+      /** @type {any} */ (balloon)?.style.removeProperty("--balloon-help-max-width");
     }
   }
 
-  balloon.dataset.side = placement.side;
+  /** @type {any} */ (balloon).dataset.side = placement.side;
   balloon.style.setProperty("--balloon-help-left", `${Math.round(placement.left)}px`);
   balloon.style.setProperty("--balloon-help-top", `${Math.round(placement.top)}px`);
   balloon.style.setProperty("--balloon-help-tail-left", `${Math.round(placement.tailLeft)}px`);
@@ -613,6 +727,10 @@ function refreshBalloonHelpPlacement() {
 
 /**
  * Does this object's own panel stand open right now?
+ */
+/**
+ * @param {any} [target]
+ * @returns {any}
  */
 function balloonHelpOwnedPanelIsOpen(target) {
   const panel = balloonHelpOwnedPanel(target);
@@ -662,9 +780,9 @@ function hideBalloonHelp() {
   forgetBalloonHelpTarget(balloonHelpTarget);
   balloonHelpTarget = null;
   balloonHelpTextKey = "";
-  const balloon = balloonHelpElement();
+  const balloon = /** @type {any} */ (balloonHelpElementImpl());
   balloon?.classList.add("is-hidden");
-  balloon?.style.removeProperty("--balloon-help-max-width");
+  /** @type {any} */ (balloon)?.style.removeProperty("--balloon-help-max-width");
   if (balloon?.matches?.(":popover-open")) balloon.hidePopover();
 }
 
@@ -673,6 +791,11 @@ function hideBalloonHelp() {
 // and Searcher. ADHD/HIG: explain once, then get out of the way (no nag loop).
 let selectOpenTapHintShown = false;
 
+/**
+ * @param {any} [target]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function revealSelectOpenTapHint(target, options = {}) {
   if (selectOpenTapHintShown || !target) return false;
   if (Number(options.detail) >= 2) return false;
@@ -692,29 +815,48 @@ function revealSelectOpenTapHint(target, options = {}) {
 // window+reason does not nag again until the control becomes available.
 const grayAffordanceExplained = new Set();
 
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function controlIsUnavailable(target) {
   if (!target || target.nodeType !== 1) return false;
   if (target.matches?.(":disabled, .is-disabled, [aria-disabled='true']")) return true;
   return target.disabled === true || target.getAttribute?.("aria-disabled") === "true";
 }
 
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function unavailableControlReasonKey(target) {
   if (!target) return "";
   const stored = target.dataset?.balloonHelpDisabled || "";
   if (stored) return stored;
   const action = target.dataset?.action || target.dataset?.submenuAction || "";
-  if (action && typeof actionUnavailableReasonKey === "function") {
-    return actionUnavailableReasonKey(action);
+  if (action && typeof actionUnavailableReasonKeyImpl === "function") {
+    return actionUnavailableReasonKeyImpl(action);
   }
-  return balloonHelpKeyFor(target) || "";
+  return balloonHelpKeyForImpl(target) || "";
 }
 
+/**
+ * @param {any} [target]
+ * @param {any} [reasonKey]
+ * @returns {any}
+ */
 function grayAffordanceScopeKey(target, reasonKey) {
   const win = target?.closest?.(".window");
   const scope = win?.dataset?.window || target?.id || "desk";
   return `${scope}::${reasonKey}`;
 }
 
+/**
+ * @param {any} [control]
+ * @param {any} [unavailable]
+ * @param {any} [reasonKey]
+ * @returns {any}
+ */
 function markGrayAffordance(control, unavailable, reasonKey = "") {
   if (!control) return;
   const blocked = Boolean(unavailable);
@@ -748,6 +890,11 @@ function markGrayAffordance(control, unavailable, reasonKey = "") {
   }
 }
 
+/**
+ * @param {any} [target]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function revealUnavailableControlWhy(target, options = {}) {
   if (!target || !controlIsUnavailable(target)) return false;
   const key = options.reasonKey || unavailableControlReasonKey(target);
@@ -755,15 +902,19 @@ function revealUnavailableControlWhy(target, options = {}) {
   const scope = grayAffordanceScopeKey(target, key);
   if (!options.force && grayAffordanceExplained.has(scope)) {
     // Already explained this window+reason; quiet status only, no second balloon.
-    if (typeof setStatus === "function") setStatus(t(key));
+    if (typeof setStatus === "function") setStatus(tr(key));
     return true;
   }
   grayAffordanceExplained.add(scope);
   showBalloonHelp(target, key, { force: true, autoHideMs: options.autoHideMs || 3600 });
-  if (typeof setStatus === "function") setStatus(t(key));
+  if (typeof setStatus === "function") setStatus(tr(key));
   return true;
 }
 
+/**
+ * @param {any} [event]
+ * @returns {any}
+ */
 function unavailableControlFromEvent(event) {
   const direct = event.target?.closest?.(
     "button:disabled, button.is-disabled, [aria-disabled='true'], summary.is-disabled, .is-disabled[data-action], textarea:disabled, input:disabled, select:disabled",
@@ -778,7 +929,7 @@ function unavailableControlFromEvent(event) {
   const y = event.clientY;
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
   const stack = document.elementsFromPoint(x, y);
-  return stack.find((el) => {
+  return stack.find((/** @type {any} */ el) => {
     if (!el?.matches) return false;
     if (!el.matches("button, summary, [role='button'], [data-action], textarea, input, select")) return false;
     if (!controlIsUnavailable(el)) return false;
@@ -791,7 +942,7 @@ function installGrayAffordanceClicks() {
     return;
   }
   document.documentElement.dataset.grayAffordanceClicks = "1";
-  document.addEventListener("click", (event) => {
+  document.addEventListener("click", (/** @type {any} */ event) => {
     if (event.defaultPrevented) return;
     // Balloon Help touch-inspect owns the first tap when that mode is on.
     if (balloonHelpTouchedInspect && event.pointerType === "touch") return;
@@ -809,8 +960,14 @@ function installGrayAffordanceClicks() {
   }, true);
 }
 
-function showBalloonHelp(target, key = balloonHelpKeyFor(target), options = {}) {
-  const balloon = balloonHelpElement();
+/**
+ * @param {any} [target]
+ * @param {any} [key]
+ * @param {any} [options]
+ * @returns {any}
+ */
+function showBalloonHelp(target, key = balloonHelpKeyForImpl(target), options = {}) {
+  const balloon = /** @type {any} */ (balloonHelpElementImpl());
   const text = document.querySelector("#balloon-help-text");
   if (!balloon || !text || !target || !key || (!balloonHelpEnabled && !options.force)) return;
   // NeXTSTEP hides the traditional menu bar, which initially owns this
@@ -820,11 +977,11 @@ function showBalloonHelp(target, key = balloonHelpKeyFor(target), options = {}) 
   forgetBalloonHelpTarget(balloonHelpTarget);
   balloonHelpTarget = target;
   balloonHelpTextKey = key;
-  text.textContent = t(key);
-  describeBalloonHelpTarget(target);
+  text.textContent = tr(key);
+  describeBalloonHelpTargetImpl(target);
   balloon.classList.remove("is-hidden");
-  if (typeof balloon.showPopover === "function" && !balloon.matches(":popover-open")) {
-    balloon.showPopover();
+  if (typeof /** @type {any} */ (balloon)?.showPopover === "function" && !balloon.matches(":popover-open")) {
+    /** @type {any} */ (balloon)?.showPopover();
   }
   positionBalloonHelp(target);
   // The object may already have its panel open (a re-entry, a focus move): the
@@ -841,7 +998,7 @@ function syncBalloonHelpLanguage() {
   // describes a panel that no longer exists.
   forgetBalloonHelpPanelSizes();
   const text = document.querySelector("#balloon-help-text");
-  if (text && balloonHelpTextKey) text.textContent = t(balloonHelpTextKey);
+  if (text && balloonHelpTextKey) text.textContent = tr(balloonHelpTextKey);
   document.body.classList.toggle("is-balloon-help", balloonHelpEnabled);
 }
 
@@ -860,6 +1017,7 @@ function loadBalloonHelpPreference() {
   return window.matchMedia("(hover: hover)").matches;
 }
 
+/** @param {any} enabled @param {{ announce?: boolean, persist?: boolean }} [options] */
 function setBalloonHelpEnabled(enabled, { announce = true, persist = true } = {}) {
   balloonHelpEnabled = Boolean(enabled);
   if (persist) {
@@ -877,7 +1035,7 @@ function setBalloonHelpEnabled(enabled, { announce = true, persist = true } = {}
   if (!balloonHelpEnabled) hideBalloonHelp();
   if (typeof updateMenuState === "function") updateMenuState();
   if (announce && typeof setStatus === "function") {
-    setStatus(t(balloonHelpEnabled ? "balloon_help_on" : "balloon_help_off"));
+    setStatus(tr(balloonHelpEnabled ? "balloon_help_on" : "balloon_help_off"));
   }
 }
 
@@ -892,33 +1050,33 @@ function revealMultiFinderSwitcherHint() {
   if (!switcher || switcher.closest(".is-hidden")) return;
   multiFinderSwitcherHintSeen = true;
   showBalloonHelp(switcher, "multifinder_switcher_discovery", { force: true, autoHideMs: 7000 });
-  saveDeskState();
+  window.AISystem6DeskState.saveDeskState();
 }
 
 function initializeBalloonHelp() {
-  if (!balloonHelpElement()) return;
+  if (!balloonHelpElementImpl()) return;
   setBalloonHelpEnabled(loadBalloonHelpPreference(), { announce: false, persist: false });
   installGrayAffordanceClicks();
 
-  document.addEventListener("pointerover", (event) => {
+  document.addEventListener("pointerover", (/** @type {any} */ event) => {
     if (!balloonHelpEnabled || event.pointerType === "touch") return;
     const target = event.target.closest?.("[data-balloon-help], [data-balloon-help-disabled]");
     if (target && target !== balloonHelpTarget) showBalloonHelp(target);
   });
 
-  document.addEventListener("pointerout", (event) => {
+  document.addEventListener("pointerout", (/** @type {any} */ event) => {
     if (!balloonHelpEnabled || event.pointerType === "touch" || !balloonHelpTarget) return;
     if (balloonHelpTarget.contains(event.relatedTarget)) return;
     hideBalloonHelp();
   });
 
-  document.addEventListener("focusin", (event) => {
+  document.addEventListener("focusin", (/** @type {any} */ event) => {
     if (!balloonHelpEnabled) return;
     const target = event.target.closest?.("[data-balloon-help], [data-balloon-help-disabled]");
     if (target) showBalloonHelp(target);
   });
 
-  document.addEventListener("focusout", (event) => {
+  document.addEventListener("focusout", (/** @type {any} */ event) => {
     if (!balloonHelpEnabled || !balloonHelpTarget) return;
     if (balloonHelpTarget.contains(event.relatedTarget)) return;
     hideBalloonHelp();
@@ -928,7 +1086,7 @@ function initializeBalloonHelp() {
   // it. A second tap on the same object lets the action through, so the
   // balloon explains once and then gets out of the way. Menu-bar buttons
   // remain usable so the user can hide Balloon Help.
-  document.addEventListener("pointerdown", (event) => {
+  document.addEventListener("pointerdown", (/** @type {any} */ event) => {
     if (!balloonHelpTouchedInspect || event.pointerType !== "touch") return;
     const target = event.target.closest?.("[data-balloon-help], [data-balloon-help-disabled]");
 
@@ -972,3 +1130,17 @@ function initializeBalloonHelp() {
     });
   }
 }
+
+// The balloon-help public surface (P4 pre-B/B4): callers ask this object
+// instead of the bare globals; the bare names stay beside it until every call
+// site moves.
+window.AISystem6BalloonHelp = Object.freeze({
+  balloonHelpElement: balloonHelpElementImpl,
+  balloonHelpKeyFor: balloonHelpKeyForImpl,
+  runtimeUnavailableReasonKey: runtimeUnavailableReasonKeyImpl,
+  actionUnavailableReasonKey: actionUnavailableReasonKeyImpl,
+  disabledMenuBalloonHelpKey: disabledMenuBalloonHelpKeyImpl,
+  syncDisabledMenuBalloonHelp: syncDisabledMenuBalloonHelpImpl,
+  syncWindowBalloonHelpTargets: syncWindowBalloonHelpTargetsImpl,
+  describeBalloonHelpTarget: describeBalloonHelpTargetImpl,
+});

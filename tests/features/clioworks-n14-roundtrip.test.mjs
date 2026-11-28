@@ -17,6 +17,7 @@
 // candidates, the message column, the three-way compare. Those are N8's, and
 // importing never touches the manuscript.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 import { loadScripts, makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
 
@@ -35,7 +36,8 @@ test.assert(!!word && typeof word.buildWordDocumentPackage === "function", "word
 test.assert(Object.isFrozen(RT), "the engine API is frozen — N8 takes it as it stands");
 
 // The product lexer, with parseMarkdownDocument()'s own options pinned.
-const markedContext = vm.createContext({});
+const markedContext = vm.createContext({})
+installTrBridge(markedContext);;
 markedContext.globalThis = markedContext;
 markedContext.self = markedContext;
 markedContext.window = markedContext;

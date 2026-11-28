@@ -1,0 +1,123 @@
+{
+  "note": "Host-side references under apps/desktop/app/ to each extracted group's globals, outside the group's own files and app/features/app-bridge-host.js. Counts may fall, never rise (plan section 6). Refresh after a fall with node tooling/apps/boundary-census.mjs --write-baseline.",
+  "groups": {
+    "plaintext": {
+      "globals": [
+        "AISystem6Mingwen",
+        "MingwenDesk"
+      ],
+      "ownFiles": [
+        "app/features/mingwen.js"
+      ],
+      "count": 0
+    },
+    "one-more-thing": {
+      "globals": [
+        "AISystem6OneMoreTune",
+        "AISystem6OneMoreTake",
+        "AISystem6OneMoreLine"
+      ],
+      "ownFiles": [
+        "app/features/one-more-"
+      ],
+      "count": 0
+    },
+    "tidal-letters": {
+      "globals": [
+        "AISystem6AaronBlog"
+      ],
+      "ownFiles": [
+        "app/features/aaron-blog",
+        "app/core/aaron-blog-grounding"
+      ],
+      "count": 0
+    },
+    "bureaucracy-meme": {
+      "globals": [
+        "AISystem6BureaucracyMeme",
+        "BureaucracyRuntime",
+        "BureaucracyMeme",
+        "BureaucracyStrings"
+      ],
+      "ownFiles": [],
+      "count": 0
+    },
+    "bonsai-city": {
+      "globals": [
+        "AISystem6Bonsai",
+        "AISystem6Rootline",
+        "AISystem6Joyride"
+      ],
+      "ownFiles": [
+        "app/features/bonsai-",
+        "app/features/rootline",
+        "app/features/joyride"
+      ],
+      "count": 0
+    },
+    "cliowork": {
+      "globals": [
+        "AISystem6ClioChart",
+        "AISystem6ClioStage",
+        "AISystem6ClioWrite",
+        "AISystem6ClioWorks"
+      ],
+      "ownFiles": [
+        "app/features/clio-chart",
+        "app/features/clio-stage",
+        "app/features/clio-write",
+        "app/features/clioworks",
+        "app/islands/desk-clio-chart",
+        "app/islands/desk-clio-stage",
+        "app/islands/desk-clio-write",
+        "app/vendor/clioworks-v3/"
+      ],
+      "count": 102
+    },
+    "doom": {
+      "globals": [
+        "AISystem6Doom"
+      ],
+      "ownFiles": [
+        "app/features/doom.js"
+      ],
+      "count": 0
+    },
+    "openttd": {
+      "globals": [
+        "AISystem6OpenTTD"
+      ],
+      "ownFiles": [
+        "app/features/openttd.js"
+      ],
+      "count": 0
+    },
+    "micropolis": {
+      "globals": [
+        "AISystem6Micropolis(?!Cty)"
+      ],
+      "ownFiles": [
+        "app/features/micropolis"
+      ],
+      "count": 0,
+      "note": "The pattern skips AISystem6MicropolisCtyCodec: the desk's copy of the .cty codec stays while Bonsai City is a desk module (ruling G3)."
+    },
+    "endfield-terminal": {
+      "globals": [
+        "AISystem6EndfieldTerminal",
+        "AISystem6EndfieldSideAsk"
+      ],
+      "ownFiles": [
+        "app/core/endfield-grounding"
+      ],
+      "count": 0
+    },
+    "typecycle": {
+      "globals": [
+        "AISystem6Typecycle"
+      ],
+      "ownFiles": [],
+      "count": 0
+    }
+  }
+}

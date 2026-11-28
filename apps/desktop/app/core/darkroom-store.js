@@ -38,15 +38,8 @@ async function loadDarkroomRecord(projectId, documentId) {
   if (!darkroomStorageAvailable()) return darkroomRecord(projectId, documentId);
   const key = darkroomKey(projectId, documentId);
   if (darkroomLoaded.has(key)) return darkroomCache.get(key);
-  let db;
   try {
-    db = await openAppDb();
-    const stored = await window.AISystem6StorageTransactions.runTransaction(
-      db,
-      keyvalStoreName,
-      "readonly",
-      (tx) => idbRequest(tx.objectStore(keyvalStoreName).get(key))
-    );
+    const stored = await window.AISystem6StoragePort.get(keyvalStoreName, key);
     if (stored && typeof stored === "object") {
       // A record written before schema 2 is read as the current shape; it is
       // written back in that shape the next time anything is written.
@@ -59,8 +52,6 @@ async function loadDarkroomRecord(projectId, documentId) {
     // again, and let the caller decide whether to proceed.
     console.warn("Could not read the darkroom record.", error);
     throw error;
-  } finally {
-    db?.close();
   }
   return darkroomCache.get(key) || window.AISystem6DarkroomRecord.blankDarkroomRecord();
 }
@@ -80,21 +71,14 @@ function setDarkroomRecord(projectId, documentId, record) {
 // nothing durable to lose; a real browser always has both, so a throw from
 // here is a genuine write failure and must reach the caller.
 function darkroomStorageAvailable() {
-  return typeof openAppDb === "function" && Boolean(window.AISystem6StorageTransactions);
+  return typeof window.AISystem6StoragePort?.get === "function";
 }
 
 async function persistDarkroomRecord(projectId, documentId) {
   if (!documentId || !darkroomStorageAvailable()) return false;
   const key = darkroomKey(projectId, documentId);
-  let db;
   try {
-    db = await openAppDb();
-    await window.AISystem6StorageTransactions.runTransaction(
-      db,
-      keyvalStoreName,
-      "readwrite",
-      (tx) => idbRequest(tx.objectStore(keyvalStoreName).put(darkroomCache.get(key), key))
-    );
+    await window.AISystem6StoragePort.putKeyed(keyvalStoreName, darkroomCache.get(key), key);
     return true;
   } catch (error) {
     // The negative, the locks and the chain are the writer's own words. A
@@ -102,8 +86,6 @@ async function persistDarkroomRecord(projectId, documentId) {
     // landed.
     console.warn("Could not persist the darkroom record.", error);
     throw error;
-  } finally {
-    db?.close();
   }
 }
 
@@ -112,21 +94,12 @@ async function deleteDarkroomRecord(projectId, documentId) {
   const key = darkroomKey(projectId, documentId);
   darkroomCache.delete(key);
   darkroomLoaded.delete(key);
-  let db;
   try {
-    db = await openAppDb();
-    await window.AISystem6StorageTransactions.runTransaction(
-      db,
-      keyvalStoreName,
-      "readwrite",
-      (tx) => idbRequest(tx.objectStore(keyvalStoreName).delete(key))
-    );
+    await window.AISystem6StoragePort.delete(keyvalStoreName, key);
     return true;
   } catch (error) {
     console.warn("Could not delete the darkroom record.", error);
     return false;
-  } finally {
-    db?.close();
   }
 }
 

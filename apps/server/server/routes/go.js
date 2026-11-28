@@ -66,15 +66,38 @@ function blogParams(route, searchParams) {
   return `&post=${post}${/^\d{1,4}$/.test(para) ? `&p=${para}` : ""}${searchParams.get("ask") === "1" ? "&ask=1" : ""}`;
 }
 
+// An id with no row above may be one of the writer's installed apps or one
+// the catalogue offers: the desk then opens Get More on it (it gets the app,
+// asks for the writer's approval and opens it). The catalogue is read at most
+// once every five minutes; an id in neither place is still a 404.
+const APP_ID = /^[a-z][a-z0-9-]{1,40}$/;
+const CATALOG_TTL_MS = 5 * 60 * 1000;
+let catalogIds = { at: 0, ids: new Set() };
+
+async function knownApp(route) {
+  if (!APP_ID.test(route)) return false;
+  const { isUserApp } = require("../lib/user-apps.js");
+  if (isUserApp(route)) return true;
+  if (Date.now() - catalogIds.at > CATALOG_TTL_MS) {
+    try {
+      const catalog = await require("./apps.js").fetchCatalog();
+      catalogIds = { at: Date.now(), ids: new Set(catalog.apps.filter((app) => app?.builtIn === false).map((app) => String(app.id))) };
+    } catch {
+      catalogIds = { at: Date.now(), ids: new Set() };
+    }
+  }
+  return catalogIds.ids.has(route);
+}
+
 /**
  * @param {import("node:http").IncomingMessage} req
  * @param {import("node:http").ServerResponse} res
  */
-function handleGoRedirect(req, res) {
+async function handleGoRedirect(req, res) {
   const url = new URL(req.url, "http://localhost");
   const match = url.pathname.match(/^\/go\/([a-z0-9-]+)\/?$/i);
   const route = match ? match[1].toLowerCase() : "";
-  if (!LAUNCH_ROUTES.has(route)) {
+  if (!LAUNCH_ROUTES.has(route) && !(await knownApp(route))) {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Not found");
     return;

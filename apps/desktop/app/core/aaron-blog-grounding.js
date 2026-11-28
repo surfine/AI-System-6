@@ -197,10 +197,12 @@ window.AISystem6AaronBlogGrounding = (() => {
    */
   async function searchLocally(query, options = {}) {
     const runtime = window.AISystem6BlogRagRuntime;
-    const reader = window.AISystem6AaronBlog;
-    if (!runtime || typeof reader?.ragPack !== "function") return { ok: false, error: "offline-pack-unavailable", results: [] };
+    // 潮汐信笺 is an extracted app: its cached pack is bridge state in the
+    // desk's own apps database, read here by the desk (not through the frame).
+    const readPack = window.AISystem6AppBridgeHost?.readState;
+    if (!runtime || typeof readPack !== "function") return { ok: false, error: "offline-pack-unavailable", results: [] };
     try {
-      const pack = await reader.ragPack();
+      const pack = await readPack("tidal-letters", "pack:rag");
       if (!pack || !runtime.validatePack(pack)) return { ok: false, error: "offline-pack-unavailable", results: [] };
       const stamp = `${pack.generatedAt || ""}:${pack.chunks.length}`;
       if (!localIndex || localIndex.stamp !== stamp) localIndex = { stamp, index: runtime.buildIndex(pack) };
@@ -314,8 +316,12 @@ window.AISystem6AaronBlogGrounding = (() => {
   async function reveal(source = {}) {
     const openSite = () => { if (source.url) window.open(source.url, "_blank", "noopener,noreferrer"); return false; };
     try {
-      if (!window.AISystem6AaronBlog && typeof ensureAaronBlogModule === "function") await ensureAaronBlogModule();
-      const shown = await window.AISystem6AaronBlog?.reveal?.({ postId: source.postId, para: source.para, quote: source.quote });
+      // The reader is an extracted app: open its window and deliver the
+      // cited block to it (intent "reveal"); the app answers whether it showed.
+      await window.AISystem6WindowManager.openWindow("aaronBlog");
+      const session = window.AISystem6AppFrames?.session("aaronBlog");
+      const delivered = session ? await session.deliverIntent({ intent: "reveal", options: { postId: source.postId, para: source.para, quote: source.quote } }) : { ok: false };
+      const shown = delivered.ok === true;
       return shown ? true : openSite();
     } catch {
       return openSite();
@@ -353,8 +359,31 @@ window.AISystem6SideAskAnchors = Object.assign(window.AISystem6SideAskAnchors ||
     prepare: (query, signal) => window.AISystem6AaronBlogGrounding.prepare(query, { signal }).catch(() => null),
     grounding: () => window.AISystem6AaronBlogGrounding.snapshot().grounding,
     context: (language) => window.AISystem6AaronBlogGrounding.anchorContext(language),
-    label: () => window.AISystem6AaronBlog?.sideAskLabel?.() || "潮汐信笺",
+    label: () => {
+      const g = window.AISystem6AaronBlogGrounding;
+      const name = (typeof tr === "function" && tr("aaron_blog_label")) || "潮汐信笺";
+      const scope = g.getScope?.();
+      return scope?.type === "post" && scope.title ? `${name} / ${scope.title}` : `${name} / ${(typeof tr === "function" && tr("aaron_blog_whole")) || "Whole blog"}`;
+    },
     reveal: (source) => window.AISystem6AaronBlogGrounding.reveal(source),
+    // The reader's "ask in SideAsk" (intent.dispatch { appId: "sideAsk", source }):
+    // the desk sets the scope, pairs the windows and prefills the question.
+    ask: async (source = {}, { windowName = "aaronBlog" } = {}) => {
+      const g = window.AISystem6AaronBlogGrounding;
+      g.setScope(source.scope === "post" && source.postId
+        ? { type: "post", id: source.postId, title: source.title, date: source.date }
+        : { type: "blog" });
+      if (typeof arrangeWindowAssistantSplit !== "function") return false;
+      const paired = await arrangeWindowAssistantSplit(windowName);
+      if (typeof updateSideAskSourceChrome === "function") updateSideAskSourceChrome();
+      const input = document.querySelector("#prompt");
+      if (input && source.quote) {
+        input.value = `「${String(source.quote)}」\n`;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      input?.focus();
+      return paired;
+    },
   }),
 });
 window.AISystem6AaronBlogGroundingLoaded = true;

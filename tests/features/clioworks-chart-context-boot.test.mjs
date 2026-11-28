@@ -61,9 +61,10 @@ const namedLazy = new Set(loaderLists.flatMap((entry) => entry.sources));
 for (const path of [...KIT_AND_V51, WIRING]) {
   test.assert(namedLazy.has(path), `a config.js loader names ${path}`);
 }
-const chartTrigger = read("app/features/clio-chart.js");
-test.assert(chartTrigger.includes("ensureClioChartContextModule"),
-  "ClioChart's own module is the trigger that asks for the strip");
+// That ClioChart's own module is the trigger that asks for the strip is proved
+// below by running it: opening ClioChart with a table mounts the strip.
+test.assertIncludes(read("app/features/clio-chart.js"), "installClioChartWindow()",
+  "the lazy module installs the window (and its trigger) when it loads");
 
 // --- the VM ---------------------------------------------------------------
 const isShimNode = (value) => !!value && typeof value === "object" && (typeof value.tagName === "string" || typeof value.nodeType === "number");
@@ -103,7 +104,7 @@ const TABLE = "| 地区 | 销量 | 成本 |\n| --- | --- | --- |\n| 北区 | 10 
   test.assert(!vm.window.ClioWorksContextStrip && !vm.window.ClioWorksChart && !vm.window.AISystem6ClioChartContext,
     "after boot no kit, v5.1 or wiring module has run");
 
-  vm.run('openWindow("clioChart")');
+  vm.run('window.AISystem6WindowManager.openWindow("clioChart")');
   await vm.waitFor(() => vm.window.AISystem6ClioChartLoaded && vm.run("typeof openClioChart === 'function'"));
   vm.run(`openClioChart({ markdown: ${JSON.stringify(TABLE)}, title: "Q" })`);
   await vm.waitFor(() => vm.window.AISystem6ClioChartContext?.current?.());
@@ -143,7 +144,7 @@ const TABLE = "| 地区 | 销量 | 成本 |\n| --- | --- | --- |\n| 北区 | 10 
     `a second embed.edit is refused FRAME_ACTIVE (got ${again.code})`);
   test.assert(editButton.disabled, "the strip disables 「编辑副本」 while the copy is open");
 
-  const original = vm.run("clioChartState.table.rows[0].cells[0].text");
+  const original = vm.run("AISystem6ClioChart.state().table.rows[0].cells[0].text");
   test.assert(original === "10", `the engine starts with the source value (got ${original})`);
   const panel = chartWindow(vm).querySelector(".cw5-copy");
   test.assert(!!panel && !panel.hidden, "the copy panel is shown while the copy is open");
@@ -151,7 +152,7 @@ const TABLE = "| 地区 | 销量 | 成本 |\n| --- | --- | --- |\n| 北区 | 10 
   test.assert(!!field, "the copy panel offers the 北区 · 销量 cell");
   if (field) vm.typeInto(field, "99");
   await vm.settleBoot();
-  test.assert(vm.run("clioChartState.table.rows[0].cells[0].text") === "10",
+  test.assert(vm.run("AISystem6ClioChart.state().table.rows[0].cells[0].text") === "10",
     "editing the copy leaves the engine's table untouched");
   test.assert(adapter.frame.snapshot()?.dirty === true, "the copy is dirty after the edit");
   test.assert(field?.isConnected === true && panel.querySelector('input[aria-label="北区 销量"]') === field,
@@ -164,28 +165,28 @@ const TABLE = "| 地区 | 销量 | 成本 |\n| --- | --- | --- |\n| 北区 | 10 
   await vm.waitFor(() => adapter.getContext().frameState === "idle");
   await vm.settleBoot();
   test.assert(adapter.getContext().frameState === "idle", "adopting returns the frame to idle");
-  test.assert(vm.run("clioChartState.table.rows[0].cells[0].text") === "99",
-    `the engine's table carries the adopted value (got ${vm.run("clioChartState.table.rows[0].cells[0].text")})`);
-  test.assert(vm.run("clioChartState.table.rows[1].cells[1].text") === "7", "untouched cells stay as they were");
+  test.assert(vm.run("AISystem6ClioChart.state().table.rows[0].cells[0].text") === "99",
+    `the engine's table carries the adopted value (got ${vm.run("AISystem6ClioChart.state().table.rows[0].cells[0].text")})`);
+  test.assert(vm.run("AISystem6ClioChart.state().table.rows[1].cells[1].text") === "7", "untouched cells stay as they were");
   test.assert(chartWindow(vm).querySelector(".cw5-copy")?.hidden === true, "the copy panel closes after adoption");
 
   // The adoption is ONE named step: the engine's history is cleared when the
   // table loads, so after the one undo takes the adoption back there is
   // nothing left to undo. (The nested beginChange/applyTable pair used to
   // record the same pre-adoption snapshot twice, leaving a no-op second undo.)
-  test.assert(vm.run("clioChartState.history.undoLabel()") === "edit_step_adopt_copy",
+  test.assert(vm.run("AISystem6ClioChart.state().history.undoLabel()") === "edit_step_adopt_copy",
     "the adoption's one step is named for the Edit menu (edit_step_adopt_copy)");
   test.assert(vm.run("undoClioChart()") === true, "the engine's own undo takes the adoption back");
-  test.assert(vm.run("clioChartState.table.rows[0].cells[0].text") === "10", "undo restores the original value");
-  test.assert(vm.run("clioChartState.history.canUndo()") === false,
+  test.assert(vm.run("AISystem6ClioChart.state().table.rows[0].cells[0].text") === "10", "undo restores the original value");
+  test.assert(vm.run("AISystem6ClioChart.state().history.canUndo()") === false,
     "one adoption is exactly one undo step — a second undo has nothing to take back");
 
   // --- 2b. adapter.frame on the real façade ---------------------------------
   // The strip's panel is one host of adapter.frame; driving the API directly
   // makes the façade's own bindings answer: parse/serialize are the engine's,
   // applyTable goes through the engine's history, revision is its undo depth.
-  const undoDepth = () => vm.run("clioChartState.history.size().undo");
-  const cellText = (row, column) => vm.run(`clioChartState.table.rows[${row}].cells[${column}].text`);
+  const undoDepth = () => vm.run("AISystem6ClioChart.state().history.size().undo");
+  const cellText = (row, column) => vm.run(`AISystem6ClioChart.state().table.rows[${row}].cells[${column}].text`);
   {
     const opened = await adapter.execute("embed.edit");
     test.assert(opened.status === "ok" && adapter.getContext().frameState === "editing",
@@ -223,9 +224,9 @@ const TABLE = "| 地区 | 销量 | 成本 |\n| --- | --- | --- |\n| 北区 | 10 
   }
 
   // --- 4. reopening the window ---------------------------------------------
-  vm.run('closeWindow("clioChart")');
+  vm.run('window.AISystem6WindowManager.closeWindow("clioChart")');
   await vm.settleBoot();
-  vm.run('openWindow("clioChart")');
+  vm.run('window.AISystem6WindowManager.openWindow("clioChart")');
   await vm.settleBoot();
   vm.run(`openClioChart({ markdown: ${JSON.stringify(TABLE)}, title: "Q2" })`);
   await vm.settleBoot();
@@ -248,11 +249,11 @@ const TABLE = "| 地区 | 销量 | 成本 |\n| --- | --- | --- |\n| 北区 | 10 
 // --- 3. a fixture on the URL: the ordinary wiring stands aside --------------
 {
   const { vm, loaded } = await bootDesk("?fixture=clioworks-v3&adapter=chart");
-  vm.run('openWindow("clioChart")');
+  vm.run('window.AISystem6WindowManager.openWindow("clioChart")');
   await vm.waitFor(() => vm.window.AISystem6ClioChartLoaded && vm.run("typeof openClioChart === 'function'"));
   vm.run(`openClioChart({ markdown: ${JSON.stringify(TABLE)}, title: "F" })`);
   await vm.settleBoot();
-  test.assert(vm.run("!!clioChartState.table"), "the fixture desk really holds a chart table");
+  test.assert(vm.run("!!AISystem6ClioChart.state().table"), "the fixture desk really holds a chart table");
   test.assert(!loaded.includes(WIRING), "with a fixture the ordinary wiring module is never requested");
   test.assert(!vm.window.AISystem6ClioChartContext?.current?.(), "with a fixture the ordinary strip is not mounted");
   test.assert(vm.document.querySelectorAll(".cw5-chart-host").length === 0, "no ordinary strip host exists under a fixture");

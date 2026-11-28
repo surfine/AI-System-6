@@ -6,6 +6,7 @@
 // named opt-in that does not exist by default. Drives the REAL lazy module
 // with the REAL vendored resolvePassage and the reading bridge.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import * as contracts from "../../apps/desktop/app/vendor/unified-spec/contracts.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
@@ -25,7 +26,8 @@ context.clioRunHash = (text) => {
   }
   return hash.toString(36);
 };
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 vm.runInContext(bridgeSource, context, { filename: "reading-bridge.vm.js" });
 vm.runInContext(versionsSource, context, { filename: "source-versions.vm.js" });
 const bridge = context.window.AISystem6ReadingBridge;

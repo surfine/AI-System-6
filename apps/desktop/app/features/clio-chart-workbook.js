@@ -1,3 +1,4 @@
+// @ts-check
 /* ClioChart workbook surface (S11 M1; one editing mode since ruling D1).
  *
  * An xlsx workbook opened from the desk is edited INSIDE the existing ClioChart
@@ -31,6 +32,8 @@
   // renders a virtualised window of rows, so a 10,000-row sheet stays light.
   const COL_RENDER_LIMIT = 256;
   const ROW_WINDOW_BUFFER = 8;
+  /** @type {Record<string, any>} */
+  /** @type {Record<string, any>} */
   const STEP_KEYS = Object.freeze({
     cell: 'clio_chart_workbook_step_cell',
     formula: 'clio_chart_workbook_step_formula',
@@ -51,6 +54,7 @@
     paste: 'clio_chart_workbook_step_paste',
     paste_from_write: 'clio_chart_workbook_step_paste_from_write',
   });
+  /** @type {Record<string, any>} */
   const STRUCTURE_STEP_KEYS = Object.freeze({
     'insert-rows': STEP_KEYS.insert_rows,
     'delete-rows': STEP_KEYS.delete_rows,
@@ -63,6 +67,7 @@
     'rename-sheet': STEP_KEYS.rename_sheet,
     freeze: STEP_KEYS.freeze,
   });
+  /** @type {Record<string, any>} */
   const STATE_KEYS = Object.freeze({
     empty: 'clio_chart_workbook_state_empty',
     zero: 'clio_chart_workbook_state_zero',
@@ -73,28 +78,46 @@
     formula: 'clio_chart_workbook_state_formula',
   });
 
-  const tr = (key, ...args) => (typeof root.t === 'function' ? root.t(key, ...args) : key);
-  const fn = (target, name) => !!target && typeof target[name] === 'function';
+  /** @param {string} key @param {...any} args @returns {string} */
+  const tr = (key, ...args) => (typeof root.tr === 'function' ? root.tr(key, ...args) : key);
+  const fn = (/** @type {any} */ target, /** @type {any} */ name) => !!target && typeof target[name] === 'function';
 
   /* ------------------------------------------------------------- addresses */
 
+  /**
+   * @param {any} [c]
+   * @returns {any}
+   */
   function colName(c) {
     let n = c + 1;
     let out = '';
     while (n > 0) { const m = (n - 1) % 26; out = String.fromCharCode(65 + m) + out; n = Math.floor((n - 1) / 26); }
     return out;
   }
+  /**
+   * @param {any} [r]
+   * @param {any} [c]
+   * @returns {any}
+   */
   function cellRef(r, c) { return colName(c) + (r + 1); }
+  /**
+   * @param {any} [text]
+   * @returns {any}
+   */
   function parseAddress(text) {
     const m = /^\s*\$?([A-Za-z]{1,3})\$?([0-9]{1,7})\s*$/.exec(String(text || ''));
     if (!m) return null;
     let c = 0;
-    for (const ch of m[1].toUpperCase()) c = c * 26 + (ch.charCodeAt(0) - 64);
+    for (const ch of String(m[1] || "").toUpperCase()) c = c * 26 + (ch.charCodeAt(0) - 64);
     c -= 1;
     const r = Number(m[2]) - 1;
     if (r < 0 || c < 0 || c >= 16384 || r >= 1048576) return null;
     return { r, c, ref: cellRef(r, c) };
   }
+  /**
+   * @param {any} [text]
+   * @returns {any}
+   */
   function parseValue(text) {
     const s = String(text).trim();
     if (s === '') return null;
@@ -106,6 +129,15 @@
    * holds at one scroll position. `frozenRows` always stay in the DOM, so the
    * window starts no higher than just below them.
    */
+  /**
+   * @param {any} [total]
+   * @param {any} [scrollTop]
+   * @param {any} [viewportPx]
+   * @param {any} [buffer]
+   * @param {any} [rowHeightPx]
+   * @param {any} [frozenRows]
+   * @returns {any}
+   */
   function rowWindow(total, scrollTop, viewportPx, buffer, rowHeightPx, frozenRows = 0) {
     const height = Math.max(1, Number(rowHeightPx) || 24);
     const count = Math.ceil(Math.max(1, viewportPx) / height) + buffer * 2;
@@ -114,15 +146,32 @@
     return { first, last: Math.max(first, last), count: Math.max(first, last) - first + 1 };
   }
   // macOS takes the command key only: Ctrl+E/S/M belong to the text fields there.
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function commandKey(event) {
     const useMeta = typeof shortcutUsesCommandKey === 'function' ? shortcutUsesCommandKey() : /mac|iphone|ipad/i.test(String(typeof navigator !== 'undefined' && (navigator.platform || '')));
     return useMeta ? !!event.metaKey && !event.ctrlKey : !!event.ctrlKey && !event.metaKey;
   }
+  /**
+   * @param {any} [v]
+   * @returns {any}
+   */
   function isError(v) { return !!v && typeof v === 'object' && typeof v.e === 'string'; }
+  /**
+   * @param {any} [a]
+   * @param {any} [b]
+   * @returns {any}
+   */
   function sameValue(a, b) {
     if (isError(a) || isError(b)) return isError(a) && isError(b) && a.e === b.e;
     return a === b;
   }
+  /**
+   * @param {any} [label]
+   * @returns {any}
+   */
   function stepKey(label) {
     const text = String(label || '');
     if (!text) return '';
@@ -135,6 +184,10 @@
     return /comment/i.test(text) ? STEP_KEYS.comment : STEP_KEYS.cell;
   }
   /** The count a 「全部替换 N 处」 undo label carries, as the translation's args. */
+  /**
+   * @param {any} [label]
+   * @returns {any}
+   */
   function stepLabelArgs(label) {
     const m = /^全部替换 (\d+) 处$/.exec(String(label || ''));
     return m ? [Number(m[1])] : [];
@@ -144,8 +197,8 @@
 
   /**
    * Document-facing state for one mounted workbook.
-   * @param {object} initialAdapter the live Ledger adapter (record.liveAdapter)
-   * @param {{fileName?:string, mountedName?:string, host?:object, confirmList?:Function, alertFailure?:Function}} opts
+   * @param {any} initialAdapter the live Ledger adapter (record.liveAdapter)
+   * @param {{fileName?:string, mountedName?:string, host?:any, confirmList?:Function, alertFailure?:Function, [member: string]: any}} opts
    *   host.save(mountedName) and host.revert(mountedName) are the native host's
    *   calls; confirmList(report) answers 'save' or 'cancel' for the first-save list.
    */
@@ -155,9 +208,10 @@
     const host = opts.host || {};
     const visibleSheets = () => {
       const all = fn(adapter, 'sheets') ? adapter.sheets() : [];
-      const shown = all.filter((sheet) => !sheet.state || sheet.state === 'visible').map((sheet) => sheet.name);
-      return shown.length ? shown : all.map((sheet) => sheet.name);
+      const shown = all.filter((/** @type {any} */ sheet) => !sheet.state || sheet.state === 'visible').map((/** @type {any} */ sheet) => sheet.name);
+      return shown.length ? shown : all.map((/** @type {any} */ sheet) => sheet.name);
     };
+    /** @type {any} */
     const s = {
       sheet: visibleSheets()[0] || '',
       selections: new Map(),
@@ -176,7 +230,7 @@
     const localStale = new Set();
     let lastRecalc = Promise.resolve(null);
 
-    const notify = () => listeners.forEach((listener) => { try { listener(); } catch (error) { console.error(error); } });
+    const notify = () => listeners.forEach((/** @type {any} */ listener) => { try { listener(); } catch (error) { console.error(error); } });
     const isDirty = () => (fn(adapter, 'isDirty') ? !!adapter.isDirty() : false);
     const revision = () => {
       if (fn(adapter, 'getEditRevision')) return Number(adapter.getEditRevision()) || 0;
@@ -184,6 +238,7 @@
       return 0;
     };
     const restingReceipt = () => (isDirty() ? { key: 'clio_chart_workbook_receipt_dirty', args: [], kind: 'dirty' } : { key: '', args: [], kind: 'idle' });
+    /** @param {any} key @param {any} [kind] @param {any} [args] */
     const setReceipt = (key, kind = 'info', args = []) => { s.receipt = { key, args, kind }; notify(); };
     // A refusal or a hint belongs to the moment it was said in. Moving on drops it
     // back to the resting receipt; a refused value never moves the selection, so
@@ -193,6 +248,10 @@
     };
     const selection = () => s.selections.get(s.sheet) || { r: 0, c: 0 };
 
+    /**
+     * @param {any} [sheet]
+     * @returns {any}
+     */
     function staleRefs(sheet) {
       if (fn(adapter, 'stale')) {
         try { return new Set(adapter.stale(sheet) || []); } catch (error) { console.warn('ClioChart workbook: stale()', error); }
@@ -202,6 +261,10 @@
       return out;
     }
 
+    /**
+     * @param {any} [cell]
+     * @returns {any}
+     */
     function fallbackText(cell) {
       const v = cell.value;
       if (typeof v !== 'number') return v == null ? '' : String(v);
@@ -213,6 +276,12 @@
       } catch (error) { /* default number text below */ }
       return String(v);
     }
+    /**
+     * @param {any} [sheet]
+     * @param {any} [ref]
+     * @param {any} [cell]
+     * @returns {any}
+     */
     function displayText(sheet, ref, cell) {
       if (fn(adapter, 'displayText')) {
         try { const text = adapter.displayText(sheet, ref); if (text != null) return String(text); } catch (error) { /* fall back */ }
@@ -220,6 +289,10 @@
       return fallbackText(cell);
     }
 
+    /**
+     * @param {any} [v]
+     * @returns {any}
+     */
     function finish(v) {
       v.stateLabel = tr(STATE_KEYS[v.state]);
       v.label = tr('clio_chart_workbook_cell_aria', v.ref, v.stateLabel, v.state === 'stale' ? '' : v.text);
@@ -227,6 +300,12 @@
       return v;
     }
     /** What one cell shows: the five states of 「ClioChart 深处」c, told apart by text, not colour. */
+    /**
+     * @param {any} [sheet]
+     * @param {any} [ref]
+     * @param {any} [stale]
+     * @returns {any}
+     */
     function view(sheet, ref, stale = null) {
       const addr = parseAddress(ref);
       const cell = adapter.getCell(sheet, addr.ref);
@@ -246,11 +325,15 @@
       return finish({ ...base, state: 'text', text: displayText(sheet, addr.ref, cell), raw: String(v) });
     }
 
+    /**
+     * @param {any} [sheet]
+     * @returns {any}
+     */
     function extent(sheet) {
       let maxR = -1;
       let maxC = -1;
       const book = fn(adapter, 'workbook') ? adapter.workbook() : null;
-      const sh = book && Array.isArray(book.sheets) ? book.sheets.find((item) => item.name === sheet) : null;
+      const sh = book && Array.isArray(book.sheets) ? book.sheets.find((/** @type {any} */ item) => item.name === sheet) : null;
       if (sh && Number.isInteger(sh.maxR)) { maxR = sh.maxR; maxC = sh.maxC; }
       else if (fn(adapter, 'listCells')) {
         for (const { row, col } of adapter.listCells(sheet)) { maxR = Math.max(maxR, row - 1); maxC = Math.max(maxC, col - 1); }
@@ -267,20 +350,24 @@
     function anyStale() {
       if (localStale.size) return true;
       if (!fn(adapter, 'stale')) return false;
-      const all = fn(adapter, 'sheets') ? adapter.sheets().map((sheet) => sheet.name) : visibleSheets();
-      return all.some((name) => staleRefs(name).size > 0);
+      const all = fn(adapter, 'sheets') ? adapter.sheets().map((/** @type {any} */ sheet) => sheet.name) : visibleSheets();
+      return all.some((/** @type {any} */ name) => staleRefs(name).size > 0);
     }
+    /**
+     * @param {any} [changes]
+     * @returns {any}
+     */
     function recalc(changes) {
       if (!fn(adapter, 'recalc')) return null;
       s.recalcs += 1;
       let started;
       try { started = Promise.resolve(adapter.recalc(changes)); } catch (error) { started = Promise.reject(error); }
       const run = started
-        .then((out) => {
+        .then((/** @type {any} */ out) => {
           for (const { sheet, ref } of changes || []) localStale.delete(`${sheet}!${ref}`);
           return out;
         })
-        .catch((error) => {
+        .catch((/** @type {any} */ error) => {
           console.warn('ClioChart workbook: recalc', error);
           s.receipt = { key: 'clio_chart_workbook_receipt_recalc_failed', args: [], kind: 'error' };
           return null;
@@ -295,6 +382,11 @@
     }
 
     /** One entry point: a value, or a formula (text starting with =). */
+    /**
+     * @param {any} [ref]
+     * @param {any} [text]
+     * @returns {any}
+     */
     function commitCell(ref, text) {
       if (s.closed) return { status: 'blocked', code: 'CLOSED' };
       if (s.reverting) return { status: 'blocked', code: 'REVERTING' };
@@ -382,7 +474,7 @@
       try { report = await readReport(); } catch (error) {
         s.saving = false;
         setReceipt('clio_chart_workbook_receipt_failed', 'error');
-        if (typeof opts.alertFailure === 'function') await opts.alertFailure({ ok: false, reason: 'report-failed', message: String(error && error.message || error) });
+        if (typeof opts.alertFailure === 'function') await opts.alertFailure({ ok: false, reason: 'report-failed', message: String(error && /** @type {any} */ (error).message || error) });
         return { status: 'failed', reason: 'report-failed' };
       }
       const count = report.converted.length + report.lost.length;
@@ -407,7 +499,7 @@
       const rev = revision();
       let result;
       try { result = await host.save(opts.mountedName); } catch (error) {
-        result = { ok: false, reason: 'encode-failed', message: String(error && error.message || error) };
+        result = { ok: false, reason: 'encode-failed', message: String(error && /** @type {any} */ (error).message || error) };
       }
       s.saving = false;
       if (!result || !result.ok) {
@@ -424,13 +516,17 @@
     /* Edit › Undo / Redo over the adapter's own codec transactions (S11-C2). */
     function canUndo() { return !s.closed && !s.confirming && fn(adapter, 'canUndo') && fn(adapter, 'undo') && !!adapter.canUndo(); }
     function canRedo() { return !s.closed && !s.confirming && fn(adapter, 'canRedo') && fn(adapter, 'redo') && !!adapter.canRedo(); }
+    /**
+     * @param {any} [direction]
+     * @returns {any}
+     */
     function travel(direction) {
       if (direction === 'undo' ? !canUndo() : !canRedo()) return false;
       const out = adapter[direction]() || {};
       localStale.clear();
       // Undo and redo stale what they touch just as an edit does.
       if (anyStale()) {
-        const changed = (Array.isArray(out.changed) ? out.changed : []).filter((item) => item && item.sheet && item.ref);
+        const changed = (Array.isArray(out.changed) ? out.changed : []).filter((/** @type {any} */ item) => item && item.sheet && item.ref);
         recalc(changed.length ? changed : undefined);
       }
       if (s.receipt.kind !== 'saving' && s.receipt.kind !== 'error') s.receipt = restingReceipt();
@@ -455,6 +551,10 @@
     }
 
     /** Commands the surface lists. A command that is not wired is not in the list; one that is wired but unavailable carries its reason. */
+    /**
+     * @param {any} [id]
+     * @returns {any}
+     */
     function commandState(id) {
       if (s.closed) return { enabled: false, reason: '' };
       switch (id) {
@@ -501,7 +601,7 @@
         { id: 'find.next', labelKey: 'find_next', shortcut: '⌘G' },
         ...structure,
       ].filter(Boolean);
-      return list.map((command) => {
+      return list.map((/** @type {any} */ command) => {
         const structural = command.id.startsWith('structure.') || command.id.startsWith('sheet.');
         const state = structural && busy ? { enabled: false, reason: tr('clio_chart_workbook_reason_saving') } : commandState(command.id);
         return { ...command, state };
@@ -515,7 +615,7 @@
       if (!gate.enabled) return { status: 'blocked', reason: gate.reason };
       let result;
       s.reverting = true;
-      try { result = await host.revert(opts.mountedName); } catch (error) { result = { ok: false, message: String(error && error.message || error) }; } finally { s.reverting = false; }
+      try { result = await host.revert(opts.mountedName); } catch (error) { result = { ok: false, message: String(error && /** @type {any} */ (error).message || error) }; } finally { s.reverting = false; }
       // The host swaps record.liveAdapter in place (Amendment 2); its result carries the same adapter.
       let next = null;
       if (result && result.ok) {
@@ -530,6 +630,10 @@
       setReceipt('clio_chart_workbook_receipt_reverted', 'info');
       return { status: 'ok' };
     }
+    /**
+     * @param {any} [next]
+     * @returns {any}
+     */
     function rebind(next) {
       adapter = next;
       localStale.clear();
@@ -539,6 +643,7 @@
 
     /* ------------------------------------------------- structure commands (N5a) */
     const structureReady = () => fn(adapter, 'insertRows') && fn(adapter, 'deleteRows') && fn(adapter, 'insertCols') && fn(adapter, 'deleteCols');
+    /** @type {Record<string, any>} */
     const BLOCK_MESSAGES = Object.freeze({
       LAST_SHEET: 'clio_chart_workbook_structure_last_sheet',
       EMPTY_NAME: 'clio_chart_workbook_structure_name_empty',
@@ -549,6 +654,10 @@
       BAD_LINE: 'clio_chart_workbook_receipt_bad_address',
       BAD_COUNT: 'clio_chart_workbook_receipt_bad_address',
     });
+    /**
+     * @param {any} [out]
+     * @returns {any}
+     */
     function settleStructure(out) {
       if (out && out.status === 'blocked') {
         setReceipt(BLOCK_MESSAGES[out.code] || 'clio_chart_workbook_receipt_unavailable', 'blocked');
@@ -575,6 +684,10 @@
     }
 
     /** ⌘D / ⌘R over the selected range. The range needs more than one line in the fill direction. */
+    /**
+     * @param {any} [direction]
+     * @returns {any}
+     */
     function fill(direction) {
       if (s.closed || s.reverting || s.confirming) return { status: 'blocked', code: 'CLOSED' };
       if (!structureReady() || !fn(adapter, 'fillRange')) return { status: 'blocked', code: 'UNAVAILABLE' };
@@ -595,7 +708,7 @@
     function copyRegion() {
       const rg = session.range();
       const book = fn(adapter, 'workbook') ? adapter.workbook() : null;
-      const sheetObj = book && Array.isArray(book.sheets) ? book.sheets.find((item) => item && item.name === s.sheet) : null;
+      const sheetObj = book && Array.isArray(book.sheets) ? book.sheets.find((/** @type {any} */ item) => item && item.name === s.sheet) : null;
       const styles = book && book.styles && typeof book.styles.get === 'function' ? book.styles : null;
       const rows = [];
       for (let r = rg.r1; r <= rg.r2; r += 1) {
@@ -651,12 +764,17 @@
      * paste offset — N5a's own fill rule (ledger-structure.js copyForFill),
      * absolute references staying put.
      */
+    /**
+     * @param {any} [snapshot]
+     * @param {any} [options]
+     * @returns {any}
+     */
     function pasteRegion(snapshot, options = {}) {
       if (s.closed) return { status: 'blocked', code: 'CLOSED' };
       if (s.reverting) return { status: 'blocked', code: 'REVERTING' };
       if (s.confirming) return { status: 'blocked', code: 'CONFIRM_OPEN' };
       const rows = snapshot && Array.isArray(snapshot.rows) ? snapshot.rows : null;
-      if (!rows || !rows.length || !rows.some((row) => Array.isArray(row) && row.length)) return { status: 'failed', code: 'EMPTY' };
+      if (!rows || !rows.length || !rows.some((/** @type {any} */ row) => Array.isArray(row) && row.length)) return { status: 'failed', code: 'EMPTY' };
       const book = fn(adapter, 'workbook') ? adapter.workbook() : null;
       const undo = book && book.undo && typeof book.undo.begin === 'function' && typeof book.undo.end === 'function' ? book.undo : null;
       if (!undo) return { status: 'blocked', code: 'UNAVAILABLE' };
@@ -666,12 +784,13 @@
       const dr = snapshot.origin ? rg.r1 - snapshot.origin.r : 0;
       const dc = snapshot.origin ? rg.c1 - snapshot.origin.c : 0;
       let formulas = 0;
+      /** @type {any[]} */
       const changed = [];
       undo.begin(label);
       try {
-        rows.forEach((row, ri) => {
+        rows.forEach((/** @type {any} */ row, /** @type {any} */ ri) => {
           if (!Array.isArray(row)) return;
-          row.forEach((cell, ci) => {
+          row.forEach((/** @type {any} */ cell, /** @type {any} */ ci) => {
             const r = rg.r1 + ri;
             const c = rg.c1 + ci;
             const ref = cellRef(r, c);
@@ -709,6 +828,10 @@
       return { status: 'ok', cells: changed.length, recalc: pending };
     }
 
+    /**
+     * @param {any} [run]
+     * @returns {any}
+     */
     function sheetStep(run) {
       const out = run();
       const sheets = visibleSheets();
@@ -720,11 +843,17 @@
       if (!fn(adapter, 'freeze')) return null;
       try { return adapter.freeze(s.sheet); } catch (error) { return null; }
     }
+    /**
+     * @param {any} [r]
+     * @param {any} [c]
+     * @returns {any}
+     */
     function setFreeze(r, c) {
       if (!fn(adapter, 'setFreeze')) return { status: 'blocked', code: 'UNAVAILABLE' };
       return settleStructure(adapter.setFreeze(s.sheet, r, c));
     }
 
+    /** @type {any} */
     const session = {
       get adapter() { return adapter; },
       get sheet() { return s.sheet; },
@@ -739,12 +868,14 @@
       get composing() { return s.composing; },
       set composing(value) { s.composing = !!value; },
       get closed() { return s.closed; },
+      /** @param {any} listener @returns {any} */
       subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
       notify,
       setReceipt,
       receiptText: () => (s.receipt.key ? tr(s.receipt.key, ...s.receipt.args) : ''),
       sheetNames: visibleSheets,
       selection,
+      /** @param {any} name @returns {boolean} */
       setSheet(name) {
         if (!visibleSheets().includes(name)) return false;
         s.sheet = name;
@@ -752,6 +883,7 @@
         notify();
         return true;
       },
+      /** @param {any} r @param {any} c @param {boolean} [extend] */
       select(r, c, extend = false) {
         const prior = s.selections.get(s.sheet) || { r: 0, c: 0, r2: 0, c2: 0 };
         if (extend) s.selections.set(s.sheet, { r: prior.r, c: prior.c, r2: r, c2: c });
@@ -785,18 +917,18 @@
       editHistory,
       /* structure (N5a); a missing adapter capability is answered, never faked */
       structureReady,
-      surveyLines: (axis, at, n) => (fn(adapter, 'surveyLines') ? adapter.surveyLines(s.sheet, axis, at, n) : null),
-      insertRows: (at, n) => (structureReady() ? settleStructure(adapter.insertRows(s.sheet, at, n)) : { status: 'blocked', code: 'UNAVAILABLE' }),
-      deleteRows: (at, n) => (structureReady() ? settleStructure(adapter.deleteRows(s.sheet, at, n)) : { status: 'blocked', code: 'UNAVAILABLE' }),
-      insertCols: (at, n) => (structureReady() ? settleStructure(adapter.insertCols(s.sheet, at, n)) : { status: 'blocked', code: 'UNAVAILABLE' }),
-      deleteCols: (at, n) => (structureReady() ? settleStructure(adapter.deleteCols(s.sheet, at, n)) : { status: 'blocked', code: 'UNAVAILABLE' }),
+      surveyLines: (/** @type {any} */ axis, /** @type {any} */ at, /** @type {any} */ n) => (fn(adapter, 'surveyLines') ? adapter.surveyLines(s.sheet, axis, at, n) : null),
+      insertRows: (/** @type {any} */ at, /** @type {any} */ n) => (structureReady() ? settleStructure(adapter.insertRows(s.sheet, at, n)) : { status: 'blocked', code: 'UNAVAILABLE' }),
+      deleteRows: (/** @type {any} */ at, /** @type {any} */ n) => (structureReady() ? settleStructure(adapter.deleteRows(s.sheet, at, n)) : { status: 'blocked', code: 'UNAVAILABLE' }),
+      insertCols: (/** @type {any} */ at, /** @type {any} */ n) => (structureReady() ? settleStructure(adapter.insertCols(s.sheet, at, n)) : { status: 'blocked', code: 'UNAVAILABLE' }),
+      deleteCols: (/** @type {any} */ at, /** @type {any} */ n) => (structureReady() ? settleStructure(adapter.deleteCols(s.sheet, at, n)) : { status: 'blocked', code: 'UNAVAILABLE' }),
       fill,
       // N11: the desk clipboard's read/write over this sheet (the module in
       // features/clioworks-clipboard.js freezes what copyRegion returns).
       copyRegion,
       pasteRegion,
       insertSheet: () => (fn(adapter, 'insertSheet') ? sheetStep(() => adapter.insertSheet()) : { status: 'blocked', code: 'UNAVAILABLE' }),
-      renameSheet: (name) => (fn(adapter, 'renameSheet') ? settleStructure(adapter.renameSheet(s.sheet, name)) : { status: 'blocked', code: 'UNAVAILABLE' }),
+      renameSheet: (/** @type {any} */ name) => (fn(adapter, 'renameSheet') ? settleStructure(adapter.renameSheet(s.sheet, name)) : { status: 'blocked', code: 'UNAVAILABLE' }),
       deleteSheet: () => (fn(adapter, 'deleteSheet') ? sheetStep(() => adapter.deleteSheet(s.sheet)) : { status: 'blocked', code: 'UNAVAILABLE' }),
       freezeInfo,
       setFreeze,
@@ -808,6 +940,13 @@
 
   /* --------------------------------------------------------------- surface */
 
+  /**
+   * @param {any} [doc]
+   * @param {any} [tag]
+   * @param {any} [props]
+   * @param {any} [children]
+   * @returns {any}
+   */
   function h(doc, tag, props = {}, children = []) {
     const node = doc.createElement(tag);
     for (const [key, value] of Object.entries(props)) {
@@ -817,7 +956,7 @@
       else if (key === 'dataset') Object.assign(node.dataset, value);
       else node.setAttribute(key, value === true ? '' : String(value));
     }
-    for (const child of [].concat(children)) if (child != null) node.append(child.nodeType ? child : doc.createTextNode(String(child)));
+    for (const child of (/** @type {any[]} */ ([])).concat(children)) if (child != null) node.append(child.nodeType ? child : doc.createTextNode(String(child)));
     return node;
   }
 
@@ -826,17 +965,28 @@
    * Everything this changes outside its own subtree (title text, the two hidden
    * chart parts, the window class) is put back by unmount().
    */
+  /**
+   * @param {any} [windowEl]
+   * @param {any} [session]
+   * @param {any} [opts]
+   * @returns {any}
+   */
   function mountSurface(windowEl, session, opts = {}) {
     const doc = windowEl.ownerDocument;
     const pane = windowEl.querySelector('.clio-chart-pane');
     if (!pane) throw new Error('ClioChart workbook: the ClioChart window has no pane');
+    /** @type {any[]} */
     const cleanups = [];
+    /** @param {any} target @param {any} type @param {(event: any) => any} listener @param {any} [options] */
     const on = (target, type, listener, options) => {
       target.addEventListener(type, listener, options);
       cleanups.push(() => target.removeEventListener(type, listener, options));
     };
+    /** @type {any} */
     let openedMenu = null;
+    /** @type {any} */
     let cellEditor = null;
+    /** @type {any} */
     let comments = null;
     let disposed = false;
 
@@ -847,7 +997,7 @@
     const popButton = () => h(doc, 'button', { type: 'button', class: 'system-select-button cwk-pop', 'aria-haspopup': 'menu' }, [
       h(doc, 'span', { class: 'system-select-label' }),
     ]);
-    const setPopLabel = (button, text) => { button.firstChild.textContent = text; };
+    const setPopLabel = (/** @type {any} */ button, /** @type {any} */ text) => { button.firstChild.textContent = text; };
     const sheetBtn = popButton();
     // S1: the one document bar — the sheet (the workbook's view), the margin-notes
     // rail's slot (D2, the next lane mounts its toggles there), the save state.
@@ -870,9 +1020,11 @@
     const captionEl = h(doc, 'p', { class: 'cwk-caption', dataset: { balloonHelp: 'clio_chart_workbook_balloon_status' } });
     const layer = h(doc, 'div', { class: 'cwk-layer', hidden: true });
     const rootEl = h(doc, 'div', { class: 'clio-chart-workbook' }, [statusBar, inputBar, bodyEl, captionEl, layer]);
+    /** @type {any} */
     let tbody = null;
     // The cell the input bar's text belongs to. Moving the selection while the bar
     // has focus must not carry one cell's text into the next.
+    /** @type {any} */
     let barRef = null;
 
     /* -- window chrome: hidden by one class on the window, restored on unmount -- */
@@ -889,10 +1041,10 @@
       : null;
     const railCount = () => {
       if (!session.commentsAvailable()) return 0;
-      try { return (session.adapter.comments(session.sheet) || []).filter((item) => item.parentId == null && !item.done).length; } catch (error) { return 0; }
+      try { return (session.adapter.comments(session.sheet) || []).filter((/** @type {any} */ item) => item.parentId == null && !item.done).length; } catch (error) { return 0; }
     };
 
-    const cellAt = (r, c) => tbody && tbody.querySelector(`td[data-r="${r}"][data-c="${c}"]`);
+    const cellAt = (/** @type {any} */ r, /** @type {any} */ c) => tbody && tbody.querySelector(`td[data-r="${r}"][data-c="${c}"]`);
     const selectedView = () => { const sel = session.selection(); return session.view(session.sheet, cellRef(sel.r, sel.c)); };
     const focusSelected = () => { const sel = session.selection(); cellAt(sel.r, sel.c)?.focus({ preventScroll: false }); };
     // The desk's menu bar keeps no checkmark for 查看 › 冻结: the row whose freeze
@@ -900,9 +1052,9 @@
     const markFreezeRows = () => {
       if (disposed) return;
       const listedNow = session.commands();
-      ['rows', 'cols'].forEach((axis) => {
-        const command = listedNow.find((item) => item && item.id === `structure.freeze.${axis}`);
-        root.document?.querySelectorAll(`[data-action="clio-chart-workbook-freeze-${axis}"]`).forEach((btn) => btn.classList.toggle('is-checked', !!(command && command.checked)));
+      ['rows', 'cols'].forEach((/** @type {any} */ axis) => {
+        const command = listedNow.find((/** @type {any} */ item) => item && item.id === `structure.freeze.${axis}`);
+        root.document?.querySelectorAll(`[data-action="clio-chart-workbook-freeze-${axis}"]`).forEach((/** @type {any} */ btn) => btn.classList.toggle('is-checked', !!(command && command.checked)));
       });
     };
     // The desk rebuilds the menu bar on every app switch (updateMenuState →
@@ -918,6 +1070,13 @@
       doc.removeEventListener('pointerdown', away, true);
       menu.remove();
     }
+    /**
+     * @param {any} [anchor]
+     * @param {any} [items]
+     * @param {any} [labelKey]
+     * @param {any} [point]
+     * @returns {any}
+     */
     function openMenu(anchor, items, labelKey, point = null) {
       closeMenu();
       const menu = h(doc, 'div', { class: 'menu-popover cwk-menu', role: 'menu', 'aria-label': tr(labelKey) });
@@ -941,7 +1100,7 @@
         });
         menu.append(btn);
       }
-      menu.addEventListener('keydown', (event) => {
+      menu.addEventListener('keydown', (/** @type {any} */ event) => {
         const buttons = [...menu.querySelectorAll('button')];
         const index = buttons.indexOf(doc.activeElement);
         if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeMenu(); anchor.focus(); }
@@ -951,7 +1110,7 @@
           buttons[(index + step + buttons.length) % buttons.length]?.focus();
         } else if (event.key === 'Tab') { closeMenu(); }
       });
-      const away = (event) => { if (!menu.contains(event.target) && event.target !== anchor) closeMenu(); };
+      const away = (/** @type {any} */ event) => { if (!menu.contains(event.target) && event.target !== anchor) closeMenu(); };
       doc.body.append(menu);
       const rect = anchor.getBoundingClientRect();
       const view = doc.defaultView;
@@ -965,6 +1124,10 @@
     }
 
     /* -- typed input: Q4 leaving commits; ✕ and Esc cancel -- */
+    /**
+     * @param {any} [cancel]
+     * @returns {any}
+     */
     function closeCellEditor(cancel) {
       if (!cellEditor || cellEditor.done) return null;
       const editor = cellEditor;
@@ -1010,6 +1173,10 @@
     }
 
     /** Bring one row into the rendered window (and the viewport) so it can take focus. */
+    /**
+     * @param {any} [r]
+     * @returns {any}
+     */
     function ensureRowVisible(r) {
       if (r >= windowState.first && r <= windowState.last) return;
       // A row's place in the scroll geometry is its own index times the row
@@ -1018,6 +1185,13 @@
       scrollEl.scrollTop = Math.max(0, r - frozen().r - ROW_WINDOW_BUFFER) * rowHeight;
       buildGrid();
     }
+    /**
+     * @param {any} [r]
+     * @param {any} [c]
+     * @param {any} [focus]
+     * @param {any} [extend]
+     * @returns {any}
+     */
     function selectCell(r, c, focus = true, extend = false) {
       closeCellEditor(false);
       session.select(r, c, extend);
@@ -1027,11 +1201,21 @@
       markFreezeRows();
       if (focus) focusSelected();
     }
+    /**
+     * @param {any} [dr]
+     * @param {any} [dc]
+     * @param {any} [extend]
+     * @returns {any}
+     */
     function moveSelection(dr, dc, extend = false) {
       const ext = session.extent(session.sheet);
       const sel = session.selection();
       selectCell(Math.max(0, Math.min(ext.rows - 1, sel.r + dr)), Math.max(0, Math.min(ext.cols - 1, sel.c + dc)), true, extend);
     }
+    /**
+     * @param {any} [initial]
+     * @returns {any}
+     */
     function startCellEdit(initial) {
       const v = selectedView();
       // One mode: a cell is edited in place (a formula shows as =…); the input
@@ -1047,7 +1231,7 @@
       let composing = false;
       input.addEventListener('compositionstart', () => { composing = true; session.composing = true; });
       input.addEventListener('compositionend', () => { composing = false; session.composing = false; });
-      input.addEventListener('keydown', (event) => {
+      input.addEventListener('keydown', (/** @type {any} */ event) => {
         if (event.isComposing || composing || event.keyCode === 229) return;
         if (event.key === 'Enter') {
           event.preventDefault();
@@ -1126,7 +1310,11 @@
 
     /* -- the shared 查找 / 替换 windoid (N3): the window itself lives in the lazy
        find module (features/clioworks-find.js, config.js
-       ensureClioWorksFindModule); the surface hands over one cell at a time. -- */
+       window.AISystem6LazyLoader.ensureClioWorksFindModule); the surface hands over one cell at a time. -- */
+    /**
+     * @param {any} [next]
+     * @returns {any}
+     */
     function openFind(next) {
       const ctx = findContext();
       const api = root.AISystem6ClioWorksFind;
@@ -1138,8 +1326,12 @@
         if (!found || typeof found.open !== 'function') return;
         if (next && typeof found.next === 'function') found.next(ctx);
         else found.open(ctx);
-      }).catch((error) => console.warn('ClioChart workbook: find module', error));
+      }).catch((/** @type {any} */ error) => console.warn('ClioChart workbook: find module', error));
     }
+    /**
+     * @param {any} [id]
+     * @returns {any}
+     */
     function runCommand(id) {
       if (id === 'file.save') return runSave();
       if (id === 'file.revert') return runRevert();
@@ -1166,10 +1358,15 @@
     /* -- structure commands (N5a): the confirmation names what shifts before anything runs -- */
     // A header right-click or ⌘D-sized range can name several lines at once; the
     // selection answers how many when it spans them, otherwise one.
+    /**
+     * @param {any} [axis]
+     * @returns {any}
+     */
     function linesTarget(axis) {
       const rg = session.range();
       return axis === 'r' ? rg.r2 - rg.r1 + 1 : rg.c2 - rg.c1 + 1;
     }
+    /** @type {Record<string, any>} */
     const SURVEY_KINDS = Object.freeze({
       formulas: 'clio_chart_workbook_shift_formulas',
       merges: 'clio_chart_workbook_shift_merges',
@@ -1179,20 +1376,31 @@
       cf: 'clio_chart_workbook_shift_cf',
       dv: 'clio_chart_workbook_shift_dv',
     });
+    /** @type {Record<string, any>} */
     const KEPT_KINDS = Object.freeze({
       'pivot-table': 'clio_chart_workbook_kept_pivot_table',
       slicer: 'clio_chart_workbook_kept_slicer',
     });
+    /**
+     * @param {any} [shifts]
+     * @param {any} [kept]
+     * @returns {any}
+     */
     function surveyLines(shifts, kept) {
       const lines = Object.keys(SURVEY_KINDS)
-        .filter((kind) => shifts[kind] > 0)
-        .map((kind) => tr(SURVEY_KINDS[kind], shifts[kind]));
-      const staying = kept.map((item) => tr(KEPT_KINDS[item.kind] || 'clio_chart_workbook_lost_kind_other', item.count));
+        .filter((/** @type {any} */ kind) => shifts[kind] > 0)
+        .map((/** @type {any} */ kind) => tr(SURVEY_KINDS[kind], shifts[kind]));
+      const staying = kept.map((/** @type {any} */ item) => tr(KEPT_KINDS[item.kind] || 'clio_chart_workbook_lost_kind_other', item.count));
       return { lines, staying };
     }
+    /**
+     * @param {any} [kindWord]
+     * @param {any} [survey]
+     * @returns {Promise<any>}
+     */
     async function confirmStructure(kindWord, survey) {
       const { lines, staying } = surveyLines(survey.shifts, survey.kept);
-      const total = Object.keys(SURVEY_KINDS).reduce((sum, kind) => sum + (survey.shifts[kind] || 0), 0);
+      const total = Object.keys(SURVEY_KINDS).reduce((/** @type {any} */ sum, /** @type {any} */ kind) => sum + (survey.shifts[kind] || 0), 0);
       // Nothing shifts and nothing stays: there is nothing to confirm.
       if (!total && !staying.length) return true;
       const message = [
@@ -1205,6 +1413,12 @@
         : 'cancel';
       return answer === 'yes';
     }
+    /**
+     * @param {any} [axis]
+     * @param {any} [at]
+     * @param {any} [n]
+     * @returns {any}
+     */
     function structureWords(axis, at, n) {
       const count = Math.abs(n);
       const label = axis === 'r'
@@ -1212,6 +1426,12 @@
         : tr(n > 0 ? 'clio_chart_workbook_confirm_insert_cols' : 'clio_chart_workbook_confirm_delete_cols', count, at + 1);
       return label + ' · ' + session.sheet;
     }
+    /**
+     * @param {any} [axis]
+     * @param {any} [at]
+     * @param {any} [signedN]
+     * @returns {Promise<any>}
+     */
     async function applyLines(axis, at, signedN) {
       if (session.composing) return { status: 'blocked', code: 'IME_COMPOSING' };
       if (!commitPending()) return { status: 'blocked', code: 'INPUT_REFUSED' };
@@ -1226,6 +1446,10 @@
       refreshComments();
       return out;
     }
+    /**
+     * @param {any} [direction]
+     * @returns {any}
+     */
     function runFill(direction) {
       if (session.composing) return { status: 'blocked', code: 'IME_COMPOSING' };
       if (!commitPending()) return { status: 'blocked', code: 'INPUT_REFUSED' };
@@ -1234,6 +1458,10 @@
       refreshMenus();
       return out;
     }
+    /**
+     * @param {any} [kind]
+     * @returns {any}
+     */
     function runFreeze(kind) {
       if (session.composing) return { status: 'blocked', code: 'IME_COMPOSING' };
       const sel = session.selection();
@@ -1246,6 +1474,11 @@
       const cols = frozenNow.c === sel.c ? 0 : sel.c;
       return settleFreeze(frozenNow.r, cols);
     }
+    /**
+     * @param {any} [r]
+     * @param {any} [c]
+     * @returns {any}
+     */
     function settleFreeze(r, c) {
       const out = session.setFreeze(r, c);
       render();
@@ -1285,6 +1518,7 @@
 
     /* -- first-save list and failure alert -- */
     // The adapter reports a plain object-kind code (diagram, drawing, ...); the list says it in words (Q3).
+    /** @type {Record<string, any>} */
     const LOSS_KINDS = Object.freeze({
       diagram: 'clio_chart_workbook_lost_kind_diagram',
       drawing: 'clio_chart_workbook_lost_kind_drawing',
@@ -1296,16 +1530,24 @@
       'pivot-table': 'clio_chart_workbook_lost_kind_pivot_table',
       slicer: 'clio_chart_workbook_lost_kind_slicer',
     });
+    /**
+     * @param {any} [item]
+     * @returns {any}
+     */
     function lossName(item) {
       const kind = String(item.kind || item.what || '');
       if (Object.prototype.hasOwnProperty.call(LOSS_KINDS, kind)) return tr(LOSS_KINDS[kind]);
       // Anything else the adapter says is either already words (older adapters) or an unnamed part.
       return kind && /\s|[^\x00-\x7f]/.test(kind) ? kind : tr('clio_chart_workbook_lost_kind_other');
     }
+    /**
+     * @param {any} [report]
+     * @returns {any}
+     */
     function confirmList(report) {
-      return new Promise((resolve) => {
-        const items = (list) => {
-          const shown = list.slice(0, 6).map((item) => h(doc, 'li', { text: [item.sheet && item.ref ? `${item.sheet}!${item.ref}` : item.ref || '', lossName(item)].filter(Boolean).join(' · ') }));
+      return new Promise((/** @type {any} */ resolve) => {
+        const items = (/** @type {any} */ list) => {
+          const shown = list.slice(0, 6).map((/** @type {any} */ item) => h(doc, 'li', { text: [item.sheet && item.ref ? `${item.sheet}!${item.ref}` : item.ref || '', lossName(item)].filter(Boolean).join(' · ') }));
           if (list.length > 6) shown.push(h(doc, 'li', { text: tr('clio_chart_workbook_first_save_more', list.length - 6) }));
           return h(doc, 'ul', {}, shown);
         };
@@ -1326,14 +1568,14 @@
         const previous = doc.activeElement;
         layer.replaceChildren(dialog);
         layer.hidden = false;
-        const done = (choice) => {
+        const done = (/** @type {any} */ choice) => {
           dialog.remove();
           layer.hidden = true;
           if (previous && previous.isConnected && typeof previous.focus === 'function') previous.focus(); else focusSelected();
           resolve(choice);
         };
-        dialog.addEventListener('click', (event) => { const button = event.target.closest('button[data-choice]'); if (button) done(button.dataset.choice); });
-        dialog.addEventListener('keydown', (event) => {
+        dialog.addEventListener('click', (/** @type {any} */ event) => { const button = event.target.closest('button[data-choice]'); if (button) done(button.dataset.choice); });
+        dialog.addEventListener('keydown', (/** @type {any} */ event) => {
           if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); done('cancel'); return; }
           if (event.key === 'Tab') {
             event.preventDefault();
@@ -1393,11 +1635,22 @@
       tableEl.dataset.truncated = String(ext.truncated);
       measureRowHeight();
     }
+    /**
+     * @param {any} [rows]
+     * @param {any} [ext]
+     * @returns {any}
+     */
     function spacerRow(rows, ext) {
       const row = h(doc, 'tr', { class: 'cwk-spacer', 'aria-hidden': 'true' }, [h(doc, 'td', { colspan: String(ext.cols + 1) })]);
       row.style.setProperty('--cwk-spacer', String(Math.max(0, rows) * rowHeight) + 'px');
       return row;
     }
+    /**
+     * @param {any} [r]
+     * @param {any} [ext]
+     * @param {any} [stickyIndex]
+     * @returns {any}
+     */
     function appendDataRow(r, ext, stickyIndex = -1) {
       const fz = frozen();
       const tr_ = h(doc, 'tr', stickyIndex >= 0 ? { dataset: { r, frozen: '1' } } : { dataset: { r } });
@@ -1437,7 +1690,7 @@
         td.replaceChildren(doc.createTextNode(v.text));
         if (v.state === 'formula') td.append(h(doc, 'sup', { 'aria-hidden': 'true', text: 'ƒ' }));
         // The sticky classes set at build time (frozen rows and columns) survive the repaint.
-        const sticky = ['cwk-frozen', 'cwk-sticky-col', 'cwk-col-split'].filter((name) => td.classList.contains(name));
+        const sticky = ['cwk-frozen', 'cwk-sticky-col', 'cwk-col-split'].filter((/** @type {any} */ name) => td.classList.contains(name));
         td.className = [...sticky, v.numeric ? 'is-numeric' : '', v.state === 'stale' ? 'is-stale' : '', selected ? 'is-selected' : '', inRange && !selected ? 'is-in-range' : ''].filter(Boolean).join(' ');
         td.dataset.state = v.state;
         td.setAttribute('aria-label', v.label);
@@ -1476,7 +1729,7 @@
     on(sheetBtn, 'click', () => {
       if (!commitPending()) return;
       openMenu(sheetBtn, [
-        ...session.sheetNames().map((name) => ({
+        ...session.sheetNames().map((/** @type {any} */ name) => ({
           id: `sheet:${name}`, label: name, checked: name === session.sheet,
           run: () => { if (session.setSheet(name)) { scrollEl.scrollTop = 0; buildGrid(); refreshComments(); focusSelected(); } },
         })),
@@ -1485,6 +1738,7 @@
         session.structureReady() ? { id: 'sheet.delete', label: tr('clio_chart_workbook_cmd_delete_sheet'), run: runDeleteSheet } : null,
       ].filter(Boolean), 'clio_chart_workbook_menu_sheets');
     });
+    /** @type {any} */
     let barLeaving = null;
     on(okBtn, 'pointerdown', () => { barLeaving = 'ok'; });
     on(cancelBtn, 'pointerdown', () => { barLeaving = 'cancel'; });
@@ -1500,12 +1754,12 @@
     let barComposing = false;
     on(contentEl, 'compositionstart', () => { barComposing = true; session.composing = true; });
     on(contentEl, 'compositionend', () => { barComposing = false; session.composing = false; });
-    on(contentEl, 'keydown', (event) => {
+    on(contentEl, 'keydown', (/** @type {any} */ event) => {
       if (event.isComposing || barComposing || event.keyCode === 229) return;
       if (event.key === 'Enter') { event.preventDefault(); const out = commitBar(); if (out.status === 'ok') moveSelection(1, 0); }
       else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancelBar(); }
     });
-    on(addrEl, 'keydown', (event) => {
+    on(addrEl, 'keydown', (/** @type {any} */ event) => {
       if (event.isComposing || event.keyCode === 229) return;
       if (event.key === 'Enter') {
         event.preventDefault();
@@ -1524,25 +1778,25 @@
         focusSelected();
       }
     });
-    on(tableEl, 'click', (event) => {
+    on(tableEl, 'click', (/** @type {any} */ event) => {
       const td = event.target.closest('td[data-r]');
       if (td && !(cellEditor && td.contains(cellEditor.input))) selectCell(Number(td.dataset.r), Number(td.dataset.c), true, event.shiftKey);
     });
-    on(tableEl, 'dblclick', (event) => { if (event.target.closest('td[data-r]')) startCellEdit(); });
+    on(tableEl, 'dblclick', (/** @type {any} */ event) => { if (event.target.closest('td[data-r]')) startCellEdit(); });
     // The virtualised window follows the scroll: only the rows in sight are rebuilt.
     let scrollTick = false;
     on(scrollEl, 'scroll', () => {
       if (scrollTick || disposed) return;
       scrollTick = true;
       const view = doc.defaultView;
-      (view && typeof view.requestAnimationFrame === 'function' ? view.requestAnimationFrame : (fn) => setTimeout(fn, 16))(() => {
+      (view && typeof view.requestAnimationFrame === 'function' ? view.requestAnimationFrame : (/** @type {any} */ fn) => setTimeout(fn, 16))(() => {
         scrollTick = false;
         if (disposed) return;
         if (windowNeedsRebuild()) { buildGrid(); render(); }
       });
     });
     // Row and column headers carry their own menu (insert / delete / freeze).
-    on(tableEl, 'contextmenu', (event) => {
+    on(tableEl, 'contextmenu', (/** @type {any} */ event) => {
       const th = event.target.closest('th');
       if (!th || th.classList.contains('cwk-corner')) return;
       event.preventDefault();
@@ -1579,10 +1833,10 @@
         }
       }
     });
-    on(tableEl, 'keydown', (event) => {
+    on(tableEl, 'keydown', (/** @type {any} */ event) => {
       if (event.isComposing || event.keyCode === 229 || event.target.closest('input')) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const move = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[event.key];
+      const move = /** @type {Record<string, number[]>} */ ({ ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] })[event.key];
       if (move) { event.preventDefault(); moveSelection(...move, event.shiftKey); return; }
       if (event.key === 'Enter' || event.key === 'F2') { event.preventDefault(); startCellEdit(); return; }
       if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -1596,7 +1850,7 @@
     });
     // ⌘S, ⌘M, ⌘D and ⌘R live on the surface; none is taken while an input method is composing.
     // ⌘Z is left to the desk: Edit › Undo reaches this workbook through clio-chart.js.
-    on(rootEl, 'keydown', (event) => {
+    on(rootEl, 'keydown', (/** @type {any} */ event) => {
       if (event.isComposing || event.keyCode === 229 || session.composing) return;
       if (!commandKey(event) || event.altKey || event.shiftKey) return;
       const key = String(event.key || '').toLowerCase();
@@ -1618,7 +1872,7 @@
     /* -- N11: the desk clipboard's copy and paste. ⌘C arrives as the keydown
        above; this copy listener stands behind it for a copy the browser raises
        on its own (a document selection inside the workbook). -- */
-    const inField = (event) => !!(event.target && event.target.closest && event.target.closest('input, textarea, [contenteditable="true"]'));
+    const inField = (/** @type {any} */ event) => !!(event.target && event.target.closest && event.target.closest('input, textarea, [contenteditable="true"]'));
     on(rootEl, 'copy', (event) => {
       if (cellEditor || inField(event)) return;     // a copy inside a field is that field's own
       const clip = root.AISystem6ClioworksClipboard;
@@ -1672,6 +1926,10 @@
         setReceiptBlocked(out.code);
       }
     }
+    /**
+     * @param {any} [code]
+     * @returns {any}
+     */
     function setReceiptBlocked(code) {
       const key = code === 'CONFIRM_OPEN' || code === 'REVERTING' ? 'clio_chart_workbook_reason_saving' : code === 'UNAVAILABLE' ? 'clio_chart_workbook_receipt_unavailable' : 'clio_chart_workbook_receipt_nothing';
       session.setReceipt(key, 'blocked');
@@ -1687,7 +1945,7 @@
       if (comments) { try { comments.close(); } catch (error) { /* already gone */ } comments = null; }
       if (rail) rail.destroy();
       offSession();
-      cleanups.splice(0).forEach((off) => { try { off(); } catch (error) { /* gone */ } });
+      cleanups.splice(0).forEach((/** @type {any} */ off) => { try { off(); } catch (error) { /* gone */ } });
       rootEl.remove();
       windowEl.classList.remove('is-workbook-mounted');
       windowEl.dataset.cwf = 'n'; // unmounted: 交给 Clio… greys (the row hides with it too)
@@ -1703,7 +1961,7 @@
       applyLabels();
       buildGrid();
       render();
-      if (rail) rail.bind({ show: (id) => { if (id === 'comments') showComments(); }, count: railCount, name: () => opts.fileName || '' });
+      if (rail) rail.bind({ show: (/** @type {any} */ id) => { if (id === 'comments') showComments(); }, count: railCount, name: () => opts.fileName || '' });
     } catch (error) {
       teardown();
       throw error;
@@ -1724,7 +1982,7 @@
       focus: focusSelected,
       // The find windoid's select-a-match: the cell, scrolled into the rendered
       // window, selected and focused (surface selectCell).
-      revealCell: (r, c) => { selectCell(r, c, true); },
+      revealCell: (/** @type {any} */ r, /** @type {any} */ c) => { selectCell(r, c, true); },
       afterHistory: () => { render(); refreshComments(); refreshMenus(); },
       afterRecalc: () => { refreshComments(); },
       rebindComments,
@@ -1734,17 +1992,24 @@
 
   /* -------------------------------------------------------------- the API */
 
+  /** @type {any} */
   let active = null;   // { record, mountedName, fileName, session, surface }
+  /** @type {any} */
   let opening = null;
 
   const nativeHost = () => root.AISystem6ClioWorks;
   function hostCalls() {
     return {
-      save: fn(nativeHost(), 'saveNativeDocument') ? (name) => nativeHost().saveNativeDocument(name) : (async () => ({ ok: false, reason: 'unavailable' })),
-      revert: fn(nativeHost(), 'revertNativeDocument') ? (name) => nativeHost().revertNativeDocument(name) : undefined,
+      save: fn(nativeHost(), 'saveNativeDocument') ? (/** @type {any} */ name) => nativeHost().saveNativeDocument(name) : (async () => ({ ok: false, reason: 'unavailable' })),
+      revert: fn(nativeHost(), 'revertNativeDocument') ? (/** @type {any} */ name) => nativeHost().revertNativeDocument(name) : undefined,
     };
   }
 
+  /**
+   * @param {any} [record]
+   * @param {any} [meta]
+   * @returns {Promise<any>}
+   */
   async function openWorkbook(record, meta = {}) {
     if (opening) await opening.catch(() => null);
     const run = openNow(record, meta);
@@ -1752,6 +2017,11 @@
     try { return await run; } finally { if (opening === run) opening = null; }
   }
 
+  /**
+   * @param {any} [record]
+   * @param {any} [meta]
+   * @returns {Promise<any>}
+   */
   async function openNow(record, meta) {
     const adapter = record && record.liveAdapter;
     if (!adapter || !fn(adapter, 'getCell') || !fn(adapter, 'setCell')) return { ok: false, reason: 'no-adapter' };
@@ -1759,7 +2029,7 @@
     const fileName = meta.fileName || record.fileName || mountedName;
     // One session per file (S11-18): a second open brings the first forward.
     if (active && active.mountedName === mountedName) {
-      if (typeof root.openWindow === 'function') await root.openWindow('clioChart');
+      if (typeof root.AISystem6WindowManager?.openWindow === 'function') await root.AISystem6WindowManager.openWindow('clioChart');
       active.surface.focus();
       return { ok: true, reason: 'focused' };
     }
@@ -1767,7 +2037,7 @@
       const answer = await closeWorkbook();
       if (answer === 'cancelled') return { ok: false, reason: 'cancelled' };
     }
-    if (typeof root.openWindow === 'function') await root.openWindow('clioChart');
+    if (typeof root.AISystem6WindowManager?.openWindow === 'function') await root.AISystem6WindowManager.openWindow('clioChart');
     const windowEl = root.document.querySelector('[data-window="clioChart"]');
     if (!windowEl) return { ok: false, reason: 'no-window' };
     // One editable owner per window: a chart that was writing back to a TeachText
@@ -1775,14 +2045,15 @@
     const chart = root.AISystem6ClioChart;
     if (chart && fn(chart, 'handBack')) chart.handBack();
 
+    /** @type {any} */
     const entry = { record, mountedName, fileName, session: null, surface: null };
     const session = createSession(adapter, {
       fileName,
       mountedName,
       host: hostCalls(),
       readAdapter: () => record.liveAdapter,
-      confirmList: (report) => entry.surface.confirmList(report),
-      alertFailure: (result) => entry.surface.alertFailure(result),
+      confirmList: (/** @type {any} */ report) => entry.surface.confirmList(report),
+      alertFailure: (/** @type {any} */ result) => entry.surface.alertFailure(result),
       onHistory: () => entry.surface && entry.surface.afterHistory(),
       onRecalc: () => entry.surface && entry.surface.afterRecalc(),
     });
@@ -1850,6 +2121,7 @@
   // runtime command that answers from the mounted session's own commandState
   // (the greyed row names its reason); a row for a command the host did not
   // wire is not listed (listed() feeds the menus' conditions).
+  /** @type {Record<string, any>} */
   const MENU_COMMANDS = {
     'clio-chart-workbook-save': ['file.save', 's', 'clio_chart_workbook_cmd_save'],
     'clio-chart-workbook-comment': ['comments.open', 'm', 'clio_chart_workbook_cmd_add_comment'],
@@ -1901,6 +2173,7 @@
         const rg = session.range();
         return rg.r1 === rg.r2 && rg.c1 === rg.c2 ? null : { sheet: session.sheet, r1: rg.r1, c1: rg.c1, r2: rg.r2, c2: rg.c2 };
       },
+      /** @param {any} match @returns {boolean} */
       select(match) {
         const loc = match && match.locator;
         if (!loc || loc.row == null || loc.col == null) return false;
@@ -1912,20 +2185,20 @@
       afterEdit: () => surface.afterHistory(),
     };
   }
-  const listed = (commandId) => !!active && active.session.commands().some((command) => command.id === commandId);
+  const listed = (/** @type {any} */ commandId) => !!active && active.session.commands().some((/** @type {any} */ command) => command.id === commandId);
   const chartWindowInFront = () => {
     const win = root.document && root.document.querySelector('.window.is-active[data-window]');
     return !!win && win.dataset.window === 'clioChart';
   };
   // A structure row the session does not list right now (freeze with nothing to
   // freeze, rows on an adapter without structure) answers greyed, with a reason.
-  const unlistedReason = (commandId) => (commandId.startsWith('structure.freeze') ? tr('clio_chart_workbook_reason_freeze_select') : '');
-  const menuCommand = (commandId) => ({
+  const unlistedReason = (/** @type {any} */ commandId) => (commandId.startsWith('structure.freeze') ? tr('clio_chart_workbook_reason_freeze_select') : '');
+  const menuCommand = (/** @type {any} */ commandId) => ({
     handler: () => (active ? active.surface.runCommand(commandId) : null),
-    isAvailable: () => !!active && listed(commandId) && active.session.commands().find((command) => command.id === commandId).state.enabled,
+    isAvailable: () => !!active && listed(commandId) && active.session.commands().find((/** @type {any} */ command) => command.id === commandId).state.enabled,
     unavailableReason: () => {
       if (!active) return tr('clio_chart_workbook_reason_no_workbook');
-      const listedNow = active.session.commands().find((command) => command.id === commandId);
+      const listedNow = active.session.commands().find((/** @type {any} */ command) => command.id === commandId);
       return listedNow ? listedNow.state.reason || '' : unlistedReason(commandId);
     },
   });
@@ -1959,7 +2232,7 @@
       multiple: false,
       onSelect(files) {
         const file = Array.from(files || []).find(Boolean);
-        if (file) csv.importWorkbook({ file }).catch((error) => console.warn('ClioChart workbook: csv import', error));
+        if (file) csv.importWorkbook({ file }).catch((/** @type {any} */ error) => console.warn('ClioChart workbook: csv import', error));
       },
     });
   }
@@ -1996,15 +2269,15 @@
     isAvailable: () => !!active && listed('file.save'),
     unavailableReason: () => (active ? '' : tr('clio_chart_workbook_reason_no_workbook')),
   });
-  if (typeof keyboardShortcutRegistry !== 'undefined' && !keyboardShortcutRegistry.some((entry) => entry.id === 'clio-chart-workbook-print')) {
+  if (typeof keyboardShortcutRegistry !== 'undefined' && !keyboardShortcutRegistry.some((/** @type {any} */ entry) => entry.id === 'clio-chart-workbook-print')) {
     keyboardShortcutRegistry.push({ id: 'clio-chart-workbook-print', key: 'p', action: 'clio-chart-workbook-print', display: '⌘P', labelKey: 'clio_chart_print_cmd_print', dispatch: false, scope: ['clioChart'] });
   }
-  if (typeof keyboardShortcutRegistry !== 'undefined' && !keyboardShortcutRegistry.some((entry) => entry.id === 'clio-chart-workbook-save-as')) {
+  if (typeof keyboardShortcutRegistry !== 'undefined' && !keyboardShortcutRegistry.some((/** @type {any} */ entry) => entry.id === 'clio-chart-workbook-save-as')) {
     keyboardShortcutRegistry.push({ id: 'clio-chart-workbook-save-as', key: 's', shift: true, action: 'clio-chart-workbook-save-as', display: '⇧⌘S', labelKey: 'clioworks_save_as', keyCaps: true, scope: ['clioChart'] });
   }
-  Object.keys(MENU_COMMANDS).forEach((action) => {
+  Object.keys(MENU_COMMANDS).forEach((/** @type {any} */ action) => {
     const [, key, labelKey] = MENU_COMMANDS[action];
-    if (key && typeof keyboardShortcutRegistry !== 'undefined' && !keyboardShortcutRegistry.some((entry) => entry.id === action)) {
+    if (key && typeof keyboardShortcutRegistry !== 'undefined' && !keyboardShortcutRegistry.some((/** @type {any} */ entry) => entry.id === action)) {
       // Shown in the menus; the keys themselves are taken below, only while a workbook is in front.
       keyboardShortcutRegistry.push({ id: action, key, ...(key === 'm' ? { code: 'KeyM' } : {}), action, display: '⌘' + key.toUpperCase(), labelKey, dispatch: false, scope: ['clioChart'] });
     }
@@ -2015,7 +2288,8 @@
   // owns the window) find the event already handled; never while an input
   // method is composing; keys pressed inside the surface are the surface's own.
   if (root.document && fn(root.document, 'addEventListener')) {
-    root.document.addEventListener('keydown', (event) => {
+    const documentListen = /** @type {Document} */ (root.document);
+    documentListen.addEventListener('keydown', (event) => {
       if (!active || event.defaultPrevented || event.isComposing || event.keyCode === 229 || active.session.composing) return;
       if (!commandKey(event) || event.altKey || event.shiftKey) return;
       // A system dialog is a question waiting for its answer: nothing behind it is taken.
@@ -2051,7 +2325,7 @@
 
   root.AISystem6ClioChartWorkbook = Object.freeze({
     listed,
-    commandState: (commandId) => (active ? active.session.commandState(commandId) : null),
+    commandState: (/** @type {any} */ commandId) => (active ? active.session.commandState(commandId) : null),
     open: openWorkbook,
     close: closeWorkbook,
     current: () => (active ? { mountedName: active.mountedName, dirty: active.session.isDirty() } : null),
@@ -2068,4 +2342,4 @@
     // Pure virtualisation math, held by contract: which rows are in the DOM.
     rowWindow,
   });
-})(typeof window !== 'undefined' ? window : globalThis);
+})(/** @type {any} */ (typeof window !== 'undefined' ? window : globalThis));

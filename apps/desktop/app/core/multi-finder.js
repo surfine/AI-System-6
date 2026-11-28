@@ -1,3 +1,4 @@
+// @ts-check
 // MultiFinder app state and menu.
 //
 // Loaded before window-manager.js; functions are called after all
@@ -31,6 +32,10 @@ const multiFinderAppLabels = {
 // Which application owns a window is declared once, in
 // core/window-registry.js, along with everything else a window is.
 
+/**
+ * @param {any} [name]
+ * @returns {any}
+ */
 function resolvedWindowAppId(name) {
   if (
     workspaceProfile === workspaceProfileWriting
@@ -45,11 +50,15 @@ function resolvedWindowAppId(name) {
   ) {
     return "writingStudio";
   }
-  return registeredWindowAppId(name);
+  return window.AISystem6WindowRegistry.registeredWindowAppId(name);
 }
 
+/**
+ * @param {any} [winOrName]
+ * @returns {any}
+ */
 function getWindowAppId(winOrName) {
-  const win = typeof winOrName === "string" ? getWindow(winOrName) : winOrName;
+  const win = typeof winOrName === "string" ? AISystem6WindowManager.getWindow(winOrName) : winOrName;
   const name = typeof winOrName === "string" ? winOrName : win?.dataset.window;
   const resolved = resolvedWindowAppId(name);
   if (resolved === "writingStudio" || win?.dataset.app === "writingStudio") return resolved;
@@ -60,7 +69,7 @@ function syncWorkspaceAppOwnership() {
   // Managed windows only: a `.window` with no data-window was never opened by
   // the manager. Theme Lab shows real windows as specimens so the era paints
   // them, and a sweep that hides or re-frames one empties the board.
-  document.querySelectorAll(".window[data-window]").forEach((win) => {
+  document.querySelectorAll(".window[data-window]").forEach((/** @type {any} */ win) => {
     const name = win.dataset.window || "";
     const nextAppId = resolvedWindowAppId(name);
     if (win.dataset.app === nextAppId) return;
@@ -102,6 +111,7 @@ function isMultiFinderMode() {
 
 // The menus that read the mode are drawn once; redraw them when showing or
 // hiding the Dock, or changing appearance, turns the multitasking on or off.
+/** @type {any} */
 let dockMultiFinderShown = null;
 function syncDockMultiFinder() {
   const next = isMultiFinderMode();
@@ -114,6 +124,7 @@ function syncDockMultiFinder() {
 document.addEventListener("ai-system6-themechange", syncDockMultiFinder);
 document.addEventListener("ai-system6-dockchange", syncDockMultiFinder);
 
+/** @param {any} mode @param {{ persistStartup?: boolean, [member: string]: any }} [options] @returns {Promise<any>} */
 async function setFinderEnvironment(mode, { persistStartup = true, announce = true } = {}) {
   const nextEnvironment = mode === "multifinder" ? "multifinder" : "finder";
   if (runtimeEnvironment === nextEnvironment && (!persistStartup || startupEnvironment === nextEnvironment)) return true;
@@ -132,7 +143,7 @@ async function setFinderEnvironment(mode, { persistStartup = true, announce = tr
   if (typeof updateQuickDraftFocusChrome === "function") updateQuickDraftFocusChrome();
   if (typeof updateMenuState === "function") updateMenuState();
   if (typeof renderProjectSwitcher === "function") renderProjectSwitcher();
-  const saved = await saveDeskState();
+  const saved = await window.AISystem6DeskState.saveDeskState();
   if (!saved) {
     runtimeEnvironment = previous.runtimeEnvironment;
     startupEnvironment = previous.startupEnvironment;
@@ -143,15 +154,23 @@ async function setFinderEnvironment(mode, { persistStartup = true, announce = tr
     return false;
   }
   if (announce && typeof setStatus === "function") {
-    setStatus(t(nextEnvironment === "multifinder" ? "finder_environment_multifinder_set" : "finder_environment_finder_set"));
+    setStatus(tr(nextEnvironment === "multifinder" ? "finder_environment_multifinder_set" : "finder_environment_finder_set"));
   }
   return true;
 }
 
+/**
+ * @param {any} [appId]
+ * @returns {any}
+ */
 function isFinderModeSingleTaskApp(appId) {
   return !!appId && !finderModeForegroundAppIds.has(appId);
 }
 
+/**
+ * @param {any} [appId]
+ * @returns {any}
+ */
 function isSideAskPairApp(appId) {
   return appId === "clioTalk" || appId === sideAskAnchorOwnerAppId;
 }
@@ -160,6 +179,11 @@ function canUseSideAsk() {
   return !isMultiFinderMode();
 }
 
+/**
+ * @param {any} [appId]
+ * @param {any} [windowName]
+ * @returns {any}
+ */
 function ensureRunningApp(appId, windowName = "") {
   if (!appId) return null;
   const existing = runningApps.get(appId) || {
@@ -176,37 +200,51 @@ function ensureRunningApp(appId, windowName = "") {
   return existing;
 }
 
+/**
+ * @param {any} [windowName]
+ * @returns {any}
+ */
 function forgetWindowFromRunningApps(windowName) {
-  runningApps.forEach((app) => {
+  runningApps.forEach((/** @type {any} */ app) => {
     app.windows.delete(windowName);
   });
 }
 
+/**
+ * @param {string} appId
+ * @returns {HTMLElement[]}
+ */
 function visibleWindowsForApp(appId) {
-  return Array.from(document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)"))
-    .filter((win) => getWindowAppId(win) === appId);
+  return /** @type {any} */ (Array.from(document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)"))
+    .filter((/** @type {any} */ win) => getWindowAppId(win) === appId));
 }
 
+/** @returns {HTMLElement[]} */
 function foregroundVisibleWindows() {
-  return Array.from(document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)"))
-    .filter((win) => !hiddenAppIds.has(getWindowAppId(win)));
+  return /** @type {any} */ (Array.from(document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-minimized)"))
+    .filter((/** @type {any} */ win) => !hiddenAppIds.has(getWindowAppId(win))));
 }
 
+/** @returns {HTMLElement[]} */
+/**
+ * @param {any} [appId]
+ * @returns {HTMLElement[]}
+ */
 function windowsForApp(appId) {
-  return Array.from(document.querySelectorAll(".window[data-window]"))
-    .filter((win) => getWindowAppId(win) === appId);
+  return /** @type {any} */ (Array.from(document.querySelectorAll(".window[data-window]"))
+    .filter((/** @type {any} */ win) => getWindowAppId(win) === appId));
 }
 
 function getRunningApps() {
   ensureRunningApp("finder");
   return Array.from(runningApps.values())
-    .filter((app) => app.id !== "accessories" && app.id !== "system")
-    .map((app) => ({
+    .filter((/** @type {any} */ app) => app.id !== "accessories" && app.id !== "system")
+    .map((/** @type {any} */ app) => ({
       ...app,
       windowCount: app.windows.size,
       hidden: hiddenAppIds.has(app.id),
     }))
-    .sort((a, b) => a.label.localeCompare(b.label));
+    .sort((/** @type {any} */ a, /** @type {any} */ b) => a.label.localeCompare(b.label));
 }
 
 function activeAppLabel() {
@@ -237,6 +275,7 @@ function usesApplicationMenuSwitcher() {
 // applications on a keyboard, on a phone, and whenever the era's Dock is
 // switched off or has not shipped.
 function runningApplicationRows() {
+  /** @type {any[]} */
   const rows = [];
   const apps = getRunningApps();
   if (!apps.length) {
@@ -244,10 +283,10 @@ function runningApplicationRows() {
     empty.type = "button";
     empty.disabled = true;
     empty.className = "multifinder-empty";
-    empty.textContent = typeof t === "function" ? t("no_running_apps") : "No running applications";
+    empty.textContent = typeof tr === "function" ? tr("no_running_apps") : "No running applications";
     return [empty];
   }
-  apps.forEach((app) => {
+  apps.forEach((/** @type {any} */ app) => {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.switchApp = app.id;
@@ -263,7 +302,7 @@ function runningApplicationRows() {
   // windowMenuOwnsWindowVerbs above.
   if (!windowMenuOwnsWindowVerbs()) {
     rows.push(document.createElement("hr"));
-    rows.push(applicationRow("bring-app-front", t("bring_all_to_front")));
+    rows.push(applicationRow("bring-app-front", tr("bring_all_to_front")));
   }
   return rows;
 }
@@ -298,6 +337,10 @@ function frontApplicationId() {
 // Visibility vocabulary for window browse: never flatten to a boolean.
 // closed / app-hidden / minimized / collapsed / open stay distinct so restore
 // can call the matching existing entry instead of only clearing display:none.
+/**
+ * @param {any} [win]
+ * @returns {any}
+ */
 function applicationWindowPresentation(win) {
   if (!win?.isConnected) return "closed";
   if (win.classList.contains("is-hidden")) return "closed";
@@ -308,6 +351,10 @@ function applicationWindowPresentation(win) {
   return "open";
 }
 
+/**
+ * @param {any} [appId]
+ * @returns {HTMLElement[]}
+ */
 function applicationWindowOrder(appId = frontApplicationId()) {
   // A window shaded into its title bar is still open: WindowShade puts a
   // window aside without it leaving the desk (a verb of its own beside
@@ -316,35 +363,40 @@ function applicationWindowOrder(appId = frontApplicationId()) {
   // minimized peers stay listed with their own state. Front-most first, the
   // order the window switcher in 98.js used (z-index as a last-used proxy).
   return windowsForApp(appId)
-    .filter((win) => applicationWindowPresentation(win) !== "closed")
+    .filter((/** @type {any} */ win) => applicationWindowPresentation(win) !== "closed")
     // WM1: last-used order comes from the focus rank a real focus wrote, not
     // from z-index. Raising a pinned window no longer looks like "most recently
     // used", so the walk keeps its true order across a pin.
-    .sort((a, b) => windowFocusRank(b) - windowFocusRank(a)
+    .sort((/** @type {any} */ a, /** @type {any} */ b) => windowFocusRank(b) - windowFocusRank(a)
       || Number(b.style.zIndex || 0) - Number(a.style.zIndex || 0));
 }
 
+/** @param {any} win @param {{ markState?: boolean }} [options] @returns {any} */
 function applicationWindowTitle(win, { markState = false } = {}) {
   const base = win?.querySelector(".title-bar h1, .title-bar h2")?.textContent?.trim()
     || win?.dataset.window
     || "";
-  if (!markState || typeof t !== "function") return base;
+  if (!markState || typeof tr !== "function") return base;
   const state = applicationWindowPresentation(win);
   if (state === "open" || state === "closed") return base;
-  const mark = t(`window_state_${state.replace(/-/g, "_")}`);
+  const mark = tr(`window_state_${state.replace(/-/g, "_")}`);
   return mark ? `${base} (${mark})` : base;
 }
 
+/**
+ * @param {any} [win]
+ * @returns {any}
+ */
 function restoreApplicationWindow(win) {
   if (!win?.isConnected) return false;
   const state = applicationWindowPresentation(win);
   if (state === "closed") return false;
-  if (state === "slide-hidden") return !!window.AISystem6WindowShade?.slideVisibility(win, false).ok;
+  if (state === "slide-hidden") return !!/** @type {any} */ (window.AISystem6WindowShade)?.slideVisibility(win, false).ok;
   if (state === "app-hidden") unhideApp(getWindowAppId(win));
   if (win.classList.contains("is-minimized")) return !!restoreMinimizedWindow(win);
   // Collapsed stays collapsed: bringing the application window forward is not
   // a WindowShade unroll. Focus raises it through the real focus path.
-  focusWindow(win, true);
+  window.AISystem6WindowManager.focusWindow(win, true);
   return true;
 }
 
@@ -355,9 +407,10 @@ function restoreApplicationWindow(win) {
 // Closed windows never appear; two windows of one application stay separate.
 // Titles are plain text on purpose: a caller sets them with textContent.
 function windowBrowseEntries() {
+  /** @type {any[]} */
   const entries = [];
   if (typeof document === "undefined") return entries;
-  document.querySelectorAll(".window[data-window]").forEach((win) => {
+  document.querySelectorAll(".window[data-window]").forEach((/** @type {any} */ win) => {
     const state = applicationWindowPresentation(win);
     if (state === "closed") return;
     const appId = getWindowAppId(win);
@@ -374,17 +427,22 @@ function windowBrowseEntries() {
   });
   // Front-most first. Focus rank, not z-index: raising a pinned window must not
   // reshuffle the list the writer is reading.
-  return entries.sort((a, b) => b.focusRank - a.focusRank || Number(b.pinned) - Number(a.pinned));
+  return entries.sort((/** @type {any} */ a, /** @type {any} */ b) => b.focusRank - a.focusRank || Number(b.pinned) - Number(a.pinned));
 }
 
 // Recovery reads the entry's actual state and calls the matching existing
-// entry point. It never calls openWindow: a window that is already open is
+// entry point. It never calls window.AISystem6WindowManager.openWindow: a window that is already open is
 // brought back, not summoned again, so the writing route's summon / restore
 // exclusivity is preserved. A stale (closed) id returns false and the caller
 // drops the row. The instance argument defaults to the kind's main.
+/**
+ * @param {any} [name]
+ * @param {any} [instance]
+ * @returns {any}
+ */
 function restoreWindowBrowseEntry(name, instance) {
   // A stale identity resolves to null; restoreApplicationWindow reports it.
-  return restoreApplicationWindow(getWindowInstance(name, instance));
+  return restoreApplicationWindow(AISystem6WindowManager.getWindowInstance(name, instance));
 }
 
 /**
@@ -401,18 +459,25 @@ function restoreWindowBrowseEntry(name, instance) {
  * The snapshot is dropped as soon as the front window is not the one the cursor
  * points at — i.e. as soon as the writer has picked a window themselves.
  */
+/** @type {any} */
 let windowWalk = { appId: "", names: [], index: 0 };
 
 // The walk snapshot holds window ELEMENTS: identity, membership and cursor
 // all compare the element; a closed window stops being live (§2.4).
+/**
+ * @param {any} [direction]
+ * @returns {any}
+ */
 function cycleApplicationWindows(direction = 1) {
   const appId = frontApplicationId();
+  /** @type {any} */
   const windows = applicationWindowOrder(appId);
-  const frontWin = windows.find((win) => win.classList.contains("is-active"));
+  const frontWin = windows.find((/** @type {any} */ win) => win.classList.contains("is-active"));
   // The snapshot follows live membership: a window opened or closed since the
   // last press must join (or leave) the walk, and the cursor must point at the
   // window the writer is actually in, not at a stale slot.
   if (windowWalk.appId !== appId || windows.length !== windowWalk.names.length
+      // @ts-expect-error the live-membership walk line is pinned by the windowshade contract
       || windowWalk.names.some((win) => !windows.includes(win))
       || windowWalk.names[windowWalk.index] !== frontWin) {
     windowWalk = { appId, names: windows, index: Math.max(0, windows.indexOf(frontWin)) };
@@ -424,7 +489,7 @@ function cycleApplicationWindows(direction = 1) {
     // entry point, real focus) instead of saying "only one window". A shaded
     // window still returns shaded -- bringing it forward is not an unroll.
     const restored = restoreApplicationWindow(windows[0]);
-    if (restored) setStatus(t("window_front_now", applicationWindowTitle(windows[0])));
+    if (restored) setStatus(tr("window_front_now", applicationWindowTitle(windows[0])));
     return restored;
   }
   if (windows.length < 2) {
@@ -432,28 +497,30 @@ function cycleApplicationWindows(direction = 1) {
     // the bar: without the name, "only one window" could be read as being about
     // the window the writer is looking at.
     const appLabel = multiFinderAppLabels[appId] || appId;
-    setStatus(windows.length ? t("window_only_one", appLabel) : t("window_none_open", appLabel));
+    setStatus(windows.length ? tr("window_only_one", appLabel) : tr("window_none_open", appLabel));
     return false;
   }
   const step = direction < 0 ? -1 : 1;
   const count = windowWalk.names.length;
+  /** @type {any} */
   let next = null;
   for (let hop = 0; hop < count && !next; hop += 1) {
     windowWalk.index = ((windowWalk.index + step) % count + count) % count;
     const candidate = windowWalk.names[windowWalk.index];
     // A window can close while the walk is still open; the snapshot skips
     // stale identities rather than stopping the key dead.
-    if (candidate?.isConnected && windows.includes(candidate)
-        && !candidate.classList.contains("is-hidden") && getWindowAppId(candidate) === appId) next = candidate;
+    const candidateEl = /** @type {any} */ (candidate);
+    if (candidateEl?.isConnected && windows.includes(candidate)
+        && !candidateEl.classList.contains("is-hidden") && getWindowAppId(candidate) === appId) next = candidate;
   }
   if (!next) {
     windowWalk = { appId, names: [], index: 0 };
-    setStatus(t("window_none_open", multiFinderAppLabels[appId] || appId));
+    setStatus(tr("window_none_open", multiFinderAppLabels[appId] || appId));
     return false;
   }
   const restored = restoreApplicationWindow(next);
   if (!restored) return false;
-  setStatus(t("window_front_now", applicationWindowTitle(next)));
+  setStatus(tr("window_front_now", applicationWindowTitle(next)));
   return true;
 }
 
@@ -482,17 +549,17 @@ function isPhoneFinderViewport() {
 
 function applicationVerbRows() {
   return [
-    applicationRow("hide-active-app", t("hide_app", activeAppLabel())),
-    applicationRow("hide-other-apps", t("hide_others")),
-    applicationRow("show-all-apps", t("show_all")),
+    applicationRow("hide-active-app", tr("hide_app", activeAppLabel())),
+    applicationRow("hide-other-apps", tr("hide_others")),
+    applicationRow("show-all-apps", tr("show_all")),
     // Where the era draws the yellow lamp, the application menu also names the
     // verb, with the shortcut the host may or may not let through -- unless the
     // Window menu already names it, which is the same era the lamp belongs to.
     ...(window.AISystem6WindowMinimize?.lampEnabled?.() && !windowMenuOwnsWindowVerbs()
-      ? [applicationRow("minimize-window", t("minimize_window_command"))]
+      ? [applicationRow("minimize-window", tr("minimize_window_command"))]
       : []),
     document.createElement("hr"),
-    applicationRow("quit-active-app", t("quit_app", activeAppLabel())),
+    applicationRow("quit-active-app", tr("quit_app", activeAppLabel())),
   ];
 }
 
@@ -503,20 +570,25 @@ function applicationMenuRows() {
   // "Bring All to Front" is Mac OS X's; the Application menu of Mac OS 8
   // ended with the applications themselves.
   const rows = runningApplicationRows();
-  const bring = rows.findIndex((row) => row.dataset?.action === "bring-app-front");
+  const bring = rows.findIndex((/** @type {any} */ row) => row.dataset?.action === "bring-app-front");
   if (bring !== -1) {
     const withRule = rows[bring - 1]?.tagName === "HR";
     rows.splice(withRule ? bring - 1 : bring, withRule ? 2 : 1);
   }
   return [
-    applicationRow("hide-active-app", t("hide_app", activeAppLabel())),
-    applicationRow("hide-other-apps", t("hide_others")),
-    applicationRow("show-all-apps", t("show_all")),
+    applicationRow("hide-active-app", tr("hide_app", activeAppLabel())),
+    applicationRow("hide-other-apps", tr("hide_others")),
+    applicationRow("show-all-apps", tr("show_all")),
     document.createElement("hr"),
     ...rows,
   ];
 }
 
+/**
+ * @param {any} [action]
+ * @param {any} [label]
+ * @returns {any}
+ */
 function applicationRow(action, label) {
   const button = document.createElement("button");
   button.type = "button";
@@ -533,10 +605,14 @@ function applicationRow(action, label) {
 // callers render these rows *after* updateMenuState() has already made its
 // pass (window-manager calls the pair in that order), and a row that cannot
 // act must never spend even one frame looking as if it can.
+/**
+ * @param {any} [container]
+ * @returns {any}
+ */
 function applyApplicationRowAvailability(container) {
   if (!container || typeof getActionAvailability !== "function") return;
   const state = getActionAvailability();
-  container.querySelectorAll("button[data-action]").forEach((button) => {
+  container.querySelectorAll("button[data-action]").forEach((/** @type {any} */ button) => {
     const available = state[button.dataset.action];
     if (available === undefined) return;
     button.classList.toggle("is-disabled", !available);
@@ -551,7 +627,7 @@ function cycleToNextApp() {
   if (!isMultiFinderMode()) return;
   const apps = getRunningApps();
   if (!apps.length) return;
-  const current = apps.findIndex((app) => app.id === activeAppId);
+  const current = apps.findIndex((/** @type {any} */ app) => app.id === activeAppId);
   const next = apps[(current + 1) % apps.length];
   if (next) switchToApp(next.id);
 }
@@ -573,6 +649,7 @@ function prefersNextstepNarrowMergedSwitcher() {
   }
 }
 
+/** @type {any} */
 let nextstepMergedSwitcherMedia = null;
 function watchNextstepNarrowMergedSwitcher() {
   if (typeof window.matchMedia !== "function" || nextstepMergedSwitcherMedia) return;
@@ -595,7 +672,7 @@ function renderMultiFinderMenu() {
   window.AISystem6DeskDock?.sync();
   watchNextstepNarrowMergedSwitcher();
   if (activeAppId !== "accessories" && activeAppId !== "system") menuOwnerAppId = activeAppId;
-  if (typeof renderAppMenuBar === "function") renderAppMenuBar(menuOwnerAppId);
+  if (typeof window.AISystem6MenuInternals?.renderAppMenuBar === "function") window.AISystem6MenuInternals.renderAppMenuBar(menuOwnerAppId);
   // MultiFinder-only, on every screen size. A phone presents apps full-screen
   // in both modes — that is a screen-size consequence, not a task model — so it
   // must not conjure a switcher in Finder mode, where one app runs at a time and
@@ -617,7 +694,7 @@ function renderMultiFinderMenu() {
   window.AISystem6WindowMinimize?.renderAppleMenuSection?.();
 
   const labelEl = document.querySelector("#multifinder-label");
-  const button = document.querySelector("#multifinder-button");
+  const button = /** @type {any} */ (document.querySelector("#multifinder-button"));
   const popover = document.querySelector("#multifinder-popover");
   if (!labelEl || !button || !popover) return;
   labelEl.textContent = activeAppLabel();
@@ -629,7 +706,7 @@ function renderMultiFinderMenu() {
     button.dataset.appSwitchIndicator = "cycle";
     delete button.dataset.appSwitchMerged;
     button.removeAttribute("aria-haspopup");
-    button.setAttribute("aria-label", t("multifinder_indicator"));
+    button.setAttribute("aria-label", tr("multifinder_indicator"));
     button.dataset.balloonHelp = "balloon_multifinder_indicator";
     popover.replaceChildren();
   } else {
@@ -637,7 +714,7 @@ function renderMultiFinderMenu() {
     if (nextstepMerged) button.dataset.appSwitchMerged = "app-window";
     else delete button.dataset.appSwitchMerged;
     button.setAttribute("aria-haspopup", "menu");
-    button.setAttribute("aria-label", t("multifinder_switcher"));
+    button.setAttribute("aria-label", tr("multifinder_switcher"));
     button.dataset.balloonHelp = "balloon_multifinder_switcher";
     // The Application menu of System 7 through Mac OS 9 reads Hide / Hide
     // Others / Show All, a rule, then the open applications; Quit stays in
@@ -654,6 +731,10 @@ function renderMultiFinderMenu() {
   applyApplicationRowAvailability(popover);
 }
 
+/**
+ * @param {any} [visible]
+ * @returns {any}
+ */
 function renderAppleMultiFinderSection(visible) {
   const section = document.querySelector("#apple-multifinder-apps");
   if (!section) return;
@@ -661,7 +742,7 @@ function renderAppleMultiFinderSection(visible) {
   const firstSection = section.parentElement?.querySelector(".menu-section-label");
   const anchor = getCurrentTheme() === "classic" ? firstSection
     : section.parentElement?.querySelector(".apple-multifinder-about-separator");
-  if (anchor && section.nextElementSibling !== anchor) section.parentElement.insertBefore(section, anchor);
+  if (anchor && section.nextElementSibling !== anchor) /** @type {any} */ (section.parentElement).insertBefore(section, anchor);
   // A leading rule separates MultiFinder's contribution from the desk
   // accessories above it, the way the gray line separated the sections of the
   // System 6 Apple menu.
@@ -688,6 +769,7 @@ function renderAppleMultiFinderSection(visible) {
  * which control was pressed asks for the behaviour; `activateApplicationRow`
  * below reads it from the menu-bar model.
  */
+/** @param {any} appId @param {{ restoreMinimized?: boolean }} [options] @returns {any} */
 function switchToApp(appId, { restoreMinimized = false } = {}) {
   if (!isMultiFinderMode()) return;
   ensureRunningApp(appId);
@@ -695,21 +777,21 @@ function switchToApp(appId, { restoreMinimized = false } = {}) {
   const windows = visibleWindowsForApp(appId);
 
   windows
-    .sort((a, b) => Number(a.style.zIndex || 0) - Number(b.style.zIndex || 0))
-    .forEach((win) => setWindowLayerZ(win, nextWindowLayerZ()));
+    .sort((/** @type {any} */ a, /** @type {any} */ b) => Number(a.style.zIndex || 0) - Number(b.style.zIndex || 0))
+    .forEach((/** @type {any} */ win) => setWindowLayerZ(win, nextWindowLayerZ()));
 
   activeAppId = appId;
   if (windows.length) {
-    focusWindow(windows[windows.length - 1], 1);
+    window.AISystem6WindowManager.focusWindow(windows[windows.length - 1], 1);
   } else if (restoreMinimized) {
     // An application whose windows are all miniaturized still has to come
     // forward: clicking its icon is the way back a person will actually find,
     // and it is the one every macOS-shaped appearance can offer -- including
     // the ones whose title bars never carried a minimize lamp of their own.
     const miniaturized = windowsForApp(appId)
-      .filter((win) => win.classList.contains("is-minimized")
+      .filter((/** @type {any} */ win) => win.classList.contains("is-minimized")
         && !win.classList.contains("is-hidden") && !win.classList.contains("is-app-hidden"))
-      .sort((a, b) => Number(b.style.zIndex || 0) - Number(a.style.zIndex || 0));
+      .sort((/** @type {any} */ a, /** @type {any} */ b) => Number(b.style.zIndex || 0) - Number(a.style.zIndex || 0));
     if (miniaturized.length) restoreMinimizedWindow(miniaturized[0]);
   }
   renderMultiFinderMenu();
@@ -721,6 +803,10 @@ function switchToApp(appId, { restoreMinimized = false } = {}) {
 // that era's separation between "the application" and "the window"; a
 // system-owned bar (Mac OS X and later) has no window list of its own, so the
 // application row is also the way back to a miniaturized window.
+/**
+ * @param {any} [appId]
+ * @returns {any}
+ */
 function activateApplicationRow(appId) {
   return switchToApp(appId, { restoreMinimized: !usesApplicationOwnedMenuBar() });
 }
@@ -730,9 +816,13 @@ function activateApplicationRow(appId) {
 // the ⌘` walk unroll exactly the marked ones; a window the writer rolled up
 // stays rolled up (Mac OS 8 HIG): bringing an application forward is not a
 // WindowShade command.
+/**
+ * @param {any} [appId]
+ * @returns {any}
+ */
 function unhideApp(appId) {
   hiddenAppIds.delete(appId);
-  windowsForApp(appId).forEach((win) => {
+  windowsForApp(appId).forEach((/** @type {any} */ win) => {
     win.classList.remove("is-app-hidden");
     if (win.dataset.appHiddenCollapsed === "true") win.classList.remove("is-collapsed");
     delete win.dataset.appHiddenCollapsed;
@@ -741,10 +831,10 @@ function unhideApp(appId) {
 
 function hideApp(appId = activeAppId, { preserveActive = false } = {}) {
   if (nonQuittableAppIds.has(appId)) return;
-  const windows = windowsForApp(appId).filter((win) => !win.classList.contains("is-hidden"));
+  const windows = windowsForApp(appId).filter((/** @type {any} */ win) => !win.classList.contains("is-hidden"));
   if (!windows.length) return;
   hiddenAppIds.add(appId);
-  windows.forEach((win) => {
+  windows.forEach((/** @type {any} */ win) => {
     window.AISystem6WindowPreview?.remember(win);
     window.AISystem6WindowShade?.detach(win, true);
     if (getCurrentTheme() === "nextstep") {
@@ -762,16 +852,16 @@ function hideApp(appId = activeAppId, { preserveActive = false } = {}) {
   });
   if (!preserveActive) {
     const next = foregroundVisibleWindows()
-      .sort((a, b) => Number(b.style.zIndex || 0) - Number(a.style.zIndex || 0))[0];
+      .sort((/** @type {any} */ a, /** @type {any} */ b) => Number(b.style.zIndex || 0) - Number(a.style.zIndex || 0))[0];
     activeAppId = next ? getWindowAppId(next) : "finder";
-    if (next) focusWindow(next);
+    if (next) window.AISystem6WindowManager.focusWindow(next);
   }
   renderMultiFinderMenu();
 }
 
 function hideOtherApps() {
   const keepAppId = activeAppId;
-  getRunningApps().forEach((app) => {
+  getRunningApps().forEach((/** @type {any} */ app) => {
     if (app.id !== keepAppId && !nonQuittableAppIds.has(app.id)) hideApp(app.id, { preserveActive: true });
   });
   activeAppId = keepAppId;
@@ -779,7 +869,7 @@ function hideOtherApps() {
 }
 
 function showAllApps() {
-  Array.from(hiddenAppIds).forEach((appId) => unhideApp(appId));
+  Array.from(hiddenAppIds).forEach((/** @type {any} */ appId) => unhideApp(appId));
   renderMultiFinderMenu();
 }
 
@@ -791,7 +881,7 @@ function showAllApps() {
 
 function foregroundApplicationIds() {
   const ids = new Set();
-  document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-collapsed):not(.is-minimized):not(.is-slide-hidden)").forEach((win) => {
+  document.querySelectorAll(".window[data-window]:not(.is-hidden):not(.is-app-hidden):not(.is-collapsed):not(.is-minimized):not(.is-slide-hidden)").forEach((/** @type {any} */ win) => {
     const appId = getWindowAppId(win);
     if (appId && !hiddenAppIds.has(appId)) ids.add(appId);
   });
@@ -800,6 +890,10 @@ function foregroundApplicationIds() {
 
 let applicationLifecycleFrame = 0;
 
+/**
+ * @param {any} [reason]
+ * @returns {any}
+ */
 function refreshApplicationLifecycle(reason = "") {
   if (applicationLifecycleFrame) {
     cancelAnimationFrame(applicationLifecycleFrame);
@@ -814,6 +908,10 @@ function refreshApplicationLifecycle(reason = "") {
 
 // Window class flips arrive in bursts (focus, Hide Others, session restore), so
 // coalesce them into one pass and never suspend an app mid-transition.
+/**
+ * @param {any} [reason]
+ * @returns {any}
+ */
 function scheduleApplicationLifecycleRefresh(reason = "") {
   if (applicationLifecycleFrame) return;
   applicationLifecycleFrame = requestAnimationFrame(() => {
@@ -825,11 +923,11 @@ function scheduleApplicationLifecycleRefresh(reason = "") {
 function installApplicationLifecycleWatch() {
   const desktop = document.querySelector(".desktop");
   if (desktop && typeof MutationObserver === "function") {
-    new MutationObserver((records) => {
+    new MutationObserver((/** @type {any} */ records) => {
       // Window chrome is the only class flip that changes foreground state;
       // ignore the ordinary interior repaints so a phone does not schedule a
       // frame for every button that toggles a class.
-      if (!records.some((record) => record.target?.classList?.contains("window"))) return;
+      if (!records.some((/** @type {any} */ record) => record.target?.classList?.contains("window"))) return;
       scheduleApplicationLifecycleRefresh("window");
     }).observe(desktop, { attributes: true, attributeFilter: ["class"], subtree: true });
   }
@@ -852,48 +950,52 @@ function installApplicationLifecycleWatch() {
 // restack, same receipt, so a row that changed nothing still says so.
 function bringAllWindowsToFront() {
   const windows = [...document.querySelectorAll(".window[data-window]")]
-    .filter((win) => win.isConnected && applicationWindowPresentation(win) !== "closed");
+    .filter((/** @type {any} */ win) => win.isConnected && applicationWindowPresentation(win) !== "closed");
   if (!windows.length) {
-    if (typeof setStatus === "function") setStatus(t("bring_all_to_front_none"));
+    if (typeof setStatus === "function") setStatus(tr("bring_all_to_front_none"));
     return false;
   }
   const ordered = windows
     .slice()
-    .sort((a, b) => Number(a.style.zIndex || 0) - Number(b.style.zIndex || 0));
-  const before = ordered.map((win) => win.style.zIndex || "");
-  ordered.forEach((win) => {
+    .sort((/** @type {any} */ a, /** @type {any} */ b) => Number(a.style.zIndex || 0) - Number(b.style.zIndex || 0));
+  const before = ordered.map((/** @type {any} */ win) => win.style.zIndex || "");
+  ordered.forEach((/** @type {any} */ win) => {
     setWindowLayerZ(win, nextWindowLayerZ());
   });
-  focusWindow(ordered[ordered.length - 1], 1);
-  const moved = ordered.some((win, index) => (win.style.zIndex || "") !== before[index]);
+  window.AISystem6WindowManager.focusWindow(/** @type {any} */ (ordered[ordered.length - 1]), 1);
+  const moved = ordered.some((/** @type {any} */ win, /** @type {any} */ index) => (win.style.zIndex || "") !== before[index]);
   if (typeof setStatus === "function") {
-    setStatus(moved ? t("bring_all_to_front_done") : t("bring_all_to_front_already"));
+    setStatus(moved ? tr("bring_all_to_front_done") : tr("bring_all_to_front_already"));
   }
   return moved;
 }
 
+/**
+ * @param {any} [appId]
+ * @returns {any}
+ */
 function bringAppToFront(appId = activeAppId) {
   const windows = visibleWindowsForApp(appId);
   if (!windows.length) {
     // isAvailable should block this; if a race still dispatches, say so.
-    if (typeof setStatus === "function") setStatus(t("bring_all_to_front_none"));
+    if (typeof setStatus === "function") setStatus(tr("bring_all_to_front_none"));
     return false;
   }
   const ordered = windows
     .slice()
-    .sort((a, b) => Number(a.style.zIndex || 0) - Number(b.style.zIndex || 0));
+    .sort((/** @type {any} */ a, /** @type {any} */ b) => Number(a.style.zIndex || 0) - Number(b.style.zIndex || 0));
   // With one window already in front there is nothing to re-stack, so the
   // command did its job and yet the screen did not change — which reads as a
   // dead menu row. Report the fact instead of leaving the writer to wonder,
   // the same correction Select All carries for an empty field.
-  const before = ordered.map((win) => win.style.zIndex || "");
-  ordered.forEach((win) => {
+  const before = ordered.map((/** @type {any} */ win) => win.style.zIndex || "");
+  ordered.forEach((/** @type {any} */ win) => {
     setWindowLayerZ(win, nextWindowLayerZ());
   });
-  if (ordered.length) focusWindow(ordered[ordered.length - 1], 1);
-  const moved = ordered.some((win, index) => (win.style.zIndex || "") !== before[index]);
+  if (ordered.length) window.AISystem6WindowManager.focusWindow(/** @type {any} */ (ordered[ordered.length - 1]), 1);
+  const moved = ordered.some((/** @type {any} */ win, /** @type {any} */ index) => (win.style.zIndex || "") !== before[index]);
   if (typeof setStatus === "function") {
-    setStatus(moved ? t("bring_all_to_front_done") : t("bring_all_to_front_already"));
+    setStatus(moved ? tr("bring_all_to_front_done") : tr("bring_all_to_front_already"));
   }
   return moved;
 }

@@ -1,3 +1,4 @@
+// @ts-check
 // ClioWorks unified spec (M01–M04): media anchors and explorable
 // explanations — the four contracts in one lazy module, each pure policy:
 //
@@ -19,7 +20,7 @@
 // the model returns structure, and the arithmetic is computed by this code —
 // never by the model's own arithmetic. A template that does not fit falls
 // back to prose.
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
   if (root.AISystem6MediaReading) return;
 
@@ -28,8 +29,11 @@
   /** A region anchor. `sawWholeImage` is what the model actually received —
    * declared, never inferred from the box. `context` names the surrounding
    * evidence (legend, axis, footnote) the request carried; a box without any
-   * of it is honest about reading a naked rectangle. */
+   * of it is honest about reading a naked rectangle.
+   * @param {any} [arg0]
+   */
   function buildRegionAnchor({ pageIndex = 0, box, originalWidth, originalHeight, rotation = 0, sawWholeImage, context = [] } = {}) {
+    /** @type {any} */
     const rect = Array.isArray(box) && box.length === 4 && box.every((value) => Number.isFinite(Number(value)))
       ? box.map(Number)
       : null;
@@ -58,13 +62,16 @@
   }
 
   /** OCR keeps candidates: an uncertain character is a list, not a guess.
-   * The joined text marks each candidate inline. */
+   * The joined text marks each candidate inline.
+   * @param {any} [baseText]
+   * @param {any} [uncertain]
+   */
   function ocrCandidates(baseText, uncertain = []) {
     let text = String(baseText || "");
     (Array.isArray(uncertain) ? uncertain : []).forEach((candidate) => {
       const at = Number(candidate?.at);
       const options = (Array.isArray(candidate?.options) ? candidate.options : [])
-        .map((option) => String(option || "").trim())
+        .map((/** @type {any} */ option) => String(option || "").trim())
         .filter(Boolean);
       if (!Number.isInteger(at) || at < 0 || at >= text.length || !options.length) return;
       text = `${text.slice(0, at)}[${options.join("|")}]${text.slice(at + 1)}`;
@@ -76,6 +83,7 @@
 
   /** A frozen question window: the range is captured at submit and never
    * drifts with the play head. */
+  /** @param {any} [arg0] */
   function freezeQuestionRange({ startMs, endMs, askedAt } = {}) {
     const start = Number(startMs);
     const end = Number(endMs);
@@ -85,7 +93,9 @@
 
   /** Evidence kinds are different facts. `subtitles-only` answers carry a
    * scope note that never claims the picture was seen; `visual` claims are
-   * anchored to frames; `audio-track` names the track. */
+   * anchored to frames; `audio-track` names the track.
+   * @param {any} [kind]
+   */
   function evidenceScope(kind) {
     const key = String(kind || "");
     if (key === "subtitles-only") {
@@ -122,6 +132,7 @@
   /** A read-aloud session: starts where the reader pointed, follows sentence
    * boundaries, and pauses — holding the position — when a question comes.
    * Only the reader's own resume moves it again. */
+  /** @param {any} [arg0] */
   function createReadAloudSession({ paragraphId, sentenceIndex = 0 } = {}) {
     if (!String(paragraphId || "").trim()) return null;
     return {
@@ -135,6 +146,7 @@
     };
   }
 
+  /** @param {any} [session] @param {any} [questionId] */
   function pauseForQuestion(session, questionId) {
     if (!session || session.state !== "reading") return session || null;
     const id = String(questionId || "").trim();
@@ -148,6 +160,7 @@
     };
   }
 
+  /** @param {any} [session] */
   function resumeReading(session) {
     // Resuming something that never paused is a mistake, not a no-op —
     // the caller gets null and can say so.
@@ -166,6 +179,7 @@
 
   /** Tabulated rates the desk itself vetted — arithmetic never invents a
    * rate. A pair missing here is refused; the answer is prose instead. */
+  /** @type {Readonly<Record<string, number>>} */
   const CONVERSION_RATES = Object.freeze({
     "小时->分钟": 60,
     "分钟->秒": 60,
@@ -176,6 +190,7 @@
 
   /** The four finite templates. `requiredFields` names the structure the
    * model may fill; anything else it returns is ignored. */
+  /** @type {Readonly<Record<string, any>>} */
   const TEMPLATES = Object.freeze({
     "ratio-compare": { label: "比例比较", requiredFields: ["leftValue", "rightValue", "leftLabel", "rightLabel"] },
     "unit-convert": { label: "单位换算", requiredFields: ["value", "fromUnit", "toUnit"] },
@@ -185,11 +200,14 @@
 
   /** The arithmetic is this code's job. Each computation is deterministic and
    * names its formula — a reader can check it. `values` are the reader's
-   * hypotheses; `originals` stay read-only in the explanation. */
+   * hypotheses; `originals` stay read-only in the explanation.
+   * @param {any} [template]
+   * @param {any} [data]
+   */
   function compute(template, data = {}) {
     const spec = TEMPLATES[String(template || "")];
     if (!spec) return { ok: false, reason: "unknown-template" };
-    const missing = spec.requiredFields.filter((field) => {
+    const missing = spec.requiredFields.filter((/** @type {any} */ field) => {
       const value = data[field];
       if (field === "events" || field === "premises") return !Array.isArray(value) || !value.length;
       if (field === "conclusion") return !String(value || "").trim();
@@ -232,13 +250,15 @@
       ok: true,
       template,
       structure: template === "timeline"
-        ? data.events.map((event) => ({ when: String(event?.when || ""), what: String(event?.what || "") }))
-        : { premises: data.premises.map((premise) => String(premise || "")), conclusion: String(data.conclusion) },
+        ? data.events.map((/** @type {any} */ event) => ({ when: String(event?.when || ""), what: String(event?.what || "") }))
+        : { premises: data.premises.map((/** @type {any} */ premise) => String(premise || "")), conclusion: String(data.conclusion) },
     };
   }
 
   /** The fallback: a template that does not fit returns prose — never a
-   * forced visualization. */
+   * forced visualization.
+   * @param {any} [reason]
+   */
   function proseFallback(reason) {
     return {
       ok: false,

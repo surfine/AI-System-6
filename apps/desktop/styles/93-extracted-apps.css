@@ -1,0 +1,47 @@
+/* Every framed app window (extracted-apps.js adds these classes to the
+   window, its pane, its details bar and its frame, whatever the manifest
+   names). The pane holds one iframe; the page in it owns rendering, touch
+   gestures and its own loading screen. This sheet is a lazy style bundle:
+   every selector is scoped to a framed window, so nothing else can lose its
+   styling. */
+
+/* The window takes the size its manifest names, under the viewport cap. */
+.extracted-app-window {
+  width: min(var(--extracted-app-width, 960px), calc(100vw - 72px));
+  height: min(var(--extracted-app-height, 640px), calc(100vh - 88px));
+}
+
+/* Its pane and frame are clear, so the window's own material shows through
+   the app's page as it showed through the pane. */
+.extracted-app-window > .extracted-app-pane,
+.extracted-app-window .extracted-app-frame {
+  background: transparent;
+}
+
+.extracted-app-pane {
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #000;
+}
+
+.extracted-app-status {
+  display: flex;
+  min-width: 0;
+}
+
+.extracted-app-status .extracted-app-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.extracted-app-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000;
+}

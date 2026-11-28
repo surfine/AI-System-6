@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
 import { createFeatureTest, parseJsSource, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("writing-call-budget");
-const context = vm.createContext({ window: {}, console, setTimeout, clearTimeout, AbortController });
+const context = vm.createContext({ window: {}, console, setTimeout, clearTimeout, AbortController })
+installTrBridge(context);;
 vm.runInContext(read("app/shared/writing-agent-runtime.js"), context);
 const runtime = context.window.AISystem6WritingAgentRuntime;
 const registry = runtime.createToolRegistry();

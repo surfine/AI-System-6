@@ -1,4 +1,11 @@
-// One More Line — the keynote-line round.
+// One More Line — the keynote-line round: the desk's half.
+//
+// Since One More 1.1.0 the window's source is not in the desk, and what this
+// contract said about the face (no player on it, nothing from the reveal
+// before a submission, skips counted apart, the copy in both languages) lives
+// in surfine/one-more-thing tests/contracts/one-more-line.mjs. This desk copy
+// keeps the line authority: its bank, its rounds, its answers, the route that
+// dispatches to it and the domains that may reach it.
 //
 // A third text game beside the music deck and the presenter relay, built from
 // the keynote-language research package. This contract holds it to that
@@ -33,10 +40,7 @@ const require = createRequire(import.meta.url);
 // the music deck.
 const route = require("../../apps/server/server/routes/one-more-tune.js");
 const bank = JSON.parse(readFileSync(new URL("../../apps/server/server/one-more-line-bank.json", import.meta.url), "utf8"));
-const routes = read("app/features/one-more-tune.js");
 const routeFile = readFileSync(new URL("../../apps/server/server/routes/one-more-tune.js", import.meta.url), "utf8");
-const en = read("app/data/translations-en.js");
-const zh = read("app/data/translations-zh.js");
 
 const LANGUAGE_FIELDS = ["zh", "en"];
 const text = (value, language) => String(value?.[language] || "").trim();
@@ -281,66 +285,5 @@ if (exists("functions/api/one-more-tune/[[path]].js")) {
     "the public origin forwards the same two routes, so the deployed site reaches this authority",
   );
 }
-
-// ---- The face --------------------------------------------------------------
-test.assertIncludes(routes, 'data-one-more-tune-view="line" data-i18n="one_more_tune_view_line"', "the mode has a public tab of its own");
-test.assertIncludes(routes, 'oneMoreTuneView === "line"', "and a face the window can draw");
-test.assertIncludes(routes, "function renderOneMoreTuneLine(body)", "drawn by its own renderer");
-test.assertIncludes(routes, "async function startOneMoreTuneLineRound()", "opened through the existing service boundary");
-test.assertIncludes(routes, 'body: { domain: "keynote_context" }', "which is the line domain and not the relay's");
-test.assertIncludes(routes, "oneMoreTuneLineRound", "the round lives in this window's own state");
-test.assertIncludes(routes, '"one-more-tune-line-start"', "the start command is registered");
-test.assertIncludes(routes, '"one-more-tune-line-next"', "so is the next command");
-test.assertIncludes(routes, 'target.closest("[data-one-more-tune-line-answer]")', "an option is answered by the click the person made");
-test.assertIncludes(routes, 'target.closest("[data-one-more-tune-line-skip]")', "and a skip is its own control rather than a guessed option");
-
-// Rule 1 on the face: no player, no media command, no audio element.
-{
-  const face = routes.slice(routes.indexOf("function renderOneMoreTuneLine(body)"), routes.indexOf("function renderOneMoreTuneAnswerUnaccepted"));
-  for (const forbidden of ["<audio", "<video", "<iframe", "one-more-tune-hear", "one-more-tune-play-film", "darkplayer"]) {
-    test.assert(!face.includes(forbidden), `the line face carries no ${forbidden}`);
-  }
-  test.assert(face.includes("one_more_tune_line_audio_note"), "it says in writing why there is nothing to play");
-  // Rule 2 on the face: nothing from the reveal is drawn before a submission.
-  const beforeAnswer = face.slice(face.indexOf("!question.submitted ?"), face.indexOf(": `<div class=\"revealbox\">"));
-  test.assert(!beforeAnswer.includes("reveal"), "the question half of the face reads nothing from the reveal");
-  test.assert(face.includes("phraseNote") && face.includes("one_more_tune_line_same_phrase"),
-    "a second use of the same phrase is named as such in the reveal, not folded into the explanation");
-  test.assert(face.includes("one_more_tune_line_source") && face.includes("source?.locator"),
-    "the reveal shows where in the source the line sits");
-}
-
-// Rule 3 on the face: the round separates first answers from skips.
-test.assertIncludes(routes, "if (result.skipped) oneMoreTuneLineRound.skipped += 1", "a skip is counted as a skip");
-test.assertIncludes(routes, "if (result.correct) oneMoreTuneLineRound.correct += 1", "and a right first answer as a right answer");
-test.assertMatches(routes, /one_more_tune_line_score_line[\s\S]{0,240}\{right\}[\s\S]{0,120}\{max\}[\s\S]{0,120}\{skipped\}/,
-  "the result names the two numbers apart rather than adding them into one");
-
-// ---- Copy, in both languages ------------------------------------------------
-const LINE_KEYS = [
-  "one_more_tune_view_line",
-  "one_more_tune_line_tag",
-  "one_more_tune_line_title",
-  "one_more_tune_line_intro",
-  "one_more_tune_line_audio_note",
-  "one_more_tune_line_start",
-  "one_more_tune_line_again",
-  "one_more_tune_line_opening",
-  "one_more_tune_line_unavailable",
-  "one_more_tune_line_answer",
-  "one_more_tune_line_same_phrase",
-  "one_more_tune_line_source",
-  "one_more_tune_line_finish",
-  "one_more_tune_line_done",
-  "one_more_tune_line_score_title",
-  "one_more_tune_line_score_line",
-];
-for (const key of LINE_KEYS) {
-  test.assertIncludes(en, `    ${key}:`, `the English table carries ${key}`);
-  test.assertIncludes(zh, `    ${key}:`, `中文表里有 ${key}`);
-}
-test.assertIncludes(zh, 'one_more_tune_line_audio_note: "这一版使用发布会文字资料，不播放尚未审听的讲者原声；文字稿里的位置不是播放秒数。"',
-  "中文里说清了这一版没有原声、文字稿位置也不是播放秒数");
-test.assertIncludes(en, "transcript position is not a playback second", "the English note draws the same boundary");
 
 test.finish();

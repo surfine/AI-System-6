@@ -1,3 +1,4 @@
+// @ts-check
 // ClioWorks unified spec (R08): spoiler-free reading and rereading. The
 // reader sets a read boundary (block order or media time); it filters BEFORE
 // retrieval and again at citation validation — nothing past it is ever an
@@ -6,7 +7,7 @@
 // no claim about model pretraining: that limit is stated, not promised.
 // Rereading shows the reader's own earlier questions and how their
 // understanding changed — no quizzes, no scores. Lazy.
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
   if (root.AISystem6ReadingBoundary) return;
 
@@ -14,6 +15,7 @@
 
   /** The reader's boundary. One kind at a time (block order or media time);
    * `unlimited` is a deliberate explicit choice, not the default. */
+  /** @param {any} [arg0] */
   function buildBoundary({ kind, blockOrder = null, timeMs = null } = {}) {
     if (kind === "block") {
       const order = Number(blockOrder);
@@ -31,7 +33,10 @@
 
   /** Filter BEFORE retrieval: the vendored selectReadableBlocks is the single
    * authority for block boundaries. A boundary ref user's — Infinity is never
-   * assumed. */
+   * assumed.
+   * @param {any} [blocks]
+   * @param {any} [boundary]
+    */
   function readableBlocks(blocks, boundary) {
     if (!boundary || boundary.kind === "unlimited") {
       return contracts()?.selectReadableBlocks ? contracts().selectReadableBlocks(blocks, Infinity) : (blocks || []).slice();
@@ -44,12 +49,16 @@
     // Time boundary: a block is readable when it STARTS before the reader's
     // position (its startMs is known from the block's own timing).
     return (blocks || [])
-      .filter((block) => Number.isFinite(Number(block?.startMs)) && Number(block.startMs) <= boundary.timeMs)
-      .map((block) => ({ ...block }));
+      .filter((/** @type {any} */ block) => Number.isFinite(Number(block?.startMs)) && Number(block.startMs) <= boundary.timeMs)
+      .map((/** @type {any} */ block) => ({ ...block }));
   }
 
   /** Is this passage inside the allowed range? Block refs compare by their
-   * anchored offset's block order; time refs by their own startMs. */
+   * anchored offset's block order; time refs by their own startMs.
+   * @param {any} [ref]
+   * @param {any} [boundary]
+   * @param {any} [arg2]
+    */
   function passageAllowed(ref, boundary, { blockOrderOf = null } = {}) {
     if (!boundary || boundary.kind === "unlimited") return true;
     if (boundary.kind === "block") {
@@ -62,7 +71,11 @@
 
   /** The sufficiency check — 规格原话：允许范围不足就说明。A request whose
    * anchored passages fall outside the boundary is refused with the reason,
-   * never answered from the unauthorized tail. */
+   * never answered from the unauthorized tail.
+   * @param {any} [anchorRefs]
+   * @param {any} [boundary]
+   * @param {any} [arg2]
+    */
   function requestWithinBoundary(anchorRefs, boundary, { blockOrderOf = null } = {}) {
     const refs = Array.isArray(anchorRefs) ? anchorRefs : [];
     const outside = refs.filter((ref) => !passageAllowed(ref, boundary, { blockOrderOf }));
@@ -81,7 +94,9 @@
   }
 
   /** The honest scope statement. The desk controls what IT sends; it cannot
-   * promise what a model memorized in training, and it says so. */
+   * promise what a model memorized in training, and it says so.
+   * @param {any} [boundary]
+    */
   function scopeStatement(boundary) {
     if (!boundary) return "";
     const shape = boundary.kind === "block"
@@ -93,7 +108,9 @@
   }
 
   /** Rereading — the reader's own trail: earlier open questions and how the
-   * recorded understanding changed. No quiz, no score, no grade. */
+   * recorded understanding changed. No quiz, no score, no grade.
+   * @param {any} [arg0]
+    */
   function rereadingTrail({ openQuestions = [], understandingLog = [] } = {}) {
     return {
       questions: (Array.isArray(openQuestions) ? openQuestions : [])

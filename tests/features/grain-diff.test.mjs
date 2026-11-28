@@ -4,6 +4,7 @@
 // DOM, no record, and no translations: text in, data out.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("grain-diff");
@@ -19,7 +20,8 @@ test.assertIncludes(source, "GRAIN_DIFF_CELL_BUDGET", "the LCS cell budget lives
 test.assertIncludes(source, "GRAIN_PARAGRAPH_MATCH", "the paragraph-match threshold lives with the pure diff");
 test.assertIncludes(source, "GRAIN_MIN_AUTHOR_RUN", "the survivor-run floor lives with the pure diff");
 
-const context = vm.createContext({});
+const context = vm.createContext({})
+installTrBridge(context);;
 vm.runInContext(source, context);
 
 // Calls the same composition the view calls. It must not be reimplemented

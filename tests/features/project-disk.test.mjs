@@ -34,11 +34,21 @@ test.assertIncludes(app, "export_project_backup: \"Export Backup…\"", "Project
 test.assertIncludes(app, "export_project_backup: \"导出备份…\"", "Chinese Project Info export action is named as a backup");
 
 test.assertIncludes(projectDisk, "function createProjectRecord", "new Project Hard Disks are created through a single record factory");
-test.assertIncludes(projectDisk, "project_disk_empty_title", "an empty Project Hard Disk renders a visible empty-state object");
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run('window.AISystem6WindowManager.openWindow("projects"); renderProjectDisks()');
+  for (let turn = 0; turn < 120; turn += 1) await Promise.resolve();
+  test.assert(
+    vmw.run('document.querySelector("#project-disk-grid button")?.textContent') === vmw.run('tr("project_disk_empty_title")'),
+    "an empty Project Hard Disk renders a visible empty-state object",
+  );
+}
 test.assertIncludes(app, 'project_disk_empty_title: "This disk is still empty"', "English names the empty Project Hard Disk");
 test.assertIncludes(app, 'project_disk_empty_title: "这块盘还是空的"', "Chinese names the empty Project Hard Disk");
 test.assertIncludes(indexHtml, 'id="new-project-disk-modal"', "New Project Hard Disk uses an in-app dialog instead of a native browser prompt");
-test.assertNotIncludes(desktopRuntime, "window.prompt(t(\"new_project_prompt\")", "new project naming never falls back to a native browser prompt");
+test.assertNotIncludes(desktopRuntime, "window.prompt(tr(\"new_project_prompt\")", "new project naming never falls back to a native browser prompt");
 test.assertIncludes(app, 'new_project_disk_create: "Create"', "English UI names the create action");
 test.assertIncludes(app, 'new_project_disk_create: "创建"', "Chinese UI names the create action");
 // Every path that moves the mount persists it before it returns. Creating a
@@ -48,12 +58,12 @@ test.assertIncludes(app, 'new_project_disk_create: "创建"', "Chinese UI names 
 // to correct it. The mount is not left to an accident of timing.
 test.assertMatches(
   desktopRuntime,
-  /async function createProjectFromInput\(\)[\s\S]*?activeProjectId = project\.id[\s\S]*?await saveDeskState\(\);[\s\S]*?\n\}/,
+  /async function createProjectFromInput\(\)[\s\S]*?activeProjectId = project\.id[\s\S]*?await saveDRt\(\);[\s\S]*?\n\}/,
   "creating a Project Hard Disk records the new mount before the action ends"
 );
 test.assertMatches(
   desktopRuntime,
-  /async function switchProject\([\s\S]*?saveDeskState\(\);[\s\S]*?\n\}/,
+  /async function switchProject\([\s\S]*?saveDRt\(\);[\s\S]*?\n\}/,
   "mounting an existing Project Hard Disk records the mount too"
 );
 

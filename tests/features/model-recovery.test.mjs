@@ -2,6 +2,7 @@
 // codes and fetch internals never reach ordinary UI.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("model-recovery");
@@ -22,7 +23,8 @@ function createMapperVm() {
       return "notification-1";
     },
     window: {},
-  });
+  })
+installTrBridge(context);;
   vm.runInContext(mapperSource, context);
   return {
     context,
@@ -41,7 +43,8 @@ function createRetryVm() {
     __activeProjectId: "",
     activeConversationFile: null,
     window: {},
-  });
+  })
+installTrBridge(context);;
   vm.runInContext(mapperSource, context);
   return {
     context,

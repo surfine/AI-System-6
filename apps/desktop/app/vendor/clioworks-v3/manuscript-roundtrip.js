@@ -1,7 +1,7 @@
 /* ClioWorks N14: the manuscript round trip's engine — 送审 planning and 回稿
  * alignment (design proposal RoundTrip.dc.html). Pure logic, no DOM: the
  * dialog and the windoid live in features/manuscript-roundtrip.js, which this
- * file precedes in one lazy loader (config.js ensureManuscriptRoundTripModule).
+ * file precedes in one lazy loader (config.js window.AISystem6LazyLoader.ensureManuscriptRoundTripModule).
  *
  * N14's half is machinery and storage only: it plans what a clean 送审 .docx
  * carries (the manuscript's own text, the cited sources as footnotes, nothing

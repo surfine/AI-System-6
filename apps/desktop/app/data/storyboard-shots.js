@@ -1,3 +1,4 @@
+// @ts-check
 // Storyboard shot vocabulary (分镜镜头词表): the three dimensions a shot line
 // names — size, angle, movement. Generic film grammar only; no creator's own
 // habits live here (STORYBOARD-SPEC H3, H11). The menu labels, the parser and

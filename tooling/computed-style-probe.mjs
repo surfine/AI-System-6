@@ -97,7 +97,7 @@ async function readCombination(browser, server, theme, width) {
         await page.waitForTimeout(400);
         await page.evaluate((list) => {
           for (const id of list) {
-            try { if (typeof openWindow === "function") openWindow(id); } catch {}
+            try { if (typeof window.AISystem6WindowManager?.openWindow === "function") window.AISystem6WindowManager.openWindow(id); } catch {}
           }
         }, chunk);
         await page.waitForTimeout(120);

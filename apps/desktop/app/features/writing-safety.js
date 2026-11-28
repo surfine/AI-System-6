@@ -1,7 +1,8 @@
+// @ts-check
 // Feature module: writing safety — the manuscript's 「自动存档」 revisions and
 // link following on the writing surfaces (ClioWorks N15a).
 //
-// Loaded lazily by config.js's ensureWritingSafetyModule; shares the AI
+// Loaded lazily by config.js's window.AISystem6LazyLoader.ensureWritingSafetyModule; shares the AI
 // System 6 global scope. The eager side of the feature is deliberately thin:
 // one wireup.js line that pulls this module in on the manuscript's first
 // keystroke, one Format menu row, one availability line, and the ⌘/Ctrl+click
@@ -79,6 +80,7 @@ async function writeManuscriptAutoArchive() {
 
 // 光标处的行内 Markdown 链接。光标落在 [label](href) 的任何一段（含两端
 // 的标记）都算；跨行的链接在源文里本来就不成立，逐行扫描即足。
+/** @param {any} [text] @param {any} [caret] */
 function markdownLinkAt(text, caret) {
   const value = String(text || "");
   const pos = Math.max(0, Math.min(Number(caret) || 0, value.length));
@@ -97,6 +99,7 @@ function markdownLinkAt(text, caret) {
 
 // 写作面当前的光标位置。CodeMirror 接管页面时读它的 selection；回到
 // textarea（覆盖层）模式时 selectionStart 就是答案。
+/** @param {any} [target] */
 function writingSafetyCaret(target) {
   const editor = window.AISystem6WritingEditor;
   if (editor?.isMounted?.(target)) {
@@ -109,11 +112,12 @@ function writingSafetyCaret(target) {
 
 // "opened" / "unsafe" / "none"。不安全的 href 给一行提示，不开。白名单本身
 // 不在时同样不开（fail closed）：预览与编辑面过的是同一道门，门没了不开门。
+/** @param {any} [href] */
 function openMarkdownLink(href) {
   const url = String(href || "").trim();
   if (!url) return "none";
   if (typeof isSafeMarkdownHref !== "function" || !isSafeMarkdownHref(url)) {
-    if (typeof setStatus === "function" && typeof t === "function") setStatus(t("link_not_opened_unsafe"));
+    if (typeof setStatus === "function" && typeof tr === "function") setStatus(tr("link_not_opened_unsafe"));
     return "unsafe";
   }
   window.open(url, "_blank", "noopener");
@@ -126,7 +130,7 @@ function openLinkAtCursor() {
   if (!target) return false;
   const link = markdownLinkAt(target.value, writingSafetyCaret(target));
   if (!link) {
-    if (typeof setStatus === "function" && typeof t === "function") setStatus(t("link_follow_none"));
+    if (typeof setStatus === "function" && typeof tr === "function") setStatus(tr("link_follow_none"));
     return false;
   }
   return openMarkdownLink(link.href) === "opened";
@@ -143,12 +147,14 @@ function canFollowLink() {
 // ⌘/Ctrl+点击：点击处即光标处。CodeMirror 模式问它的 posAtCoords；textarea
 // 模式下浏览器在 mousedown 已把光标放到点击位置，selectionStart 就是它。
 // 点击处没有链接时保持原生行为（选一个光标），不给提示——点击不是命令。
+/** @param {any} [event] @param {any} [textarea] */
 function followLinkAtPoint(event, textarea) {
   const target = textarea || (typeof mdeFormatTarget === "function" ? mdeFormatTarget(false) : null);
   if (!target) return false;
   let offset = null;
   const editor = window.AISystem6WritingEditor;
   if (editor?.isMounted?.(target)) {
+    /** @type {any} */
     const view = editor.viewFor?.(target);
     const pos = view?.posAtCoords?.({ x: event.clientX, y: event.clientY });
     if (pos == null) return false;
@@ -169,6 +175,7 @@ function followLinkAtPoint(event, textarea) {
 // （execCommand("insertText")），原生撤销一步就把恢复前的正文放回来。
 // 这里只包一层，不另造历史；编辑器帮手不在（无头环境）就交还给调用方直写。
 
+/** @param {any} [paper] @param {any} [body] */
 function applyRestoredBody(paper, body) {
   if (!paper || typeof mdeApply !== "function") return false;
   const text = String(body ?? "");

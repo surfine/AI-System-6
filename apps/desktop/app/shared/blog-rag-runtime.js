@@ -250,13 +250,13 @@
       }
       const variants = SYNONYM_GROUPS[member.g].map((word) => ({
         terms: wordSlots(word).flatMap((w) => w.variants[0].terms)
-          .map((t) => ({ term: t.term, boost: t.boost * (word === member.word ? 1 : ALIAS_BOOST) })),
+          .map((token) => ({ term: token.term, boost: token.boost * (word === member.word ? 1 : ALIAS_BOOST) })),
       }));
       // A one-character alias has no term in the index (single characters are indexed only when alone), so it drops out here.
       slots.push({ variants: variants.filter((v) => v.terms.length) });
     }
     slots.push(...wordSlots(text));
-    const terms = [...new Set(slots.flatMap((slot) => slot.variants.flatMap((v) => v.terms.map((t) => t.term))))];
+    const terms = [...new Set(slots.flatMap((slot) => slot.variants.flatMap((v) => v.terms.map((token) => token.term))))];
     return { years: range ? [] : years, range, evolution, terms, slots };
   }
 
@@ -395,9 +395,9 @@
       const variants = [];
       for (const v of slot.variants) {
         const terms = v.terms
-          .filter((t) => index.postings.has(t.term))
-          .map((t) => ({ ...t, weight: idf(index, t.term) * t.boost }));
-        if (terms.length) variants.push({ terms, weight: terms.reduce((sum, t) => sum + t.weight, 0) });
+          .filter((token) => index.postings.has(token.term))
+          .map((token) => ({ ...token, weight: idf(index, token.term) * token.boost }));
+        if (terms.length) variants.push({ terms, weight: terms.reduce((sum, token) => sum + token.weight, 0) });
       }
       if (variants.length) slots.push({ variants, weight: Math.max(...variants.map((v) => v.weight)) });
     }

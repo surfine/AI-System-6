@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { installHttpApiOrigin } from "../helpers/api-origin-port.mjs";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
 import { createFeatureTest, parseJsSource, read } from "../helpers/feature-test-harness.mjs";
 const test = createFeatureTest("transport-call-budget");
@@ -29,7 +31,8 @@ const server = vm.createContext({
   isBudgetStarvedCompletion: (data) => !data.choices[0].message.content && data.choices[0].finish_reason === "length",
   usageTokenTotal: (usage) => Number.isFinite(usage?.total_tokens) ? usage.total_tokens : null,
   cloudRunUsageMetrics: (usage, known, unknown) => ({ ...usage, total_tokens: known, unknown }),
-});
+})
+installTrBridge(server);;
 vm.runInContext(functions(read("apps/server/server/routes/chat.js"), ["createChatFollowupBudget", "repairHumanizerOutputIfNeeded"]), server);
 vm.runInContext(functions(read("apps/server/server/routes/cloud-chat.js"), ["normalizeDeepseekEffort", "clampDeepseekMaxTokens", "retryWithoutThinking", "repairCloudHumanizerOutputIfNeeded", "handleCloudChat"]), server);
 async function cloudRun({ followups, repairs = 1, answers, failRepair = false }) {
@@ -108,7 +111,9 @@ function browserClient(fetch) {
     document: { getElementById: (id) => ({ value: id === "endpoint" ? "http://127.0.0.1:1234" : id === "local-provider" ? "lm-studio" : "" }) },
     navigator: { userAgent: "Chrome", vendor: "Google", permissions: { query: async () => ({ state: "granted" }) } },
     console, fetch, URL, Headers, Response, ReadableStream, TextDecoder, TextEncoder, AbortController, AbortSignal, DOMException, setTimeout, clearTimeout,
-  });
+  })
+installTrBridge(sandbox);;
+  installHttpApiOrigin(sandbox);
   vm.runInContext(read("app/core/local-lmstudio-client.js"), sandbox);
   return sandbox.window.AISystem6LocalLMStudio;
 }
@@ -128,7 +133,8 @@ assert.equal(ratePosts, 1);
 
 // Browser billing-to-budget accounting books only reported extra provider
 // dispatches; these counters do not claim a price or a token spend.
-const app = vm.createContext({ window: {}, activeProjectId: "project-A", console });
+const app = vm.createContext({ window: {}, activeProjectId: "project-A", console })
+installTrBridge(app);;
 vm.runInContext(read("app/shared/writing-agent-runtime.js"), app);
 vm.runInContext(functions(read("app/core/chat-messages.js"), ["clioTaskSnapshot", "updateClioTaskInvocation", "modelMessageText", "chargeClioServerModelCalls"]), app);
 const parent = { id: "parent", projectId: "project-A", callBudget: app.window.AISystem6WritingAgentRuntime.createWritingCallBudget(), runManifest: null, activeProvider: "cloud" };
@@ -152,6 +158,7 @@ Object.assign(app, {
   clioInlineFallbackPayload: (payload) => ({ ...payload, messages: payload.messages.map((message) => ({ ...message, content: Array.isArray(message.content) ? message.content.map((part) => part.type === "file" ? { type: "image_url", image_url: { url: "data:image/png;base64,fixture" } } : part) : message.content })) }),
   invalidateClioImageFileTokens: noop,
 });
+installHttpApiOrigin(app);
 vm.runInContext(functions(read("app/core/chat-messages.js"), ["fetchModelPayload", "throwModelResponseError", "retryCloudFilePayloadInline", "requestModelResponse"]), app);
 // C04: the prepared-request snapshot now lives in the lazy chat-compaction
 // module; the transport test does not exercise it. Stub the optional call.

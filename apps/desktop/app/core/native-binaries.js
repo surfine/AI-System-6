@@ -5,8 +5,8 @@
 // disposable reading aid; this store is what "edit the file" opens, what
 // preserving save reads back, and what Working Session persistence carries.
 //
-// Storage boundary (CLAUDE.md): IndexedDB ai-system-6-db owns projects and
-// records. A FLOPPY package keeps its in-memory copy here and rides the
+// Storage boundary (CLAUDE.md): the storage port's ai-system-6-store owns
+// projects and records. A FLOPPY package keeps its in-memory copy here and rides the
 // desk's working-session snapshot (mountedTextDisk.nativeFiles): the floppy
 // is temporary context, so its bytes are too.
 //
@@ -199,26 +199,6 @@
     }
   }
 
-  function request(req) {
-    if (typeof idbRequest === 'function') return idbRequest(req);
-    return new Promise((resolve, reject) => {
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-  }
-
-  /** One fenced transaction on the bytes store, the connection closed after. */
-  async function withDocumentStore(mode, operation) {
-    if (typeof openAppDb !== 'function') throw new Error('native-binaries: the project database is not available');
-    const db = await openAppDb();
-    try {
-      return await root.AISystem6StorageTransactions.runTransaction(
-        db, DOCUMENT_STORE, mode, (tx) => operation(tx.objectStore(DOCUMENT_STORE)),
-      );
-    } finally {
-      db.close();
-    }
-  }
 
   async function putDocumentBytes({ id, projectId, format, bytes }) {
     const view = toBytes(bytes);
@@ -232,20 +212,22 @@
       sha256: await sha256Hex(copy),
       updatedAt: new Date().toISOString(),
     };
-    await withDocumentStore('readwrite', (store) => request(store.put(row)));
+    await root.AISystem6StoragePort.put(DOCUMENT_STORE, row);
     return row;
   }
 
   async function readDocumentBytes(id) {
     if (!id) return null;
-    const row = await withDocumentStore('readonly', (store) => request(store.get(id)));
+    const row = /** @type {{ bytes: ArrayBuffer } | undefined} */ (await root.AISystem6StoragePort.get(DOCUMENT_STORE, id));
     return row ? { ...row, bytes: new Uint8Array(row.bytes) } : null;
   }
 
   async function deleteDocumentBytes(ids) {
     const list = [...new Set((ids || []).filter(Boolean))];
     if (!list.length) return 0;
-    await withDocumentStore('readwrite', (store) => Promise.all(list.map((id) => request(store.delete(id)))));
+    await root.AISystem6StoragePort.writeBatch(
+      list.map((id) => ({ op: 'delete', store: DOCUMENT_STORE, key: id })),
+    );
     return list.length;
   }
 
@@ -289,7 +271,7 @@
     const name = String(folderName || '').trim();
     if (!name) return null;
     const folders = draft.chatFolders;
-    const display = (value) => (typeof displayFolderName === 'function' ? displayFolderName(value) : value);
+    const display = (value) => (typeof window.AISystem6ProjectDisk.displayFolderName === 'function' ? window.AISystem6ProjectDisk.displayFolderName(value) : value);
     const lower = name.toLowerCase();
     const found = folders.find((folder) => folder && folder.projectId === projectId && !folder.parentId
       && (String(folder.name || '').toLowerCase() === lower || String(display(folder.name) || '').toLowerCase() === lower));
@@ -540,20 +522,21 @@
    */
   async function sweepDocuments({ now = Date.now(), graceMs = SWEEP_GRACE_MS } = {}) {
     const referenced = referencedDocumentIds();
-    const keys = await withDocumentStore('readonly', (store) => request(store.getAllKeys()));
+    const keys = await root.AISystem6StoragePort.keys(DOCUMENT_STORE);
     const candidates = (keys || []).filter((id) => !referenced.has(id));
     if (!candidates.length) return 0;
-    return withDocumentStore('readwrite', async (store) => {
-      let removed = 0;
-      for (const id of candidates) {
-        const row = await request(store.get(id));
-        if (!row) continue;
-        if (now - (Date.parse(row.updatedAt) || 0) < graceMs) continue;
-        await request(store.delete(id));
-        removed += 1;
-      }
-      return removed;
+    const rows = await root.AISystem6StoragePort.readBatch(
+      candidates.map((id) => ({ store: DOCUMENT_STORE, key: id })),
+    );
+    const removals = [];
+    rows.forEach((result, index) => {
+      const row = result.ok ? /** @type {{ updatedAt?: string } | undefined} */ (result.value) : undefined;
+      if (!row) return;
+      if (now - (Date.parse(row.updatedAt || '') || 0) < graceMs) return;
+      removals.push({ op: 'delete', store: DOCUMENT_STORE, key: candidates[index] });
     });
+    if (removals.length) await root.AISystem6StoragePort.writeBatch(removals);
+    return removals.length;
   }
 
   root.AISystem6NativeBinaries = Object.freeze({

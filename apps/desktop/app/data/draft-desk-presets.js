@@ -1,3 +1,4 @@
+// @ts-check
 // Draft Desk presets keep author-specific editorial knowledge outside the
 // reusable Draft Desk engine. Scenario selection remains the existing UI.
 
@@ -86,26 +87,51 @@ const presets = Object.freeze({
   }),
 });
 
+/**
+ * @param {string} [scenario]
+ * @returns {any}
+ */
 function draftDeskPresetForScenario(scenario = "first-day-hands-on") {
-  return presets[DRAFT_DESK_PRESET_SCENARIOS[scenario] || "generic-bili"] || presets["generic-bili"];
+  const scenarioKey = /** @type {keyof typeof DRAFT_DESK_PRESET_SCENARIOS} */ (scenario);
+  const presetKey = DRAFT_DESK_PRESET_SCENARIOS[scenarioKey] || "generic-bili";
+  return presets[/** @type {keyof typeof presets} */ (presetKey)] || presets["generic-bili"];
 }
 
+/**
+ * @param {any} preset
+ * @param {string} kind
+ * @param {string} [language]
+ * @returns {string}
+ */
 function draftDeskPresetLensNote(preset, kind, language = "en") {
   return String(preset?.lenses?.[kind]?.[language === "zh" ? "zh" : "en"] || "");
 }
 
+/**
+ * @param {any} preset
+ * @param {string} kind
+ * @param {string} [language]
+ * @returns {string}
+ */
 function draftDeskPresetCommandLabel(preset, kind, language = "en") {
   return String(preset?.commandLabels?.[kind]?.[language === "zh" ? "zh" : "en"] || "");
 }
 
+/**
+ * @param {any} preset
+ * @param {string} [text]
+ * @param {string} [excerpt]
+ * @returns {{ editorial: unknown[], materialLedger: string[], adoptionRows: unknown[][] }}
+ */
 function inferDraftDeskPresetSignals(preset, text = "", excerpt = "") {
   const value = String(text || "");
+  /** @type {{ editorial: unknown[], materialLedger: string[], adoptionRows: unknown[][] }} */
   const signals = { editorial: [], materialLedger: [], adoptionRows: [] };
-  (preset?.strategyDetectors || []).forEach((detector) => {
+  (preset?.strategyDetectors || []).forEach((/** @type {any} */ detector) => {
     if (!detector.pattern.test(value)) return;
     signals.editorial.push(...(detector.editorial || []));
-    signals.materialLedger.push(...(detector.materialLedger || []).map((line) => `${line}；原话：${excerpt}`));
-    signals.adoptionRows.push(...(detector.adoptionRows || []).map((row) => [...row]));
+    signals.materialLedger.push(...(detector.materialLedger || []).map((/** @type {unknown} */ line) => `${line}；原话：${excerpt}`));
+    signals.adoptionRows.push(...(detector.adoptionRows || []).map((/** @type {unknown[]} */ row) => [...row]));
   });
   return signals;
 }

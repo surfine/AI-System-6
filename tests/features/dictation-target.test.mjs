@@ -6,7 +6,9 @@
 // DOM: captured position, safe field types, refusal instead of a silent
 // re-route, one edit transaction, and plain text in.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
 
 const test = createFeatureTest("dictation-target");
 
@@ -132,7 +134,8 @@ function fakeEnvironment() {
     AbortSignal,
     console,
     navigator: { clipboard: { writeText: () => Promise.resolve() } },
-  });
+  })
+installTrBridge(context);;
   return { context, documentStub, byId, make, dispatched, FakeElement, FakeInput, FakeTextArea, created };
 }
 
@@ -184,11 +187,21 @@ function loadService() {
   // app.js owns the pad's own globals; the boot scope has to have them before
   // the pad is loaded, or a module-level read throws instead of seeing null.
   vm.runInContext("var dictationInputTarget = null; var dictationIntentDestination = 'assistant';", context);
+  // teachtext-accessories is loaded by the boot bundle; this world loads the
+  // dictation modules alone, so the namespace resolves its own stubs at call
+  // time (missing members stay undefined, never a no-op).
+  const accessoriesBridge = new Proxy({}, {
+    get: (_, key) => (typeof context[key] === "function" ? (...args) => context[key](...args) : undefined),
+  });
+  context.AISystem6Accessories = accessoriesBridge;
+  context.window.AISystem6Accessories = accessoriesBridge;
   vm.runInContext(read("app/core/dictation-shape.js"), context);
   vm.runInContext(read("app/core/markdown-editor.js"), context);
-  vm.runInContext(read("app/features/dictation.js"), context);
+  // The service and the pad reach each other's private state (the captured target);
+  // this world runs them as one script, the way the page ran them before they were wrapped.
+  vm.runInContext(unwrapSeamModule(read("app/features/dictation.js")), context);
   vm.runInContext(read("app/core/dictation-session.js"), context);
-  vm.runInContext(read("app/features/dictation-pad.js"), context);
+  vm.runInContext(unwrapSeamModule(read("app/features/dictation-pad.js")), context);
   // Top-level `let` in a script is a lexical binding, not a property of the
   // global object, so the captured snapshot has to be written from inside the
   // same scope the service reads it from.
@@ -460,8 +473,8 @@ const withWindow = (element, name) => {
   const pad = read("app/features/dictation-pad.js");
   test.assert(!/dictationStoreName|dictationPreferencesStoreName/.test(config), "P05: no store is added for dictation");
   test.assert(/DICTATION_PREFS_KEY = "dictation\.preferences\.v1"/.test(pad), "P05: the preference key is versioned");
-  test.assert(/keyvalStoreName/.test(pad) && /put\(prefs, DICTATION_PREFS_KEY\)/.test(pad),
-    "P05: it is written through the existing keyval facade");
+  test.assert(/keyvalStoreName/.test(pad) && /putKeyed\(keyvalStoreName, prefs, DICTATION_PREFS_KEY\)/.test(pad),
+    "P05: it is written through the storage port's keyval");
   const prefs = world.context.normalizeDictationPreferences
     ? world.context.normalizeDictationPreferences({ version: 1, autoCleanOnStop: true, terms: ["AI System 6"], transcript: "不该在这里", cleaned: "也不该" })
     : null;

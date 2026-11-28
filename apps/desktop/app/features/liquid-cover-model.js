@@ -1,3 +1,4 @@
+// @ts-check
 // Cover Glass, the parts that are pure: the compositing plan, the cover
 // document, and the canvas variants.
 //
@@ -40,26 +41,36 @@
   const COVER_VERSION = 1;
   const COVER_ARTIFACT_KIND = "cover";
 
-  const clamp = (value, min, max, fallback) => {
+  const clamp = (/** @type {any} */ value, /** @type {any} */ min, /** @type {any} */ max, /** @type {any} */ fallback) => {
     const number = Number(value);
     return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
   };
+  /** @param {any} value @param {string} [fallback] @param {number} [limit] @returns {string} */
   const text = (value, fallback = "", limit = 200) => (typeof value === "string" ? value : fallback).slice(0, limit);
-  const oneOf = (value, list, fallback) => (list.includes(value) ? value : fallback);
+  const oneOf = (/** @type {any} */ value, /** @type {any} */ list, /** @type {any} */ fallback) => (list.includes(value) ? value : fallback);
 
   // ---- stack layers --------------------------------------------------------
 
+  /**
+   * @param {any} [raw]
+   * @returns {any}
+   */
   function normalizeAdjust(raw) {
     const type = oneOf(raw && raw.type, ADJUST_TYPES, "brightnessContrast");
+    /** @type {any} */
     const out = { type };
-    for (const [key, fallback] of Object.entries(ADJUST_DEFAULTS[type])) {
-      const [min, max] = ADJUST_RANGES[key];
+    for (const [key, fallback] of Object.entries(/** @type {any} */ (ADJUST_DEFAULTS)[type])) {
+      const [min, max] = /** @type {any} */ (/** @type {Record<string, number[]>} */ (ADJUST_RANGES)[key] || [0, 1]);
       out[key] = clamp(raw && raw[key], min, max, fallback);
     }
     return out;
   }
 
   /** An adjustment that changes nothing is dropped from the plan. */
+  /**
+   * @param {any} [adjust]
+   * @returns {any}
+   */
   function adjustIsIdentity(adjust) {
     if (!adjust) return true;
     if (adjust.type === "blur") return !(adjust.radius > 0);
@@ -72,10 +83,15 @@
    * build: unknown fields are dropped, numbers are clamped, and a layer
    * that cannot be understood becomes null.
    */
+  /**
+   * @param {any} [raw]
+   * @returns {any}
+   */
   function normalizeStackLayer(raw) {
     if (!raw || typeof raw !== "object" || typeof raw.id !== "string" || !raw.id) return null;
     const kind = raw.kind === "adjust" ? "adjust" : raw.kind === "picture" ? "picture" : "";
     if (!kind) return null;
+    /** @type {any} */
     const layer = {
       id: text(raw.id, "", 80),
       kind,
@@ -105,6 +121,10 @@
 
   // ---- the compositing plan -----------------------------------------------
 
+  /**
+   * @param {any} [layer]
+   * @returns {any}
+   */
   function placementOf(layer) {
     return { mode: layer.placement || "free", x: layer.x, y: layer.y, scale: layer.scale, rotation: layer.rotation || 0 };
   }
@@ -114,8 +134,17 @@
    * `below` is the ids already drawn beneath (earlier planes included): an
    * adjustment layer applies to those, and to nothing above it.
    */
+  /**
+   * @param {any} [layers]
+   * @param {any} [below]
+   * @param {any} [issues]
+   * @param {any} [isReady]
+   * @returns {any}
+   */
   function planSide(layers, below, issues, isReady) {
+    /** @type {any[]} */
     const steps = [];
+    /** @type {any} */
     let base = null; // nearest layer below with clip off: the clipping base
     for (const layer of layers) {
       if (!layer.clip) base = layer;
@@ -162,15 +191,17 @@
   function compositingPlan(input) {
     const stack = (input && input.stack) || [];
     const slot = clamp(input && input.glassSlot, 0, stack.length, 0) | 0;
+    /** @type {any[]} */
     const issues = [];
+    /** @type {any[]} */
     const below = [];
     const backdrop = planSide(stack.slice(0, slot), below, issues, input && input.isReady);
     below.push("glass");
     const foreground = planSide(stack.slice(slot), below, issues, input && input.isReady);
     const order = [
-      ...backdrop.filter((step) => step.op === "picture").map((step) => step.id),
+      ...backdrop.filter((/** @type {any} */ step) => step.op === "picture").map((/** @type {any} */ step) => step.id),
       "glass",
-      ...foreground.filter((step) => step.op === "picture").map((step) => step.id),
+      ...foreground.filter((/** @type {any} */ step) => step.op === "picture").map((/** @type {any} */ step) => step.id),
     ];
     return { backdrop, foreground, issues, order };
   }
@@ -180,23 +211,37 @@
   const GLASS_LAYOUT_KEYS = Object.freeze(["cx", "cy", "fontSize", "rotation"]);
   const STACK_LAYOUT_KEYS = Object.freeze(["x", "y", "scale", "rotation", "placement"]);
 
+  /**
+   * @param {any} [item]
+   * @returns {any}
+   */
   function layoutKeysFor(item) {
     return item && (item.kind === "picture") ? STACK_LAYOUT_KEYS : item && item.kind === "adjust" ? [] : GLASS_LAYOUT_KEYS;
   }
 
   /** The arrangement of every layer: only where things sit, never what they are. */
+  /**
+   * @param {any} [items]
+   * @returns {any}
+   */
   function captureLayout(items) {
+    /** @type {Record<string, any>} */
     const layout = {};
     for (const item of items || []) {
       if (!item || !item.id) continue;
       const entry = {};
-      for (const key of layoutKeysFor(item)) entry[key] = item[key];
+      for (const key of layoutKeysFor(item)) /** @type {any} */ (entry)[key] = item[key];
       layout[item.id] = entry;
     }
     return layout;
   }
 
   /** Write an arrangement back onto the same layer objects; identity is kept. */
+  /**
+   * @param {any} [items]
+   * @param {any} [layout]
+   * @returns {any}
+   */
   function applyLayout(items, layout) {
     for (const item of items || []) {
       const entry = layout && layout[item.id];
@@ -212,6 +257,7 @@
    * what the writer did there.
    *
    * @param {Record<string, { w: number, h: number, layout: object }>} variants mutated
+   * @param {any} [fromKey] @param {any} [toKey] @param {any} [items] @param {any} [dims]
    */
   function switchVariant(variants, fromKey, toKey, items, dims) {
     if (fromKey && variants[fromKey]) variants[fromKey].layout = captureLayout(items);
@@ -233,8 +279,13 @@
     "shapeKind", "shapeAssetId", "hidden", "locked",
   ]);
 
+  /**
+   * @param {any} [raw]
+   * @returns {any}
+   */
   function normalizeGlassLayer(raw) {
     if (!raw || typeof raw !== "object" || typeof raw.id !== "string" || !raw.id) return null;
+    /** @type {Record<string, any>} */
     const layer = {};
     for (const key of GLASS_FIELDS) if (raw[key] !== undefined && raw[key] !== null) layer[key] = raw[key];
     layer.id = text(raw.id, "", 80);
@@ -258,6 +309,10 @@
     return layer;
   }
 
+  /**
+   * @param {any} [raw]
+   * @returns {any}
+   */
   function normalizeBackground(raw) {
     if (!raw || typeof raw !== "object") return null;
     return {
@@ -267,13 +322,18 @@
     };
   }
 
-  const hexOk = (value, fallback) => (typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback);
+  const hexOk = (/** @type {any} */ value, /** @type {any} */ fallback) => (typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback);
 
   /**
    * Everything a cover is, as plain JSON. Pictures are referenced by their
    * imageAttachments id; nothing here holds pixels.
    */
+  /**
+   * @param {any} [state]
+   * @returns {any}
+   */
   function serializeCover(state) {
+    /** @type {any} */
     const doc = {
       v: COVER_VERSION,
       id: text(state.id, "", 80),
@@ -302,7 +362,7 @@
       doc.variants[doc.variant] = { w: clamp(state.w, 64, 20000, 1280), h: clamp(state.h, 64, 20000, 720), layout: {} };
     }
     doc.variants[doc.variant].layout = captureLayout([
-      ...doc.stack.map((layer) => ({ ...layer })),
+      ...doc.stack.map((/** @type {any} */ layer) => ({ ...layer })),
       ...doc.layers,
     ]);
     return JSON.parse(JSON.stringify(doc));
@@ -311,6 +371,7 @@
   /**
    * @returns {{ ok: boolean, doc?: object, reason?: string }}
    */
+  /** @param {any} value @returns {any} */
   function parseCover(value) {
     let raw = value;
     if (typeof raw === "string") {
@@ -321,6 +382,7 @@
     const layers = (Array.isArray(raw.layers) ? raw.layers : []).map(normalizeGlassLayer).filter(Boolean);
     if (!layers.length && !(Array.isArray(raw.stack) && raw.stack.length)) return { ok: false, reason: "empty" };
     const stack = (Array.isArray(raw.stack) ? raw.stack : []).map(normalizeStackLayer).filter(Boolean);
+    /** @type {Record<string, any>} */
     const variants = {};
     for (const [key, variant] of Object.entries(raw.variants && typeof raw.variants === "object" ? raw.variants : {})) {
       if (!variant || typeof variant !== "object") continue;
@@ -332,6 +394,7 @@
     }
     const variantKey = text(raw.variant, Object.keys(variants)[0] || "16:9", 12);
     if (!variants[variantKey]) variants[variantKey] = { w: 1280, h: 720, layout: {} };
+    /** @type {Record<string, any>} */
     const controls = {};
     for (const [key, entry] of Object.entries(raw.glass && raw.glass.controls ? raw.glass.controls : {})) {
       if (/^lc-[a-z-]+$/.test(key) && (typeof entry === "string" || typeof entry === "number" || typeof entry === "boolean")) controls[key] = entry;
@@ -354,7 +417,7 @@
       },
     };
     // Layout entries that name no layer are dropped; layer colours are kept sane.
-    const ids = new Set([...stack.map((l) => l.id), ...layers.map((l) => l.id)]);
+    const ids = new Set([...stack.map((/** @type {any} */ l) => l.id), ...layers.map((/** @type {any} */ l) => l.id)]);
     for (const variant of Object.values(doc.variants)) {
       for (const id of Object.keys(variant.layout)) if (!ids.has(id)) delete variant.layout[id];
     }
@@ -366,6 +429,10 @@
   }
 
   /** Every imageAttachments id a document needs. */
+  /**
+   * @param {any} [doc]
+   * @returns {any}
+   */
   function coverAssetIds(doc) {
     const ids = new Set();
     if (doc.background && doc.background.assetId) ids.add(doc.background.assetId);
@@ -380,24 +447,26 @@
   /**
    * The readable body of the saved file: what a person sees if the cover is
    * opened as plain text. The layer JSON rides on the document beside it.
-   * @param {object} doc
+   * @param {any} doc
    * @param {Record<string, string>} [labels]
    */
   function coverMarkdown(doc, labels = {}) {
-    const L = (key, fallback) => labels[key] || fallback;
+    const L = (/** @type {any} */ key, /** @type {any} */ fallback) => labels[key] || fallback;
     const variant = doc.variants[doc.variant] || { w: 0, h: 0 };
     const lines = [`# ${doc.title || L("cover", "Cover")}`, ""];
     lines.push(`- ${L("size", "Size")}: ${variant.w} × ${variant.h} (${doc.variant})`);
     const sizes = Object.keys(doc.variants);
     if (sizes.length > 1) lines.push(`- ${L("variants", "Sizes")}: ${sizes.join(", ")}`);
     lines.push("", `## ${L("layers", "Layers")} (${L("top_first", "top first")})`, "");
+    /** @type {any[]} */
     const rows = [];
-    doc.stack.forEach((layer, index) => {
+    doc.stack.forEach((/** @type {any} */ layer, /** @type {any} */ index) => {
       if (index === doc.glassSlot) rows.push({ glass: true });
       rows.push({ layer });
     });
     if (doc.glassSlot >= doc.stack.length) rows.push({ glass: true });
     // The glass band lists its own layers, top first, at the place it sits.
+    /** @type {any[]} */
     const out = [];
     for (const row of rows.reverse()) {
       if (row.glass) {
@@ -423,7 +492,7 @@
     return [...lines, ...out, ""].join("\n");
   }
 
-  root.AISystem6CoverModel = Object.freeze({
+  /** @type {any} */ (root).AISystem6CoverModel = Object.freeze({
     BLEND_MODES, ADJUST_TYPES, ADJUST_DEFAULTS, ADJUST_RANGES, PLACEMENTS, ROLES,
     COVER_VERSION, COVER_ARTIFACT_KIND,
     normalizeStackLayer, normalizeAdjust, adjustIsIdentity,
@@ -431,4 +500,4 @@
     captureLayout, applyLayout, switchVariant,
     serializeCover, parseCover, coverAssetIds, coverMarkdown,
   });
-})(typeof window !== "undefined" ? window : globalThis);
+})(/** @type {any} */ (typeof window !== "undefined" ? window : globalThis));

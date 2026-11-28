@@ -29,7 +29,7 @@ test("recovery maps each real state to its existing entry, never a re-summon", (
   // The entry names an identity (name, instance); the element it resolves goes
   // through the same shared restore path. A bare (name) call resolves to the
   // kind's main instance — every row on today's desk.
-  assert.match(body, /restoreApplicationWindow\(getWindowInstance\(name, instance\)\)/);
+  assert.match(body, /restoreApplicationWindow\(AISystem6WindowManager\.getWindowInstance\(name, instance\)\)/);
   // No unconditional openWindow: an already-open window is brought back, not
   // summoned, so the writing route's summon / restore exclusivity holds.
   assert.doesNotMatch(body, /openWindow\s*\(/);
@@ -105,6 +105,7 @@ test("browse keeps the search caret, links real options, respects IME and commit
   });
   const raised = [];
   h.context.focusWindow = (win) => raised.push(win.dataset.window);
+  h.context.AISystem6WindowManager = { ...h.context.AISystem6WindowManager, focusWindow: h.context.focusWindow };
   h.context.getWindow = (name) => wins.find((win) => win.dataset.window === name) || null;
   const caller = create("input");
   h.document.body.append(caller);

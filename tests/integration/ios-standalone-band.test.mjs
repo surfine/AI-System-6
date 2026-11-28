@@ -138,12 +138,44 @@ try {
           barTop: Math.round(rect.top),
           barBottom: Math.round(rect.bottom),
           position: getComputedStyle(bar).position,
+          display: getComputedStyle(bar).display,
           intruding: controls.filter((box) => box.top < insetTop - 1 && box.bottom > 1).length,
         };
       }, surface.inset.top);
       const where = `${surface.name} · ${appearance}`;
+      // The band must not show what is behind the document. Black then white
+      // page canvas, same photograph: any difference is the see-through part
+      // of the shell's own fill. The probe sits on the html element, behind
+      // every layer the app paints, so a band filled by the body's background
+      // (NextStep's) is opaque and a band left to the page canvas is not.
+      const assertBandOpaque = async () => {
+        const clip = { x: 0, y: 0, width: surface.width, height: Math.round(surface.inset.top) };
+        const shot = async (color) => {
+          await page.evaluate((value) => { document.documentElement.style.backgroundColor = value; }, color);
+          await page.waitForTimeout(120);
+          return page.screenshot({ clip });
+        };
+        const dark = await shot("#000000");
+        const light = await shot("#ffffff");
+        await page.evaluate(() => { document.documentElement.style.backgroundColor = ""; });
+        assert(Buffer.compare(dark, light) === 0, `${where}: the band is opaque — a black canvas and a white canvas photograph the same`);
+      };
       if (!surface.inset.top) {
-        assert(geometry.barTop === 0 && geometry.intruding === 0, `${where}: the bar sits at the top with nothing painted over it`);
+        // No system band on this surface; the NextStep shell has no Classic
+        // bar to place at the top, so only the Classic appearances are asked.
+        if (appearance !== "nextstep") {
+          assert(geometry.barTop === 0 && geometry.intruding === 0, `${where}: the bar sits at the top with nothing painted over it`);
+        }
+        continue;
+      }
+      if (appearance === "nextstep") {
+        // The NextStep desktop shell owns its own top chrome: above 861px it
+        // hides the Classic menu bar and paints its own controls in the
+        // safe-area band (69-nextstep-appearance.css, nextstep-shell.css).
+        // Its controls there are the shell's, so the Classic rule "no control
+        // inside the band" does not apply; the band still must not show the
+        // desk, which is what the system inset exists to guarantee.
+        await assertBandOpaque();
         continue;
       }
       assert(
@@ -151,26 +183,7 @@ try {
         `${where}: the menu bar covers the ${surface.inset.top}px band (${geometry.barTop}..${geometry.barBottom}, ${geometry.position})`,
       );
       assert(geometry.intruding === 0, `${where}: no control is painted inside the band`);
-
-      // The band must not show what is behind it. Black desk, then white desk,
-      // same photograph: any difference is the see-through half of the fill.
-      await page.evaluate(() => {
-        if (document.getElementById("band-probe")) return;
-        const back = document.createElement("div");
-        back.id = "band-probe";
-        back.style.cssText = "position:fixed;inset:0;z-index:5;background:#000;pointer-events:none";
-        document.body.prepend(back);
-      });
-      const clip = { x: 0, y: 0, width: surface.width, height: Math.round(surface.inset.top) };
-      const shot = async (color) => {
-        await page.evaluate((value) => { document.getElementById("band-probe").style.background = value; }, color);
-        await page.waitForTimeout(120);
-        return page.screenshot({ clip });
-      };
-      const dark = await shot("#000000");
-      const light = await shot("#ffffff");
-      await page.evaluate(() => document.getElementById("band-probe")?.remove());
-      assert(Buffer.compare(dark, light) === 0, `${where}: the band is opaque — a white desk behind the bar photographs the same as a black one`);
+      await assertBandOpaque();
     }
     await context.close();
   }

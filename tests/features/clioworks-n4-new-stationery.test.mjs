@@ -142,13 +142,16 @@ function fakeIndexedDB() {
 
 const config = read("app/core/config.js");
 const projectDisk = read("app/features/project-disk.js");
-const openAppDbSource = projectDisk.slice(projectDisk.indexOf("function idbRequest(request) {"), projectDisk.indexOf("// ----- the Basin's line-network plans"));
+const storagePortSource = read("app/core/storage-port.js");
+const referenceHelpersSource = projectDisk.slice(
+  projectDisk.indexOf("async function getStoredProjectReferences"),
+  projectDisk.indexOf("// ----- the Basin's line-network plans"));
 const storeNames = Object.fromEntries([...config.matchAll(/(\w+StoreName): "(\w+)"/g)].map((match) => [match[1], match[2]]));
 const dbVersion = Number(config.match(/indexedDbVersion: (\d+)/)[1]);
 const STORES = ["projectReferences", "keyval", "projects", "scraps", "trashItems", "chatFolders", "chatFiles", "cities", "bonsaiCities", "imageAttachments", "transitPlans", "nativeDocuments"];
 
 function seedDb(idb) {
-  idb.seed("ai-system-6-db", dbVersion, Object.fromEntries(STORES.map((name) => [name, {
+  idb.seed("ai-system-6-store", dbVersion, Object.fromEntries(STORES.map((name) => [name, {
     keyPath: name === "keyval" ? null : name === "trashItems" ? null : "id",
     indexes: name === "projectReferences" ? { projectId: "projectId" } : {},
     autoIncrement: name === "trashItems",
@@ -161,7 +164,7 @@ function desk(idb) {
   const log = { opened: [], status: [], current: null, saveFails: false };
   Object.assign(ctx, {
     indexedDB: idb,
-    indexedDbName: "ai-system-6-db",
+    indexedDbName: "ai-system-6-store",
     indexedDbVersion: dbVersion,
     ...storeNames,
     btoa, atob,
@@ -213,16 +216,19 @@ function desk(idb) {
   });
   ctx.saveDeskState = async () => {
     if (log.saveFails) return false;
-    const db = await ctx.openAppDb();
-    try {
-      await ctx.AISystem6StorageTransactions.runTransaction(db, ["chatFiles", "chatFolders", "trashItems"], "readwrite", async (tx) => {
-        for (const file of ctx.chatFiles) await ctx.idbRequest(tx.objectStore("chatFiles").put(file));
-        for (const folder of ctx.chatFolders) await ctx.idbRequest(tx.objectStore("chatFolders").put(folder));
-      });
-      return true;
-    } finally { db.close(); }
+    await ctx.AISystem6StoragePort.writeBatch([
+      ...ctx.chatFiles.map((item) => ({ op: "put", store: "chatFiles", value: item })),
+      ...ctx.chatFolders.map((item) => ({ op: "put", store: "chatFolders", value: item })),
+      ...ctx.trashItems.map((item) => ({ op: "put", store: "trashItems", value: item })),
+    ]);
+    return true;
   };
-  vm.runInContext(openAppDbSource, ctx, { filename: "project-disk.js#openAppDb" });
+  vm.runInContext(storagePortSource, ctx, { filename: "app/core/storage-port.js" });
+  vm.runInContext(referenceHelpersSource, ctx, { filename: "project-disk.js#references" });
+  ctx.idbRequest = (request) => new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
   loadScripts(ctx, [
     "app/core/storage-transactions.js",
     "app/core/state-stores.js",
@@ -239,9 +245,7 @@ function desk(idb) {
 
 /** Claim the durable write fence the way a writing window does. */
 async function claimFence(ctx) {
-  const db = await ctx.openAppDb();
-  const fence = await ctx.AISystem6StorageTransactions.claimWriteFence(db, "n4-test");
-  db.close();
+  const fence = await ctx.AISystem6StorageTransactions.claimWriteFence("n4-test");
   ctx.AISystem6WriteLease = { assertCanWrite: () => fence };
 }
 
@@ -252,12 +256,12 @@ async function partText(ctx, handle, name) {
   return entry ? ctx.L.zip.decode(await entry.bytes()) : "";
 }
 
-const run = async () => {
+const contract = async () => {
   const idb = fakeIndexedDB();
   seedDb(idb);
   const { ctx, log, api, store } = desk(idb);
   await claimFence(ctx);
-  const rows = () => idb.databases.get("ai-system-6-db").stores.get("nativeDocuments").records;
+  const rows = () => idb.databases.get("ai-system-6-store").stores.get("nativeDocuments").records;
 
   // 1. Three blanks, each opened by its desk adapter: the bytes are real documents.
   const blanks = {};
@@ -318,7 +322,7 @@ const run = async () => {
   // 4. The linked hidden text source, exactly as N0 makes one for a saved document.
   {
     const item = blanks.docx.item;
-    const stored = idb.databases.get("ai-system-6-db").stores.get("projectReferences").records.get(item.referenceId);
+    const stored = idb.databases.get("ai-system-6-store").stores.get("projectReferences").records.get(item.referenceId);
     test.assert(item.referenceId && stored && stored.officeFileId === item.id,
       "each new document names its linked source, and the source names it back");
     test.assert(Array.isArray(stored.chunks) && stored.body === "",
@@ -354,7 +358,7 @@ const run = async () => {
     // Opening the pad never edits it: an 未命名 copy with the same bytes in its OWN row.
     const padBytesSha = sha(new Uint8Array(rows().get(blanks.pptx.item.nativeDocumentId).bytes));
     const beforeFiles = ctx.chatFiles.length;
-    const copyPromise = ctx.openProjectFileWithStationery(blanks.pptx.item);
+    const copyPromise = ctx.AISystem6FinderObjects.openProjectFileWithStationery(blanks.pptx.item);
     const copy = await copyPromise;
     test.assert(!!copy && copy.id !== blanks.pptx.item.id && copy.name === "未命名.pptx" && copy.stationery !== true && ctx.chatFiles.length === beforeFiles + 1,
       "opening a marked pad makes a fresh 未命名 copy that is not itself a pad");
@@ -364,7 +368,7 @@ const run = async () => {
     test.assert(rows().get(blanks.pptx.item.nativeDocumentId) && sha(new Uint8Array(rows().get(blanks.pptx.item.nativeDocumentId).bytes)) === padBytesSha
       && log.opened.at(-1).surface === "clioStage" && log.opened.at(-1).meta.mountedName === store.projectHandle(copy.id),
       "the pad keeps its own bytes untouched, and the copy opens in ClioStage");
-    const copyReference = idb.databases.get("ai-system-6-db").stores.get("projectReferences").records.get(copy.referenceId);
+    const copyReference = idb.databases.get("ai-system-6-store").stores.get("projectReferences").records.get(copy.referenceId);
     test.assert(copy.referenceId && copyReference?.officeFileId === copy.id,
       "the copy is a real document: it gets its own linked source too");
 
@@ -378,21 +382,39 @@ const run = async () => {
   // 7. The desk wiring the vm above stands in for: menus, scopes, lazy loading.
   {
     const menus = read("app/data/menus.js");
-    const chart = read("app/features/clio-chart.js");
-    const write = read("app/features/clio-write.js");
-    const runtime = read("app/core/desktop-runtime.js");
     const actionsSource = read("app/core/actions.js");
     const configSource = read("app/core/config.js");
     test.assert(/menuItem\("new-office-document", "new_office_document"\)/.test(menus),
       "the Finder's File menu carries 新建 Office 文稿… with no key equivalent (⌘N stays New Folder)");
     test.assert(/menuItem\("new-office-document", "office_new_blank", "new-office-document"\)/.test(menus) && /menuItem\("office-save-as-stationery", "office_save_as_stationery"\)/.test(menus),
       "ClioStage's File menu carries 新建… ⌘N and 存为文具…");
-    test.assert(/menuItem\("new-office-document", "office_new_blank", "new-office-document"\)/.test(chart) && /office-save-as-stationery[\s\S]{0,80}cwk-on/.test(chart),
-      "ClioChart's File menu carries 新建… ⌘N always and 存为文具… while a workbook is mounted");
-    test.assert(/editRow\('new-office-document', 'office_new_blank', 'new-office-document'\)/.test(write) && /office-save-as-stationery/.test(write),
-      "ClioWrite's File menu carries both rows");
-    test.assert(/\(item\.type === "text" \|\| item\.type === "chat" \|\| item\.type === "office"\)/.test(runtime),
-      "Get Info's 文具 checkbox is offered for office items");
+    // ClioChart's File menu (新建… ⌘N always, 存为文具… while a workbook is mounted)
+    // is read from the booted desk in clio-chart.test.mjs.
+    {
+      const surface = await (await import("../helpers/clio-write-surface.mjs")).bootClioWriteSurface();
+      const fileRow = (action) => surface.row("file", action);
+      test.assert(fileRow("new-office-document")?.labelKey === "office_new_blank" && fileRow("new-office-document")?.shortcutId === "new-office-document"
+        && fileRow("office-save-as-stationery")?.labelKey === "office_save_as_stationery",
+      "ClioWrite's File menu carries 新建… (⌘N) and 存为文具…");
+      test.assert(surface.actions("file").indexOf("new-office-document") === 0 && surface.actions("file").indexOf("office-save-as-stationery") > surface.actions("file").indexOf("clio-write-revert"),
+        "新建… leads the menu and 存为文具… follows 复原");
+    }
+    // The stationery checkbox is offered for exactly the editable project
+    // types; the window is run through the booted desk (ticket 5).
+    {
+      const { createFileInfoVm, showFile } = await import("../helpers/file-info-vm.mjs");
+      const vmw = await createFileInfoVm();
+      const disabled = async (id) => {
+        await showFile(vmw, id);
+        return vmw.run('document.getElementById("info-file-stationery").disabled');
+      };
+      test.assert(
+        (await disabled("fi-text")) === false && (await disabled("fi-chat")) === false && (await disabled("fi-office")) === false,
+        "Get Info's 文具 checkbox is offered for text, chat and office items",
+      );
+      test.assert((await disabled("fi-folder")) === true, "and not for a folder");
+      test.assert((await disabled("fi-clip")) === true, "and not for a derived artifact");
+    }
     test.assert(configSource.includes('"app/features/office-new.js", "AISystem6OfficeNew"'),
       "office-new is a lazy module with its loader beside the other system loaders");
     test.assert(actionsSource.includes('"new-office-document":')
@@ -411,28 +433,35 @@ const run = async () => {
     test.assert(JSON.stringify(scopeOf("new-office-document")) === JSON.stringify(["clioWrite", "clioChart", "clioStage"]),
       "the new ⌘N entry reaches exactly the three editors");
 
+    // The shortcut hands its command's id to the desk's one dispatcher (private
+    // to actions.js). What it dispatched is read off the command table the
+    // dispatcher consults: each ⌘N command is replaced by a recorder, so the
+    // press says which command it reached without running any of them.
     boot.run(`
       globalThis.__actions = [];
-      handleAction = (action) => { __actions.push(action); };
+      ["new-document", "new-office-document", "start-new-clio-chat", "new-folder"].forEach((id) => {
+        window.AISystem6Runtime.registerCommand(id, { handler: () => { __actions.push(id); }, isAvailable: () => true });
+      });
     `);
-    const pressed = (appId) => {
+    const pressed = async (appId) => {
       boot.run(`__actions.length = 0; activeAppId = ${JSON.stringify(appId)};`);
       boot.fireKeydown(boot.document.body, { key: "n", metaKey: true });
+      await boot.settleBoot();
       return boot.run("__actions");
     };
-    test.assert(pressed("clioWrite")[0] === "new-office-document" && pressed("clioChart")[0] === "new-office-document" && pressed("clioStage")[0] === "new-office-document",
+    test.assert((await pressed("clioWrite"))[0] === "new-office-document" && (await pressed("clioChart"))[0] === "new-office-document" && (await pressed("clioStage"))[0] === "new-office-document",
       "pressing ⌘N in ClioWrite, ClioChart and ClioStage dispatches the new Office document command");
-    test.assert(pressed("teachText")[0] === "new-document" && pressed("quickDraft")[0] === "new-document",
+    test.assert((await pressed("teachText"))[0] === "new-document" && (await pressed("quickDraft"))[0] === "new-document",
       "⌘N in TeachText and Quick Draft still makes a text document");
-    test.assert(pressed("clioTalk")[0] === "start-new-clio-chat", "⌘N in ClioTalk still starts a new conversation");
-    const finder = pressed("finder");
+    test.assert((await pressed("clioTalk"))[0] === "start-new-clio-chat", "⌘N in ClioTalk still starts a new conversation");
+    const finder = await pressed("finder");
     test.assert(finder[0] === "new-folder" || finder.length === 0,
       "⌘N in the Finder keeps its own meaning (New Folder in the classic eras), never the Office command");
     test.assert(!finder.includes("new-office-document"), "the Finder's ⌘N never reaches the Office new command");
   }
 };
 
-run().then(() => test.finish(), (error) => {
+contract().then(() => test.finish(), (error) => {
   test.assert(false, `contract threw: ${error && error.stack || error}`);
   test.finish();
 });

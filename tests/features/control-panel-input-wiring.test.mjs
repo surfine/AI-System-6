@@ -26,7 +26,16 @@ const test = createFeatureTest("control-panel-input-wiring");
 {
   const vmw = createAppBootVm();
   const ctx = vmw.context;
-  await ctx.handleAction("open-control");
+  test.assert(
+    vmw.run("window.AISystem6LocalLMStudioLoaded !== true"),
+    "the local model client stays out of the boot bundle until a local-model surface opens",
+  );
+  await vmw.run("refreshControlPanelModels()");
+  test.assert(
+    vmw.run("window.AISystem6LocalLMStudioLoaded === true"),
+    "opening the model panel loads the local model client on demand",
+  );
+  await ctx.AISystem6Actions.handleAction("open-control");
 
   const endpointInput = vmw.getElementById("endpoint");
   test.assert(endpointInput.disabled !== true, "the Local Model endpoint field is not disabled once Control Panel is open");
@@ -70,23 +79,45 @@ const test = createFeatureTest("control-panel-input-wiring");
     },
   });
   const ctx = vmw.context;
-  await ctx.handleAction("open-control");
+  await ctx.AISystem6Actions.handleAction("open-control");
 
-  // saveDeskState is a top-level function declaration (hoisted, real), not
-  // a `let` — but scheduleSettingsSave's setTimeout callback calls it by
-  // its bare name, which resolves through the SAME shared lexical scope
-  // run() uses, so reassigning it here really does intercept the real call.
-  // __saveDeskStateCalls is a plain property on the context (== globalThis
-  // inside the VM — see app-boot-vm.mjs), set directly rather than through
-  // run() so it exists before anything reads it.
-  ctx.__saveDeskStateCalls = 0;
-  vmw.run("saveDeskState = () => { __saveDeskStateCalls += 1; return true; };");
+  // scheduleSettingsSave calls the module's own saveDeskState (private to
+  // persistence-status.js), so the save is observed where it lands: the
+  // storage port's one transaction call. A save that really ran asks that
+  // transaction to write the settings record. __settingsWrites is a plain
+  // property on the context (== globalThis inside the VM — see
+  // app-boot-vm.mjs), set directly so it exists before anything reads it.
+  ctx.__settingsWrites = 0;
+  vmw.run(`
+    window.AISystem6WriteLease = { ...window.AISystem6WriteLease, assertCanWrite: () => ({ ownerId: "input-wiring-probe" }) };
+    window.AISystem6StoragePort = Object.assign({}, window.AISystem6StoragePort, {
+      mutateBatch: async (ops) => { __settingsWrites += ops.filter((op) => op.key === "settings").length; },
+    });
+  `);
 
   const contextLengthInput = vmw.getElementById("context-length");
   vmw.typeInto(contextLengthInput, "8192");
+  for (let turn = 0; turn < 200; turn += 1) await Promise.resolve();
   test.assert(
-    ctx.__saveDeskStateCalls >= 1,
+    ctx.__settingsWrites >= 1,
     "typing into a Control Panel field (#context-length) schedules and runs a real settings save"
+  );
+
+  // A caller outside the module saves through the namespace, which asks the
+  // bare global at call time.
+  ctx.__saveDeskStateCalls = 0;
+  vmw.run("saveDeskState = () => { __saveDeskStateCalls += 1; return true; };");
+
+  // The desk-state namespace is a live delegate, not a copy captured at load.
+  // Every raw VM world (and this case's override) replaces the bare global, so
+  // a call through window.AISystem6DeskState must reach the replacement; a
+  // namespace that called the original function directly would silently save
+  // through a path the world cannot observe.
+  const namespaceSavesBefore = ctx.__saveDeskStateCalls;
+  await vmw.run("window.AISystem6DeskState.saveDeskState()");
+  test.assert(
+    ctx.__saveDeskStateCalls === namespaceSavesBefore + 1,
+    "the desk-state namespace calls the live saveDeskState, so a replaced global is still heard"
   );
 }
 

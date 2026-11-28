@@ -155,7 +155,7 @@ try {
       } catch (error) { failure(`desktop:${id}`, error.message); }
     }
     await page.evaluate(() => {
-      renderAppMenuBar("finder", { force: true });
+      window.AISystem6MenuInternals.renderAppMenuBar("finder", { force: true });
       const menu = document.querySelector('.menu > button[data-i18n="menu_file"]')?.closest(".menu");
       if (!menu) throw new Error("File menu is missing");
       menu.classList.add("is-open");
@@ -273,7 +273,7 @@ try {
       // Remove desktop fixture placement so responsive CSS and the real window
       // manager own the mobile frame (including the centered floating panel).
       for (const name of ["left", "top", "width", "height", "max-height"]) win.style.removeProperty(name);
-      await openWindow("control");
+      await window.AISystem6WindowManager.openWindow("control");
     });
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const scene = `${viewport.width}x${viewport.height}`;

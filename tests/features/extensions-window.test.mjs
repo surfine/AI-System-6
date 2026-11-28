@@ -4,6 +4,7 @@
 // come from providers the later slices register. The boot floppy budget does
 // not rise.
 import { readFileSync } from "node:fs";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
 import { admissionRows, createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
 
@@ -96,7 +97,8 @@ test.assertIncludes(module_, 'id="extensions-panel"', "the panel the stand-in pr
 const ctx = { window: null, document: fakeDocument, console, currentLanguage: "en", t: (key) => ({ extensions_menu: "Extensions…" })[key] || key, openWindow: async () => true };
 ctx.window = ctx; ctx.window.AISystem6ApplicationShell = fakeShell;
 Object.assign(ctx, { document: fakeDocument, currentLanguage: "en" });
-vm.createContext(ctx);
+vm.createContext(ctx)
+installTrBridge(ctx);;
 vm.runInContext(read("app/features/extensions-window.js"), ctx, { filename: "extensions-window.js" });
 const api = ctx.window.AISystem6Extensions;
 test.assert(api && JSON.stringify(api.tabIds) === JSON.stringify(["skills", "memory", "roles", "waiting"]), "the module installs four tabs in order");

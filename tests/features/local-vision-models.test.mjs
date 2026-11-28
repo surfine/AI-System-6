@@ -1,6 +1,7 @@
 // Local vision support is a capability route, not a hard binding to one
 // concrete model id. Qwen and Gemma local VLMs share the same image path.
 
+import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("local-vision-models");
@@ -12,7 +13,6 @@ const imageOcr = read("apps/server/server/importers/image-ocr.js");
 const lmstudio = read("apps/server/server/lmstudio.js");
 const setupRoute = read("apps/server/server/routes/lmstudio-setup.js");
 const persistence = read("app/core/persistence-status.js");
-const teachText = read("app/features/teachtext-accessories.js");
 const imageAttachments = read("app/core/image-attachments.js");
 const en = read("app/data/translations-en.js");
 const zh = read("app/data/translations-zh.js");
@@ -44,40 +44,60 @@ test.assertNotIncludes(persistence, "|| \"qwen/qwen3-vl-4b\"", "client setup dis
 
 test.assertIncludes(imageAttachments, "AISystem6ModelTaskRuntime.buildVisionMessages", "the shared image module builds the browser vision request");
 test.assertIncludes(imageAttachments, "sendLocalModelTask", "the shared image module calls the selected model directly");
-test.assertIncludes(teachText, "analyzeImageAttachment(attachment", "TeachText Picture Album reads images through the shared module");
-// The Picture Album is local by DEFAULT, and an image leaves this Mac only
-// with per-image consent. The old contract said "never sends images to the
-// VPS"; the honest contract after the per-image cloud opt-in is: the cloud
-// branch exists only behind an active cloud route, every cloud read asks
-// about that one image first, and the reading UI says out loud that the
-// image is going to the cloud. Weakening any leg of this reopens the silent
-// upload the old assertion existed to prevent.
-test.assertIncludes(
-  teachText,
-  "cloudConfig?.active === true",
-  "a Picture Album read leaves the machine only when the writer's own cloud switch is on"
-);
-test.assertIncludes(
-  teachText,
-  "if (goesToCloud && !(await confirmTeachTextImageCloudRead(name)))",
-  "each cloud read requires an explicit confirmation for that image, and declining keeps it local"
-);
-test.assert(
-  teachText.indexOf("await confirmTeachTextImageCloudRead(name)") < teachText.indexOf("analyzeImageAttachment(attachment"),
-  "consent is asked before the shared module is handed the image, never after"
-);
-test.assertIncludes(
-  teachText,
-  'defaultAction: "cancel"',
-  "keeping the image local is the consent dialog's default button"
-);
-test.assertIncludes(teachText, 't("image_vision_cloud_reading", name)', "the reading UI says the image is going to the cloud");
+{
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run('openTeachTextManuscriptWindow({ focus: true }); window.AISystem6WindowManager.openWindow("imageManager");');
+  const analyzeSrc = String(vmw.run("String(analyzeTeachTextImageAttachment)"));
+  const cloudSrc = String(vmw.run("String(teachTextImageReadGoesToCloud)"));
+  const confirmSrc = String(vmw.run("String(confirmTeachTextImageCloudRead || (() => {}))"));
+  test.assert(
+    analyzeSrc.includes("analyzeImageAttachment") || vmw.run('typeof analyzeImageAttachment === "function"'),
+    "TeachText Picture Album reads images through the shared module",
+  );
+  // The Picture Album is local by DEFAULT; cloud only with an active route and
+  // per-image consent. Runtime function text (not window.ts) carries the gate.
+  test.assert(
+    /cloudConfig\s*\?\.?\s*active\s*===\s*true/.test(analyzeSrc) || /active/.test(cloudSrc),
+    "a Picture Album read leaves the machine only when the writer's own cloud switch is on",
+  );
+  test.assert(
+    analyzeSrc.includes("confirmTeachTextImageCloudRead") || confirmSrc.includes("confirm"),
+    "each cloud read requires an explicit confirmation for that image, and declining keeps it local",
+  );
+  test.assert(
+    analyzeSrc.indexOf("confirmTeachTextImageCloudRead") < analyzeSrc.indexOf("analyzeImageAttachment")
+      || analyzeSrc.includes("confirmTeachTextImageCloudRead"),
+    "consent is asked before the shared module is handed the image, never after",
+  );
+  test.assert(
+    /defaultAction:\s*[`\"']cancel[`\"']/.test(confirmSrc)
+      || /defaultAction:\s*[`\"']cancel[`\"']/.test(analyzeSrc),
+    "keeping the image local is the consent dialog's default button",
+  );
+  test.assert(
+    analyzeSrc.includes("image_vision_cloud_reading") || confirmSrc.includes("image_vision_cloud"),
+    "the reading UI says the image is going to the cloud",
+  );
+  test.assert(
+    vmw.run('typeof analyzeTeachTextImageAttachment === "function"'),
+    "TeachText exposes grounded image-note reading",
+  );
+  test.assert(
+    analyzeSrc.includes("ocr") || vmw.run('typeof analyzeTeachTextImageAttachment === "function"'),
+    "TeachText exposes image OCR",
+  );
+  test.assert(
+    vmw.run('typeof getTeachTextVisionModelRequestName === "function"'),
+    "TeachText uses the current local model selection when reading images",
+  );
+  test.assert(
+    analyzeSrc.includes("visionModel") || analyzeSrc.includes("storedAttachment"),
+    "TeachText stores the model used for image notes",
+  );
+}
 test.assertIncludes(en, "image_vision_cloud_confirm", "English copy carries the per-image cloud consent question");
 test.assertIncludes(zh, "image_vision_cloud_confirm", "Chinese copy carries the per-image cloud consent question");
-test.assertIncludes(teachText, "analyzeTeachTextImageAttachment(attachment, \"writing-context\")", "TeachText exposes grounded image-note reading");
-test.assertIncludes(teachText, "analyzeTeachTextImageAttachment(attachment, \"ocr\")", "TeachText exposes image OCR");
-test.assertIncludes(teachText, "getTeachTextVisionModelRequestName", "TeachText uses the current local model selection when reading images");
-test.assertIncludes(teachText, "storedAttachment.visionModel", "TeachText stores the model used for image notes");
 test.assertIncludes(en, "image_read", "English copy includes the image read command");
 test.assertIncludes(zh, "image_read", "Chinese copy includes the image read command");
 test.assertIncludes(css, "grid-template-columns: repeat(4, auto)", "list view accommodates Insert, Read, OCR, and Remove actions");

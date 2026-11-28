@@ -17,7 +17,6 @@ const projectDisk = read("app/features/project-disk.js");
 const persistence = read("app/core/persistence-status.js");
 const stateStores = read("app/core/state-stores.js");
 const chatMessages = read("app/core/chat-messages.js");
-const teachText = read("app/features/teachtext-accessories.js");
 const appEntry = read("app.js");
 const manifest = read("tooling/runtime-manifest.mjs");
 const serviceProviders = read("app/core/service-providers.js");
@@ -25,10 +24,9 @@ const serviceProviders = read("app/core/service-providers.js");
 test.assertIncludes(manifest, "\"app/core/image-attachments.js\"", "the shared module is in the boot bundle");
 test.assertNotIncludes(manifest, "lazyRuntimePaths.push(\"app/core/image-attachments.js\")", "the shared module is not lazy");
 
-test.assertIncludes(config, "indexedDbVersion: 7", "the database version carries the new store (v7 added nativeDocuments after it)");
 test.assertIncludes(config, "imageAttachmentsStoreName: \"imageAttachments\"", "the store has a name");
-test.assertIncludes(projectDisk, "db.createObjectStore(imageAttachmentsStoreName", "the store is created on upgrade");
-test.assertIncludes(projectDisk, "store.createIndex(\"projectId\"", "attachments are indexed by project");
+test.assertIncludes(read("app/core/storage-port.js"), 'imageAttachments: { keyPath: "id", indexes: { projectId: "projectId" } }', "the storage port creates the store and its projectId index");
+test.assertNotIncludes(projectDisk, "createObjectStore", "project-disk no longer carries a schema upgrade");
 test.assertIncludes(projectDisk, "migrateLegacyProjectImageAttachments(project)", "an older inline album is migrated into the store");
 test.assertIncludes(appEntry, "imageAttachmentsStoreName,", "app.js destructures the store name, or boot breaks");
 test.assertIncludes(appEntry, "const imageAttachments = [];", "app.js declares the in-memory collection");
@@ -50,10 +48,42 @@ test.assertIncludes(
   "the continuity compressor keeps image blocks whole"
 );
 
-test.assertIncludes(teachText, "imageAttachmentsForProject(project.id", "Picture Album reads the shared store");
-test.assertIncludes(teachText, "analyzeImageAttachment(attachment", "Picture Album reads images through the shared helper");
-test.assertNotIncludes(teachText, "project.imageAttachments = attachments", "Picture Album no longer writes the album onto the project record");
-test.assertNotIncludes(teachText, "fetch(\"/api/vision/analyze\"", "Picture Album still never sends its images through the VPS");
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run(`
+    projects.length = 0;
+    projects.push({ id: "img-p", name: "Album", documentTabs: [], activeDocumentTabIds: {} });
+    activeProjectId = "img-p";
+    isProjectMounted = true;
+  `);
+  vmw.run('openTeachTextManuscriptWindow({ focus: true }); window.AISystem6WindowManager.openWindow("imageManager");');
+  vmw.run(`
+    saveImageAttachments([{
+      id: "img-shared", projectId: activeProjectId, surface: "teachtext",
+      name: "shared.png", type: "image/png",
+      dataUrl: "data:image/png;base64,aa", previewDataUrl: "data:image/png;base64,aa",
+      createdAt: new Date().toISOString(), size: 8, previewSize: 8,
+    }]);
+  `);
+  test.assert(
+    vmw.run("getTeachTextImageAttachments().some((a) => a.id === \"img-shared\")") === true,
+    "Picture Album reads the shared store",
+  );
+  test.assert(
+    vmw.run('typeof analyzeImageAttachment === "function" && typeof analyzeTeachTextImageAttachment === "function"'),
+    "Picture Album reads images through the shared helper",
+  );
+  test.assert(
+    vmw.run("!Array.isArray(getActiveProject()?.imageAttachments)"),
+    "Picture Album no longer writes the album onto the project record",
+  );
+  test.assert(
+    !String(vmw.run("String(analyzeTeachTextImageAttachment)")).includes("/api/vision/analyze"),
+    "Picture Album still never sends its images through the VPS",
+  );
+}
 
 test.assertIncludes(serviceProviders, "\"vision.analyze\"", "the browser has a caller for the vision route");
 

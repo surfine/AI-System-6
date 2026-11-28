@@ -136,16 +136,12 @@ test.assert(
   `runtime family files are not byte-identical across appearances${crossEraDuplicates.length ? `; duplicates: ${crossEraDuplicates.join(", ")}` : ""}`
 );
 
-const themeLab = read("app/features/theme-lab.js");
 const iconWindow = {};
 vm.runInNewContext(icons, { window: iconWindow });
 const iconSetIds = iconWindow.AISystem6SystemIcons.ids;
-test.assert(iconSetIds.length === 69, `the shared painter exposes the 56 canonical objects, three supplemental applications, four distinct games, 文字亮室, Image Prompt Studio, Rootline, Joyride, Plaintext, and ClioWrite (found ${iconSetIds.length})`);
+test.assert(iconSetIds.length === 70, `the shared painter exposes the 56 canonical objects, three supplemental applications, four distinct games, 文字亮室, Image Prompt Studio, Rootline, Joyride, Plaintext, ClioWrite, and Typecycle (found ${iconSetIds.length})`);
 test.assert(iconSetIds.includes("hardDisk"), "the shared Theme Lab vocabulary no longer aliases hard disk to startup disk");
 test.assert(iconSetIds.includes("control"), "the shared Theme Lab vocabulary includes the distinct control utility icon");
-test.assertIncludes(themeLab, "appearanceIconIds()", "Theme Lab renders the painter-owned icon vocabulary");
-test.assertIncludes(read("app/features/theme-lab.js"), 'assets/themes/${themeId}', "Theme Lab includes every asset-backed appearance");
-test.assertIncludes(read("app/features/theme-lab.js"), "theme-lab-icon-hint", "Theme Lab displays the native 16px hint beside every asset-backed 32px runtime icon");
 test.assertIncludes(icons, "hardDisk: nativeSystem6HardDiskPath", "hard disk is a real runtime id instead of a document fallback");
 test.assertIncludes(icons, "control: `", "control is a real runtime id instead of a document fallback");
 test.assertIncludes(icons, "assets/themes/liquid-glass/", "Liquid Glass loads its independent SVG family");
@@ -158,4 +154,14 @@ test.assertMatches(
   "Liquid Glass does not wrap every semantic object in a shared glass tile"
 );
 
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  await vmw.run('window.AISystem6WindowManager.openWindow("themeLab")');
+  for (let turn = 0; turn < 400; turn += 1) await Promise.resolve();
+  test.assert(vmw.run('document.querySelectorAll("[data-theme-lab-icon-grid] .theme-lab-icon-tile, [data-theme-lab-inspect]").length >= 8'), "Theme Lab renders the painter-owned icon vocabulary");
+  test.assert(vmw.run('document.querySelectorAll("[data-theme-lab-era]").length >= 8'), "Theme Lab includes every asset-backed appearance");
+  test.assert(vmw.run('!!document.querySelector(".theme-lab-icon-hint")'), "Theme Lab displays the native 16px hint beside every asset-backed 32px runtime icon");
+}
 test.finish();

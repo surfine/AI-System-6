@@ -1,3 +1,30 @@
+// @ts-check
+(() => {
+  // Names other files still read as bare globals (see types/seam-exports.d.ts).
+  const seamBind = /** @type {any} */ (window).AISystem6SeamHoist ? /** @type {any} */ (window).AISystem6SeamHoist.bind : (/** @type {string} */ name, /** @type {Function} */ fn) => { /** @type {any} */ (window)[name] = fn; };
+  seamBind("readerHasMarpFrontmatter", readerHasMarpFrontmatter);
+  seamBind("describeReaderAskScope", describeReaderAskScope);
+  seamBind("openCurrentReaderInClioStage", openCurrentReaderInClioStage);
+  seamBind("readerVideoTranscriptSource", readerVideoTranscriptSource);
+  Object.defineProperty(window, "readerPdfSources", { get: () => readerPdfSources, configurable: true });
+  Object.defineProperty(window, "readerIworkSources", { get: () => readerIworkSources, configurable: true });
+  Object.defineProperty(window, "readerPendingJump", { get: () => readerPendingJump, set: (value) => { readerPendingJump = value; }, configurable: true });
+  seamBind("releaseReaderPages", releaseReaderPages);
+  seamBind("syncReaderPagesView", syncReaderPagesView);
+  seamBind("fetchReaderPage", fetchReaderPage);
+  seamBind("readerRenderedArticle", readerRenderedArticle);
+  seamBind("promptReaderFileImport", promptReaderFileImport);
+  seamBind("createReaderFileDocumentTab", createReaderFileDocumentTab);
+  seamBind("openReaderFileDocumentTab", openReaderFileDocumentTab);
+  seamBind("openReaderDocumentTab", openReaderDocumentTab);
+  seamBind("closeReaderFileDocumentTabs", closeReaderFileDocumentTabs);
+  seamBind("readerCanAcceptDrop", readerCanAcceptDrop);
+  seamBind("readerDropEffect", readerDropEffect);
+  seamBind("handleReaderDrop", handleReaderDrop);
+  Object.defineProperty(window, "readerSelectionReceipt", { get: () => readerSelectionReceipt, set: (value) => { readerSelectionReceipt = value; }, configurable: true });
+  seamBind("clipReaderSelectionWithTranslation", clipReaderSelectionWithTranslation);
+  seamBind("askReaderQuestion", askReaderQuestion);
+  seamBind("sendReaderCopyToManuscript", sendReaderCopyToManuscript);
 // Feature module: reader.
 
 // Loaded before app.js as a classic script; shares the AI System 6 global scope.
@@ -6,6 +33,10 @@
 
 const readerSplitStorageKey = "aiSystem6.readerSplitSizes";
 
+/**
+ * @param {any} [markdown]
+ * @returns {any}
+ */
 function readerHasMarpFrontmatter(markdown) {
   const text = normalizeMarkdownText(markdown);
   if (!text.startsWith("---\n")) return false;
@@ -20,41 +51,25 @@ function describeReaderAskScope() {
   const selection = (window.getSelection()?.toString() || "").trim();
   return {
     ready: true,
-    object: currentReaderPage.title || t("reader"),
-    range: selection ? t("ask_scope_selection") : t("ask_scope_whole_source"),
+    object: currentReaderPage.title || tr("reader"),
+    range: selection ? tr("ask_scope_selection") : tr("ask_scope_whole_source"),
   };
-}
-
-// One reason per grey Reader control: the shared shell explains a blocked tap
-// once, so a pane with nothing open never leaves a silent dead button.
-function readerMarkGray(control, unavailable, reasonKey) {
-  if (!control) return;
-  if (typeof markGrayAffordance === "function") {
-    markGrayAffordance(control, unavailable, reasonKey || "");
-    return;
-  }
-  control.disabled = unavailable;
-  if (unavailable && reasonKey) control.dataset.balloonHelpDisabled = reasonKey;
-  else delete control.dataset.balloonHelpDisabled;
-}
-
-function updateReaderClioStageButton() {
-  if (!readerOpenClioStageButton) return;
-  const enabled = !!currentReaderPage?.text && readerHasMarpFrontmatter(currentReaderPage.text);
-  readerOpenClioStageButton.hidden = !enabled;
-  readerOpenClioStageButton.disabled = !enabled;
 }
 
 async function openCurrentReaderInClioStage() {
   if (!currentReaderPage?.text || !readerHasMarpFrontmatter(currentReaderPage.text)) return;
-  await openClioStageApp({
-    title: currentReaderPage.fileName || currentReaderPage.title || t("clio_stage_label"),
+  await openClioStageApp(/** @type {any} */ ({
+    title: currentReaderPage.fileName || currentReaderPage.title || tr("clio_stage_label"),
     markdown: currentReaderPage.text,
     sourceKind: "reader",
     sourceItemId: currentReaderPage.fileName || currentReaderPage.url || "",
-  });
+  }));
 }
 
+/**
+ * @param {any} [fileName]
+ * @returns {any}
+ */
 function readerVideoTranscriptSource(fileName = "") {
   const raw = mountedTextDisk.fileSources?.[fileName];
   if (!raw) return null;
@@ -62,6 +77,10 @@ function readerVideoTranscriptSource(fileName = "") {
   return typeof normalizer === "function" ? normalizer(raw, fileName) : raw;
 }
 
+/**
+ * @param {any} [selection]
+ * @returns {any}
+ */
 function readerVideoTranscriptSelectionContract(selection) {
   const source = currentReaderPage?.videoTranscript;
   if (!source || source.type !== "video_transcript") return null;
@@ -70,13 +89,17 @@ function readerVideoTranscriptSelectionContract(selection) {
   return resolver(selection, readerContentEl);
 }
 
+/**
+ * @param {any} [readerPage]
+ * @returns {any}
+ */
 function renderReaderVideoTranscriptView(readerPage) {
   const transcript = readerPage?.videoTranscript;
   if (!transcript || transcript.type !== "video_transcript") return false;
 
   const paragraphs = Array.isArray(transcript.paragraphs) ? transcript.paragraphs : [];
   const blocks = Array.isArray(transcript.blocks) ? transcript.blocks : [];
-  const compactTime = window.AISystem6VideoTranscript?.compactSrtTime || ((value) => String(value || ""));
+  const compactTime = window.AISystem6VideoTranscript?.compactSrtTime || ((/** @type {any} */ value) => String(value || ""));
   if (!paragraphs.length || !blocks.length) return false;
 
   const wrap = document.createElement("div");
@@ -84,12 +107,12 @@ function renderReaderVideoTranscriptView(readerPage) {
 
   const heading = document.createElement("div");
   heading.className = "reader-transcript-heading";
-  heading.textContent = t("reader_video_transcript_view");
+  heading.textContent = tr("reader_video_transcript_view");
   wrap.append(heading);
 
   const paragraphList = document.createElement("div");
   paragraphList.className = "reader-transcript-paragraphs";
-  paragraphs.forEach((paragraph, index) => {
+  paragraphs.forEach((/** @type {any} */ paragraph, /** @type {any} */ index) => {
     const item = document.createElement("article");
     item.className = "reader-transcript-paragraph";
     item.dataset.transcriptParagraphId = paragraph.id || `para-${index + 1}`;
@@ -100,7 +123,7 @@ function renderReaderVideoTranscriptView(readerPage) {
     item.dataset.transcriptBlockIds = (paragraph.blockIds || []).join(",");
     const range = `${compactTime(timeStart)}-${compactTime(timeEnd)}`;
     item.innerHTML = html`
-      <header><small>${range}</small><button type="button" data-jump-blocks="${(paragraph.blockIds || []).join(",")}">${html.raw(t("reader_show_source_blocks"))}</button></header>
+      <header><small>${range}</small><button type="button" data-jump-blocks="${(paragraph.blockIds || []).join(",")}">${html.raw(tr("reader_show_source_blocks"))}</button></header>
       <p>${paragraph.text || ""}</p>
     `;
     paragraphList.append(item);
@@ -110,9 +133,9 @@ function renderReaderVideoTranscriptView(readerPage) {
   const blockList = document.createElement("details");
   blockList.className = "reader-transcript-blocks";
   const blocksTitle = document.createElement("summary");
-  blocksTitle.textContent = t("reader_original_srt_blocks");
+  blocksTitle.textContent = tr("reader_original_srt_blocks");
   blockList.append(blocksTitle);
-  blocks.forEach((block) => {
+  blocks.forEach((/** @type {any} */ block) => {
     const row = document.createElement("article");
     row.className = "reader-transcript-block";
     row.id = `reader-srt-block-${block.index}`;
@@ -125,7 +148,7 @@ function renderReaderVideoTranscriptView(readerPage) {
   });
   wrap.append(blockList);
 
-  const jumpToBlocks = (ids) => {
+  const jumpToBlocks = (/** @type {any} */ ids) => {
     if (!ids.length) return;
     blockList.open = true;
     const target = wrap.querySelector(`#reader-srt-block-${CSS.escape(ids[0])}`);
@@ -135,67 +158,20 @@ function renderReaderVideoTranscriptView(readerPage) {
     setTimeout(() => target.classList.remove("is-focus"), 900);
   };
 
-  wrap.addEventListener("click", (event) => {
+  wrap.addEventListener("click", (/** @type {any} */ event) => {
     const button = event.target.closest("[data-jump-blocks]");
     if (button) {
-      const ids = String(button.dataset.jumpBlocks || "").split(",").map((id) => id.trim()).filter(Boolean);
+      const ids = String(button.dataset.jumpBlocks || "").split(",").map((/** @type {any} */ id) => id.trim()).filter(Boolean);
       jumpToBlocks(ids);
       return;
     }
     const paragraph = event.target.closest("[data-transcript-paragraph-id]");
     if (!paragraph || event.target.closest("button, a, details, summary")) return;
-    const ids = String(paragraph.dataset.transcriptBlockIds || "").split(",").map((id) => id.trim()).filter(Boolean);
+    const ids = String(paragraph.dataset.transcriptBlockIds || "").split(",").map((/** @type {any} */ id) => id.trim()).filter(Boolean);
     jumpToBlocks(ids);
   });
 
   readerContentEl.append(wrap);
-  return true;
-}
-
-function readerDocumentTitle(readerDoc) {
-  return readerDoc?.title || readerDoc?.fileName || readerDoc?.url || t("reader");
-}
-
-function readerDocumentSource(readerDoc) {
-  if (!readerDoc) return "";
-  if (readerDoc.kind === "fileDisk") return `File Floppy: ${readerDoc.fileName || readerDoc.source || readerDocumentTitle(readerDoc)}`;
-  return readerDoc.url || readerDoc.source || "";
-}
-
-function readerDocumentDisplaySource(readerDoc) {
-  if (!readerDoc) return "";
-  if (readerDoc.kind === "fileDisk") return readerDoc.fileName || t("mounted_text_disk");
-  return getReaderSiteLabel(readerDoc);
-}
-
-// One owner for what the Reader pane is showing: "empty" (nothing open; the
-// source-entry row is the way in), "loading", or "loaded". Layout reads this
-// attribute. It used to infer "a document is open" from whether the DocMap
-// handoff was enabled, so a source too short to map brought the entry row back
-// over a document that was already on screen.
-function setReaderPaneState(state) {
-  const pane = readerContentEl?.closest(".reader-pane");
-  if (!pane) return;
-  pane.dataset.readerState = state;
-  if (state !== "loaded") delete pane.dataset.readerEntry;
-  const another = document.getElementById("reader-open-another");
-  if (another) readerMarkGray(another, state !== "loaded", "balloon_reader_needs_document");
-}
-
-// "Open Another Source..." over a loaded document: the entry row comes back
-// for one address and folds away again on Escape or once the new source opens.
-function revealReaderSourceEntry() {
-  const pane = readerContentEl?.closest(".reader-pane");
-  if (pane?.dataset.readerState === "loaded") pane.dataset.readerEntry = "open";
-  readerUrlInput?.focus();
-  readerUrlInput?.select();
-}
-
-function dismissReaderSourceEntry() {
-  const pane = readerContentEl?.closest(".reader-pane");
-  if (pane?.dataset.readerEntry !== "open") return false;
-  delete pane.dataset.readerEntry;
-  readerContentEl?.focus({ preventScroll: true });
   return true;
 }
 
@@ -205,6 +181,7 @@ const readerPdfSources = new Map();
 // so the server importer can serve its preview PDF for original-page reading
 // and make the Office copy. Only the File is kept, never stored.
 const readerIworkSources = new Map();
+/** @type {any} */
 let readerPendingJump = null;
 
 function releaseReaderPages() {
@@ -216,6 +193,10 @@ function releaseReaderPages() {
 // Numbers or Keynote file goes through the same view with the PDF its own
 // importer serves (features/iwork-reading.js, lazy); a conversion that fails
 // keeps the text view and shows its own bar.
+/**
+ * @param {any} [page]
+ * @returns {Promise<any>}
+ */
 async function syncReaderPagesView(page) {
   const key = `${activeProjectId}::${page.fileName}`;
   const file = readerPdfSources.get(key);
@@ -223,255 +204,33 @@ async function syncReaderPagesView(page) {
   readerPendingJump = null;
   if (!file && readerIworkSources.has(key)) {
     try {
-      await ensureIworkReadingModule();
+      await window.AISystem6LazyLoader.ensureIworkReadingModule();
       if (currentReaderPage === page) await window.AISystem6IworkReading.openPages({ page, jump });
     } catch {}
     return;
   }
   if (!file) return;
   try {
-    await ensureReaderPagesModule();
+    await window.AISystem6LazyLoader.ensureReaderPagesModule();
     if (currentReaderPage === page) await window.AISystem6ReaderPages.show(file, page, jump);
   } catch {}
 }
 
-function showReaderNote(message) {
-  releaseReaderPages();
-  const note = document.createElement("div");
-  note.className = "empty-folder-note";
-  note.textContent = message;
-  readerContentEl.replaceChildren(note);
-}
-
-// Every way of leaving the pane without a readable document -- nothing open, a
-// File Floppy file that has gone, a fetch in flight -- drops the same controls.
-// This was three hand-kept copies that had already started to drift.
-function disableReaderDocumentControls() {
-  for (const button of [readerDocMapButton, readerSendManuscriptButton, readerFindSourcesButton]) {
-    readerMarkGray(button, true, "balloon_reader_needs_document");
-  }
-  updateReaderClioStageButton();
-  updateReaderTranslationClipButton();
-}
-
-function resetReaderDocumentState() {
-  releaseReaderPages();
-  currentReaderPage = null;
-  currentReaderClipCount = 0;
-  setReaderWindowTitle();
-  setReaderPaneState("empty");
-  readerUrlDisplayEl.textContent = "";
-  readerStatusEl.textContent = t("ready");
-  showReaderNote(t("reader_empty_hint"));
-  disableReaderDocumentControls();
-  updateMenuState();
-}
-
-function activeReaderTab() {
-  return typeof getActiveDocumentTab === "function" ? getActiveDocumentTab("reader") : null;
-}
-
-function getReaderTabs(project = getActiveProject()) {
-  return typeof getDocumentTabs === "function" ? getDocumentTabs("reader", project) : [];
-}
-
-function formatReaderTabSubtitle(tab) {
-  if (tab?.backing?.type === "fileDisk") {
-    return [t("mounted_text_disk"), tab.backing.fileName].filter(Boolean).join(" ");
-  }
-  if (tab?.backing?.type === "projectCd") {
-    return [t("project_cd"), t("read_only")].filter(Boolean).join(" ");
-  }
-  try {
-    const parsed = new URL(tab.backing?.url || tab.url);
-    const path = parsed.pathname && parsed.pathname !== "/" ? parsed.pathname : "";
-    return [tab.site || parsed.hostname.replace(/^www\./, ""), path].filter(Boolean).join(" ");
-  } catch {
-    return tab.state?.site || tab.backing?.url || tab.url || tab.role || "";
-  }
-}
-
-function renderReaderTabs(project = getActiveProject()) {
-  if (!readerTabsEl) return;
-  // The rail shows the window it sits in (§4.2): a tab moved to another window
-  // belongs to that window and stops rendering here.
-  const instance = documentTabInstanceOfRail(readerTabsEl);
-  const tabs = getWindowDocumentTabs("reader", project, instance);
-  renderTdiTabStrip(readerTabsEl, tabs, {
-    activeId: project?.activeDocumentTabIds?.[activeDocumentTabKey("reader", instance)],
-    labelFor: (tab, index) => `${index + 1}. ${tab.title || tab.url}`,
-    compactLabelFor: (tab) => tab.title || tab.url || t("reader"),
-    sublabelFor: (tab) => formatReaderTabSubtitle(tab),
-    iconFor: () => "reader",
-    closableFor: () => tabs.length > 1,
-    onOpen: (tab) => openReaderDocumentTab(tab.id),
-    onClose: (tab) => removeReaderTab(tab.id),
-    onMove: (tabId, targetTabId) => {
-      if (!moveDocumentTab("reader", tabId, targetTabId, project)) return;
-      renderReaderTabs(project);
-      saveDeskState();
-    },
-  });
-}
-
-function removeReaderTab(tabId) {
-  const project = getActiveProject();
-  const result = removeDocumentTab("reader", tabId, project);
-  if (!result) return;
-  renderReaderTabs(project);
-  saveDeskState();
-  if (!result.wasActive) return;
-
-  if (result.next) {
-    openReaderDocumentTab(result.next.id);
-    return;
-  }
-
-  resetReaderDocumentState();
-}
-
-function captureActiveReaderTabState() {
-  const tab = activeReaderTab();
-  if (!tab || !currentReaderPage) return;
-  stampChanged(tab, () => {
-    tab.title = currentReaderPage.title || currentReaderPage.fileName || tab.title || t("reader");
-    tab.backing = {
-      ...(tab.backing || {}),
-      type: currentReaderPage.kind === "fileDisk" ? "fileDisk" : tab.backing?.type || "web",
-      fileName: currentReaderPage.fileName || tab.backing?.fileName || "",
-      url: currentReaderPage.url || tab.backing?.url || "",
-    };
-    tab.state = {
-      ...(tab.state || {}),
-      ...currentReaderPage,
-      scrollTop: readerContentEl?.scrollTop || 0,
-    };
-  });
-}
-
-function renderReaderUnavailableTab(tab) {
-  currentReaderPage = null;
-  currentReaderClipCount = 0;
-  setReaderWindowTitle({ title: tab?.title || t("reader") });
-  setReaderPaneState("empty");
-  readerUrlDisplayEl.textContent = tab?.backing?.fileName || "";
-  readerStatusEl.textContent = t("reader_file_unavailable");
-  showReaderNote(t("reader_file_unavailable"));
-  disableReaderDocumentControls();
-  updateMenuState();
-}
-
-function setReaderLoadingState(message) {
-  document.body.classList.add("is-busy");
-  currentReaderPage = null;
-  currentReaderClipCount = 0;
-  setReaderWindowTitle();
-  setReaderPaneState("loading");
-  readerMarkGray(readerFetchButton, true, "balloon_disabled_working");
-  readerStatusEl.textContent = message;
-  readerUrlDisplayEl.textContent = "";
-  showReaderNote(message);
-  disableReaderDocumentControls();
-}
-
-async function openReaderDocument(readerDoc, options = {}) {
-  if (!readerDoc?.text?.trim()) {
-    setStatus(t("reader_no_page"));
-    return;
-  }
-
-  const isDocMap = (readerDoc.fileName && /^DocMap\b/i.test(readerDoc.fileName)) ||
-                   (typeof isExportedDocMapMarkdown === "function" && isExportedDocMapMarkdown(readerDoc.text));
-
-  // DocMap files open in the tool, which is lazy. Load it up front so the map
-  // branch below actually runs; a load failure keeps the plain-text fallback.
-  if (isDocMap) {
-    try {
-      await ensureDocMapModule();
-    } catch {
-      // The text fallback below is the recovery path.
-    }
-  }
-
-  if (isDocMap && typeof restoreDocMapFromMarkdown === "function" && typeof showDocMap === "function") {
-    const restoredMap = restoreDocMapFromMarkdown(readerDoc.text, {
-      label: readerDoc.fileName || readerDoc.title || t("docmap"),
-      scope: readerDoc.kind === "fileDisk" ? "fileDisk" : "web",
-      allowGeneric: true,
-    });
-    if (restoredMap) {
-      showDocMap(restoredMap, {
-        focus: true,
-        statusMessage: t("docmap_reopened", readerDoc.fileName || readerDoc.title || t("docmap")),
-      });
-      if (readerDoc.fileName) {
-        setTimeout(() => {
-          closeReaderFileDocumentTabs([readerDoc.fileName]);
-        }, 0);
-      }
-      return;
-    }
-  }
-
-
-  releaseReaderPages();
-  currentReaderPage = {
-    kind: readerDoc.kind || "web",
-    title: readerDocumentTitle(readerDoc),
-    text: readerDoc.text,
-    source: readerDoc.source || readerDoc.url || readerDoc.fileName || "",
-    url: readerDoc.url || "",
-    site: readerDoc.site || "",
-    author: readerDoc.author || "",
-    date: readerDoc.date || "",
-    fileName: readerDoc.fileName || "",
-    videoTranscript: readerDoc.videoTranscript || null,
-  };
-  currentReaderClipCount = 0;
-  setReaderWindowTitle(currentReaderPage);
-
-  let renderedVideoTranscript = false;
-  if (currentReaderPage.videoTranscript) {
-    try {
-      await ensureVideoTranscriptModule();
-      currentReaderPage.videoTranscript = readerVideoTranscriptSource(currentReaderPage.fileName) || currentReaderPage.videoTranscript;
-      renderedVideoTranscript = !!currentReaderPage.videoTranscript;
-    } catch {
-      renderedVideoTranscript = false;
-    }
-  }
-  renderReaderDocumentView({ renderedVideoTranscript });
-
-  readerStatusEl.textContent = options.status || (renderedVideoTranscript ? t("reader_video_transcript_view") : t("reader_reading_mode"));
-  readerUrlDisplayEl.textContent = readerDocumentDisplaySource(currentReaderPage);
-  setReaderPaneState("loaded");
-  if (readerUrlInput) readerUrlInput.value = "";
-  for (const button of [readerDocMapButton, readerSendManuscriptButton, readerFindSourcesButton]) {
-    readerMarkGray(button, false, "balloon_reader_needs_document");
-  }
-  updateReaderClioStageButton();
-  updateReaderTranslationClipButton();
-  updateMenuState();
-  syncReaderPagesView(currentReaderPage);
-}
-
-// How long the page is, in the unit its own script is counted in: CJK text by
-// characters, everything else by words, with the reading time from both.
-function readerReadingLength(text) {
-  const value = String(text || "");
-  const cjk = value.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu)?.length || 0;
-  const words = value.replace(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu, " ").match(/[\p{L}\p{N}]+/gu)?.length || 0;
-  const minutes = Math.max(1, Math.round(cjk / 400 + words / 230));
-  return { count: cjk + words, cjk: cjk >= words, minutes };
-}
-
+/**
+ * @param {any} [message]
+ * @returns {any}
+ */
 // A clipped article usually opens with its own "# Title". The header already
 // sets that title once, so the body starts after it instead of repeating it.
+/**
+ * @param {any} [page]
+ * @returns {any}
+ */
 function readerBodyMarkdown(page) {
   const text = String(page?.text || "");
   const match = text.match(/^\s*#\s+(.+?)\s*#*\s*(?:\n|$)/);
   if (!match) return text;
-  const plain = (value) => String(value || "").replace(/[*_`]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  const plain = (/** @type {any} */ value) => String(value || "").replace(/[*_`]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
   return plain(match[1]) === plain(page.title) ? text.slice(match[0].length) : text;
 }
 
@@ -485,11 +244,11 @@ function appendReaderDocumentHeader() {
 
   const length = readerReadingLength(currentReaderPage.text);
   const metaItems = currentReaderPage.kind === "fileDisk"
-    ? [t("mounted_text_disk"), currentReaderPage.fileName]
+    ? [tr("mounted_text_disk"), currentReaderPage.fileName]
     : currentReaderPage.kind === "projectCd"
-      ? [t("project_cd"), t("read_only")]
+      ? [tr("project_cd"), tr("read_only")]
       : [getReaderSiteLabel(currentReaderPage), currentReaderPage.author, currentReaderPage.date];
-  metaItems.push(t(length.cjk ? "reader_length_chars" : "reader_length_words", length.count.toLocaleString(), length.minutes));
+  metaItems.push(tr(length.cjk ? "reader_length_chars" : "reader_length_words", length.count.toLocaleString(), length.minutes));
   const meta = document.createElement("p");
   meta.className = "reader-meta";
   meta.textContent = metaItems.filter(Boolean).join(" \u00b7 ");
@@ -509,7 +268,7 @@ function renderReaderDocumentView({ renderedVideoTranscript = false } = {}) {
     wireReaderFigures(body);
     readerContentEl.append(body);
   }
-  readerStatusEl.textContent = t("reader_reading_mode");
+  setReaderStatusText(tr("reader_reading_mode"));
   updateReaderClioStageButton();
 }
 
@@ -532,8 +291,12 @@ let readerFigureReading = null;
 // time the clip is opened. So the figure arrives as a plate carrying its
 // caption, and its address travels only when the writer asks for it to be
 // read. Reading a figure is a decision, like every other send on this desk.
+/**
+ * @param {any} [body]
+ * @returns {any}
+ */
 function wireReaderFigures(body) {
-  body.querySelectorAll("img[src^='https://']").forEach((image) => {
+  body.querySelectorAll("img[src^='https://']").forEach((/** @type {any} */ image) => {
     const src = image.getAttribute("src") || "";
     const label = image.getAttribute("alt") || "";
 
@@ -551,7 +314,7 @@ function wireReaderFigures(body) {
 
     const caption = document.createElement("figcaption");
     caption.className = "reader-figure-caption";
-    caption.textContent = label || t("reader_figure_untitled");
+    caption.textContent = label || tr("reader_figure_untitled");
 
     const row = document.createElement("div");
     row.className = "reader-figure-actions";
@@ -562,7 +325,7 @@ function wireReaderFigures(body) {
     // The Reader already has one verb for putting a question to what is on
     // screen. A figure is part of what is on screen, so it uses that verb
     // rather than teaching a second one.
-    read.textContent = t("reader_figure_read");
+    read.textContent = tr("reader_figure_read");
     read.dataset.balloonHelp = "balloon_reader_figure_ask";
     read.addEventListener("click", () => readReaderFigure(plate, row));
     row.append(read);
@@ -578,14 +341,19 @@ function wireReaderFigures(body) {
   });
 }
 
+/**
+ * @param {any} [plate]
+ * @param {any} [row]
+ * @returns {Promise<any>}
+ */
 async function readReaderFigure(plate, row) {
   const src = plate.dataset.src || "";
   const label = plate.querySelector(".reader-figure-caption")?.textContent || "";
   if (!src) return;
 
   const button = row.querySelector(".reader-figure-read");
-  setControlLoading(button, true, t("reader_figure_reading"));
-  readerStatusEl.textContent = t("reader_figure_reading");
+  setControlLoading(button, true, tr("reader_figure_reading"));
+  setReaderStatusText(tr("reader_figure_reading"));
 
   try {
     // The writer clicked this one picture explicitly. On a cloud route the
@@ -641,19 +409,19 @@ async function readReaderFigure(plate, row) {
         },
       });
       data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data?.detail || data?.error || t("image_vision_empty"));
+      if (!response.ok) throw new Error(data?.detail || data?.error || tr("image_vision_empty"));
     }
     const text = String(data?.text || "").trim();
-    if (!text) throw new Error(t("image_vision_empty"));
+    if (!text) throw new Error(tr("image_vision_empty"));
 
     readerFigureReading = { src, label, text, model: String(data?.model || "") };
     renderReaderFigureReading(row);
-    readerStatusEl.textContent = t("reader_figure_ready");
+    setReaderStatusText(tr("reader_figure_ready"));
   } catch (error) {
     if (typeof isAbortError === "function" && isAbortError(error)) return;
-    setStatus(t("image_vision_failed", friendlyErrorDetail(error)));
+    setStatus(tr("image_vision_failed", friendlyErrorDetail(error)));
   } finally {
-    setControlLoading(button, false, t("reader_figure_read"));
+    setControlLoading(button, false, tr("reader_figure_read"));
   }
 }
 
@@ -673,8 +441,12 @@ function modelRouteForVisionRequest() {
   };
 }
 
+/**
+ * @param {any} [row]
+ * @returns {any}
+ */
 function renderReaderFigureReading(row) {
-  row.parentElement?.querySelectorAll(".reader-figure-reading").forEach((node) => node.remove());
+  row.parentElement?.querySelectorAll(".reader-figure-reading").forEach((/** @type {any} */ node) => node.remove());
   if (!readerFigureReading) return;
 
   const panel = document.createElement("div");
@@ -690,16 +462,16 @@ function renderReaderFigureReading(row) {
 
   const keep = document.createElement("button");
   keep.type = "button";
-  keep.textContent = t("reader_figure_clip");
+  keep.textContent = tr("reader_figure_clip");
   keep.addEventListener("click", () => clipReaderFigureReading(panel));
 
   const discard = document.createElement("button");
   discard.type = "button";
-  discard.textContent = t("reader_figure_discard");
+  discard.textContent = tr("reader_figure_discard");
   discard.addEventListener("click", () => {
     readerFigureReading = null;
     panel.remove();
-    readerStatusEl.textContent = t("reader_reading_mode");
+    setReaderStatusText(tr("reader_reading_mode"));
   });
 
   actions.append(keep, discard);
@@ -707,8 +479,12 @@ function renderReaderFigureReading(row) {
   row.insertAdjacentElement("afterend", panel);
 }
 
-function clipReaderFigureReading(panel) {
-  if (!readerFigureReading) return;
+/**
+ * @param {any} [panel]
+ * @returns {any}
+ */
+function clipReaderFigureReading(panel, figure = readerFigureReading) {
+  if (!figure) return;
 
   const title = currentReaderPage?.title || "Reader Clip";
   const capturedAt = new Date().toISOString();
@@ -716,22 +492,22 @@ function clipReaderFigureReading(panel) {
   const site = currentReaderPage?.site || "";
 
   const scrapBody = [
-    `Figure: ${readerFigureReading.label || readerFigureReading.src}`,
+    `Figure: ${figure.label || figure.src}`,
     "",
-    readerFigureReading.text,
+    figure.text,
     "",
     "---",
     `Source: ${title}`,
     site ? `Site: ${site}` : "",
     url ? `URL: ${url}` : "",
-    `Figure address: ${readerFigureReading.src}`,
+    `Figure address: ${figure.src}`,
     // Whose eyes read it. A reader deserves to know a model wrote these notes.
-    readerFigureReading.model ? `Read by: ${readerFigureReading.model}` : "",
+    figure.model ? `Read by: ${figure.model}` : "",
     `Time: ${new Date(capturedAt).toLocaleString()}`,
   ].filter(Boolean).join("\n");
 
   const scrap = createScrap(
-    `Figure: ${(readerFigureReading.label || readerFigureReading.src).slice(0, 20)}...`,
+    `Figure: ${(figure.label || figure.src).slice(0, 20)}...`,
     scrapBody,
     {
       source: {
@@ -740,8 +516,8 @@ function clipReaderFigureReading(panel) {
         title,
         url,
         site,
-        imageUrl: readerFigureReading.src,
-        model: readerFigureReading.model,
+        imageUrl: figure.src,
+        model: figure.model,
         capturedAt,
       },
       capturedAt,
@@ -755,16 +531,20 @@ function clipReaderFigureReading(panel) {
   if (scrap) {
     scrap.tags = [...new Set(["reader-clip", "figure", ...(scrap.tags || [])])];
     currentReaderClipCount += 1;
-    saveDeskState();
+    window.AISystem6DeskState.saveDeskState();
     renderScraps();
-    readerStatusEl.textContent = t("reader_clips_count", currentReaderClipCount);
-    setStatus(t("reader_clipped"));
+    setReaderStatusText(tr("reader_clips_count", currentReaderClipCount));
+    setStatus(tr("reader_clipped"));
   }
 
-  readerFigureReading = null;
+  figure = null;
   panel.remove();
 }
 
+/**
+ * @param {any} [urlArg]
+ * @returns {Promise<any>}
+ */
 async function fetchReaderPage(urlArg = null) {
   let url = typeof urlArg === "string" ? urlArg : null;
   const inputValue = readerUrlInput.value.trim();
@@ -774,7 +554,7 @@ async function fetchReaderPage(urlArg = null) {
   if (!url) {
     const urls = extractReaderUrls(inputValue);
     if (urls.length !== 1 || urls[0] !== inputValue) {
-      setStatus(urls.length > 1 ? t("reader_one_url_only") : t("reader_invalid_url"));
+      setStatus(urls.length > 1 ? tr("reader_one_url_only") : tr("reader_invalid_url"));
       return;
     }
 
@@ -782,19 +562,20 @@ async function fetchReaderPage(urlArg = null) {
   }
 
   try {
-    const parsed = new URL(url);
+    const parsed = new URL(String(url || ""));
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      setStatus(t("reader_invalid_url"));
+      setStatus(tr("reader_invalid_url"));
       return;
     }
   } catch {
-    setStatus(t("reader_invalid_url"));
+    setStatus(tr("reader_invalid_url"));
     return;
   }
 
-  setReaderLoadingState(t("reader_fetching"));
+  setReaderLoadingState(tr("reader_fetching"));
   try {
     const response = await window.AISystem6Capabilities.requestService("reader.remote", { url });
+    /** @type {any} */
     let data = null;
     if (!response.ok) {
       const body = await response.text();
@@ -815,8 +596,8 @@ async function fetchReaderPage(urlArg = null) {
     setReaderWindowTitle();
     setReaderPaneState("empty");
     updateReaderTranslationClipButton();
-    showReaderNote(t("reader_error", friendlyErrorDetail(error)));
-    readerStatusEl.textContent = t("ready");
+    showReaderNote(tr("reader_error", friendlyErrorDetail(error)));
+    setReaderStatusText(tr("ready"));
   } finally {
     document.body.classList.remove("is-busy");
     readerMarkGray(readerFetchButton, false, "balloon_disabled_working");
@@ -824,6 +605,10 @@ async function fetchReaderPage(urlArg = null) {
   }
 }
 
+/**
+ * @param {any} [body]
+ * @returns {any}
+ */
 function readerNeedsRender(body) {
   try {
     return JSON.parse(body)?.code === "reader_needs_render";
@@ -832,12 +617,16 @@ function readerNeedsRender(body) {
   }
 }
 
+/**
+ * @param {any} [url]
+ * @returns {Promise<any>}
+ */
 async function readerRenderedArticle(url) {
   try {
-    await ensureTimeMachineEngineModule();
+    await window.AISystem6LazyLoader.ensureTimeMachineEngineModule();
     const engines = window.AISystem6TimeMachineEngines;
     if (!engines) return null;
-    setReaderLoadingState(t("reader_rendering"));
+    setReaderLoadingState(tr("reader_rendering"));
     const dom = await engines.renderForReader(url);
     if (!dom?.html) return null;
     const response = await window.AISystem6Capabilities.requestService("reader.extract", { url, html: String(dom.html) });
@@ -851,27 +640,20 @@ async function readerRenderedArticle(url) {
   }
 }
 
-// The Reader "Open" button fetches the URL when one is typed; with an empty
-// field it doubles as an open-file action (mount into File Floppy and open),
-// the same path as dragging a file into Reader.
-function handleReaderOpenButton() {
-  if (readerUrlInput?.value.trim()) {
-    fetchReaderPage();
-    return;
-  }
-  promptReaderFileImport();
-}
-
 // One file picker for the whole desktop: Reader used to build its own bare
 // <input type=file>, which never restricted the file kinds it can read.
 function promptReaderFileImport() {
   openTransientFilePicker({
     accept: importableFileAccept,
     multiple: true,
-    onSelect: (files) => importFilesIntoReader(files),
+    onSelect: (/** @type {any} */ files) => importFilesIntoReader(files),
   });
 }
 
+/**
+ * @param {any} [fileName]
+ * @returns {any}
+ */
 function createReaderFileDocumentTab(fileName) {
   const project = getActiveProject();
   const previousActiveId = project?.activeDocumentTabIds?.reader || null;
@@ -886,6 +668,7 @@ function createReaderFileDocumentTab(fileName) {
   return tab;
 }
 
+/** @param {any} page @param {{ forceNew?: boolean }} [options] @returns {any} */
 function createReaderWebDocumentTab(page, { forceNew = true } = {}) {
   const project = getActiveProject();
   if (!project || !page?.url) return null;
@@ -908,10 +691,14 @@ function createReaderWebDocumentTab(page, { forceNew = true } = {}) {
     forceNew,
   }, project);
   renderReaderTabs(project);
-  saveDeskState();
+  window.AISystem6DeskState.saveDeskState();
   return tab;
 }
 
+/**
+ * @param {any} [tab]
+ * @returns {any}
+ */
 function readerFileTabDocument(tab) {
   const fileName = tab?.backing?.fileName || tab?.fileName || "";
   if (!fileName || mountedTextDisk.projectId !== activeProjectId || !mountedTextDisk.files.includes(fileName)) {
@@ -929,12 +716,16 @@ function readerFileTabDocument(tab) {
   };
 }
 
+/**
+ * @param {any} [tabId]
+ * @returns {Promise<any>}
+ */
 async function openReaderFileDocumentTab(tabId) {
-  const tab = getReaderTabs().find((item) => item.id === tabId);
+  const tab = getReaderTabs().find((/** @type {any} */ item) => item.id === tabId);
   if (activeReaderTab()?.id !== tabId) captureActiveReaderTabState();
   const readerDoc = readerFileTabDocument(tab);
   if (!readerDoc) {
-    setStatus(t("reader_file_unavailable"));
+    setStatus(tr("reader_file_unavailable"));
     setActiveDocumentTab("reader", tabId);
     renderReaderUnavailableTab(tab);
     renderReaderTabs();
@@ -948,9 +739,13 @@ async function openReaderFileDocumentTab(tabId) {
   });
 }
 
+/**
+ * @param {any} [tabId]
+ * @returns {any}
+ */
 function openReaderDocumentTab(tabId) {
   const project = getActiveProject();
-  const tab = getReaderTabs(project).find((item) => item.id === tabId);
+  const tab = getReaderTabs(project).find((/** @type {any} */ item) => item.id === tabId);
   if (!tab) return false;
   if (typeof captureActiveReaderTabState === "function") captureActiveReaderTabState();
   setActiveDocumentTab("reader", tab.id, project);
@@ -959,18 +754,18 @@ function openReaderDocumentTab(tabId) {
     return true;
   }
   renderReaderTabs(project);
-  saveDeskState();
+  window.AISystem6DeskState.saveDeskState();
   if (tab.backing?.type === "exportPreview") {
     openReaderDocument({
       kind: "exportPreview",
-      title: tab.title || t("reader"),
+      title: tab.title || tr("reader"),
       text: tab.state?.markdown || tab.state?.text || "",
-      source: tab.state?.source || t("reader"),
+      source: tab.state?.source || tr("reader"),
     });
   } else if ((tab.state?.text || "").trim()) {
     openReaderDocument({
       kind: tab.state.kind || "web",
-      title: tab.state.title || tab.title || t("reader"),
+      title: tab.state.title || tab.title || tr("reader"),
       text: tab.state.text,
       source: tab.state.source || tab.backing?.url || tab.state.url || "",
       url: tab.state.url || tab.backing?.url || "",
@@ -990,24 +785,20 @@ function openReaderDocumentTab(tabId) {
   return true;
 }
 
-function openReaderWindowWithTabs() {
-  const project = getActiveProject();
-  renderReaderTabs(project);
-  const active = activeReaderTab();
-  openWindow("reader");
-  if (!currentReaderPage && active) openReaderDocumentTab(active.id);
-  if (!currentReaderPage && !active) readerUrlInput?.focus();
-}
-
+/**
+ * @param {any} [fileName]
+ * @param {any} [blockIds]
+ * @returns {Promise<any>}
+ */
 async function revealReaderVideoTranscriptRange(fileName, blockIds = []) {
   if (!fileName || mountedTextDisk.projectId !== activeProjectId || !mountedTextDisk.files.includes(fileName)) {
-    setStatus(t("reader_file_unavailable"));
+    setStatus(tr("reader_file_unavailable"));
     return false;
   }
   const tab = createReaderFileDocumentTab(fileName);
   await openReaderFileDocumentTab(tab.id);
-  openWindow("reader");
-  const ids = Array.from(blockIds || []).map((id) => String(id || "").trim()).filter(Boolean);
+  window.AISystem6WindowManager.openWindow("reader");
+  const ids = Array.from(blockIds || []).map((/** @type {any} */ id) => String(id || "").trim()).filter(Boolean);
   const targetId = ids[0];
   if (!targetId) return true;
   requestAnimationFrame(() => {
@@ -1020,33 +811,41 @@ async function revealReaderVideoTranscriptRange(fileName, blockIds = []) {
   return true;
 }
 
+/**
+ * @param {any} [fileNames]
+ * @returns {any}
+ */
 function closeReaderFileDocumentTabs(fileNames = null) {
   const project = getActiveProject();
   if (!project) return;
-  const names = fileNames ? new Set(Array.from(fileNames || []).map((name) => String(name || ""))) : null;
-  const tabs = getReaderTabs(project).filter((tab) =>
+  const names = fileNames ? new Set(Array.from(fileNames || []).map((/** @type {any} */ name) => String(name || ""))) : null;
+  const tabs = getReaderTabs(project).filter((/** @type {any} */ tab) =>
     tab.backing?.type === "fileDisk" && (!names || names.has(tab.backing.fileName))
   );
-  tabs.forEach((tab) => removeDocumentTab("reader", tab.id, project));
+  tabs.forEach((/** @type {any} */ tab) => removeDocumentTab("reader", tab.id, project));
   if (currentReaderPage?.kind === "fileDisk" && (!fileNames || fileNames.includes(currentReaderPage.fileName))) {
     resetReaderDocumentState();
   }
   renderReaderTabs();
 }
 
+/**
+ * @param {any} [files]
+ * @returns {Promise<any>}
+ */
 async function importFilesIntoReader(files) {
   const droppedFiles = Array.from(files || []).filter(Boolean);
   if (!droppedFiles.length) return;
 
   if (!getActiveProject()) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
   const controller = new AbortController();
   readerWorkspaceEl?.classList.add("is-importing");
-  setReaderLoadingState(t("reader_drop_importing"));
+  setReaderLoadingState(tr("reader_drop_importing"));
   try {
     const result = await importFilesToMountedTextDisk(droppedFiles, {
       controller,
@@ -1055,25 +854,25 @@ async function importFilesIntoReader(files) {
     });
     const { mountedFileNames, embeddedChunks, failures, embeddingFailed } = result;
     if (!mountedFileNames.length) {
-      setStatus(readerStatusEl.textContent || t("file_disk_mount_failed_all", failures.length || droppedFiles.length));
+      setStatus(readerStatusEl.textContent || tr("file_disk_mount_failed_all", failures.length || droppedFiles.length));
       resetReaderDocumentState();
       return;
     }
 
     const baseStatus = embeddingFailed
-      ? t("keyword_indexed_chunks", embeddedChunks.length, mountedFileNames.length)
-      : t("reader_drop_inserted_floppy", mountedFileNames.length, embeddedChunks.length);
-    const failureSummary = failures.length ? formatFileDiskFailureSummary(failures).replace(/\n/g, " ") : "";
+      ? tr("keyword_indexed_chunks", embeddedChunks.length, mountedFileNames.length)
+      : tr("reader_drop_inserted_floppy", mountedFileNames.length, embeddedChunks.length);
+    const failureSummary = failures.length ? window.AISystem6Floppy.formatFileDiskFailureSummary(failures).replace(/\n/g, " ") : "";
     const statusMessage = failures.length
-      ? `${baseStatus} ${t("file_disk_failed_count", failures.length)} ${failureSummary}`.trim()
+      ? `${baseStatus} ${tr("file_disk_failed_count", failures.length)} ${failureSummary}`.trim()
       : baseStatus;
-    if (failures.length) readerStatusEl.title = formatFileDiskFailureTitle(failures);
+    if (failures.length) readerStatusEl.title = window.AISystem6Floppy.formatFileDiskFailureTitle(failures);
     setStatus(statusMessage);
     await openMountedFilesInReader(mountedFileNames);
-    readerStatusEl.textContent = statusMessage;
+    setReaderStatusText(statusMessage);
   } catch (error) {
-    const message = isAbortError(error) ? t("file_disk_canceled") : friendlyErrorDetail(error);
-    readerStatusEl.textContent = message;
+    const message = isAbortError(error) ? tr("file_disk_canceled") : friendlyErrorDetail(error);
+    setReaderStatusText(message);
     setStatus(message);
     resetReaderDocumentState();
   } finally {
@@ -1087,14 +886,26 @@ async function importFilesIntoReader(files) {
 
 // One reader for the internal File Floppy drag; Reader used to keep a
 // character-for-character copy of it.
+/**
+ * @param {any} [event]
+ * @returns {any}
+ */
 function readerMountedFileNamesFromDrop(event) {
   return mountedFileNamesFromDrop(event);
 }
 
+/**
+ * @param {any} [event]
+ * @returns {any}
+ */
 function readerCanAcceptDrop(event) {
   return dropHasFilesOrMountedFiles(event);
 }
 
+/**
+ * @param {any} [event]
+ * @returns {any}
+ */
 function readerDropEffect(event) {
   // Outside material is always a copy. Asking for "move" on a link dragged
   // out of a browser cancels the drop before it can start, which is why
@@ -1102,20 +913,28 @@ function readerDropEffect(event) {
   return isExternalDrop(event) ? "copy" : dropEffectForFilesOrMountedFiles(event);
 }
 
+/**
+ * @param {any} [fileNames]
+ * @returns {Promise<any>}
+ */
 async function openMountedFilesInReader(fileNames = []) {
-  const names = Array.from(new Set(fileNames)).filter((name) => mountedTextDisk.files.includes(name));
+  const names = Array.from(new Set(fileNames)).filter((/** @type {any} */ name) => mountedTextDisk.files.includes(name));
   if (!names.length) {
-    setStatus(t("reader_file_unavailable"));
+    setStatus(tr("reader_file_unavailable"));
     return false;
   }
-  const tabs = names.map((name) => createReaderFileDocumentTab(name));
+  const tabs = names.map((/** @type {any} */ name) => createReaderFileDocumentTab(name));
   renderReaderTabs();
   if (tabs[0]) openReaderDocumentTab(tabs[0].id);
-  openWindow("reader");
-  setStatus(t("viewing_mounted_file"));
+  window.AISystem6WindowManager.openWindow("reader");
+  setStatus(tr("viewing_mounted_file"));
   return true;
 }
 
+/**
+ * @param {any} [event]
+ * @returns {any}
+ */
 function handleReaderDrop(event) {
   if (!readerCanAcceptDrop(event)) return false;
   event.preventDefault();
@@ -1136,49 +955,20 @@ function handleReaderDrop(event) {
   // A dropped link is one source to read, not a page to browse: it goes
   // through the same extraction as the Open field.
   if (payload?.urls.length) {
-    if (readerUrlInput) readerUrlInput.value = payload.urls[0];
-    if (payload.urls.length > 1) setStatus(t("reader_one_url_only"));
+    if (readerUrlInput) readerUrlInput.value = String(payload.urls[0] || "");
+    if (payload.urls.length > 1) setStatus(tr("reader_one_url_only"));
     fetchReaderPage(payload.urls[0]);
     return true;
   }
-  if (readerStatusEl) readerStatusEl.textContent = t("external_drop_needs_source");
-  setStatus(t("external_drop_needs_source"));
+  if (readerStatusEl) setReaderStatusText(tr("external_drop_needs_source"));
+  setStatus(tr("external_drop_needs_source"));
   return false;
 }
 
-function setReaderWindowTitle(page = null) {
-  if (!readerTitleEl) return;
-  const appTitle = t("reader");
-  const documentTitle = page?.title || page?.fileName || "";
-  readerTitleEl.dataset.i18n = "reader";
-  readerTitleEl.textContent = appTitle;
-  readerTitleEl.title = documentTitle ? `${appTitle} — ${documentTitle}` : appTitle;
-}
-
-function getReaderSiteLabel(page) {
-  if (page?.site) return page.site;
-  try {
-    return new URL(page?.url || "").hostname.replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
-
-function extractReaderUrls(text) {
-  return (text || "")
-    .split(/\s+/)
-    .map((value) => value.trim())
-    .filter(Boolean)
-    .filter((value) => {
-      try {
-        const parsed = new URL(value);
-        return parsed.protocol === "http:" || parsed.protocol === "https:";
-      } catch {
-        return false;
-      }
-    });
-}
-
+/**
+ * @param {any} [page]
+ * @returns {any}
+ */
 // The selection bar. What acts on selected text sits beside the selection
 // instead of in a toolbar the loaded document has already folded away, and it
 // floats over the page's lower corner so selecting never moves the text. The
@@ -1186,54 +976,11 @@ function extractReaderUrls(text) {
 // the Reader's own reason for existing reachable only from the Edit menu.
 let readerSelectionReceipt = "";
 
-function updateReaderTranslationClipButton() {
-  const { text } = getReaderSelection();
-  const active = !!currentReaderPage && !!text;
-  if (text !== readerSelectionReceipt) readerSelectionReceipt = "";
-  const bar = document.getElementById("reader-selection-bar");
-  if (bar) {
-    // A class, not data-open: the desk's click dispatcher reads any
-    // [data-open] ancestor as "open this window" and took the Clip click.
-    bar.classList.toggle("is-open", active);
-    bar.inert = !active;
-  }
-  const count = document.getElementById("reader-selection-count");
-  if (count) {
-    count.textContent = !active ? ""
-      : readerSelectionReceipt ? t("reader_selection_clipped")
-        : t("reader_selection_count", countSelectionWords(text));
-  }
-  if (readerClipButton) readerClipButton.disabled = !active;
-
-  const targetLanguage = active ? getTranslationTargetForUi(text) : null;
-  if (readerClipTranslateButton) {
-    readerClipTranslateButton.hidden = !targetLanguage;
-    readerClipTranslateButton.disabled = !targetLanguage;
-    readerClipTranslateButton.textContent = targetLanguage === "zh"
-      ? t("clip_translate_to_chinese")
-      : targetLanguage ? t("clip_translate_to_english") : t("clip_translate");
-  }
-  syncReaderSurfacePrimary({ hasSelection: active });
-  updateDocMapEntryButtons();
-}
-
-// Harvest R17: one chrome default at a time. Open while empty / no selection;
-// Clip while a passage is selected; Ask never competes as a second primary.
-function syncReaderSurfacePrimary({ hasSelection = false } = {}) {
-  const openBtn = document.getElementById("reader-fetch-button");
-  const clipBtn = readerClipButton || document.getElementById("reader-clip-button");
-  const askBtn = document.getElementById("reader-ask-button");
-  const pageReady = !!currentReaderPage;
-  openBtn?.classList.toggle("default", !hasSelection);
-  clipBtn?.classList.toggle("default", !!hasSelection);
-  askBtn?.classList.toggle("default", pageReady && !hasSelection && !askBtn.disabled);
-}
-
 function clipReaderSelection() {
   const { selection, text } = getReaderSelection();
 
   if (!text) {
-    setStatus(t("select_text_first"));
+    setStatus(tr("select_text_first"));
     return;
   }
 
@@ -1305,13 +1052,13 @@ function clipReaderSelection() {
       : currentReaderPage?.kind === "fileDisk" ? ["reader-clip", "file-disk"] : ["reader-clip", "web"];
     scrap.tags = [...new Set([...sourceTags, ...(scrap.tags || [])])];
     currentReaderClipCount += 1;
-    saveDeskState();
+    window.AISystem6DeskState.saveDeskState();
     renderScraps();
     // Clip success must paint both sides: Reader's count and the Scrapbook stack.
-    if (readerStatusEl) readerStatusEl.textContent = t("reader_clips_count", currentReaderClipCount);
-    updateFlowGuideChecklist({ render: false });
+    if (readerStatusEl) setReaderStatusText(tr("reader_clips_count", currentReaderClipCount));
+    window.AISystem6WritingFlow?.updateFlowGuideChecklist?.({ render: false });
     readerSelectionReceipt = text;
-    setStatus(pageInfo ? t("reader_clipped_page", pageInfo.page) : t("reader_clipped"));
+    setStatus(pageInfo ? tr("reader_clipped_page", pageInfo.page) : tr("reader_clipped"));
   }
   updateReaderTranslationClipButton();
 }
@@ -1320,13 +1067,13 @@ async function clipReaderSelectionWithTranslation() {
   const { selection, text } = getReaderSelection();
 
   if (!text) {
-    setStatus(t("select_text_first"));
+    setStatus(tr("select_text_first"));
     return;
   }
 
-  const targetLanguage = getTranslationTargetForUi(text);
+  const targetLanguage = window.AISystem6Translation.getTranslationTargetForUi(text);
   if (!targetLanguage) {
-    setStatus(t("reader_clip_no_translation_needed"));
+    setStatus(tr("reader_clip_no_translation_needed"));
     updateReaderTranslationClipButton();
     return;
   }
@@ -1349,10 +1096,10 @@ async function clipReaderSelectionWithTranslation() {
     if (readerClipTranslateButton) {
       readerClipTranslateButton.disabled = true;
     }
-    setStatus(t("translating_selection"));
+    setStatus(tr("translating_selection"));
 
     const translationCreatedAt = new Date().toISOString();
-    const translationModel = currentTranslationModel();
+    const translationModel = window.AISystem6Translation.currentTranslationModel();
     const translatedText = await translateTextWithLocalModel(text, targetLanguage, {
       preserveMarkdown: false,
       title,
@@ -1413,28 +1160,32 @@ async function clipReaderSelectionWithTranslation() {
         : currentReaderPage?.kind === "fileDisk" ? ["reader-clip", "file-disk"] : ["reader-clip", "web"];
       scrap.tags = [...new Set([...sourceTags, "translation", ...(scrap.tags || [])])];
       currentReaderClipCount += 1;
-      saveDeskState();
+      window.AISystem6DeskState.saveDeskState();
       renderScraps();
-      updateFlowGuideChecklist({ render: false });
-      readerStatusEl.textContent = t("reader_clips_count", currentReaderClipCount);
+      window.AISystem6WritingFlow?.updateFlowGuideChecklist?.({ render: false });
+      setReaderStatusText(tr("reader_clips_count", currentReaderClipCount));
       readerSelectionReceipt = text;
-      setStatus(t("reader_bilingual_clipped"));
+      setStatus(tr("reader_bilingual_clipped"));
     }
   } catch (error) {
-    setStatus(t("translation_failed", friendlyErrorDetail(error)));
+    setStatus(tr("translation_failed", friendlyErrorDetail(error)));
   } finally {
     document.body.classList.remove("is-busy");
     updateReaderTranslationClipButton();
   }
 }
 
+/**
+ * @param {any} [event]
+ * @returns {Promise<any>}
+ */
 async function askReaderQuestion(event) {
   event?.preventDefault();
   const question = (readerQuestionInput?.value || "").trim();
   if (!question) return;
   if (!currentReaderPage) {
-    setStatus(t("reader_no_page"));
-    openWindow("reader");
+    setStatus(tr("reader_no_page"));
+    window.AISystem6WindowManager.openWindow("reader");
     return;
   }
 
@@ -1475,29 +1226,38 @@ async function askReaderQuestion(event) {
 
   const paired = typeof arrangeReaderAssistantSplit === "function"
     ? await arrangeReaderAssistantSplit()
-    : (await openWindow("assistant"), true);
+    : (await window.AISystem6WindowManager.openWindow("assistant"), true);
   if (!paired) return;
   if (readerQuestionInput) readerQuestionInput.value = "";
   markAskBarSent("reader");
-  setStatus(t("reader_question_sent"));
+  setStatus(tr("reader_question_sent"));
   await submitUserText(prompt, {
-    displayText: `${t("reader")}: ${question}`,
+    displayText: `${tr("reader")}: ${question}`,
     skipContext: true,
     taskKind: "reader",
   });
 }
 
+/**
+ * @param {any} [question]
+ * @returns {any}
+ */
 function isReaderFullTranslationRequest(question) {
   const value = String(question || "").trim().toLowerCase();
   return /^(reader[:：]\s*)?(翻译全文|全文翻译|全部翻译|整篇翻译|翻译整篇|完整翻译|翻译为英文|翻译成英文|翻译为英语|翻译成英语|翻译为繁中|翻译成繁中|翻译为繁体中文|翻译成繁体中文|翻译为繁體中文|翻译成繁體中文|翻译为台湾中文|翻译成台湾中文|翻译为台灣中文|翻译成台灣中文|translate\s+(the\s+)?(full|whole|entire)\s+(text|article|document|source)|translate\s+all|translate\s+to\s+(english|traditional\s+chinese|zh-tw|tw))$/i.test(value);
 }
 
+/**
+ * @param {any} [question]
+ * @param {any} [sourceText]
+ * @returns {any}
+ */
 function readerTranslationTargetFromQuestion(question, sourceText) {
   const value = String(question || "").toLowerCase();
   if (/繁中|繁体|繁體|台湾|台灣|traditional|zh-tw|\btw\b/.test(value)) return "tw";
   if (/英文|英语|英譯|英译|english|into\s+en|to\s+english/.test(value)) return "en";
   if (/中文|简中|簡中|汉语|漢語|chinese|into\s+zh|to\s+chinese/.test(value)) return "zh";
-  const sourceLanguage = typeof detectTextLanguage === "function" ? detectTextLanguage(sourceText) : "unknown";
+  const sourceLanguage = typeof window.AISystem6Translation?.detectTextLanguage === "function" ? window.AISystem6Translation.detectTextLanguage(sourceText) : "unknown";
   if (sourceLanguage === "zh") return "en";
   if (sourceLanguage === "en") return "zh";
   return currentLanguage === "zh" ? "en" : "zh";
@@ -1516,26 +1276,34 @@ function readerActiveVideoTranscript() {
   return null;
 }
 
+/**
+ * @param {any} [transcript]
+ * @returns {any}
+ */
 function readerSubtitleBlocksForTranslation(transcript = readerActiveVideoTranscript()) {
   if (!transcript || transcript.type !== "video_transcript") return [];
   const blocks = Array.isArray(transcript.blocks) && transcript.blocks.length
     ? transcript.blocks
-    : (Array.isArray(transcript.paragraphs) ? transcript.paragraphs.map((paragraph, index) => ({
+    : (Array.isArray(transcript.paragraphs) ? transcript.paragraphs.map((/** @type {any} */ paragraph, /** @type {any} */ index) => ({
       index: index + 1,
       start: paragraph.timeStart || paragraph.start || "",
       end: paragraph.timeEnd || paragraph.end || "",
       text: paragraph.text || "",
     })) : []);
   return blocks
-    .map((block, index) => ({
+    .map((/** @type {any} */ block, /** @type {any} */ index) => ({
       index: block.index || index + 1,
       start: block.start || block.timeStart || "",
       end: block.end || block.timeEnd || "",
       text: block.text || "",
     }))
-    .filter((block) => block.start && block.end && String(block.text || "").trim());
+    .filter((/** @type {any} */ block) => block.start && block.end && String(block.text || "").trim());
 }
 
+/**
+ * @param {any} [question]
+ * @returns {any}
+ */
 function readerSubtitleTranslationModeFromQuestion(question) {
   const value = String(question || "").toLowerCase();
   if (/繁中|繁体|繁體|台湾|台灣|traditional|zh-tw|\btw\b/.test(value)) return "tw";
@@ -1543,20 +1311,30 @@ function readerSubtitleTranslationModeFromQuestion(question) {
   return "";
 }
 
+/**
+ * @param {any} [title]
+ * @param {any} [mode]
+ * @returns {any}
+ */
 function readerSubtitleTranslationName(title, mode) {
-  const base = readerTitleFromSource({ title, fileName: title }) || t("reader");
+  const base = readerTitleFromSource({ title, fileName: title }) || tr("reader");
   const suffix = mode === "tw" ? "台湾繁中字幕" : "English Subtitles";
   return `${base} - ${suffix}.srt.md`;
 }
 
+/**
+ * @param {any} [body]
+ * @param {any} [name]
+ * @returns {any}
+ */
 function createReaderTranslationTeachTextDocument(body, name) {
   const project = getActiveProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return null;
   }
-  const folder = ensureFolder(preferredFolderName());
+  const folder = ensureFolder(window.AISystem6ProjectDisk.preferredFolderName());
   const now = new Date().toISOString();
   const file = {
     id: crypto.randomUUID(),
@@ -1574,20 +1352,32 @@ function createReaderTranslationTeachTextDocument(body, name) {
   chatFiles.unshift(file);
   selectedChatFileId = file.id;
   renderDocuments();
-  saveDeskState();
+  window.AISystem6DeskState.saveDeskState();
   openTextFile(file.id);
   return file;
 }
 
+/**
+ * @param {any} [blocks]
+ * @param {any} [translations]
+ * @returns {any}
+ */
 function buildReaderTranslatedSrt(blocks, translations) {
-  return blocks.map((block, index) => [
+  return blocks.map((/** @type {any} */ block, /** @type {any} */ index) => [
     String(block.index || index + 1),
     `${block.start} --> ${block.end}`,
     String(translations[index] || block.text || "").trim(),
   ].join("\n")).join("\n\n");
 }
 
+/**
+ * @param {any} [blocks]
+ * @param {any} [mode]
+ * @param {any} [signal]
+ * @returns {Promise<any>}
+ */
 async function translateReaderSubtitleLocally(blocks, mode, signal) {
+  /** @type {any[]} */
   const translations = [];
   const batchSize = 24;
   for (let start = 0; start < blocks.length; start += batchSize) {
@@ -1605,21 +1395,25 @@ async function translateReaderSubtitleLocally(blocks, mode, signal) {
       taskKind: "subtitle-translation",
       streamPreference: "json",
     });
-    const parsed = window.AISystem6LocalLMStudio.parseJsonText(result.text);
+    const parsed = window.AISystem6ModelTaskRuntime.parseJsonText(result.text);
     const items = Array.isArray(parsed?.translations) ? parsed.translations : [];
     if (items.length !== batch.length) throw new Error("Subtitle model returned an incomplete translation batch.");
-    translations.push(...items.map((item) => String(item || "").trim()));
+    translations.push(...items.map((/** @type {any} */ item) => String(item || "").trim()));
   }
   return buildReaderTranslatedSrt(blocks, translations);
 }
 
+/**
+ * @param {any} [question]
+ * @returns {Promise<any>}
+ */
 async function translateCurrentReaderSubtitleFromQuestion(question) {
   const blocks = readerSubtitleBlocksForTranslation();
   const mode = readerSubtitleTranslationModeFromQuestion(question);
   if (!blocks.length || !mode) return false;
-  const title = currentReaderPage?.title || currentReaderPage?.fileName || t("reader");
+  const title = currentReaderPage?.title || currentReaderPage?.fileName || tr("reader");
   if (readerQuestionInput) readerQuestionInput.value = "";
-  if (!beginLongTask("reader-subtitle-translation", t("translating_document"))) return true;
+  if (!beginLongTask("reader-subtitle-translation", tr("translating_document"))) return true;
   try {
     let translatedSrt = "";
     if (typeof cloudConfig !== "undefined" && cloudConfig?.active && cloudCredentialReady()) {
@@ -1652,56 +1446,61 @@ async function translateCurrentReaderSubtitleFromQuestion(question) {
       "```",
     ].join("\n");
     const file = createReaderTranslationTeachTextDocument(documentBody, readerSubtitleTranslationName(title, mode));
-    if (file) setStatus(t("subtitle_translation_document_created", file.name));
+    if (file) setStatus(tr("subtitle_translation_document_created", file.name));
   } catch (error) {
-    if (!isAbortError(error)) setStatus(t("translation_failed", friendlyErrorDetail(error)));
+    if (!isAbortError(error)) setStatus(tr("translation_failed", friendlyErrorDetail(error)));
   } finally {
     endLongTask("reader-subtitle-translation");
   }
   return true;
 }
 
+/**
+ * @param {any} [question]
+ * @returns {Promise<any>}
+ */
 async function translateCurrentReaderSourceFromQuestion(question) {
   const source = window.getSelection()?.toString().trim() || currentReaderPage?.text || "";
-  const title = currentReaderPage?.title || currentReaderPage?.fileName || t("reader");
+  const title = currentReaderPage?.title || currentReaderPage?.fileName || tr("reader");
   let targetLanguage = readerTranslationTargetFromQuestion(question, source);
 
   if (await translateCurrentReaderSubtitleFromQuestion(question)) return;
   if (targetLanguage === "tw") targetLanguage = "zh";
 
   if (!source.trim()) {
-    setStatus(t("reader_no_page"));
+    setStatus(tr("reader_no_page"));
     return;
   }
 
   if (readerQuestionInput) readerQuestionInput.value = "";
-  openWindow("assistant");
-  addMessage("user", `${t("reader")}: ${question}`);
+  window.AISystem6WindowManager.openWindow("assistant");
+  addMessage("user", `${tr("reader")}: ${question}`);
   const pendingMessage = createPendingMessage();
   startWaitCycle(pendingMessage);
-  updatePendingMessage(pendingMessage, 1, t("translating_document"));
+  updatePendingMessage(pendingMessage, 1, tr("translating_document"));
 
-  if (!beginLongTask("reader-full-translation", t("translating_document"))) {
+  if (!beginLongTask("reader-full-translation", tr("translating_document"))) {
     stopWaitCycle();
     pendingMessage.remove();
     return;
   }
 
   try {
-    const translated = await translateTextWithLocalModel(source, targetLanguage, {
+    const translated = await translateTextWithLocalModel(source, targetLanguage, /** @type {any} */ ({
       preserveMarkdown: true,
       title,
       chunk: true,
+      // @ts-expect-error the translate-options object is pinned by the streaming-output contract
       onProgress: (partial) => updatePendingStreamContent(pendingMessage, partial),
-    });
-    conversation.push({ role: "user", content: `${t("reader")}: ${question}` });
+    }));
+    conversation.push({ role: "user", content: `${tr("reader")}: ${question}` });
     conversation.push({ role: "assistant", content: translated });
     resolvePendingMessage(pendingMessage, "assistant", translated);
     clearStatus();
   } catch (error) {
     if (!isAbortError(error)) {
       pendingMessage.remove();
-      const failureMessage = t("translation_failed", friendlyErrorDetail(error));
+      const failureMessage = tr("translation_failed", friendlyErrorDetail(error));
       setStatus(failureMessage);
       addMessage("assistant", failureMessage);
     }
@@ -1710,8 +1509,12 @@ async function translateCurrentReaderSourceFromQuestion(question) {
   }
 }
 
+/**
+ * @param {any} [page]
+ * @returns {any}
+ */
 function readerTitleFromSource(page = currentReaderPage) {
-  const raw = String(page?.fileName || page?.title || t("reader") || "").trim();
+  const raw = String(page?.fileName || page?.title || tr("reader") || "").trim();
   const withoutExtension = raw
     .replace(/\.(srt|vtt|ass|ssa|txt|md|markdown|html?)$/i, "")
     .replace(/\s+\d+$/u, "")
@@ -1720,6 +1523,10 @@ function readerTitleFromSource(page = currentReaderPage) {
   return (episodeSplit[0] || withoutExtension || raw).trim();
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function stripReaderManuscriptNoise(text) {
   return String(text || "")
     .replace(/\r\n/g, "\n")
@@ -1730,13 +1537,17 @@ function stripReaderManuscriptNoise(text) {
     .trim();
 }
 
+/**
+ * @param {any} [selectionText]
+ * @returns {any}
+ */
 function readerManuscriptText(selectionText = "") {
   const selection = stripReaderManuscriptNoise(selectionText);
   if (selection) return selection;
   const transcript = currentReaderPage?.videoTranscript;
   if (transcript?.type === "video_transcript" && Array.isArray(transcript.paragraphs) && transcript.paragraphs.length) {
     return transcript.paragraphs
-      .map((paragraph) => stripReaderManuscriptNoise(paragraph.text))
+      .map((/** @type {any} */ paragraph) => stripReaderManuscriptNoise(paragraph.text))
       .filter(Boolean)
       .join("\n\n")
       .trim();
@@ -1744,6 +1555,10 @@ function readerManuscriptText(selectionText = "") {
   return stripReaderManuscriptNoise(currentReaderPage?.text || "");
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function readerTextNeedsPunctuationPolish(text) {
   const value = String(text || "").replace(/\s+/g, "");
   if (value.length < 80) return false;
@@ -1754,6 +1569,10 @@ function readerTextNeedsPunctuationPolish(text) {
   return westernSentenceMarks < Math.max(2, Math.floor(value.length / 180));
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function cleanReaderManuscriptModelOutput(text) {
   return String(text || "")
     .replace(/^```(?:markdown|md|text)?\s*/i, "")
@@ -1761,6 +1580,11 @@ function cleanReaderManuscriptModelOutput(text) {
     .trim();
 }
 
+/**
+ * @param {any} [text]
+ * @param {any} [title]
+ * @returns {Promise<any>}
+ */
 async function polishReaderTranscriptForManuscript(text, title = "") {
   if (!readerTextNeedsPunctuationPolish(text)) return text;
   if (!beginLongTask("reader-manuscript-polish", currentLanguage === "zh" ? "正在润色转写稿..." : "Polishing transcript...")) return text;
@@ -1783,7 +1607,7 @@ ${text}`;
   } catch (error) {
     if (!isAbortError(error)) {
       console.error("Reader transcript polish failed", error);
-      setStatus(t("reader_error", friendlyErrorDetail(error)));
+      setStatus(tr("reader_error", friendlyErrorDetail(error)));
     }
   } finally {
     endLongTask("reader-manuscript-polish");
@@ -1793,7 +1617,7 @@ ${text}`;
 
 async function sendReaderCopyToManuscript() {
   if (!currentReaderPage?.text?.trim()) {
-    setStatus(t("reader_no_page"));
+    setStatus(tr("reader_no_page"));
     return;
   }
   const selection = getReaderSelection().text;
@@ -1804,209 +1628,25 @@ async function sendReaderCopyToManuscript() {
     title,
     plain: true,
   });
-  setStatus(t(selection ? "reader_selection_sent_manuscript" : "reader_copy_sent_manuscript"));
+  setStatus(tr(selection ? "reader_selection_sent_manuscript" : "reader_copy_sent_manuscript"));
 }
 
-function getReaderSplitSizes() {
-  try {
-    return JSON.parse(localStorage.getItem(readerSplitStorageKey) || "{}") || {};
-  } catch {
-    return {};
-  }
-}
+// The Reader window's chrome, rail, split, drop zone, mount, application
+// commands and screen-wake lifecycle moved whole into TypeScript
+// (packages/desk-islands/src/windows/reader/, stack plan P3) and are installed
+// by app/islands/desk-reader.js, which the boot bundle runs right after this
+// file. What stays here is the reading pipeline and its model -- fetching,
+// rendering, the page viewers, the figures and the video transcript -- plus the
+// cross-application commands (clip, translate, ask, send, find sources) the
+// window's registry calls.
 
-function readerSplitAxis() {
-  if (!readerWorkspaceEl) return "horizontal";
-  return getComputedStyle(readerWorkspaceEl).flexDirection === "column" ? "vertical" : "horizontal";
-}
-
-function clampReaderQueueSize(size, axis = readerSplitAxis()) {
-  if (!readerWorkspaceEl) return size;
-  const rect = readerWorkspaceEl.getBoundingClientRect();
-  const total = axis === "vertical" ? rect.height : rect.width;
-  if (total <= 0) return Math.round(size);
-  const minQueue = axis === "vertical" ? 72 : 150;
-  const minContent = axis === "vertical" ? 96 : 300;
-  const handleSize = axis === "vertical"
-    ? (readerSplitHandleEl?.getBoundingClientRect().height || 8)
-    : (readerSplitHandleEl?.getBoundingClientRect().width || 8);
-  const availableMax = total - minContent - handleSize - 8;
-  const maxQueue = Math.max(minQueue, availableMax);
-  return Math.round(Math.min(Math.max(size, minQueue), maxQueue));
-}
-
-function setReaderQueueSize(size, options = {}) {
-  if (!readerWorkspaceEl) return;
-  const axis = options.axis || readerSplitAxis();
-  const clamped = clampReaderQueueSize(size, axis);
-  readerWorkspaceEl.style.setProperty("--reader-tabs-size", `${clamped}px`);
-  readerSplitHandleEl?.setAttribute("aria-orientation", axis === "vertical" ? "horizontal" : "vertical");
-  readerSplitHandleEl?.setAttribute("aria-valuenow", String(clamped));
-  if (options.save) {
-    const sizes = getReaderSplitSizes();
-    sizes[axis] = clamped;
-    localStorage.setItem(readerSplitStorageKey, JSON.stringify(sizes));
-  }
-}
-
-// The axis is a container query answer, and a container that is `display: none`
-// has no size -- so this run at boot reads the media fallback and writes an
-// inline `--reader-tabs-size` that outranks every stylesheet for the rest of
-// the session. Measured on an iPad in portrait: the rail stayed 150px where its
-// TDI siblings are 200px, and titles truncated to "1. Pr …". The window must
-// re-answer the question once it is on screen, which is what readerOnReveal is
-// for below.
-function applyReaderQueueSize() {
-  const axis = readerSplitAxis();
-  const sizes = getReaderSplitSizes();
-  const fallback = axis === "vertical" ? 150 : 190;
-  setReaderQueueSize(Number(sizes[axis]) || fallback, { axis });
-}
-
-function initReaderSplitHandle() {
-  if (!readerWorkspaceEl || !readerSplitHandleEl) return;
-
-  applyReaderQueueSize();
-  window.addEventListener("resize", applyReaderQueueSize);
-  initReaderDropZone();
-
-  readerSplitHandleEl.addEventListener("pointerdown", (event) => {
-    if (readerTabsEl?.classList.contains("is-hidden")) return;
-    if (readerWorkspaceEl?.classList.contains("is-reader-tabs-horizontal")) return;
-    event.preventDefault();
-    const axis = readerSplitAxis();
-    const startPoint = axis === "vertical" ? event.clientY : event.clientX;
-    const startSize = readerTabsEl.getBoundingClientRect()[axis === "vertical" ? "height" : "width"];
-    readerSplitHandleEl.setPointerCapture?.(event.pointerId);
-    document.body.classList.add("is-resizing-reader");
-
-    const onPointerMove = (moveEvent) => {
-      const currentPoint = axis === "vertical" ? moveEvent.clientY : moveEvent.clientX;
-      setReaderQueueSize(startSize + currentPoint - startPoint, { axis, save: true });
-    };
-
-    const finish = () => {
-      document.body.classList.remove("is-resizing-reader");
-      window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerup", finish);
-      window.removeEventListener("pointercancel", finish);
-    };
-
-    window.addEventListener("pointermove", onPointerMove);
-    window.addEventListener("pointerup", finish);
-    window.addEventListener("pointercancel", finish);
-  });
-
-  readerSplitHandleEl.addEventListener("keydown", (event) => {
-    if (readerWorkspaceEl?.classList.contains("is-reader-tabs-horizontal")) return;
-    const axis = readerSplitAxis();
-    const keyDelta = {
-      ArrowLeft: axis === "horizontal" ? -16 : 0,
-      ArrowRight: axis === "horizontal" ? 16 : 0,
-      ArrowUp: axis === "vertical" ? -16 : 0,
-      ArrowDown: axis === "vertical" ? 16 : 0,
-    }[event.key] || 0;
-    if (!keyDelta) return;
-    event.preventDefault();
-    const current = readerTabsEl?.getBoundingClientRect()[axis === "vertical" ? "height" : "width"] || 0;
-    setReaderQueueSize(current + keyDelta, { axis, save: true });
-  });
-}
-
-function initReaderDropZone() {
-  if (!readerWorkspaceEl || readerWorkspaceEl.dataset.readerDropReady === "true") return;
-  readerWorkspaceEl.dataset.readerDropReady = "true";
-  const readerWindowEl = getWindow("reader");
-  const readerDropTargets = [readerWindowEl, readerWorkspaceEl, readerContentEl].filter(Boolean);
-  const isPointInReaderWindow = (event) => {
-    if (!readerWindowEl || typeof event.clientX !== "number" || typeof event.clientY !== "number") return false;
-    const rect = readerWindowEl.getBoundingClientRect();
-    return event.clientX >= rect.left
-      && event.clientX <= rect.right
-      && event.clientY >= rect.top
-      && event.clientY <= rect.bottom;
-  };
-  const isReaderDropEvent = (event) =>
-    !!event.target?.closest?.('[data-window="reader"]') || isPointInReaderWindow(event);
-
-  // Dragging a Reader selection out creates a Clipping File on drop.
-  readerContentEl.addEventListener("dragstart", (event) => {
-    const { selection, text } = getReaderSelection();
-    if (!text) return;
-    const context = getReaderSelectionContext(selection, text);
-    const payload = {
-      type: "clipping-selection",
-      text,
-      projectId: activeProjectId,
-      sourceType: currentReaderPage?.kind || "web",
-      sourceTitle: currentReaderPage?.title || "",
-      sourceUrl: currentReaderPage?.url || "",
-      capturedAt: new Date().toISOString(),
-      before: context?.before || "",
-      after: context?.after || "",
-    };
-    event.dataTransfer.setData("application/json", JSON.stringify(payload));
-    event.dataTransfer.setData("text/plain", text);
-    event.dataTransfer.effectAllowed = "copy";
-    window.AISystem6DragDrop?.beginSpringFolderSession?.(payload);
-  });
-
-  readerDropTargets.forEach((target) => {
-    target.addEventListener("dragenter", (event) => {
-      if (!readerCanAcceptDrop(event)) return;
-      event.preventDefault();
-      readerWorkspaceEl.classList.add("is-dragging");
-    }, { capture: true });
-
-    target.addEventListener("dragover", (event) => {
-      if (!readerCanAcceptDrop(event)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      event.dataTransfer.dropEffect = readerDropEffect(event);
-      readerWorkspaceEl.classList.add("is-dragging");
-    }, { capture: true });
-
-    target.addEventListener("drop", handleReaderDrop, { capture: true });
-  });
-
-  readerWorkspaceEl.addEventListener("dragleave", (event) => {
-    if (!readerWorkspaceEl.contains(event.relatedTarget)) {
-      readerWorkspaceEl.classList.remove("is-dragging");
-    }
-  });
-
-  document.addEventListener("dragover", (event) => {
-    if (!isReaderDropEvent(event) || !readerCanAcceptDrop(event)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.dataTransfer.dropEffect = readerDropEffect(event);
-    readerWorkspaceEl.classList.add("is-dragging");
-  }, { capture: true });
-
-  document.addEventListener("drop", (event) => {
-    if (!isReaderDropEvent(event)) return;
-    handleReaderDrop(event);
-  }, { capture: true });
-}
-
-// Reader runs no loop of its own; the one thing it wants from the lifecycle is
-// the screen. A long read on a tablet should not dim mid-paragraph, and the
-// hold ends the moment the reader leaves — hiding the window, switching apps,
-// or backgrounding the whole Home Screen App all arrive here.
-window.AISystem6ApplicationRegistry?.registerApplicationLifecycle?.("reader", {
-  onSuspend: () => window.AISystem6WebPlatform?.releaseScreenWakeLock?.("reader"),
-  onResume: () => window.AISystem6WebPlatform?.holdScreenWakeLock?.("reader"),
-  onDispose: () => window.AISystem6WebPlatform?.releaseScreenWakeLock?.("reader"),
+// Reader's coordination surface (P4 pre-B/B6): the reading pipeline names the
+// other modules call. The window itself is installed by the islands bundle.
+window.AISystem6Reader = Object.freeze({
+  readerBodyMarkdown,
+  renderReaderDocumentView,
+  revealReaderVideoTranscriptRange,
+  clipReaderSelection,
+  clipReaderFigureReading,
 });
-
-let rmounted=!1;function mountReaderRuntime(){if(rmounted)return!0;rmounted=!0;readerAskForm?.addEventListener("submit",askReaderQuestion);registerAskBarSource("reader",describeReaderAskScope);initReaderSplitHandle();readerUrlInput?.addEventListener("keydown",event=>{if(eventIsTextComposition(event))return;if(event.key==="Enter"){event.preventDefault();fetchReaderPage()}else if(event.key==="Escape"&&dismissReaderSourceEntry())event.preventDefault()});return!0}
-function rwin(){return document.querySelector(".window.is-active")?.dataset.window==="reader"}function rctrl(s){const c=document.querySelector(s);return!!c&&!c.disabled&&!c.hidden}function rready(){return rwin()&&typeof docMapReadinessForSurface=="function"?docMapReadinessForSurface("reader"):null}
-const rav={"open-reader":()=>!0,"reader-open-source":()=>!0,"reader-open-another":()=>!!currentReaderPage,"reader-clip":()=>rctrl("#reader-clip-button"),"reader-clip-translate":()=>rctrl("#reader-clip-translate-button"),"reader-send-manuscript":()=>rctrl("#reader-send-manuscript"),"reader-make-docmap":()=>rctrl("#reader-docmap-button"),"reader-docmap-selection":()=>!!rready()?.selectionReady,"reader-docmap-source":()=>!!rready()?.wholeReady,"reader-open-clio-stage":()=>rctrl("#reader-open-clio-stage"),"reader-find-sources":()=>rctrl("#reader-find-sources"),"reader-make-office-copy":()=>!!currentReaderPage&&/\.(pages|numbers|key)$/i.test(currentReaderPage.fileName||"")&&readerIworkSources.has(`${activeProjectId}::${currentReaderPage.fileName}`),"focus-reader-question":()=>!!currentReaderPage?.text};
-const rlist=[["open-reader",()=>{if(typeof openReaderWindowWithTabs=="function"){openReaderWindowWithTabs();return}openWindow("reader");readerUrlInput?.focus()}],["reader-open-source",handleReaderOpenButton],["reader-open-another",revealReaderSourceEntry],["reader-clip",clipReaderSelection],["reader-clip-translate",clipReaderSelectionWithTranslation],["reader-send-manuscript",sendReaderCopyToManuscript],["reader-make-docmap",()=>makeDocMapForRange("auto")],["reader-docmap-selection",()=>{const c=readerSelectionContext();if(!c)return setStatus(t("select_text_first"));return makeDocMapForRange("selection",c)}],["reader-docmap-source",()=>makeDocMapForRange("source")],["reader-find-sources",runReaderFindSources],["reader-open-clio-stage",openCurrentReaderInClioStage],["reader-make-office-copy",()=>ensureIworkReadingModule().then(()=>window.AISystem6IworkReading?.makeOfficeCopy()).catch(()=>setStatus(t("iwork_copy_failed","")))],["focus-reader-question",()=>readerQuestionInput?.focus()]];
-window.AISystem6Runtime?.registerApplication({id:"reader",windowName:"reader",mount:mountReaderRuntime,restore:()=>mountReaderRuntime(),commands:Object.fromEntries(rlist.map(([a,h])=>[a,{handler:h,isAvailable:()=>a==="open-reader"?!0:rwin()&&(rav[a]||(()=>!0))()}]))});
-
-// Called from the window registry's onReveal phase -- the only moment a window
-// can be measured, because onOpen still runs while it is hidden.
-function readerOnReveal() {
-  applyReaderQueueSize();
-}
+})();

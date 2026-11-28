@@ -19,8 +19,63 @@
 
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  /* An appearance whose frame pictures run past the box (Drawing Board)
+     clips the window to a larger box instead of at its edge. */
+  overflow: var(--window-overflow, hidden);
+  clip-path: var(--window-clip-path, none);
   container-type: inline-size;
+}
+
+/* Frame pictures: an appearance that draws the window frame from pictures
+   (Drawing Board, its theme's 'pxm#' pieces) sets --window-frame-pictures: ""
+   and gives each layer as a token: the edges on ::before, the corners on
+   ::after, with background-window and WindowShade variants. Unset, nothing
+   is generated. :where() keeps the variants at the base rule's weight. */
+.window::before,
+.window::after {
+  content: var(--window-frame-pictures, none);
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.window::before {
+  inset: var(--window-frame-edges-inset, 0);
+  background: var(--window-frame-edges, none);
+  clip-path: var(--window-frame-edges-clip, none);
+}
+
+.window::after {
+  inset: var(--window-frame-corners-inset, 0);
+  background: var(--window-frame-corners, none);
+  clip-path: var(--window-frame-corners-clip, none);
+}
+
+.window:where(:not(.is-active))::before {
+  background: var(--window-frame-inactive-edges, var(--window-frame-edges, none));
+}
+
+.window:where(:not(.is-active))::after {
+  background: var(--window-frame-inactive-corners, var(--window-frame-corners, none));
+}
+
+.window:where(.is-collapsed)::before {
+  inset: var(--window-frame-collapsed-inset, var(--window-frame-edges-inset, 0));
+  background: var(--window-frame-collapsed-edges, var(--window-frame-edges, none));
+  clip-path: var(--window-frame-collapsed-edges-clip, var(--window-frame-edges-clip, none));
+}
+
+.window:where(.is-collapsed)::after {
+  background: var(--window-frame-collapsed-corners, var(--window-frame-corners, none));
+  clip-path: var(--window-frame-collapsed-corners-clip, var(--window-frame-corners-clip, none));
+}
+
+.window:where(.is-collapsed:not(.is-active))::before {
+  background: var(--window-frame-collapsed-inactive-edges, var(--window-frame-inactive-edges, var(--window-frame-edges, none)));
+}
+
+.window:where(.is-collapsed:not(.is-active))::after {
+  background: var(--window-frame-collapsed-inactive-corners, var(--window-frame-inactive-corners, var(--window-frame-corners, none)));
 }
 
 /* Toolbar windows. A Finder page's strips (title bar, details strip,
@@ -46,7 +101,7 @@
 }
 .window.is-toolbar-window > .details-bar.details-bar {
   background: var(--finder-toolbar-bg, var(--details-bar-bg));
-  border-bottom: var(--finder-toolbar-edge, 1px solid var(--details-bar-border));
+  border-bottom: var(--finder-toolbar-edge, var(--finder-info-rule, 1px solid var(--details-bar-border)));
 }
 .window.is-toolbar-window > .finder-navigation-bar.finder-navigation-bar {
   background: var(--finder-toolbar-bg, var(--finder-navigation-bg));
@@ -398,6 +453,7 @@ body.quick-draft-focus .writing-spine-panel {
 .window.is-collapsed {
   height: auto;
   min-height: 0;
+  --window-padding-bottom: var(--window-collapsed-padding-bottom);
 }
 
 /* Temporary shade peek: durable state stays is-collapsed; presentation only. */
@@ -927,6 +983,8 @@ html:lang(zh-Hans) .title-bar h2 {
 }
 
 .title-bar > .close-box {
+  --titlebar-box-picture: var(--titlebar-close-picture);
+  --titlebar-box-picture-pressed: var(--titlebar-close-picture-pressed);
   grid-column: var(--titlebar-close-column, 1);
   justify-self: start;
   --system-titlebar-control-art-offset-x: var(--system-titlebar-close-art-offset-x);
@@ -959,6 +1017,8 @@ html:lang(zh-Hans) .title-bar h2 {
    It triggers the same toggleCollapsed action as a title-bar double-click;
    it is never a Zoom fallback. */
 .title-bar > .shade-box {
+  --titlebar-box-picture: var(--titlebar-shade-picture);
+  --titlebar-box-picture-pressed: var(--titlebar-shade-picture-pressed);
   grid-column: 4;
   grid-row: 1;
   justify-self: end;
@@ -987,6 +1047,8 @@ html:lang(zh-Hans) .title-bar h2 {
 }
 
 .title-bar > .resize-box {
+  --titlebar-box-picture: var(--titlebar-zoom-picture);
+  --titlebar-box-picture-pressed: var(--titlebar-zoom-picture-pressed);
   grid-column: var(--titlebar-zoom-column, 3);
   justify-self: var(--titlebar-zoom-justify, end);
   --system-titlebar-control-art-offset-x: var(--system-titlebar-resize-art-offset-x);
@@ -1047,6 +1109,27 @@ html:lang(zh-Hans) .title-bar h2 {
   opacity: 1;
 }
 
+/* System 6.0.8 draws one starburst in a held close box and a held zoom box
+   alike, centre pixel included. The art is the pseudo-element's content, laid
+   over the cross (every ray of which it covers); an era that names no held
+   art keeps the cross. */
+.close-box:active::before,
+.resize-box:active::after {
+  content: var(--system-titlebar-held-art, "");
+  font-size: 0;
+  line-height: 0;
+}
+
+.close-box:active::after {
+  opacity: var(--system-titlebar-held-cross-opacity, 1);
+}
+
+.resize-box:active::after {
+  position: absolute;
+  left: var(--system-titlebar-control-art-offset-x);
+  top: var(--system-titlebar-control-art-offset-y);
+}
+
 .resize-box {
   background-color: transparent;
 }
@@ -1090,6 +1173,18 @@ html:lang(zh-Hans) .title-bar h2 {
 
 .resize-box:active::before {
   opacity: 0;
+}
+
+/* A press under a pointer also hovers and focuses the box, and those attention
+   rules outrank the two above, so a held box kept its hover marks: the close
+   box showed nothing and the zoom box kept its inner square. An era that names
+   held marks says so here; the fallbacks are the attention values it had. */
+.title-bar .close-box:active:is(:hover, :focus)::before {
+  opacity: var(--system-titlebar-held-mark-opacity, var(--system-titlebar-close-attention-mark-opacity));
+}
+
+.title-bar .resize-box:active:is(:hover, :focus)::before {
+  opacity: var(--system-titlebar-held-zoom-mark-opacity, var(--system-titlebar-resize-attention-mark-opacity));
 }
 
 .title-bar button.hidden {
@@ -3592,11 +3687,10 @@ button.btn {
   min-width: var(--theme-button-min-width);
   padding: var(--system-button-padding-y) var(--system-button-padding-x);
   border: var(--system-control-line) solid var(--ink);
-  border-radius: 7px;
+  border-radius: var(--btn-recipe-radius, 7px);
   background: var(--paper);
-  box-shadow:
-    inset -1px -1px 0 var(--shade-dark),
-    inset 1px 1px 0 var(--paper);
+  /* An era that measured no bevel (System 6 and 7) sets --btn-recipe-shadow. */
+  box-shadow: var(--btn-recipe-shadow, inset -1px -1px 0 var(--shade-dark), inset 1px 1px 0 var(--paper));
   color: var(--ink);
   font-family: var(--title-font);
   font-size: var(--system-control-size);

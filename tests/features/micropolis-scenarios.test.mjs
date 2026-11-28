@@ -4,30 +4,37 @@
 // No Maxis scenario file, no Maxis city name.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("micropolis-scenarios");
 
-const engineSource = read("app/vendor/micropolis/micropolis-engine.js");
-const shellSource = read("app/features/micropolis.js");
-const scenariosSource = read("app/features/micropolis-scenarios.js");
+const TREE = "apps/desktop/apps/micropolis";
+const engineSource = read(`${TREE}/engine/micropolis-engine.js`);
+const shellSource = read(`${TREE}/micropolis.js`);
+const scenariosSource = read(`${TREE}/micropolis-scenarios.js`);
+const pageHtml = read(`${TREE}/index.html`);
+const appManifest = JSON.parse(read(`${TREE}/app.manifest.json`));
 const config = read("app/core/config.js");
 const manifest = read("tooling/runtime-manifest.mjs");
-const en = read("app/data/translations-en.js");
-const zh = read("app/data/translations-zh.js");
+const en = read(`${TREE}/strings-en.js`);
+const zh = read(`${TREE}/strings-zh.js`);
 
-const context = { window: {}, console };
-context.window.window = context.window;
-vm.createContext(context);
+// The page's own scripts, in the page's own order, in one global that is also
+// `window` (the runtime installs t, html and the rest on it).
+const context = { console, TextEncoder };
+context.window = context;
+vm.createContext(context)
+installTrBridge(context);;
+for (const file of ["strings-en.js", "strings-zh.js", "shared/runtime.js"]) vm.runInContext(read(`${TREE}/${file}`), context);
 vm.runInContext(`${engineSource}\nwindow.MicropolisEngine = MicropolisEngine;`, context);
 const engine = context.window.MicropolisEngine;
-const moduleContext = { window: context.window, console };
-vm.createContext(moduleContext);
-vm.runInContext(scenariosSource, moduleContext);
-vm.runInContext(shellSource, moduleContext);
-const scenarios = moduleContext.window.AISystem6MicropolisScenarios;
-const game = moduleContext.window.AISystem6Micropolis;
-test.assert(!!scenarios, "the scenarios module installs window.AISystem6MicropolisScenarios without a DOM");
+vm.runInContext(scenariosSource, context);
+vm.runInContext(shellSource, context);
+const scenarios = context.window.MicropolisScenarios;
+const game = context.window.Micropolis;
+test.assert(!!scenarios, "the scenarios module installs window.MicropolisScenarios without a DOM");
+test.assert(context.window.AISystem6MicropolisScenarios === undefined && context.window.AISystem6Micropolis === undefined, "no desk-named global is installed: the page's globals are Micropolis and MicropolisScenarios");
 
 // --- the eight scenarios boot, deterministically ------------------------------------
 
@@ -184,11 +191,21 @@ test.assert(info.yearsLeft === 5 && info.target === 6000 && info.kind === "popul
 // --- wiring and copy -------------------------------------------------------------------------
 
 test.assertIncludes(shellSource, "tickMicropolisScenario()", "the frame loop drives the scenario");
-test.assertIncludes(shellSource, 'labelKey: "micropolis_menu_scenarios"', "Scenarios is a File submenu");
 test.assertIncludes(shellSource, "scenario: micropolisState.scenario ?", "the scenario state is saved with the city");
 test.assertIncludes(shellSource, "sim._startingYear = scenario.year", "a loaded scenario keeps its starting year");
-test.assertIncludes(manifest, '"app/features/micropolis-scenarios.js"', "the scenarios module is a lazy runtime file");
-test.assertMatches(config, /ensureMicropolisModule[\s\S]{0,500}"app\/features\/micropolis-scenarios\.js"/, "the Micropolis loader names the scenarios module");
+test.assertIncludes(pageHtml, '<script src="micropolis-scenarios.js"></script>', "the page loads the scenarios module its own tree carries");
+test.assertMatches(pageHtml, /micropolis-scenarios\.js[\s\S]*micropolis\.js/, "the scenarios module loads before the game that calls it");
+test.assertNotIncludes(manifest, "micropolis-scenarios.js", "the desk's runtime manifest no longer lists the scenarios module");
+test.assertNotMatches(config, /ensureMicropolisModule/, "the desk has no Micropolis loader to name the scenarios module");
+const fileMenu = appManifest.windows[0].menus.find((menu) => menu.id === "file");
+const scenarioSubmenu = fileMenu.items.find((item) => item.type === "submenu" && item.labelKey === "micropolis_menu_scenarios");
+test.assert(!!scenarioSubmenu, "Scenarios is a File submenu (declared by the manifest)");
+test.assert(
+  scenarioSubmenu.items.map((item) => item.action).join() === scenarios.SCENARIOS.map((s) => `micropolis-scenario-${s.id}`).join()
+    && scenarioSubmenu.items.every((item) => item.conditionId === item.action && item.labelKey === `micropolis_scenario_${item.action.replace("micropolis-scenario-", "")}_name`),
+  "the manifest's submenu lists the same eight scenarios, in order, each with its conditionId and name key",
+);
+test.assert(scenarios.SCENARIOS.every((s) => game.menu.commands().includes(`micropolis-scenario-${s.id}`)), "the game answers every scenario command the manifest declares");
 for (const scenario of scenarios.SCENARIOS) {
   for (const suffix of ["name", "premise"]) {
     test.assertIncludes(en, `micropolis_scenario_${scenario.id}_${suffix}:`, `English ${suffix} for ${scenario.id}`);

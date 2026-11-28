@@ -50,8 +50,8 @@ async function draftingDesk() {
     // VM; the ownership rule under test is decided before persistence.
     saveDeskState = async () => true;
   `);
-  await vmw.run("ensureWritingFlowModule()");
-  vmw.run("renderPipeline(); syncDraftsFromProjectOutline(getActiveProject()); selectedDraftIndex = 0; renderPipeline();");
+  await vmw.run("AISystem6LazyLoader.ensureWritingFlowModule()");
+  vmw.run("AISystem6WritingFlow.renderPipeline(); syncDraftsFromProjectOutline(getActiveProject()); selectedDraftIndex = 0; AISystem6WritingFlow.renderPipeline();");
   return {
     vmw,
     project: vmw.run("getActiveProject()"),
@@ -68,8 +68,10 @@ async function draftingDesk() {
 {
   const { vmw, project, outlineEl, draftEl } = await draftingDesk();
   outlineEl.focus();
-  draftEl.value = "alpha body WRITTEN FROM THE SECTION DRAFT";
-  vmw.run("updateProjectOutlineFromSelectedDraft(getActiveProject())");
+  // The Section Draft side writes through the one door an AI command and the
+  // accept paths use: applySectionDraftMarkdown puts the text in the field and
+  // projects it into the record.
+  await vmw.run('applySectionDraftMarkdown("alpha body WRITTEN FROM THE SECTION DRAFT")');
   vmw.typeInto(outlineEl, `${outlineEl.value}\n\n## Gamma\n`);
 
   test.assert(
@@ -87,7 +89,7 @@ async function draftingDesk() {
   const { vmw, project, draftEl } = await draftingDesk();
   draftEl.focus();
   vmw.run(`
-    setProjectOutlineMarkdown(getActiveProject(), getActiveProject().outline.replace("alpha body", "alpha body WRITTEN FROM THE OUTLINE"));
+    AISystem6ProjectDisk.setProjectOutlineMarkdown(getActiveProject(), getActiveProject().outline.replace("alpha body", "alpha body WRITTEN FROM THE OUTLINE"));
     syncDraftsFromProjectOutline(getActiveProject());
     syncDraftDomFromProject(getActiveProject());
   `);
@@ -114,9 +116,9 @@ async function draftingDesk() {
     teachTextFileLabel = "draft";
     setTeachTextWorkflowState("draft");
     if (typeof activateTeachTextManuscriptTab === "function") activateTeachTextManuscriptTab({ focus: false });
-    syncProjectOutlineToTeachText(getActiveProject());
+    syncLinkedTeachTextFromProject(getActiveProject());
   `);
-  test.assert(vmw.run("manuscriptPhase()") === "manuscript", "the manuscript phase is really entered before its case is tested");
+  test.assert(vmw.run("AISystem6WritingFlow.manuscriptPhase()") === "manuscript", "the manuscript phase is really entered before its case is tested");
 
   teachEl.value = project.outline.replace("alpha body", "alpha body EDITED IN THE MANUSCRIPT");
   vmw.run("syncTeachTextToLinkedProjectMarkdown()");
@@ -124,7 +126,7 @@ async function draftingDesk() {
   // record has moved past, then the caret parks in it and a command saves.
   draftEl.value = "alpha body";
   draftEl.focus();
-  vmw.run('noteWritingSurfaceEdit("questionSheet"); savePipelineData();');
+  vmw.run('AISystem6WritingFlow.noteWritingSurfaceEdit("questionSheet"); AISystem6WritingFlow.savePipelineData();');
 
   test.assert(
     project.outline.includes("EDITED IN THE MANUSCRIPT"),
@@ -144,8 +146,10 @@ async function draftingDesk() {
 {
   const { vmw, project, outlineEl, draftEl } = await draftingDesk();
   outlineEl.focus();
-  draftEl.value = "alpha body WRITTEN FROM THE SECTION DRAFT";
-  vmw.run("updateProjectOutlineFromSelectedDraft(getActiveProject())");
+  // The Section Draft side writes through the one door an AI command and the
+  // accept paths use: applySectionDraftMarkdown puts the text in the field and
+  // projects it into the record.
+  await vmw.run('applySectionDraftMarkdown("alpha body WRITTEN FROM THE SECTION DRAFT")');
 
   test.assert(
     outlineEl.value.includes("WRITTEN FROM THE SECTION DRAFT"),
@@ -156,7 +160,7 @@ async function draftingDesk() {
   const { vmw, draftEl } = await draftingDesk();
   draftEl.focus();
   vmw.run(`
-    setProjectOutlineMarkdown(getActiveProject(), getActiveProject().outline.replace("alpha body", "alpha body WRITTEN FROM THE OUTLINE"));
+    AISystem6ProjectDisk.setProjectOutlineMarkdown(getActiveProject(), getActiveProject().outline.replace("alpha body", "alpha body WRITTEN FROM THE OUTLINE"));
     syncDraftsFromProjectOutline(getActiveProject());
     syncDraftDomFromProject(getActiveProject());
   `);
@@ -175,7 +179,7 @@ async function draftingDesk() {
   const { vmw, outlineEl } = await draftingDesk();
   outlineEl.focus();
   vmw.typeInto(outlineEl, `${outlineEl.value}\n`);
-  vmw.run("renderPipeline()");
+  vmw.run("AISystem6WritingFlow.renderPipeline()");
 
   test.assert(
     outlineEl.value.endsWith("\n"),
@@ -190,7 +194,7 @@ async function draftingDesk() {
   const { vmw, outlineEl } = await draftingDesk();
   outlineEl.focus();
   vmw.typeInto(outlineEl, "");
-  vmw.run("renderPipeline()");
+  vmw.run("AISystem6WritingFlow.renderPipeline()");
 
   test.assert(outlineEl.value === "", "an Outline the writer emptied is not refilled with a placeholder section");
 }
@@ -201,8 +205,10 @@ async function draftingDesk() {
   const { vmw, outlineEl, draftEl } = await draftingDesk();
   outlineEl.focus();
   outlineEl.setSelectionRange(9, 9);
-  draftEl.value = "alpha body WRITTEN FROM THE SECTION DRAFT";
-  vmw.run("updateProjectOutlineFromSelectedDraft(getActiveProject())");
+  // The Section Draft side writes through the one door an AI command and the
+  // accept paths use: applySectionDraftMarkdown puts the text in the field and
+  // projects it into the record.
+  await vmw.run('applySectionDraftMarkdown("alpha body WRITTEN FROM THE SECTION DRAFT")');
 
   test.assert(
     outlineEl.selectionStart === 9,

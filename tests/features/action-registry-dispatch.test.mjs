@@ -25,7 +25,7 @@ const ctx = vmw.context;
 // Sanity: prove the harness actually loaded the real app rather than an
 // empty context. A regression here would make every assertion below
 // vacuously true, which is worse than not having the test.
-const handlers = ctx.getApplicationActionHandlers();
+const handlers = ctx.AISystem6Actions.getApplicationActionHandlers();
 test.assert(
   Object.keys(handlers).length > 150,
   `getApplicationActionHandlers() returned ${Object.keys(handlers).length} entries (expected the real app's own count, well over 150)`
@@ -80,6 +80,11 @@ test.assert(
   ctx.window.AISystem6WritingFlowLoaded !== true,
   "writing-flow starts unloaded, so ensure() below is a real load, not a no-op"
 );
+test.assert(
+  ctx.window.AISystem6OutlineClaimLoaded !== true
+    && typeof ctx.window.AISystem6OutlineClaim?.runClaimCheck === "function",
+  "before the outline route loads, its namespace already answers with the lazy stub, so a namespace call still opens the module"
+);
 await ctx.openQuestionSheetSurface();
 test.assert(
   ctx.window.AISystem6WritingFlowLoaded === true,
@@ -88,6 +93,15 @@ test.assert(
 test.assert(
   typeof ctx.openQuestionSheetSurface === "function" && ctx.openQuestionSheetSurface.name !== "lazyWritingFlowStub",
   "after loading, the global name resolves to the real function, not the stand-in stub"
+);
+// Core and feature call sites reach the route through this namespace now (P4
+// pre-B). The module's frozen namespace has to carry every name they call;
+// a missing member would silently skip the render/save instead of failing.
+test.assert(
+  typeof ctx.window.AISystem6WritingFlow?.manuscriptPhase === "function"
+    && typeof ctx.window.AISystem6WritingFlow?.renderPipeline === "function"
+    && typeof ctx.window.AISystem6WritingFlow?.savePipelineData === "function",
+  "the loaded route installs the coordination namespace core and features call"
 );
 
 // The keyboard shortcut registry names an `action` for every dispatchable

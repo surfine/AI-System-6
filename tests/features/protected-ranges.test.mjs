@@ -5,6 +5,7 @@
 // mechanism.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("protected-ranges");
@@ -17,7 +18,8 @@ test.assertIncludes(source, "verifyProtectedSentinels", "strict verification is 
 test.assertIncludes(source, "restoreProtectedSentinels", "restore is deterministic from the local token map");
 test.assertIncludes(source, "remapLineRangesAfterSentinels", "mask remapping is executable");
 
-const context = vm.createContext({ window: {} });
+const context = vm.createContext({ window: {} })
+installTrBridge(context);;
 vm.runInContext(source, context);
 
 const BODY = "第一行。\n第二行。\n第三行。\n第四行。\n第五行。\n";

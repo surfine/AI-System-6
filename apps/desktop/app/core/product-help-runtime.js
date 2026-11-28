@@ -1,3 +1,4 @@
+// @ts-check
 // Pure product-help routing and ranking. No DOM, storage, network, or model
 // dependency: callers supply the current System Help entries and decide how
 // the selected topics enter a ClioTalk run.
@@ -10,7 +11,7 @@
   const api = factory(retrievalRuntime);
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) root.AISystem6ProductHelpRuntime = api;
-})(typeof globalThis !== "undefined" ? globalThis.window || null : null, (retrievalRuntime) => {
+})(typeof globalThis !== "undefined" ? globalThis.window || null : null, (/** @type {any} */ retrievalRuntime) => {
   const defaultMaxTopics = 5;
   const defaultMinTopics = 2;
 
@@ -27,6 +28,10 @@
   const productStatePattern = /(?:\b(?:deployment target|read[ -]?only|shared (?:ai|allowance|quota)|website ai)\b|只读|共享(?: AI)?额度|网站 AI|部署(?:目标|版本)|Pages 版|VPS 版|Mac 版)/iu;
   const explicitWebPattern = /(?:\b(?:browse the web|look online|search (?:online|the web)|use (?:internet|web) search)\b|上网查|联网查|网上查|搜索网页|查网页|使用联网搜索)/iu;
 
+  /**
+   * @param {any} [value]
+   * @returns {any}
+   */
   function normalizeSearchText(value) {
     if (typeof retrievalRuntime?.normalizeSearchText === "function") {
       return retrievalRuntime.normalizeSearchText(value);
@@ -34,6 +39,10 @@
     return String(value || "").normalize("NFKC").toLowerCase();
   }
 
+  /**
+   * @param {any} [value]
+   * @returns {any}
+   */
   function getQueryWords(value) {
     if (typeof retrievalRuntime?.getQueryWords === "function") {
       return retrievalRuntime.getQueryWords(value);
@@ -41,28 +50,45 @@
     return new Set(normalizeSearchText(value).match(/[\p{L}\p{N}][\p{L}\p{N}_-]*/gu) || []);
   }
 
+  /**
+   * @param {any} [value]
+   * @param {any} [queryWords]
+   * @returns {any}
+   */
   function keywordScore(value, queryWords) {
     if (typeof retrievalRuntime?.keywordScore === "function") {
       return retrievalRuntime.keywordScore(value, queryWords);
     }
     const text = normalizeSearchText(value);
     let score = 0;
-    queryWords.forEach((word) => {
+    queryWords.forEach((/** @type {any} */ word) => {
       if (text.includes(word)) score += word.length >= 4 ? 2 : 1;
     });
     return score;
   }
 
+  /**
+   * @param {any} [entry]
+   * @returns {any}
+   */
   function entryId(entry = {}) {
     return String(entry.id || entry.term || "").trim();
   }
 
+  /**
+   * @param {any} [entry]
+   * @returns {any}
+   */
   function entryAliases(entry = {}) {
     return [entry.term, entry.termZh, ...(entry.aliases || [])]
       .map(normalizeSearchText)
       .filter(Boolean);
   }
 
+  /**
+   * @param {any} [entry]
+   * @returns {any}
+   */
   function entrySearchText(entry = {}) {
     return [
       entry.id,
@@ -78,17 +104,31 @@
     ].filter(Boolean).join("\n");
   }
 
+  /**
+   * @param {any} [query]
+   * @param {any} [entry]
+   * @returns {any}
+   */
   function exactAliasMatch(query, entry = {}) {
     const normalized = normalizeSearchText(query).trim();
     if (!normalized) return "";
-    return entryAliases(entry).find((alias) => normalized === alias) || "";
+    return entryAliases(entry).find((/** @type {any} */ alias) => normalized === alias) || "";
   }
 
+  /**
+   * @param {any} [query]
+   * @param {any} [entry]
+   * @returns {any}
+   */
   function includedAliasMatches(query, entry = {}) {
     const normalized = normalizeSearchText(query);
-    return entryAliases(entry).filter((alias) => alias.length > 1 && normalized.includes(alias));
+    return entryAliases(entry).filter((/** @type {any} */ alias) => alias.length > 1 && normalized.includes(alias));
   }
 
+  /**
+   * @param {any} [alias]
+   * @returns {any}
+   */
   function aliasIsDistinctive(alias) {
     const normalized = normalizeSearchText(alias).trim();
     if (!normalized || ambiguousAliases.has(normalized)) return false;
@@ -97,6 +137,12 @@
     return normalized.length >= 5;
   }
 
+  /**
+   * @param {any} [query]
+   * @param {any} [entry]
+   * @param {any} [index]
+   * @returns {any}
+   */
   function scoreEntry(query, entry, index = 0) {
     const normalizedQuery = normalizeSearchText(query).trim();
     const queryWords = getQueryWords(normalizedQuery);
@@ -105,10 +151,10 @@
     const distinctiveAliases = includedAliases.filter(aliasIsDistinctive);
     let score = keywordScore(entrySearchText(entry), queryWords);
     if (exactAlias) score += 120;
-    distinctiveAliases.forEach((alias) => {
+    distinctiveAliases.forEach((/** @type {any} */ alias) => {
       score += 32 + Math.min(18, Array.from(alias).length);
     });
-    includedAliases.filter((alias) => !distinctiveAliases.includes(alias)).forEach(() => {
+    includedAliases.filter((/** @type {any} */ alias) => !distinctiveAliases.includes(alias)).forEach(() => {
       score += 8;
     });
     if (normalizeSearchText(entry.id).includes(normalizedQuery) && normalizedQuery.length > 2) score += 18;
@@ -122,13 +168,23 @@
     };
   }
 
+  /**
+   * @param {any} [query]
+   * @param {any} [entries]
+   * @returns {any}
+   */
   function scoreProductHelpTopics(query, entries = []) {
     return (Array.isArray(entries) ? entries : [])
-      .map((entry, index) => scoreEntry(query, entry, index))
-      .filter((result) => result.id && result.score > 0)
-      .sort((left, right) => right.score - left.score || left.index - right.index);
+      .map((/** @type {any} */ entry, /** @type {any} */ index) => scoreEntry(query, entry, index))
+      .filter((/** @type {any} */ result) => result.id && result.score > 0)
+      .sort((/** @type {any} */ left, /** @type {any} */ right) => right.score - left.score || left.index - right.index);
   }
 
+  /**
+   * @param {any} [query]
+   * @param {any} [scored]
+   * @returns {any}
+   */
   function productHelpIntent(query, scored = []) {
     const text = String(query || "").trim();
     const top = scored[0];
@@ -149,11 +205,19 @@
     return { matched: false, reason: "ordinary-chat" };
   }
 
+  /**
+   * @param {any} [primaryResults]
+   * @param {any} [entries]
+   * @param {any} [limit]
+   * @param {any} [minimum]
+   * @returns {any}
+   */
   function relatedTopicResults(primaryResults, entries, limit, minimum) {
-    const byId = new Map(entries.map((entry, index) => [entryId(entry), { entry, index }]));
+    const byId = new Map(entries.map((/** @type {any} */ entry, /** @type {any} */ index) => [entryId(entry), { entry, index }]));
+    /** @type {any[]} */
     const selected = [];
     const seen = new Set();
-    const add = (result) => {
+    const add = (/** @type {any} */ result) => {
       if (!result?.id || seen.has(result.id) || selected.length >= limit) return;
       seen.add(result.id);
       selected.push(result);
@@ -179,6 +243,12 @@
     return selected.slice(0, limit);
   }
 
+  /**
+   * @param {any} [query]
+   * @param {any} [entries]
+   * @param {any} [options]
+   * @returns {any}
+   */
   function retrieveProductHelp(query, entries = [], options = {}) {
     const limit = Math.max(1, Math.min(5, Number(options.maxTopics) || defaultMaxTopics));
     const minimum = Math.max(1, Math.min(limit, Number(options.minTopics) || defaultMinTopics));
@@ -189,7 +259,7 @@
     if (!intent.matched) return { matched: false, reason: intent.reason, topics: [] };
 
     const relativeFloor = Math.max(3, (scored[0]?.score || 0) * 0.15);
-    const positive = scored.filter((result) => result.score >= relativeFloor).slice(0, limit);
+    const positive = scored.filter((/** @type {any} */ result) => result.score >= relativeFloor).slice(0, limit);
     const topics = relatedTopicResults(positive.length ? positive : scored.slice(0, 1), entries, limit, minimum);
     return {
       matched: topics.length > 0,
@@ -198,10 +268,20 @@
     };
   }
 
+  /**
+   * @param {any} [query]
+   * @returns {any}
+   */
   function explicitlyRequestsWeb(query) {
     return explicitWebPattern.test(String(query || ""));
   }
 
+  /**
+   * @param {any} [query]
+   * @param {any} [entries]
+   * @param {any} [options]
+   * @returns {any}
+   */
   function resolveProductHelpRoute(query, entries = [], options = {}) {
     if (options.explicitWeb === true || explicitlyRequestsWeb(query)) {
       return { route: "web", reason: "explicit-web", topics: [] };

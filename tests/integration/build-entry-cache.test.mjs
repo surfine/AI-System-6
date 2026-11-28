@@ -104,13 +104,17 @@ try {
     "and the npm invocation still reuses what the direct one wrote"
   );
 
-  // 2. A stylesheet edit is not a vendor input: the CMF renderer is not rebuilt.
+  // 2. A stylesheet edit is not a vendor input: nothing the entry declares is
+  //    rebuilt. The CMF renderer used to be one of those steps; it lives in
+  //    packages/cmf-studio now and the entry no longer carries it, so the
+  //    assertion covers every step the entry reports instead of one name.
   remember(STYLE);
   writeFileSync(path.join(root, STYLE), `${readFileSync(path.join(root, STYLE), "utf8")}\n/* build-entry-cache probe */\n`);
   const afterStyle = runEntry();
+  const repackaged = [...afterStyle.steps].filter(([, mode]) => mode !== "cached");
   assert(
-    afterStyle.steps.get("cmf-renderer-vendor") === "cached",
-    "editing an ordinary stylesheet does not repackage the CMF renderer"
+    repackaged.length === 0,
+    `editing an ordinary stylesheet repackages no vendor (rebuilt: ${repackaged.map(([name]) => name).join(", ") || "none"})`
   );
   restore(STYLE);
 

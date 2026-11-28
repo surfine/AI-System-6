@@ -1,5 +1,5 @@
 <!-- canonical-source: README.md -->
-<!-- source-sha256: cf2e128894939dccc10dc70379998b16f8cfd550e2fd63ee1bb1229b05ebffa2 -->
+<!-- source-sha256: 0d454c046a239ce8913353a7cd4ff0382e5ac70e21cfeeb934f2522e41149685 -->
 
 > 英文版为准 / 仅供人类参考
 
@@ -46,7 +46,7 @@
 
 ## 目录
 
-- [2.0.0-beta.3 有什么新东西](#200-beta3-有什么新东西)
+- [2.0.0-beta.4 有什么新东西](#200-beta4-有什么新东西)
 - [60 秒跑起来](#60-秒跑起来)
 - [它保护什么](#它保护什么)
 - [这里的 AI 不做什么](#这里的-ai-不做什么)
@@ -60,19 +60,14 @@
 - [参与贡献](#参与贡献)
 - [许可证](#许可证)
 
-## 2.0.0-beta.3 有什么新东西
+## 2.0.0-beta.4 有什么新东西
 
-- **口袋桌面：把手机折成一台笔电。** 在 iPhone Duo 上，上半屏是一张小桌面，下半屏是机身，跨过折痕连成一体。竖屏是笔记本电脑姿势，横屏像书本一样展开。十二套外观对应十二台便携 Mac（从 Macintosh Portable、PowerBook 170 到 14 英寸 MacBook Pro），各有对应的屏幕框、键帽、指点装置、铰链和型号标识。合盖时，外屏可以显示那台机器的外壳，默认关闭，可在 Apple 菜单里打开。
-- **文思泉涌在桌面里写博客。** 先选站点，再选内容类型（日更、笔记、长文或影像），字段、网址和草稿规则都会从该站点的配置加载。左右对照写作与预览，发布前点「检查这篇」：引文对不上原话或说话人写错会挡住发布，推测句和 AI 腔只提示。发布时写入站点仓库或发布接口，并等待最多三分钟直到页面上线，避免站点重建期间误判失败；文章改名后会自动保留旧地址的重定向。分类、标签、媒体库、联系人、长文、预言账本、回扫和聊天记录同步都在同一个窗口里，Clio 只在你点击按钮时起草。
-- **网页桌面搬到了 Cloudflare Pages。** [system6.aaronlau.me](https://system6.aaronlau.me) 现在从 Pages 项目送出与 Mac 客户端同一份构建，`boot-system6.pages.dev` 仍然可用、也是同一批文件。两个名字上完成的验证都被接受，公开桌面不再依赖已经过期的 VPS。
-- **Safari 的本机入口下线了。** `local.system6.aaronlau.me` 退役。在 Safari 里，控制面板与创作声景会直接说明这一页到不了这台 Mac，并指向 Chrome 或在 Mac 上使用应用，而不是给一个通向空门的按钮。
-- **时光机的网页引擎有了自己的名字。** `browse.system6.aaronlau.me` 承载代理网页引擎，桌面允许嵌这个来源。
-- **这一版里，网页桌面打不开 One More Tune 的一局。** 它原来的出题权威是 VPS；现在桌面自己就是那个 Pages 项目，所以答题器会说没有独立出题权威，而不是把请求转回去打转。Mac 客户端和从仓库跑起来的桌面仍有完整的答题器。
-- **只有一个版本名。** 发布 tag 不再重复叠加 beta 计数，下载、README 徽章和「关于」读到的是同一个版本。
+- **统一存储端口。** 桌面改用 `storage-port.js`（网页端使用全新 `ai-system-6-store`，Apple 壳以原生文件存储为主）。
+- **独立 TypeScript + Vite 应用。** CMF Studio（`v1.4.0`）、Typecycle 与北京浮生记通过 app-kit 桥接独立运行。
+- **桌面 TypeScript + Preact 改造与 IME 保护。** 44 个窗口视图迁入 Preact 且 314 个桌面文件通过严格 `checkJs` 检查；写作路线、ClioWrite、ClioTalk、词典与重建流程在输入法组字期间不再重绘打断。
+- **更轻的启动与手机端修复。** 七个小窗口改为延迟加载＋空闲预载（软盘预算恢复约 20 KB 余量），embedding 下载延后至空闲触发，并修复手机端 CLS 抖动与 ClioChart 越界。
 
-2.0.0-beta.2 的内容（读成品盘的门、AI 纪律页）见下方变更日志。
-
-完整发布历史在 [docs/CHANGELOG.zh-CN.md](docs/CHANGELOG.zh-CN.md)；每个测试版也在 [GitHub Releases](https://github.com/surfine/AI-System-6/releases)。
+2.0.0-beta.3 及更早记录见 [docs/CHANGELOG.zh-CN.md](docs/CHANGELOG.zh-CN.md)；每个测试版也在 [GitHub Releases](https://github.com/surfine/AI-System-6/releases)。
 
 ## 60 秒跑起来
 

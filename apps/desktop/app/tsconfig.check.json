@@ -18,7 +18,6 @@
     "core/desktop-maintenance.js",
     "core/model-roles.js",
     "core/project-disk-backup.js",
-    "core/persistence-scan-shadow.js",
     "core/adjustment-layers.js",
     "core/protected-ranges.js",
     "core/text-compose.js",
@@ -33,6 +32,8 @@
     "features/quick-draft-ai.js",
     "features/quick-draft-tracks.js",
     "features/quick-draft-handoff.js",
-    "draft-desk-globals.d.ts"
+    "draft-desk-globals.d.ts",
+    "../types/desk-records.d.ts",
+    "../types/seam-exports.d.ts"
   ]
 }

@@ -1,3 +1,4 @@
+// @ts-check
 // 3D Dock minimize / restore — Genie（神奇）、Scale（縮放）、Suck（吸入）.
 //
 // Lazy module. Loads a slim three.js vendor only when a Mac OS X Dock era
@@ -12,9 +13,12 @@
   const VENDOR_URL = "/app/vendor/dock-minimize-fx.js?v=three-0.185.1-dock-fx-r1";
   const STORAGE_KEY = "ai-system-6-minimize-fx";
   const EFFECTS = Object.freeze(["genie", "scale", "suck"]);
+  /** @type {any} */
   const DURATION_MS = Object.freeze({ genie: 620, scale: 420, suck: 520 });
 
+  /** @type {any} */
   let threePromise = null;
+  /** @type {any} */
   let running = null;
 
   function reducedMotion() {
@@ -35,6 +39,7 @@
 
   // Prefer an explicit choice; otherwise Genie for OS X Dock eras (the Mac
   // default since Jaguar). Scale is the quieter modern fallback.
+  /** @param {any} [requested] */
   function resolveEffect(requested) {
     const raw = String(requested || localStorage.getItem(STORAGE_KEY) || "").toLowerCase();
     if (EFFECTS.includes(raw)) return raw;
@@ -56,10 +61,12 @@
 
   // Main keeps the bare kind name as its put-away key; another instance
   // reads kind:instance, so two cells of one kind never collide.
+  /** @param {any} [win] */
   function miniwindowKey(win) {
     return win?.dataset.windowInstance ? `${win.dataset.window}:${win.dataset.windowInstance}` : (win?.dataset?.window || "");
   }
 
+  /** @param {any} [win] */
   function dockTargetRect(win) {
     const key = miniwindowKey(win);
     const cell = key
@@ -73,6 +80,7 @@
   // Schematic stand-in (chrome + title + content rules). Callers that already
   // hold a DOM foreignObject capture (window-minimize) should pass it through;
   // this path remains the sync fallback for warp / restore measure.
+  /** @param {any} [win] */
   function captureWindowBitmap(win) {
     const rect = win.getBoundingClientRect();
     const width = Math.max(32, Math.round(rect.width));
@@ -182,6 +190,7 @@
         ctx.fillRect(0, barH - Math.max(1, 1 * scale), cw, Math.max(1, 1 * scale));
       } else if (isAqua) {
         // Era paint only — Aqua 4px pinstripe (matches 67-aqua-appearance menubar).
+        /** @type {any[]} */
         const stripe = ["#fafafa", "#ffffff", "#fafafa", "#e9e9e9"];
         for (let y = 0; y < barH; y += 1) {
           ctx.fillStyle = stripe[Math.floor(y / Math.max(1, scale)) % 4];
@@ -335,6 +344,7 @@
     return { canvas, cssWidth: width, cssHeight: height, left: rect.left, top: rect.top };
   }
 
+  /** @param {any} [ctx] @param {any} [x] @param {any} [y] @param {any} [w] @param {any} [h] @param {any} [r] */
   function roundRect(ctx, x, y, w, h, r) {
     const radius = Math.min(r, w / 2, h / 2);
     ctx.beginPath();
@@ -419,12 +429,14 @@
     }
   `;
 
+  /** @param {any} [name] */
   function effectMode(name) {
     if (name === "scale") return 1;
     if (name === "suck") return 2;
     return 0;
   }
 
+  /** @param {any} arg0 */
   async function playWarp({ fromCapture, toRect, effect, reverse = false }) {
     if (!fromCapture || !toRect || reducedMotion()) return false;
     const THREE = await loadThree();
@@ -509,6 +521,7 @@
 
     let frameId = 0;
     return await new Promise((resolve) => {
+      /** @param {any} [now] */
       const tick = (now) => {
         if (aborted) {
           resolve(false);
@@ -530,7 +543,7 @@
   }
 
   function waitFrames(count = 2) {
-    return new Promise((resolve) => {
+    return new Promise((/** @type {(value?: any) => void} */ resolve) => {
       let left = count;
       const step = () => {
         left -= 1;
@@ -541,6 +554,7 @@
     });
   }
 
+  /** @param {any} [win] @param {any} [preparedCapture] */
   async function flyToDock(win, preparedCapture = null) {
     if (reducedMotion()) return false;
     if (!document.querySelector(".desk-dock")) return false;
@@ -567,6 +581,7 @@
     }
   }
 
+  /** @param {any} [win] */
   function savedWindowRect(win) {
     const left = Number(win?.dataset?.minimizeFxLeft);
     const top = Number(win?.dataset?.minimizeFxTop);
@@ -578,6 +593,7 @@
     return null;
   }
 
+  /** @param {any} [win] */
   function paintFromSavedRect(win) {
     const saved = savedWindowRect(win);
     const w = Math.max(32, Math.round(saved?.width || Math.min(640, window.innerWidth * 0.55)));
@@ -614,6 +630,7 @@
     return { canvas: painted.canvas, cssWidth: w, cssHeight: h, left, top };
   }
 
+  /** @param {any} [win] */
   async function flyFromDock(win) {
     if (reducedMotion()) return false;
     const toCapture = paintFromSavedRect(win);
@@ -633,6 +650,7 @@
     }
   }
 
+  /** @param {any} [name] */
   function setEffect(name) {
     if (!EFFECTS.includes(name)) return false;
     localStorage.setItem(STORAGE_KEY, name);

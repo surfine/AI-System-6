@@ -7,13 +7,24 @@
 // drift.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 
 import { admissionRows, createFeatureTest, desktopRoot, read, windowRegistryRecords } from "../helpers/feature-test-harness.mjs";
 import { lazyRuntimePaths } from "../../tooling/runtime-manifest.mjs";
 import { lazyStyleBundles, styleLayerByPath } from "../../tooling/style-manifest.mjs";
 
 const test = createFeatureTest("wensi-b-registration");
-const source = read("app/features/wensi-quanyong.js");
+// The studio is the shipped lazy bundle, run the way the page loads it: the
+// islands runtime (Preact), the window's bundle, then its installer.
+const bundleFiles = ["app/islands/desk-runtime.js", "app/islands/desk-wensi-quanyong.js"];
+const runBundles = (context) => {
+  for (const file of bundleFiles) {
+    vm.runInContext(read(`apps/desktop/${file}`), context, { filename: file, timeout: 5000 });
+    // The bundle names Preact as a page global; this stub's window is a plain object.
+    if (context.window.AISystem6Preact) context.AISystem6Preact = context.window.AISystem6Preact;
+  }
+  context.window.AISystem6DeskApps.installWensiQuanyongModule();
+};
 const config = read("app/core/config.js");
 const html = read("index.html");
 const admissions = read("app/core/app-admissions.js");
@@ -24,7 +35,7 @@ const staticSource = read("apps/server/server/static.js");
 test.assert(lazyRuntimePaths.includes("app/features/wensi-quanyong.js"), "the studio module is lazy, not boot payload");
 test.assertIncludes(
   config,
-  'createLazyModuleLoader("AISystem6WensiQuanyongLoaded", ["app/core/application-shell.js", "app/features/wensi-quanyong.js"], false, ["styles.wensi-quanyong.css"])',
+  'createLazyModuleLoader("AISystem6WensiQuanyongLoaded", ["app/islands/desk-wensi-quanyong.js", "app/core/application-shell.js", "app/features/wensi-quanyong.js"], false, ["styles.wensi-quanyong.css"])',
   "the loader names the shell helper, module and stylesheet together",
 );
 
@@ -74,7 +85,8 @@ test.assert(read("app/core/markdown-editor.js").split("wensiQuanyong").length ==
 // The admission strings exist in both voices, and the studio's Chinese name
 // is the one the design was approved under.
 function evaluateTable(sourceText, globalName) {
-  const context = vm.createContext({ window: {} });
+  const context = vm.createContext({ window: {} })
+installTrBridge(context);;
   vm.runInContext(sourceText, context, { timeout: 2000 });
   return context.window[globalName] || {};
 }
@@ -87,8 +99,9 @@ for (const key of ["wensi_quanyong_label", "app_desc_wensi_quanyong"]) {
 test.assert(zh.wensi_quanyong_label === "文思泉涌", "the Chinese interface name is 文思泉涌");
 
 // The module loads without a DOM and installs a frozen API.
-const context = vm.createContext({ window: {}, console });
-vm.runInContext(source, context, { timeout: 2000 });
+const context = vm.createContext({ window: {}, console, setTimeout, clearTimeout })
+installTrBridge(context);;
+runBundles(context);
 const api = context.window.AISystem6WensiQuanyong;
 test.assert(!!api, "the module installs its global without a DOM");
 test.assert(Object.isFrozen(api), "the studio API is frozen");

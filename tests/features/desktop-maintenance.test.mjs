@@ -12,7 +12,9 @@
 // that only knows an old id keeps pointing at the first legal record.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
+import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("desktop-maintenance");
@@ -57,7 +59,7 @@ test.assertIncludes(maintenance, "oldNewIds", "the Repair Record carries the old
 test.assertIncludes(maintenance, "removedDanglingRelations", "the Repair Record lists quarantined dangling relations");
 test.assertIncludes(maintenance, "function restoreMaintenanceSnapshot", "a pre-repair snapshot can be restored");
 test.assertIncludes(maintenance, "pushSystemNotification", "project-data repairs notify through the Notification Center");
-test.assertIncludes(maintenance, "saveDeskState()", "the applied repair persists through one desk-state transaction");
+test.assertIncludes(maintenance, "saveDM()", "the applied repair persists through one desk-state transaction");
 test.assertIncludes(maintenance, '"folder-cycle"', "folder cycles are planned safely");
 test.assertIncludes(maintenance, '"orphan-parent"', "dangling folder parents are planned as orphan-parent");
 test.assertIncludes(maintenance, '"orphan-folder"', "records with missing folders are planned as orphan-folder");
@@ -154,20 +156,15 @@ function createMaintenanceHarness(state = {}) {
       calls.notifications.push({ message, options });
       return "";
     },
-  });
-  context.window.AISystem6StorageTransactions = {
-    runTransaction: async (_db, _stores, _mode, operation) => {
-      const tx = {
-        objectStore: () => ({
-          get: async (key) => keyval.get(key),
-          put: async (value, key) => {
-            if (failedWriteKeys.has(key)) throw new Error(`keyval write failed: ${key}`);
-            keyval.set(key, structuredClone(value));
-            keyvalWriteOrder.push(key);
-          },
-        }),
-      };
-      return operation(tx);
+  })
+installTrBridge(context);;
+  installDeskStateBridge(context);
+  context.window.AISystem6StoragePort = {
+    get: async (_store, key) => keyval.get(key),
+    putKeyed: async (_store, value, key) => {
+      if (failedWriteKeys.has(key)) throw new Error(`keyval write failed: ${key}`);
+      keyval.set(key, structuredClone(value));
+      keyvalWriteOrder.push(key);
     },
   };
   collectionNames.forEach((name) => {

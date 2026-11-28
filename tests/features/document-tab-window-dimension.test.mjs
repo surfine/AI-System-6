@@ -14,15 +14,14 @@
 // The rails are the user-visible half: each one renders the window it sits in,
 // so a tab that moved to another window stops rendering in the main one.
 //
-// The static half of the executing tests below (the four rails) is top-level so
-// test.finish() reads its failures; the executing half asserts with the
-// throwing node:assert. test.assert* only prints, and a contract whose failures
-// are only printed passes the gate while proving nothing.
+// Every case asserts with the throwing node:assert: test.assert* only prints,
+// and a contract whose failures are only printed passes the gate while proving
+// nothing.
 
 import assert from "node:assert/strict";
 import nodeTest from "node:test";
 import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
-import { codeOnly, createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("document-tab-window-dimension");
 const saved = "2026-01-01T00:00:00.000Z";
@@ -31,17 +30,7 @@ const saved = "2026-01-01T00:00:00.000Z";
 // window it is in rather than assuming main (§4.2). This is what will make a
 // moved tab leave the main window's rail; without it the tab would render in
 // both windows at once.
-for (const [path, kind] of [
-  ["app/features/reader.js", "reader"],
-  ["app/features/teachtext-accessories.js", "teachText"],
-  ["app/features/docmap.js", "docMap"],
-  ["app/features/time-machine.js", "timeMachine"],
-]) {
-  const code = codeOnly(read(path));
-  test.assertIncludes(code, `getWindowDocumentTabs("${kind}"`, `${path}'s rail renders one window's set`);
-  test.assertIncludes(code, "documentTabInstanceOfRail(", `${path}'s rail asks which window it sits in`);
-}
-
+// Reader rail window-dimension: behaviour in reader.test.mjs (tabs + capture).
 // Values crossing out of the boot VM are that realm's arrays and objects, so
 // they are read back as JSON: a deep comparison across two realms fails on the
 // prototypes even when the contents agree.
@@ -72,6 +61,38 @@ const readerTab = (id, url, order) => ({
   id, app: "reader", role: "source_view", title: url, order,
   backing: { type: "web", url }, state: {}, createdAt: saved, updatedAt: saved,
 });
+
+// The three other rails (TeachText, DocMap, Time Machine) are drawn by their own
+// window modules. Each is run on the booted desk: a tab another window holds
+// must not appear in the main window's rail, and the main window's own must.
+for (const [kind, windowName, railId, render] of [
+  ["teachText", "teachText", "teachtext-tabs", "renderTeachTextTabs()"],
+  ["docMap", "docMap", "docmap-tabs", "renderDocMapTabs()"],
+  ["timeMachine", "timeMachine", "time-machine-tabs", "renderTimeMachineTabs()"],
+]) {
+  nodeTest(`the ${kind} rail renders one window's set and stops rendering a tab another window holds`, async () => {
+    const own = { id: "own", app: kind, role: "scratch_file", title: "Own tab", backing: { type: "scratch", id: "f1" }, state: {}, createdAt: saved, updatedAt: saved, order: 0 };
+    const h = seedDeskTabs([own], { reader: null, teachText: null, docMap: null, timeMachine: null, [kind]: "own" });
+    await h.run(`window.AISystem6WindowManager.openWindow("${windowName}")`);
+    await h.run("AISystem6LazyLoader.ensureDeskIslandsModule()");
+    await h.settleBoot();
+    const rail = () => JSON.parse(h.run(`JSON.stringify([...document.querySelectorAll("#${railId} .tdi-tab")].map((b) => b.textContent))`));
+    h.run(render);
+    // TeachText projects a manuscript tab of its own, so the kind's size is read, not assumed.
+    const kindBefore = h.run(`getDocumentTabs("${kind}", getActiveProject()).length`);
+    assert.equal(rail().length, 1, `the ${kind} rail renders the main window's tab`);
+    assert.ok(rail()[0].includes("Own tab"), "and it is the tab the main window holds");
+    // A tab opened in another window belongs to that window: the kind holds
+    // two tabs, the main rail still draws one.
+    h.run(`upsertDocumentTab("${kind}", "scratch_file", {
+      backing: { type: "scratch", id: "f2" }, title: "Moved tab", instance: "view-1",
+    }, getActiveProject()); ${render}`);
+    assert.equal(h.run(`getDocumentTabs("${kind}", getActiveProject()).length`), kindBefore + 1, "the other window's tab is on the desk");
+    assert.equal(rail().length, 1, "the main rail still draws one tab after the other window's tab opened");
+    assert.equal(rail().some((text) => text.includes("Moved tab")), false, "and does not draw the tab the other window holds");
+    assert.ok(rail()[0].includes("Own tab"), "it keeps drawing its own");
+  });
+}
 
 nodeTest("a project written before the field maps every tab to the main instance", () => {
   const h = seedDeskTabs(
@@ -148,8 +169,11 @@ nodeTest("removing a second window's tab leaves the main window exactly as it wa
   assert.equal(after.view, 0, "the second window's set is empty");
 });
 
-nodeTest("a main window's rail stops rendering a tab another window holds", () => {
+nodeTest("a main window's rail stops rendering a tab another window holds", async () => {
   const h = seedDeskTabs([readerTab("r1", "https://a.example", 0)], { reader: "r1", teachText: null, docMap: null, timeMachine: null });
+  // The rail's rows are the tdiTabs Preact island, a lazy bundle the desk
+  // brings in on the first rail paint; wait for it the way the desk does.
+  await h.run("AISystem6LazyLoader.ensureDeskIslandsModule()");
   h.run(`renderReaderTabs(getActiveProject())`);
   assert.equal(h.run(`document.querySelectorAll("#reader-tabs .tdi-tab").length`), 1, "the rail renders the main window's tab");
   // The second window's tab exists on the desk; it is simply not this rail's.
@@ -165,5 +189,18 @@ nodeTest("a main window's rail stops rendering a tab another window holds", () =
   // The window's own set is what it renders, so its own tab is still there.
   assert.equal(h.run(`document.querySelector("#reader-tabs .tdi-tab").textContent.includes("https://a.example")`), true, "and still renders its own");
 });
+
+// Four kinds, one rule: a window that holds nothing answers an empty set and no
+// active tab for every kind, never the main window's.
+{
+  const h = seedDeskTabs([readerTab("r1", "https://a.example", 0)], { reader: "r1", teachText: null, docMap: null, timeMachine: null });
+  for (const kind of ["reader", "teachText", "docMap", "timeMachine"]) {
+    test.assert(
+      h.run(`getWindowDocumentTabs("${kind}", getActiveProject(), "view-9").length`) === 0
+        && h.run(`getActiveDocumentTab("${kind}", getActiveProject(), "view-9")`) === null,
+      `a window that holds no ${kind} tab answers an empty set and no active tab`,
+    );
+  }
+}
 
 test.finish();

@@ -4,6 +4,7 @@
 // test fixture (trigger 5888); the capability profile carries its doc version
 // and refuses to guess for unlisted providers.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("chat-context-budget");
@@ -23,7 +24,8 @@ const context = {
   console, Map, Set, JSON, Math, Date, Intl, RegExp, Error, Object, Array, String, Number, Boolean, Promise,
 };
 context.globalThis = context; context.window = context;
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 vm.runInContext(capabilities, context, { filename: "chat-context-capabilities.vm.js" });
 const caps = context.AISystem6ChatContextCapabilities;
 
@@ -64,7 +66,8 @@ const budgetContext = {
 };
 budgetContext.globalThis = budgetContext;
 budgetContext.window = budgetContext;
-vm.createContext(budgetContext);
+vm.createContext(budgetContext)
+installTrBridge(budgetContext);;
 const budgetStart = chat.indexOf("async function readModelBudget");
 const budgetEnd = chat.indexOf("\nasync function ", budgetStart + 1);
 vm.runInContext(chat.slice(budgetStart, budgetEnd), budgetContext, { filename: "readModelBudget.vm.js" });

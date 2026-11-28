@@ -51,7 +51,7 @@ try {
   // The catalog: the curated default only, with the exact size, and no helper-side paths.
   scenario();
   const shown = await catalog();
-  test.assert(shown.helper === true && shown.pack?.id === "qwen3.5-4b-4bit" && shown.pack.totalBytes === SIZE, "the catalog names the curated default pack with its exact download size");
+  test.assert(shown.helper === true && shown.pack?.id === "bonsai-2-4b-ternary" && shown.pack.totalBytes === SIZE, "the catalog names the curated default pack with its exact download size");
   test.assert(shown.pack.license === "Apache-2.0" && shown.pack.licenseURL.startsWith("https://") && shown.pack.state === "notInstalled", "the license and the install state reach the page");
   test.assert(shown.pack.memoryGate.allowed === true && shown.physicalMemoryBytes > 0, "the memory gate and the Mac's memory reach the page");
   test.assert(!JSON.stringify(shown).includes("/private/secret") && !("packs" in shown), "no helper path or other pack leaks into the catalog");
@@ -62,54 +62,54 @@ try {
   process.env.AI_SYSTEM6_DEVICE_MODEL = "0";
   const missing = await catalog();
   test.assert(missing.helper === false && missing.reason === "helperMissing" && missing.pack === null, "no helper reads helperMissing");
-  const refused = await start({ id: "qwen3.5-4b-4bit", consentBytes: SIZE });
+  const refused = await start({ id: "bonsai-2-4b-ternary", consentBytes: SIZE });
   test.assert(refused.status === 503, "a download without a helper is refused");
   delete process.env.AI_SYSTEM6_DEVICE_MODEL;
 
   // Consent must be the exact byte count the writer was shown.
   scenario();
   for (const consentBytes of [undefined, 0, SIZE - 1, `${SIZE}`]) {
-    const response = await start({ id: "qwen3.5-4b-4bit", consentBytes });
+    const response = await start({ id: "bonsai-2-4b-ternary", consentBytes });
     const body = await response.json();
     test.assert(response.status === 409 && body.code === "device_consent_required" && body.totalBytes === SIZE, `consent ${JSON.stringify(consentBytes)} is refused with the exact size`);
   }
   test.assert(logLines("DOWNLOAD ").length === 0, "no download process starts without consent");
   test.assert((await start({ id: "../etc", consentBytes: SIZE })).status === 400, "a malformed id is refused");
-  test.assert((await start({ id: "qwen3-1.7b-4bit", consentBytes: SIZE })).status === 404, "only the curated default is on offer");
+  test.assert((await start({ id: "fixture-other-pack", consentBytes: SIZE })).status === 404, "only the curated default is on offer");
   scenario({ FAKE_DEVICE_MODEL_PACK: "installed" });
-  test.assert((await (await start({ id: "qwen3.5-4b-4bit", consentBytes: SIZE })).json()).code === "already_installed", "an installed pack is not downloaded again");
+  test.assert((await (await start({ id: "bonsai-2-4b-ternary", consentBytes: SIZE })).json()).code === "already_installed", "an installed pack is not downloaded again");
   scenario({ FAKE_DEVICE_MODEL_MEMGATE: "0" });
-  const gated = await start({ id: "qwen3.5-4b-4bit", consentBytes: SIZE });
+  const gated = await start({ id: "bonsai-2-4b-ternary", consentBytes: SIZE });
   test.assert(gated.status === 503 && (await gated.json()).code === "device_memory_gate", "a pack the memory gate refuses is not downloaded");
   test.assert(logLines("DOWNLOAD ").length === 0, "refusals never reach the helper's download");
 
   // A consented download streams progress and ends with done.
   scenario();
-  const ok = await start({ id: "qwen3.5-4b-4bit", consentBytes: SIZE });
+  const ok = await start({ id: "bonsai-2-4b-ternary", consentBytes: SIZE });
   const okEvents = events(await ok.text());
   test.assert(ok.status === 200 && /text\/event-stream/.test(ok.headers.get("content-type")), "a download answers as an event stream");
   const progress = okEvents.filter((event) => event.type === "progress");
   test.assert(progress.length >= 3 && progress.every((event, index) => index === 0 || event.bytesDone >= progress[index - 1].bytesDone), "progress only moves forward");
   test.assert(okEvents.at(-1).type === "done" && okEvents.at(-1).bytesDone === SIZE && okEvents.at(-1).totalBytes === SIZE, "the stream ends with done at the full size");
-  test.assert(logLines("DOWNLOAD ").at(-1) === `DOWNLOAD qwen3.5-4b-4bit --consent ${SIZE}`, "the helper is given the consented size");
+  test.assert(logLines("DOWNLOAD ").at(-1) === `DOWNLOAD bonsai-2-4b-ternary --consent ${SIZE}`, "the helper is given the consented size");
   test.assert(!JSON.stringify(okEvents).includes("/private/secret"), "progress carries no helper path");
   test.assert((await (await fetch(`${base}/api/device-model/download`)).json()).download.state === "done", "the finished download can be read back");
 
   // A failed download is one plain error with no helper detail.
   scenario({ FAKE_DEVICE_MODEL_DOWNLOAD: "fail" });
-  const failed = events(await (await start({ id: "qwen3.5-4b-4bit", consentBytes: SIZE })).text());
+  const failed = events(await (await start({ id: "bonsai-2-4b-ternary", consentBytes: SIZE })).text());
   test.assert(failed.at(-1).type === "error" && failed.at(-1).code === "downloadFailed" && !JSON.stringify(failed).includes("/private/secret"), "a failed download ends with a plain error code");
 
   // One at a time; a disconnect does not cancel; Cancel is SIGTERM.
   scenario({ FAKE_DEVICE_MODEL_DOWNLOAD: "slow" });
   rmSync(logFile, { force: true });
   const controller = new AbortController();
-  const running = await start({ id: "qwen3.5-4b-4bit", consentBytes: SIZE }, { signal: controller.signal });
+  const running = await start({ id: "bonsai-2-4b-ternary", consentBytes: SIZE }, { signal: controller.signal });
   const reader = running.body.getReader();
   // The first event is the stream's own opening state; wait for a real progress line from the helper.
   let seen = "";
   while (!seen.includes('"file":"model.safetensors"')) seen += new TextDecoder().decode((await reader.read()).value);
-  const second = await start({ id: "qwen3.5-4b-4bit", consentBytes: SIZE });
+  const second = await start({ id: "bonsai-2-4b-ternary", consentBytes: SIZE });
   test.assert(second.status === 409 && (await second.json()).code === "download_in_progress", "a second download is refused while one runs");
   controller.abort();
   await reader.cancel().catch(() => {});

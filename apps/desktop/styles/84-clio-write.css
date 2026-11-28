@@ -222,7 +222,7 @@
 
 .clio-write-window .cw-alert {
   max-width: min(440px, 92%);
-  padding: 1px;
+  padding: var(--modal-frame-gap, 1px);
   border: 1px solid var(--ink);
   background: var(--paper);
   color: var(--ink);

@@ -1,0 +1,398 @@
+{
+  "plaintext": {
+    "include": [
+      "index.html",
+      "style.css",
+      "rules.js",
+      "story-init.js",
+      "art.js",
+      "portrait2.js",
+      "audio.js",
+      "engine.js",
+      "ais6-bridge.js",
+      "desk.js",
+      "app.manifest.json",
+      "story",
+      "img",
+      "tools/build_dist.sh",
+      "README.md",
+      "README.zh-CN.md",
+      "NOTICE",
+      "LICENSE",
+      "package.json",
+      ".gitignore",
+      "screenshots"
+    ],
+    "privateScan": "internal/mingwen/tools/banned_scan.sh",
+    "forbiddenStrings": [
+      "internal/",
+      "/Users/",
+      "chat_history",
+      "BIBLE",
+      "beats/",
+      "MINING",
+      "DEEPEN",
+      "DRAMATIZE",
+      "research/",
+      ".edit-backups"
+    ]
+  },
+  "one-more-thing": {
+    "include": [
+      "ais6-bridge.js",
+      "app.manifest.json",
+      "kit.css",
+      "shared",
+      "take",
+      "tune",
+      "demo",
+      "tools/build.mjs",
+      "README.md",
+      "README.zh-CN.md",
+      "LICENSE",
+      "package.json",
+      ".gitignore",
+      "screenshots"
+    ],
+    "forbiddenStrings": [
+      "internal/",
+      "/Users/",
+      "docs/design/",
+      "-SPEC.",
+      "-PLAN-"
+    ]
+  },
+  "tidal-letters": {
+    "include": [
+      "ais6-bridge.js",
+      "app.manifest.json",
+      "kit.css",
+      "shared",
+      "reader",
+      "demo",
+      "tools/build.mjs",
+      "README.md",
+      "README.zh-CN.md",
+      "LICENSE",
+      "package.json",
+      ".gitignore",
+      "screenshots"
+    ],
+    "forbiddenStrings": [
+      "internal/",
+      "/Users/",
+      "docs/design/",
+      "-SPEC.",
+      "-PLAN-"
+    ]
+  },
+  "doom": {
+    "include": [
+      "ais6-bridge.js",
+      "app.manifest.json",
+      "index.html",
+      "shell.js",
+      "wad-picker.js",
+      "touch-controls.js",
+      "touch-controls.css",
+      "chocolate-doom.js",
+      "chocolate-doom.wasm",
+      "ENGINE-COPYING.txt",
+      "SOURCE.txt",
+      "chocolate-doom-3.1.1-source.tar.gz",
+      "chocolate-doom-3.1.1-ai-system6.patch",
+      "build",
+      "README.md",
+      "README.zh-CN.md",
+      "LICENSE",
+      "package.json",
+      ".gitignore",
+      "tools/build.mjs",
+      "LICENSE-NOTES.md",
+      "screenshots"
+    ],
+    "forbiddenStrings": [
+      "internal/",
+      "/Users/",
+      "docs/design/",
+      "-SPEC.",
+      "-PLAN-"
+    ],
+    "accepted": [
+      {
+        "finding": "chocolate-doom-3.1.1-source.tar.gz (archive)",
+        "reason": "the upstream source the GPL-2 binary travels with"
+      }
+    ]
+  },
+  "openttd": {
+    "include": [
+      "ais6-bridge.js",
+      "app.manifest.json",
+      "index.html",
+      "shell.js",
+      "openttd.js",
+      "openttd.wasm",
+      "openttd.data",
+      "SOURCE.txt",
+      "build",
+      "README.md",
+      "README.zh-CN.md",
+      "LICENSE",
+      "package.json",
+      ".gitignore",
+      "tools/build.mjs",
+      "LICENSE-NOTES.md",
+      "licenses",
+      "openttd-15.3-source.tar.xz",
+      "screenshots"
+    ],
+    "forbiddenStrings": [
+      "internal/",
+      "/Users/",
+      "docs/design/",
+      "-SPEC.",
+      "-PLAN-"
+    ],
+    "accepted": [
+      {
+        "finding": "licenses/fusion-pixel/LICENSES/galmuri/LICENSE.txt:1 contains a personal email address — quip…ev (17 chars) [public repository]",
+        "reason": "the font author's own contact line in the font's licence text, which must be reproduced as it is"
+      }
+    ]
+  },
+  "micropolis": {
+    "include": [
+      "ais6-bridge.js",
+      "app.manifest.json",
+      "index.html",
+      "main.js",
+      "kit.css",
+      "micropolis.css",
+      "page.css",
+      "micropolis.js",
+      "micropolis-views.js",
+      "micropolis-audio.js",
+      "micropolis-scenarios.js",
+      "micropolis-cty-codec.js",
+      "city-demand-gauge.js",
+      "strings-en.js",
+      "strings-zh.js",
+      "shared",
+      "engine",
+      "SOURCE.txt",
+      "README.md",
+      "README.zh-CN.md",
+      "LICENSE",
+      "package.json",
+      ".gitignore",
+      "tools/build.mjs",
+      "LICENSE-NOTES.md",
+      "COPYING",
+      "screenshots"
+    ],
+    "forbiddenStrings": [
+      "internal/",
+      "/Users/",
+      "docs/design/",
+      "-SPEC.",
+      "-PLAN-"
+    ]
+  },
+  "bonsai-city": {
+    "include": [
+      "ais6-bridge.js",
+      "app.manifest.json",
+      "kit.css",
+      "city",
+      "rootline",
+      "joyride",
+      "shared",
+      "assets",
+      "vendor",
+      "README.md",
+      "README.zh-CN.md",
+      "LICENSE",
+      "LICENSES.md",
+      "package.json",
+      "tools/build.mjs",
+      ".gitignore",
+      "screenshots"
+    ],
+    "forbiddenStrings": [
+      "internal/",
+      "/Users/",
+      "docs/design/",
+      "-SPEC.",
+      "-PLAN-"
+    ]
+  },
+  "bureaucracy-meme": {
+    "include": [
+      "ais6-bridge.js",
+      "app.manifest.json",
+      "kit.css",
+      "index.html",
+      "main.js",
+      "bureaucracy-meme.js",
+      "bureaucracy-meme.css",
+      "strings-en.js",
+      "strings-zh.js",
+      "shared",
+      "assets",
+      "tools/build.mjs",
+      "README.md",
+      "README.zh-CN.md",
+      "LICENSE",
+      "LICENSES.md",
+      "package.json",
+      ".gitignore",
+      "screenshots"
+    ],
+    "forbiddenStrings": [
+      "internal/",
+      "/Users/",
+      "docs/design/",
+      "-SPEC.",
+      "-PLAN-"
+    ]
+  },
+  "endfield-terminal": {
+    "include": [
+      "ais6-bridge.js",
+      "app.manifest.json",
+      "kit.css",
+      "shared",
+      "terminal",
+      "assets",
+      "tools/build.mjs",
+      "README.md",
+      "README.zh-CN.md",
+      "LICENSE",
+      "LICENSES.md",
+      "package.json",
+      ".gitignore",
+      "screenshots"
+    ],
+    "forbiddenStrings": [
+      "internal/",
+      "/Users/",
+      "docs/design/",
+      "-SPEC.",
+      "-PLAN-"
+    ]
+  },
+  "cmf-studio": {
+    "include": [
+      ".gitignore",
+      "CONTRACTS.md",
+      "CONTRACTS.zh-CN.md",
+      "LICENSE",
+      "LICENSES.md",
+      "README.md",
+      "README.zh-CN.md",
+      "screenshots",
+      "biome.json",
+      "build",
+      "index.html",
+      "package-lock.json",
+      "package.json",
+      "playwright.config.ts",
+      "public",
+      "src",
+      "tests",
+      "tsconfig.json",
+      "vite.config.ts",
+      "vitest.config.ts",
+      "screenshots"
+    ],
+    "forbiddenStrings": [
+      "internal/",
+      "/Users/",
+      "docs/design/",
+      "-SPEC.",
+      "-PLAN-"
+    ]
+  },
+  "typecycle": {
+    "include": [
+      ".gitignore",
+      "LICENSE",
+      "LICENSES.md",
+      "LICENSES.zh-CN.md",
+      "README.md",
+      "README.zh-CN.md",
+      "screenshots",
+      "biome.json",
+      "index.html",
+      "package-lock.json",
+      "package.json",
+      "public",
+      "src",
+      "tests",
+      "tsconfig.json",
+      "vite.config.ts",
+      "vitest.config.ts"
+    ],
+    "forbiddenStrings": [
+      "internal/",
+      "/Users/",
+      "docs/design/",
+      "-SPEC.",
+      "-PLAN-"
+    ]
+  },
+  "beijing-fusheng": {
+    "include": [
+      ".gitignore",
+      "LICENSE",
+      "LICENSES.md",
+      "LICENSES.zh-CN.md",
+      "README.md",
+      "README.zh-CN.md",
+      "screenshots",
+      "biome.json",
+      "index.html",
+      "package-lock.json",
+      "package.json",
+      "public",
+      "src",
+      "tests",
+      "tsconfig.json",
+      "vite.config.ts",
+      "vitest.config.ts",
+      "data",
+      "art",
+      "tools",
+      "kernel/Cargo.toml",
+      "kernel/Cargo.lock",
+      "kernel/src",
+      "kernel/tests",
+      "docs/01-审计.md",
+      "docs/02-三个方向.md",
+      "docs/03-美术bible.md",
+      "docs/04-规格.md",
+      "docs/05-内核契约.md",
+      "docs/06-关键画面.md",
+      "docs/07-远期备忘.md",
+      "docs/screens"
+    ],
+    "forbiddenStrings": [
+      "internal/",
+      "/Users/",
+      "docs/design/",
+      "-SPEC.",
+      "-PLAN-"
+    ],
+    "accepted": [
+      {
+        "finding": "data/dialogs.json:83 contains a personal email address — guox…om (17 chars) [public repository]",
+        "reason": "the author's own contact line in the game's text (关于 and 街头网吧), written by him in 2001; the text is carried unchanged with his permission, and the owner chose to keep it (2026-11-20)"
+      },
+      {
+        "finding": "data/dialogs.json:1525 contains a personal email address — guox…om (17 chars) [public repository]",
+        "reason": "the author's own contact line in the game's text (关于 and 街头网吧), written by him in 2001; the text is carried unchanged with his permission, and the owner chose to keep it (2026-11-20)"
+      }
+    ]
+  }
+}

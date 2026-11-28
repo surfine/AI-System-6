@@ -100,26 +100,26 @@ test.assertIncludes(
   "await loadLazyWindowModule(name);",
   "openWindow loads the lazy module for the window it is opening"
 );
-test.assertIncludes(
+test.assertMatches(
   windowRegistry,
-  "await ensureDictionaryHelpModule();",
+  /await (?:window\.AISystem6LazyLoader\.)?ensureDictionaryHelpModule\(\);/,
   "Dictionary and System Help restore their behavior module as well as their data"
 );
-test.assertIncludes(read("app/core/app-admissions.js"), '"open-system-help": ensureDictionaryHelpModule', "System Help actions load their behavior before calling its entrypoint");
+test.assertMatches(read("app/core/app-admissions.js"), /"open-system-help": (?:window\.AISystem6LazyLoader\.)?ensureDictionaryHelpModule/, "System Help actions load their behavior before calling its entrypoint");
 test.assertIncludes(dictionaryHelp, '"open-system-help":{handler:()=>openSystemHelpEntry', "System Help opens through its registered runtime command");
 test.assertMatches(
   selectionServices,
-  /command === "lookup"[\s\S]{0,120}?await ensureDictionaryHelpModule\(\)/,
+  /command === "lookup"[\s\S]{0,160}?await (?:window\.AISystem6LazyLoader\.)?ensureDictionaryHelpModule\(\)/,
   "selection lookup loads Dictionary behavior before dispatch"
 );
 test.assertMatches(
   wireup,
-  /dictionaryForm\?\.addEventListener\("submit", async \(event\) => \{[\s\S]{0,260}?await ensureDictionaryHelpModule\(\);[\s\S]{0,100}?window\.lookupDictionaryInput\?\.\(event\)/,
+  /dictionaryForm\?\.addEventListener\("submit", async \(event\) => \{[\s\S]{0,260}?await (?:window\.AISystem6LazyLoader\.)?ensureDictionaryHelpModule\(\);[\s\S]{0,100}?window\.lookupDictionaryInput\?\.\(event\)/,
   "Dictionary submit wiring resolves its handler only after the lazy behavior module loads"
 );
 test.assertMatches(
   wireup,
-  /systemHelpQueryInput\?\.addEventListener\("input", async \(\) => \{[\s\S]{0,180}?await ensureDictionaryHelpModule\(\);[\s\S]{0,80}?window\.renderSystemHelp\?\.\(\)/,
+  /systemHelpQueryInput\?\.addEventListener\("input", async \(\) => \{[\s\S]{0,180}?await (?:window\.AISystem6LazyLoader\.)?ensureDictionaryHelpModule\(\);[\s\S]{0,80}?window\.renderSystemHelp\?\.\(\)/,
   "System Help input wiring resolves its renderer only after the lazy behavior module loads"
 );
 test.assertNotIncludes(
@@ -155,8 +155,8 @@ ownership.forEach(({ name, owner, hits }) => {
 // Windows that render on attach must expose one, or a restored window shows an
 // empty pane until the user pokes it.
 [
-  ["clioChart", "app/features/clio-chart.js", "attachClioChart"],
-  ["clioStage", "app/features/clio-stage.js", "attachClioStage"],
+  ["clioChart", "packages/desk-islands/src/windows/clio-chart/window.ts", "attachClioChart"],
+  ["clioStage", "packages/desk-islands/src/windows/clio-stage/window.ts", "attachClioStage"],
 ].forEach(([name, path, fn]) => {
   const source = read(path);
   test.assertIncludes(source, `function ${fn}(`, `${path} defines ${fn}()`);
@@ -176,9 +176,10 @@ test.assertNotIncludes(
 );
 
 // --- Searcher / Find File ----------------------------------------------------
-// findpath.js owns two windows but queries none of their element ids (its DOM
-// handles are declared in app.js), so the ownership scoring above cannot see
-// it. Pin the contract by hand instead — the boot budget depends on this module
+// The Searcher window is TypeScript (windows/find-path, installed by
+// findpath.js when its lazy module loads) and queries none of the window's
+// element ids in classic code, so the ownership scoring above cannot see it.
+// Pin the contract by hand instead — the boot budget depends on this module
 // staying off the startup disk.
 const boot = read("app/core/boot.js");
 const findPathSource = read("app/features/findpath.js");
@@ -202,7 +203,7 @@ test.assertIncludes(
 [["findPath", "ensureFindPathModule"], ["findFile", "ensureDeskFindModule"]].forEach(([name, loader]) => {
   test.assertMatches(
     registryBlock,
-    new RegExp(`\\b${name}:\\s*\\{[\\s\\S]{0,200}?ensure: \\(\\) => ${loader}\\(\\)`),
+    new RegExp(`\\b${name}:\\s*\\{[\\s\\S]{0,200}?ensure: \\(\\) => (?:window\\.AISystem6LazyLoader\\.)?${loader}\\(\\)`),
     `${name} loads the Searcher module inside openWindow, so session restore cannot leave it inert`
   );
   test.assertMatches(
@@ -237,7 +238,7 @@ test.assertNotIncludes(
   );
   test.assertMatches(
     actions,
-    new RegExp(`(?:registerCommand\\?\\.\\("${action}"|"${action}": async \\(\\) => \\{)[\\s\\S]{0,120}?await ${loader}\\(\\)[\\s\\S]{0,80}?${fn}\\(`),
+    new RegExp(`(?:registerCommand\\?\\.\\("${action}"|"${action}": async \\(\\) => \\{)[\\s\\S]{0,120}?await (?:window\\.AISystem6LazyLoader\\.)?${loader}\\(\\)[\\s\\S]{0,80}?${fn}\\(`),
     `${action} loads the Searcher module before calling into it`
   );
 });
@@ -268,12 +269,12 @@ test.assertIncludes(
 );
 test.assertMatches(
   wireup,
-  /findPathForm\.addEventListener\("submit", async \(event\) => \{[\s\S]{0,240}?await ensureFindPathModule\(\);/,
+  /findPathForm\.addEventListener\("submit", async \(event\) => \{[\s\S]{0,240}?await (?:window\.AISystem6LazyLoader\.)?ensureFindPathModule\(\);/,
   "the Searcher form loads its module before running a search"
 );
 test.assertMatches(
   wireup,
-  /findFileForm\?\.addEventListener\("submit", async \(event\) => \{[\s\S]{0,160}?await ensureDeskFindModule\(\);/,
+  /findFileForm\?\.addEventListener\("submit", async \(event\) => \{[\s\S]{0,160}?await (?:window\.AISystem6LazyLoader\.)?ensureDeskFindModule\(\);/,
   "the Find form loads its module before opening a hit"
 );
 
@@ -286,8 +287,8 @@ test.assertMatches(
 const restoreVm = createAppBootVm();
 const reopened = await restoreVm.run(`(async () => {
   const calls = [];
-  const realOpen = openWindow;
-  openWindow = async (name) => { calls.push(name); };
+  const __realManager = window.AISystem6WindowManager;
+  window.AISystem6WindowManager = { ...__realManager, openWindow: async (name) => { calls.push(name); } };
   try {
     await restoreWindowWorkingSession({ windows: [
       { name: "rootline", visible: true, zIndex: 3 },
@@ -296,7 +297,7 @@ const reopened = await restoreVm.run(`(async () => {
       { name: "noSuchWindow", visible: true, zIndex: 4 },
     ] });
   } finally {
-    openWindow = realOpen;
+    window.AISystem6WindowManager = __realManager;
   }
   return calls.join(",");
 })()`);

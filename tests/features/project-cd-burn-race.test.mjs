@@ -159,7 +159,7 @@ async function bootDesk(cdItems = "") {
       activeProjectId = "p2";
       selectedProjectId = "p2";
       startupProjectId = "p2";
-      await saveDeskState();
+      await AISystem6DeskState.saveDeskState();
       return "switched";
     })()
   `);

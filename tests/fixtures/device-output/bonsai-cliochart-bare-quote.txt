@@ -1,0 +1,71 @@
+{
+  "candidates": [
+    {
+      "kind": "flow",
+      "title": "可用性矩阵流程",
+      "why": "最外层结构清晰，涵盖所有关键条件与状态，便于快速查阅和验证系统逻辑。",
+      "nodes": [
+        {
+          "label": "系统报告",
+          "quote": "没有 `FoundationModels` 框架"
+        },
+        {
+          "label": "路由状态",
+          "quote": "辅助程序像 Vision 一样输出 `{"available": false}`"
+        },
+        {
+          "label": "macOS 15",
+          "quote": "没有 `FoundationModels` 框架"
+        },
+        {
+          "label": "Intel Mac",
+          "quote": "不是 Apple Intelligence 的 Mac"
+        },
+        {
+          "label": "macOS 26/27",
+          "quote": "`.unavailable(.appleIntelligenceNotEnabled)`"
+        },
+        {
+          "label": "已开启模型",
+          "quote": "`.unavailable(.modelNotReady)`"
+        },
+        {
+          "label": "设备不符合",
+          "quote": "不提供"
+        },
+        {
+          "label": "语言不支持",
+          "quote": "变灰并说明原因；绝不悄悄换另一种语言作答"
+        },
+        {
+          "label": "中国大陆设备",
+          "quote": "黑掉；原因码未公开"
+        },
+        {
+          "label": "中文",
+          "quote": "Apple Intelligence 可用之处即可用"
+        },
+        {
+          "label": "存储",
+          "quote": "下载由苹果负责，不是我们"
+        },
+        {
+          "label": "上下文",
+          "quote": "路由限定任务"
+        },
+        {
+          "label": "安全层",
+          "quote": "映射为清楚的提示，不静默重试"
+        },
+        {
+          "label": "并发",
+          "quote": "每个请求一个辅助进程"
+        },
+        {
+          "label": "Private Cloud",
+          "quote": "不在范围内：它会离开这台 Mac"
+        }
+      ]
+    }
+  ]
+}

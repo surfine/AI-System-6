@@ -116,6 +116,12 @@ module.exports = {
   )),
   shapeAppleStatus: (rawJson) => JSON.stringify(device.shapeAppleStatus(parse(rawJson))),
   shapeBuiltInStatus: (rawJson) => JSON.stringify(device.shapeBuiltInStatus(parse(rawJson))),
+  // The structured-output check of one finished built-in answer, or "null".
+  // {text, repaired, validation} as the Node route writes them.
+  checkOutput: (planJson, text) => {
+    const verdict = device.deviceOutputCheck(parse(planJson), String(text ?? ""));
+    return JSON.stringify(verdict && { text: verdict.text, repaired: verdict.repaired, validation: device.validationMetrics(verdict) });
+  },
   combinedDeviceStatus: (appleJson, builtInJson) => JSON.stringify(device.combinedDeviceStatus(parse(appleJson), parse(builtInJson))),
   // Exposed for the parity contract only.
   parseBodyForTest: parseBody,

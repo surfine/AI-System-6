@@ -1203,29 +1203,6 @@
   font-size: 10px;
 }
 
-.draft-list {
-  height: 120px;
-  border: var(--draft-list-border);
-  background: var(--paper);
-  overflow-y: auto;
-  margin-bottom: 8px;
-}
-
-.draft-list .btn {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 3px;
-  text-align: left;
-}
-
-.draft-list .btn small {
-  font-family: var(--mono-font);
-  opacity: 0.75;
-}
-
 .draft-editor label {
   margin-top: 7px;
   margin-bottom: 3px;

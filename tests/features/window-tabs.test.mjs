@@ -228,12 +228,14 @@ nodeTest("⌘W with a shown tab bar closes the current tab, never the window", a
   };
   addTab("a");
   addTab("b");
-  h.run(`focusWindow(document.querySelector('.window[data-window="tabsFixtureKind"]'))`);
+  h.run(`window.AISystem6WindowManager.focusWindow(document.querySelector('.window[data-window="tabsFixtureKind"]'))`);
   // The real closeWindow would run its full save/discard flow for this fake
   // window; the test stubs it. The tab branch under test returns BEFORE
   // closeWindow, so the stub proves the branch taken.
   const closeCalls = [];
-  h.context.closeWindow = async (name, force, instance) => { closeCalls.push([name, force, instance]); return true; };
+  // closeWindow is private to the window manager now; the desk reaches it through
+  // AISystem6WindowManager, so the stub replaces that member.
+  h.context.AISystem6WindowManager = { ...h.context.AISystem6WindowManager, closeWindow: async (name, force, instance) => { closeCalls.push([name, force, instance]); return true; } };
   // The era carries the capability and the bar is shown: ⌘W must reach the
   // ACTIVE tab's own close button (the one path that knows the save rules).
   // The desk boots classic, so the test switches to a post-Sierra era the way
@@ -248,12 +250,12 @@ nodeTest("⌘W with a shown tab bar closes the current tab, never the window", a
     const close = document.querySelector(".window.is-active[data-window] .tdi-tab.is-active .tdi-tab-close");
     close.click = () => close.dispatchEvent({ type: "click", target: close });
   })()`);
-  await h.run(`handleAction("close-active-window")`);
+  await h.run(`AISystem6Actions.handleAction("close-active-window")`);
   assert.equal(win.classList.contains("is-hidden"), false, "the window itself stays open");
   assert.deepEqual([...closed], ["a"], "the ACTIVE tab's close path ran (a is the active tab)");
   // Last tab closed: the strip has no tab left, so the tab-bar branch does not
   // fire and ⌘W returns to closing the window — the stub recorded it.
-  await h.run(`handleAction("close-active-window")`);
+  await h.run(`AISystem6Actions.handleAction("close-active-window")`);
   assert.deepEqual([...closeCalls], [["tabsFixtureKind", false, undefined]], "with no tab left, ⌘W closes the window as it always did");
 });
 
@@ -288,11 +290,13 @@ nodeTest("a disabled tab close button leaves ⌘W meaning close-window", async (
   addTab("a", true);
   addTab("b", false);
   const closeCalls = [];
-  h.context.closeWindow = async (name, force, instance) => { closeCalls.push([name, force, instance]); return true; };
-  await h.run(`focusWindow(document.querySelector('.window[data-window="tabsFixtureKind"]'))`);
+  // closeWindow is private to the window manager now; the desk reaches it through
+  // AISystem6WindowManager, so the stub replaces that member.
+  h.context.AISystem6WindowManager = { ...h.context.AISystem6WindowManager, closeWindow: async (name, force, instance) => { closeCalls.push([name, force, instance]); return true; } };
+  await h.run(`window.AISystem6WindowManager.focusWindow(document.querySelector('.window[data-window="tabsFixtureKind"]'))`);
   await h.run(`AISystem6Theme.applyTheme("big-sur")`);
   await h.waitFor(() => h.run(`AISystem6Theme.hasCapability("window-tabs")`));
-  await h.run(`handleAction("close-active-window")`);
+  await h.run(`AISystem6Actions.handleAction("close-active-window")`);
   assert.deepEqual([...closed], [], "the disabled button was not clicked");
   assert.deepEqual([...closeCalls], [["tabsFixtureKind", false, undefined]],
     "⌘W falls through to the desk's own close, which owns the save prompt");
@@ -311,8 +315,10 @@ nodeTest("⌘W closes the window when the bar is hidden or the capability absent
   win.append(strip);
   h.document.querySelector(".desktop").append(win);
   const closeCalls = [];
-  h.context.closeWindow = async (name, force, instance) => { closeCalls.push([name, force, instance]); return true; };
-  h.run(`focusWindow(document.querySelector('.window[data-window="tabsFixtureKind"]'))`);
+  // closeWindow is private to the window manager now; the desk reaches it through
+  // AISystem6WindowManager, so the stub replaces that member.
+  h.context.AISystem6WindowManager = { ...h.context.AISystem6WindowManager, closeWindow: async (name, force, instance) => { closeCalls.push([name, force, instance]); return true; } };
+  h.run(`window.AISystem6WindowManager.focusWindow(document.querySelector('.window[data-window="tabsFixtureKind"]'))`);
   h.run(`(function () {
     const button = document.createElement("button");
     button.className = "tdi-tab is-active";
@@ -321,7 +327,7 @@ nodeTest("⌘W closes the window when the bar is hidden or the capability absent
   // Bar hidden: the tab path must not fire; the window close runs instead.
   // (The capability is checked first, and classic — this VM's era — fails it
   // too, so both guards route to the same close.)
-  await h.run(`handleAction("close-active-window")`);
+  await h.run(`AISystem6Actions.handleAction("close-active-window")`);
   assert.deepEqual([...closeCalls], [["tabsFixtureKind", false, undefined]], "a hidden bar leaves ⌘W meaning close-window");
 });
 
@@ -373,7 +379,7 @@ nodeTest("⌃⇥ and ⌃⇧⇥ walk the strip through the same commands", async 
   // This VM reports a Mac platform, where ⌃⇥ must dispatch; a gate written for
   // ⌘-only would pass every check above and leave both rows dead on a Mac.
   opened.length = 0;
-  h.run(`focusWindow(document.querySelector('.window[data-window="tabsFixtureKind"]'))`);
+  h.run(`window.AISystem6WindowManager.focusWindow(document.querySelector('.window[data-window="tabsFixtureKind"]'))`);
   const nextKey = h.fireKeydown(h.document.body, { key: "tab", ctrlKey: true });
   await h.waitFor(() => opened.length > 0);
   assert.equal(nextKey.defaultPrevented, true, "⌃⇥ is claimed by the desk, not left to the browser");
@@ -435,8 +441,8 @@ nodeTest("Move Tab to New Window hands the key window's tab to a window of its o
   const h = docMapDesk();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/features/window-tabs.js", "AISystem6WinTabs")`);
-  await h.run(`openWindow("docMap")`);
-  await h.run(`focusWindow(getWindow("docMap"))`);
+  await h.run(`window.AISystem6WindowManager.openWindow("docMap")`);
+  await h.run(`window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("docMap"))`);
   // The rail is a view of the store; the desk draws it whenever the kind's tabs
   // change (and on restore), so the case draws it once before the verb runs.
   await h.run(`renderDocMapTabs()`);
@@ -458,8 +464,8 @@ nodeTest("Merge All Windows brings a second window's tabs back and closes it", a
   const h = docMapDesk();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/features/window-tabs.js", "AISystem6WinTabs")`);
-  await h.run(`openWindow("docMap")`);
-  await h.run(`focusWindow(getWindow("docMap"))`);
+  await h.run(`window.AISystem6WindowManager.openWindow("docMap")`);
+  await h.run(`window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("docMap"))`);
   await h.run(`dispatchCommand("move-tab-to-new-window")`);
   assert.equal(ownerSets(h).main.length, 1, "one tab was moved out first");
 
@@ -477,15 +483,15 @@ nodeTest("closing a second window drops the tabs it held — Merge is the way ba
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
   await h.run(`ensureLazySystemModule("app/features/window-tabs.js", "AISystem6WinTabs")`);
-  await h.run(`openWindow("docMap")`);
-  await h.run(`focusWindow(getWindow("docMap"))`);
+  await h.run(`window.AISystem6WindowManager.openWindow("docMap")`);
+  await h.run(`window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("docMap"))`);
   await h.run(`dispatchCommand("move-tab-to-new-window")`);
   const held = ownerSets(h).views[0][0];
   assert.equal(held, "map-a", "the second window holds the moved tab");
 
   // §4.2's ruling: the set goes with the window. The tab is only "where this
   // document is open", so the record goes and the document stays in the project.
-  await h.run(`closeWindow("docMap", false, document.querySelector('.window[data-window="docMap"][data-window-instance]').dataset.windowInstance)`);
+  await h.run(`window.AISystem6WindowManager.closeWindow("docMap", false, document.querySelector('.window[data-window="docMap"][data-window-instance]').dataset.windowInstance)`);
   const after = JSON.parse(h.run(`JSON.stringify({
     tabs: getDocumentTabs("docMap", getActiveProject()).map((tab) => tab.id),
     main: getWindowDocumentTabs("docMap", getActiveProject(), "main").map((tab) => tab.id),
@@ -504,8 +510,8 @@ nodeTest("closing a second window drops the tabs it held — Merge is the way ba
 nodeTest("dragging a tab out of the rail previews a window and writes nothing", async () => {
   const h = docMapDesk();
   await h.settleBoot();
-  await h.run(`openWindow("docMap")`);
-  await h.run(`focusWindow(getWindow("docMap"))`);
+  await h.run(`window.AISystem6WindowManager.openWindow("docMap")`);
+  await h.run(`window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("docMap"))`);
   await h.run(`renderDocMapTabs()`);
   // The desk saves on its own for plenty of reasons (opening a window among
   // them), so the counter the preview is judged by starts here, not at boot.
@@ -571,8 +577,8 @@ nodeTest("dragging a tab out of the rail previews a window and writes nothing", 
 nodeTest("letting go outside the rail moves the dragged tab into a window of its own", async () => {
   const h = docMapDesk();
   await h.settleBoot();
-  await h.run(`openWindow("docMap")`);
-  await h.run(`focusWindow(getWindow("docMap"))`);
+  await h.run(`window.AISystem6WindowManager.openWindow("docMap")`);
+  await h.run(`window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("docMap"))`);
   await h.run(`renderDocMapTabs()`);
   await h.run(`window.__deskSaves = 0`);
 
@@ -603,8 +609,8 @@ nodeTest("letting go outside the rail moves the dragged tab into a window of its
 nodeTest("letting go on the rail still reorders, and opens nothing", async () => {
   const h = docMapDesk();
   await h.settleBoot();
-  await h.run(`openWindow("docMap")`);
-  await h.run(`focusWindow(getWindow("docMap"))`);
+  await h.run(`window.AISystem6WindowManager.openWindow("docMap")`);
+  await h.run(`window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("docMap"))`);
   await h.run(`renderDocMapTabs()`);
 
   h.run(`(function () {

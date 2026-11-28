@@ -35,9 +35,9 @@ function setScenario(env = {}) {
 }
 
 try {
-  setScenario({ FAKE_DEVICE_MODEL_MLX: "qwen3.5-4b-4bit" });
+  setScenario({ FAKE_DEVICE_MODEL_MLX: "bonsai-2-4b-ternary" });
   const read = await vision.postLocalVisionAnalysis({ dataUrl: png, mode: "describe" });
-  test.assert(read.text === "Where did this start?" && read.model === "built-in:qwen3.5-4b-4bit", "with nothing named, the built-in model reads the image");
+  test.assert(read.text === "Where did this start?" && read.model === "built-in:bonsai-2-4b-ternary", "with nothing named, the built-in model reads the image");
   const request = JSON.parse(logLines("REQUEST ")[0].slice(8));
   test.assert(request.engine === "mlx" && request.images.length === 1 && /You inspect images/.test(request.instructions),
     "the helper gets the vision prompt and one image file");
@@ -54,7 +54,7 @@ try {
   test.assert(explicitError && !logLines("REQUEST ").length, "a named LM Studio provider and model are the writer's choice and skip the built-in model");
 
   rmSync(logFile, { force: true });
-  setScenario({ FAKE_DEVICE_MODEL_MLX: "qwen3.5-4b-4bit", FAKE_DEVICE_MODEL_CHAT: "memoryGate" });
+  setScenario({ FAKE_DEVICE_MODEL_MLX: "bonsai-2-4b-ternary", FAKE_DEVICE_MODEL_CHAT: "memoryGate" });
   let fellBack = null;
   try {
     await vision.postLocalVisionAnalysis({ dataUrl: png, mode: "ocr" });
@@ -69,7 +69,7 @@ try {
   await vision.postLocalVisionAnalysis({ dataUrl: png }).catch(() => {});
   test.assert(!logLines("REQUEST ").length, "without a built-in vision model nothing is sent to the helper");
 
-  setScenario({ FAKE_DEVICE_MODEL_MLX: "qwen3.5-4b-4bit" });
+  setScenario({ FAKE_DEVICE_MODEL_MLX: "bonsai-2-4b-ternary" });
   process.env.AI_SYSTEM6_VISION_BUILT_IN = "0";
   await vision.postLocalVisionAnalysis({ dataUrl: png }).catch(() => {});
   test.assert(!logLines("REQUEST ").length, "AI_SYSTEM6_VISION_BUILT_IN=0 turns the built-in rung off");

@@ -1,3 +1,4 @@
+// @ts-check
 // Feature module: extensions-window — the 「Extensions」 window shell (M8 slice 0).
 //
 // One lazy module: the window is built here the first time the Apple menu asks
@@ -21,6 +22,7 @@
 
   const tabIds = ["skills", "memory", "roles", "waiting"];
 
+  /** @type {{ en: Record<string, string>, zh: Record<string, string> }} */
   const STRINGS = {
     en: {
       tabs: "Extensions sections",
@@ -45,22 +47,29 @@
       emptyWaiting: "没有等你看的东西。",
     },
   };
+  /** @type {any} */
   const emptyKeys = { skills: "emptySkills", memory: "emptyMemory", roles: "emptyRoles", waiting: "emptyWaiting" };
 
   // Later slices replace these: a provider returns how many records the tab
   // holds, a renderer fills the panel for a tab that has some.
+  /** @type {any} */
   const countProviders = { skills: () => 0, memory: () => 0, roles: () => 0, waiting: () => 0 };
+  /** @type {any} */
   const panelRenderers = {};
   // Always drawn under a tab, empty or not (the desktop level's export and import).
+  /** @type {any} */
   const footerRenderers = {};
 
   let face = "skills";
 
+  /** @param {any} [key] */
   const copy = (key) => {
+    /** @type {any} */
     const table = typeof currentLanguage === "string" && currentLanguage.startsWith("zh") ? STRINGS.zh : STRINGS.en;
     return table[key] || STRINGS.en[key] || key;
   };
 
+  /** @param {any} [tag] @param {any} [className] @param {any} [text] */
   function el(tag, className = "", text = "") {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -68,6 +77,7 @@
     return node;
   }
 
+  /** @param {any} [id] */
   function count(id) {
     const value = Number(countProviders[id]?.());
     return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
@@ -93,9 +103,12 @@
         <div class="system-tabs control-chooser extensions-tabs" role="tablist"></div>
         <div class="extensions-panel" id="extensions-panel" role="tabpanel"></div>`,
     });
+    /** @type {any} */
     const win = extensionsWindow();
+    /** @type {any} */
     const tabs = win.querySelector(".extensions-tabs");
     tabIds.forEach((id) => {
+      /** @type {any} */
       const tab = el("button", "system-tab");
       tab.type = "button";
       tab.setAttribute("role", "tab");
@@ -106,7 +119,7 @@
       tab.addEventListener("click", () => showTab(id));
       tabs.append(tab);
     });
-    tabs.addEventListener("keydown", (event) => {
+    tabs.addEventListener("keydown", (/** @type {any} */ event) => {
       if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
       event.preventDefault();
       const step = ["ArrowLeft", "ArrowUp"].includes(event.key) ? -1 : 1;
@@ -116,6 +129,7 @@
     });
   }
 
+  /** @param {any} [id] @param {any} [n] */
   function tabLabel(id, n) {
     return id === "waiting" ? `${copy("waiting")} (${n})` : copy(id);
   }
@@ -126,11 +140,12 @@
     const title = win.querySelector("#extensions-title");
     if (title) {
       title.removeAttribute("data-i18n");
-      title.textContent = String(t("extensions_menu")).replace(/…$/, "");
+      title.textContent = String(tr("extensions_menu")).replace(/…$/, "");
     }
     win.querySelector(".extensions-tabs")?.setAttribute("aria-label", copy("tabs"));
+    /** @type {any} */
     const all = counts();
-    win.querySelectorAll("[data-extensions-tab]").forEach((tab) => {
+    win.querySelectorAll("[data-extensions-tab]").forEach((/** @type {any} */ tab) => {
       const id = tab.dataset.extensionsTab;
       const active = id === face;
       tab.classList.toggle("is-active", active);
@@ -139,6 +154,7 @@
       const label = tab.querySelector(".control-chooser-label");
       if (label) label.textContent = tabLabel(id, all[id]);
     });
+    /** @type {any} */
     const panel = win.querySelector("#extensions-panel");
     panel.setAttribute("aria-labelledby", `extensions-tab-${face}`);
     panel.dataset.extensionsFace = face;
@@ -151,6 +167,7 @@
     if (typeof footerRenderers[face] === "function") footerRenderers[face](panel);
   }
 
+  /** @param {any} [id] */
   function showTab(id) {
     face = tabIds.includes(id) ? id : "skills";
     render();
@@ -160,7 +177,7 @@
     installWindow();
     if (tab) face = tabIds.includes(tab) ? tab : face;
     render();
-    await openWindow("extensions");
+    await window.AISystem6WindowManager.openWindow("extensions");
     return true;
   }
 
@@ -174,12 +191,15 @@
     tabIds: Object.freeze([...tabIds]),
     counts,
     showTab,
+    /** @param {any} [id] @param {any} [provider] */
     setCountProvider(id, provider) {
       if (tabIds.includes(id) && typeof provider === "function") countProviders[id] = provider;
     },
+    /** @param {any} [id] @param {any} [renderer] */
     setPanelRenderer(id, renderer) {
       if (tabIds.includes(id) && typeof renderer === "function") panelRenderers[id] = renderer;
     },
+    /** @param {any} [id] @param {any} [renderer] */
     setFooterRenderer(id, renderer) {
       if (tabIds.includes(id) && typeof renderer === "function") footerRenderers[id] = renderer;
     },

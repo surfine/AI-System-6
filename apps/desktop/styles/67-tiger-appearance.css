@@ -6,7 +6,9 @@
 
    Evidence: Apple Human Interface Guidelines, 2005-09-08, "Window
    Appearance" pp. 180-181, sampled at 1x from the figures (the PDF's own
-   embedded screenshots, kept in the git-ignored fidelity cache).
+   embedded screenshots, kept in the git-ignored fidelity cache) for which
+   windows are metal; 512 Pixels' 1x captures of 10.4 for the menu bar and
+   the standard title bar (internal/evidence/drafts/tiger-menu-bar/SOURCES.md).
 
    The guidelines decide which window is metal. A brushed metal window is for
    "a single-window application that provides a source list", "for example,
@@ -19,14 +21,25 @@ html[data-theme="tiger"],
 body[data-theme="tiger"] {
   /* No hover outline on choices in this era (no native evidence of one). */
   --control-choice-hover-shadow: none;
-  /* Standard window, Figure 13-12 (right): a 22 px bar, #f9f9f9 highlight,
-     #e6e6e6 -> #cacaca ramp, #8c8c8c base line - lighter than 10.6's. */
+  /* Standard window, sampled row by row from 512 Pixels' 10-4-Tiger-TextEdit.png
+     (a 1x capture of the shipped window, 2026-11-13; source list in
+     internal/evidence/drafts/tiger-menu-bar/SOURCES.md): #fafafa highlight,
+     #ebebeb -> #d4d4d4 ramp over rows 0-20, #9d9e9e base line at row 21.
+     It replaces the HIG 2005 Figure 13-12 reading (#f9f9f9 -> #cacaca over
+     #8c8c8c). That figure is an illustration embedded in a PDF; the capture
+     is the system's own pixels, and its traffic lights are the ones
+     lamp-fidelity already crops for this era, so frame and lamps now come
+     from the same window. The HIG figure still decides which windows are
+     metal (above). */
   --system-titlebar-active-bg: linear-gradient(to bottom,
-    #f9f9f9 0 1px, #efefef 1px 2px, #e6e6e6 2px 6px, #e0e0e0 10px,
-    #d7d7d7 15px, #cfcfcf 19px, #cacaca 22px);
+    #fafafa 0 1px, #f2f2f2 1px 2px, #ededed 2px 3px, #ebebeb 3px 6px,
+    #e9e9e9 6px 7px, #e8e8e8 7px 9px, #e6e6e6 9px 10px, #e5e5e5 10px 11px,
+    #e4e4e4 11px 12px, #e2e2e2 12px 13px, #e0e0e0 13px 14px,
+    #dfdfdf 14px 15px, #dedede 15px 16px, #dbdbdb 16px 17px,
+    #dadada 17px 18px, #d8d8d8 18px 19px, #d5d6d6 19px 20px, #d4d4d4 20px 22px);
   --system-titlebar-inactive-bg: linear-gradient(to bottom,
     #fbfbfb 0 1px, #f1f1f1 1px 22px);
-  --titlebar-border: 1px solid #8c8c8c;
+  --titlebar-border: 1px solid #9d9e9e;
   --titlebar-border-inactive: 1px solid #b4b4b4;
   --window-bg: #ececec;
   /* Paper is white again, as in 10.2: the guidelines' document window and
@@ -74,13 +87,21 @@ body[data-theme="tiger"] {
   --era-rail-thumb-border: 1px solid #6a6e74;
   --era-rail-thumb-radius: 3px;
   --era-rail-thumb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
-  /* P2: 10.4 menu bar reads as brushed metal, not 10.6's grey ramp.
-     Opaque (no frost) — Tiger menubar did not transmit the desktop. */
-  --menu-bar-bg: var(--tiger-metal-streaks),
-    linear-gradient(to bottom, #c8ccd2 0%, #b8bdc4 45%, #aeb3ba 100%);
-  --menu-bar-border-color: #6a6e74;
+  /* The 10.4 menu bar is a white pillow, not brushed metal. Sampled from
+     512 Pixels' 10-4-Tiger-Desktop.png (1280x1024, 1x, 2026-11-13) at
+     x=576 and x=794: rows 0-20 run #fff -> #f5f5f5 plateau -> #ededed dip at
+     row 11 -> back to #fff, and row 21 is a #c9c9c9 line. A row across
+     x=640-670 at y=8 is flat #f5f5f5/#f5f6f5: no streaks. The earlier
+     metal value cited no source. Stops sit at row centres of the 21px
+     material so a taller touch bar keeps the same shape. Opaque (no frost):
+     the capture's bar does not transmit the desktop. */
+  --menu-bar-bg: linear-gradient(to bottom,
+    #fff 7%, #fdfdfd 12%, #fafafa 17%, #f8f8f8 21%, #f6f6f6 26%,
+    #f5f5f5 31% 45%, #f4f4f4 50%, #ededed 55%, #f0f0f0 60%, #f2f2f2 64%,
+    #f5f5f5 69%, #f8f8f8 74%, #fafafa 79%, #fdfdfd 83%, #fff 88%);
+  --menu-bar-border-color: #c9c9c9;
   --menu-bar-border: 1px solid var(--menu-bar-border-color);
-  --menu-bar-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  --menu-bar-shadow: none;
   --menu-bar-backdrop-filter: none;
 }
 

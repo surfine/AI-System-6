@@ -1,3 +1,4 @@
+// @ts-check
 /* Legacy binary Office formats (N15b): .doc / .xls / .ppt — and the WPS family
  * .wps / .et / .dps — cannot be read here. Today such a drop either failed
  * with an extractor error or, worse, mounted the raw bytes as "text". This
@@ -16,10 +17,11 @@
  * caller maps the verdicts through t() (the keys below), shows ONE alert for
  * the batch, and never mounts the flagged files.
  */
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
 
   /* kind → { labelKey, noticeKey, saveAs } — the tri-state the notice needs. */
+  /** @type {Readonly<Record<string, any>>} */
   const KINDS = Object.freeze({
     word: { exts: ['doc'], labelKey: 'legacy_format_kind_word', noticeKey: 'legacy_format_notice_word', saveAs: '.docx' },
     sheet: { exts: ['xls'], labelKey: 'legacy_format_kind_sheet', noticeKey: 'legacy_format_notice_sheet', saveAs: '.xlsx' },
@@ -31,8 +33,9 @@
     // bytes and point at the new formats without claiming which app made it.
     unknown: { exts: [], labelKey: 'legacy_format_kind_unknown', noticeKey: 'legacy_format_notice_unknown', saveAs: '' },
   });
+  /** @type {any} */
   const EXT_TO_KIND = {};
-  Object.keys(KINDS).forEach((kind) => KINDS[kind].exts.forEach((ext) => { EXT_TO_KIND[ext] = kind; }));
+  Object.keys(KINDS).forEach((kind) => KINDS[kind].exts.forEach((/** @type {any} */ ext) => { EXT_TO_KIND[ext] = kind; }));
 
   // Names the desk already reads through its own paths; the magic-byte rule
   // never overrides them.
@@ -40,10 +43,12 @@
 
   const OLE2_MAGIC = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 
+  /** @param {any} [name] */
   function extensionOf(name) {
     return (String(name || '').match(/\.([^.]+)$/)?.[1] || '').toLowerCase();
   }
 
+  /** @param {any} [bytes] */
   function isOle2Bytes(bytes) {
     if (!bytes || bytes.length < OLE2_MAGIC.length) return false;
     return OLE2_MAGIC.every((byte, index) => bytes[index] === byte);
@@ -53,6 +58,8 @@
    * One file's verdict: { name, kind } when it cannot be read, null when this
    * module has nothing to say about it. `bytes` may be null (name-only check)
    * or just the file's first bytes — only the 8-byte header is read.
+   * @param {any} [name]
+   * @param {any} [bytes]
    */
   function detect(name, bytes) {
     const ext = extensionOf(name);
@@ -66,9 +73,11 @@
    * file gets the full 「…」是 … 格式 … 另存为 … sentence on its own; several
    * share a header, one line each, and one tail that names all three targets.
    * `tr` is the desk's t() (a test may pass its own).
+   * @param {any} [verdicts]
+   * @param {any} [tr]
    */
   function message(verdicts, tr) {
-    const say = tr || ((key, ...args) => args.join(' '));
+    const say = tr || ((/** @type {any} */ key, /** @type {any[]} */ ...args) => args.join(' '));
     const list = (Array.isArray(verdicts) ? verdicts : []).filter(Boolean);
     if (!list.length) return '';
     if (list.length === 1) {
@@ -90,9 +99,12 @@
    * failure entry per flagged file into `sink` (the caller's failures list)
    * in its own language (`tr` is the desk's t(); a test may pass its own),
    * and return the alert text. Only the first 8 bytes of each file are read.
+   * @param {any} [files]
+   * @param {any} [tr]
+   * @param {any} [sink]
    */
   async function screen(files, tr, sink) {
-    const say = tr || ((key, ...args) => args.join(' '));
+    const say = tr || ((/** @type {any} */ key, /** @type {any[]} */ ...args) => args.join(' '));
     const kept = [];
     const flagged = [];
     for (const file of Array.from(files || [])) {
@@ -121,6 +133,9 @@
    * so a bare vm context with neither can still drive it — then shrink the
    * caller's array to the kept files in place (the eager line spends no bytes
    * on a reassignment) and return them.
+   * @param {any} [files]
+   * @param {any} [tr]
+   * @param {any} [sink]
    */
   async function gateImportBatch(files, tr, sink) {
     const screened = await screen(files, tr, sink);

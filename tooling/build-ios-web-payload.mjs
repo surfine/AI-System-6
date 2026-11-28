@@ -21,10 +21,15 @@
 
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import shellHtml from "../apps/server/server/lib/shell-html.js";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildIosAppIcon } from "./build-ios-app-icon.mjs";
 import { writeDeviceRequestBundle } from "./build-device-request-bundle.mjs";
+import { buildIosRoutes } from "./ios-routes/build-ios-routes.mjs";
+import { writeRouteResources } from "./ios-routes/route-resources.mjs";
+
+const { shipShellHtml } = shellHtml;
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const SHELL_DIR = "platform/ios/AISystem6Shell";
@@ -35,17 +40,29 @@ export function readExclusions(root = repoRoot) {
   return JSON.parse(readFileSync(join(root, SHELL_DIR, "app-store-exclusions.json"), "utf8"));
 }
 
+/** The app ids whose recorded licence is a GPL (GPL-2.0, GPL-3.0, AGPL ...). */
+export function gplLicensedApps(exclusions) {
+  return Object.entries(exclusions.licences || {})
+    .filter(([id, entry]) => id !== "about" && /\bA?GPL\b|GPL-/.test(String(entry?.licence || "")))
+    .map(([id]) => id);
+}
+
 /**
  * Whether a payload-relative path (forward slashes) stays out of the bundle,
  * and why. Directory entries end with "/".
  *
  * @param {string} path
  * @param {ReturnType<typeof readExclusions>} exclusions
- * @returns {"gpl" | "deployment" | null}
+ * @returns {"gpl" | "protected" | "deployment" | null}
  */
 export function exclusionReason(path, exclusions) {
   const matches = (entry) => (entry.endsWith("/") ? path === entry.slice(0, -1) || path.startsWith(entry) : path === entry);
   if (exclusions.gplPaths.some(matches)) return "gpl";
+  // Any app whose own repository licenses it under the GPL (exclusions.licences, read from each
+  // repository's LICENSE) stays out too, wherever its tree comes from: the built-ins above, and the
+  // catalogue apps the hosted desk serves under apps/<id>/ (owner ruling 2026-11-28).
+  if (gplLicensedApps(exclusions).some((id) => matches(`apps/${id}/`))) return "gpl";
+  if (exclusions.protectedPaths.some(matches)) return "protected";
   if (exclusions.deploymentOnlyPaths.some(matches)) return "deployment";
   if (!path.includes("/") && exclusions.deploymentOnlyPatterns.some((pattern) => new RegExp(pattern).test(path))) return "deployment";
   if (path === ".DS_Store" || path.endsWith("/.DS_Store")) return "deployment";
@@ -126,7 +143,7 @@ export async function buildIosWebPayload({ root = repoRoot } = {}) {
   mkdirSync(generated, { recursive: true });
 
   /** @type {Record<string, string[]>} */
-  const left = { gpl: [], deployment: [] };
+  const left = { gpl: [], protected: [], deployment: [] };
   for (const path of listFiles(source)) {
     const reason = exclusionReason(path, exclusions);
     if (reason) {
@@ -136,6 +153,8 @@ export async function buildIosWebPayload({ root = repoRoot } = {}) {
     const target = join(payload, path);
     mkdirSync(dirname(target), { recursive: true });
     cpSync(join(source, path), target);
+    // The shell page ships without its indentation and comments, as everywhere else.
+    if (path === "index.html") writeFileSync(target, shipShellHtml(readFileSync(target, "utf8")));
   }
 
   const kept = listFiles(payload);
@@ -155,6 +174,10 @@ export async function buildIosWebPayload({ root = repoRoot } = {}) {
 
   const identity = productIdentity(root);
   const contract = await writeDeviceRequestBundle(generated);
+  // The desk's in-process server (the shared route handlers) and the read-only files its routes
+  // read from the app bundle.
+  const routes = await buildIosRoutes({ outfile: join(generated, "ios-routes.js"), minify: true });
+  const routeResources = writeRouteResources(join(generated, "RouteResources"));
   // After the contract: buildIosAppIcon rewrites only Generated/Assets.xcassets.
   const icon = buildIosAppIcon({ root, betaBand: process.argv.includes("--beta-band") });
   writeFileSync(join(generated, "PRODUCT-IDENTITY.json"), `${JSON.stringify(identity, null, 2)}\n`);
@@ -171,17 +194,19 @@ export async function buildIosWebPayload({ root = repoRoot } = {}) {
     sourceCommit: identity.sourceCommit,
     files: kept.length,
     bytes,
-    excluded: { gpl: left.gpl, deployment: left.deployment },
-    excludedApps: exclusions.gplApps,
+    excluded: { gpl: left.gpl, protected: left.protected, deployment: left.deployment },
+    excludedApps: [...exclusions.gplApps, ...exclusions.protectedApps],
+    protectedApps: exclusions.protectedApps,
   };
   writeFileSync(join(generated, "PAYLOAD-MANIFEST.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-  return { manifest, contract, icon };
+  return { manifest, contract, icon, routes, routeResources };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const { manifest, contract, icon } = await buildIosWebPayload();
+  const { manifest, contract, icon, routes, routeResources } = await buildIosWebPayload();
   console.log(`Payload: ${manifest.files} files, ${(manifest.bytes / 1048576).toFixed(1)} MB → ${SHELL_DIR}/DeskWeb`);
-  console.log(`Left out: ${manifest.excluded.gpl.length} GPL files (${manifest.excludedApps.join(", ")}), ${manifest.excluded.deployment.length} deployment-only files`);
+  console.log(`Left out: ${manifest.excluded.gpl.length} GPL files (${manifest.excludedApps.join(", ")}), ${manifest.excluded.protected.length} protected files, ${manifest.excluded.deployment.length} deployment-only files`);
   console.log(`Contract: device-request.js ${contract.bytes} bytes → ${SHELL_DIR}/Generated`);
   console.log(`App icon: ${icon.bytes} bytes → ${SHELL_DIR}/Generated/Assets.xcassets`);
+  console.log(`Routes: ios-routes.js ${routes.bytes} bytes (${routes.serverModules} server modules), ${routeResources.files} route resources → ${SHELL_DIR}/Generated`);
 }

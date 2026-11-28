@@ -116,14 +116,14 @@ test.assert(
 // express: both windows belong to Finder, so an app-keyed bucket would leave
 // one tile for two documents.
 await vmw.context.setFinderEnvironment("multifinder", { persistStartup: false });
-await vmw.context.openWindow("documents");
-await vmw.context.openWindow("projects");
+await vmw.context.AISystem6WindowManager.openWindow("documents");
+await vmw.context.AISystem6WindowManager.openWindow("projects");
 test.assert(
-  vmw.run('["documents", "projects"].every((name) => !getWindow(name).classList.contains("is-hidden"))'),
+  vmw.run('["documents", "projects"].every((name) => !window.AISystem6WindowManager.getWindow(name).classList.contains("is-hidden"))'),
   "both documents are really open, so a missing miniwindow below means missing and not a window that never opened",
 );
 for (const name of ["documents", "projects"]) {
-  vmw.run(`getWindow(${JSON.stringify(name)}).classList.add("is-minimized")`);
+  vmw.run(`window.AISystem6WindowManager.getWindow(${JSON.stringify(name)}).classList.add("is-minimized")`);
 }
 vmw.run("window.AISystem6NextstepDock.sync()");
 await vmw.waitFor(() => vmw.run('document.querySelectorAll(".nextstep-desk-row-windows [data-miniwindow]").length === 2'));
@@ -160,10 +160,10 @@ test.assert(
 
 // Restoring through the tile reaches that window and only that window.
 vmw.run(`document.querySelector('.nextstep-desk-row-windows [data-miniwindow="projects"]').dispatchEvent(new Event("dblclick"))`);
-await vmw.waitFor(() => vmw.run('!getWindow("projects").classList.contains("is-minimized")'));
+await vmw.waitFor(() => vmw.run('!window.AISystem6WindowManager.getWindow("projects").classList.contains("is-minimized")'));
 test.assert(
-  vmw.run('getWindow("projects").classList.contains("is-minimized")') === false
-    && vmw.run('getWindow("documents").classList.contains("is-minimized")') === true,
+  vmw.run('window.AISystem6WindowManager.getWindow("projects").classList.contains("is-minimized")') === false
+    && vmw.run('window.AISystem6WindowManager.getWindow("documents").classList.contains("is-minimized")') === true,
   "restoring the miniwindow named for one window leaves its neighbour miniaturized",
 );
 
@@ -182,7 +182,7 @@ test.assert(
 // registry is seeded here because the boot VM does not run the desk's own boot
 // sequence, so which applications it happens to have launched is not this
 // contract's subject; the projection of that registry is.
-await vmw.context.openWindow("teachText");
+await vmw.context.AISystem6WindowManager.openWindow("teachText");
 vmw.run(`
   ensureRunningApp("teachText", "teachText");
   runningApps.set("reader", { id: "reader", label: multiFinderAppLabels.reader || "Reader",
@@ -210,13 +210,13 @@ test.assert(
 // Opening TeachText above ran the single-Finder rule, which closed Finder's
 // windows; put the folder window back on the desk before putting it away, or
 // the contract would miniaturize a window nobody can see.
-vmw.run('getWindow("documents").classList.remove("is-hidden")');
-vmw.run('getWindow("documents").classList.add("is-minimized")');
+vmw.run('window.AISystem6WindowManager.getWindow("documents").classList.remove("is-hidden")');
+vmw.run('window.AISystem6WindowManager.getWindow("documents").classList.add("is-minimized")');
 vmw.run('window.AISystem6NextstepDock.activate("finder")');
 vmw.run("window.AISystem6NextstepDock.sync()");
 await vmw.waitFor(() => vmw.run('!!document.querySelector(\'.nextstep-desk-row-windows [data-miniwindow="documents"]\')'));
 test.assert(
-  vmw.run('getWindow("documents").classList.contains("is-minimized")'),
+  vmw.run('window.AISystem6WindowManager.getWindow("documents").classList.contains("is-minimized")'),
   "activating an application leaves its miniwindows minimized, the NeXTSTEP rule",
 );
 test.assert(
@@ -313,12 +313,12 @@ test.assert(
 // pinning the desk-wide default that no longer exists.)
 test.assert(
   (await vmw.context.prepareFinderModeForApp("reader")) === true
-    && vmw.run('getWindow("documents").classList.contains("is-minimized") && !getWindow("documents").classList.contains("is-hidden")'),
+    && vmw.run('window.AISystem6WindowManager.getWindow("documents").classList.contains("is-minimized") && !window.AISystem6WindowManager.getWindow("documents").classList.contains("is-hidden")'),
   "under NeXTSTEP a launch leaves the other application's windows and miniwindows on the desk",
 );
 test.assert(
   (await vmw.context.prepareFinderModeForApp("reader")) === true
-    && vmw.run('getWindow("documents").classList.contains("is-minimized") && !getWindow("documents").classList.contains("is-hidden")'),
+    && vmw.run('window.AISystem6WindowManager.getWindow("documents").classList.contains("is-minimized") && !window.AISystem6WindowManager.getWindow("documents").classList.contains("is-hidden")'),
   "under NeXTSTEP a launch leaves the other application's windows and miniwindows on the desk",
 );
 

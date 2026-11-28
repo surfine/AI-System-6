@@ -20,6 +20,7 @@
 //      a save after undo contains. Assertions the adapter contract test already makes
 //      (stale marking, undo labels, save modes, loss reports) are not repeated here.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -69,7 +70,8 @@ function loadLedgerCodec() {
   };
   context.globalThis = context;
   context.window = context;
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
   for (const modulePath of CODEC_MODULES) {
     vm.runInContext(read(modulePath), context, { filename: modulePath });
   }

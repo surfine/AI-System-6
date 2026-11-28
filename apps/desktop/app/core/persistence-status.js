@@ -1,11 +1,88 @@
+// @ts-check
+(() => {
+  // Names other files still read as bare globals (see types/seam-exports.d.ts).
+  const seamBind = /** @type {any} */ (window).AISystem6SeamHoist ? /** @type {any} */ (window).AISystem6SeamHoist.bind : (/** @type {string} */ name, /** @type {Function} */ fn) => { /** @type {any} */ (window)[name] = fn; };
+  Object.defineProperty(window, "nextstepFinderPreferences", { get: () => nextstepFinderPreferences, set: (value) => { nextstepFinderPreferences = value; }, configurable: true });
+  Object.defineProperty(window, "storageSnapshotCache", { get: () => storageSnapshotCache, configurable: true });
+  Object.defineProperty(window, "storageRecordFingerprintCache", { get: () => storageRecordFingerprintCache, configurable: true });
+  Object.defineProperty(window, "deskPersistenceWritable", { get: () => deskPersistenceWritable, set: (value) => { deskPersistenceWritable = value; }, configurable: true });
+  seamBind("defaultControlStripState", defaultControlStripState);
+  seamBind("getControlStripState", getControlStripState);
+  seamBind("setControlStripState", setControlStripState);
+  seamBind("scheduleRenderTasks", scheduleRenderTasks);
+  seamBind("scheduleWorkspaceRender", scheduleWorkspaceRender);
+  seamBind("scheduleStatusRender", scheduleStatusRender);
+  seamBind("markDeskDirty", markDeskDirty);
+  seamBind("markDeskDeleted", markDeskDeleted);
+  seamBind("markActiveProjectDirty", markActiveProjectDirty);
+  seamBind("noteUnwithdrawnDeskChanges", noteUnwithdrawnDeskChanges);
+  seamBind("settingsSnapshotPayload", settingsSnapshotPayload);
+  seamBind("saveLocalApiTokenForSession", saveLocalApiTokenForSession);
+  seamBind("collectionVersion", collectionVersion);
+  seamBind("shouldSkipRender", shouldSkipRender);
+  seamBind("switchLanguage", switchLanguage);
+  seamBind("noteWorkingProgress", noteWorkingProgress);
+  seamBind("flushWorkingProgress", flushWorkingProgress);
+  seamBind("scheduleSettingsSave", scheduleSettingsSave);
+  seamBind("setControlTab", setControlTab);
+  seamBind("wireControlTabs", wireControlTabs);
+  seamBind("refreshControlPanelModels", refreshControlPanelModels);
+  seamBind("findLmStudioModels", findLmStudioModels);
+  seamBind("loadSelectedLmStudioModel", loadSelectedLmStudioModel);
+  seamBind("setupLocalLmStudioModel", setupLocalLmStudioModel);
+  seamBind("deskCollectionDefinitions", deskCollectionDefinitions);
+  seamBind("deskRecordIdentity", deskRecordIdentity);
+  seamBind("deskRecordFingerprint", deskRecordFingerprint);
+  Object.defineProperty(window, "trustedKeys", { get: () => trustedKeys, configurable: true });
+  seamBind("deskCollectionPlan", deskCollectionPlan);
+  Object.defineProperty(window, "standingDeskRecordConflict", { get: () => standingDeskRecordConflict, set: (value) => { standingDeskRecordConflict = value; }, configurable: true });
+  seamBind("isDeskRecordConflictStanding", isDeskRecordConflictStanding);
+  seamBind("persistDeskState", persistDeskState);
+  seamBind("updateClock", updateClock);
+  seamBind("subscribeSystemClock", subscribeSystemClock);
+  seamBind("startSystemClock", startSystemClock);
+  seamBind("formatSystemClockTime", formatSystemClockTime);
+  seamBind("renderSystemClock", renderSystemClock);
+  seamBind("updateMenuStatus", updateMenuStatus);
+  seamBind("loadAppVersion", loadAppVersion);
+  seamBind("renderAboutMacintosh", renderAboutMacintosh);
+  seamBind("renderCloudStatePanel", renderCloudStatePanel);
+  seamBind("renderSystemStatus", renderSystemStatus);
+  seamBind("formatNotificationTime", formatNotificationTime);
+  seamBind("notificationStateLabel", notificationStateLabel);
+  seamBind("updateNotificationIndicator", updateNotificationIndicator);
+  seamBind("syncNotificationClearControl", syncNotificationClearControl);
+  seamBind("renderSystemNotificationText", renderSystemNotificationText);
+  seamBind("renderSystemNotificationActionLabel", renderSystemNotificationActionLabel);
+  seamBind("pushSystemNotification", pushSystemNotification);
+  seamBind("openSystemNotification", openSystemNotification);
+  seamBind("clearSystemNotifications", clearSystemNotifications);
+  seamBind("markActiveLongTaskFailed", markActiveLongTaskFailed);
+  seamBind("syncStatusHost", syncStatusHost);
+  seamBind("clearStatus", clearStatus);
+  seamBind("announceRefusedCommand", announceRefusedCommand);
+  seamBind("setStatus", setStatus);
+  seamBind("insertIntoTeachText", insertIntoTeachText);
+  seamBind("beginLongTask", beginLongTask);
+  seamBind("endLongTask", endLongTask);
+  seamBind("getLongTaskSignal", getLongTaskSignal);
+  seamBind("isAbortError", isAbortError);
+  seamBind("friendlyErrorDetail", friendlyErrorDetail);
+  seamBind("reportWritingRouteModelFailure", reportWritingRouteModelFailure);
+  seamBind("classifyLmStudioError", classifyLmStudioError);
+  seamBind("readChatJson", readChatJson);
 // Core runtime module: persistence-status.
 
 // Loaded before app.js as a classic script; shares the AI System 6 global scope.
 
 
+/** @type {any} */
 let nextstepFinderPreferences = { shelf: [] };
+/** @type {Map<string, string>} */
 const renderSignatureCache = new Map();
+/** @type {Map<string, string>} */
 const storageSnapshotCache = new Map();
+/** @type {Map<string, Map<string, DeskFingerprintEntry>>} */
 const storageRecordFingerprintCache = new Map();
 // ONE monotonic serial for every "this record moved" report, never reset while
 // the window lives. A save plan freezes the serial it saw for each record and
@@ -16,7 +93,9 @@ const storageRecordFingerprintCache = new Map();
 // hand a fresh edit the number an answered one had, and the newer edit would
 // be mistaken for the one already on disk.
 let deskChangeSerial = 0;
+/** @type {Map<string, Map<string, number>>} */
 const dirtyDeskRecords = new Map();
+/** @type {Map<string, Map<string, number>>} */
 const deletedDeskRecords = new Map();
 // Records whose deletion the disk has already confirmed. The fingerprint cache
 // keeps their tombstone - that entry is what tells a late announcement apart
@@ -24,13 +103,17 @@ const deletedDeskRecords = new Map();
 // the plan must not offer the same delete again on every following save. It
 // costs a transaction with nothing in it, and it reports a store the desk never
 // wrote.
+/** @type {Set<string>} */
 const confirmedDeletes = new Set();
+/** @type {Map<string, number>} */
 const dirtyDeskCollections = new Map();
 // Conflicts are tracked per collection and id, not as one flag for the desk.
 // A single boolean meant a receipt that landed cleanly could clear a
 // manuscript's standing conflict, and the status bar would then claim a file
 // was saved while its own write was still refused.
+/** @type {Map<string, Set<string>>} */
 const deskRecordConflicts = new Map();
+/** @type {{ storesTouched: string[], puts: number, deletes: number, settingsWritten: boolean, durationMs: number, error?: boolean, conflicts?: DeskRecordConflict[] | undefined }} */
 let lastDeskPersistenceStats = {
   storesTouched: [],
   puts: 0,
@@ -50,6 +133,7 @@ let controlStripCollapsed = false;
 // controlStripCollapsed; restoreControlStripState() below migrates them.
 const CONTROL_STRIP_STATE_VERSION = 1;
 
+/** @returns {ControlStripState} */
 function defaultControlStripState() {
   return {
     version: CONTROL_STRIP_STATE_VERSION,
@@ -66,6 +150,12 @@ function defaultControlStripState() {
   };
 }
 
+/**
+ * @param {unknown} value
+ * @param {number} min
+ * @param {number} max
+ * @param {number} fallback
+ */
 function clampControlStripNumber(value, min, max, fallback) {
   const number = Number(value);
   return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
@@ -74,9 +164,14 @@ function clampControlStripNumber(value, min, max, fallback) {
 // Structural normalization only: id-level cleaning (unknown ids, duplicates,
 // default insertion) needs the registry, so control-strip.js does that when
 // it loads. This keeps malformed persisted data from ever reaching the shell.
+/**
+ * @param {unknown} raw
+ * @returns {ControlStripState}
+ */
 function normalizeControlStripState(raw) {
   const fallback = defaultControlStripState();
-  const source = raw && typeof raw === "object" ? raw : {};
+  /** @type {Record<string, unknown>} */
+  const source = raw && typeof raw === "object" ? /** @type {Record<string, unknown>} */ (raw) : {};
   return {
     version: CONTROL_STRIP_STATE_VERSION,
     enabled: source.enabled !== undefined ? source.enabled === true : fallback.enabled,
@@ -86,10 +181,10 @@ function normalizeControlStripState(raw) {
     offsetRatio: clampControlStripNumber(source.offsetRatio, 0, 1, fallback.offsetRatio),
     expandedLength: Math.max(0, Math.round(clampControlStripNumber(source.expandedLength, 0, Number.MAX_SAFE_INTEGER, fallback.expandedLength))),
     moduleOrder: Array.isArray(source.moduleOrder)
-      ? source.moduleOrder.filter((id) => typeof id === "string" && id)
+      ? source.moduleOrder.filter((/** @type {unknown} */ id) => typeof id === "string" && id)
       : [],
     disabledModules: Array.isArray(source.disabledModules)
-      ? source.disabledModules.filter((id) => typeof id === "string" && id)
+      ? source.disabledModules.filter((/** @type {unknown} */ id) => typeof id === "string" && id)
       : [],
     scrollOffset: Math.max(0, Math.round(clampControlStripNumber(source.scrollOffset, 0, Number.MAX_SAFE_INTEGER, fallback.scrollOffset))),
     hotkey: typeof source.hotkey === "string" ? source.hotkey : "",
@@ -109,6 +204,7 @@ function syncControlStripSettingsPanel() {
   window.AISystem6ControlStrip?.renderSettings?.();
 }
 
+/** @param {Partial<ControlStripState>} [patch] */
 function setControlStripState(patch = {}) {
   controlStripState = normalizeControlStripState({ ...controlStripState, ...patch });
   controlStripCollapsed = controlStripState.collapsed;
@@ -120,6 +216,7 @@ function setControlStripState(patch = {}) {
   return controlStripState;
 }
 
+/** @param {DeskSettings} settings */
 function restoreControlStripState(settings) {
   const legacyEnabled = typeof settings.controlStrip === "boolean" ? settings.controlStrip : null;
   if (settings.controlStripState && typeof settings.controlStripState === "object") {
@@ -144,8 +241,10 @@ function restoreControlStripState(settings) {
   return controlStripState;
 }
 
+/** @param {...(string | null | undefined | (string | null | undefined)[])} tasks */
 function scheduleRenderTasks(...tasks) {
-  const list=tasks.flat().filter(Boolean);
+  // filter(Boolean) drops the null placeholders, so what is left are task names.
+  const list=/** @type {string[]} */ (tasks.flat().filter(Boolean));
   // A task whose window is hidden or collapsed is parked instead of painted:
   // the records already moved, and the repaint is due the moment the window is
   // shown again (window-manager releases it on reveal). The runtime answers
@@ -164,6 +263,7 @@ function scheduleRenderTasks(...tasks) {
   paintable.forEach(task=>runtime?.scheduleRenderTask(task));
 }
 
+/** @param {{ projectLabels?: boolean, projectReferences?: boolean, mountedTextDisk?: boolean, readerTabs?: boolean, menuState?: boolean }} [options] */
 function scheduleWorkspaceRender(options = {}) {
   scheduleRenderTasks(
     options.projectLabels ? "projectLabels" : null,
@@ -243,7 +343,8 @@ function deskMarkCacheKey(kind, recordId) {
       (item) => String(item?.id ?? "") === value || String(item?._storageId ?? "") === value
     );
     if (index < 0) return value;
-    return String(deskRecordIdentity(kind, trashItems[index], index));
+    // index >= 0 was checked above, so the entry exists.
+    return String(deskRecordIdentity(kind, /** @type {TrashRecord} */ (trashItems[index]), index));
   } catch {
     // The collection is not loaded yet: the report keeps the id the caller
     // used, and the record still reaches the disk the way a new record does.
@@ -251,6 +352,10 @@ function deskMarkCacheKey(kind, recordId) {
   }
 }
 
+/**
+ * @param {string} [kind]
+ * @param {unknown} [recordId]
+ */
 function markDeskDirty(kind = "settings", recordId = "") {
   if (kind === "settings") {
     storageSnapshotCache.delete("settings");
@@ -265,16 +370,22 @@ function markDeskDirty(kind = "settings", recordId = "") {
   }
   const cacheKey = deskMarkCacheKey(kind, recordId);
   if (!dirtyDeskRecords.has(kind)) dirtyDeskRecords.set(kind, new Map());
-  dirtyDeskRecords.get(kind).set(cacheKey, serial);
+  // Set on the line above when it was missing.
+  /** @type {Map<string, number>} */ (dirtyDeskRecords.get(kind)).set(cacheKey, serial);
   deletedDeskRecords.get(kind)?.delete(cacheKey);
 }
 
+/**
+ * @param {string} kind
+ * @param {unknown} recordId
+ */
 function markDeskDeleted(kind, recordId) {
   if (!kind || recordId === undefined || recordId === null || recordId === "") return;
   const serial = (deskChangeSerial += 1);
   const cacheKey = deskMarkCacheKey(kind, recordId);
   if (!deletedDeskRecords.has(kind)) deletedDeskRecords.set(kind, new Map());
-  deletedDeskRecords.get(kind).set(cacheKey, serial);
+  // Set on the line above when it was missing.
+  /** @type {Map<string, number>} */ (deletedDeskRecords.get(kind)).set(cacheKey, serial);
   dirtyDeskRecords.get(kind)?.delete(cacheKey);
 }
 
@@ -292,7 +403,8 @@ function markActiveProjectDirty() {
 function noteDeskRecordConflict(key, id) {
   const cacheKey = String(id);
   if (!deskRecordConflicts.has(key)) deskRecordConflicts.set(key, new Set());
-  const entries = deskRecordConflicts.get(key);
+  // Set on the line above when it was missing.
+  const entries = /** @type {Set<string>} */ (deskRecordConflicts.get(key));
   if (entries.has(cacheKey)) return false;
   entries.add(cacheKey);
   refreshDeskRecordConflictStanding();
@@ -343,7 +455,7 @@ function noteUnwithdrawnDeskChanges(kept) {
     noteDeskRecordConflict(key, change.id);
     noted = true;
   });
-  if (noted && typeof setStatus === "function") setStatus(t("desk_record_conflict_status"));
+  if (noted && typeof setStatus === "function") setStatus(tr("desk_record_conflict_status"));
 }
 
 window.AISystem6DeskPersistence = Object.freeze({
@@ -361,15 +473,15 @@ function settingsSnapshotPayload() {
   return {
     nextstepFinder: nextstepFinderPreferences,
     endpoint: endpointInput.value,
-    localProvider: document.getElementById("local-provider")?.value || "lm-studio",
+    localProvider: /** @type {HTMLSelectElement | null} */ (document.getElementById("local-provider"))?.value || "lm-studio",
     localLmStudioConnectionEnabled,
     model: modelInput.value === "ai-system-main" ? "" : modelInput.value,
-    modelFieldInputMode: document.getElementById("manual-model-fields")?.checked ? "manual" : "select",
+    modelFieldInputMode: /** @type {HTMLInputElement | null} */ (document.getElementById("manual-model-fields"))?.checked ? "manual" : "select",
     chatModel: activeChatModelIdentifier,
     localModelReady: localModelState.ready,
     searchProvider: searchProviderInput?.value || "auto",
     timeMachineProvider: typeof timeMachineProviderInput !== "undefined"
-      ? timeMachineProviderInput?.value || "auto"
+      ? /** @type {HTMLSelectElement | null} */ (timeMachineProviderInput)?.value || "auto"
       : "auto",
     importerMode: importerModeInput?.value || "auto",
     ocrEngine: ocrEngineInput?.value || "auto",
@@ -396,13 +508,13 @@ function settingsSnapshotPayload() {
     // The Finder's own default: unmounted disks stay off the desk until asked
     // for, and the menu-bar switcher is how they come back.
     showUnmountedDisks: showUnmountedDisksInput?.checked === true,
-    keepScreenAwake: document.getElementById("keep-screen-awake")?.checked || false,
-    pauseAudioInBackground: document.getElementById("pause-audio-in-background")?.checked || false,
+    keepScreenAwake: /** @type {HTMLInputElement | null} */ (document.getElementById("keep-screen-awake"))?.checked || false,
+    pauseAudioInBackground: /** @type {HTMLInputElement | null} */ (document.getElementById("pause-audio-in-background"))?.checked || false,
     controlStrip: controlStripState.enabled,
     controlStripState,
     controlStripCollapsed,
     performanceMeter: performanceMeterInput.checked,
-    clioWebSearch: document.getElementById("clio-web-search")?.checked || false,
+    clioWebSearch: /** @type {HTMLInputElement | null} */ (document.getElementById("clio-web-search"))?.checked || false,
     showResetSystemMenu: showResetSystemMenuInput ? showResetSystemMenuInput.checked : true,
     language: currentLanguage,
     writerMode: false,
@@ -411,9 +523,11 @@ function settingsSnapshotPayload() {
     aboutStartup,
     clioProviderPreference,
     multiFinderSwitcherHintSeen,
-    writingBell: getWritingBellState(),
+    // The bell and the puzzle live in the lazy small-windows bundle; until it
+    // arrives, the records the desk restored are saved back unchanged.
+    writingBell: typeof getWritingBellState === "function" ? getWritingBellState() : window.AISystem6SmallWindowsPending?.writingBell ?? null,
     alarmClock: typeof getAlarmClockState === "function" ? getAlarmClockState() : null,
-    puzzle: getPuzzleState(),
+    puzzle: typeof getPuzzleState === "function" ? getPuzzleState() : window.AISystem6SmallWindowsPending?.puzzle ?? null,
     pageSetup: { ...pageSetupSettings },
     notePadText: notePadTextInput.value,
     notePadPages,
@@ -449,6 +563,10 @@ function settingsSnapshotPayload() {
   };
 }
 
+/**
+ * @param {string} key
+ * @param {unknown} payload
+ */
 function storageSnapshotChanged(key, payload) {
   const snapshot = JSON.stringify(payload);
   return storageSnapshotCache.get(key) !== snapshot;
@@ -476,6 +594,7 @@ function saveLocalApiTokenForSession() {
 // for a record's lifetime; a merge that reorders keys can only cause an extra
 // paint, never a missed one. A record that cannot stringify falls back to its
 // identity line rather than throwing the render.
+/** @param {readonly (DeskRecord | null | undefined)[]} [items] */
 function collectionVersion(items = []) {
   return `${items.length};${items.map((item) => {
     const identity = item?.id || item?.title || item?.name || "";
@@ -488,6 +607,10 @@ function collectionVersion(items = []) {
   }).join("|")}`;
 }
 
+/**
+ * @param {string} name
+ * @param {unknown} signature
+ */
 function shouldSkipRender(name, signature) {
   const value = String(signature || "");
   if (!value) return false;
@@ -514,8 +637,9 @@ async function switchLanguage() {
   // table (see app/core/app-admissions.js), so a new window declares this beside
   // the rest of what it needs instead of adding a line here. Stickies is not
   // admitted with a repaint hook yet; its line above moves into the table when it is.
-  window.AISystem6Admissions?.repaintHooks?.().forEach((name) => {
-    const render = window[name];
+  window.AISystem6Admissions?.repaintHooks?.().forEach((/** @type {any} */ name) => {
+    // Admitted repaint hooks are global function names (app/core/app-admissions.js).
+    const render = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (window))[name];
     if (typeof render === "function") render();
   });
   scheduleWorkspaceRender({
@@ -551,6 +675,7 @@ async function switchLanguage() {
 const liveProgressChannelName = "ai-system6-content";
 const liveProgressIdleMs = 900;
 const liveProgressMaxMs = 6000;
+/** @type {BroadcastChannel | null} */
 let liveProgressChannel = null;
 let liveProgressTimer = 0;
 let liveProgressDeadline = 0;
@@ -585,8 +710,14 @@ function openLiveProgressChannel() {
 // fingerprints together. Announcing ids rather than payloads keeps image
 // attachments and long manuscripts off the channel, and keeps the store as the
 // single source of what a record now says.
+/**
+ * @param {{ key: string, puts: { id: unknown }[], deletes: { id: unknown }[] }[]} plans
+ * @param {boolean} [settingsChanged]
+ */
 function broadcastDeskRecordChanges(plans, settingsChanged = false) {
+  /** @type {{ key: string, id: unknown }[]} */
   const changes = [];
+  /** @type {{ key: string, id: unknown }[]} */
   const deletes = [];
   plans.forEach((plan) => {
     plan.puts.forEach(({ id }) => changes.push({ key: plan.key, id }));
@@ -604,11 +735,15 @@ function broadcastDeskRecordChanges(plans, settingsChanged = false) {
   } catch {}
 }
 
+/** @param {DeskRecordChangeMessage} message */
 async function applyDeskRecordChanges(message) {
+  /** @type {Map<string, { reads: unknown[], deletes: Set<string> }>} */
   const touched = new Map();
+  /** @param {string} key */
   const claim = (key) => {
     if (!touched.has(key)) touched.set(key, { reads: [], deletes: new Set() });
-    return touched.get(key);
+    // Set on the line above when it was missing.
+    return /** @type {{ reads: unknown[], deletes: Set<string> }} */ (touched.get(key));
   };
   (message.changes || []).forEach(({ key, id }) => claim(key).reads.push(id));
   (message.deletes || []).forEach(({ key, id }) => claim(key).deletes.add(String(id)));
@@ -616,42 +751,39 @@ async function applyDeskRecordChanges(message) {
   const settingsChanged = message.settingsChanged === true;
   if (!definitions.length && !settingsChanged) return;
 
-  let db;
   try {
-    db = await openAppDb();
-    const storeNames = definitions.map((definition) => definition.storeName);
-    if (settingsChanged) storeNames.push(keyvalStoreName);
-    const transaction = db.transaction(storeNames, "readonly");
-    const completion = window.AISystem6StorageTransactions.transactionDone(transaction);
-    // Every request this transaction needs is issued in its own event loop,
-    // before anything is awaited: an async gap lets WebKit close the
-    // transaction underneath the reads.
-    const readStoredRecord = (store, id) => {
-      if (!store || typeof store.get !== "function") return Promise.resolve({ readable: false, record: null });
-      return idbRequest(store.get(id)).then((record) => ({ readable: true, record: record ?? null }));
-    };
     // Through the published register rather than the module binding, so the
     // conflict a window records is the same one the save path clears.
+    /** @param {string} key @param {string} id */
     const noteConflict = (key, id) => {
       window.AISystem6DeskPersistence?.noteRecordConflict?.(key, id);
     };
-    const reads = [];
+    // Announced updates AND announced deletes are re-read. A delete notice is
+    // a claim about the stored record, not an order to forget the local one,
+    // so the database is what decides what is there now. One port batch issues
+    // every read before the first await, the same reason the old transaction
+    // had to.
+    /** @type {Array<{ key: string, id: string, store: string }>} */
+    const pendingReads = [];
     definitions.forEach((definition) => {
-      const store = transaction.objectStore(definition.storeName);
-      const state = touched.get(definition.key);
-      // Announced updates AND announced deletes are re-read. A delete notice
-      // is a claim about the stored record, not an order to forget the local
-      // one, so the database is what decides what is there now.
+      const state = /** @type {{ reads: unknown[], deletes: Set<string> }} */ (touched.get(definition.key));
       const ids = new Set([...state.reads.map(String), ...state.deletes]);
-      ids.forEach((id) => {
-        reads.push(readStoredRecord(store, id).then((result) => ({ key: definition.key, id, ...result })));
-      });
+      ids.forEach((id) => pendingReads.push({ key: definition.key, id, store: definition.storeName }));
     });
-    const found = await Promise.all(reads);
+    const results = pendingReads.length
+      ? await window.AISystem6StoragePort.readBatch(
+        pendingReads.map((entry) => ({ store: entry.store, key: entry.id }))
+      )
+      : [];
+    const found = pendingReads.map((entry, index) => {
+      const result = results[index];
+      /** @type {DeskRecord | null} */
+      const record = result?.ok ? /** @type {DeskRecord | null} */ (result.value ?? null) : null;
+      return { key: entry.key, id: entry.id, readable: Boolean(result?.ok), record };
+    });
     const incomingSettings = settingsChanged
-      ? await idbRequest(transaction.objectStore(keyvalStoreName).get("settings"))
+      ? /** @type {DeskSettings | null} */ (await window.AISystem6StoragePort.get(keyvalStoreName, "settings") ?? null)
       : null;
-    await completion;
 
     if (settingsChanged) {
       // A settings replay is not only a theme: applySettings() can switch the
@@ -696,7 +828,8 @@ async function applyDeskRecordChanges(message) {
       // global timer each answer a DIFFERENT question, and every one of them
       // has already said "clean" for a record with a keystroke the save had
       // not carried yet.
-      const believed = bases.get(key).get(cacheKey)?.fingerprint;
+      // bases holds every definition's key, and key came from a definition.
+      const believed = /** @type {Map<string, DeskFingerprintEntry>} */ (bases.get(key)).get(cacheKey)?.fingerprint;
       const pending = !local ? false : (
         believed === undefined
         || deskRecordFingerprint(local) !== believed
@@ -705,7 +838,7 @@ async function applyDeskRecordChanges(message) {
       );
       const removeLocal = () => {
         if (index >= 0) definition.items.splice(index, 1);
-        bases.get(key).delete(cacheKey);
+        /** @type {Map<string, DeskFingerprintEntry>} */ (bases.get(key)).delete(cacheKey);
       };
 
       if (!record) {
@@ -713,6 +846,7 @@ async function applyDeskRecordChanges(message) {
         // evidence there is: an announced delete still stands on a clean
         // record - that is what deleting from another window has to do - but
         // an announced update has nothing to say, so it is left alone.
+        // @ts-expect-error -- every found entry's key was claimed in touched above (line held verbatim by incremental-persistence).
         if (!readable && !touched.get(key).deletes.has(cacheKey)) return;
         if (pending) {
           noteConflict(key, cacheKey);
@@ -726,7 +860,7 @@ async function applyDeskRecordChanges(message) {
       // is an update, and is merged - or refused - exactly like one.
       if (index < 0) {
         definition.items.push(record);
-        bases.get(key).set(cacheKey, { id, fingerprint: deskRecordFingerprint(record) });
+        /** @type {Map<string, DeskFingerprintEntry>} */ (bases.get(key)).set(cacheKey, { id, fingerprint: deskRecordFingerprint(record) });
         return;
       }
       // An edit this window has not saved yet outranks the feed. Keeping it is
@@ -737,11 +871,12 @@ async function applyDeskRecordChanges(message) {
       if (pending) return;
       // Merge in place. Replacing the array slot would strand every reference
       // held elsewhere - getActiveProject() hands out one of these objects.
-      Object.keys(local).forEach((field) => {
-        if (!Object.prototype.hasOwnProperty.call(record, field)) delete local[field];
+      // index >= 0 here (the index < 0 case returned above), so local is the stored slot.
+      Object.keys(/** @type {DeskRecord} */ (local)).forEach((field) => {
+        if (!Object.prototype.hasOwnProperty.call(record, field)) delete /** @type {DeskRecord} */ (local)[field];
       });
-      Object.assign(local, record);
-      bases.get(key).set(cacheKey, { id, fingerprint: deskRecordFingerprint(record) });
+      Object.assign(/** @type {DeskRecord} */ (local), record);
+      /** @type {Map<string, DeskFingerprintEntry>} */ (bases.get(key)).set(cacheKey, { id, fingerprint: deskRecordFingerprint(record) });
     });
 
     bases.forEach((map, key) => storageRecordFingerprintCache.set(key, map));
@@ -760,11 +895,10 @@ async function applyDeskRecordChanges(message) {
     }
   } catch (error) {
     console.warn("Could not apply the record changes another window announced.", error);
-  } finally {
-    db?.close();
   }
 }
 
+/** @param {ProjectRecord | null | undefined} project */
 function broadcastWorkingText(project) {
   if (!project?.id) return;
   try {
@@ -799,6 +933,7 @@ function broadcastWorkingText(project) {
  * The repaint needs nothing new: the desk render pipeline rebuilds the
  * Question Sheet, Outline, Draft and TeachText surfaces from the record.
  */
+/** @param {{ projectId?: string }} message */
 function applyMirroredWorkingText(message) {
   const project = typeof getActiveProject === "function" ? getActiveProject() : null;
   if (!project || project.id !== message.projectId) return;
@@ -809,6 +944,7 @@ function applyMirroredWorkingText(message) {
     });
 }
 
+/** @param {MessageEvent} event */
 function handleLiveProgressMessage(event) {
   const message = event?.data;
   if (!message || !message.from || message.from === liveProgressInstanceId()) return;
@@ -844,13 +980,13 @@ function handleLiveProgressMessage(event) {
 function commitWorkingProgress() {
   liveProgressTimer = 0;
   liveProgressDeadline = 0;
-  if (typeof savePipelineData !== "function") return;
+  if (typeof window.AISystem6WritingFlow?.savePipelineData !== "function") return;
   // savePipelineData normalises every surface into the project record and
   // queues the save. The "this landed" announcement belongs to that save and
   // rides it (see persistDeskState), never to the keystroke before it: telling
   // the other windows about text the disk does not have is how an uncommitted
   // answer becomes a version.
-  savePipelineData();
+  window.AISystem6WritingFlow?.savePipelineData?.();
 }
 
 // Commit after a short pause, and never later than liveProgressMaxMs into a
@@ -890,7 +1026,7 @@ function announceWorkingText() {
   if (!project?.id) return;
 
   const fingerprint = `${project.id}\u0000${project.questionSheet || ""}\u0000${project.outline || ""}`
-    + `\u0000${(project.drafts || []).map((draft) => `${draft?.id || ""}:${draft?.body || ""}`).join("\u0001")}`;
+    + `\u0000${(project.drafts || []).map((/** @type {any} */ draft) => `${draft?.id || ""}:${draft?.body || ""}`).join("\u0001")}`;
   if (fingerprint === lastAnnouncedWorkingText) return;
   lastAnnouncedWorkingText = fingerprint;
   broadcastWorkingText(project);
@@ -902,7 +1038,7 @@ function saveDeskState() {
   // hands the write to the window that holds the connection, so the only
   // reason to refuse here is that the desk was never successfully loaded.
 
-  if (typeof scheduleWorkingSessionSave === "function") scheduleWorkingSessionSave();
+  if (typeof window.AISystem6WorkingSession?.scheduleWorkingSessionSave === "function") window.AISystem6WorkingSession.scheduleWorkingSessionSave();
   // Every save - a store commit, a keystroke, a settings toggle - takes the
   // same desk commit slot. Serialising only the write stage would not be
   // enough: two saves would each read the other's half-applied arrays to
@@ -930,18 +1066,21 @@ document.addEventListener("ai-system6-themechange", (event) => {
   // the one transition that committed; only that transition may update the
   // desk record. `saveDesk:false` is used by restore/boot paths that already
   // own persistence ordering.
+  // @ts-expect-error -- theme-registry dispatches a CustomEvent carrying { committed, saveDesk } (line held verbatim by appearance-system).
   if (event.detail?.committed !== true || event.detail?.saveDesk === false) return;
   saveDeskState();
 });
 
 function scheduleSettingsSave() {
-  clearTimeout(settingsSaveTimer);
+  // clearTimeout(null) is a no-op; the DOM typing just does not list null.
+  clearTimeout(/** @type {number | undefined} */ (settingsSaveTimer));
   settingsSaveTimer = setTimeout(() => {
     scheduleStatusRender();
     saveDeskState();
   }, 750);
 }
 
+/** @param {string} [name] */
 function setControlTab(name) {
   // Cloud is the one-step path (key + Connect); local LM Studio needs a
   // separate app already running, so it's more often the dead end on a first
@@ -949,18 +1088,23 @@ function setControlTab(name) {
   const localInUse = typeof localModelState !== "undefined"
     && (localModelState?.ready || localModelState?.loaded);
   const target = String(name || (localInUse ? "local" : "cloud"));
-  document.querySelectorAll(".control-panel [data-control-tab]").forEach((button) => {
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".control-panel [data-control-tab]")).forEach((button) => {
     const active = button.dataset.controlTab === target;
     button.classList.toggle("is-active", active);
     button.setAttribute("aria-selected", active ? "true" : "false");
   });
-  document.querySelectorAll(".control-panel [data-control-panel]").forEach((panel) => {
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".control-panel [data-control-panel]")).forEach((panel) => {
     const active = panel.dataset.controlPanel === target;
     panel.classList.toggle("is-active", active);
     panel.hidden = !active;
   });
   if (target === "local" && window.AISystem6Capabilities?.capabilityAvailable("device.status")) {
-    ensureBuiltInModelDoorModule().then(() => window.AISystem6BuiltInModelDoor.show(), () => {});
+    // The module defines AISystem6BuiltInModelDoor when it loads, which is what the promise waits for.
+    window.AISystem6LazyLoader.ensureBuiltInModelDoorModule().then(() => /** @type {NonNullable<Window["AISystem6BuiltInModelDoor"]>} */ (window.AISystem6BuiltInModelDoor).show(), () => {});
+  }
+  // iPhone and iPad: the apps' switches live in General (ios-app-switches.js).
+  if (target === "general" && window.AISystem6NativeShell?.platform === "ios") {
+    window.AISystem6LazyLoader.ensureIosAppSwitchesModule().then(() => window.AISystem6IosAppSwitches?.show(), () => {});
   }
   if (typeof refreshSystemSelectControls === "function") refreshSystemSelectControls();
   if (typeof window.syncAiSourceChoice === "function") window.syncAiSourceChoice();
@@ -968,16 +1112,17 @@ function setControlTab(name) {
   // Control Panel has one stable desktop size. Clear any old session height
   // left by the former content-sized behavior while preserving its user-chosen
   // position; the portrait rule can still choose its own automatic height.
+  /** @type {HTMLElement | null} */
   const win = document.querySelector(".control-panel");
   if (win) {
     win.style.height = "";
     win.style.maxHeight = "";
-    scheduleWorkingSessionSave?.();
+    window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
   }
 }
 
 function wireControlTabs() {
-  document.querySelectorAll(".control-panel [data-control-tab]").forEach((button) => {
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".control-panel [data-control-tab]")).forEach((button) => {
     button.addEventListener("click", () => setControlTab(button.dataset.controlTab));
   });
   // Local model readiness is not known yet this early in boot; the markup's
@@ -985,9 +1130,11 @@ function wireControlTabs() {
   // setControlTab() re-picks with real state.
 }
 
+/** @type {Promise<void> | null} */
 let modelRefreshPromise = null;
 
 async function refreshControlPanelModels() {
+  if (!window.AISystem6LocalLMStudio) await window.AISystem6LazyLoader.ensureLocalLmStudioModule();
   if (modelRefreshPromise || localModelState.running) return modelRefreshPromise;
   modelRefreshPromise = findLmStudioModels({ automatic: true })
     .finally(() => {
@@ -996,10 +1143,11 @@ async function refreshControlPanelModels() {
   return modelRefreshPromise;
 }
 
+/** @param {{ automatic?: boolean }} [options] */
 async function findLmStudioModels(options = {}) {
-  setControlLoading(findModelsButton, true, t("models_loading"));
-  modelPickerStatusEl.textContent = t("models_loading");
-  updateLocalModelState({ server: false, models: false, loaded: false, ready: false, task: t("models_loading") });
+  setControlLoading(findModelsButton, true, tr("models_loading"));
+  modelPickerStatusEl.textContent = tr("models_loading");
+  updateLocalModelState({ server: false, models: false, loaded: false, ready: false, task: tr("models_loading") });
 
   try {
     if (!localLmStudioConnectionEnabled) {
@@ -1011,7 +1159,7 @@ async function findLmStudioModels(options = {}) {
     const chatModels = Array.isArray(data.chatModels) ? data.chatModels : Array.isArray(data.models) ? data.models : [];
     const embeddingModels = Array.isArray(data.embeddingModels) ? data.embeddingModels : [];
     setModelPickerOptions(chatModels, embeddingModels);
-    modelPickerStatusEl.textContent = t("models_found_split", chatModels.length, embeddingModels.length);
+    modelPickerStatusEl.textContent = tr("models_found_split", chatModels.length, embeddingModels.length);
     const loadedModel = syncLoadedLocalModel(data, chatModels);
     const selectedModel = findMatchingModel(chatModels, modelInput.value.trim());
     const loadedMatchesSelected = !!(loadedModel && selectedModel && (
@@ -1029,17 +1177,18 @@ async function findLmStudioModels(options = {}) {
     renderLocalConnectionStatus("ready", data);
     if (loadedModel) {
       modelPickerStatusEl.textContent = loadedMatchesSelected
-        ? t("models_auto_selected", loadedModel.name || loadedModel.id)
-        : `${t("models_found_split", chatModels.length, embeddingModels.length)} · Loaded: ${loadedModel.name || loadedModel.id}`;
+        ? tr("models_auto_selected", loadedModel.name || loadedModel.id)
+        : `${tr("models_found_split", chatModels.length, embeddingModels.length)} · Loaded: ${loadedModel.name || loadedModel.id}`;
     }
 
     if (!loadedModel && (chatModels.length === 1 || (chatModels.length && !chatModels.some((model) => model.id === modelInput.value.trim())))) {
-      const selected = chatModels[0];
+      // The branch above requires at least one chat model.
+      const selected = /** @type {LocalModelEntry} */ (chatModels[0]);
       activeChatModelIdentifier = "";
       modelInput.value = selected.id;
-      if (localModelSelectEl()) localModelSelectEl().value = selected.id;
+      if (localModelSelectEl()) /** @type {HTMLSelectElement} */ (localModelSelectEl()).value = selected.id;
       updateContextMaxForCurrentModel();
-      modelPickerStatusEl.textContent = t("models_auto_selected", selected.name || selected.id);
+      modelPickerStatusEl.textContent = tr("models_auto_selected", selected.name || selected.id);
       updateLocalModelState({ selected: true });
       scheduleSettingsSave();
     } else if (chatModels.length) {
@@ -1047,7 +1196,7 @@ async function findLmStudioModels(options = {}) {
     }
   } catch (error) {
     setModelPickerOptions([], []);
-    modelPickerStatusEl.textContent = t("models_failed", friendlyLocalModelError(error.message));
+    modelPickerStatusEl.textContent = tr("models_failed", friendlyLocalModelError(/** @type {Error} */ (error).message));
     updateLocalModelState({ server: false, models: false, selected: !!modelInput.value.trim(), loaded: false, ready: false, task: "" });
   } finally {
     setControlLoading(findModelsButton, false);
@@ -1057,15 +1206,15 @@ async function findLmStudioModels(options = {}) {
 async function loadSelectedLmStudioModel() {
   const model = modelInput.value.trim();
   if (!model) {
-    loadModelStatusEl.textContent = t("models_failed", t("no_models_found"));
+    loadModelStatusEl.textContent = tr("models_failed", tr("no_models_found"));
     return;
   }
   const contextConfig = getContextLoadConfig();
   if (!contextConfig) return;
 
-  setControlLoading(loadModelButton, true, t("load_model_loading"));
-  loadModelStatusEl.textContent = t("load_model_loading");
-  updateLocalModelState({ server: true, selected: true, loaded: false, ready: false, running: true, task: t("load_model_loading") });
+  setControlLoading(loadModelButton, true, tr("load_model_loading"));
+  loadModelStatusEl.textContent = tr("load_model_loading");
+  updateLocalModelState({ server: true, selected: true, loaded: false, ready: false, running: true, task: tr("load_model_loading") });
 
   try {
     if (!localLmStudioConnectionEnabled) {
@@ -1081,7 +1230,7 @@ async function loadSelectedLmStudioModel() {
       try {
         await window.AISystem6LocalLMStudio.loadModel(embeddingModel);
       } catch (error) {
-        embeddingWarning = error?.message || String(error);
+        embeddingWarning = /** @type {Error | undefined} */ (error)?.message || String(error);
       }
     }
 
@@ -1098,14 +1247,14 @@ async function loadSelectedLmStudioModel() {
       updateContextMaxForCurrentModel();
     }
     loadModelStatusEl.textContent = embeddingWarning
-      ? `${t("load_model_done", loadedModel, loadedContext)} ${t("models_failed", embeddingWarning)}`
-      : t("load_model_done", loadedModel, loadedContext);
+      ? `${tr("load_model_done", loadedModel, loadedContext)} ${tr("models_failed", embeddingWarning)}`
+      : tr("load_model_done", loadedModel, loadedContext);
     updateLocalModelState({ server: true, models: true, selected: true, loaded: true, ready: true, running: false, task: "" });
     scheduleSettingsSave();
   } catch (error) {
-    const message = friendlyLocalModelError(error.message);
-    loadModelStatusEl.textContent = t("load_model_failed", message);
-    updateLocalModelState({ server: message !== t("lm_studio_unavailable_short"), loaded: false, ready: false, running: false, task: "" });
+    const message = friendlyLocalModelError(/** @type {Error} */ (error).message);
+    loadModelStatusEl.textContent = tr("load_model_failed", message);
+    updateLocalModelState({ server: message !== tr("lm_studio_unavailable_short"), loaded: false, ready: false, running: false, task: "" });
   } finally {
     setControlLoading(loadModelButton, false);
   }
@@ -1113,8 +1262,8 @@ async function loadSelectedLmStudioModel() {
 
 async function setupLocalLmStudioModel() {
   if (!setupLocalModelButton) return;
-  setControlLoading(setupLocalModelButton, true, t("load_model_loading"));
-  setControlLoading(findModelsButton, true, t("models_loading"));
+  setControlLoading(setupLocalModelButton, true, tr("load_model_loading"));
+  setControlLoading(findModelsButton, true, tr("models_loading"));
   try {
     const connected = await connectLocalLmStudio({ toggle: false });
     if (connected && modelInput.value.trim()) await loadSelectedLmStudioModel();
@@ -1138,18 +1287,29 @@ function deskCollectionDefinitions() {
   ];
 }
 
+/**
+ * @param {string} kind
+ * @param {DeskRecord} item
+ * @param {number} index
+ * @returns {IDBValidKey}
+ */
 function deskRecordIdentity(kind, item, index) {
   if (kind === "trash") {
     if (item._storageId === undefined || item._storageId === null || item._storageId === "") {
       item._storageId = crypto.randomUUID();
     }
-    return item._storageId;
+    // Assigned a UUID just above when missing; stored trash keys are strings.
+    return /** @type {IDBValidKey} */ (item._storageId);
   }
   return item.id ?? `${kind}-legacy-${index}`;
 }
 
 // One definition of what a record's content IS, so the save path, the change
 // feed and the conflict test never disagree about whether two copies match.
+/**
+ * @param {unknown} item
+ * @returns {string}
+ */
 function deskRecordFingerprint(item) {
   return JSON.stringify(item);
 }
@@ -1184,137 +1344,99 @@ function freezeDeskWriteValue(value) {
 // The read and the write are issued from inside IndexedDB event handlers with
 // no await between them, because an async gap can let WebKit close the
 // transaction underneath us.
-function putDeskRecordAtBase(store, plan, id, item, base, conflicts) {
-  return new Promise((resolve, reject) => {
-    const read = store.get(id);
-    read.addEventListener("error", () => reject(read.error), { once: true });
-    read.addEventListener("success", () => {
-      const stored = read.result;
-      // A record that used to be here and is not any more was deleted - by
-      // another window, or by this one on another device. An ordinary save
-      // may not put it back: carrying a base means this operation descends
-      // from a version that has since been removed, and re-creating it under
-      // the same id would silently undo that deletion. A record with no base
-      // at all is a genuine creation and still follows the creation rule.
-      if (!stored && base !== undefined) {
-        conflicts.push({ key: plan.key, id: String(id) });
-        resolve(null);
-        return;
-      }
-      // A record the store has never seen is nobody's older copy. A record
-      // this window has never seen on disk is compared against what it is
-      // about to write, so two windows that independently created identical
-      // content agree instead of fighting over it.
-      const expected = base === undefined ? deskRecordFingerprint(item) : base;
-      if (stored && deskRecordFingerprint(stored) !== expected) {
-        conflicts.push({ key: plan.key, id: String(id) });
-        resolve(null);
-        return;
-      }
-      // Fingerprint the record at the instant it is actually written, not
-      // when the plan was built. deskCollectionPlan runs synchronously before
-      // this transaction opens (an await away), and this window's own code
-      // can advance the same live object in that gap - a receipt write or a
-      // second field edit landing before the IDB transaction starts. The put
-      // below serializes whatever `item` looks like right now, so the cache
-      // entry must be taken from right here too, or the cache remembers a
-      // byte pattern that was never the one written and every later save is
-      // refused against a base that exists nowhere - not in this window, not
-      // on disk. A single-tab session has no other window to broadcast the
-      // correction, so a mismatch made here never self-clears without this.
-      const fingerprint = deskRecordFingerprint(item);
-      let write;
-      try {
-        write = plan.key === "trash" ? store.put(item, id) : store.put(item);
-      } catch (error) {
-        // A store that refuses the request throws here, inside a success
-        // listener where nothing else can catch it. Rethrowing into the event
-        // loop left this promise - and the queue behind it - waiting forever.
-        reject(error);
-        return;
-      }
-      write.addEventListener("error", () => reject(write.error), { once: true });
-      write.addEventListener(
-        "success",
-        () => resolve({ key: plan.key, cacheKey: String(id), id, fingerprint }),
-        { once: true }
-      );
-    }, { once: true });
-  });
+/**
+ * @param {IDBObjectStore} store
+ * @param {{ key: string }} plan
+ * @param {IDBValidKey} id
+ * @param {DeskRecord} item
+ * @param {string | undefined} base
+ * @param {DeskRecordConflict[]} conflicts
+ * @returns {Promise<DeskWrittenFingerprint | null>}
+ */
+/**
+ * The compare-and-set rule for one record put, decided after the store read in
+ * the same transaction (core/storage-port.js mutateBatch). Pure, so the rule
+ * has one implementation whether the write is local or proxied.
+ * @param {string} key
+ * @param {IDBValidKey} id
+ * @param {DeskRecord} item
+ * @param {string | undefined} base
+ * @param {DeskRecord | undefined} stored
+ * @param {DeskRecordConflict[]} conflicts
+ * @returns {{ put: DeskRecord } | null}
+ */
+function deskPutAtBase(key, id, item, base, stored, conflicts) {
+  // A record that used to be here and is not any more was deleted - by another
+  // window, or by this one on another device. An ordinary save may not put it
+  // back: carrying a base means this operation descends from a version that has
+  // since been removed, and re-creating it under the same id would silently
+  // undo that deletion. A record with no base at all is a genuine creation and
+  // still follows the creation rule.
+  if (!stored && base !== undefined) {
+    conflicts.push({ key, id: String(id) });
+    return null;
+  }
+  // A record the store has never seen is nobody's older copy. A record this
+  // window has never seen on disk is compared against what it is about to
+  // write, so two windows that independently created identical content agree
+  // instead of fighting over it.
+  const expected = base === undefined ? deskRecordFingerprint(item) : base;
+  if (stored && deskRecordFingerprint(stored) !== expected) {
+    conflicts.push({ key, id: String(id) });
+    return null;
+  }
+  return { put: item };
 }
 
-// Deletes need the same fence as puts. An unconditional delete would let a
-// stale window erase a record another window changed after this window last
-// saw it. A record that is already gone is harmless; a record whose content
-// moved is a conflict and aborts the whole transaction.
-function deleteDeskRecordAtBase(store, plan, id, base, conflicts) {
-  return new Promise((resolve, reject) => {
-    const read = store.get(id);
-    read.addEventListener("error", () => reject(read.error), { once: true });
-    read.addEventListener("success", () => {
-      const stored = read.result;
-      if (!stored) {
-        resolve();
-        return;
-      }
-      if (base === undefined || deskRecordFingerprint(stored) !== base) {
-        conflicts.push({ key: plan.key, id: String(id) });
-        resolve();
-        return;
-      }
-      let remove;
-      try {
-        remove = store.delete(id);
-      } catch (error) {
-        reject(error);
-        return;
-      }
-      remove.addEventListener("error", () => reject(remove.error), { once: true });
-      remove.addEventListener("success", () => resolve(), { once: true });
-    }, { once: true });
-  });
+/**
+ * The compare-and-set rule for one delete. A record that is already gone is
+ * harmless; a record whose content moved is a conflict and aborts the whole
+ * transaction.
+ * @param {string} key
+ * @param {IDBValidKey} id
+ * @param {string | undefined} base
+ * @param {DeskRecord | undefined} stored
+ * @param {DeskRecordConflict[]} conflicts
+ * @returns {{ delete: true } | null}
+ */
+function deskDeleteAtBase(key, id, base, stored, conflicts) {
+  if (!stored) return null;
+  if (base === undefined || deskRecordFingerprint(stored) !== base) {
+    conflicts.push({ key, id: String(id) });
+    return null;
+  }
+  return { delete: true };
 }
 
 // Settings are one more durable record, even though they live in the keyval
 // store. A full settings snapshot from another window must not silently replace
 // a newer snapshot; use the same base fence as collection records.
-function putSettingsAtBase(store, payload, base, conflicts) {
-  return new Promise((resolve, reject) => {
-    const read = store.get("settings");
-    read.addEventListener("error", () => reject(read.error), { once: true });
-    read.addEventListener("success", () => {
-      const stored = read.result;
-      // No base means "this window cannot say what version it descends from" -
-      // which is what a deliberate invalidation leaves behind, and what a
-      // window that has not read the desk yet has too. Requiring the two
-      // snapshots to be identical then reads as a fence but behaves as a wall:
-      // a settings change made after any invalidation was refused forever, so
-      // a toggle the user flipped never reached the disk. The honest base for
-      // a snapshot we cannot date is the disk's own copy, read here inside the
-      // same transaction the write happens in.
-      const matches = base === undefined
-        ? true
-        : !!stored && deskRecordFingerprint(stored) === base;
-      if (!matches) {
-        conflicts.push({ key: "settings", id: "settings" });
-        resolve();
-        return;
-      }
-      let write;
-      try {
-        write = store.put(payload, "settings");
-      } catch (error) {
-        reject(error);
-        return;
-      }
-      write.addEventListener("error", () => reject(write.error), { once: true });
-      write.addEventListener("success", () => resolve(), { once: true });
-    }, { once: true });
-  });
+/**
+ * @param {unknown} payload
+ * @param {string | undefined} base
+ * @param {unknown} stored
+ * @param {DeskRecordConflict[]} conflicts
+ * @returns {{ put: unknown } | null}
+ */
+function deskSettingsAtBase(payload, base, stored, conflicts) {
+  // No base means "this window cannot say what version it descends from" -
+  // which is what a deliberate invalidation leaves behind, and what a window
+  // that has not read the desk yet has too. The honest base for a snapshot we
+  // cannot date is the disk's own copy, read in the same transaction; a dated
+  // base still refuses a newer snapshot.
+  const matches = base === undefined
+    ? true
+    : Boolean(stored) && deskRecordFingerprint(/** @type {DeskRecord} */ (stored)) === base;
+  if (!matches) {
+    conflicts.push({ key: "settings", id: "settings" });
+    return null;
+  }
+  return { put: payload };
 }
 
+/** @param {DeskRecordConflict[]} conflicts */
 function deskRecordConflictError(conflicts) {
-  const error = new Error("A record changed in another window; nothing was written.");
+  const error = /** @type {DeskCommitError} */ (new Error("A record changed in another window; nothing was written."));
   error.code = "DESK_RECORD_CONFLICT";
   error.conflicts = conflicts;
   return error;
@@ -1322,37 +1444,35 @@ function deskRecordConflictError(conflicts) {
 
 // The collections whose writers all report their own changes, so a plan may
 // trust the reports instead of fingerprinting every record on the desk. Which
-// ones qualify is measured, not assumed: the save-plan comparison in
-// tests/e2e/scan-shadow.spec.mjs drives the app's own entry points with the
-// comparison switched on, and a collection only joins this list once its
-// writers have been shown to name every record they move.
+// ones qualify was measured, not assumed: a save-plan shadow comparison drove
+// the app's own entry points, and a collection joined this list only once its
+// writers had been shown to name every record they move. That instrument
+// (app/core/persistence-scan-shadow.js) is retired: it hooked window globals
+// this module no longer calls through, so it could not see a save any more.
+// Adding a collection here needs a new measurement first.
 //
 // `projects` is deliberately absent. Project records are edited in place from
 // a dozen features (the outline claim, DocMap, the dictionary, the Finder
 // labels, the writing flow), and while the cheap detector below covers the
 // active project, the rest of them have not been migrated yet. Trusting them
 // would trade a measurable few milliseconds for a silent loss.
-// Each collection joined this list the way the gate asks: the run in
-// tests/e2e/scan-shadow.spec.mjs drives the app's own entry points with the
-// comparison switched on, and its misses on these five are zero while the
-// deliberate unreported edit at the end of that run is still caught. A miss on
-// a collection listed here is a regression; a miss anywhere else is still the
-// migration list (`notYetMigrated`), which is how the list can be read
-// honestly. `projects` is not on it: the outline claim, DocMap, the dictionary
-// and the Finder labels still write that record in place, so it keeps the full
-// scan.
+// Each collection joined this list the way the gate asks: that run's misses on
+// these five were zero while its deliberate unreported edit was still caught.
+// `projects` is not on it: the outline claim, DocMap, the dictionary and the
+// Finder labels still write that record in place, so it keeps the full scan.
 const trustedKeys = "chatFiles chatFolders scraps trash imageAttachments".split(" ");
 
+/**
+ * @param {DeskCollectionDefinition} definition
+ * @returns {DeskCollectionPlan}
+ */
 function deskCollectionPlan(definition) {
   const key = definition.key;
   const previous = storageRecordFingerprintCache.get(key) || new Map();
   const current = new Map();
+  /** @type {DeskCollectionPlan["puts"]} */
   const puts = [];
-  // Trust the writers only while nothing is measuring them: with the
-  // comparison switched on the plan reads every record, because that scan is
-  // the evidence that the writers are still trustworthy.
-  const trustReports = trustedKeys.includes(key)
-    && window.AISystem6ScanShadow?.isEnabled?.() !== true;
+  const trustReports = trustedKeys.includes(key);
   // A collection-wide mark says "something in here moved, and the writer did
   // not name it". It has to defeat the trusted fast path - otherwise the one
   // report that admits it does not know which record moved is the report the
@@ -1405,7 +1525,8 @@ function deskCollectionPlan(definition) {
     const cached = previous.get(cacheKey);
     if (cached && !deletes.some((entry) => String(entry.id) === String(cached.id))) {
       deletes.push({ id: cached.id, base: cached.fingerprint });
-      serials.deletes.set(cacheKey, deletedHere.get(cacheKey) || 0);
+      // The loop walks deletedHere's own keys, so it is defined here.
+      serials.deletes.set(cacheKey, /** @type {Map<string, number>} */ (deletedHere).get(cacheKey) || 0);
     }
   }
   return { ...definition, current, puts, deletes, serials };
@@ -1420,52 +1541,80 @@ function deskCollectionPlan(definition) {
 // This is only safe because a write carries the base each record must still
 // match: a proxied write is checked exactly like a local one, and a stale one
 // is refused rather than laid over the top.
+/**
+ * @param {DeskCommitPayload} payload
+ * @returns {Promise<DeskWrittenFingerprint[]>}
+ */
 async function runDeskCommit({ changedPlans, settingsPayload, settingsBase, shouldWriteSettings }) {
   const storeNames = changedPlans.map((plan) => plan.storeName);
   if (shouldWriteSettings) storeNames.push(keyvalStoreName);
   if (!storeNames.length) return [];
+  /** @type {DeskRecordConflict[]} */
   const conflicts = [];
-  let db;
-  try {
-    db = await openAppDb();
-    // The transaction's own return value carries the fingerprint actually
-    // written for each put - see putDeskRecordAtBase's comment on why the
-    // caller cannot trust the plan's pre-transaction fingerprint instead.
-    return await window.AISystem6StorageTransactions.runTransaction(
-      db,
-      storeNames,
-      "readwrite",
-      async (tx) => {
-        // Queue every request synchronously before awaiting. This keeps the
-        // transaction active in Safari/WebKit and avoids async gaps between
-        // object-store operations.
-        const writes = [];
-        changedPlans.forEach((plan) => {
-          const store = tx.objectStore(plan.storeName);
-          plan.puts.forEach(({ id, item, base }) => {
-            writes.push(putDeskRecordAtBase(store, plan, id, item, base, conflicts));
-          });
-          plan.deletes.forEach(({ id, base }) => {
-            writes.push(deleteDeskRecordAtBase(store, plan, id, base, conflicts));
-          });
-        });
+  /** @type {DeskWrittenFingerprint[]} */
+  const written = [];
+  /** @type {Array<{ store: string, key: IDBValidKey, decide: (current: unknown) => { put: unknown } | { delete: true } | null }>} */
+  const ops = [];
 
-        if (shouldWriteSettings) {
-          const settingsStore = tx.objectStore(keyvalStoreName);
-          writes.push(putSettingsAtBase(settingsStore, settingsPayload, settingsBase, conflicts));
-          writes.push(idbRequest(settingsStore.put(storageVersion, "storageVersion")));
-        }
-        const results = await Promise.all(writes);
-        // One refused record refuses the whole save. Aborting is the honest
-        // outcome: the caller rolls its in-memory state back, so the window
-        // never keeps an edit the disk does not have.
-        if (conflicts.length) throw deskRecordConflictError(conflicts);
-        return results.filter((entry) => entry && entry.key && entry.cacheKey);
-      }
-    );
-  } finally {
-    db?.close();
+  changedPlans.forEach((plan) => {
+    plan.puts.forEach(({ id, item, base }) => {
+      ops.push({
+        store: plan.storeName,
+        key: id,
+        decide: (current) => {
+          const stored = /** @type {DeskRecord | undefined} */ (current ?? undefined);
+          const decision = deskPutAtBase(plan.key, id, /** @type {DeskRecord} */ (item), base, stored, conflicts);
+          // Fingerprint the record at the instant it is actually written, not
+          // when the plan was built: the decision runs after every read in the
+          // same transaction, immediately before the put.
+          if (decision) written.push({ key: plan.key, cacheKey: String(id), id, fingerprint: deskRecordFingerprint(item) });
+          return decision;
+        },
+      });
+    });
+    plan.deletes.forEach(({ id, base }) => {
+      ops.push({
+        store: plan.storeName,
+        key: id,
+        decide: (current) => deskDeleteAtBase(
+          plan.key,
+          id,
+          base,
+          /** @type {DeskRecord | undefined} */ (current ?? undefined),
+          conflicts
+        ),
+      });
+    });
+  });
+
+  if (shouldWriteSettings) {
+    ops.push({
+      store: keyvalStoreName,
+      key: "settings",
+      decide: (current) => deskSettingsAtBase(settingsPayload, settingsBase, current ?? undefined, conflicts),
+    });
+    ops.push({
+      store: keyvalStoreName,
+      key: "storageVersion",
+      decide: () => ({ put: storageVersion }),
+    });
   }
+
+  // The write must descend from the fence this window holds, checked inside the
+  // same transaction; a stale window's save would otherwise land over newer work.
+  const expectedFence = window.AISystem6WriteLease?.assertCanWrite?.();
+  if (!expectedFence?.ownerId) {
+    const error = /** @type {Error & { code?: string }} */ (new Error("This window has no persistent write fence."));
+    error.code = "READ_ONLY_INSTANCE";
+    throw error;
+  }
+  await window.AISystem6StoragePort.mutateBatch(ops, {
+    expectFence: expectedFence,
+    // One refused record refuses the whole save; mutateBatch aborts the
+    // transaction, so the window never keeps an edit the disk does not have.
+    abortIf: () => (conflicts.length ? deskRecordConflictError(conflicts) : null),
+  });
+  return written;
 }
 
 const deskProxyTimeoutMs = 5000;
@@ -1477,6 +1626,7 @@ function deskWriteMustBeProxied() {
 
 // Only the records travel, never the fingerprint maps: the sender keeps its own
 // bookkeeping and the holder needs nothing but what to write.
+/** @param {DeskSerialisablePlan[]} changedPlans */
 function serialisableDeskPlans(changedPlans) {
   return changedPlans.map((plan) => ({
     key: plan.key,
@@ -1486,6 +1636,10 @@ function serialisableDeskPlans(changedPlans) {
   }));
 }
 
+/**
+ * @param {DeskCommitPayload} payload
+ * @returns {Promise<DeskWrittenFingerprint[] | null>}
+ */
 function requestProxiedDeskCommit({ changedPlans, settingsPayload, settingsBase, shouldWriteSettings }) {
   const channel = openLiveProgressChannel();
   if (!channel) {
@@ -1495,6 +1649,10 @@ function requestProxiedDeskCommit({ changedPlans, settingsPayload, settingsBase,
   }
   const requestId = `${liveProgressInstanceId()}:${Date.now()}:${Math.random().toString(36).slice(2)}`;
   return new Promise((resolve, reject) => {
+    /**
+     * @param {unknown} error
+     * @param {DeskWrittenFingerprint[] | null} [written]
+     */
     const settle = (error, written) => {
       const pending = pendingDeskProxyWrites.get(requestId);
       if (!pending) return;
@@ -1509,7 +1667,7 @@ function requestProxiedDeskCommit({ changedPlans, settingsPayload, settingsBase,
         // Silence is not a refusal: the holder may have written the records
         // and lost only the reply. The caller checks the store before deciding
         // whether this work is still unsent.
-        const error = new Error("The window that owns writing did not answer.");
+        const error = /** @type {CodedError} */ (new Error("The window that owns writing did not answer."));
         error.code = "DESK_PROXY_TIMEOUT";
         settle(error);
       }, deskProxyTimeoutMs),
@@ -1530,6 +1688,7 @@ function requestProxiedDeskCommit({ changedPlans, settingsPayload, settingsBase,
   });
 }
 
+/** @param {{ plans?: DeskSerialisablePlan[], settingsPayload?: unknown, settingsBase?: string, shouldWriteSettings?: boolean, requestId?: string }} message */
 async function handleProxiedDeskWriteRequest(message) {
   // Only the window that can actually write answers. Every other window
   // ignores the request, so exactly one reply comes back.
@@ -1545,9 +1704,9 @@ async function handleProxiedDeskWriteRequest(message) {
       shouldWriteSettings: message.shouldWriteSettings === true,
     });
   } catch (error) {
-    failure = error?.code === "DESK_RECORD_CONFLICT"
-      ? { code: error.code, conflicts: error.conflicts }
-      : { code: "WRITE_FAILED", message: String(error?.message || error) };
+    failure = /** @type {DeskCommitError | undefined} */ (error)?.code === "DESK_RECORD_CONFLICT"
+      ? { code: /** @type {DeskCommitError} */ (error).code, conflicts: /** @type {DeskCommitError} */ (error).conflicts }
+      : { code: "WRITE_FAILED", message: String(/** @type {DeskCommitError | undefined} */ (error)?.message || error) };
   }
   try {
     openLiveProgressChannel()?.postMessage({
@@ -1565,7 +1724,9 @@ async function handleProxiedDeskWriteRequest(message) {
   // The holder wrote records it does not have in memory. It has to learn them
   // the same way every other window does, or its own next save reasons from a
   // copy the disk has already moved past.
+  /** @type {{ key: string, id: unknown }[]} */
   const changes = [];
+  /** @type {{ key: string, id: unknown }[]} */
   const deletes = [];
   changedPlans.forEach((plan) => {
     plan.puts.forEach(({ id }) => changes.push({ key: plan.key, id }));
@@ -1575,6 +1736,7 @@ async function handleProxiedDeskWriteRequest(message) {
   await applyDeskRecordChanges({ changes, deletes });
 }
 
+/** @param {{ requestId?: string, written?: DeskWrittenFingerprint[] | null, failure?: { code?: string, message?: string, conflicts?: DeskRecordConflict[] } | null }} message */
 function handleProxiedDeskWriteReply(message) {
   const pending = pendingDeskProxyWrites.get(message.requestId);
   if (!pending) return;
@@ -1596,48 +1758,51 @@ function handleProxiedDeskWriteReply(message) {
  * match and every delete must be gone: a partial match is not a success, and
  * running the write again over a committed one is worse than waiting.
  *
- * @param {{ changedPlans: any[], shouldWriteSettings?: boolean, settingsPayload?: any }} payload
- * @returns {Promise<any[] | null>} the fingerprints that are on the disk, or null when they are not
+ * @param {DeskCommitPayload} payload
+ * @returns {Promise<DeskWrittenFingerprint[] | null>} the fingerprints that are on the disk, or null when they are not
  */
 async function deskPlansLandedOnDisk({ changedPlans, shouldWriteSettings, settingsPayload }) {
-  const storeNames = changedPlans.map((plan) => plan.storeName);
-  if (shouldWriteSettings) storeNames.push(keyvalStoreName);
-  if (!storeNames.length) return [];
-  let db;
-  try {
-    db = await openAppDb();
-    const transaction = db.transaction(storeNames, "readonly");
-    const completion = window.AISystem6StorageTransactions.transactionDone(transaction);
-    const checks = [];
-    changedPlans.forEach((plan) => {
-      const store = transaction.objectStore(plan.storeName);
-      plan.puts.forEach(({ id, item }) => {
-        const fingerprint = deskRecordFingerprint(item);
-        checks.push(idbRequest(store.get(id)).then((stored) => ({
-          ok: Boolean(stored) && deskRecordFingerprint(stored) === fingerprint,
-          entry: { key: plan.key, cacheKey: String(id), id, fingerprint },
-        })));
-      });
-      plan.deletes.forEach(({ id }) => {
-        checks.push(idbRequest(store.get(id)).then((stored) => ({ ok: !stored, entry: null })));
-      });
+  /** @type {Array<{ store: string, key: IDBValidKey }>} */
+  const reads = [];
+  /** @type {Array<{ kind: "put" | "delete" | "settings", plan?: { key: string }, id?: IDBValidKey, item?: DeskRecord }>} */
+  const expected = [];
+  changedPlans.forEach((plan) => {
+    plan.puts.forEach(({ id, item }) => {
+      reads.push({ store: plan.storeName, key: id });
+      expected.push({ kind: "put", plan, id, item });
     });
-    if (shouldWriteSettings) {
-      const expected = JSON.stringify(settingsPayload);
-      checks.push(idbRequest(transaction.objectStore(keyvalStoreName).get("settings")).then((stored) => ({
-        ok: Boolean(stored) && JSON.stringify(stored) === expected,
-        entry: null,
-      })));
-    }
-    const results = await Promise.all(checks);
-    await completion;
-    if (!results.length || results.some((result) => !result.ok)) return null;
-    return results.map((result) => result.entry).filter(Boolean);
+    plan.deletes.forEach(({ id }) => {
+      reads.push({ store: plan.storeName, key: id });
+      expected.push({ kind: "delete", plan, id });
+    });
+  });
+  if (shouldWriteSettings) {
+    reads.push({ store: keyvalStoreName, key: "settings" });
+    expected.push({ kind: "settings" });
+  }
+  if (!reads.length) return [];
+  try {
+    const results = await window.AISystem6StoragePort.readBatch(reads);
+    const checks = expected.map((entry, index) => {
+      const value = results[index]?.ok ? results[index].value : undefined;
+      if (entry.kind === "put" && entry.item && entry.plan) {
+        const fingerprint = deskRecordFingerprint(entry.item);
+        const stored = /** @type {DeskRecord | undefined} */ (value);
+        return {
+          ok: Boolean(stored) && deskRecordFingerprint(/** @type {DeskRecord} */ (stored)) === fingerprint,
+          entry: { key: entry.plan.key, cacheKey: String(entry.id), id: entry.id, fingerprint },
+        };
+      }
+      if (entry.kind === "delete") return { ok: value === undefined, entry: null };
+      const settings = JSON.stringify(settingsPayload);
+      return { ok: value !== undefined && JSON.stringify(value) === settings, entry: null };
+    });
+    if (checks.some((check) => !check.ok)) return null;
+    // filter(Boolean) drops the deletes' and settings' null entries.
+    return /** @type {DeskWrittenFingerprint[]} */ (checks.map((check) => check.entry).filter(Boolean));
   } catch (error) {
     console.warn("A proxied write could not be confirmed against the store.", error);
     return null;
-  } finally {
-    db?.close();
   }
 }
 
@@ -1646,6 +1811,10 @@ async function deskPlansLandedOnDisk({ changedPlans, shouldWriteSettings, settin
 // lapsed while it was backgrounded - must not sit waiting for an answer from
 // nobody, so it tries to take the connection first and only hands the write
 // away when somebody else really has it.
+/**
+ * @param {DeskCommitPayload} payload
+ * @returns {Promise<DeskWrittenFingerprint[] | null>}
+ */
 async function commitDeskPlansWhereverTheConnectionIs(payload) {
   if (deskWriteMustBeProxied()) {
     await window.AISystem6WriteLease?.reconcile?.().catch?.(() => null);
@@ -1667,7 +1836,7 @@ async function commitDeskPlansWhereverTheConnectionIs(payload) {
     // write gets performed a second time - a delete of a re-created record,
     // an insert of a receipt that already exists. Ask the store itself before
     // deciding this work is still unsent.
-    if (error?.code === "DESK_PROXY_TIMEOUT") {
+    if (/** @type {CodedError | undefined} */ (error)?.code === "DESK_PROXY_TIMEOUT") {
       const landed = await deskPlansLandedOnDisk(payload);
       if (landed) return landed;
     }
@@ -1677,6 +1846,7 @@ async function commitDeskPlansWhereverTheConnectionIs(payload) {
     // unable to write because of it is exactly the failure this whole change
     // exists to remove. So ask for the lease through the safe handshake, which
     // makes a live holder flush and release before it lets go, and write here.
+    // @ts-expect-error -- a caught value is unknown; .code is the commit error's (line held verbatim by incremental-persistence).
     if (error?.code === "DESK_RECORD_CONFLICT") throw error;
     const takeover = await window.AISystem6WriteLease?.requestTakeover?.().catch?.(() => null);
     if (!takeover?.ok || deskWriteMustBeProxied()) throw error;
@@ -1726,6 +1896,10 @@ function setDeskRecordConflictStanding(next) {
 // year of daily writing is a few kilobytes riding on the project record and
 // travelling with the disk. The count is the writer's own text on the route —
 // Question Sheet, Outline, section drafts and the manuscript they went into.
+/**
+ * @param {ProjectRecord | null} project
+ * @param {Date} [now]
+ */
 function noteProjectWritingDay(project, now = new Date()) {
   if (!project) return;
   const inserted = new Set();
@@ -1755,7 +1929,7 @@ async function persistDeskState() {
     }
     ensureActiveProject();
     noteProjectWritingDay(getActiveProject());
-    syncCurrentNotePadPage();
+    if (typeof syncCurrentNotePadPage === "function") syncCurrentNotePadPage();
     const plans = deskCollectionDefinitions().map(deskCollectionPlan);
     const changedPlans = plans.filter((plan) => plan.puts.length || plan.deletes.length);
     // Settings travel as one record, and the same rule applies: the snapshot
@@ -1807,10 +1981,10 @@ async function persistDeskState() {
       // window's memory nor disk, and every later save is refused forever
       // with no other window to send the correction.
       if (Array.isArray(writtenFingerprints) && writtenFingerprints.length) {
-        const byKey = new Map();
+        /** @type {Map<string, DeskFingerprints>} */ const byKey = new Map();
         writtenFingerprints.forEach((entry) => {
           if (!byKey.has(entry.key)) byKey.set(entry.key, new Map());
-          byKey.get(entry.key).set(entry.cacheKey, { id: entry.id, fingerprint: entry.fingerprint });
+          /** @type {DeskFingerprints} */ (byKey.get(entry.key)).set(entry.cacheKey, { id: entry.id, fingerprint: entry.fingerprint });
         });
         byKey.forEach((corrections, key) => {
           const plan = plans.find((candidate) => candidate.key === key);
@@ -1843,7 +2017,7 @@ async function persistDeskState() {
         const dirty = dirtyDeskRecords.get(plan.key);
         const deleted = deletedDeskRecords.get(plan.key);
         const serials = plan.serials || { collection: 0, puts: new Map(), deletes: new Map() };
-        const resolved = [];
+        /** @type {DeskRecordConflict[]} */ const resolved = [];
         plan.puts.forEach(({ id }) => {
           const cacheKey = String(id);
           const serial = serials.puts.get(cacheKey) || 0;
@@ -1898,11 +2072,11 @@ async function persistDeskState() {
     });
     return true;
   } catch (error) {
-    const conflicted = error?.code === "DESK_RECORD_CONFLICT";
+    const conflicted = /** @type {DeskCommitError | undefined} */ (error)?.code === "DESK_RECORD_CONFLICT";
     // A refused write is not a broken one. The disk is intact, the other
     // window's version stands, and this window is about to roll its own edit
     // back - so say which record moved instead of logging a failure.
-    if (conflicted) console.warn("Desk save refused: a record changed in another window.", error.conflicts);
+    if (conflicted) console.warn("Desk save refused: a record changed in another window.", /** @type {DeskCommitError} */ (error).conflicts);
     else console.error("Failed to save state to IDB:", error);
     lastDeskPersistenceStats = {
       storesTouched: [],
@@ -1911,14 +2085,14 @@ async function persistDeskState() {
       settingsWritten: false,
       durationMs: performance.now() - startedAt,
       error: true,
-      conflicts: conflicted ? error.conflicts : undefined,
+      conflicts: conflicted ? /** @type {DeskCommitError} */ (error).conflicts : undefined,
     };
     if (conflicted) {
-      if (typeof setStatus === "function") setStatus(t("desk_record_conflict_status"));
+      if (typeof setStatus === "function") setStatus(tr("desk_record_conflict_status"));
       setDeskRecordConflictStanding(true);
       // Name the records too: the coarse flag alone cannot tell which of them
       // a later, unrelated commit has answered.
-      (Array.isArray(error.conflicts) ? error.conflicts : []).forEach(({ key, id }) => {
+      (Array.isArray(/** @type {DeskCommitError} */ (error).conflicts) ? /** @type {DeskRecordConflict[]} */ (/** @type {DeskCommitError} */ (error).conflicts) : []).forEach(({ key, id }) => {
         noteDeskRecordConflict(String(key), String(id));
       });
     }
@@ -1932,8 +2106,8 @@ function hasMeaningfulClioOnboardingWork() {
   if (scraps.length || projectReferences.length) return true;
   return projects.some((project) => (
     String(project?.questionSheet || "").trim()
-    || (Array.isArray(project?.drafts) && project.drafts.some((draft) => String(draft?.body || "").trim()))
-    || (Array.isArray(project?.documentTabs) && project.documentTabs.some((tab) => (
+    || (Array.isArray(project?.drafts) && project.drafts.some((/** @type {any} */ draft) => String(draft?.body || "").trim()))
+    || (Array.isArray(project?.documentTabs) && project.documentTabs.some((/** @type {any} */ tab) => (
       String(tab?.state?.body || tab?.state?.markdown || "").trim()
     )))
   ));
@@ -1945,6 +2119,7 @@ function hasMeaningfulClioOnboardingWork() {
 // Applications. A desk that already had saved settings keeps every icon it had.
 // The answer is a machine preference, settled once at the first load, so an
 // existing desk never loses an icon and a new desk never gains one later.
+/** @param {boolean} isNewDesk */
 function applyDeskIconSeed(isNewDesk) {
   let seed = "";
   try { seed = localStorage.getItem("ais6.desktop.iconSeed") || ""; } catch {}
@@ -1952,44 +2127,28 @@ function applyDeskIconSeed(isNewDesk) {
     seed = isNewDesk ? "lean" : "full";
     try { localStorage.setItem("ais6.desktop.iconSeed", seed); } catch {}
   }
-  document.querySelectorAll('.icon-column [data-desk-seed="full"]').forEach((icon) => { icon.hidden = seed === "lean"; });
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.icon-column [data-desk-seed="full"]')).forEach((icon) => { icon.hidden = seed === "lean"; });
 }
 
 async function loadDeskState() {
-  lastMigrationNote = t("migration_clean");
-  let db;
-  let tx;
-  let transactionCompletion = null;
+  lastMigrationNote = tr("migration_clean");
   let shouldRewriteSanitizedSettings = false;
   try {
-    db = await openAppDb();
-    tx = db.transaction([
-      projectsStoreName, scrapsStoreName, trashStoreName,
-      chatFoldersStoreName, chatFilesStoreName, imageAttachmentsStoreName,
-      keyvalStoreName
-    ], "readonly");
-    transactionCompletion = window.AISystem6StorageTransactions.transactionDone(tx);
-
-    const [
-      storedProjects,
-      storedScraps,
-      storedTrashItems,
-      storedTrashKeys,
-      storedChatFolders,
-      storedChatFiles,
-      storedImageAttachments,
-      settings,
-    ] = await Promise.all([
-      idbRequest(tx.objectStore(projectsStoreName).getAll()),
-      idbRequest(tx.objectStore(scrapsStoreName).getAll()),
-      idbRequest(tx.objectStore(trashStoreName).getAll()),
-      idbRequest(tx.objectStore(trashStoreName).getAllKeys()),
-      idbRequest(tx.objectStore(chatFoldersStoreName).getAll()),
-      idbRequest(tx.objectStore(chatFilesStoreName).getAll()),
-      idbRequest(tx.objectStore(imageAttachmentsStoreName).getAll()),
-      idbRequest(tx.objectStore(keyvalStoreName).get("settings")),
+    const [snapshot, settingsValue] = await Promise.all([
+      window.AISystem6StoragePort.readSnapshot([
+        projectsStoreName, scrapsStoreName, trashStoreName,
+        chatFoldersStoreName, chatFilesStoreName, imageAttachmentsStoreName,
+      ]),
+      window.AISystem6StoragePort.get(keyvalStoreName, "settings"),
     ]);
-    await transactionCompletion;
+    const storedProjects = /** @type {ProjectRecord[]} */ (snapshot[projectsStoreName]?.values || []);
+    const storedScraps = /** @type {DeskRecord[]} */ (snapshot[scrapsStoreName]?.values || []);
+    const storedTrashItems = /** @type {TrashRecord[]} */ (snapshot[trashStoreName]?.values || []);
+    const storedTrashKeys = snapshot[trashStoreName]?.keys || [];
+    const storedChatFolders = /** @type {DeskRecord[]} */ (snapshot[chatFoldersStoreName]?.values || []);
+    const storedChatFiles = /** @type {DeskRecord[]} */ (snapshot[chatFilesStoreName]?.values || []);
+    const storedImageAttachments = /** @type {DeskRecord[]} */ (snapshot[imageAttachmentsStoreName]?.values || []);
+    const settings = /** @type {DeskSettings | undefined} */ (settingsValue ?? undefined);
 
     applySettings(settings || {});
     applyDeskIconSeed(settings === undefined);
@@ -2001,9 +2160,9 @@ async function loadDeskState() {
     projects.splice(0, projects.length, ...storedProjects);
     scraps.splice(0, scraps.length, ...storedScraps);
     imageAttachments.splice(0, imageAttachments.length, ...(storedImageAttachments || []));
-    storedTrashItems.forEach((item, index) => {
+    storedTrashItems.forEach((/** @type {TrashRecord} */ item, /** @type {number} */ index) => {
       if (item._storageId === undefined || item._storageId === null || item._storageId === "") {
-        item._storageId = storedTrashKeys[index] ?? crypto.randomUUID();
+        item._storageId = /** @type {string} */ (storedTrashKeys[index] ?? crypto.randomUUID());
       }
     });
     trashItems.splice(0, trashItems.length, ...storedTrashItems);
@@ -2031,15 +2190,9 @@ async function loadDeskState() {
     }
 
   } catch (error) {
-    try {
-      tx?.abort();
-    } catch {}
-    await transactionCompletion?.catch(() => {});
     console.error("Failed to load state from IDB:", error);
     deskPersistenceWritable = false;
     throw error;
-  } finally {
-    db?.close();
   }
 
   const projectStateChanged = ensureActiveProject();
@@ -2066,14 +2219,26 @@ async function loadDeskState() {
   };
 }
 
+// Desk-state coordination namespace (P4 pre-B). Core files call save/load
+// through it instead of the bare globals, so the two entry points have one
+// named boundary. The arrows look the real functions up on globalThis at call
+// time, which keeps a test free to replace saveDeskState after this module
+// loaded (the raw VM worlds supply their own through tests/helpers/
+// desk-state-bridge.mjs).
+/** @type {any} */ (window).AISystem6DeskState = Object.freeze({
+  saveDeskState: (/** @type {any[]} */ ...args) => (/** @type {any} */ (globalThis).saveDeskState ?? saveDeskState)(...args),
+  loadDeskState: (/** @type {any[]} */ ...args) => (/** @type {any} */ (globalThis).loadDeskState ?? loadDeskState)(...args),
+});
+
+/** @param {DeskSettings} settings */
 function applySettings(settings) {
   nextstepFinderPreferences = settings.nextstepFinder && typeof settings.nextstepFinder === "object"
     ? { shelf: Array.isArray(settings.nextstepFinder.shelf) ? settings.nextstepFinder.shelf : [] } : { shelf: [] };
-  const localProviderEl = document.getElementById("local-provider");
+  const localProviderEl = /** @type {HTMLSelectElement | null} */ (document.getElementById("local-provider"));
   if (localProviderEl && settings.localProvider) localProviderEl.value = settings.localProvider;
   const savedEndpoint = String(settings.endpoint || "").trim();
   endpointInput.value = !savedEndpoint || savedEndpoint.startsWith("/")
-    ? window.AISystem6LocalLMStudio.defaultBaseUrl(settings.localProvider)
+    ? (window.AISystem6LocalLMStudio?.defaultBaseUrl?.(settings.localProvider) ?? "")
     : savedEndpoint;
   if (typeof localApiTokenInput !== "undefined" && localApiTokenInput) {
     const legacyToken = String(settings.localApiToken || "").trim();
@@ -2093,7 +2258,7 @@ function applySettings(settings) {
   if (settings.model && settings.model !== "ai-system-main") {
     modelInput.value = settings.model;
   }
-  const manualModelFieldsInput = document.getElementById("manual-model-fields");
+  const manualModelFieldsInput = /** @type {HTMLInputElement | null} */ (document.getElementById("manual-model-fields"));
   if (manualModelFieldsInput) {
     manualModelFieldsInput.checked = settings.modelFieldInputMode === "manual"
       || settings.localModelInputMode === "manual";
@@ -2124,25 +2289,26 @@ function applySettings(settings) {
     searchProviderInput.value = "auto";
   }
   if (typeof timeMachineProviderInput !== "undefined" && timeMachineProviderInput) {
-    timeMachineProviderInput.value = ["auto", "wayback", "archive-is"].includes(settings.timeMachineProvider)
-      ? settings.timeMachineProvider
+    // includes() is the guard: only a listed value is assigned.
+    /** @type {HTMLSelectElement} */ (timeMachineProviderInput).value = /** @type {readonly unknown[]} */ (["auto", "wayback", "archive-is"]).includes(settings.timeMachineProvider)
+      ? /** @type {string} */ (settings.timeMachineProvider)
       : "auto";
   }
-  if (importerModeInput && ["auto", "markitdown"].includes(settings.importerMode)) {
-    importerModeInput.value = settings.importerMode;
+  if (importerModeInput && /** @type {readonly unknown[]} */ (["auto", "markitdown"]).includes(settings.importerMode)) {
+    importerModeInput.value = /** @type {string} */ (settings.importerMode);
   }
   window.AISystem6GuestExecutor?.setApprovals?.(settings.guestAgents || {});
   window.AISystem6GuestExecutor?.setDeskId?.(settings.mcpDeskId || "");
-  if (ocrEngineInput && ["auto", "tesseract", "paddle"].includes(settings.ocrEngine)) {
-    ocrEngineInput.value = settings.ocrEngine;
+  if (ocrEngineInput && /** @type {readonly unknown[]} */ (["auto", "tesseract", "paddle"]).includes(settings.ocrEngine)) {
+    ocrEngineInput.value = /** @type {string} */ (settings.ocrEngine);
   } else if (ocrEngineInput) {
     ocrEngineInput.value = "auto";
   }
   if (settings.contextLength) contextLengthInput.value = String(settings.contextLength);
   if (settings.contextLengthByModel && typeof settings.contextLengthByModel === "object") {
     contextLengthByModel = Object.fromEntries(
-      Object.entries(settings.contextLengthByModel)
-        .map(([key, value]) => [String(key).toLowerCase(), parsePositiveInteger(value)])
+      /** @type {[string, number][]} */ (Object.entries(settings.contextLengthByModel)
+        .map(([key, value]) => [String(key).toLowerCase(), parsePositiveInteger(value)]))
         .filter(([, value]) => value >= contextMinLength)
     );
   }
@@ -2154,11 +2320,11 @@ function applySettings(settings) {
   }
   if (settings.contextMaxByModel && typeof settings.contextMaxByModel === "object") {
     contextMaxByModel = Object.fromEntries(
-      Object.entries(settings.contextMaxByModel)
+      /** @type {[string, { max: number, source: string }][]} */ (Object.entries(settings.contextMaxByModel)
         .map(([key, value]) => [String(key).toLowerCase(), {
           max: parsePositiveInteger(value?.max || value),
           source: value?.source || "user",
-        }])
+        }]))
         .filter(([, value]) => value.max >= contextMinLength)
     );
   }
@@ -2224,15 +2390,15 @@ function applySettings(settings) {
   }
   // Both default off: holding the screen on and silencing a player are things
   // the user asks for, never things a restored desk decides for them.
-  const keepScreenAwakeInput = document.getElementById("keep-screen-awake");
+  const keepScreenAwakeInput = /** @type {HTMLInputElement | null} */ (document.getElementById("keep-screen-awake"));
   if (keepScreenAwakeInput) keepScreenAwakeInput.checked = settings.keepScreenAwake === true;
-  const pauseAudioInput = document.getElementById("pause-audio-in-background");
+  const pauseAudioInput = /** @type {HTMLInputElement | null} */ (document.getElementById("pause-audio-in-background"));
   if (pauseAudioInput) pauseAudioInput.checked = settings.pauseAudioInBackground === true;
   restoreControlStripState(settings);
   if (typeof settings.performanceMeter === "boolean" && performanceMeterInput) {
     performanceMeterInput.checked = settings.performanceMeter;
   }
-  const clioWebSearchInput = document.getElementById("clio-web-search");
+  const clioWebSearchInput = /** @type {HTMLInputElement | null} */ (document.getElementById("clio-web-search"));
   if (clioWebSearchInput) {
     clioWebSearchInput.checked = settings.clioWebSearch === true;
   }
@@ -2254,36 +2420,44 @@ function applySettings(settings) {
     show: typeof settings.aboutStartup?.show === "boolean" ? settings.aboutStartup.show : null,
     shows: Math.max(0, Number(settings.aboutStartup?.shows) || 0),
   };
+  // @ts-expect-error -- includes() is the guard: only a listed string is assigned (the line is held verbatim by the clio-provider-resolver contract).
   clioProviderPreference = ["auto", "local", "device", "website", "byok"].includes(settings.clioProviderPreference)
     ? settings.clioProviderPreference
     : "auto";
   if (typeof settings.multiFinderSwitcherHintSeen === "boolean") {
     multiFinderSwitcherHintSeen = settings.multiFinderSwitcherHintSeen;
   }
-  restoreWritingBellState(settings.writingBell);
+  // The small windows' bundle restores the bell and the puzzle when it loads
+  // (src/small-windows.ts reads this hold); a bell that was running cannot
+  // wait for the idle preload, so it brings the bundle in now.
+  if (typeof restoreWritingBellState === "function") {
+    restoreWritingBellState(settings.writingBell);
+    restorePuzzleState(settings.puzzle);
+  } else {
+    window.AISystem6SmallWindowsPending = { writingBell: settings.writingBell, puzzle: settings.puzzle };
+    if (settings.writingBell?.running) window.AISystem6LazyLoader.ensureDeskSmallWindowsModule().catch(() => {});
+  }
   if (typeof restoreAlarmClockState === "function") restoreAlarmClockState(settings.alarmClock);
-  restorePuzzleState(settings.puzzle);
   // Defined by the lazy project-cd-print module. A missed fetch must not
   // abort loadDeskState() — that was the Sad Mac on iOS Safari / WebClip.
   if (typeof restorePageSetupState === "function") restorePageSetupState(settings.pageSetup);
-  if (Array.isArray(settings.notePadPages)) {
-    notePadPages = normalizeNotePadPages(settings.notePadPages);
-  } else if (typeof settings.notePadText === "string") {
-    notePadPages = normalizeNotePadPages([settings.notePadText]);
-  }
-  if (Number.isInteger(settings.notePadPageIndex)) notePadPageIndex = settings.notePadPageIndex;
+  // Note Pad normalises its pages whenever it reads them, so before its lazy
+  // bundle arrives the saved shape is kept as it came.
+  const pages = Array.isArray(settings.notePadPages) ? settings.notePadPages : typeof settings.notePadText === "string" ? [settings.notePadText] : null;
+  if (pages) notePadPages = typeof normalizeNotePadPages === "function" ? normalizeNotePadPages(pages) : /** @type {any} */ (pages);
+  if (Number.isInteger(settings.notePadPageIndex)) notePadPageIndex = /** @type {number} */ (settings.notePadPageIndex);
   if (typeof settings.notePadDestination === "string") notePadDestination = settings.notePadDestination;
   // Both halves of the To Do list's trip are eager on purpose: the items come
   // back on every boot whether or not the lazy accessory window ever loads.
-  if (Array.isArray(settings.todoDaItems)) todoDaItems = normalizeTodoDaItems(settings.todoDaItems);
+  if (Array.isArray(settings.todoDaItems)) todoDaItems = window.AISystem6Accessories.normalizeTodoDaItems(settings.todoDaItems);
   // Stickies are eager data with a lazy window, like To Do was. The module
   // comes in at boot only to copy the old piles once or to put pinned
   // stickies back on the desk.
   if (Array.isArray(settings.stickies)) deskStickies = settings.stickies;
   stickiesMigrated = settings.stickiesMigrated === true;
-  if (!stickiesMigrated || deskStickies.some((sticky) => sticky.pin)) ensureTodoDaModule().then(() => window.AISystem6Stickies?.boot());
+  if (!stickiesMigrated || deskStickies.some((sticky) => sticky.pin)) window.AISystem6LazyLoader.ensureTodoDaModule().then(() => window.AISystem6Stickies?.boot());
   restoreSystemNotifications(settings.systemNotifications);
-  renderNotePadPage();
+  if (typeof renderNotePadPage === "function") renderNotePadPage();
   if (Array.isArray(settings.projectCdItems)) {
     projectCdItems.splice(0, projectCdItems.length, ...settings.projectCdItems);
   }
@@ -2296,7 +2470,7 @@ function applySettings(settings) {
   if (typeof settings.clipboardTranslationLanguage === "string") clipboardTranslationLanguage = settings.clipboardTranslationLanguage;
   if (typeof settings.clipboardTranslationCreatedAt === "string") clipboardTranslationCreatedAt = settings.clipboardTranslationCreatedAt;
   if (typeof settings.clipboardTranslationModel === "string") clipboardTranslationModel = settings.clipboardTranslationModel;
-  renderClipboard();
+  if (typeof renderClipboard === "function") renderClipboard();
   if (settings.activeProjectId) activeProjectId = settings.activeProjectId;
   if (settings.startupProjectId) startupProjectId = settings.startupProjectId;
   if (typeof settings.startupProjectPinned === "boolean") startupProjectPinned = settings.startupProjectPinned;
@@ -2328,15 +2502,15 @@ function applySettings(settings) {
     });
   }
   if (localProviderEl && settings.localProvider) {
-    const btn = typeof loadModelButton !== "undefined" ? loadModelButton : document.getElementById("load-model");
+    const btn = /** @type {HTMLButtonElement | null} */ (typeof loadModelButton !== "undefined" ? loadModelButton : document.getElementById("load-model"));
     const status = typeof loadModelStatusEl !== "undefined" ? loadModelStatusEl : document.getElementById("load-model-status");
     if (settings.localProvider === "lm-studio") {
       if (btn) btn.disabled = false;
-      if (status) status.textContent = t("load_model_hint");
+      if (status) status.textContent = tr("load_model_hint");
     } else {
       if (btn) btn.disabled = true;
       if (status) {
-        status.textContent = t(settings.localProvider === "ollama" ? "ollama_auto_load_hint" : "custom_auto_load_hint");
+        status.textContent = tr(settings.localProvider === "ollama" ? "ollama_auto_load_hint" : "custom_auto_load_hint");
       }
     }
   }
@@ -2434,7 +2608,7 @@ function updateMenuStatus() {
 }
 
 function formatAppVersion() {
-  return t("about_version_value", appVersionInfo.version, appVersionInfo.build);
+  return tr("about_version_value", appVersionInfo.version, appVersionInfo.build);
 }
 
 function formatAppVersionCompact() {
@@ -2491,7 +2665,7 @@ function renderCloudStatePanel() {
     dotEl.className = "cloud-status-dot" + (connected ? " is-connected" : errored ? " is-error" : "");
   }
   if (statusEl) {
-    statusEl.textContent = connected ? t("cloud_connected") : errored ? t("cloud_error") : t("cloud_active_hint").split(".")[0];
+    statusEl.textContent = connected ? tr("cloud_connected") : errored ? tr("cloud_error") : String(tr("cloud_active_hint").split(".")[0] || "");
   }
 
   if (contextEl) {
@@ -2506,7 +2680,8 @@ function renderCloudStatePanel() {
       balanceEl.textContent = typeof cloudBalanceText === "function" ? cloudBalanceText(cfg) : `${cfg.balance.currency || "CNY"} ${Number(cfg.balance.total).toFixed(2)}`;
     } else {
       try {
-        const local = JSON.parse(localStorage.getItem("ai-system6-cloud-usage"));
+        // JSON.parse(null) is null, which the next line handles.
+        const local = JSON.parse(/** @type {string} */ (localStorage.getItem("ai-system6-cloud-usage")));
         balanceEl.textContent = local?.cost_cny ? `Spent ¥${local.cost_cny.toFixed(4)}` : "-";
       } catch { balanceEl.textContent = "-"; }
     }
@@ -2533,37 +2708,38 @@ function renderSystemStatus() {
   // The Model State panel narrates the local LM Studio pipeline. When a cloud
   // model is active it is not the route in use, and showing "LM Studio
   // server … Waiting" next to a working cloud model reads as a broken status.
-  if (modelStatePanelEl) modelStatePanelEl.hidden = cloudChosen;
+  // hidden coerces: a provider name hides the panel, false or undefined shows it.
+  if (modelStatePanelEl) modelStatePanelEl.hidden = /** @type {boolean} */ (/** @type {unknown} */ (cloudChosen));
   if (statusModelEl) statusModelEl.textContent = getLocalModelDisplayName();
   renderLocalModelState();
   renderCloudStatePanel();
   if (statusVersionEl) statusVersionEl.textContent = formatAppVersionCompact();
-  if (statusProjectEl) statusProjectEl.textContent = project?.name || t("no_project_mounted");
+  if (statusProjectEl) statusProjectEl.textContent = project?.name || tr("no_project_mounted");
   if (statusTextDiskEl) {
     statusTextDiskEl.textContent = textDiskMounted
-      ? t("about_text_disk_summary", mountedTextDisk.files.length, mountedChunks.length)
-      : t("about_text_disk_none");
+      ? tr("about_text_disk_summary", mountedTextDisk.files.length, mountedChunks.length)
+      : tr("about_text_disk_none");
   }
   if (statusContextEl) {
-    statusContextEl.textContent = t("about_context_summary", projectFiles.length, projectScraps.length, projectRefs.length);
+    statusContextEl.textContent = tr("about_context_summary", projectFiles.length, projectScraps.length, projectRefs.length);
   }
   if (statusModelStateEl) {
     statusModelStateEl.textContent = isCloud
-      ? t("cloud_model")
-      : (cloudChosen ? t("cloud_model_pending") : modelStateCurrentStep());
+      ? tr("cloud_model")
+      : (cloudChosen ? tr("cloud_model_pending") : modelStateCurrentStep());
   }
   if (statusCurrentTaskEl) {
     statusCurrentTaskEl.textContent = localModelState.running
-      ? (localModelState.task || t("working_locally"))
-      : t("no_current_task");
+      ? (localModelState.task || tr("working_locally"))
+      : tr("no_current_task");
   }
   if (statusModeEl) {
     const modeLabel = isMultiFinderMode()
-      ? `${t("multifinder")} (${t("multifinder_multi_task")})`
-      : `${t("finder")} (${t("finder_single_task")})`;
-    const workspaceLabel = t(workspaceProfile === workspaceProfileDesktop ? "workspace_desktop" : "workspace_writing");
+      ? `${tr("multifinder")} (${tr("multifinder_multi_task")})`
+      : `${tr("finder")} (${tr("finder_single_task")})`;
+    const workspaceLabel = tr(workspaceProfile === workspaceProfileDesktop ? "workspace_desktop" : "workspace_writing");
     statusModeEl.textContent = !isMultiFinderMode() && sideAskEnabled
-      ? `${workspaceLabel} · ${modeLabel} · ${t("sideask")}`
+      ? `${workspaceLabel} · ${modeLabel} · ${tr("sideask")}`
       : `${workspaceLabel} · ${modeLabel}`;
   }
   const activity = typeof window.AISystem6AssistantActivity?.getState === "function"
@@ -2577,6 +2753,7 @@ function renderSystemStatus() {
   window.AISystem6WebPlatform?.renderProjectStorageStatus?.();
 }
 
+/** @type {Record<string, string>} */
 const runReceiptAppLabelKeys = {
   teachText: "teachtext_label",
   docMap: "docmap",
@@ -2588,15 +2765,17 @@ const runReceiptAppLabelKeys = {
   repeat: "run_receipt_repeat",
 };
 
+/** @param {unknown} sourceAppId */
 function runReceiptAppLabel(sourceAppId) {
   const id = String(sourceAppId || "");
   // A guest agent signs its receipts guest:<name>; the list shows the name
   // under the desk's own word for it so it never reads as a built-in app.
-  if (id.startsWith("guest:")) return t("guest_receipt_label", id.slice("guest:".length));
+  if (id.startsWith("guest:")) return tr("guest_receipt_label", id.slice("guest:".length));
   const key = runReceiptAppLabelKeys[id];
-  return key ? t(key) : (id || "—");
+  return key ? tr(key) : (id || "—");
 }
 
+/** @param {string} id */
 function ensureSystemStatusPanelContainer(id) {
   const pane = document.querySelector(".system-status-pane");
   if (!pane) return null;
@@ -2610,12 +2789,13 @@ function ensureSystemStatusPanelContainer(id) {
   return el;
 }
 
+/** @param {AssistantActivityState | null} activity */
 function renderAssistantActivityRow(activity) {
   const container = ensureSystemStatusPanelContainer("assistant-activity-panel");
   if (!container) return;
   container.replaceChildren();
   const title = document.createElement("b");
-  title.textContent = t("assistant_activity_label");
+  title.textContent = tr("assistant_activity_label");
   title.dataset.i18n = "assistant_activity_label";
   container.append(title);
   const stateName = activity?.state || "idle";
@@ -2626,16 +2806,16 @@ function renderAssistantActivityRow(activity) {
   row.dataset.runState = stateName;
   row.dataset.activity = labelKey;
   if (activity?.runId) row.dataset.activityRunId = activity.runId;
-  row.setAttribute("aria-label", t(labelKey));
+  row.setAttribute("aria-label", tr(labelKey));
   const label = document.createElement("span");
   label.className = "assistant-activity-label";
-  label.textContent = t(labelKey);
+  label.textContent = tr(labelKey);
   row.append(label);
   if (activity?.cancellable && typeof window.AISystem6AssistantActivity?.cancelActiveRun === "function") {
     const cancel = document.createElement("button");
     cancel.type = "button";
     cancel.className = "btn mini-btn";
-    cancel.textContent = t("stop_generation");
+    cancel.textContent = tr("stop_generation");
     cancel.addEventListener("click", () => window.AISystem6AssistantActivity.cancelActiveRun());
     row.append(cancel);
   }
@@ -2643,25 +2823,26 @@ function renderAssistantActivityRow(activity) {
     const front = document.createElement("button");
     front.type = "button";
     front.className = "btn mini-btn";
-    front.textContent = t("run_receipt_bring_to_front");
+    front.textContent = tr("run_receipt_bring_to_front");
     front.addEventListener("click", () => window.AISystem6AssistantActivity.bringToFront());
     row.append(front);
   }
   container.append(row);
 }
 
+/** @param {RunReceiptFile[]} [receipts] */
 function renderSystemRecentRuns(receipts = []) {
   const container = ensureSystemStatusPanelContainer("system-recent-runs-panel");
   if (!container) return;
   container.replaceChildren();
   const title = document.createElement("b");
-  title.textContent = t("recent_runs");
+  title.textContent = tr("recent_runs");
   title.dataset.i18n = "recent_runs";
   container.append(title);
   if (!receipts.length) {
     const empty = document.createElement("p");
     empty.className = "hint";
-    empty.textContent = t("run_receipt_no_runs");
+    empty.textContent = tr("run_receipt_no_runs");
     container.append(empty);
     return;
   }
@@ -2676,7 +2857,7 @@ function renderSystemRecentRuns(receipts = []) {
     const status = String(receipt.runReceipt?.status || "completed");
     const app = runReceiptAppLabel(receipt.runReceipt?.sourceAppId || "");
     const stamp = receipt.createdAt ? new Date(receipt.createdAt).toLocaleString() : "";
-    button.textContent = `${t(`run_status_${status}`)} · ${app} · ${stamp}`;
+    button.textContent = `${tr(`run_status_${status}`)} · ${app} · ${stamp}`;
     button.addEventListener("click", () => {
       if (typeof openTextFile === "function") openTextFile(receipt.id);
     });
@@ -2686,15 +2867,17 @@ function renderSystemRecentRuns(receipts = []) {
   container.append(list);
 }
 
+/** @param {Date} [date] */
 function formatNotificationTime(date = new Date()) {
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+/** @param {string} state */
 function notificationStateLabel(state) {
-  if (state === "running") return t("notification_state_running");
-  if (state === "done") return t("notification_state_done");
-  if (state === "failed") return t("notification_state_failed");
-  if (state === "stopped") return t("notification_state_stopped");
+  if (state === "running") return tr("notification_state_running");
+  if (state === "done") return tr("notification_state_done");
+  if (state === "failed") return tr("notification_state_failed");
+  if (state === "stopped") return tr("notification_state_stopped");
   return "";
 }
 
@@ -2705,11 +2888,12 @@ function updateNotificationIndicator() {
   notificationCenterButton.classList.toggle("is-hidden", count <= 0);
   notificationCenterButton.classList.toggle("has-unread", count > 0);
   notificationCenterButton.setAttribute("aria-label", count > 0
-    ? t("notification_center_unread", count)
-    : t("notification_center"));
+    ? tr("notification_center_unread", count)
+    : tr("notification_center"));
 }
 
 function syncNotificationClearControl() {
+  /** @type {HTMLButtonElement | null} */
   const clearButton = document.querySelector('[data-action="clear-notifications"]');
   if (!clearButton) return;
   const empty = systemNotifications.length === 0;
@@ -2726,57 +2910,10 @@ function syncNotificationClearControl() {
   }
 }
 
-function renderNotificationCenter() {
-  if (!notificationCenterListEl) return;
-  unreadSystemNotifications = 0;
-  updateNotificationIndicator();
-
-  if (notificationCenterSummaryEl) {
-    notificationCenterSummaryEl.textContent = systemNotifications.length
-      ? t("notifications_count", systemNotifications.length)
-      : t("notifications_empty");
-  }
-
-  syncNotificationClearControl();
-
-  notificationCenterListEl.replaceChildren();
-  if (!systemNotifications.length) {
-    const empty = document.createElement("div");
-    empty.className = "notification-empty";
-    empty.textContent = t("notifications_empty_detail");
-    notificationCenterListEl.append(empty);
-    return;
-  }
-
-  systemNotifications.forEach((item) => {
-    const row = document.createElement("div");
-    row.className = "notification-item";
-    if (item.state) row.dataset.state = item.state;
-
-    const body = document.createElement("div");
-    body.className = "notification-item-body";
-    const message = document.createElement("b");
-    message.textContent = renderSystemNotificationText(item);
-    const meta = document.createElement("small");
-    const state = notificationStateLabel(item.state);
-    meta.textContent = state
-      ? `${state} · ${formatNotificationTime(item.createdAt)}`
-      : formatNotificationTime(item.createdAt);
-    body.append(message, meta);
-    row.append(body);
-
-    if (item.windowName || item.actionId) {
-      const button = document.createElement("button");
-      button.className = "btn mini-btn notification-open-button";
-      button.type = "button";
-      button.textContent = renderSystemNotificationActionLabel(item);
-      button.addEventListener("click", () => openSystemNotification(item.id));
-      row.append(button);
-    }
-
-    notificationCenterListEl.append(row);
-  });
-}
+// The Notification Center window is TypeScript now:
+// packages/desk-islands/src/windows/notification-center/window.ts, in the
+// desktop-accessories eager bundle. The notification channel below (push,
+// persist, restore, the way back) stays here because every window uses it.
 
 // A system message is a live channel, but the interruption it matters most for
 // is the one that reloads the desk: the Writing Bell's "you stopped here" used
@@ -2804,6 +2941,7 @@ function serializeSystemNotifications() {
   }));
 }
 
+/** @param {unknown} saved */
 function restoreSystemNotifications(saved) {
   if (!Array.isArray(saved)) return;
   const now = Date.now();
@@ -2837,7 +2975,7 @@ function restoreSystemNotifications(saved) {
   // finds them when they look.
   unreadSystemNotifications = 0;
   updateNotificationIndicator();
-  renderNotificationCenter();
+  if (typeof renderNotificationCenter === "function") renderNotificationCenter();
 }
 
 // A notification pushed with a `messageKey` (+ optional `messageArgs`) is
@@ -2849,9 +2987,10 @@ function restoreSystemNotifications(saved) {
 // notifications can sit side by side, so `message` still carries a rendered
 // snapshot for callers with no clean key (a raw task failure string) and for
 // tolerantly reading an older persisted record that predates this field.
+/** @param {SystemNotification | undefined} item */
 function renderSystemNotificationText(item) {
-  if (item?.messageKey && typeof t === "function") {
-    return t(item.messageKey, ...(item.messageArgs || []));
+  if (item?.messageKey && typeof tr === "function") {
+    return tr(item.messageKey, ...(item.messageArgs || []));
   }
   return item?.message || "";
 }
@@ -2864,17 +3003,24 @@ function renderSystemNotificationText(item) {
 // it at DRAW time. The stored rendered label stays the fallback -- for a caller
 // holding no key, and for an older persisted record that predates this field --
 // and the live t("open") stays the last resort for a message naming no label.
+/** @param {SystemNotification | undefined} item */
 function renderSystemNotificationActionLabel(item) {
-  if (item?.actionLabelKey && typeof t === "function") {
-    return t(item.actionLabelKey, ...(item.actionLabelArgs || []));
+  if (item?.actionLabelKey && typeof tr === "function") {
+    return tr(item.actionLabelKey, ...(item.actionLabelArgs || []));
   }
   if (item?.actionLabel) return item.actionLabel;
-  return typeof t === "function" ? t("open") : "";
+  return typeof tr === "function" ? tr("open") : "";
 }
 
 // A push that names either half of the button label replaces both halves, so a
 // stored key can never outlive the label pushed beside it; a push naming
 // neither leaves the label the notification already carries alone.
+/**
+ * @param {SystemNotification} item
+ * @param {SystemNotificationOptions} options
+ * @param {string} actionLabelKey
+ * @param {unknown[]} actionLabelArgs
+ */
 function applySystemNotificationActionLabel(item, options, actionLabelKey, actionLabelArgs) {
   if (options.actionLabel === undefined && options.actionLabelKey === undefined) return;
   item.actionLabel = options.actionLabel || "";
@@ -2882,6 +3028,11 @@ function applySystemNotificationActionLabel(item, options, actionLabelKey, actio
   item.actionLabelArgs = actionLabelArgs;
 }
 
+/**
+ * @param {unknown} message
+ * @param {SystemNotificationOptions} [options]
+ * @returns {string}
+ */
 function pushSystemNotification(message, options = {}) {
   const text = String(message || "").trim();
   if (!text) return "";
@@ -2917,7 +3068,8 @@ function pushSystemNotification(message, options = {}) {
   const sameAsLast = last && (messageKey
     ? last.messageKey === messageKey && JSON.stringify(last.messageArgs || []) === JSON.stringify(messageArgs)
     : !last.messageKey && last.message === text);
-  if (!item && sameAsLast && now - last.createdAt < 2000) {
+  // Date - Date subtracts the timestamps.
+  if (!item && sameAsLast && /** @type {number} */ (/** @type {unknown} */ (now)) - /** @type {number} */ (/** @type {unknown} */ (last.createdAt)) < 2000) {
     last.createdAt = now;
     last.state = options.state || last.state || "";
     last.windowName = options.windowName ?? last.windowName;
@@ -2966,8 +3118,8 @@ function pushSystemNotification(message, options = {}) {
 
   // Quiet return (journey gate): a knock updates the badge and the open list
   // only. It must never open notificationCenter or steal focus from the page.
-  const center = getWindow("notificationCenter");
-  if (center && !center.classList.contains("is-hidden")) {
+  const center = AISystem6WindowManager.getWindow("notificationCenter");
+  if (center && !center.classList.contains("is-hidden") && typeof renderNotificationCenter === "function") {
     renderNotificationCenter();
   } else if (!wasExisting || (item.state && item.state !== "running" && item.state !== previousState)) {
     unreadSystemNotifications += 1;
@@ -2978,26 +3130,28 @@ function pushSystemNotification(message, options = {}) {
   return item.id;
 }
 
+/** @param {string} id */
 function openSystemNotification(id) {
   const item = systemNotifications.find((entry) => entry.id === id);
-  if (item?.actionId && typeof handleAction === "function") {
-    handleAction(item.actionId);
+  if (item?.actionId && typeof window.AISystem6Actions?.handleAction === "function") {
+    window.AISystem6Actions.handleAction(item.actionId);
     return;
   }
   if (!item?.windowName) return;
-  openWindow(item.windowName);
-  const target = getWindow(item.windowName);
-  if (target) focusWindow(target);
+  window.AISystem6WindowManager.openWindow(item.windowName);
+  const target = AISystem6WindowManager.getWindow(item.windowName);
+  if (target) window.AISystem6WindowManager.focusWindow(target);
 }
 
 function clearSystemNotifications() {
   systemNotifications.splice(0);
   unreadSystemNotifications = 0;
   updateNotificationIndicator();
-  renderNotificationCenter();
+  if (typeof renderNotificationCenter === "function") renderNotificationCenter();
   saveDeskState();
 }
 
+/** @param {unknown} message */
 function isSystemReceiptStatusMessage(message) {
   const normalized = String(message || "").toLowerCase();
   return /(failed|could not|not responding|connection error|error|stopped|aborted|needs a loaded local model|失败|无法|未能|没有响应|连接失败|没有读懂|没有可用|需要已加载|已停止|已取消)/.test(normalized);
@@ -3007,6 +3161,7 @@ function firstActiveLongTaskKey() {
   return activeLongTasks.values().next().value || "";
 }
 
+/** @param {string} message */
 function markActiveLongTaskFailed(message) {
   const key = firstActiveLongTaskKey();
   if (!key) return "";
@@ -3034,7 +3189,7 @@ function statusHostForActiveWindow() {
   // front: the route raises the manuscript beside the surface being edited, so
   // a message about the Question Sheet would otherwise appear in the manuscript.
   const stop = typeof currentWritingRouteStop === "function" ? currentWritingRouteStop() : "";
-  const active = (stop && typeof getWindow === "function" ? getWindow(stop) : null)
+  const active = (stop && typeof window.AISystem6WindowManager?.getWindow === "function" ? AISystem6WindowManager.getWindow(stop) : null)
     || document.querySelector(".window.is-active:not(.is-hidden)");
   const own = active?.querySelector?.("[data-status-host]");
   if (own && !own.closest(".is-hidden")) return own;
@@ -3057,6 +3212,7 @@ function clearStatus() {
   setStatus("");
 }
 
+/** @param {string} message */
 function showStatusText(message) {
   statusEl.textContent = message;
   statusEl.hidden = !String(message).trim();
@@ -3076,6 +3232,7 @@ function showStatusText(message) {
 // failure, which is also kept in the notification center -- and waits while a
 // long task is still running. ClioTalk's home line keeps what it was told.
 let statusFadeTimer = 0;
+/** @param {string} message */
 function scheduleStatusFade(message) {
   clearTimeout(statusFadeTimer);
   if (!String(message).trim()) return;
@@ -3095,9 +3252,17 @@ function scheduleStatusFade(message) {
 // uses — instead of the bare generic sentence. The command's own label comes
 // from the menu structure the active application declares, so the status line
 // and the notification read the words the menu row renders.
+/**
+ * @param {unknown} action
+ * @returns {string}
+ */
 function refusedCommandLabel(action) {
   const name = String(action || "").split(":")[0];
   if (!name) return "";
+  /**
+   * @param {unknown} items
+   * @returns {string}
+   */
   const findLabelKey = (items) => {
     for (const item of Array.isArray(items) ? items : []) {
       if (!item || typeof item !== "object") continue;
@@ -3107,15 +3272,15 @@ function refusedCommandLabel(action) {
     }
     return "";
   };
-  const labelKey = typeof menuSetForApp === "function"
-    ? findLabelKey(menuSetForApp(typeof activeAppId !== "undefined" ? activeAppId : "finder"))
+  const labelKey = typeof window.AISystem6MenuInternals?.menuSetForApp === "function"
+    ? findLabelKey(window.AISystem6MenuInternals.menuSetForApp(typeof activeAppId !== "undefined" ? activeAppId : "finder"))
     : "";
-  if (labelKey) return t(labelKey);
+  if (labelKey) return tr(labelKey);
   // The shortcut table names the same command for the keys that have one.
   const shortcut = typeof keyboardShortcutRegistry !== "undefined"
-    ? keyboardShortcutRegistry.find((entry) => entry.action === name && entry.labelKey)
+    ? /** @type {{ action?: string, labelKey?: string }[]} */ (keyboardShortcutRegistry).find((entry) => entry.action === name && entry.labelKey)
     : null;
-  if (shortcut) return t(shortcut.labelKey);
+  if (shortcut) return tr(/** @type {string} */ (shortcut.labelKey));
   // A desk-level command with no menu row of its own: reuse whatever a
   // rendered row already shows (the lazy-load failure path's own rule).
   const rendered = typeof document !== "undefined"
@@ -3129,16 +3294,24 @@ function refusedCommandLabel(action) {
 // refusal REPLACE the previous notification instead of stacking a corner
 // count — the third ⌘5 in the desktop workspace is still one line, not a
 // badge that grew.
+/**
+ * @param {unknown} action
+ * @param {string} reasonKey
+ */
 function announceRefusedCommand(action, reasonKey) {
   const label = refusedCommandLabel(action);
-  const reason = reasonKey ? t(reasonKey) : t("balloon_disabled_menu_context");
-  const message = label ? t("refusal_command_line", label, reason) : reason;
+  const reason = reasonKey ? tr(reasonKey) : tr("balloon_disabled_menu_context");
+  const message = label ? tr("refusal_command_line", label, reason) : reason;
   setStatus(message, { notify: false });
   const previous = systemNotifications.find((item) => !item.messageKey && item.message === message);
   pushSystemNotification(message, previous ? { replaceId: previous.id } : {});
   return message;
 }
 
+/**
+ * @param {unknown} text
+ * @param {{ notify?: boolean, state?: string, windowName?: string, actionLabel?: string, actionLabelKey?: string }} [options]
+ */
 function setStatus(text, options = {}) {
   const message = decorateStatusMessage(text);
   syncStatusHost();
@@ -3157,6 +3330,7 @@ function setStatus(text, options = {}) {
   }
 }
 
+/** @param {TeachTextInsertMeta} [meta] */
 function formatTeachTextSourceMeta(meta = {}) {
   return [
     meta.source ? `Source: ${meta.source}` : "",
@@ -3168,12 +3342,20 @@ function formatTeachTextSourceMeta(meta = {}) {
   ].filter(Boolean).join("\n");
 }
 
+/**
+ * @param {string} text
+ * @param {string} title
+ */
 function teachTextStartsWithTitle(text, title) {
   if (!title) return false;
   const firstLine = String(text || "").trimStart().split("\n")[0]?.trim() || "";
   return firstLine.replace(/^#{1,6}\s+/, "").trim().toLowerCase() === String(title).trim().toLowerCase();
 }
 
+/**
+ * @param {unknown} content
+ * @param {TeachTextInsertMeta} [meta]
+ */
 function formatTeachTextInsertion(content, meta = {}) {
   const text = String(content || "").trim();
   if (!text) return "";
@@ -3183,10 +3365,15 @@ function formatTeachTextInsertion(content, meta = {}) {
   return [heading, text, source ? `<!-- AI System 6 insertion\n${source}\n-->` : ""].filter(Boolean).join("\n\n").trim();
 }
 
+/**
+ * @param {unknown} content
+ * @param {TeachTextInsertMeta} [meta]
+ */
 function insertIntoTeachText(content, meta = {}) {
   const insertBody = formatTeachTextInsertion(content, meta);
   if (!insertBody) return false;
-  if (getWindow("teachText").classList.contains("is-hidden")) {
+  // TeachText is a static window in index.html.
+  if (/** @type {HTMLElement} */ (AISystem6WindowManager.getWindow("teachText")).classList.contains("is-hidden")) {
     if (typeof activateTeachTextManuscriptTab === "function") activateTeachTextManuscriptTab({ focus: false });
     else newTextDocument();
   } else if (typeof isTeachTextManuscriptRole === "function" && !isTeachTextManuscriptRole()) {
@@ -3207,7 +3394,7 @@ function insertIntoTeachText(content, meta = {}) {
   updateTeachTextBoundaries();
   updateTeachTextTranslateButton();
   updateTeachTextBilingualExportButton();
-  openWindow("teachText");
+  window.AISystem6WindowManager.openWindow("teachText");
   teachTextBodyInput.focus();
   return true;
 }
@@ -3215,50 +3402,55 @@ function insertIntoTeachText(content, meta = {}) {
 function updateLongTaskControls() {
   const busy = activeLongTasks.size > 0;
   document.body.classList.toggle("is-busy", busy);
-  longTaskControlSelectors.forEach((selector) => {
-    document.querySelectorAll(selector).forEach((control) => {
+  longTaskControlSelectors.forEach((/** @type {string} */ selector) => {
+    // The listed selectors name buttons and form controls.
+    /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll(selector)).forEach((control) => {
       control.disabled = busy;
     });
   });
-  document.querySelectorAll("[data-long-task='draft-section']").forEach((control) => {
+  /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll("[data-long-task='draft-section']")).forEach((control) => {
     control.disabled = busy;
   });
   setComposerSubmitMode(busy || !!activeAbortController || form.classList.contains("is-generating"));
   window.AISystem6ControlStrip?.refreshStrip?.();
 }
 
+/**
+ * @param {string} key
+ * @param {string} [statusText]
+ */
 function longTaskReceiptInfo(key, statusText = "") {
-  const fallback = String(statusText || t("working_locally")).replace(/\.\.\.$/, "");
+  const fallback = String(statusText || tr("working_locally")).replace(/\.\.\.$/, "");
   const info = {
-    "generate-outline": { label: t("outline"), windowName: "outline" },
-    "organize-question-sheet": { label: t("question_sheet"), windowName: "questionSheet" },
-    "expand-outline": { label: t("outline"), windowName: "outline" },
-    "outline-mingming": { label: t("outline"), windowName: "outline" },
-    "writing-tool": { label: t("writing_tools"), windowName: "" },
-    "revise-draft": { label: t("section_drafts"), windowName: "sectionDrafts" },
-    "polish-draft": { label: t("section_drafts"), windowName: "sectionDrafts" },
-    "suggest-draft": { label: t("section_drafts"), windowName: "sectionDrafts" },
-    "eli5-rewrite-section": { label: t("section_drafts"), windowName: "sectionDrafts" },
-    "eli5-review-section": { label: t("section_drafts"), windowName: "sectionDrafts" },
-    "one-sentence-rewrite-section": { label: t("section_drafts"), windowName: "sectionDrafts" },
-    "one-sentence-check-section": { label: t("section_drafts"), windowName: "sectionDrafts" },
-    "draft-section": { label: t("section_drafts"), windowName: "sectionDrafts" },
-    "claim-check": { label: t("review_desk"), windowName: "reviewDesk" },
-    "claim-check-section": { label: t("review_desk"), windowName: "reviewDesk" },
-    "style-check": { label: t("review_desk"), windowName: "reviewDesk" },
-    "style-check-section": { label: t("review_desk"), windowName: "reviewDesk" },
-    "mingming-review-section": { label: t("review_desk"), windowName: "reviewDesk" },
-    "mingming-handoff-review": { label: t("review_desk"), windowName: "reviewDesk" },
-    "mingming-handoff-backstage-review": { label: t("review_desk"), windowName: "reviewDesk" },
+    "generate-outline": { label: tr("outline"), windowName: "outline" },
+    "organize-question-sheet": { label: tr("question_sheet"), windowName: "questionSheet" },
+    "expand-outline": { label: tr("outline"), windowName: "outline" },
+    "outline-mingming": { label: tr("outline"), windowName: "outline" },
+    "writing-tool": { label: tr("writing_tools"), windowName: "" },
+    "revise-draft": { label: tr("section_drafts"), windowName: "sectionDrafts" },
+    "polish-draft": { label: tr("section_drafts"), windowName: "sectionDrafts" },
+    "suggest-draft": { label: tr("section_drafts"), windowName: "sectionDrafts" },
+    "eli5-rewrite-section": { label: tr("section_drafts"), windowName: "sectionDrafts" },
+    "eli5-review-section": { label: tr("section_drafts"), windowName: "sectionDrafts" },
+    "one-sentence-rewrite-section": { label: tr("section_drafts"), windowName: "sectionDrafts" },
+    "one-sentence-check-section": { label: tr("section_drafts"), windowName: "sectionDrafts" },
+    "draft-section": { label: tr("section_drafts"), windowName: "sectionDrafts" },
+    "claim-check": { label: tr("review_desk"), windowName: "reviewDesk" },
+    "claim-check-section": { label: tr("review_desk"), windowName: "reviewDesk" },
+    "style-check": { label: tr("review_desk"), windowName: "reviewDesk" },
+    "style-check-section": { label: tr("review_desk"), windowName: "reviewDesk" },
+    "mingming-review-section": { label: tr("review_desk"), windowName: "reviewDesk" },
+    "mingming-handoff-review": { label: tr("review_desk"), windowName: "reviewDesk" },
+    "mingming-handoff-backstage-review": { label: tr("review_desk"), windowName: "reviewDesk" },
     "marp-slides": { label: "Marp", windowName: "clioStage" },
-    "translate-document": { label: t("translate"), windowName: "teachText" },
-    "translate-selection": { label: t("translate"), windowName: "teachText" },
-    "bilingual-export": { label: t("project_cd"), windowName: "projectCd" },
-    "dictionary": { label: t("dictionary"), windowName: "dictionary" },
-    "docmap": { label: t("docmap"), windowName: "docMap" },
-    "docmap-question-sheet": { label: t("question_sheet"), windowName: "questionSheet" },
-    "reader-manuscript-polish": { label: t("reader"), windowName: "reader" },
-    "rebuild-flow": { label: t("rebuild_article"), windowName: "rebuildFlow" },
+    "translate-document": { label: tr("translate"), windowName: "teachText" },
+    "translate-selection": { label: tr("translate"), windowName: "teachText" },
+    "bilingual-export": { label: tr("project_cd"), windowName: "projectCd" },
+    "dictionary": { label: tr("dictionary"), windowName: "dictionary" },
+    "docmap": { label: tr("docmap"), windowName: "docMap" },
+    "docmap-question-sheet": { label: tr("question_sheet"), windowName: "questionSheet" },
+    "reader-manuscript-polish": { label: tr("reader"), windowName: "reader" },
+    "rebuild-flow": { label: tr("rebuild_article"), windowName: "rebuildFlow" },
   }[key] || {};
   return {
     label: info.label || fallback,
@@ -3266,10 +3458,14 @@ function longTaskReceiptInfo(key, statusText = "") {
   };
 }
 
+/**
+ * @param {string} key
+ * @param {string} [statusText]
+ */
 function beginLongTask(key, statusText = "") {
   if (window.AISystem6TinyShell?.isInstalling()) return false;
   if (activeAbortController || activeLongTasks.size > 0) {
-    setStatus(t("task_already_running", localModelState.task || t("working_locally")));
+    setStatus(tr("task_already_running", localModelState.task || tr("working_locally")));
     return false;
   }
   activeAbortController = new AbortController();
@@ -3277,7 +3473,7 @@ function beginLongTask(key, statusText = "") {
   const receipt = longTaskReceiptInfo(key, statusText);
   const shouldCreateReceipt = key !== "dictionary";
   const notificationId = shouldCreateReceipt
-    ? pushSystemNotification(t("notification_task_started", receipt.label), {
+    ? pushSystemNotification(tr("notification_task_started", receipt.label), {
         messageKey: "notification_task_started",
         messageArgs: [receipt.label],
         state: "running",
@@ -3292,12 +3488,13 @@ function beginLongTask(key, statusText = "") {
     failed: false,
     failureMessage: "",
   });
-  updateLocalModelState({ running: true, task: statusText || t("working_locally") });
+  updateLocalModelState({ running: true, task: statusText || tr("working_locally") });
   if (statusText) setStatus(statusText, { notify: false });
   updateLongTaskControls();
   return true;
 }
 
+/** @param {string} key */
 function endLongTask(key) {
   const cancelled = activeAbortController?.signal?.aborted === true;
   const task = activeLongTaskDetails.get(key);
@@ -3308,7 +3505,7 @@ function endLongTask(key) {
   updateLongTaskControls();
   if (cancelled) {
     if (task?.notificationId) {
-      pushSystemNotification(t("notification_task_stopped", task.label), {
+      pushSystemNotification(tr("notification_task_stopped", task.label), {
         messageKey: "notification_task_stopped",
         messageArgs: [task.label],
         replaceId: task.notificationId,
@@ -3317,7 +3514,7 @@ function endLongTask(key) {
         actionLabelKey: "open",
       });
     }
-    setStatus(t("stopped"), { notify: false });
+    setStatus(tr("stopped"), { notify: false });
   } else if (task?.failed) {
     if (task.notificationId && task.failureMessage) {
       pushSystemNotification(task.failureMessage, {
@@ -3329,7 +3526,7 @@ function endLongTask(key) {
     }
   } else {
     if (task?.notificationId) {
-      pushSystemNotification(t("notification_task_done", task.label), {
+      pushSystemNotification(tr("notification_task_done", task.label), {
         messageKey: "notification_task_done",
         messageArgs: [task.label],
         replaceId: task.notificationId,
@@ -3347,10 +3544,12 @@ function getLongTaskSignal() {
   return activeAbortController?.signal;
 }
 
+/** @param {unknown} error */
 function isAbortError(error) {
-  return error?.name === "AbortError";
+  return /** @type {Error | undefined} */ (error)?.name === "AbortError";
 }
 
+/** @param {unknown} text */
 function decorateStatusMessage(text) {
   const message = String(text || "");
   if (!message || isPlainStatusMessage(message)) return message;
@@ -3364,18 +3563,23 @@ function decorateStatusMessage(text) {
 // Messages that are already plain: nothing is appended to them. "Ready" is not
 // in the list any more because it is no longer a message — clearStatus() passes
 // an empty string, which never reaches here.
+/** @param {string} message */
 function isPlainStatusMessage(message) {
   return [
-    t("saved"),
-    t("thinking"),
-    t("stopped"),
-    t("translating_document"),
-    t("translating_selection"),
-    t("checking_style"),
-    t("reader_fetching"),
+    tr("saved"),
+    tr("thinking"),
+    tr("stopped"),
+    tr("translating_document"),
+    tr("translating_selection"),
+    tr("checking_style"),
+    tr("reader_fetching"),
   ].includes(message);
 }
 
+/**
+ * @param {string} message
+ * @returns {string}
+ */
 function explainStatusError(message) {
   const normalized = message.toLowerCase();
   const rules = [
@@ -3427,8 +3631,9 @@ function explainStatusError(message) {
   ];
   const rule = rules.find((item) => item.match.test(normalized));
   if (!rule) return "";
-  if (rule.key) return t(rule.key);
-  return currentLanguage === "zh" ? rule.zh : rule.en;
+  if (rule.key) return tr(rule.key);
+  // Every rule without a key carries both languages.
+  return /** @type {string} */ (currentLanguage === "zh" ? rule.zh : rule.en);
 }
 
 // Failure-path lane: never let the transport's own words become product
@@ -3444,16 +3649,17 @@ function explainStatusError(message) {
 // instead of leaking through untranslated. A message that is neither of
 // those is assumed to already be human copy in the current language and
 // passes through unchanged.
+/** @param {unknown} error */
 function friendlyErrorDetail(error) {
-  const raw = String(error?.message || error || "").trim();
-  if (!raw) return t("connection_error");
+  const raw = String(/** @type {Error | undefined} */ (error)?.message || error || "").trim();
+  if (!raw) return tr("connection_error");
   const code = typeof classifyLmStudioError === "function" ? classifyLmStudioError(raw) : "";
-  if (code && code.startsWith("cloud_")) return t(code);
+  if (code && code.startsWith("cloud_")) return tr(code);
   const explanation = explainStatusError(raw);
   if (explanation) return explanation;
   const looksLikeRawDiagnostic = /^[a-z][a-z0-9]*(?:_[a-z0-9]+){1,4}\s*:/i.test(raw)
     || (currentLanguage === "zh" && !/[一-鿿]/.test(raw));
-  return looksLikeRawDiagnostic ? t("connection_error") : raw;
+  return looksLikeRawDiagnostic ? tr("connection_error") : raw;
 }
 
 // Consumer-facing failure copy for a route command that asked a model: what
@@ -3461,6 +3667,10 @@ function friendlyErrorDetail(error) {
 // Lives in this core module (not a lazy feature file) so every lazy route
 // surface — Outline, Section Drafts, and any future one — can call it
 // without needing another lazy module loaded first.
+/**
+ * @param {unknown} error
+ * @param {string} taskLabel
+ */
 function reportWritingRouteModelFailure(error, taskLabel) {
   const detail = friendlyErrorDetail(error);
   const headline = currentLanguage === "zh"
@@ -3476,8 +3686,13 @@ function reportWritingRouteModelFailure(error, taskLabel) {
     : { state: "failed" });
 }
 
+/**
+ * @param {unknown} error
+ * @param {{ status?: number, statusText?: string } | null} [response]
+ * @returns {string}
+ */
 function classifyLmStudioError(error, response = null) {
-  const message = String(error?.message || error || response?.statusText || "");
+  const message = String(/** @type {Error | undefined} */ (error)?.message || error || response?.statusText || "");
   const lower = message.toLowerCase();
   const isCloudError = /cloud api|deepseek|cloud proxy|cloud_invalid|cloud_insufficient|cloud_rate|shared_cloud/.test(lower);
   if (/shared_cloud_(?:session_limit|daily_request_limit|daily_token_limit)/.test(lower)) {
@@ -3498,7 +3713,7 @@ function classifyLmStudioError(error, response = null) {
   if (
     /cloud_invalid_request/.test(lower)
     || (isCloudError && (
-      [400, 422].includes(response?.status)
+      /** @type {readonly unknown[]} */ ([400, 422]).includes(response?.status)
       || /invalid (?:format|parameter|request)|unprocessable/.test(lower)
     ))
   ) return "cloud_invalid_request";
@@ -3506,7 +3721,7 @@ function classifyLmStudioError(error, response = null) {
   if (
     /cloud_service_unavailable/.test(lower)
     || (isCloudError && (
-      [500, 503].includes(response?.status)
+      /** @type {readonly unknown[]} */ ([500, 503]).includes(response?.status)
       || /server error|service unavailable|overloaded/.test(lower)
     ))
   ) return "cloud_service_unavailable";
@@ -3517,10 +3732,11 @@ function classifyLmStudioError(error, response = null) {
   if (/model .*not found|model_not_found|model does not exist|model .*not loaded|no model loaded/.test(lower)) return "lmstudio_model_not_loaded";
   if (/did not include choices|empty writing object pack stream|empty translation|malformed|unexpected token|invalid json/.test(lower)) return "lmstudio_bad_response";
   if (response?.status === 404) return "lmstudio_endpoint_missing";
-  if ([502, 503, 504].includes(response?.status)) return "lmstudio_server_offline";
+  if (/** @type {readonly unknown[]} */ ([502, 503, 504]).includes(response?.status)) return "lmstudio_server_offline";
   return "";
 }
 
+/** @param {Response} response */
 async function readChatJson(response) {
   const data = await response.json().catch((error) => {
     throw new Error(`lmstudio_bad_response: ${error.message}`);
@@ -3535,3 +3751,4 @@ async function readChatJson(response) {
   }
   return data;
 }
+})();

@@ -1,3 +1,4 @@
+// @ts-check
 // Lightweight markdown editing affordances for the textarea-based writing
 // surfaces (TeachText + the writing-flow editors). Keyboard-only, no chrome.
 //
@@ -14,6 +15,7 @@ const mdeListLinePattern = /^\s*(?:[-*+][ \t]+|\d+\.[ \t]+|>+[ \t]?)/;
 
 // Replace [from, to) with `insert`, preserving native undo. Optionally set the
 // resulting selection to [selStart, selEnd).
+/** @param {any} textarea @param {{ from: any, to: any, insert: any, selStart?: any, selEnd?: any }} edit */
 function mdeApply(textarea, { from, to, insert, selStart, selEnd }) {
   textarea.focus();
   textarea.setSelectionRange(from, to);
@@ -39,6 +41,13 @@ function mdeApply(textarea, { from, to, insert, selStart, selEnd }) {
 // True when `marker` sits at `pos` in `value` as a standalone run, i.e. it is
 // not actually part of a longer run of the same character (so "*" does not
 // match inside "**"). `dir` is -1 to look left of pos, +1 to look right.
+/**
+ * @param {any} [value]
+ * @param {any} [pos]
+ * @param {any} [marker]
+ * @param {any} [dir]
+ * @returns {any}
+ */
 function mdeIsLoneMarker(value, pos, marker, dir) {
   const ch = marker[0];
   if (dir < 0) {
@@ -50,6 +59,11 @@ function mdeIsLoneMarker(value, pos, marker, dir) {
 }
 
 // Cmd/Ctrl+B / +I: wrap the selection in `marker`, or unwrap if already wrapped.
+/**
+ * @param {any} [textarea]
+ * @param {any} [marker]
+ * @returns {any}
+ */
 function mdeToggleWrap(textarea, marker) {
   const value = textarea.value;
   const start = textarea.selectionStart;
@@ -90,6 +104,10 @@ function mdeToggleWrap(textarea, marker) {
 
 // Cmd/Ctrl+K: turn the selection into a link, caret in the URL slot. With no
 // selection, insert an empty link with the caret in the label slot.
+/**
+ * @param {any} [textarea]
+ * @returns {any}
+ */
 function mdeLink(textarea) {
   const start = textarea.selectionStart;
   const end = textarea.selectionEnd;
@@ -105,6 +123,10 @@ function mdeLink(textarea) {
 
 // Enter: continue a list/quote marker, or exit the list when the item is empty.
 // Returns true when handled (caller should preventDefault).
+/**
+ * @param {any} [textarea]
+ * @returns {any}
+ */
 function mdeContinueList(textarea) {
   if (textarea.selectionStart !== textarea.selectionEnd) return false;
   const value = textarea.value;
@@ -143,6 +165,11 @@ function mdeContinueList(textarea) {
 // Tab / Shift+Tab: indent or outdent the selected lines. Only acts inside a
 // list/quote line or across a multi-line selection; otherwise returns false so
 // Tab keeps its normal focus-navigation behaviour (accessibility).
+/**
+ * @param {any} [textarea]
+ * @param {any} [outdent]
+ * @returns {any}
+ */
 function mdeIndent(textarea, outdent) {
   const value = textarea.value;
   const selStart = textarea.selectionStart;
@@ -164,7 +191,7 @@ function mdeIndent(textarea, outdent) {
   let removedTotal = 0;
   const newBlock = block
     .split("\n")
-    .map((line, index) => {
+    .map((/** @type {any} */ line, /** @type {any} */ index) => {
       if (outdent) {
         const lead = line.match(/^( {1,2}|\t)/);
         const removed = lead ? lead[0].length : 0;
@@ -203,6 +230,11 @@ function mdeIndent(textarea, outdent) {
 // The insertion goes through mdeApply, i.e. execCommand("insertText"), so
 // Cmd/Ctrl+Z still undoes the whole paste in one step. When the result would
 // be identical to what the browser does anyway, the event is left alone.
+/**
+ * @param {any} [event]
+ * @param {any} [textarea]
+ * @returns {any}
+ */
 function mdePaste(event, textarea) {
   const runtime = window.AISystem6PasteMarkdown;
   const clipboard = event.clipboardData;
@@ -236,19 +268,23 @@ function mdePaste(event, textarea) {
   // Anything holding line or character positions in this buffer has to move
   // with the text. A stale position is worse than none: it still looks valid.
   if (typeof notePasteLineShift === "function") notePasteLineShift(textarea, shift);
-  if (typeof setStatus === "function" && typeof t === "function" && html) {
-    setStatus(t("pasted_as_markdown"));
+  if (typeof setStatus === "function" && typeof tr === "function" && html) {
+    setStatus(tr("pasted_as_markdown"));
   }
 }
 
 // Attach the editor behaviours to a textarea. Idempotent.
+/**
+ * @param {any} [textarea]
+ * @returns {any}
+ */
 function attachMarkdownEditor(textarea) {
   if (!textarea || textarea.dataset.mdeReady === "true") return;
   textarea.dataset.mdeReady = "true";
 
-  textarea.addEventListener("paste", (event) => mdePaste(event, textarea));
+  textarea.addEventListener("paste", (/** @type {any} */ event) => mdePaste(event, textarea));
 
-  textarea.addEventListener("keydown", (event) => {
+  textarea.addEventListener("keydown", (/** @type {any} */ event) => {
     const mod = event.metaKey || event.ctrlKey;
 
     if (mod && !event.altKey) {
@@ -279,12 +315,20 @@ function attachMarkdownEditor(textarea) {
 // metric that would alter glyph advance width. Markers recede; content stays.
 // ---------------------------------------------------------------------------
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function mdeEscapeHtml(value) {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 // Inline spans: code, bold, italic, strike, highlight, link. Recurses for the
 // content of bold/italic so nesting paints correctly. All width-neutral.
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function mdeInlineHtml(text) {
   const pattern = /(`[^`\n]+`)|(\*\*[^\n]+?\*\*|__[^\n]+?__)|(\*[^\s*][^\n]*?\*|_[^\s_][^\n]*?_)|(~~[^\n]+?~~)|(==[^\n]+?==)|(\[[^\]\n]*\]\([^)\n]*\))/g;
   let html = "";
@@ -307,13 +351,18 @@ function mdeInlineHtml(text) {
       html += `<span class="md-marker">==</span><span class="md-mark">${mdeEscapeHtml(token.slice(2, -2))}</span><span class="md-marker">==</span>`;
     } else if (match[6]) {
       const link = token.match(/^\[([^\]]*)\]\(([^)]*)\)$/);
-      html += `<span class="md-marker">[</span><span class="md-link">${mdeEscapeHtml(link[1])}</span><span class="md-marker">](</span><span class="md-url">${mdeEscapeHtml(link[2])}</span><span class="md-marker">)</span>`;
+      html += `<span class="md-marker">[</span><span class="md-link">${mdeEscapeHtml(String(link?.[1] || ""))}</span><span class="md-marker">](</span><span class="md-url">${mdeEscapeHtml(String(link?.[2] || ""))}</span><span class="md-marker">)</span>`;
     }
     last = pattern.lastIndex;
   }
   return html + mdeEscapeHtml(text.slice(last));
 }
 
+/**
+ * @param {any} [line]
+ * @param {any} [state]
+ * @returns {any}
+ */
 function mdeLineHtml(line, state) {
   if (/^\s*```/.test(line)) {
     state.fence = !state.fence;
@@ -353,19 +402,25 @@ function mdeLineHtml(line, state) {
     if (/^[\s|:-]+$/.test(line)) return `<span class="md-marker">${mdeEscapeHtml(line)}</span>`;
     return line
       .split(/(\|)/)
-      .map((part) => (part === "|" ? '<span class="md-marker">|</span>' : mdeInlineHtml(part)))
+      .map((/** @type {any} */ part) => (part === "|" ? '<span class="md-marker">|</span>' : mdeInlineHtml(part)))
       .join("");
   }
 
   return mdeInlineHtml(line);
 }
 
+/**
+ * @param {any} [text]
+ * @param {any} [caret]
+ * @returns {any}
+ */
 function mdeParagraphRange(text, caret) {
   const pos = Math.max(0, Math.min(caret ?? 0, text.length));
   const lines = text.split("\n");
+  /** @type {any[]} */
   const starts = [];
   let offset = 0;
-  lines.forEach((line) => {
+  lines.forEach((/** @type {any} */ line) => {
     starts.push(offset);
     offset += line.length + 1;
   });
@@ -381,7 +436,7 @@ function mdeParagraphRange(text, caret) {
   }
 
   const markerPattern = /^(\s*)((?:[-*+]\s+)|(?:\d+\.\s+)|(?:>+\s?))/;
-  const isBoundary = (line) => !line.trim() || /^\s*#{1,6}\s+/.test(line) || /^\s*```/.test(line);
+  const isBoundary = (/** @type {any} */ line) => !line.trim() || /^\s*#{1,6}\s+/.test(line) || /^\s*```/.test(line);
   const currentLine = lines[lineIndex] || "";
 
   let startLine = lineIndex;
@@ -426,6 +481,12 @@ function mdeParagraphRange(text, caret) {
 const mdeSentenceEnders = /[。！？!?…；;]/;
 const mdeSentenceClosers = /[”’」』》）)\]"']/;
 
+/**
+ * @param {any} [text]
+ * @param {any} [caret]
+ * @param {any} [bounds]
+ * @returns {any}
+ */
 function mdeSentenceRange(text, caret, bounds) {
   const start = Math.max(bounds?.start ?? 0, 0);
   const end = Math.min(bounds?.end ?? text.length, text.length);
@@ -456,6 +517,13 @@ function mdeSentenceRange(text, caret, bounds) {
 // ink. So the tier that carries the light is the LINE, and the dim runs are
 // what gets wrapped. The caret's line is lit whole, then everything on it
 // outside the sentence is stepped back down.
+/**
+ * @param {any} [lineStart]
+ * @param {any} [lineEnd]
+ * @param {any} [focusRange]
+ * @param {any} [sentenceRange]
+ * @returns {any}
+ */
 function mdeLineFocusClass(lineStart, lineEnd, focusRange, sentenceRange) {
   if (!focusRange) return "";
   if (lineEnd < focusRange.start || lineStart > focusRange.end) return " md-focus-muted";
@@ -465,10 +533,17 @@ function mdeLineFocusClass(lineStart, lineEnd, focusRange, sentenceRange) {
 }
 
 // Which parts of the lit line are not the sentence, in line-relative offsets.
+/**
+ * @param {any} [lineStart]
+ * @param {any} [lineEnd]
+ * @param {any} [sentenceRange]
+ * @returns {any}
+ */
 function mdeLineDimRuns(lineStart, lineEnd, sentenceRange) {
   if (!sentenceRange) return "";
   const head = Math.min(Math.max(sentenceRange.start - lineStart, 0), lineEnd - lineStart);
   const tail = Math.min(Math.max(sentenceRange.end - lineStart, 0), lineEnd - lineStart);
+  /** @type {any[]} */
   const runs = [];
   if (head > 0) runs.push(`0,${head}`);
   if (tail < lineEnd - lineStart) runs.push(`${tail},${lineEnd - lineStart}`);
@@ -479,16 +554,24 @@ function mdeLineDimRuns(lineStart, lineEnd, sentenceRange) {
 // already carries. Walking text nodes is the only safe way in: the line's HTML
 // has nested syntax spans, and slicing that string by character offset would
 // cut them in half.
+/**
+ * @param {any} [container]
+ * @param {any} [from]
+ * @param {any} [to]
+ * @param {any} [className]
+ * @returns {any}
+ */
 function mdeWrapTextRange(container, from, to, className) {
   if (!container || to <= from) return;
 
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  /** @type {any[]} */
   const targets = [];
   let offset = 0;
   let node = walker.nextNode();
 
   while (node) {
-    const length = node.nodeValue.length;
+    const length = String(node.nodeValue || "").length;
     const nodeFrom = Math.max(from - offset, 0);
     const nodeTo = Math.min(to - offset, length);
     if (nodeTo > nodeFrom) targets.push({ node, from: nodeFrom, to: nodeTo });
@@ -497,7 +580,7 @@ function mdeWrapTextRange(container, from, to, className) {
     node = walker.nextNode();
   }
 
-  targets.forEach((target) => {
+  targets.forEach((/** @type {any} */ target) => {
     const middle = target.from > 0 ? target.node.splitText(target.from) : target.node;
     const span = document.createElement("span");
     span.className = className;
@@ -507,11 +590,15 @@ function mdeWrapTextRange(container, from, to, className) {
   });
 }
 
+/**
+ * @param {any} [overlay]
+ * @returns {any}
+ */
 function mdeApplyDimRuns(overlay) {
-  overlay?.querySelectorAll?.("[data-mde-dim]").forEach((line) => {
+  overlay?.querySelectorAll?.("[data-mde-dim]").forEach((/** @type {any} */ line) => {
     const runs = line.dataset.mdeDim.split(";").filter(Boolean);
     // Later runs first: wrapping the head would shift the tail's offsets.
-    runs.reverse().forEach((run) => {
+    runs.reverse().forEach((/** @type {any} */ run) => {
       const [from, to] = run.split(",").map(Number);
       mdeWrapTextRange(line, from, to, "md-focus-near");
     });
@@ -533,6 +620,10 @@ const MDE_FM_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?$/
 
 // The opening fence, its keys, and the closing fence -- and nothing else. An
 // unterminated fence is not front matter: the lines stay ordinary markdown.
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function mdeFrontMatterLineCount(text) {
   if (!/^---[ \t]*\r?\n/.test(text)) return 0;
   const lines = text.split("\n");
@@ -544,17 +635,25 @@ function mdeFrontMatterLineCount(text) {
 
 // Which kind of data a value holds. A bracketed array or a comma list of
 // short items is a tag list; a comma'd sentence is prose and stays a value.
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function mdeFrontMatterValueClass(value) {
   const trimmed = value.trim().replace(/^["']|["']$/g, "");
   if (!trimmed) return "";
   if (MDE_FM_DATE_PATTERN.test(trimmed)) return "md-fm-date";
   if (/^\[.*\]$/.test(trimmed)) return "md-fm-tags";
-  if (trimmed.includes(",") && trimmed.split(",").every((item) => item.trim().length > 0 && item.trim().length <= 30)) {
+  if (trimmed.includes(",") && trimmed.split(",").every((/** @type {any} */ item) => item.trim().length > 0 && item.trim().length <= 30)) {
     return "md-fm-tags";
   }
   return "md-fm-value";
 }
 
+/**
+ * @param {any} [line]
+ * @returns {any}
+ */
 function mdeFrontMatterHtml(line) {
   if (MDE_FM_FENCE_PATTERN.test(line.replace(/\r$/, ""))) {
     return `<span class="md-marker">${mdeEscapeHtml(line)}</span>`;
@@ -577,11 +676,18 @@ function mdeFrontMatterHtml(line) {
   return `<span class="md-marker">${mdeEscapeHtml(indent)}</span><span class="md-fm-key">${mdeEscapeHtml(key)}</span><span class="md-marker">${mdeEscapeHtml(colon)}</span>${valueHtml}`;
 }
 
+/**
+ * @param {any} [text]
+ * @param {any} [focusRange]
+ * @param {any} [sentenceRange]
+ * @param {any} [frontMatter]
+ * @returns {any}
+ */
 function mdeHighlightHtml(text, focusRange, sentenceRange, frontMatter = false) {
   const state = { fence: false };
   let offset = 0;
   const frontMatterLines = frontMatter ? mdeFrontMatterLineCount(text) : 0;
-  return text.split("\n").map((line, index) => {
+  return text.split("\n").map((/** @type {any} */ line, /** @type {any} */ index) => {
     const lineStart = offset;
     const lineEnd = lineStart + line.length;
     offset = lineEnd + 1;
@@ -594,6 +700,10 @@ function mdeHighlightHtml(text, focusRange, sentenceRange, frontMatter = false) 
   }).join("\n");
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function mdeVisualUnits(text) {
   let units = 0;
   for (const ch of text) {
@@ -604,6 +714,10 @@ function mdeVisualUnits(text) {
   return units;
 }
 
+/**
+ * @param {any} [textarea]
+ * @returns {any}
+ */
 function mdeCaretVisualRow(textarea) {
   const value = textarea.value;
   const caret = textarea.selectionStart ?? 0;
@@ -624,6 +738,10 @@ function mdeCaretVisualRow(textarea) {
   return row;
 }
 
+/**
+ * @param {any} [textarea]
+ * @returns {any}
+ */
 function mdeUpdateTypewriterPadding(textarea) {
   const surface = textarea?.closest(".mde-surface");
   if (!surface?.classList.contains("is-typewriter-mode")) return;
@@ -633,6 +751,10 @@ function mdeUpdateTypewriterPadding(textarea) {
   surface.style.setProperty("--mde-typewriter-pad", `${pad}px`);
 }
 
+/**
+ * @param {any} [textarea]
+ * @returns {any}
+ */
 function mdeCenterCaret(textarea) {
   const surface = textarea?.closest(".mde-surface");
   if (!surface?.classList.contains("is-typewriter-mode")) return;
@@ -657,6 +779,10 @@ function mdeCenterCaret(textarea) {
 // here instead of faking an input event.
 const mdeRepainters = new WeakMap();
 
+/**
+ * @param {any} [textarea]
+ * @returns {any}
+ */
 function mdeRepaintHighlight(textarea) {
   if (!textarea) return false;
   // A mounted editor draws straight from its own document; there is no
@@ -672,6 +798,11 @@ function mdeRepaintHighlight(textarea) {
 //   frontMatter -- paint the document's opening --- fence as front matter
 //                  (keys inked, values by kind, fences receded). Off by
 //                  default; a surface asks for it when its documents carry one.
+/**
+ * @param {any} [textarea]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function attachMarkdownHighlight(textarea, options = {}) {
   if (!textarea || textarea.dataset.mdeHighlight === "true" || !textarea.parentNode) return;
   textarea.dataset.mdeHighlight = "true";
@@ -726,12 +857,12 @@ function attachMarkdownHighlight(textarea, options = {}) {
   // md-url span is the ink the writer aims at). The parser and the open live
   // in the lazy writing-safety module; this router only hands the click over,
   // after the browser has already placed the caret at the click position.
-  surface.addEventListener("click", (event) => {
+  surface.addEventListener("click", (/** @type {any} */ event) => {
     if (event.defaultPrevented || event.altKey || event.shiftKey) return;
     if (!(event.metaKey || event.ctrlKey)) return;
-    if (typeof ensureWritingSafetyModule !== "function") return;
-    ensureWritingSafetyModule()
-      .then(() => window.AISystem6WritingSafety?.followLinkAtPoint?.(event, textarea))
+    if (typeof window.AISystem6LazyLoader.ensureWritingSafetyModule !== "function") return;
+    window.AISystem6LazyLoader.ensureWritingSafetyModule()
+      .then(() => /** @type {any} */ (window.AISystem6WritingSafety)?.followLinkAtPoint?.(event, textarea))
       .catch(() => {});
   });
   // The overlay paints every glyph, so it must also paint the characters an
@@ -778,6 +909,7 @@ function attachMarkdownHighlight(textarea, options = {}) {
 // localStorage["ai-system6-writing-engine"] = "textarea" puts every surface
 // back on the plain textarea without a release.
 const MDE_ENGINE_STORAGE_KEY = "ai-system6-writing-engine";
+/** @type {any} */
 let mdeWritingEditorLoader = null;
 
 function mdeWritingEngine() {
@@ -794,8 +926,8 @@ function mdeWritingEngine() {
 // which stopped startup on one fresh boot in four (2026-09-25). Until then
 // the page is the textarea and its overlay, which is complete on its own.
 function mdeAfterBoot() {
-  return new Promise((resolve) => {
-    const settled = () => ["ready", "error"].includes(document.body?.dataset.appReady);
+  return new Promise((/** @type {any} */ resolve) => {
+    const settled = () => ["ready", "error"].includes(String(document.body?.dataset.appReady || ""));
     if (settled()) return resolve();
     const watch = new MutationObserver(() => {
       if (!settled()) return;
@@ -811,11 +943,16 @@ function mdeEditorReady() {
   return mdeWritingEditorLoader().then(() => window.AISystem6WritingEditor);
 }
 
+/**
+ * @param {any} [textarea]
+ * @param {any} [surface]
+ * @returns {any}
+ */
 function mdeMountWritingEditor(textarea, surface) {
   if (mdeWritingEngine() !== "codemirror" || typeof createLazyModuleLoader !== "function") return;
   mdeAfterBoot()
     .then(mdeEditorReady)
-    .then((editor) => editor?.mount(textarea, surface, {
+    .then((/** @type {any} */ editor) => editor?.mount(textarea, surface, {
       onPaste: mdePaste,
       paragraphRange: mdeParagraphRange,
       sentenceRange: mdeSentenceRange,
@@ -826,16 +963,17 @@ function mdeMountWritingEditor(textarea, surface) {
       // A manuscript that already carries Review Desk comments shows them on
       // its page; the module that draws them loads only then.
       if (textarea.id === "teachtext-body" && getActiveProject?.()?.reviewComments?.length
-        && typeof ensureReviewCommentsModule === "function") {
-        ensureReviewCommentsModule().catch(() => {});
+        && typeof window.AISystem6LazyLoader.ensureReviewCommentsModule === "function") {
+        window.AISystem6LazyLoader.ensureReviewCommentsModule().catch(() => {});
       }
     })
-    .catch((error) => console.warn("Writing editor unavailable; the surface stays a textarea.", error));
+    .catch((/** @type {any} */ error) => console.warn("Writing editor unavailable; the surface stays a textarea.", error));
 }
 
 // Which writing surface a Format command acts on: the editor holding the
 // caret, else the writing window that owns the menu bar. A surface showing its
 // preview, or one the route has made read-only, takes no formatting.
+/** @type {Record<string, string>} */
 const MDE_FORMAT_SURFACES = {
   teachText: "teachtext-body",
   sectionDrafts: "draft-body",
@@ -849,13 +987,17 @@ const MDE_FORMAT_SURFACES = {
   wensiQuanyong: "wensi-body",
 };
 
+/**
+ * @param {any} [editing]
+ * @returns {any}
+ */
 function mdeFormatTarget(editing = true) {
   let target = window.AISystem6WritingEditor?.focusedTextarea?.() || null;
   if (!target) {
     const win = typeof resolveMenuContextWindow === "function"
       ? resolveMenuContextWindow()
       : document.querySelector(".window.is-active:not(.is-hidden)");
-    const id = MDE_FORMAT_SURFACES[win?.dataset.window || ""];
+    const id = /** @type {Record<string, string>} */ (MDE_FORMAT_SURFACES)[/** @type {any} */ (win)?.dataset.window || ""];
     target = id ? document.getElementById(id) : null;
   }
   if (!target || target.closest(".is-hidden, .is-previewing")) return null;
@@ -864,9 +1006,13 @@ function mdeFormatTarget(editing = true) {
 }
 
 
+/**
+ * @param {any} [command]
+ * @returns {any}
+ */
 function mdeRunFormat(command) {
   const target = mdeFormatTarget();
-  return target ? mdeEditorReady().then((editor) => editor?.format(target, command)) : false;
+  return target ? mdeEditorReady().then((/** @type {any} */ editor) => editor?.format(target, command)) : false;
 }
 
 // 前往标题…: the document's headings, from the Writing menu or Commands…. It
@@ -875,17 +1021,22 @@ function mdeRunFormat(command) {
 function mdeOpenHeadings() {
   const target = mdeFormatTarget(false);
   return target
-    ? mdeEditorReady().then((editor) => editor?.openHeadings(target, target.closest(".window")?.querySelector(".teachtext-command-menu > summary") || target))
+    ? mdeEditorReady().then((/** @type {any} */ editor) => editor?.openHeadings(target, target.closest(".window")?.querySelector(".teachtext-command-menu > summary") || target))
     : false;
 }
 
 // The Preview button is a 写 | 读 (| 并排) switch, drawn by the writing
 // editor. Until it has loaded, and on the textarea fallback, it keeps its old
 // one-word label naming what a press does.
+/**
+ * @param {any} [button]
+ * @param {any} [mode]
+ * @returns {any}
+ */
 function mdeSyncModeToggle(button, mode) {
   const editor = window.AISystem6WritingEditor;
   if (editor) return editor.drawToggle(button, mode);
-  if (button) button.textContent = t(mode && mode !== "write" ? "edit" : "preview");
+  if (button) button.textContent = tr(mode && mode !== "write" ? "edit" : "preview");
 }
 
 const MDE_FOCUS_STORAGE_KEY = "ai-system6-writing-focus";
@@ -899,6 +1050,10 @@ function mdeStoredFocusMode() {
   return stored === "sentence" || stored === "typewriter" ? stored : "off";
 }
 
+/**
+ * @param {any} [mode]
+ * @returns {any}
+ */
 function mdeStoreFocusMode(mode) {
   try {
     localStorage.setItem(MDE_FOCUS_STORAGE_KEY, mode);
@@ -907,6 +1062,10 @@ function mdeStoreFocusMode(mode) {
 
 // Calm-desktop "只看正文": writing focus hides the desk icon column so the
 // paper stays the only object. Same preference as the Focus cycle (⌥⌘F).
+/**
+ * @param {any} [mode]
+ * @returns {any}
+ */
 function mdeSyncWritingFocusDesk(mode = mdeStoredFocusMode()) {
   const asked = mode === "paragraph" ? "sentence" : mode;
   const on = asked === "sentence" || asked === "typewriter";
@@ -915,6 +1074,7 @@ function mdeSyncWritingFocusDesk(mode = mdeStoredFocusMode()) {
   window.AISystem6JourneyGates?.syncDeskProbe?.();
 }
 
+/** @param {any} textarea @param {any} mode @param {{ remember?: boolean }} [options] */
 function mdeSetFocusMode(textarea, mode, { remember = true } = {}) {
   const surface = textarea?.closest(".mde-surface");
   if (!surface) return "off";
@@ -937,6 +1097,10 @@ function mdeSetFocusMode(textarea, mode, { remember = true } = {}) {
   return next;
 }
 
+/**
+ * @param {any} [textarea]
+ * @returns {any}
+ */
 function mdeCycleFocusMode(textarea) {
   const surface = textarea?.closest(".mde-surface");
   const current = surface?.dataset.mdeFocusMode || "off";
@@ -961,6 +1125,10 @@ function mdeStoredLineSpacing() {
   return MDE_LINE_SPACING_VALUES.includes(stored) ? stored : "standard";
 }
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function mdeStoreLineSpacing(value) {
   try {
     localStorage.setItem(MDE_LINE_SPACING_STORAGE_KEY, value);
@@ -970,6 +1138,10 @@ function mdeStoreLineSpacing(value) {
 // "standard" carries no attribute at all: it is the base-sheet default, so a
 // reader with no stored preference (or an old one it does not recognize)
 // renders exactly as before this feature existed.
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function mdeApplyLineSpacing(value) {
   const next = MDE_LINE_SPACING_VALUES.includes(value) ? value : "standard";
   if (next === "standard") delete document.body.dataset.lineSpacing;
@@ -977,6 +1149,7 @@ function mdeApplyLineSpacing(value) {
   return next;
 }
 
+/** @param {any} value @param {{ remember?: boolean }} [options] */
 function mdeSetLineSpacing(value, { remember = true } = {}) {
   const next = mdeApplyLineSpacing(value);
   if (remember) mdeStoreLineSpacing(next);
@@ -984,7 +1157,7 @@ function mdeSetLineSpacing(value, { remember = true } = {}) {
 }
 
 function mdeCurrentLineSpacing() {
-  return MDE_LINE_SPACING_VALUES.includes(document.body.dataset.lineSpacing)
+  return MDE_LINE_SPACING_VALUES.includes(String(document.body.dataset.lineSpacing || ""))
     ? document.body.dataset.lineSpacing
     : "standard";
 }

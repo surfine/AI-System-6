@@ -2,6 +2,7 @@
 // Shape-checked against the real chat-messages.js plus a live vm run of the
 // two rewritten pure functions (uniqueMessages on ID, whole-history window).
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("chat-history-integrity");
@@ -38,7 +39,8 @@ test.assert(!/compressedConversationMemory[\s\S]{0,200}conversation\.splice/.tes
 // --- 5. Live behavior of the rewritten uniqueMessages (real vm) ---
 const context = { console, Map, Set, JSON, Math, Date, Intl, RegExp, Error, Object, Array, String, Number, Boolean, Promise, TextEncoder: globalThis.TextEncoder, TextDecoder: globalThis.TextDecoder };
 context.globalThis = context; context.window = context;
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 // Extract just the two functions under test with their dependency.
 const source = chat;
 const uniqueFn = source.slice(source.indexOf("function uniqueMessages"), source.indexOf("function slimMessagesForContinuity"));

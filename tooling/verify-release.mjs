@@ -429,7 +429,22 @@ if (versionRouteSource.includes("/api/version") || versionRouteSource.includes("
   fail("/api/version route missing");
 }
 
-const appSource = [...appRuntimePaths, ...lazyRuntimePaths].map((path) => readFileSync(resolveProjectPath(path), "utf8")).join("\n");
+// The windows P3 moved are TypeScript under packages/desk-islands/src; the
+// desk loads their built islands, and their declarations live in the sources.
+function deskIslandSources() {
+  const base = resolveProjectPath("packages/desk-islands/src");
+  const out = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts")) out.push(readFileSync(path, "utf8"));
+    }
+  };
+  walk(base);
+  return out.join("\n");
+}
+const appSource = [...appRuntimePaths, ...lazyRuntimePaths].map((path) => readFileSync(resolveProjectPath(path), "utf8")).join("\n") + "\n" + deskIslandSources();
 const serverSourcePaths = [
   "apps/server/server.js",
   ...listJsFilesRelative("apps/server/server"),

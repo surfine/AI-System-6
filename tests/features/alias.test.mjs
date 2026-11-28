@@ -6,16 +6,17 @@
 // itself; content consumers (Droplets, ClioTalk attachments) read the original.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
 
 const test = createFeatureTest("alias");
 const en = read("app/data/translations-en.js");
 const zh = read("app/data/translations-zh.js");
 const finderObjects = read("app/features/finder-objects.js");
 const documentsChat = read("app/features/documents-chat.js");
-const projectDisk = read("app/features/project-disk.js");
 const menus = read("app/data/menus.js");
 const actions = read("app/core/actions.js");
 const windowManager = read("app/core/window-manager.js");
@@ -44,14 +45,74 @@ test.assertIncludes(finderObjects, "function openAliasFile", "opening an alias o
 test.assertIncludes(finderObjects, "function replaceAliasWithOriginal", "Replace Original materializes the target in place");
 test.assertIncludes(finderObjects, "copy.id = file.id", "Replace Original keeps the alias's own identity stable");
 test.assertIncludes(finderObjects, "function makeAliasForFinderSelection", "Make Alias works from a Finder selection");
-test.assertIncludes(finderObjects, "function renderAliasFileInfo", "Get Info renders alias status from the lazy module");
-test.assertIncludes(finderObjects, "only file aliases can be replaced", "Replace Original stays gated to file targets");
+// The alias block is the Get Info window's; it is run through the booted desk.
+{
+  const { createFileInfoVm, showFile, infoText } = await import("../helpers/file-info-vm.mjs");
+  const vmw = await createFileInfoVm();
+  const objects = () => infoText(vmw, "#info-finder-objects-block");
+  await showFile(vmw, "fi-alias");
+  test.assert(
+    !vmw.run('document.getElementById("info-finder-objects-block").hidden')
+      && objects().includes("Notes Draft")
+      && objects().includes(vmw.run('tr("alias_status_ok")')),
+    "Get Info renders the alias's target and its status",
+  );
+  test.assert(
+    vmw.run('document.querySelector("[data-finder-alias-action=\\"replace\\"]").disabled') === false,
+    "Replace Original is live for a file alias",
+  );
+  await showFile(vmw, "fi-scrap-alias");
+  test.assert(
+    vmw.run('document.querySelector("[data-finder-alias-action=\\"replace\\"]").disabled') === true
+      && objects().includes(vmw.run('tr("alias_replace_file_only")')),
+    "Replace Original stays gated to file targets",
+  );
+  // The two buttons are the component's handlers; each is run by a real click.
+  await showFile(vmw, "fi-alias");
+  const activeBefore = vmw.run('document.querySelector(".window.is-active")?.dataset.window');
+  const showButton = vmw.run('document.querySelector("[data-finder-alias-action=\\"show\\"]")');
+  showButton.dispatchEvent({ type: "click", target: showButton });
+  await vmw.waitFor(() => vmw.run('document.querySelector(".window.is-active")?.dataset.window') === "teachText", { tries: 300 });
+  test.assert(
+    activeBefore === "documents" && vmw.run('document.querySelector(".window.is-active")?.dataset.window') === "teachText",
+    "Show Original opens the alias's target",
+  );
+  await showFile(vmw, "fi-alias");
+  const replaceButton = vmw.run('document.querySelector("[data-finder-alias-action=\\"replace\\"]")');
+  replaceButton.dispatchEvent({ type: "click", target: replaceButton });
+  await vmw.waitFor(() => vmw.run('!("aliasTarget" in chatFiles.find((file) => file.id === "fi-alias"))'), { tries: 400 });
+  test.assert(
+    vmw.run('chatFiles.find((file) => file.id === "fi-alias")?.body') === "Some body text."
+      && vmw.run('!("aliasTarget" in chatFiles.find((file) => file.id === "fi-alias"))'),
+    "Replace Original materializes the target in the alias's own record",
+  );
+}
 test.assertIncludes(finderObjects, "function resolveLabelableRecord", "Get Info labels write through the backing record");
 
 test.assertIncludes(menus, 'menuItem("make-alias"', "the File menu declares Make Alias");
 test.assertIncludes(actions, '"make-alias":', "Make Alias has a command handler");
 test.assertIncludes(windowManager, '"make-alias":', "Make Alias is gated by Finder selection availability");
-test.assertIncludes(projectDisk, 't("kind_alias")', "Project Disk renders the Alias kind label");
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run(`
+    const now = "2026-11-20T00:00:00.000Z";
+    chatFiles.push(
+      { id: "pd-alias", projectId: activeProjectId, type: "alias", name: "Draft alias", folderId: null, aliasTarget: { kind: "file", id: "pd-orig" }, createdAt: now, updatedAt: now },
+      { id: "pd-orig", projectId: activeProjectId, type: "text", name: "Draft", body: "x", folderId: null, createdAt: now, updatedAt: now },
+    );
+    isProjectMounted = true;
+    windowViewModes.projects = "name";
+    window.AISystem6WindowManager.openWindow("projects");
+    renderProjectDisks();
+  `);
+  for (let turn = 0; turn < 100; turn += 1) await Promise.resolve();
+  test.assert(
+    vmw.run(`Array.from(document.querySelectorAll("#project-disk-grid .finder-list-row")).some((row) => Array.from(row.children).some((cell) => cell.textContent.trim() === tr("kind_alias")))`),
+    "Project Disk renders the Alias kind label",
+  );
+}
 test.assertIncludes(documentsChat, "withFinderObjects", "alias opens load the lazy finder-objects module");
 
 test.assertIncludes(backup, 'file.type === "alias"', "backup validation understands alias records");
@@ -131,8 +192,10 @@ const context = vm.createContext({
   openTextFile: () => {},
   openChatFileWindow: () => {},
   openProjectFileWithStationery: () => null,
-});
-vm.runInContext(finderObjects, context);
+})
+installTrBridge(context);;
+// The test reaches the module's own helper (resolveLabelableRecord), which is private to its wrapper.
+vm.runInContext(unwrapSeamModule(finderObjects), context);
 const resolver = context.window.AISystem6FinderObjects.resolveProjectFileForUse;
 
 const plain = resolver(original);

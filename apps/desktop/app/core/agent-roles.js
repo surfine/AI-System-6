@@ -1,3 +1,4 @@
+// @ts-check
 // The built-in roles (M8 slice 0.3 and roles slices 1-2): code constants, not
 // stored data. A role is a name, a purpose, a one-paragraph instruction and a
 // tool list picked from the closed desk tool list (agent-tool-registry.js).
@@ -22,9 +23,10 @@
   const api = factory(registry, root);
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) root.AISystem6AgentRoles = api;
-})(typeof globalThis !== "undefined" ? globalThis.window || null : null, (registry, root) => {
+})(typeof globalThis !== "undefined" ? globalThis.window || null : null, (/** @type {any} */ registry, /** @type {any} */ root) => {
   const OFF_KEY = "ai-system-6-roles-off";
 
+  /** @param {any} [id] @param {any} [en] @param {any} [zh] @param {any} [purposeEn] @param {any} [purposeZh] @param {any} [instruction] @param {any} [tools] @param {any} [main] */
   function role(id, en, zh, purposeEn, purposeZh, instruction, tools, main = false) {
     return Object.freeze({ id, main, name: Object.freeze({ en, zh }), purpose: Object.freeze({ en: purposeEn, zh: purposeZh }), instruction, tools: Object.freeze(tools) });
   }
@@ -42,18 +44,20 @@
       "You are the layout hand. Work on format, tables, charts and slide layout only; do not change any wording.", ["write.read", "chart.read", "stage.read", "propose.format", "propose.chart"]),
   ]);
 
+  /** @param {any} [id] */
+  /** @param {any} id @returns {any} */
   const byId = (id) => ROLES.find((entry) => entry.id === String(id)) || null;
   const targets = () => ROLES.filter((entry) => !entry.main);
 
-  /** The kinds of proposal a role turn may offer: its `propose.*` kinds, and deliver. */
+  /** The kinds of proposal a role turn may offer: its `propose.*` kinds, and deliver.  @param {any} [id] */
   function proposalKinds(id) {
     const entry = byId(id);
     if (!entry || entry.main) return [];
-    const kinds = entry.tools.map((toolId) => registry.toolById(toolId)?.proposalKind).filter(Boolean);
+    const kinds = entry.tools.map((/** @type {any} */ toolId) => registry.toolById(toolId)?.proposalKind).filter(Boolean);
     return [...new Set([...kinds, "deliver"])];
   }
 
-  /** What a role turn's engine reads first. */
+  /** What a role turn's engine reads first.  @param {any} [id] */
   function brief(id) {
     const entry = byId(id);
     if (!entry || entry.main) return "";
@@ -65,6 +69,7 @@
   }
 
   // The writer's switches: a small preference, kept in localStorage.
+  /** @type {any} */
   let memory = [];
   const storage = () => {
     try { return root?.localStorage || null; } catch { return null; }
@@ -79,9 +84,11 @@
       return memory;
     }
   }
+  /** @param {any} [id] */
   const isEnabled = (id) => !off().includes(String(id));
+  /** @param {any} [id] @param {any} [enabled] */
   function setEnabled(id, enabled) {
-    const next = off().filter((entry) => entry !== String(id));
+    const next = off().filter((/** @type {any} */ entry) => entry !== String(id));
     if (!enabled && byId(id) && !byId(id).main) next.push(String(id));
     memory = next;
     try { storage()?.setItem(OFF_KEY, JSON.stringify(next)); } catch { /* the switch holds for this session */ }

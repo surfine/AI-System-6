@@ -1,3 +1,4 @@
+// @ts-check
 // Feature module: Luoluo receiving-mode handoff review.
 //
 // Loaded lazily from Review Desk. Keeps the external handoff card separate from
@@ -193,7 +194,9 @@ function buildMingmingHandoffReviewPrompt({
 }
 
 function extractMingmingHandoffCard(markdown = "") {
+  /** @type {any} */
   const chunks = [];
+  /** @type {any} */
   let current = [];
   let isCapturing = false;
   const flush = () => {
@@ -219,11 +222,12 @@ function extractMingmingHandoffCard(markdown = "") {
 function copyMingmingHandoffCardToClipboard(markdown = "") {
   const card = extractMingmingHandoffCard(markdown);
   if (!card || typeof setClipboard !== "function") return false;
-  setClipboard(card, t("review_mingming_handoff"));
+  setClipboard(card, tr("review_mingming_handoff"));
   navigator.clipboard?.writeText(card).catch(() => {});
   return true;
 }
 
+/** @param {any} [options] */
 async function runMingmingHandoffReview(options = {}) {
   if (!ensureTeachTextReviewState({ promoteSavedFinal: true })) return;
   if (!syncReviewDeskToTeachText()) return;
@@ -234,8 +238,8 @@ async function runMingmingHandoffReview(options = {}) {
   const sectionText = (currentSection?.text || reviewDeskBodyInput?.value || "").trim();
   const fullContext = (teachTextBodyInput?.value || reviewDeskBodyInput?.value || "").trim();
   if (!sectionText) {
-    setStatus(t("print_to_ai_empty"));
-    openWindow("reviewDesk");
+    setStatus(tr("print_to_ai_empty"));
+    window.AISystem6WindowManager.openWindow("reviewDesk");
     return;
   }
 
@@ -264,7 +268,7 @@ async function runMingmingHandoffReview(options = {}) {
         itemLimit: 900,
         taskKind: "mingming-handoff-review",
       });
-    } catch (error) {
+    } catch (/** @type {any} */ error) {
       projectContext = currentLanguage === "zh"
         ? `（项目上下文检索失败；本次不能宣称事实已核实：${error.message}）`
         : `(Project context retrieval failed; do not claim facts are verified: ${error.message})`;
@@ -296,24 +300,33 @@ async function runMingmingHandoffReview(options = {}) {
     const content = stripRebuildMarkdownFence(data?.choices?.[0]?.message?.content || "").trim();
     const visibleContent = isBackstage ? content : (extractMingmingHandoffCard(content) || content);
     if (!visibleContent) {
-      appendReviewFeedbackToBody(t("writing_review_empty"));
-      setStatus(t("writing_review_empty"));
+      appendReviewFeedbackToBody(tr("writing_review_empty"));
+      setStatus(tr("writing_review_empty"));
       return;
     }
     appendReviewFeedbackToBody(visibleContent);
 
     if (isBackstage) {
-      setStatus(t("backstage_handoff_review_ready"));
+      setStatus(tr("backstage_handoff_review_ready"));
     } else {
       const copied = copyMingmingHandoffCardToClipboard(visibleContent);
       setStatus(copied
         ? (currentLanguage === "zh" ? "交付卡已生成，可以直接发，也可以再改一句。" : "Handoff card ready and copied; you can send it or tweak one line.")
         : (currentLanguage === "zh" ? "交付卡已生成；剪贴板不可用，可以从结果栏复制。" : "Handoff card ready; clipboard unavailable, copy it from the result panel."));
     }
-  } catch (error) {
+  } catch (/** @type {any} */ error) {
     if (!isAbortError(error)) {
-      const message = `${t("connection_error")} ${error.message}`;
-      if (claimResultsEl) claimResultsEl.innerHTML = html`<div class="empty-folder-note">${message}</div>`;
+      const message = `${tr("connection_error")} ${error.message}`;
+      if (claimResultsEl) {
+        if (typeof paintDeskIsland === "function") {
+          paintDeskIsland("projectDiskEmpty", claimResultsEl, {
+            message: String(message),
+            className: "empty-folder-note",
+          });
+        } else {
+          claimResultsEl.innerHTML = html`<div class="empty-folder-note">${message}</div>`;
+        }
+      }
       setStatus(message);
     }
   } finally {

@@ -14,7 +14,9 @@
 // auto-archive revision back into the body through the existing Versions… UI
 // path, which marks the document modified right after.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
 
 const test = createFeatureTest("teachtext-autoarchive");
 
@@ -90,19 +92,21 @@ function makeArchiveContext() {
     saveDeskState: async () => true,
   };
   context.window = context;
-  context.AISystem6StorageTransactions = {
-    runTransaction: async (db, storeName, mode, run) => run({
-      objectStore: () => ({
-        get: async (key) => revisionsStore.get(key),
-        put: async (value, key) => {
-          counters.put += 1;
-          revisionsStore.set(key, value);
-          return key;
-        },
-      }),
-    }),
+  context.AISystem6StoragePort = {
+    get: async (_store, key) => revisionsStore.get(key),
+    putKeyed: async (_store, value, key) => {
+      counters.put += 1;
+      revisionsStore.set(key, value);
+    },
+    delete: async (_store, key) => { revisionsStore.delete(key); },
   };
-  vm.createContext(context);
+    {const __pd = context; const __w = __pd.window && typeof __pd.window === 'object' ? __pd.window : __pd; __w.AISystem6ProjectDisk = new Proxy({}, { get: (_, key) => (typeof __pd[key] === 'function' ? (...args) => __pd[key](...args) : undefined) });}
+
+vm.createContext(context)
+installTrBridge(context);;
+installDeskStateBridge(context);
+  context.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof context[key] === "function" ? context[key] : async () => undefined) });
+  context.window.AISystem6LazyLoader = context.AISystem6LazyLoader;
   vm.runInContext(read("app/core/document-revisions.js"), context, { filename: "app/core/document-revisions.js" });
   // The real editor helpers: mdeApply is the undoable full-replace path a
   // restore must ride. markdown-editor.js has no top-level statements, so it
@@ -224,7 +228,11 @@ function makeLinkContext() {
     },
   };
   context.window = context;
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
+  installDeskStateBridge(context);
+  context.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof context[key] === "function" ? context[key] : async () => undefined) });
+  context.window.AISystem6LazyLoader = context.AISystem6LazyLoader;
   vm.runInContext(read("app/core/markdown.js"), context, { filename: "app/core/markdown.js" });
   vm.runInContext(read("app/features/writing-safety.js"), context, { filename: "app/features/writing-safety.js" });
   return { context, paper, opened, statusNotes };
@@ -349,12 +357,19 @@ function makeWorkingSessionContext() {
     syncTeachTextLabelControl() {},
   };
   context.window = context;
-  context.AISystem6StorageTransactions = {
-    runTransaction: async (db, storeName, mode, run) => run({
-      objectStore: () => ({ get: async () => undefined, put: async (value, key) => key, getAllKeys: async () => [] }),
-    }),
+  context.AISystem6StoragePort = {
+    get: async () => undefined,
+    putKeyed: async () => {},
+    delete: async () => {},
+    keys: async () => [],
+    readBatch: async (ops) => ops.map((op) => ({ op, ok: true, value: undefined })),
+    mutateBatch: async (ops) => ops.map(() => null),
   };
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
+  installDeskStateBridge(context);
+  context.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof context[key] === "function" ? context[key] : async () => undefined) });
+  context.window.AISystem6LazyLoader = context.AISystem6LazyLoader;
   vm.runInContext(read("app/core/working-session.js"), context, { filename: "app/core/working-session.js" });
   return { context, paper, statusKeys };
 }
@@ -424,8 +439,8 @@ const crash = makeWorkingSessionContext();
   }
   test.assert(/auto_archive:\s*"自动存档"/.test(translationsZh), "the zh auto-archive label is 「自动存档」");
   const revisionsSource = read("app/core/document-revisions.js");
-  test.assert(revisionsSource.includes('revision.operation === "auto-archive"') && revisionsSource.includes('t("auto_archive")'),
-    "the versions list labels auto-archive revisions through t(), distinct from explicit saves");
+  test.assert(revisionsSource.includes('revision.operation === "auto-archive"') && revisionsSource.includes('tr("auto_archive")'),
+    "the versions list labels auto-archive revisions through tr(), distinct from explicit saves");
   test.assert(revisionsSource.includes("applyRestoredPaperBody(paper, restored)") && revisionsSource.includes("ensureWritingSafetyModule"),
     "restore body writes go through the lazy module's applyRestoredPaperBody bridge, never a raw value write");
   const safetySource = read("app/features/writing-safety.js");

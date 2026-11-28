@@ -1,3 +1,4 @@
+// @ts-check
 // NeXTSTEP presentation of existing managed windows. Window identity, contents,
 // running-app membership and save/close decisions remain with the shared owner.
 //
@@ -14,10 +15,14 @@
   // One miniaturize for the desk, one already-written restore: the shared
   // owner keeps the focus snapshot and the working-session save, so this
   // appearance cannot drift into a second meaning for a minimized window.
+  /** @param {any} [win] */
   const minimize = (win) => minimizeWindow(win);
+  /** @param {any} [win] @param {any} [options] */
   const restore = (win, options) => restoreMinimizedWindow(win, options);
+  /** @param {any} [win] */
   const restoreFocus = (win) => restoreWindowFocus(win);
 
+  /** @param {any} [win] */
   function wire(win) {
     if (!enabled() || chrome.has(win)) return;
     const bar = win.querySelector(".title-bar");
@@ -29,7 +34,7 @@
     button.type = "button";
     button.className = "nextstep-miniaturize";
     button.dataset.i18nAriaLabel = "window_miniaturize";
-    button.setAttribute("aria-label", t("window_miniaturize"));
+    button.setAttribute("aria-label", tr("window_miniaturize"));
     button.addEventListener("pointerdown", (event) => event.preventDefault());
     button.addEventListener("click", () => minimize(win));
     // A panel -- a desk accessory here -- has only a close button in 3.3
@@ -45,7 +50,7 @@
         const handle = document.createElement("button");
         handle.type = "button";
         handle.dataset.resizeEdge = edge;
-        handle.setAttribute("aria-label", t(`nextstep_resize_${edge}`));
+        handle.setAttribute("aria-label", tr(`nextstep_resize_${edge}`));
         handle.addEventListener("pointerdown", (event) => startWindowResize(event, win, edge));
         handle.addEventListener("keydown", (event) => {
           if (!event.key.startsWith("Arrow")) return;
@@ -87,6 +92,7 @@
     window.AISystem6NextstepWritingFlow?.sync();
   }
 
+  /** @param {any} arg0 */
   function frameTrack({ event, vertical, scroller, track, thumb }) {
     if (!enabled()) return false;
     const rect = track.getBoundingClientRect();
@@ -94,6 +100,7 @@
     const length = vertical ? rect.height : rect.width;
     const size = vertical ? thumbRect.height : thumbRect.width;
     const total = vertical ? scroller.scrollHeight - scroller.clientHeight : scroller.scrollWidth - scroller.clientWidth;
+    /** @param {any} [pointer] */
     const drag = (pointer) => {
       const offset = (vertical ? pointer.clientY - rect.top : pointer.clientX - rect.left) - size / 2;
       const next = Math.max(0, Math.min(total, offset / Math.max(1, length - size) * total));
@@ -138,15 +145,17 @@
   const EDGE = 4;     // keep a default frame this far inside the screen
   const wired = new WeakSet();
   const active = () => window.AISystem6Theme.getCurrentTheme() === "nextstep";
+  /** @returns {any} */
   const panel = () => document.querySelector(".writing-spine-panel");
   const owner = () => menuOwnerAppId || activeAppId || "finder";
   let frame = read();
+  /** @type {any} */
   let drag = null;
   let queued = false;
 
   function read() {
     try {
-      const value = JSON.parse(localStorage.getItem(KEY));
+      const value = JSON.parse(/** @type {string} */ (localStorage.getItem(KEY)));
       return Number.isFinite(value?.x) && Number.isFinite(value?.y) ? { x: value.x, y: value.y } : null;
     } catch { return null; }
   }
@@ -173,6 +182,7 @@
     return window.AISystem6NextstepMenus?.rootRect?.() || null;
   }
 
+  /** @param {any} [el] */
   function place(el) {
     const rows = Array.from(el.querySelectorAll(".spine-section-main > button")).filter((b) => !b.hidden).length || 6;
     const menu = menuRect();
@@ -207,16 +217,18 @@
     else { el.style.setProperty("--nsf-row", `${row}px`); el.style.setProperty("--nsf-icon", `${row >= 27 ? 24 : 16}px`); }
   }
 
+  /** @param {any} [el] */
   function wire(el) {
     const closeBox = el.querySelector(".spine-close-box");
     // A panel never becomes key: no press on its close box may take focus from
     // the document. The shared [data-action] delegate does the closing.
     if (closeBox && !wired.has(closeBox)) {
       wired.add(closeBox);
-      closeBox.addEventListener("pointerdown", (event) => event.preventDefault());
+      closeBox.addEventListener("pointerdown", (/** @type {any} */ event) => event.preventDefault());
     }
   }
 
+  /** @param {any} [el] */
   function teardown(el) {
     if (!el) return;
     delete el.dataset.nextstepPanel;
@@ -229,11 +241,13 @@
 
   function sync() {
     queued = false;
+    /** @type {any} */
     const el = panel();
     if (!el) return;
     // The desktop profile withholds the route (.is-hidden): nothing to float.
     if (!active() || !floats() || el.classList.contains("is-hidden")) { teardown(el); return; }
     wire(el);
+    /** @type {any} */
     const closeBox = el.querySelector(".spine-close-box");
     if (closeBox) closeBox.hidden = false;
     const state = window.AISystem6NextstepMenus?.writingFamily?.has(owner()) ? "open" : "away";
@@ -243,7 +257,7 @@
   function schedule() { if (!queued) { queued = true; requestAnimationFrame(sync); } }
 
   // Drag by the title bar; the frame is remembered from then on.
-  document.addEventListener("pointerdown", (event) => {
+  document.addEventListener("pointerdown", (/** @type {any} */ event) => {
     const bar = event.target.closest?.(".writing-spine-panel[data-nextstep-panel] .spine-title-row");
     if (!bar || event.button !== 0 || event.target.closest("button") || !active()) return;
     event.preventDefault();
@@ -261,6 +275,7 @@
     frame = { x: Math.round(drag.left + dx), y: Math.round(drag.top + dy) };
     place(panel());
   });
+  /** @param {any} [event] */
   const endDrag = (event) => {
     if (drag?.id !== event.pointerId) return;
     if (drag.bar.hasPointerCapture(event.pointerId)) drag.bar.releasePointerCapture(event.pointerId);
@@ -271,7 +286,7 @@
   document.addEventListener("pointercancel", endDrag);
   // Stage buttons open their window as key; the panel itself never takes focus
   // from a mouse press.
-  document.addEventListener("pointerdown", (event) => {
+  document.addEventListener("pointerdown", (/** @type {any} */ event) => {
     if (active() && event.target.closest?.(".writing-spine-panel[data-nextstep-panel] .spine-actions button")) event.preventDefault();
   }, true);
 

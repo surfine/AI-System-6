@@ -106,7 +106,7 @@ if (!h.context.AISystem6NextstepMenus) h.run(palettes);
 h.context.AISystem6NextstepMenus.sync();
 await Promise.resolve();
 
-const label = (key) => h.context.t(key);
+const label = (key) => h.context.tr(key);
 const trigger = [...h.document.querySelectorAll(".nextstep-menu-palette button")]
   .find((button) => button.getAttribute("aria-label") === label("nextstep_windows"));
 test.assert(Boolean(trigger), "NeXTSTEP renders its own Windows submenu");
@@ -139,7 +139,7 @@ test.assert(
 // dead menu row the desk's census records. The three canonical rows answer
 // through the application handler map; the desk's own conveniences are runtime
 // commands windowshade-entry.js registers, so both registries are asked.
-const handlers = h.context.getApplicationActionHandlers();
+const handlers = h.context.AISystem6Actions.getApplicationActionHandlers();
 for (const action of rowActions) {
   const command = h.context.AISystem6Runtime.getCommand(action);
   const resolves = typeof command?.handler === "function" || typeof handlers[action] === "function";
@@ -180,10 +180,10 @@ await h.context.AISystem6Theme.applyTheme("nextstep", { persist: false, announce
 // than two windows, and says so. This is the "did nothing" case that reads as a
 // dead row if the command is silent.
 h.document.querySelectorAll(".window[data-window]").forEach((win) => win.classList.add("is-hidden"));
-const quiet = await h.context.handleAction("nextstep-window-front");
+const quiet = await h.context.AISystem6Actions.handleAction("nextstep-window-front");
 test.assert(quiet === false, "a tier with no windows refuses the reorder instead of silently succeeding");
-test.assertIncludes(palettes, 'setStatus(t("nextstep_tier_only_one"))', "and the refusal is a receipt, not silence");
-test.assertIncludes(palettes, 'setStatus(moved ? t("nextstep_arrange_done") : t("nextstep_arrange_already"))', "Arrange in Front reports both outcomes the way Bring All to Front does");
+test.assertIncludes(palettes, 'setStatus(tr("nextstep_tier_only_one"))', "and the refusal is a receipt, not silence");
+test.assertIncludes(palettes, 'setStatus(moved ? tr("nextstep_arrange_done") : tr("nextstep_arrange_already"))', "Arrange in Front reports both outcomes the way Bring All to Front does");
 
 // --- (g) the deliberate deviations stay put ---------------------------------
 test.assertIncludes(dock, "A miniwindow is one window, never one bucket per application", "the era still keeps one miniwindow per window, its registered deviation");

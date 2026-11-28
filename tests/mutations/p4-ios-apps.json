@@ -1,0 +1,69 @@
+{
+ "about": "Owner ruling 2026-11-28: on iOS apps are bundled switches and GPL apps answer mac_only. Each mutation must turn the Node-harness cases red (the same cases run in the simulator's XCTest).",
+ "mutations": [
+  {
+   "id": "gpl-app-switchable",
+   "file": "platform/ios/AISystem6Shell/Routes/ios-apps.js",
+   "from": "  if (blocked) return macOnly(res, blocked);\n",
+   "to": "",
+   "test": "node tooling/ios-routes/run-route-cases.mjs --module platform/ios/AISystem6Shell/Routes/ios-apps.js",
+   "expect": "NO  [error]"
+  },
+  {
+   "id": "installed-lists-unbundled",
+   "file": "platform/ios/AISystem6Shell/Routes/ios-apps.js",
+   "from": ".filter((app) => !gpl.has(app.id) && !protectedApps.has(app.id)).map(named);",
+   "to": ".map(named);",
+   "test": "node tooling/ios-routes/run-route-cases.mjs --module platform/ios/AISystem6Shell/Routes/ios-apps.js",
+   "expect": "NO  [success] GET /api/apps/installed"
+  },
+  {
+   "id": "switch-not-kept",
+   "file": "platform/ios/AISystem6Shell/Routes/ios-apps.js",
+   "from": "  await fs.promises.writeFile(SWITCHES,",
+   "to": "  if (false) await fs.promises.writeFile(SWITCHES,",
+   "test": "node tooling/ios-routes/run-route-cases.mjs --module platform/ios/AISystem6Shell/Routes/ios-apps.js",
+   "expect": "NO  [success] POST /api/apps/remove"
+  },
+  {
+   "id": "remove-switches-on",
+   "file": "platform/ios/AISystem6Shell/Routes/ios-apps.js",
+   "from": "  handleRemove: (req, res) => setSwitch(req, res, false),",
+   "to": "  handleRemove: (req, res) => setSwitch(req, res, true),",
+   "test": "node tooling/ios-routes/run-route-cases.mjs --module platform/ios/AISystem6Shell/Routes/ios-apps.js",
+   "expect": "NO  [success] POST /api/apps/remove"
+  },
+  {
+   "id": "catalogue-gpl-forgotten",
+   "file": "platform/ios/AISystem6Shell/app-store-exclusions.json",
+   "from": "\"gplCatalogueApps\": [\n    \"beijing-fusheng\"\n  ],",
+   "to": "\"gplCatalogueApps\": [],",
+   "test": "node tooling/ios-routes/run-route-cases.mjs --module platform/ios/AISystem6Shell/Routes/ios-apps.js",
+   "expect": "北京浮生記"
+  },
+  {
+   "id": "licence-misread",
+   "file": "platform/ios/AISystem6Shell/app-store-exclusions.json",
+   "from": "\"repo\": \"surfine/micropolis-web\",\n      \"licence\": \"GPL-3.0\"",
+   "to": "\"repo\": \"surfine/micropolis-web\",\n      \"licence\": \"GPL-2.0\"",
+   "test": "node tooling/ios-routes/run-route-cases.mjs --module platform/ios/AISystem6Shell/Routes/ios-apps.js",
+   "expect": "micropolis licence"
+  },
+  {
+   "id": "payload-ignores-licences",
+   "file": "tooling/build-ios-web-payload.mjs",
+   "from": "  if (gplLicensedApps(exclusions).some((id) => matches(`apps/${id}/`))) return \"gpl\";",
+   "to": "",
+   "test": "node tests/features/ios-shell-payload.test.mjs",
+   "expect": "NO  ios-shell-payload: an app licensed under the GPL"
+  },
+  {
+   "id": "shell-shows-catalogue-gpl",
+   "file": "platform/apple/AISystem6Core/Sources/ShellWebHost/ShellWebViewFactory.swift",
+   "from": "      + (value[\"gplCatalogueApps\"]?.arrayValue?.compactMap(\\.stringValue) ?? [])",
+   "to": "",
+   "test": "tooling/ios-routes/test-sim.sh 'iPhone 18 Pro' -only-testing:AISystem6ShellTests/BundledAppsTests",
+   "expect": "TEST FAILED"
+  }
+ ]
+}

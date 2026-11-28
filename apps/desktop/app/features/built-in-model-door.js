@@ -1,5 +1,6 @@
+// @ts-check
 // The built-in model's door, in Control Panel > Local Model. Lazy: loaded the
-// first time that tab opens (ensureBuiltInModelDoorModule), and only on a Mac
+// first time that tab opens (window.AISystem6LazyLoader.ensureBuiltInModelDoorModule), and only on a Mac
 // whose local server has the model helper. The writer sees the curated model,
 // its exact download size and license, ticks a box to consent to that size,
 // watches progress, can cancel, and reads the state (not downloaded, partly
@@ -11,11 +12,14 @@
 
   const PROVIDER = "same-origin-node";
   let panel = null;
+  /** @type {any} */
   let ui = null;
+  /** @type {any} */
   let catalog = null;
   let apple = true;
   let progress = { done: 0, total: 0 };
   let phase = "checking";
+  /** @type {any} */
   let refreshing = null;
 
   function registerServices() {
@@ -28,20 +32,23 @@
     for (const [name, url] of Object.entries(routes)) {
       capabilities.registerServiceProvider(name, {
         id: PROVIDER,
-        request: (input = {}) => fetch(url, { ...(input.init || {}), signal: input.signal || input.init?.signal }),
+        request: (/** @type {any} */ input = {}) => window.AISystem6ApiOrigin.fetch(url, { ...(input.init || {}), signal: input.signal || input.init?.signal }),
       });
       capabilities.setCapability(name, PROVIDER);
     }
     return true;
   }
 
+  /** @param {any} [bytes] */
   const gigabytes = (bytes) => `${(Number(bytes) / 1e9).toFixed(2)} GB`;
+  /** @param {any} [bytes] */
   const exact = (bytes) => Number(bytes).toLocaleString("en-US");
 
+  /** @param {any} [tag] @param {any} [className] @param {any} [key] */
   function element(tag, className, key) {
     const node = document.createElement(tag);
     if (className) node.className = className;
-    if (key) { node.dataset.i18n = key; node.textContent = t(key); }
+    if (key) { node.dataset.i18n = key; node.textContent = tr(key); }
     return node;
   }
 
@@ -105,16 +112,16 @@
     const pack = catalog.pack;
     if (phase === "downloading") {
       const percent = progress.total ? Math.min(100, Math.floor(progress.done / progress.total * 100)) : 0;
-      return t("builtin_model_state_downloading", percent, gigabytes(progress.done), gigabytes(progress.total));
+      return tr("builtin_model_state_downloading", percent, gigabytes(progress.done), gigabytes(progress.total));
     }
-    if (phase === "failed") return t("builtin_model_state_failed");
-    if (phase === "cancelled") return t("builtin_model_state_cancelled");
-    if (phase === "unavailable") return t("builtin_model_state_unavailable");
-    if (apple === false) return t("builtin_model_state_not_apple_silicon");
-    if (pack.state === "installed") return t("builtin_model_state_installed");
-    if (!pack.memoryGate.allowed) return t("builtin_model_state_memory", gigabytes(pack.estimatedResidentBytes), gigabytes(pack.memoryGate.limitBytes));
-    if (pack.state === "partial") return t("builtin_model_state_partial", gigabytes(pack.bytesOnDisk || 0), gigabytes(pack.totalBytes));
-    return t("builtin_model_state_not_installed");
+    if (phase === "failed") return tr("builtin_model_state_failed");
+    if (phase === "cancelled") return tr("builtin_model_state_cancelled");
+    if (phase === "unavailable") return tr("builtin_model_state_unavailable");
+    if (apple === false) return tr("builtin_model_state_not_apple_silicon");
+    if (pack.state === "installed") return tr("builtin_model_state_installed");
+    if (!pack.memoryGate.allowed) return tr("builtin_model_state_memory", gigabytes(pack.estimatedResidentBytes), gigabytes(pack.memoryGate.limitBytes));
+    if (pack.state === "partial") return tr("builtin_model_state_partial", gigabytes(pack.bytesOnDisk || 0), gigabytes(pack.totalBytes));
+    return tr("builtin_model_state_not_installed");
   }
 
   function paint() {
@@ -122,18 +129,18 @@
     const visible = Boolean(catalog?.pack) && phase !== "absent";
     ui.title.hidden = ui.lede.hidden = ui.facts.hidden = ui.license.hidden = ui.notes.hidden = ui.status.hidden = !visible;
     if (!visible) {
-      ui.nodes.forEach((node) => { node.hidden = true; });
+      ui.nodes.forEach((/** @type {any} */ node) => { node.hidden = true; });
       return;
     }
     const pack = catalog.pack;
     const running = phase === "downloading";
     const installed = pack.state === "installed";
     const blocked = apple === false || !pack.memoryGate.allowed;
-    ui.facts.textContent = t("builtin_model_facts", pack.displayName, gigabytes(pack.totalBytes), exact(pack.totalBytes));
-    ui.license.textContent = `${t("builtin_model_license", pack.license)} `;
+    ui.facts.textContent = tr("builtin_model_facts", pack.displayName, gigabytes(pack.totalBytes), exact(pack.totalBytes));
+    ui.license.textContent = `${tr("builtin_model_license", pack.license)} `;
     if (pack.licenseURL) { ui.licenseLink.href = pack.licenseURL; ui.license.append(ui.licenseLink); }
-    ui.notes.textContent = t("builtin_model_notes", gigabytes(pack.estimatedResidentBytes), pack.repo);
-    ui.consentText.textContent = t("builtin_model_consent", gigabytes(pack.totalBytes));
+    ui.notes.textContent = tr("builtin_model_notes", gigabytes(pack.estimatedResidentBytes), pack.repo);
+    ui.consentText.textContent = tr("builtin_model_consent", gigabytes(pack.totalBytes));
     ui.status.textContent = statusLine();
     const offer = !installed && !blocked && !running;
     ui.consentRow.hidden = !offer;
@@ -149,6 +156,7 @@
     ui.meter.classList.toggle("is-working", running);
   }
 
+  /** @param {any} [response] */
   async function readEvents(response) {
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
@@ -176,6 +184,7 @@
     return last;
   }
 
+  /** @param {any} [last] */
   async function finish(last) {
     if (last?.type === "done" || last?.state === "done") {
       phase = "ready";
@@ -189,6 +198,7 @@
     await refresh(true);
   }
 
+  /** @param {any} [response] */
   async function follow(response) {
     try {
       await finish(await readEvents(response));

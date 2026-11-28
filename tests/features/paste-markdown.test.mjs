@@ -11,6 +11,7 @@
 // against the real module, not against a copy of it.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("paste-markdown");
@@ -25,7 +26,6 @@ try {
 
 const source = read("app/core/paste-markdown.js");
 const editor = read("app/core/markdown-editor.js");
-const composition = read("app/features/quick-draft-composition.js");
 const manifest = read("tooling/runtime-manifest.mjs");
 
 // The conversion is local by contract: a paste that waits on the network is
@@ -46,7 +46,8 @@ test.assertNotMatches(
   "paste never writes textarea.value directly, which would drop the undo stack"
 );
 
-const context = vm.createContext({ window: {}, DOMParser });
+const context = vm.createContext({ window: {}, DOMParser })
+installTrBridge(context);;
 vm.runInContext(source, context);
 const api = context.window.AISystem6PasteMarkdown;
 test.assert(!!api, "the module installs window.AISystem6PasteMarkdown");
@@ -198,10 +199,35 @@ test.assert(api.pasteShiftOffset(20, { from: 10, to: 12, insertedLength: 40 }) =
 test.assert(api.pasteShiftOffset(11, { from: 10, to: 12, insertedLength: 40 }) === 10, "an offset inside replaced text collapses onto the replacement");
 
 // The Quick Draft body is the one surface with durable line-based positions
-// (protected ranges and adjustment-layer masks), so it has to be told.
-test.assertIncludes(editor, "notePasteLineShift", "the paste reports its line shift to whoever holds line positions");
-test.assertIncludes(composition, "async function notePasteLineShift(", "Quick Draft moves its protected ranges after a paste");
-test.assertIncludes(composition, "runtime.pasteShiftLineRanges(ranges, shift)", "protected ranges are remapped, not left pointing at new text");
-test.assertIncludes(composition, "runtime.pasteShiftLineRanges(layer.mask, shift)", "adjustment-layer masks are remapped too");
+// The classic editor is the caller (app/core/markdown-editor.js, not a TS window):
+// it must report the shift, or the remap below never runs after a real paste.
+test.assertMatches(read("app/core/markdown-editor.js"), /mdeApply\(textarea, \{ from, to, insert, selStart: from \+ insert\.length \}\);[\s\S]{0,240}notePasteLineShift\(textarea, shift\)/, "the paste reports its line shift to whoever holds line positions, right after it applies");
+// (protected ranges and adjustment-layer masks), so it has to be told. The
+// paste reports its line shift; the darkroom remaps both position sets through
+// the shared paste rule.
+{
+  const { createDraftDeskVm } = await import("../helpers/draft-desk-vm.mjs");
+  const runtime = createDraftDeskVm();
+  const project = runtime.addProject("paste-probe", "one\ntwo\nthree\nfour", {
+    protectedRanges: [{ start: 1, end: 1 }, { start: 3, end: 4 }],
+    adjustmentLayers: [{ kind: "mingming", enabled: true, strength: 1, mask: [{ start: 3, end: 3 }] }],
+  });
+  vm.runInContext(read("app/core/paste-markdown.js"), runtime.context);
+  const draft = runtime.controls.get("quick-draft-draft");
+  const pasteApi = runtime.context.window.AISystem6PasteMarkdown;
+  const shift = pasteApi.pasteLineShift("one\ntwo\nthree\nfour", { from: 4, to: 4, insert: "A\nB\nC" });
+  const applied = await runtime.context.window.notePasteLineShift(draft, shift);
+  const expectedRanges = pasteApi.pasteShiftLineRanges([{ start: 1, end: 1 }, { start: 3, end: 4 }], shift);
+  const ranges = runtime.context.protectedRangesSnapshot(project.quickDraft);
+  const layers = runtime.context.adjustmentLayersSnapshot(project.quickDraft);
+  const maskedLayer = layers.find((layer) => layer.kind === "mingming");
+  const expectedMask = pasteApi.pasteShiftLineRanges([{ start: 3, end: 3 }], shift);
+  test.assert(applied === true && JSON.stringify(ranges) !== JSON.stringify([{ start: 1, end: 1 }, { start: 3, end: 4 }]),
+    "Quick Draft moves its protected ranges after a paste");
+  test.assert(JSON.stringify(ranges) === JSON.stringify(expectedRanges),
+    "protected ranges are remapped, not left pointing at new text");
+  test.assert(JSON.stringify(maskedLayer?.mask) === JSON.stringify(expectedMask),
+    "adjustment-layer masks are remapped too");
+}
 
 test.finish();

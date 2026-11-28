@@ -61,11 +61,15 @@ export const coreFiles = [
 ];
 
 export const appModulePaths = [
+  "app/core/seam-hoist.js",
   "app/core/config.js",
+  "app/core/storage-port.js",
   "app/core/app-admissions.js",
   "app/core/humanizer-guidance.js",
   "app/core/system-integrity-guidance.js",
   "app/core/model-roles.js",
+  "app/core/shell-bridge.js",
+  "app/core/api-origin.js",
   "app/core/runtime.js",
   "app/core/instance-resources.js",
   "app/core/service-capabilities.js",
@@ -86,7 +90,6 @@ export const appModulePaths = [
   "app/shared/embedding-route.js",
   "app/shared/derived-index-runtime.js",
   "app/shared/finder-rows.js",
-  "app/core/local-lmstudio-client.js",
   "app/data/menus.js",
   "app/data/system-data.js",
   "app/core/strings.js",
@@ -117,7 +120,28 @@ export const appModulePaths = [
   "app/core/local-model-connection.js",
   "app/core/guest-executor.js",
   "app/core/working-session.js",
+  // The desk's one Preact runtime (packages/desk-islands, stack plan P3):
+  // window.AISystem6Preact, read by every TypeScript bundle. Boot code since
+  // TeachText, a boot window, moved into TypeScript; it installs one frozen
+  // object at load and reads nothing.
+  "app/islands/desk-runtime.js",
+  // The Project Hard Disk window (packages/desk-islands/src/windows/project-disk,
+  // stack plan P3): a boot window in its own eager bundle. Its classic module
+  // sits before the one Preact runtime in this list, so the bundle that draws
+  // it runs right after the runtime, not right after the module.
+  "app/islands/desk-project-disk.js",
+  // The Text Disk window (packages/desk-islands/src/windows/text-disk, stack
+  // plan P3): a boot window in its own eager bundle. Its classic module
+  // (features/file-disk.js) sits before the one Preact runtime in this list and
+  // its file row is a Preact view, so the bundle runs after the runtime, right
+  // after Project Hard Disk's.
+  "app/islands/desk-text-disk.js",
   "app/features/teachtext-accessories.js",
+  // The TeachText window (packages/desk-islands/src/windows/teachtext, stack
+  // plan P3): a boot window in its own eager bundle, run here so its names
+  // exist from this point of the boot bundle on (no earlier boot script calls
+  // them at load). Preact comes from desk-runtime.js above.
+  "app/islands/desk-teachtext.js",
   "app/core/held-place.js",
   "app/core/journey-gates.js",
   "app/core/window-registry.js",
@@ -127,19 +151,53 @@ export const appModulePaths = [
   "app/core/windowshade-entry.js",
   "app/core/window-frame-bars.js",
   "app/features/scrapbook.js",
+  // The Scrapbook window (packages/desk-islands/src/windows/scrapbook, stack
+  // plan P3): a boot window in its own eager bundle, run right after the
+  // classic module whose window half it left. Preact comes from the runtime.
+  "app/islands/desk-scrapbook.js",
+  // The Trash window (packages/desk-islands/src/windows/trash, stack plan P3):
+  // a boot window in its own eager bundle, run right after the Scrapbook
+  // bundle that shares its classic host. Preact comes from the runtime.
+  "app/islands/desk-trash.js",
+  // The static Finder windows (packages/desk-islands/src/windows/finder, stack
+  // plan P3): Finder / System Folder, Startup Disk, Help Folder, Applications
+  // and the demonstration Project Disks, drawn through one renderer that left
+  // app.js. Their item data stays in the desk.
+  "app/islands/desk-finder.js",
   "app/features/export-import.js",
+  // The Import Utility window (packages/desk-islands/src/windows/import-utility,
+  // stack plan P3): a boot window in its own eager bundle, run right after the
+  // classic module whose window half it left. It paints through the classic
+  // eager seam, so it reads no Preact.
+  "app/islands/desk-import-utility.js",
   "app/features/documents-chat.js",
+  // The Documents window (packages/desk-islands/src/windows/documents, stack
+  // plan P3): a boot window in its own eager bundle, run right after the
+  // classic module whose window half it left. Preact comes from the runtime.
+  "app/islands/desk-documents.js",
   "app/features/translation.js",
   "app/features/selection-services.js",
   "app/core/docmap-entry.js",
   "app/features/writer-guide.js",
+  // The Context Panel window (packages/desk-islands/src/windows/context-panel,
+  // stack plan P3): a boot window in its own eager bundle, run before
+  // desktop-tools.js and actions.js, which name its installed functions.
+  "app/islands/desk-accessories.js",
   "app/features/desktop-tools.js",
   "app/core/actions.js",
+  // The Review Desk window (packages/desk-islands/src/windows/review-desk,
+  // stack plan P3): a boot window in its own eager bundle, run right after the
+  // classic module whose Review Desk half it left. Its names exist from this
+  // point of the boot bundle on; Preact comes from desk-runtime.js above.
+  "app/islands/desk-review-desk.js",
   "app/core/chat-messages.js",
   "app/core/context-retrieval.js",
   "app/core/derived-index-queue.js",
-  "app/core/writing-agent-coordinator.js",
   "app/features/reader.js",
+  // The Reader window (packages/desk-islands/src/windows/reader, stack plan
+  // P3): a boot window in its own eager bundle, run right after the classic
+  // module whose window half it left. Preact comes from desk-runtime.js above.
+  "app/islands/desk-reader.js",
   "app/core/dom-handles.js",
   "app/core/wireup.js",
   "app/core/boot.js",
@@ -148,10 +206,21 @@ export const appModulePaths = [
 
 export const lazyRuntimePaths = [
   "app/vendor/stream-markdown-parser.global.js",
+  "app/core/local-lmstudio-client.js",
+  // The Writing Agent's browser coordinator (its tool registry and the run
+  // loop) travels with the first model call: runWritingTask is an eager stub
+  // in config.js that loads it and calls through. The pure runtime it drives
+  // (app/shared/writing-agent-runtime.js) stays eager, because chat-messages
+  // reads its call budget on every model call, not only the agent's.
+  "app/core/writing-agent-coordinator.js",
+  // Get More: Applications' installed/available view (plan step 6). Only the
+  // folder path and its loader ride the boot; the view, its user-apps loader
+  // and its sheet are lazy.
+  "app/features/get-more.js",
+  "app/features/user-apps.js",
   // Full screen's slide between spaces, the bottom-edge Dock and Lion's exit
   // button; requested by window-fullscreen.js in an era that has full screen.
   "app/core/window-fullscreen-space.js",
-  "app/features/aaron-blog.js",
   // 文思泉涌: the blog writing studio (P1). Same laziness lane as the reader
   // beside it — only the admission row rides the boot.
   "app/features/wensi-quanyong.js",
@@ -162,6 +231,7 @@ export const lazyRuntimePaths = [
   "app/core/tinyjs-shell.js",
   "app/features/clio-stage-audit.js",
   "app/features/built-in-model-door.js",
+  "app/features/ios-app-switches.js",
   "app/core/agent-cloud-providers.js",
   "app/features/cliotalk-agent-cloud.js",
   "app/vendor/unified-spec/contracts-install.js",
@@ -289,7 +359,6 @@ export const lazyRuntimePaths = [
   "app/features/odf-import.js",
   // N9: the iWork original-page fetch and 建副本 flow ride ensureIworkReadingModule.
   "app/features/iwork-reading.js",
-  "app/features/bureaucracy-meme.js",
   "app/features/reader-pages.js",
   "app/core/pdf-organize.js",
   "app/features/reader-organize.js",
@@ -314,7 +383,6 @@ export const lazyRuntimePaths = [
   // window are its only callers, and each loader names it; the boot keeps the
   // command half actions.js reaches (outlineTreeMove/Promote/Demote).
   "app/core/markdown-outline.js",
-  "app/features/rebuild-flow.js",
   "app/features/outline-claim.js",
   "app/features/mingming-lens.js",
   "app/features/slides-export.js",
@@ -344,20 +412,6 @@ export const lazyRuntimePaths = [
   "app/features/extensions-library.js",
   "app/features/about-this-mac.js",
   "app/features/clio-paint.js",
-  "app/features/one-more-tune.js",
-  "app/features/one-more-tune-wheel.js",
-  "app/features/one-more-take.js",
-  "app/core/pot-world.js",
-  "app/features/rootline-core.js",
-  "app/features/rootline-pot.js",
-  "app/features/rootline-view.js",
-  "app/features/rootline.js",
-  "app/features/joyride-core.js",
-  "app/features/joyride-rail.js",
-  "app/features/joyride-bus.js",
-  "app/features/joyride-traffic.js",
-  "app/features/joyride-radio.js",
-  "app/features/joyride.js",
   "app/features/stickies.js",
   "app/features/sideask-pad.js",
   "app/features/liquid-cover-model.js",
@@ -413,44 +467,18 @@ export const lazyRuntimePaths = [
   "app/features/quick-draft-tracks.js",
   "app/features/quick-draft-listen.js",
   "app/features/quick-draft-handoff.js",
-  "app/features/cmf-motion.js",
-  "app/features/cmf-usdz-export.js",
-  "app/features/cmf-studio.js",
   "app/core/persistence-adopt-bases.js",
   "app/features/image-prompt-runtime.js",
   "app/features/image-prompt-studio.js",
   "app/features/soundscape.js",
   "app/features/theme-authoring.js",
   "app/features/theme-lab.js",
-  "app/vendor/micropolis/micropolis-engine.js",
-  "app/features/micropolis-views.js",
-  "app/features/micropolis-audio.js",
-  "app/features/micropolis-scenarios.js",
-  "app/features/micropolis.js",
-  "app/features/city-demand-gauge.js",
-  "app/features/openttd.js",
-  "app/features/bonsai-translations.js",
-  "app/features/bonsai-city-sim.js",
   // The mayor's bill for a Rootline plan: pure, and only the Bonsai window and
   // its contracts load it.
-  "app/core/basin-flip-pot.js",
-  "app/features/bonsai-sc2-codec.js",
-  "app/features/bonsai-micropolis-codec.js",
-  "app/features/bonsai-micropolis-export.js",
-  "app/features/bonsai-osm-import.js",
   "app/features/micropolis-cty-codec.js",
-  "app/features/bonsai-catalog.js",
-  "app/features/bonsai-audio.js",
-  "app/features/bonsai-save-worker-manager.js",
-  "app/features/bonsai-repository.js",
-  "app/features/bonsai-renderer.js",
-  "app/generated/bonsai-atlas.js",
-  "app/features/bonsai-renderer-canvas.js",
-  "app/features/bonsai-renderer-voxel.js",
-  "app/features/bonsai-city.js",
-  "app/features/doom.js",
-  "app/features/mingwen.js",
-  "app/features/endfield-terminal.js",
+  "app/features/app-bridge-host.js",
+  "app/features/app-services.js",
+  "app/features/extracted-apps.js",
   "app/features/time-machine-engine.js",
   "app/features/time-machine.js",
   "app/features/video-transcript.js",
@@ -483,6 +511,32 @@ export const lazyRuntimePaths = [
   "app/core/storyboard-ascii.js",
   // Break-UI data switch: localhost + ?data= only; its fixtures are git-ignored.
   "app/dev/data-switch.js",
+  // The desk's TypeScript + Preact islands and lazy windows (stack plan P3),
+  // generated from packages/desk-islands. The one Preact runtime they take it
+  // from rides the boot bundle (appModulePaths). See
+  // internal/plans/P3-TS-WINDOW-TEMPLATE.md.
+  "app/islands/desk-islands.js",
+  // The lazy applications moved into TypeScript, one bundle each so opening
+  // one parses that application only (packages/desk-islands/bundles.mjs).
+  "app/islands/desk-clio-chart.js",
+  "app/islands/desk-clio-stage.js",
+  "app/islands/desk-clio-paint.js",
+  "app/islands/desk-liquid-cover.js",
+  "app/islands/desk-wensi-quanyong.js",
+  "app/islands/desk-clio-write.js",
+  "app/islands/desk-clio-project.js",
+  "app/islands/desk-cliotalk-agent.js",
+  "app/islands/desk-cliotalk-shell.js",
+  "app/islands/desk-cliotalk-cloud.js",
+  "app/islands/desk-quick-draft.js",
+  // The seven small windows (Calculator, Writing Bell, Puzzle, Note Pad,
+  // Clipboard, Project Info, Notification Center; owner ruling 3, 2026-11-27):
+  // one lazy bundle, ensured by their window records and preloaded when the
+  // desk goes idle (ensureDeskSmallWindowsModule in app/core/config.js).
+  "app/islands/desk-small-windows.js",
+  // The extracted-app bridge host (P4 pre batch 10), ahead of its installer in
+  // ensureAppHost.
+  "app/islands/desk-app-bridge-host.js",
 ];
 
 export const lazyStartupExclusions = [

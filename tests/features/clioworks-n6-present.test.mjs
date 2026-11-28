@@ -27,13 +27,14 @@
 // with the real edit history and the real translation tables; the menus, the
 // shortcut row, the lazy sheet and the floppy boundary are read as source facts.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
 import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { bootClioStageDesk, DESK_DECK } from "../helpers/clio-stage-desk.mjs";
 
 const test = createFeatureTest("clioworks-n6-present");
-const clioStageSource = read("app/features/clio-stage.js");
 const showSource = read("app/features/clio-stage-show.js");
 const nativeSource = read("app/features/clio-stage-native.js");
 const bootConfig = read("app/core/config.js");
@@ -55,17 +56,26 @@ test.assert(/submenu\("menu_view", \[[\s\S]*?menuItem\("clio-stage-cue", "cue_vi
 test.assert(/\{ id: "clio-stage-present", key: "p", shift: true, action: "clio-stage-present", display: "⇧⌘P",[^}]*scope: \["clioStage"\] \},/.test(actions),
   "⇧⌘P starts the show and is scoped to ClioStage (⌘P stays the browser's print)");
 
-for (const action of ["clio-stage-present", "clio-stage-overview"]) {
-  test.assertIncludes(clioStageSource, `"${action}"`, `ClioStage registers ${action}`);
-  test.assertIncludes(menus, `menuItem("${action}"`, `the menu offers ${action}`);
+// 放映 / 页面总览 availability, asked of the real ClioStage window on the booted desk.
+{
+  const desk = await bootClioStageDesk();
+  const { w: dw, vm: dvm } = desk;
+  const available = (name) => {
+    dvm.run('window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("clioStage"))');
+    return dw.AISystem6Runtime.getCommand(name).isAvailable();
+  };
+  test.assert(!available("clio-stage-present") && !available("clio-stage-overview"), "放映 and 页面总览 are grey with no deck open");
+  await desk.openDeck();
+  test.assert(available("clio-stage-present") && available("clio-stage-overview"), "both are live on a finished deck");
+  test.assert(await dw.AISystem6ClioStage.startShow() === true && dw.AISystem6ClioStage.showState().active === true, "(setup) the show is up");
+  test.assert(!available("clio-stage-present"), "放映 greys while already showing");
+  test.assert(!available("clio-stage-overview"), "页面总览 greys while the show is up (the overview lives outside it)");
+  dw.AISystem6ClioStage.endShow();
+  test.assert(available("clio-stage-present") && available("clio-stage-overview"), "both come back when the show ends");
+  dw.AISystem6ClioStage.showStreaming(`${DESK_DECK}\n---\n\n## Three, half written`, { label: "Arriving deck" });
+  test.assert(!available("clio-stage-present"), "放映 greys while the deck is still arriving");
+  test.assert(available("clio-stage-overview"), "页面总览 stays live on the pages that have arrived");
 }
-test.assert(/case "clio-stage-present":\s*\n\s*return !clioStageShow\.active && !clioStageState\.source\?\.streaming && !!clioStageState\.parsed\?\.slides\?\.length;/.test(clioStageSource),
-  "放映 greys while already showing and while the deck is still arriving");
-test.assert(/case "clio-stage-overview":\s*\n\s*return !clioStageShow\.active && !!clioStageState\.parsed\?\.slides\?\.length;/.test(clioStageSource),
-  "页面总览 greys while the show is up (the overview lives outside it)");
-test.assertIncludes(clioStageSource, "&& !source.streaming && !clioStageShow.active && clioStageModel())",
-  "the show is read-only: every edit command is refused at clioStageCanEdit's one door");
-test.assertIncludes(clioStageSource, "if (clioStageShow.active) return;", "the show layer owns the keyboard while it is up");
 
 // The sheet rides the ClioWorks editors' lazy bundle; the boot never pays.
 test.assertIncludes(manifestSource, '"styles/84-clio-write.css", "styles/84-clio-stage-show.css"]', "the show sheet rides the clio-chart lazy bundle");
@@ -122,10 +132,6 @@ test.assertIncludes(nativeSource, "if (action === 'clio-stage-present') return a
   "the native module answers the delegated availability");
 test.assertIncludes(nativeSource, "if (action === 'clio-stage-present') return active.surface.runCommand('present');",
   "and the delegated run");
-test.assertIncludes(clioStageSource, "window.AISystem6ClioStageNative.commandAvailable?.(action) === true",
-  "clio-stage.js hands 放映/总览 availability to the native surface while it owns the window");
-test.assertIncludes(clioStageSource, "window.AISystem6ClioStageNative.runCommand?.(action)",
-  "and hands the two runs over with it");
 // The overview's drag is one named undo step in the adapter's own model.
 test.assertIncludes(nativeSource, "adapter.transact('slide-move'",
   "the overview's reorder is one named transaction in the adapter (one Undo takes it back)");
@@ -228,11 +234,21 @@ async function makeWorld() {
     docMapSourceWithRange: () => null,
     registerAskBarSource: () => {},
     registerEditHistory: () => {},
+    // The page's window manager answers these; the layer world has one window,
+    // so these are the same two lookups it performs.
+    getWindow: (name) => doc.querySelector(`[data-window="${name}"]`),
+    getActiveEditableElement: () => null,
     chatFiles: [],
     markDeskDirty: () => {},
     saveDeskState: () => {},
     renderDocuments: () => {},
     renderProjectDisks: () => {},
+    setTimeout,
+    clearTimeout,
+    queueMicrotask,
+    TextDecoder,
+    AbortController,
+    location: { hash: "", pathname: "/", search: "" },
   };
   win.setInterval = (callback) => { intervals.push(callback); return intervals.length; };
   win.clearInterval = () => {};
@@ -240,10 +256,24 @@ async function makeWorld() {
     win.getComputedStyle = () => ({ getPropertyValue: () => "", paddingBottom: "0px", fontSize: "16px" });
   }
   win.AISystem6SlideThemes = themeContext.window.AISystem6SlideThemes;
+  const layerWindowManager = {
+    getWindow: (name) => doc.querySelector(`[data-window="${name}"]`),
+    getWindowInstance: (name, instance = "main") => instance === "main"
+      ? doc.querySelector(`[data-window="${name}"]:not([data-window-instance])`)
+      : doc.querySelector(`[data-window="${name}"][data-window-instance="${instance}"]`),
+    isOpen: (name) => {
+      const element = doc.querySelector(`[data-window="${name}"]`);
+      return Boolean(element) && !element.classList.contains("is-hidden");
+    },
+    list: () => Array.from(doc.querySelectorAll(".window[data-window]:not(.is-hidden)")),
+  };
+  win.AISystem6WindowManager = layerWindowManager;
+  context.AISystem6WindowManager = layerWindowManager;
   win.AISystem6Runtime = { registerApplication: (app) => { registered[app.id] = app; } };
   context.__part = "vm-part2";
   vm.runInContext(read("app/core/edit-history.js"), vm.createContext({ window: win, console }));
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
   // The show layer is shared machinery beneath clio-stage.js (must-fix 2); it
   // reads t through the window, as the desk's scripts do.
   win.t = context.t;
@@ -251,7 +281,15 @@ async function makeWorld() {
   // its page shell through the html`` helper.
   vm.runInContext(read("app/core/strings.js"), context);
   vm.runInContext(showSource, context);
-  vm.runInContext(clioStageSource, context);
+  // The window is TypeScript now: its loader line is the Preact runtime, the
+  // islands bundle that holds it, then the module that installs it.
+  vm.runInContext(read("app/islands/desk-runtime.js"), context, { filename: "app/islands/desk-runtime.js" });
+  // This world's `window` is its own object, so the bundle's externals need the
+  // same object under the global name a page gives them.
+  context.AISystem6Preact = win.AISystem6Preact;
+  for (const file of ["app/islands/desk-clio-stage.js", "app/features/clio-stage.js"]) {
+    vm.runInContext(read(file), context, { filename: file });
+  }
   const stage = win.AISystem6ClioStage;
   const opened = await stage.load({ markdown: DECK, title: "季度汇报.md", temporary: true });
   if (opened !== true) throw new Error("the deck did not open in the layer world");
@@ -294,22 +332,22 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
   test.assert(stage.showState().index === 2, "the last page holds");
   press(world, root, "ArrowLeft");
   test.assert(stage.showState().index === 1, "← goes back");
-  test.assert(stateOf(world, "clioStageState.index") === 0, "the deck itself stays on the page the writer left (the window route stood down)");
+  test.assert(stateOf(world, "window.AISystem6ClioStage.auditContext().state.index") === 0, "the deck itself stays on the page the writer left (the window route stood down)");
   doc.querySelector(".clio-stage-show-audience").dispatchEvent(new win.Event("click", { bubbles: true }));
   test.assert(stage.showState().index === 2, "a click on the stage advances, the way a show has always gone");
 
   // 3. Read-only: the deck's text cannot be touched from the show.
-  const markdownBefore = stateOf(world, "clioStageState.source.markdown");
+  const markdownBefore = stateOf(world, "window.AISystem6ClioStage.auditContext().state.source.markdown");
   test.assert(stage.canEdit() === false, "no edit session can open while the show is up");
   test.assert(stage.addSlide() === false && stage.duplicateSlide() === false && stage.deleteSlide() === false && stage.movePage(0, 1) === false,
     "the deck's page commands are all refused");
-  test.assert(stateOf(world, "clioStageState.source.markdown") === markdownBefore,
+  test.assert(stateOf(world, "window.AISystem6ClioStage.auditContext().state.source.markdown") === markdownBefore,
     "turning pages and refusing edits never touches the deck's Markdown");
 
   // 4. Esc and ⌘. both end the show, and the deck returns to the page it was left on.
   press(world, root, "Escape");
   test.assert(stage.showState().active === false && !doc.querySelector(".clio-stage-show"), "Esc ends the show and takes the overlay down");
-  test.assert(stateOf(world, "clioStageState.index") === 0, "the deck is back where the writer left it (原位)");
+  test.assert(stateOf(world, "window.AISystem6ClioStage.auditContext().state.index") === 0, "the deck is back where the writer left it (原位)");
   test.assert(stage.canEdit() === true, "editing is possible again the moment the show is down");
   await stage.startShow();
   press(world, doc.querySelector(".clio-stage-show"), ".", { metaKey: true });
@@ -326,7 +364,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
   test.assert(!!doc.querySelector(".clio-stage-show-console"), "the console is drawn: current page big");
   test.assert(printedPages(world, ".clio-stage-show-console").length === 2,
     "the current page and the next page are both mounted, the next one small");
-  const notesAt = (index) => stage.parse(stateOf(world, "clioStageState.source.markdown")).slideMeta[index].notes;
+  const notesAt = (index) => stage.parse(stateOf(world, "window.AISystem6ClioStage.auditContext().state.source.markdown")).slideMeta[index].notes;
   test.assert(doc.querySelector(".clio-stage-show-notes-body").innerHTML === `<p>${notesAt(0)}</p>`,
     "the notes come from the deck's own model for the page in front");
   press(world, doc.querySelector(".clio-stage-show"), "ArrowRight");
@@ -401,22 +439,22 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
   test.assert(printedPages(world, ".clio-stage-overview-grid").length === 3,
     "each thumbnail is the printed page itself, scaled");
   cards[1].dispatchEvent(new win.Event("click", { bubbles: true }));
-  test.assert(stateOf(world, "clioStageState.index") === 1 && stateOf(world, "clioStageState.mode") === "slide",
+  test.assert(stateOf(world, "window.AISystem6ClioStage.auditContext().state.index") === 1 && stateOf(world, "window.AISystem6ClioStage.auditContext().state.mode") === "slide",
     "a click goes back to editing on that page");
   stage.setMode("overview");
 
   // Reordering is the deck model's own one named step; a plain arrow is not it.
-  const orderBefore = stateOf(world, "clioStageState.source.markdown");
-  const orderOf = () => stage.parse(stateOf(world, "clioStageState.source.markdown")).slides;
+  const orderBefore = stateOf(world, "window.AISystem6ClioStage.auditContext().state.source.markdown");
+  const orderOf = () => stage.parse(stateOf(world, "window.AISystem6ClioStage.auditContext().state.source.markdown")).slides;
   press(world, [...doc.querySelectorAll(".clio-stage-overview-card")][0], "ArrowRight");
   test.assert(orderOf()[0].includes("# One"), "a plain → on a card is nothing (the reorder needs Alt)");
   press(world, [...doc.querySelectorAll(".clio-stage-overview-card")][0], "ArrowRight", { altKey: true });
   test.assert(orderOf()[0].includes("## Two") && orderOf()[1].includes("# One") && orderOf().length === 3,
     "Alt+→ moves the first page after the second (the deck model's own move)");
-  test.assert(stage.canUndo() === true && stateOf(world, "clioStageState.history.undoLabel()") === "edit_step_move_page",
+  test.assert(stage.canUndo() === true && stateOf(world, "window.AISystem6ClioStage.auditContext().state.history.undoLabel()") === "edit_step_move_page",
     "the reorder is one named step, the same one the rail uses");
   stage.undo();
-  test.assert(stateOf(world, "clioStageState.source.markdown") === orderBefore, "one Undo takes the reorder back");
+  test.assert(stateOf(world, "window.AISystem6ClioStage.auditContext().state.source.markdown") === orderBefore, "one Undo takes the reorder back");
 
   // 放映 from a card starts the show on that page.
   stage.setMode("overview");
@@ -433,8 +471,8 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
   const overviewButton = [...doc.querySelectorAll(".clio-stage-show-button")].find((button) => button.textContent === zhTable.clio_stage_overview);
   test.assert(!!overviewButton, "the presenter console carries a 页面总览 button");
   overviewButton.dispatchEvent(new win.Event("click", { bubbles: true }));
-  test.assert(stage.showState().active === false && stateOf(world, "clioStageState.mode") === "overview"
-    && stateOf(world, "clioStageState.index") === 1,
+  test.assert(stage.showState().active === false && stateOf(world, "window.AISystem6ClioStage.auditContext().state.mode") === "overview"
+    && stateOf(world, "window.AISystem6ClioStage.auditContext().state.index") === 1,
     "it ends the show and opens the overview on the page the show was on");
 
   // 11. The menu rows answer through the registered availability, real function, real DOM.
@@ -446,6 +484,38 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
     "页面总览 is grey while the show is up (the overview lives outside it)");
   stage.endShow();
   test.assert(presentAvailable() === true, "and live again the moment it is down");
+
+  // 12. The show is read-only and owns the keyboard; the native surface's own
+  // two commands are delegated while it owns the window.
+  stage.setMode("slide");
+  test.assert(stage.auditContext().state.index === 1, "(setup) the deck is on its second page");
+  await stage.startShow();
+  const readOnlyWhileShowing = stage.canEdit();
+  const indexBeforeKey = stateOf(world, "window.AISystem6ClioStage.auditContext().state.index");
+  stage.handleKeydown({ key: "ArrowRight", preventDefault: () => {}, target: doc.body });
+  const indexDuringShow = stateOf(world, "window.AISystem6ClioStage.auditContext().state.index");
+  await stage.endShow();
+  const editableAfter = stage.canEdit();
+  test.assert(readOnlyWhileShowing === false && editableAfter === true,
+    "the show is read-only: every edit command is refused at clioStageCanEdit's one door");
+  stage.handleKeydown({ key: "ArrowRight", preventDefault: () => {}, target: doc.body });
+  const indexAfterShow = stateOf(world, "window.AISystem6ClioStage.auditContext().state.index");
+  test.assert(indexDuringShow === indexBeforeKey && indexAfterShow !== indexBeforeKey,
+    "the show layer owns the keyboard while it is up");
+
+  win.AISystem6ClioStageNative = {
+    current: () => true,
+    commandAvailable: (action) => action === "clio-stage-present",
+    runCommand: (action) => { win.__nativeRun = action; return "native-run"; },
+  };
+  test.assert(
+    win.clioStageCommandAvailable("clio-stage-present") === true
+      && win.clioStageCommandAvailable("clio-stage-next") === false
+      && win.runClioStageRuntimeCommand("clio-stage-present") === "native-run"
+      && win.__nativeRun === "clio-stage-present",
+    "clio-stage.js hands 放映/总览 availability and the two runs to the native surface while it owns the window",
+  );
+  delete win.AISystem6ClioStageNative;
 }
 
 /* ---- Part 3: the same three features on the native pptx surface (must-fix 2) - */
@@ -660,5 +730,6 @@ const pressOn = (world, target, key, { metaKey = false, altKey = false } = {}) =
     world.restore();
   }
 }
+
 
 test.finish();

@@ -1,8 +1,81 @@
+// @ts-check
+(() => {
+  // Names other files still read as bare globals (see types/seam-exports.d.ts).
+  /** @type {any} */ (window).writingStudioExplanationLens = writingStudioExplanationLens;
+  /** @type {any} */ (window).writingStudioEli5Block = writingStudioEli5Block;
+  /** @type {any} */ (window).resolveWritingTaskGenre = resolveWritingTaskGenre;
+  /** @type {any} */ (window).resolveWritingEditorialContract = resolveWritingEditorialContract;
+  /** @type {any} */ (window).writingEditorialContractBlock = writingEditorialContractBlock;
+  /** @type {any} */ (window).validateWritingEditorialLocks = validateWritingEditorialLocks;
+  /** @type {any} */ (window).captureWritingRouteTarget = captureWritingRouteTarget;
+  /** @type {any} */ (window).captureSectionDraftTarget = captureSectionDraftTarget;
+  /** @type {any} */ (window).getTeachTextSurface = getTeachTextSurface;
+  /** @type {any} */ (window).syncTeachTextSurfacePreviewToggle = syncTeachTextSurfacePreviewToggle;
+  /** @type {any} */ (window).toggleTeachTextSurfacePreview = toggleTeachTextSurfacePreview;
+  /** @type {any} */ (window).getMeaningfulOutlineSections = getMeaningfulOutlineSections;
+  /** @type {any} */ (window).manuscriptOwnsDocument = manuscriptOwnsDocument;
+  /** @type {any} */ (window).sectionDraftsAreLockedProjection = sectionDraftsAreLockedProjection;
+  /** @type {any} */ (window).applyManuscriptEditability = applyManuscriptEditability;
+  /** @type {any} */ (window).linkedManuscriptTitle = linkedManuscriptTitle;
+  /** @type {any} */ (window).getOutlineSelectionText = getOutlineSelectionText;
+  /** @type {any} */ (window).selectedOutlineDraftBlock = selectedOutlineDraftBlock;
+  /** @type {any} */ (window).draftMatchesSection = draftMatchesSection;
+  /** @type {any} */ (window).ensureDraftForOutlineBlock = ensureDraftForOutlineBlock;
+  /** @type {any} */ (window).stampOutlineSectionIds = stampOutlineSectionIds;
+  /** @type {any} */ (window).syncDraftsFromProjectOutline = syncDraftsFromProjectOutline;
+  /** @type {any} */ (window).shouldSyncProjectOutlineAsManuscript = shouldSyncProjectOutlineAsManuscript;
+  /** @type {any} */ (window).syncLinkedTeachTextFromProject = syncLinkedTeachTextFromProject;
+  /** @type {any} */ (window).previewLinkedTeachTextManuscript = previewLinkedTeachTextManuscript;
+  /** @type {any} */ (window).scrollRatioForElement = scrollRatioForElement;
+  /** @type {any} */ (window).setElementScrollRatio = setElementScrollRatio;
+  /** @type {any} */ (window).syncLinkedManuscriptScrollFrom = syncLinkedManuscriptScrollFrom;
+  /** @type {any} */ (window).syncDraftDomFromProject = syncDraftDomFromProject;
+  /** @type {any} */ (window).currentSectionDraftContext = currentSectionDraftContext;
+  /** @type {any} */ (window).applySectionDraftMarkdown = applySectionDraftMarkdown;
+  /** @type {any} */ (window).confirmAndApplySectionDraft = confirmAndApplySectionDraft;
+  /** @type {any} */ (window).syncTeachTextToLinkedProjectMarkdown = syncTeachTextToLinkedProjectMarkdown;
+  /** @type {any} */ (window).markTeachTextAiAssisted = markTeachTextAiAssisted;
+  /** @type {any} */ (window).selectEnsuredDraftRef = selectEnsuredDraftRef;
+  /** @type {any} */ (window).ensureTeachTextSurfaceProject = ensureTeachTextSurfaceProject;
+  /** @type {any} */ (window).openOutlineSurface = openOutlineSurface;
+  /** @type {any} */ (window).advanceQuestionSheetToOutline = advanceQuestionSheetToOutline;
+  /** @type {any} */ (window).advanceOutlineToSectionDrafts = advanceOutlineToSectionDrafts;
+  /** @type {any} */ (window).advanceDraftsToManuscript = advanceDraftsToManuscript;
+  /** @type {any} */ (window).advanceManuscriptToReview = advanceManuscriptToReview;
+  /** @type {any} */ (window).returnDocumentToSectionDrafts = returnDocumentToSectionDrafts;
+  /** @type {any} */ (window).openWritingFlowWindows = openWritingFlowWindows;
+  /** @type {any} */ (window).updateOutlineSectionStatus = updateOutlineSectionStatus;
+  /** @type {any} */ (window).estimateVoiceoverSeconds = estimateVoiceoverSeconds;
+  /** @type {any} */ (window).shortRebuildText = shortRebuildText;
+  /** @type {any} */ (window).inferRebuildTitle = inferRebuildTitle;
+  /** @type {any} */ (window).getReaderClipOutlineContext = getReaderClipOutlineContext;
+  /** @type {any} */ (window).draftOutlineSection = draftOutlineSection;
+  /** @type {any} */ (window).eli5RewriteSection = eli5RewriteSection;
+  /** @type {any} */ (window).eli5ReviewSection = eli5ReviewSection;
+  /** @type {any} */ (window).oneSentenceRewriteSection = oneSentenceRewriteSection;
+  /** @type {any} */ (window).oneSentenceCheckSection = oneSentenceCheckSection;
+  /** @type {any} */ (window).applyOutlineTreeEdit = applyOutlineTreeEdit;
+  /** @type {any} */ (window).addOutlineSection = addOutlineSection;
+  /** @type {any} */ (window).draftSelectedOutlineSection = draftSelectedOutlineSection;
+  /** @type {any} */ (window).createManualSectionDraft = createManualSectionDraft;
+  /** @type {any} */ (window).toggleWritingExplanationLens = toggleWritingExplanationLens;
+  /** @type {any} */ (window).insertQuestionTemplate = insertQuestionTemplate;
 // Feature module: writing-flow.
 
 // Loaded before app.js as a classic script; shares the AI System 6 global scope.
 
+// One module-level binding of the desk-state save keeps the many calls from
+// spelling out the full namespace in the boot bundle (floppy budget); the
+// namespace's arrow still resolves the live function on every call.
+const saveF = window.AISystem6DeskState.saveDeskState;
+
 window.AISystem6WritingFlowLoaded = true;
+// The writing-route windows that are TypeScript (Outline, Section Drafts,
+// Question Sheet; packages/desk-islands) appear with the route, not with their
+// bundle: the loader brings app/islands/desk-islands.js in first, and this puts
+// their names on window before anything below calls them. Absent only where a
+// contract loads this file alone.
+window.AISystem6DeskIslands?.installWritingRouteWindows();
 
 function writingStudioExplanationLens() {
   const project = getActiveProject();
@@ -21,6 +94,10 @@ function writingStudioExplanationLens() {
     };
 }
 
+/**
+ * @param {any} [language]
+ * @returns {any}
+ */
 function writingStudioEli5Block(language = currentLanguage) {
   const lens = writingStudioExplanationLens();
   if (lens.enabled !== true) return "";
@@ -41,6 +118,11 @@ function writingStudioEli5Block(language = currentLanguage) {
 
 // A request freezes the editorial choice once. Author identity and the ELI5
 // lens do not turn an article into a video; an explicit task/medium does.
+/**
+ * @param {any} [project]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function resolveWritingTaskGenre(project, options = {}) {
   const supplied = options.editorialContract || options.contract || {};
   const taskMedium = String(options.genre || supplied.genre || "").trim();
@@ -55,9 +137,14 @@ function resolveWritingTaskGenre(project, options = {}) {
     "technical-document": "technical-document", technical: "technical-document", 技术规范: "technical-document", 技术长文: "technical-document",
     "ui-copy": "ui-copy", other: "other",
   };
-  return genres[String(requested).toLowerCase()] || "";
+  return /** @type {Record<string, string>} */ (genres)[String(requested).toLowerCase()] || "";
 }
 
+/**
+ * @param {any} [project]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function resolveWritingEditorialContract(project, options = {}) {
   const supplied = options.editorialContract || options.contract || {};
   const questions = String(options.questions || "");
@@ -67,10 +154,10 @@ function resolveWritingEditorialContract(project, options = {}) {
   const lockEntries = Array.isArray(locks) ? locks : Object.entries(locks).map(([target, value]) => ({ target, value }));
   for (const lock of lockEntries) {
     const value = typeof lock === "string" ? lock : lock?.exactText ?? lock?.value;
-    const titleList = ["sections", "sectionTitles"].includes(lock?.target) && Array.isArray(value) && value.every((title) => typeof title === "string");
+    const titleList = ["sections", "sectionTitles"].includes(lock?.target) && Array.isArray(value) && value.every((/** @type {any} */ title) => typeof title === "string");
     if (typeof value !== "string" && !titleList) throw new Error("author-lock-unbound: resolve the locked target's exact text or section titles before generating.");
   }
-  const labelled = (names) => questions.match(new RegExp(`^(?:#{1,6}\\s*)?(?:${names})\\s*[:：]\\s*(.+)$`, "mi"))?.[1]?.trim() || "";
+  const labelled = (/** @type {any} */ names) => questions.match(new RegExp(`^(?:#{1,6}\\s*)?(?:${names})\\s*[:：]\\s*(.+)$`, "mi"))?.[1]?.trim() || "";
   const voice = options.voiceIntent || supplied.voiceIntent || project?.editorialTask?.voiceIntent || project?.editorialPlan?.voiceIntent || {};
   // These are independent task choices. A named recipient never changes the
   // speaker, style or medium, and a style label never invents firsthand history.
@@ -88,13 +175,22 @@ function resolveWritingEditorialContract(project, options = {}) {
   });
 }
 
+/**
+ * @param {any} [contract]
+ * @returns {any}
+ */
 function writingEditorialContractBlock(contract) {
   return `EDITORIAL CONTRACT (same for generation and repair):\n${JSON.stringify(contract)}\nAuthor, recipient, voice and medium are independent. A recipient is not the narrator. Preserve the source voice unless a voice change is explicitly requested. Aaron's voice can retain historical depth, technical precision, personal observation and restrained literary expression; Luoluo's voice leads an equal exploration with the audience, using discovery and complementary visuals/narration rather than catchphrase mimicry. Either voice can serve either medium. For handoff or adaptation, retain original attribution, evidence limits and firsthand ownership; prepare only the requested candidate, never silently replace or merge both authors' originals, and leave creative choices to its author. Do not fabricate either person's experiences. Use this task's medium and output language. Preserve explicit author locks; facts contradicted by sources require a separate correction proposal, never an invisible rewrite of a lock. ## headings are draftable sections; ### headings are legal subsections. Choose the number of sections the material needs. Output only the requested candidate; workflow explanations and research diagnostics belong outside its body.`;
 }
 
+/**
+ * @param {any} [markdown]
+ * @param {any} [contract]
+ * @returns {any}
+ */
 function validateWritingEditorialLocks(markdown, contract = {}) {
   const text = String(markdown || "");
-  const headings = [...text.matchAll(/^##\s+(.+)$/gm)].map((match) => match[1].replace(/\s*\{#[0-9a-f]{6}\}\s*$/i, "").trim());
+  const headings = [...text.matchAll(/^##\s+(.+)$/gm)].map((/** @type {any} */ match) => match[1].replace(/\s*\{#[0-9a-f]{6}\}\s*$/i, "").trim());
   const locks = Array.isArray(contract.locks) ? contract.locks : Object.entries(contract.locks || {}).map(([target, value]) => ({ target, value }));
   for (const entry of locks) {
     const lock = typeof entry === "string" ? { target: "text", value: entry } : entry;
@@ -114,6 +210,10 @@ function validateWritingEditorialLocks(markdown, contract = {}) {
   return text;
 }
 
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function captureWritingRouteTarget(project = getActiveProject()) {
   return Object.freeze({
     projectId: String(project?.id || ""),
@@ -123,6 +223,10 @@ function captureWritingRouteTarget(project = getActiveProject()) {
   });
 }
 
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function writingRouteTargetMatches(target) {
   const project = getActiveProject();
   return Boolean(project && target && String(project.id) === target.projectId
@@ -131,6 +235,10 @@ function writingRouteTargetMatches(target) {
     && String(typeof questionSheetBodyInput !== "undefined" ? questionSheetBodyInput?.value ?? project.questionSheet ?? "" : project.questionSheet || "") === target.questionSheet);
 }
 
+/**
+ * @param {any} [context]
+ * @returns {any}
+ */
 function captureSectionDraftTarget(context) {
   return Object.freeze({ ...captureWritingRouteTarget(context.project),
     recordId: String(context.block.id || context.draft.sectionId || ""),
@@ -140,6 +248,10 @@ function captureSectionDraftTarget(context) {
   });
 }
 
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function sectionDraftTargetMatches(target) {
   if (!writingRouteTargetMatches(target)) return false;
   const current = currentSectionDraftContext();
@@ -150,18 +262,22 @@ function sectionDraftTargetMatches(target) {
     && (typeof manuscriptPhase !== "function" || manuscriptPhase() === "drafting");
 }
 
+/**
+ * @param {any} [context]
+ * @returns {any}
+ */
 function sectionDraftContinuityContext(context) {
   const blocks = getProjectOutlineDraftBlocks(context.project);
-  const index = blocks.findIndex((block) => context.block.id ? block.id === context.block.id : block.sourceOutlineIndex === context.block.sourceOutlineIndex);
-  const compact = (value, limit) => clipContextContent(String(value || ""), limit);
-  const neighbour = (offset) => {
+  const index = blocks.findIndex((/** @type {any} */ block) => context.block.id ? block.id === context.block.id : block.sourceOutlineIndex === context.block.sourceOutlineIndex);
+  const compact = (/** @type {any} */ value, /** @type {any} */ limit) => clipContextContent(String(value || ""), limit);
+  const neighbour = (/** @type {any} */ offset) => {
     const block = blocks[index + offset];
     if (!block) return "None: this is the document boundary.";
     return `${block.title}\n${compact(block.sourceMarkdown || block.body, 1000)}`;
   };
   return [
     "DOCUMENT STRUCTURE (orientation, not another introduction):",
-    compact(blocks.map((block) => `${block.id === context.block.id ? "[CURRENT] " : ""}${compact(block.title, 160)}`).join("\n"), 3000),
+    compact(blocks.map((/** @type {any} */ block) => `${block.id === context.block.id ? "[CURRENT] " : ""}${compact(block.title, 160)}`).join("\n"), 3000),
     "PREVIOUS SECTION — responsibility and existing text:", neighbour(-1),
     "NEXT SECTION — responsibility; do not pre-empt its explanation:", neighbour(1),
     "CURRENT EXISTING TEXT — retain useful author wording and avoid restating it:", compact(context.body, 1400),
@@ -170,13 +286,17 @@ function sectionDraftContinuityContext(context) {
 }
 
 function getProjectEvidenceClips() {
-  return getProjectScraps().filter((scrap) =>
+  return getProjectScraps().filter((/** @type {any} */ scrap) =>
     scrap.tags?.includes("reader-clip")
     || scrap.tags?.includes("document-clip")
     || ["reader-clip", "document-clip", "search-result"].includes(scrap.source?.type)
   );
 }
 
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function getFlowProgress(project) {
   const states = {
     topic: false,
@@ -199,20 +319,29 @@ function getFlowProgress(project) {
     // the panel actually holds a non-placeholder child instead: that survives
     // a copy edit and does not fire on a project nobody has reviewed yet.
     const claimResultsHaveContent = !!claimResultsEl
-      && [...claimResultsEl.children].some((child) => !child.classList?.contains("empty-folder-note"));
+      && [...claimResultsEl.children].some((/** @type {any} */ child) => !child.classList?.contains("empty-folder-note"));
     states.check = claimResultsHaveContent || project.flowState?.check === true;
   }
 
-  const complete = flowStepOrder.every((step) => states[step]);
-  const currentKey = flowStepOrder.find((step) => !states[step]) || "check";
+  const complete = flowStepOrder.every((/** @type {any} */ step) => /** @type {Record<string, boolean>} */ (states)[step]);
+  const currentKey = flowStepOrder.find((/** @type {any} */ step) => !/** @type {Record<string, boolean>} */ (states)[step]) || "check";
   const currentIndex = flowStepOrder.indexOf(currentKey);
   return { states, complete, currentKey, currentIndex };
 }
 
+/**
+ * @param {any} [project]
+ * @param {any} [progress]
+ * @returns {any}
+ */
 function renderFlowProgress(project, progress = getFlowProgress(project)) {
   syncTeachTextLabelControl();
 }
 
+/**
+ * @param {any} [surface]
+ * @returns {any}
+ */
 function getTeachTextSurface(surface) {
   const surfaces = {
     questionSheet: {
@@ -234,9 +363,13 @@ function getTeachTextSurface(surface) {
       toggleAction: "toggle-draft-preview",
     },
   };
-  return surfaces[surface] || null;
+  return /** @type {Record<string, any>} */ (surfaces)[surface] || null;
 }
 
+/**
+ * @param {any} [surface]
+ * @returns {any}
+ */
 function syncTeachTextSurfacePreviewToggle(surface) {
   const config = getTeachTextSurface(surface);
   if (!config?.preview || !config.toggleAction) return;
@@ -246,6 +379,10 @@ function syncTeachTextSurfacePreviewToggle(surface) {
   mdeSyncModeToggle(button, !config.preview.classList.contains("is-hidden"));
 }
 
+/**
+ * @param {any} [surface]
+ * @returns {any}
+ */
 function refreshTeachTextSurfacePreview(surface) {
   const config = getTeachTextSurface(surface);
   if (!config?.input || !config.preview) return;
@@ -253,7 +390,7 @@ function refreshTeachTextSurfacePreview(surface) {
   const value = config.input.value || "";
   config.preview.innerHTML = value.trim()
     ? markdownToSystemHtml(value)
-    : `<p class="empty-folder-note">${escapeHtml(t("teachtext_preview_empty"))}</p>`;
+    : `<p class="empty-folder-note">${escapeHtml(tr("teachtext_preview_empty"))}</p>`;
   syncTeachTextSurfacePreviewToggle(surface);
 }
 
@@ -261,6 +398,10 @@ function refreshAllTeachTextSurfacePreviews() {
   ["questionSheet", "outline", "sectionDrafts"].forEach(refreshTeachTextSurfacePreview);
 }
 
+/**
+ * @param {any} [surface]
+ * @returns {any}
+ */
 function toggleTeachTextSurfacePreview(surface) {
   const config = getTeachTextSurface(surface);
   if (!config?.input || !config.preview) return;
@@ -287,19 +428,27 @@ function toggleTeachTextSurfacePreview(surface) {
   }
 }
 
+/**
+ * @param {any} [section]
+ * @returns {any}
+ */
 function isPlaceholderOutlineSection(section) {
   const text = String(section || "").replace(/\s+/g, " ").trim();
   if (!text) return true;
 
-  const localizedDefault = t("new_outline_section");
+  const localizedDefault = tr("new_outline_section");
   return text === defaultOutlineSection
     || text === localizedDefault
     || /^New Section(?: \d+)?$/.test(text)
     || /^新章节(?: \d+)?$/.test(text);
 }
 
+/**
+ * @param {any} [sections]
+ * @returns {any}
+ */
 function getMeaningfulOutlineSections(sections) {
-  return (sections || []).filter((section) => !isPlaceholderOutlineSection(section));
+  return (sections || []).filter((/** @type {any} */ section) => !isPlaceholderOutlineSection(section));
 }
 
 function outlineSectionsFromDom() {
@@ -308,6 +457,10 @@ function outlineSectionsFromDom() {
   return extractOutlineSections(outlineContentEl.value || "");
 }
 
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function currentOutlineMarkdown(project = getActiveProject()) {
   if (outlineContentEl && "value" in outlineContentEl) return outlineContentEl.value;
   return project?.outline || serializeOutlineSections(getProjectOutlineSections(project));
@@ -319,8 +472,13 @@ function currentOutlineMarkdown(project = getActiveProject()) {
 // `savePipelineData` always falls back to the Outline DOM and silently ignores
 // fresh Manuscript/Section-Draft edits, making commands operate on the previous
 // article. Reset on project switch (see renderPipeline).
+/** @type {any} */
 let lastEditedWritingSurface = null;
 
+/**
+ * @param {any} [surface]
+ * @returns {any}
+ */
 function noteWritingSurfaceEdit(surface) {
   lastEditedWritingSurface = surface || null;
 }
@@ -345,6 +503,10 @@ function manuscriptPhase() {
 
 // The manuscript phase is a property of the project, not of the file label: the
 // label still reads draft/AI Assisted here, because nothing has been finalized.
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function manuscriptOwnsProjectDraft(project = getActiveProject()) {
   if (typeof teachTextPipelineLabel === "function" && !teachTextPipelineLabel()) return false;
   return project?.manuscriptOwnsDraft === true;
@@ -386,6 +548,10 @@ function sectionDraftsAreLockedProjection() {
 // Both locks are reasons, not writes. The write lease owns the property and
 // combines every reason, so a lease refresh can no longer unlock the drafting
 // manuscript behind the route's back.
+/**
+ * @param {any} [element]
+ * @returns {any}
+ */
 function writingRouteReadOnlyRule(element) {
   if (element === teachTextBodyInput) return manuscriptIsLockedProjection();
   if (element === draftBodyInput) return sectionDraftsAreLockedProjection();
@@ -408,18 +574,15 @@ function applyManuscriptEditability() {
   if (typeof updateTeachTextDeskState === "function") updateTeachTextDeskState();
 }
 
-function applySectionDraftEditability() {
-  if (!draftBodyInput) return;
-  draftBodyInput.classList.toggle("manuscript-readonly", sectionDraftsAreLockedProjection());
-  window.AISystem6WriteLease?.syncReadOnlySurface?.();
-  if (typeof updateDraftSectionLabel === "function") updateDraftSectionLabel(getActiveProject());
-}
-
 // Resolve the source-of-truth surface for a pipeline save. Ownership follows the
 // route phase, not raw focus: a live focus on an editable writing surface wins,
 // and when focus has left the editors — i.e. a command was invoked — we fall back
 // to the last edited surface. The manuscript is only a candidate owner when its
 // phase actually owns the document. Default to the Outline.
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function resolvePipelineSourceSurface(project = getActiveProject()) {
   // A read-only Section Draft can still hold focus, so the phase decides first.
   const draftsOwnDocument = manuscriptPhase() === "drafting";
@@ -447,56 +610,40 @@ function resolvePipelineSourceSurface(project = getActiveProject()) {
   return "outline";
 }
 
-function countQuestionSheetQuestions(markdown) {
-  return normalizeMarkdownText(markdown)
-    .split("\n")
-    .map((line) => stripMarkdownInlineSyntax(line.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "").trim()))
-    .filter((line) => /[?？]\s*$/.test(line))
-    .length;
-}
-
-// What the Question Sheet's own cell says: the count it has always shown, and
-// the one load-bearing thing this sheet has not said yet. One gap at a time --
-// five listed at once is a form with marks on it again, and a score invites
-// filling boxes to raise it.
-function questionSheetCellText(markdown) {
-  const questions = countQuestionSheetQuestions(markdown);
-  const count = !questions && String(markdown || "").trim() ? t("question_sheet_notes") : t("questions_count", questions);
-  const gap = typeof questionSheetFirstGap === "function" ? questionSheetFirstGap(markdown) : "";
-  return gap ? `${count} · ${t(`question_sheet_gap_${gap}`)}` : count;
-}
-
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function linkedManuscriptTitle(project = getActiveProject()) {
   const projectMarkdown = project?.outline || "";
   const bodyMarkdown = teachTextBodyInput?.value || "";
   const fallback = markdownDocumentTitle(projectMarkdown)
     || markdownDocumentTitle(bodyMarkdown)
     || teachTextNameInput?.value?.trim()
-    || t("untitled");
+    || tr("untitled");
   return typeof getTeachTextDocumentName === "function"
     ? getTeachTextDocumentName({ fallback })
     : fallback;
 }
 
-function updateQuestionSheetManuscriptTitle(project = getActiveProject()) {
-  if (!questionManuscriptTitleEl) return;
-  questionManuscriptTitleEl.textContent = linkedManuscriptTitle(project);
-}
-
 function getOutlineSelectionText() {
-  if (!outlineContentEl || !("selectionStart" in outlineContentEl)) return window.getSelection().toString().trim();
+  if (!outlineContentEl || !("selectionStart" in outlineContentEl)) return (window.getSelection()?.toString() || "").trim();
   const { selectionStart, selectionEnd, value } = outlineContentEl;
   if (selectionStart === selectionEnd) return "";
   return value.slice(selectionStart, selectionEnd).trim();
 }
 
+/**
+ * @param {any} [nextMarkdown]
+ * @returns {any}
+ */
 function replaceOutlineSelection(nextMarkdown) {
   const project = getActiveProject();
   if (!project) return "";
 
   const nextText = String(nextMarkdown || "").trim();
   if (!outlineContentEl || !("selectionStart" in outlineContentEl)) {
-    setProjectOutlineMarkdown(project, nextText);
+    window.AISystem6ProjectDisk.setProjectOutlineMarkdown(project, nextText);
     return project.outline;
   }
 
@@ -505,14 +652,18 @@ function replaceOutlineSelection(nextMarkdown) {
   const updated = hasSelection
     ? `${value.slice(0, selectionStart)}${nextText}${value.slice(selectionEnd)}`
     : nextText;
-  setProjectOutlineMarkdown(project, updated);
+  window.AISystem6ProjectDisk.setProjectOutlineMarkdown(project, updated);
   outlineContentEl.value = project.outline;
   return project.outline;
 }
 
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function nextOutlineSectionName(project) {
-  const base = t("new_outline_section");
-  const existing = new Set(getProjectOutlineSections(project).map((section) => section.toLowerCase()));
+  const base = tr("new_outline_section");
+  const existing = new Set(getProjectOutlineSections(project).map((/** @type {any} */ section) => section.toLowerCase()));
   if (!existing.has(base.toLowerCase())) return base;
 
   let index = 2;
@@ -520,6 +671,10 @@ function nextOutlineSectionName(project) {
   return `${base} ${index}`;
 }
 
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function outlineDraftBlocksFromDom(project = getActiveProject()) {
   const markdown = outlineContentEl && "value" in outlineContentEl
     ? outlineContentEl.value
@@ -527,6 +682,10 @@ function outlineDraftBlocksFromDom(project = getActiveProject()) {
   return extractOutlineDraftBlocks(markdown);
 }
 
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function selectedOutlineDraftBlock(project = getActiveProject()) {
   const blocks = outlineDraftBlocksFromDom(project);
   const rawIndex = Number(draftSectionSelectEl?.value || 0);
@@ -534,43 +693,18 @@ function selectedOutlineDraftBlock(project = getActiveProject()) {
   return blocks[index] || blocks[0] || null;
 }
 
-// The Section Drafts picker is a .select-wrap the system-select harness drives:
-// the native <select> is hidden behind a button, so greying only the select
-// leaves a button that still looks live and then silently does nothing. Mark
-// both with the shared one-tap reason the shell reads, and keep the native
-// disabled state so the harness button paints grey.
-function markDraftSectionSelect(unavailable) {
-  if (!draftSectionSelectEl) return;
-  const reasonKey = "balloon_draft_needs_section";
-  const mark = (control) => {
-    if (!control) return;
-    control.disabled = unavailable;
-    if (unavailable) control.dataset.balloonHelpDisabled = reasonKey;
-    else delete control.dataset.balloonHelpDisabled;
-  };
-  mark(draftSectionSelectEl);
-  mark(draftSectionSelectEl.closest(".select-wrap")?.querySelector(":scope > .system-select-button"));
-}
+// Section Drafts' picker, label and size cell, its navigation and its
+// read-only rule are the Section Drafts window, TypeScript since stack plan P3:
+// packages/desk-islands/src/windows/section-drafts/. The record layer
+// (syncDraftsFromProjectOutline, selectEnsuredDraftRef, draftMatchesSection)
+// and the commands that write a section stay here.
 
-function renderDraftSectionSource(outlineSections) {
-  if (!draftSectionSelectEl) return;
-
-  const previous = draftSectionSelectEl.value;
-  draftSectionSelectEl.replaceChildren();
-
-  outlineSections.forEach((section, index) => {
-    const option = document.createElement("option");
-    option.value = String(index);
-    option.textContent = t("draft_section_option", index + 1, outlineSections.length, section || defaultOutlineSection);
-    draftSectionSelectEl.append(option);
-  });
-
-  markDraftSectionSelect(outlineSections.length === 0);
-  draftSectionSelectEl.value = [...draftSectionSelectEl.options].some((option) => option.value === previous)
-    ? previous
-    : "0";
-}
-
+/**
+ * @param {any} [draft]
+ * @param {any} [sectionTitle]
+ * @param {any} [sectionIndex]
+ * @returns {any}
+ */
 function draftMatchesSection(draft, sectionTitle, sectionIndex = null) {
   const normalized = String(sectionTitle || "").trim();
   if (!normalized || !draft) return false;
@@ -583,14 +717,19 @@ function draftMatchesSection(draft, sectionTitle, sectionIndex = null) {
   if (Number.isFinite(Number(sectionIndex)) && Number.isFinite(Number(draft.sourceOutlineIndex))) return false;
 
   return [draft.sourceOutlineSection, draft.sectionTitle, draft.title]
-    .some((value) => String(value || "").trim() === normalized);
+    .some((/** @type {any} */ value) => String(value || "").trim() === normalized);
 }
 
+/**
+ * @param {any} [sectionTitle]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function ensureDraftForSection(sectionTitle = selectedOutlineSectionTitle(), options = {}) {
   const project = getActiveProject();
   if (!project) return null;
 
-  const title = String(sectionTitle || "").trim() || t("manual_draft_title");
+  const title = String(sectionTitle || "").trim() || tr("manual_draft_title");
   if (!project.drafts) project.drafts = [];
   const sourceOutlineIndex = Number.isFinite(Number(options.sourceOutlineIndex))
     ? Number(options.sourceOutlineIndex)
@@ -598,7 +737,7 @@ function ensureDraftForSection(sectionTitle = selectedOutlineSectionTitle(), opt
   const sourceMarkdown = String(options.sourceMarkdown || "").trim();
   const sourceBody = String(options.body || "").trim();
 
-  const existingIndex = project.drafts.findIndex((draft) => draftMatchesSection(draft, title, sourceOutlineIndex));
+  const existingIndex = project.drafts.findIndex((/** @type {any} */ draft) => draftMatchesSection(draft, title, sourceOutlineIndex));
   if (existingIndex >= 0) {
     selectedDraftIndex = existingIndex;
     const existingDraft = project.drafts[existingIndex];
@@ -632,10 +771,15 @@ function ensureDraftForSection(sectionTitle = selectedOutlineSectionTitle(), opt
   selectedDraftIndex = project.drafts.length - 1;
   project.flowState = { ...(project.flowState || {}), drafting: true };
   project.updatedAt = now;
-  saveDeskState();
+  saveF();
   return draft;
 }
 
+/**
+ * @param {any} [block]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function ensureDraftForOutlineBlock(block, options = {}) {
   if (!block) return null;
   const draft = ensureDraftForSection(block.title, {
@@ -651,11 +795,16 @@ function ensureDraftForOutlineBlock(block, options = {}) {
   return draft;
 }
 
+/**
+ * @param {any} [blocks]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function ensureDraftsForOutlineBlocks(blocks, options = {}) {
   const project = getActiveProject();
   if (!project) return [];
 
-  return normalizeOutlineDraftBlocks(blocks).map((block, index) => {
+  return normalizeOutlineDraftBlocks(blocks).map((/** @type {any} */ block, /** @type {any} */ index) => {
     const draft = ensureDraftForOutlineBlock({
       ...block,
       sourceOutlineIndex: Number.isFinite(Number(block.sourceOutlineIndex)) ? Number(block.sourceOutlineIndex) : index,
@@ -664,6 +813,10 @@ function ensureDraftsForOutlineBlocks(blocks, options = {}) {
   }).filter(Boolean);
 }
 
+/**
+ * @param {any} [draft]
+ * @returns {any}
+ */
 function isOutlineLinkedDraft(draft) {
   if (!draft) return false;
   return draft.sourceType === "outline-section"
@@ -681,6 +834,10 @@ function isOutlineLinkedDraft(draft) {
 // declines to add ids, and it never lets one surface's copy over-write
 // another's. Ownership is decided by the phase and by
 // outlineFieldIsRecordSource / selectedDraftFieldIsRecordSource below.
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function stampOutlineSectionIds(project) {
   if (!project) return false;
   if (outlineContentEl && "value" in outlineContentEl && document.activeElement === outlineContentEl) return false;
@@ -704,8 +861,9 @@ function syncDraftsFromProjectOutline(project = getActiveProject(), { preserveCu
 
   const previousDrafts = Array.isArray(project.drafts) ? project.drafts : [];
   const currentDraft = preserveCurrentDraft && selectedDraftIndex >= 0 ? previousDrafts[selectedDraftIndex] : null;
+  /** @type {any[]} */
   const reusableDrafts = previousDrafts.filter(isOutlineLinkedDraft);
-  const manualDrafts = previousDrafts.filter((draft) => !isOutlineLinkedDraft(draft));
+  const manualDrafts = previousDrafts.filter((/** @type {any} */ draft) => !isOutlineLinkedDraft(draft));
   const now = new Date().toISOString();
   stampOutlineSectionIds(project);
   const blocks = normalizeOutlineDraftBlocks(getProjectOutlineDraftBlocks(project));
@@ -713,13 +871,13 @@ function syncDraftsFromProjectOutline(project = getActiveProject(), { preserveCu
   // be claimed again by a later block's title, and two sections would share it.
   const claimed = new Set();
 
-  const linkedDrafts = blocks.map((block, blockIndex) => {
+  const linkedDrafts = blocks.map((/** @type {any} */ block, /** @type {any} */ blockIndex) => {
     const sourceIndex = Number.isFinite(Number(block.sourceOutlineIndex)) ? Number(block.sourceOutlineIndex) : blockIndex;
     // The id first, because it is the only one of these that is an answer
     // rather than a guess. Title and position stay as the fallback for
     // sections written before ids existed.
     const blockId = String(block.id || "");
-    const free = (draft) => !claimed.has(draft);
+    const free = (/** @type {any} */ draft) => !claimed.has(draft);
     const reusable = (blockId && reusableDrafts.find((draft) => free(draft) && String(draft.sectionId || "") === blockId))
       || reusableDrafts.find((draft) => free(draft)
         && Number(draft.sourceOutlineIndex) === sourceIndex
@@ -764,7 +922,8 @@ function syncDraftsFromProjectOutline(project = getActiveProject(), { preserveCu
     selectedDraftIndex = project.drafts.length ? 0 : -1;
   }
 
-  const refs = linkedDrafts.map((draft, index) => ({
+  /** @type {Array<{ draft?: any }>} */
+  const refs = linkedDrafts.map((/** @type {any} */ draft, /** @type {any} */ index) => ({
     block: blocks[index],
     draft,
     index: project.drafts.indexOf(draft),
@@ -792,6 +951,11 @@ function syncDraftsFromProjectOutline(project = getActiveProject(), { preserveCu
 //
 // So: a projection follows the record wherever the caret is, and it keeps the
 // caret where the writer left it.
+/**
+ * @param {any} [element]
+ * @param {any} [text]
+ * @returns {any}
+ */
 function projectRecordIntoWritingSurface(element, text) {
   if (!element || !("value" in element) || element.value === text) return false;
   const focused = document.activeElement === element;
@@ -813,18 +977,26 @@ function projectRecordIntoWritingSurface(element, text) {
 }
 
 // The Outline field is the ORIGIN of the record whenever its own text, trimmed,
-// is the record: setProjectOutlineMarkdown stores `String(markdown).trim()`, so
+// is the record: window.AISystem6ProjectDisk.setProjectOutlineMarkdown stores `String(markdown).trim()`, so
 // a field the writer is typing into legitimately differs from the record by the
 // whitespace around it. Refreshing on that difference would delete the newline
 // the writer just pressed at the end of the document, and would refill an
 // outline they just emptied with a placeholder section -- the "## New Section"
 // failure this route already met once. Any OTHER difference means the record
 // moved somewhere else, and the field must follow it.
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function outlineFieldIsRecordSource(project = getActiveProject()) {
   if (!outlineContentEl || !("value" in outlineContentEl)) return false;
   return String(outlineContentEl.value || "").trim() === String(project?.outline || "").trim();
 }
 
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function syncOutlineDomFromProject(project = getActiveProject()) {
   if (!project || !outlineContentEl) return;
   const nextOutline = project.outline || serializeOutlineSections(getProjectOutlineSections(project));
@@ -843,16 +1015,25 @@ function syncOutlineDomFromProject(project = getActiveProject()) {
 // "modified" for a manuscript nobody has typed in yet.
 let lastProjectedManuscript = { projectId: null, text: null };
 
+/**
+ * @param {any} [project]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function syncProjectOutlineToTeachText(project = getActiveProject(), options = {}) {
   if (!project || !teachTextBodyInput) return false;
   if (typeof activateTeachTextManuscriptTab === "function") {
-    activateTeachTextManuscriptTab({ focus: false });
+    // Background sync only prepares the manuscript (tab and content). It must
+    // not open, raise or hide a window: revealing a hidden TeachText here ran
+    // through window.AISystem6WindowManager.openWindow's summoned-window pass, which hid the DocMap the
+    // writer had just summoned and dropped focus to <body>.
+    activateTeachTextManuscriptTab({ focus: false, revealWindow: false });
   } else {
     teachTextDocumentRole = "manuscript";
   }
 
   const markdown = project.outline || serializeOutlineSections(getProjectOutlineSections(project));
-  const title = markdownDocumentTitle(markdown) || t("untitled");
+  const title = markdownDocumentTitle(markdown) || tr("untitled");
   project.manuscriptLinkedToOutline = true;
   setTeachTextWorkflowState(options.ai === true ? "ai" : "draft");
   if (teachTextFileLabel !== "ai") teachTextFileLabel = "draft";
@@ -870,9 +1051,9 @@ function syncProjectOutlineToTeachText(project = getActiveProject(), options = {
   // projection or somebody's writing, and the document status cannot answer
   // it. `dataset.statusKey` is a DISPLAY value: setTeachTextStatus shows an
   // intended "saved" as "unsaved" while a desk-record conflict stands
-  // (teachtext-accessories.js), a manuscript tab with no file on disk starts
+  // (the TeachText window), a manuscript tab with no file on disk starts
   // at "modified" while it holds nothing of the writer's
-  // (teachtext-accessories.js loadTeachTextTabState), and this function sets
+  // (the TeachText window's loadTeachTextTabState), and this function sets
   // "modified" itself on its way out. Reading it made the drafting phase
   // refuse its own refresh: the manuscript is the read-only projection there,
   // so the writer typed in Section Drafts and the manuscript silently froze
@@ -891,7 +1072,7 @@ function syncProjectOutlineToTeachText(project = getActiveProject(), options = {
     const holdsUnsavedWriting = teachTextBodyInput.value.trim()
       && teachTextBodyInput.value !== projected;
     if (holdsUnsavedWriting) {
-      if (typeof setStatus === "function") setStatus(t("manuscript_sync_kept_your_text"));
+      if (typeof setStatus === "function") setStatus(tr("manuscript_sync_kept_your_text"));
       return false;
     }
     teachTextBodyInput.value = markdown;
@@ -913,7 +1094,7 @@ function syncProjectOutlineToTeachText(project = getActiveProject(), options = {
   updateTeachTextDeskState();
   scheduleTeachTextTabSave();
   if (options.open) {
-    openWindow("teachText");
+    window.AISystem6WindowManager.openWindow("teachText");
     requestAnimationFrame(() => {
       if (teachTextPipelineLabel()) {
         showTeachTextPreview({ focus: options.focusPreview === true, preserveScroll: false });
@@ -926,6 +1107,10 @@ function syncProjectOutlineToTeachText(project = getActiveProject(), options = {
   return true;
 }
 
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function shouldSyncProjectOutlineAsManuscript(project = getActiveProject()) {
   if (!project) return false;
   if (typeof isTeachTextManuscriptRole === "function" && !isTeachTextManuscriptRole()) return false;
@@ -937,6 +1122,10 @@ function shouldSyncProjectOutlineAsManuscript(project = getActiveProject()) {
   return Boolean(markdown && !isPlaceholderOutlineSection(markdown.replace(/^#{1,6}\s+/, "")));
 }
 
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function syncLinkedTeachTextFromProject(project = getActiveProject()) {
   if (!shouldSyncProjectOutlineAsManuscript(project)) return false;
   if (document.activeElement === teachTextBodyInput) return false;
@@ -953,12 +1142,20 @@ function previewLinkedTeachTextManuscript({ focus = false } = {}) {
 
 let linkedManuscriptScrollSyncing = false;
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function clampScrollRatio(value) {
   const number = Number(value);
   if (!Number.isFinite(number)) return 0;
   return Math.max(0, Math.min(1, number));
 }
 
+/**
+ * @param {any} [element]
+ * @returns {any}
+ */
 function scrollRatioForElement(element) {
   if (!element) return 0;
   const maxScroll = Math.max(0, element.scrollHeight - element.clientHeight);
@@ -966,6 +1163,11 @@ function scrollRatioForElement(element) {
   return clampScrollRatio(element.scrollTop / maxScroll);
 }
 
+/**
+ * @param {any} [element]
+ * @param {any} [ratio]
+ * @returns {any}
+ */
 function setElementScrollRatio(element, ratio) {
   if (!element) return;
   const maxScroll = Math.max(0, element.scrollHeight - element.clientHeight);
@@ -981,10 +1183,19 @@ function linkedManuscriptScrollElements() {
   ].filter(Boolean);
 }
 
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function linkedManuscriptScrollEnabled(project = getActiveProject()) {
   return Boolean(project && teachTextPipelineLabel() && shouldSyncProjectOutlineAsManuscript(project));
 }
 
+/**
+ * @param {any} [ratio]
+ * @param {any} [source]
+ * @returns {any}
+ */
 function saveLinkedManuscriptScrollRatio(ratio, source) {
   const project = getActiveProject();
   if (!project || !linkedManuscriptScrollEnabled(project)) return false;
@@ -995,13 +1206,14 @@ function saveLinkedManuscriptScrollRatio(ratio, source) {
     updatedAt: new Date().toISOString(),
   };
   project.updatedAt = new Date().toISOString();
-  saveDeskState();
+  saveF();
   return true;
 }
 
+/** @param {any} ratio @param {{ except?: any }} [options] */
 function applyLinkedManuscriptScrollRatio(ratio, { except = null } = {}) {
   linkedManuscriptScrollSyncing = true;
-  linkedManuscriptScrollElements().forEach((element) => {
+  linkedManuscriptScrollElements().forEach((/** @type {any} */ element) => {
     if (element !== except) setElementScrollRatio(element, ratio);
   });
   requestAnimationFrame(() => {
@@ -1009,6 +1221,11 @@ function applyLinkedManuscriptScrollRatio(ratio, { except = null } = {}) {
   });
 }
 
+/**
+ * @param {any} [element]
+ * @param {any} [source]
+ * @returns {any}
+ */
 function syncLinkedManuscriptScrollFrom(element, source = "manuscript") {
   if (linkedManuscriptScrollSyncing || !element) return;
   const ratio = scrollRatioForElement(element);
@@ -1029,12 +1246,20 @@ function restoreLinkedManuscriptScroll() {
 // `draft.body` straight from this field, so the two agree exactly while this
 // surface is the one writing -- there is no trim gap here, unlike the Outline.
 // A difference can therefore only mean the record moved somewhere else.
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function selectedDraftFieldIsRecordSource(project = getActiveProject()) {
   const draft = selectedDraftIndex >= 0 ? project?.drafts?.[selectedDraftIndex] : null;
   if (!draft || !draftBodyInput || !("value" in draftBodyInput)) return false;
   return String(draftBodyInput.value || "") === String(draft.body || "");
 }
 
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function syncDraftDomFromProject(project = getActiveProject()) {
   const draft = selectedDraftIndex >= 0 ? project?.drafts?.[selectedDraftIndex] : null;
   if (!draft || !draftBodyInput) return;
@@ -1045,6 +1270,10 @@ function syncDraftDomFromProject(project = getActiveProject()) {
   refreshTeachTextSurfacePreview("sectionDrafts");
 }
 
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function updateProjectOutlineFromSelectedDraft(project = getActiveProject()) {
   const draft = selectedDraftIndex >= 0 ? project?.drafts?.[selectedDraftIndex] : null;
   if (!project || !draft) return getProjectOutlineSections(project);
@@ -1055,7 +1284,7 @@ function updateProjectOutlineFromSelectedDraft(project = getActiveProject()) {
   const nextBody = draftBodyInput?.value || "";
   const metadata = outlineHkrrMetadataMarkdown(draft.hkrrIntent || "", draft.hkrrNote || "");
   const nextOutline = replaceOutlineDraftBlockBody(project.outline || "", sourceOutlineIndex, [metadata, nextBody].filter(Boolean).join("\n"));
-  const sections = setProjectOutlineMarkdown(project, nextOutline);
+  const sections = window.AISystem6ProjectDisk.setProjectOutlineMarkdown(project, nextOutline);
   const blocks = getProjectOutlineDraftBlocks(project);
   const block = blocks[sourceOutlineIndex];
   const now = new Date().toISOString();
@@ -1093,19 +1322,20 @@ function currentSectionDraftContext({ ensureDraft = false, seedBody = false } = 
     project,
     block,
     draft,
-    title: block.title || draft.title || draft.sectionTitle || t("manual_draft_title"),
+    title: block.title || draft.title || draft.sectionTitle || tr("manual_draft_title"),
     outlineMarkdown: block.sourceMarkdown || "",
     outlineBody: block.body || "",
     body: draftBodyInput?.value ?? draft.body ?? "",
   };
 }
 
+/** @param {any} markdown @param {{ append?: boolean, ai?: boolean, statusKey?: string, targetSnapshot?: any }} [options] @returns {Promise<any>} */
 async function applySectionDraftMarkdown(markdown, { append = false, ai = false, statusKey = "saved", targetSnapshot = null } = {}) {
   if (targetSnapshot && !sectionDraftTargetMatches(targetSnapshot)) return false;
   const context = currentSectionDraftContext({ ensureDraft: true });
   if (!context || !draftBodyInput) {
-    setStatus(t("section_draft_needs_section"));
-    openWindow("outline");
+    setStatus(tr("section_draft_needs_section"));
+    window.AISystem6WindowManager.openWindow("outline");
     return false;
   }
 
@@ -1119,7 +1349,7 @@ async function applySectionDraftMarkdown(markdown, { append = false, ai = false,
 
   // The section's editor has to be on screen for its own Undo to take the
   // acceptance back as one step.
-  if (ai) openWindow("sectionDrafts");
+  if (ai) window.AISystem6WindowManager.openWindow("sectionDrafts");
   AISystem6DeskUndo.replaceText(draftBodyInput, nextBody);
   context.draft.body = nextBody;
   context.draft.updatedAt = new Date().toISOString();
@@ -1140,30 +1370,37 @@ async function applySectionDraftMarkdown(markdown, { append = false, ai = false,
       body: nextBody,
       origin: "model",
       operation: "section-draft",
-    }).catch((error) => {
+    }).catch((/** @type {any} */ error) => {
       console.warn("Could not record a recovery version of this AI section draft.", error);
     });
   }
 
-  const saved = await saveDeskState();
+  const saved = await saveF();
   updateFlowGuideChecklist({ render: false });
   renderPipeline();
-  openWindow("sectionDrafts");
+  window.AISystem6WindowManager.openWindow("sectionDrafts");
   // Never claim the record was written unless the durable save actually
   // landed - a status that says "drafted"/"saved" over a refused write is
   // exactly the lie System Integrity exists to stop telling.
-  setStatus(saved ? t(statusKey) : t("section_draft_ai_unsaved_recovered"));
+  setStatus(saved ? tr(statusKey) : tr("section_draft_ai_unsaved_recovered"));
   requestAnimationFrame(() => draftBodyInput?.focus());
   return saved;
 }
 
+/**
+ * @param {any} [markdown]
+ * @param {any} [confirmKey]
+ * @param {any} [statusKey]
+ * @param {any} [targetSnapshot]
+ * @returns {Promise<any>}
+ */
 async function confirmAndApplySectionDraft(markdown, confirmKey, statusKey, targetSnapshot = null) {
   const context = currentSectionDraftContext();
   const target = targetSnapshot || (context ? captureSectionDraftTarget(context) : null);
   if (!target || !sectionDraftTargetMatches(target)) return false;
   const clean = stripRebuildMarkdownFence(String(markdown || "")).trim();
   if (!clean) return false;
-  const result = await showSystemModal(t(confirmKey, clean), "confirm", { confirmKey: "writing_apply_candidate", defaultAction: "cancel", reading: true });
+  const result = await showSystemModal(tr(confirmKey, clean), "confirm", { confirmKey: "writing_apply_candidate", defaultAction: "cancel", reading: true });
   if (result !== "yes") {
     clearStatus();
     return false;
@@ -1177,7 +1414,7 @@ function syncTeachTextToLinkedProjectMarkdown() {
   if (typeof isTeachTextManuscriptRole === "function" && !isTeachTextManuscriptRole()) return;
   if (!shouldSyncProjectOutlineAsManuscript(project) || !teachTextBodyInput) return;
 
-  const sections = setProjectOutlineMarkdown(project, teachTextBodyInput.value);
+  const sections = window.AISystem6ProjectDisk.setProjectOutlineMarkdown(project, teachTextBodyInput.value);
   const title = linkedManuscriptTitle(project);
   if (teachTextNameInput) teachTextNameInput.value = title;
   if (typeof syncTeachTextWindowTitle === "function") syncTeachTextWindowTitle();
@@ -1189,10 +1426,10 @@ function syncTeachTextToLinkedProjectMarkdown() {
   project.flowState = {
     ...(project.flowState || {}),
     outline: getMeaningfulOutlineSections(sections).length > 0,
-    drafting: (project.drafts || []).some((draft) => (draft.body || draft.title || "").trim()),
+    drafting: (project.drafts || []).some((/** @type {any} */ draft) => (draft.body || draft.title || "").trim()),
   };
   project.updatedAt = new Date().toISOString();
-  saveDeskState();
+  saveF();
   updateFlowGuideChecklist({ render: false });
 }
 
@@ -1206,6 +1443,11 @@ function markTeachTextAiAssisted() {
   updateTeachTextDeskState();
 }
 
+/**
+ * @param {any} [draftRefs]
+ * @param {any} [preferredIndex]
+ * @returns {any}
+ */
 function selectEnsuredDraftRef(draftRefs, preferredIndex = 0) {
   if (!draftRefs.length) return null;
 
@@ -1213,40 +1455,6 @@ function selectEnsuredDraftRef(draftRefs, preferredIndex = 0) {
   const ref = draftRefs[index] || draftRefs[0];
   if (ref && ref.index >= 0) selectedDraftIndex = ref.index;
   return ref;
-}
-
-function syncDraftSectionSelection(project, outlineSections) {
-  if (!draftSectionSelectEl) return;
-
-  const draft = selectedDraftIndex >= 0 ? project?.drafts?.[selectedDraftIndex] : null;
-  const sectionTitle = draft?.sourceOutlineSection || draft?.sectionTitle || draft?.title || "";
-  const matchedIndex = outlineSections.findIndex((section, index) => draftMatchesSection(draft, section, index) || section === sectionTitle);
-  if (matchedIndex >= 0) draftSectionSelectEl.value = String(matchedIndex);
-}
-
-function updateDraftSectionLabel(project) {
-  if (!draftSectionLabelEl) return;
-
-  const draft = selectedDraftIndex >= 0 ? project?.drafts?.[selectedDraftIndex] : null;
-  if (!draft) {
-    draftSectionLabelEl.textContent = t("no_draft_selected");
-    return;
-  }
-
-  const sections = getProjectOutlineSections(project);
-  const title = draft.sourceOutlineSection || draft.sectionTitle || draft.title || t("manual_draft_title");
-  const sectionIndex = sections.findIndex((section, index) => draftMatchesSection(draft, section, index) || section === title);
-  // Say who holds the pen, so a read-only Section Drafts window never reads as
-  // a broken one - and never claims to be "Editing" what it cannot edit.
-  const readOnly = manuscriptOwnsDocument();
-  const countKey = readOnly ? "viewing_section_with_count" : "editing_section_with_count";
-  const plainKey = readOnly ? "viewing_section" : "editing_section";
-  const label = sectionIndex >= 0
-    ? t(countKey, title, sectionIndex + 1, sections.length)
-    : t(plainKey, title);
-  draftSectionLabelEl.textContent = readOnly
-    ? `${label} · ${t("section_draft_readonly_manuscript")}`
-    : label;
 }
 
 function ensureTeachTextSurfaceProject() {
@@ -1266,217 +1474,34 @@ function ensureTeachTextSurfaceProject() {
   return getActiveProject();
 }
 
-// The Question Sheet as a card deck: twelve cards over the same eleven
-// sections plus the unnamed dump card, never a second store. Persisted per
-// project -- a writer working across several projects may find one suits a
-// quick note-heavy project and the other a longer one.
-
-function questionSheetCardsEl() {
-  return document.getElementById("question-sheet-cards");
-}
-
-function questionSheetCardsIsOpen() {
-  return Boolean(questionSheetCardsEl() && !questionSheetCardsEl().classList.contains("is-hidden"));
-}
-
-function applyQuestionSheetView(project = getActiveProject()) {
-  const cards = questionSheetCardsEl();
-  if (!cards || !questionSheetBodyInput) return;
-  const wantCards = project?.questionSheetView === "cards";
-
-  if (wantCards) {
-    if (questionSheetPreviewEl && !questionSheetPreviewEl.classList.contains("is-hidden")) {
-      toggleTeachTextSurfacePreview("questionSheet");
-    }
-    renderQuestionSheetCards(project);
-  }
-  cards.classList.toggle("is-hidden", !wantCards);
-  const shell = questionSheetBodyInput.closest(".mde-surface") || questionSheetBodyInput;
-  shell.classList.toggle("is-hidden", wantCards);
-}
-
-function setQuestionSheetView(mode) {
-  const project = getActiveProject();
-  if (!project) return;
-  const next = mode === "cards" ? "cards" : "page";
-  if (project.questionSheetView === next) return;
-  project.questionSheetView = next;
-  project.updatedAt = new Date().toISOString();
-  applyQuestionSheetView(project);
-  saveDeskState();
-  if (typeof updateMenuState === "function") updateMenuState();
-  setStatus(next === "cards" ? t("question_sheet_view_cards_active") : t("question_sheet_view_page_active"));
-}
-
-function questionSheetCardHeading(card) {
-  return card.key === "unnamed" ? "" : card.label;
-}
-
-function questionSheetCardHint(card) {
-  return card.key === "unnamed" ? t("question_sheet_card_unnamed_hint") : "";
-}
-
-function questionSheetCardMarkup(card) {
-  const heading = escapeHtml(questionSheetCardHeading(card));
-  const hint = escapeHtml(questionSheetCardHint(card));
-  const label = card.key === "unnamed"
-    ? `<span class="qs-card-label qs-card-label-unnamed" aria-hidden="true"></span>`
-    : `<span class="qs-card-label">${heading}</span>`;
-  return `<div class="qs-card${card.key === "unnamed" ? " qs-card-unnamed" : ""}" data-qs-card="${escapeHtml(card.key)}">`
-    + label
-    + `<textarea class="qs-card-body" data-qs-card-body="${escapeHtml(card.key)}"${hint ? ` placeholder="${hint}"` : ""} aria-label="${heading || t("question_sheet_card_unnamed")}">${escapeHtml(card.body)}</textarea>`
-    + `</div>`;
-}
-
-function renderQuestionSheetCards(project = getActiveProject()) {
-  const host = questionSheetCardsEl();
-  if (!host) return;
-  const cards = questionSheetCardsFromMarkdown(project?.questionSheet || "");
-  host.innerHTML = cards.map(questionSheetCardMarkup).join("");
-}
-
-// Lines the twelve cards do not own. A level-1 title is the pack title, and a
-// heading the sheet does not recognize — once a known section has begun — is
-// the writer's own section. Neither is a card. Rebuilding the deck without
-// them deleted that writing on the first card edit. This stays beside the
-// card commit, in the lazy writing route, so the boot bundle does not carry it.
-function questionSheetKeptOutsideCards(markdown) {
-  const headings = questionSheetHeadingKeyMap();
-  const titles = [];
-  const retained = [];
-  let seenKnown = false;
-  let block = null;
-
-  normalizeMarkdownText(markdown).split("\n").forEach((line) => {
-    const heading = line.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*$/);
-    if (!heading) {
-      if (block) block.lines.push(line);
-      return;
-    }
-    const known = headings.get(heading[2].replace(/\s+/g, "").toLowerCase()) || "";
-    if (!seenKnown && heading[1].length === 1) {
-      titles.push(line.trim());
-      block = null;
-      return;
-    }
-    if (known) {
-      seenKnown = true;
-      block = null;
-      return;
-    }
-    if (!seenKnown) {
-      block = null;
-      return;
-    }
-    block = { heading: line.trim(), lines: [] };
-    retained.push(block);
-  });
-
-  return {
-    titles,
-    retained: retained.map((item) => ({
-      heading: item.heading,
-      body: item.lines.join("\n").trim(),
-    })),
-  };
-}
-
-function questionSheetMarkdownKeepingAuthorText(cards, sourceMarkdown) {
-  const rebuilt = questionSheetMarkdownFromCards(cards);
-  const kept = questionSheetKeptOutsideCards(sourceMarkdown);
-  if (!kept.titles.length && !kept.retained.length) return rebuilt;
-  const lines = [];
-  if (kept.titles.length) lines.push(...kept.titles, "");
-  if (rebuilt) lines.push(rebuilt, "");
-  kept.retained.forEach((item) => {
-    lines.push(item.heading, "");
-    if (item.body) lines.push(item.body, "");
-  });
-  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-}
-
-// One card changed: rebuild the whole document from all twelve, write it back
-// through the same textarea savePipelineData already reads, and save. The
-// deck holds no state of its own once the input leaves the field.
-function commitQuestionSheetCardEdit() {
-  const host = questionSheetCardsEl();
-  const project = getActiveProject();
-  if (!host || !project || !questionSheetBodyInput) return;
-
-  const cards = Array.from(host.querySelectorAll("[data-qs-card-body]")).map((el) => ({
-    key: el.dataset.qsCardBody,
-    body: el.value,
-  }));
-  questionSheetBodyInput.value = questionSheetMarkdownKeepingAuthorText(cards, project.questionSheet || "");
-  if (typeof noteWritingSurfaceEdit === "function") noteWritingSurfaceEdit("questionSheet");
-  savePipelineData();
-  refreshTeachTextSurfacePreview("questionSheet");
-}
-
-let questionSheetCardsWired = false;
-function wireQuestionSheetCards() {
-  if (questionSheetCardsWired) return;
-  const host = questionSheetCardsEl();
-  if (!host) return;
-  questionSheetCardsWired = true;
-  host.addEventListener("input", (event) => {
-    if (event.target.closest("[data-qs-card-body]")) commitQuestionSheetCardEdit();
-  });
-}
-
-function openQuestionSheetSurface() {
-  const project = ensureTeachTextSurfaceProject();
-  if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
-    return;
-  }
-
-  renderPipeline();
-  openWindow("questionSheet");
-  requestAnimationFrame(() => questionSheetBodyInput?.focus());
-}
+// The Question Sheet window (its page and card deck, status cell, photo strip,
+// card commit and opening) is TypeScript since stack plan P3:
+// packages/desk-islands/src/windows/question-sheet/. The sheet's grammar stays
+// in core/question-sheet.js; the route commands stay here.
 
 function openOutlineSurface() {
   const project = ensureTeachTextSurfaceProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
   renderPipeline();
-  openWindow("outline");
+  window.AISystem6WindowManager.openWindow("outline");
   requestAnimationFrame(() => outlineContentEl?.focus());
-}
-
-function openSectionDrafts() {
-  const project = ensureTeachTextSurfaceProject();
-  if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
-    return;
-  }
-
-  savePipelineData();
-  const preferredIndex = Number(draftSectionSelectEl?.value || 0);
-  const draftRefs = syncDraftsFromProjectOutline(project);
-  selectEnsuredDraftRef(draftRefs, Number.isFinite(preferredIndex) ? preferredIndex : 0);
-  renderPipeline();
-  openWindow("sectionDrafts");
-  requestAnimationFrame(() => draftBodyInput?.focus());
 }
 
 async function advanceQuestionSheetToOutline() {
   const project = ensureTeachTextSurfaceProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
   // Show progress before revision/save work so a slow advance is never silent.
-  setStatus(t("writing_phase_advancing"));
+  setStatus(tr("writing_phase_advancing"));
   if (typeof createDocumentRevision === "function") {
     try {
       await createDocumentRevision({ origin: "system", operation: "phase-advance" });
@@ -1490,36 +1515,36 @@ async function advanceQuestionSheetToOutline() {
     }
   }
   savePipelineData();
-  await window.AISystem6StateStores?.writing.commit((draft) => {
+  await window.AISystem6StateStores?.writing.commit((/** @type {any} */ draft) => {
     const activeId = getActiveProject()?.id;
-    const project = draft.projects.find((item) => item.id === activeId);
+    const project = draft.projects.find((/** @type {any} */ item) => item.id === activeId);
     if (project) project.questionSheet = questionSheetBodyInput?.value || project.questionSheet || "";
   });
   renderPipeline();
-  openWindow("outline");
+  window.AISystem6WindowManager.openWindow("outline");
   const gap = typeof questionSheetFirstGap === "function"
     ? questionSheetFirstGap(project.questionSheet || "")
     : "";
   setStatus(gap
-    ? `${t("question_sheet_autosaved_to_outline")} ${t(`question_sheet_gap_${gap}`)}`
-    : t("question_sheet_autosaved_to_outline"));
+    ? `${tr("question_sheet_autosaved_to_outline")} ${tr(`question_sheet_gap_${gap}`)}`
+    : tr("question_sheet_autosaved_to_outline"));
   requestAnimationFrame(() => outlineContentEl?.focus());
 }
 
 async function advanceOutlineToSectionDrafts() {
   const project = ensureTeachTextSurfaceProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
-  setStatus(t("writing_phase_advancing"));
+  setStatus(tr("writing_phase_advancing"));
   savePipelineData();
   const outlineSections = getMeaningfulOutlineSections(getProjectOutlineSections(project));
   if (!outlineSections.length) {
-    setStatus(t("outline_needs_content"));
-    openWindow("outline");
+    setStatus(tr("outline_needs_content"));
+    window.AISystem6WindowManager.openWindow("outline");
     requestAnimationFrame(() => outlineContentEl?.focus());
     return;
   }
@@ -1530,14 +1555,14 @@ async function advanceOutlineToSectionDrafts() {
   project.manuscriptOwnsDraft = false;
   applyManuscriptEditability();
   renderPipeline();
-  await openWindow("sectionDrafts");
+  await window.AISystem6WindowManager.openWindow("sectionDrafts");
   // 起草台 = Section Drafts (editable owner) beside the read-only draft manuscript.
-  // openWindow's placement tail arranges the pair once the manuscript window opens.
+  // window.AISystem6WindowManager.openWindow's placement tail arranges the pair once the manuscript window opens.
   syncLinkedTeachTextFromProject(project);
   if (teachTextPipelineLabel()) {
-    await openWindow("teachText");
+    await window.AISystem6WindowManager.openWindow("teachText");
   }
-  setStatus(t("outline_autosaved_to_drafts"));
+  setStatus(tr("outline_autosaved_to_drafts"));
   if (typeof createDocumentRevision === "function") {
     // Awaited so a refused write is reported rather than left as an unhandled
     // promise. The step itself has already happened here, so it is not undone;
@@ -1545,7 +1570,7 @@ async function advanceOutlineToSectionDrafts() {
     try {
       await createDocumentRevision({ origin: "system", operation: "phase-advance" });
     } catch (error) {
-      setStatus(t("phase_advance_version_history_failed"));
+      setStatus(tr("phase_advance_version_history_failed"));
     }
   }
   requestAnimationFrame(() => draftBodyInput?.focus());
@@ -1558,23 +1583,23 @@ async function advanceOutlineToSectionDrafts() {
 async function advanceDraftsToManuscript() {
   const project = ensureTeachTextSurfaceProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
   savePipelineData();
   const outlineSections = getMeaningfulOutlineSections(getProjectOutlineSections(project));
   if (!outlineSections.length) {
-    setStatus(t("outline_needs_content"));
-    openWindow("sectionDrafts");
+    setStatus(tr("outline_needs_content"));
+    window.AISystem6WindowManager.openWindow("sectionDrafts");
     requestAnimationFrame(() => draftBodyInput?.focus());
     return;
   }
   const draftBody = String(draftBodyInput?.value || "").trim();
   if (!draftBody) {
-    setStatus(t("draft_needs_content"));
-    openWindow("sectionDrafts");
+    setStatus(tr("draft_needs_content"));
+    window.AISystem6WindowManager.openWindow("sectionDrafts");
     requestAnimationFrame(() => draftBodyInput?.focus());
     return;
   }
@@ -1594,20 +1619,20 @@ async function advanceDraftsToManuscript() {
     try {
       await createDocumentRevision({ origin: "system", operation: "phase-advance" });
     } catch (error) {
-      setStatus(t("phase_advance_needs_version_history"));
+      setStatus(tr("phase_advance_needs_version_history"));
       return;
     }
   }
   if (getActiveProject()?.id !== project.id || project.outline !== outlineAtAdvance
     || teachTextBodyInput.value !== bodyAtAdvance
     || (tabId && getActiveDocumentTab("teachText")?.id !== tabId)) {
-    setStatus(t("writing_step_changed"));
+    setStatus(tr("writing_step_changed"));
     return;
   }
   project.manuscriptOwnsDraft = true;
   project.updatedAt = new Date().toISOString();
   applyManuscriptEditability();
-  saveDeskState();
+  saveF();
   renderPipeline();
   if (typeof activateTeachTextManuscriptTab === "function") {
     activateTeachTextManuscriptTab({ focus: false });
@@ -1615,9 +1640,9 @@ async function advanceDraftsToManuscript() {
   // The manuscript is the destination, so on a phone it owns the screen instead
   // of staying a hidden preview behind Section Drafts.
   mobileManuscriptForegroundRequested = true;
-  await openWindow("teachText");
+  await window.AISystem6WindowManager.openWindow("teachText");
   hideTeachTextPreviewForManuscriptEditing();
-  setStatus(t("drafts_autosaved_to_manuscript"));
+  setStatus(tr("drafts_autosaved_to_manuscript"));
   requestAnimationFrame(() => teachTextBodyInput?.focus());
 }
 
@@ -1627,20 +1652,20 @@ async function advanceDraftsToManuscript() {
 async function advanceManuscriptToReview() {
   const project = ensureTeachTextSurfaceProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
   if (typeof teachTextReviewLabel === "function" && teachTextReviewLabel()) {
     // Already finalized: this is a way back to the desk, not a second finalize.
     if (typeof openReviewDesk === "function") openReviewDesk("style");
-    setStatus(t("review_desk_reopened"));
+    setStatus(tr("review_desk_reopened"));
     return;
   }
   if (!teachTextBodyInput?.value.trim()) {
-    setStatus(t("review_desk_requires_final"));
-    await openWindow("teachText");
+    setStatus(tr("review_desk_requires_final"));
+    await window.AISystem6WindowManager.openWindow("teachText");
     requestAnimationFrame(() => teachTextBodyInput?.focus());
     return;
   }
@@ -1656,10 +1681,10 @@ async function advanceManuscriptToReview() {
   // The question belongs to setTeachTextFileLabel's finalize, so it is asked
   // with that same words and handed forward as already answered rather than
   // asked twice.
-  setStatus(t("writing_phase_advancing"));
-  const confirmed = await showSystemModal(t("final_label_confirm"), "confirm");
+  setStatus(tr("writing_phase_advancing"));
+  const confirmed = await showSystemModal(tr("final_label_confirm"), "confirm");
   if (confirmed !== "yes") {
-    setStatus(t("review_desk_requires_final"));
+    setStatus(tr("review_desk_requires_final"));
     return;
   }
 
@@ -1677,7 +1702,7 @@ async function advanceManuscriptToReview() {
       console.warn("Could not record the phase-advance revision.", error);
     }
   }
-  await openWindow("teachText");
+  await window.AISystem6WindowManager.openWindow("teachText");
   if (typeof setTeachTextFileLabel === "function") {
     await setTeachTextFileLabel("final", { persist: true, confirmed: true });
   }
@@ -1689,15 +1714,15 @@ async function advanceManuscriptToReview() {
 async function returnDocumentToSectionDrafts() {
   const project = ensureTeachTextSurfaceProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
   if (manuscriptPhase() !== "manuscript") {
     // A finalized manuscript is owned by the review phase; the way back out of
     // review is the document status control, not this command.
-    setStatus(t("manuscript_final_owns_document"));
+    setStatus(tr("manuscript_final_owns_document"));
     return;
   }
 
@@ -1707,10 +1732,10 @@ async function returnDocumentToSectionDrafts() {
   syncDraftsFromProjectOutline(project);
   syncDraftDomFromProject(project);
   applyManuscriptEditability();
-  saveDeskState();
+  saveF();
   renderPipeline();
-  await openWindow("sectionDrafts");
-  setStatus(t("manuscript_returned_to_drafts"));
+  await window.AISystem6WindowManager.openWindow("sectionDrafts");
+  setStatus(tr("manuscript_returned_to_drafts"));
   requestAnimationFrame(() => draftBodyInput?.focus());
 }
 
@@ -1725,8 +1750,8 @@ function hideTeachTextPreviewForManuscriptEditing() {
 async function openWritingFlowWindows() {
   const project = ensureTeachTextSurfaceProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
@@ -1738,14 +1763,14 @@ async function openWritingFlowWindows() {
   if (!canOpen) return;
   const flowWindowNames = writingFlowWindowNames();
   for (const windowName of flowWindowNames) {
-    await openWindow(windowName, {
+    await window.AISystem6WindowManager.openWindow(windowName, {
       skipFinderMode: true,
       skipPlacement: true,
       skipFocus: true,
     });
   }
   const writingFlowWindows = flowWindowNames
-    .map((windowName) => getWindow(windowName))
+    .map((/** @type {any} */ windowName) => AISystem6WindowManager.getWindow(windowName))
     .filter(Boolean);
   // A phone presents one writing surface at a time through the mobile
   // full-screen shell. Desktop tiling writes inline left/top/width/height
@@ -1753,59 +1778,40 @@ async function openWritingFlowWindows() {
   // off-screen bar), so the route skips tiling in portrait and lets the
   // focused surface own the screen.
   if (typeof isPortraitDocumentFlow === "function" && !isPortraitDocumentFlow()) {
-    tileWindows(writingFlowWindows);
-    requestAnimationFrame(() => tileWindows(writingFlowWindows));
+    tileWindows(/** @type {any} */ (writingFlowWindows));
+    requestAnimationFrame(() => tileWindows(/** @type {any} */ (writingFlowWindows)));
   }
-  focusWindow(getWindow("questionSheet"));
-  // focusWindow does not re-run the mobile foreground pass; without this the
+  window.AISystem6WindowManager.focusWindow(AISystem6WindowManager.getWindow("questionSheet"));
+  // window.AISystem6WindowManager.focusWindow does not re-run the mobile foreground pass; without this the
   // last window opened by the loop above keeps the phone screen and the
   // focused Question Sheet stays hidden behind it.
   if (typeof syncMobileAppForeground === "function") {
     syncMobileAppForeground();
   }
   previewLinkedTeachTextManuscript();
-  setStatus(t("linked_writing_flow_opened"));
+  setStatus(tr("linked_writing_flow_opened"));
 }
 
 function writingFlowWindowNames() {
   return ["teachText", "questionSheet", "outline", "sectionDrafts"];
 }
 
-function canNavigateSectionDraft(direction) {
-  const count = getProjectOutlineDraftBlocks(getActiveProject()).length;
-  const next = Number(draftSectionSelectEl?.value || 0) + direction;
-  return Number.isInteger(next) && next >= 0 && next < count;
-}
-
-function selectSectionDraft(index) {
-  const project = getActiveProject();
-  const count = project ? getProjectOutlineDraftBlocks(project).length : 0;
-  if (!Number.isInteger(index) || index < 0 || index >= count) return false;
-  // Input is already written to the outline on each keystroke. Saving after
-  // changing this selector would write the old section into the new one.
-  if (draftSectionSelectEl) draftSectionSelectEl.value = String(index);
-  const draftRefs = syncDraftsFromProjectOutline(project);
-  selectEnsuredDraftRef(draftRefs, index);
-  renderPipeline();
-  if (typeof refreshSystemSelectControls === "function") refreshSystemSelectControls();
-  if (typeof updateMenuState === "function") updateMenuState();
-  requestAnimationFrame(() => draftBodyInput?.focus());
-  return true;
-}
-
-function showAdjacentSectionDraft(direction) {
-  if (!canNavigateSectionDraft(direction)) return false;
-  return selectSectionDraft(Number(draftSectionSelectEl?.value || 0) + direction);
-}
-
+/**
+ * @param {any} [outlineSections]
+ * @returns {any}
+ */
 function updateOutlineSectionStatus(outlineSections) {
   const sectionCount = Array.isArray(outlineSections) ? outlineSections.length : 0;
-  const label = t("outline_sections_count", sectionCount);
+  const label = tr("outline_sections_count", sectionCount);
   const sheet = getActiveProject()?.questionSheet || "";
   const gap = typeof questionSheetFirstGap === "function" ? questionSheetFirstGap(sheet) : "";
-  if (outlineStatusEl) outlineStatusEl.textContent = gap ? `${label} · ${t(`question_sheet_gap_${gap}`)}` : label;
+  if (outlineStatusEl) paintDeskIsland("statusCell", outlineStatusEl, { text: String(gap ? `${label} · ${tr(`question_sheet_gap_${gap}`)}` : label) });
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function estimateVoiceoverSeconds(text) {
   const body = String(text || "");
   // Bilibili narration is faster than classroom reading, but still leaves room for visual beats.
@@ -1818,30 +1824,6 @@ function estimateVoiceoverSeconds(text) {
   return Math.ceil((cjk / cjkCharsPerMinute + latin / latinWordsPerMinute) * 60);
 }
 
-function updateDraftVoiceStats(text = draftBodyInput?.value || "") {
-  if (!draftCountEl) return;
-  const words = countTextWords(text || "");
-  const project = getActiveProject();
-  if (resolveWritingTaskGenre(project, { questions: project?.questionSheet || "" }) !== "spoken-script") {
-    draftCountEl.textContent = t("draft_word_stats", words);
-    return;
-  }
-  const seconds = estimateVoiceoverSeconds(text || "");
-  if (!words) {
-    draftCountEl.textContent = t("draft_voice_stats_empty");
-    return;
-  }
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
-  if (minutes <= 0) {
-    draftCountEl.textContent = t("draft_voice_stats_seconds", words, seconds);
-  } else if (remainingSeconds === 0) {
-    draftCountEl.textContent = t("draft_voice_stats_minutes", words, minutes);
-  } else {
-    draftCountEl.textContent = t("draft_voice_stats_minutes_seconds", words, minutes, remainingSeconds);
-  }
-}
-
 function renderPipeline() {
   const project = getActiveProject();
   // Surfaces are about to be repopulated from project state; any stale
@@ -1849,7 +1831,7 @@ function renderPipeline() {
   lastEditedWritingSurface = null;
   if (!project) {
     questionSheetBodyInput.value = "";
-    if (questionCountEl) questionCountEl.textContent = t("questions_count", 0);
+    updateQuestionSheetCount(null);
     updateQuestionSheetManuscriptTitle(null);
     renderQuestionSheetPhotos();
     applyQuestionSheetView(null);
@@ -1862,7 +1844,6 @@ function renderPipeline() {
     updateOutlineSectionStatus([]);
     updateDraftVoiceStats("");
     renderDraftSectionSource([]);
-    draftListEl.replaceChildren();
     if (draftTitleInput) draftTitleInput.value = "";
     draftBodyInput.value = "";
     refreshAllTeachTextSurfacePreviews();
@@ -1874,7 +1855,7 @@ function renderPipeline() {
   }
 
   questionSheetBodyInput.value = project.questionSheet || "";
-  if (questionCountEl) questionCountEl.textContent = questionSheetCellText(project.questionSheet || "");
+  updateQuestionSheetCount(project);
   updateQuestionSheetManuscriptTitle(project);
   renderQuestionSheetPhotos();
   applyQuestionSheetView(project);
@@ -1910,7 +1891,7 @@ function renderPipeline() {
   if (outlineNotesEl) {
     outlineNotesEl.classList.toggle("is-hidden", !project.outlineCritique);
     outlineNotesEl.innerHTML = project.outlineCritique
-      ? `<b>${escapeHtml(t("outline_critique_note"))}</b><div>${markdownToSystemHtml(project.outlineCritique)}</div>`
+      ? `<b>${escapeHtml(tr("outline_critique_note"))}</b><div>${markdownToSystemHtml(project.outlineCritique)}</div>`
       : "";
   }
   // Same rule again after the sections were re-derived. Unconditional here used
@@ -1936,38 +1917,12 @@ function renderPipeline() {
   }
   syncDraftSectionSelection(project, outlineSections);
 
-  // Render drafts list
-  draftListEl.replaceChildren();
   if (project.drafts.length) {
-    project.drafts.forEach((draft, index) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `btn ${selectedDraftIndex === index ? "is-selected" : ""}`;
-      const clipCount = Array.isArray(draft.usedClips) ? draft.usedClips.length : 0;
-      const meta = [
-        draft.sectionTitle || draft.title || `Draft ${index + 1}`,
-        draft.hkrrIntent ? `HKRR ${draft.hkrrIntent}` : "",
-        clipCount ? `${clipCount} clip${clipCount === 1 ? "" : "s"}` : t("draft_no_clips"),
-        draft.insertedAt ? t("draft_inserted") : t("draft_not_inserted"),
-      ].filter(Boolean).join(" · ");
-      btn.innerHTML = html`<span>${html.raw(draft.title || html`Draft ${index + 1}`)}</span><small>${meta}</small>`;
-      btn.addEventListener("click", () => {
-        selectedDraftIndex = index;
-        if (draftTitleInput) draftTitleInput.value = draft.title || draft.sectionTitle || "";
-        draftBodyInput.value = draft.body;
-        renderPipeline();
-      });
-      draftListEl.append(btn);
-    });
     if (selectedDraftIndex >= 0) {
       if (draftTitleInput) draftTitleInput.value = project.drafts[selectedDraftIndex].title || project.drafts[selectedDraftIndex].sectionTitle || "";
       draftBodyInput.value = project.drafts[selectedDraftIndex].body;
     }
   } else {
-    const empty = document.createElement("div");
-    empty.className = "empty-folder-note";
-    empty.textContent = t("no_drafts");
-    draftListEl.append(empty);
     if (draftTitleInput) draftTitleInput.value = "";
     draftBodyInput.value = "";
   }
@@ -1987,16 +1942,20 @@ function renderPipeline() {
 
 // Goal #2 batch A: surface data-empty the way DocMap/Searcher mark idle —
 // empty is legal; chrome and balloons speak the reason.
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function syncWritingRouteEmptyMarkers(project = getActiveProject()) {
-  const questionWin = typeof getWindow === "function" ? getWindow("questionSheet") : document.querySelector('[data-window="questionSheet"]');
-  const outlineWin = typeof getWindow === "function" ? getWindow("outline") : document.querySelector('[data-window="outline"]');
-  const draftsWin = typeof getWindow === "function" ? getWindow("sectionDrafts") : document.querySelector('[data-window="sectionDrafts"]');
+  const questionWin = typeof window.AISystem6WindowManager?.getWindow === "function" ? AISystem6WindowManager.getWindow("questionSheet") : document.querySelector('[data-window="questionSheet"]');
+  const outlineWin = typeof window.AISystem6WindowManager?.getWindow === "function" ? AISystem6WindowManager.getWindow("outline") : document.querySelector('[data-window="outline"]');
+  const draftsWin = typeof window.AISystem6WindowManager?.getWindow === "function" ? AISystem6WindowManager.getWindow("sectionDrafts") : document.querySelector('[data-window="sectionDrafts"]');
   const questionEmpty = !String(project?.questionSheet || questionSheetBodyInput?.value || "").trim();
   const outlineEmpty = getMeaningfulOutlineSections(getProjectOutlineSections(project || {})).length === 0;
   const draftEmpty = !String(draftBodyInput?.value || "").trim()
-    && !(project?.drafts || []).some((draft) => String(draft?.body || "").trim());
+    && !(project?.drafts || []).some((/** @type {any} */ draft) => String(draft?.body || "").trim());
   // Prefer set/removeAttribute: boot-VM / linkedom may lack toggleAttribute(force).
-  const markEmpty = (win, empty) => {
+  const markEmpty = (/** @type {any} */ win, /** @type {any} */ empty) => {
     if (!win) return;
     if (empty) win.setAttribute("data-empty", "");
     else win.removeAttribute("data-empty");
@@ -2006,6 +1965,10 @@ function syncWritingRouteEmptyMarkers(project = getActiveProject()) {
   markEmpty(draftsWin, draftEmpty);
 }
 
+/**
+ * @param {any} [line]
+ * @returns {any}
+ */
 function cleanRebuildLine(line) {
   return (line || "")
     .replace(/^\s{0,3}#{1,6}\s+/, "")
@@ -2014,43 +1977,60 @@ function cleanRebuildLine(line) {
     .trim();
 }
 
+/**
+ * @param {any} [text]
+ * @param {any} [max]
+ * @returns {any}
+ */
 function shortRebuildText(text, max = 80) {
   const clean = (text || "").replace(/\s+/g, " ").trim();
   if (clean.length <= max) return clean;
   return `${clean.slice(0, Math.max(0, max - 1)).trim()}...`;
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function inferRebuildTitle(text) {
   const lines = (text || "").split(/\n+/).map(cleanRebuildLine).filter(Boolean);
-  const title = lines.find((line) => line.length >= 4 && line.length <= 90) || lines[0] || t("untitled_project");
+  const title = lines.find((/** @type {any} */ line) => line.length >= 4 && line.length <= 90) || lines[0] || tr("untitled_project");
   return shortRebuildText(title, 72);
 }
 
+/**
+ * @param {any} [limit]
+ * @returns {any}
+ */
 function getReaderClipSummaries(limit = 6) {
   return getProjectScraps()
-    .filter((scrap) => typeof finderLabelContextPolicy !== "function" || finderLabelContextPolicy(scrap).include)
-    .filter((scrap) => scrap.source?.type === "reader-clip" || scrap.tags?.includes("reader-clip"))
+    .filter((/** @type {any} */ scrap) => typeof finderLabelContextPolicy !== "function" || finderLabelContextPolicy(scrap).include)
+    .filter((/** @type {any} */ scrap) => scrap.source?.type === "reader-clip" || scrap.tags?.includes("reader-clip"))
     .slice(0, limit)
-    .map((scrap, index) => ({
+    .map((/** @type {any} */ scrap, /** @type {any} */ index) => ({
       id: scrap.id,
       ref: `C${index + 1}`,
-      title: scrap.title || `${t("reader")} ${index + 1}`,
+      title: scrap.title || `${tr("reader")} ${index + 1}`,
       url: scrap.source?.url || "",
       site: scrap.source?.site || "",
     }));
 }
 
+/**
+ * @param {any} [limit]
+ * @returns {any}
+ */
 function getReaderClipOutlineContext(limit = 6000) {
   const clips = getProjectScraps()
-    .filter((scrap) => typeof finderLabelContextPolicy !== "function" || finderLabelContextPolicy(scrap).include)
-    .filter((scrap) => scrap.source?.type === "reader-clip" || scrap.tags?.includes("reader-clip"))
+    .filter((/** @type {any} */ scrap) => typeof finderLabelContextPolicy !== "function" || finderLabelContextPolicy(scrap).include)
+    .filter((/** @type {any} */ scrap) => scrap.source?.type === "reader-clip" || scrap.tags?.includes("reader-clip"))
     .slice(0, 12);
   if (!clips.length) return "";
 
   return takeWithinBudget(
     clips,
     limit,
-    (scrap, index) => [
+    (/** @type {any} */ scrap, /** @type {any} */ index) => [
       `[C${index + 1}] ${scrap.title}`,
       scrap.source?.site ? `Site: ${scrap.source.site}` : "",
       scrap.source?.url ? `URL: ${scrap.source.url}` : "",
@@ -2062,6 +2042,10 @@ function getReaderClipOutlineContext(limit = 6000) {
   ).join("\n\n");
 }
 
+/**
+ * @param {any} [markdown]
+ * @returns {any}
+ */
 function validateSectionDraftContent(markdown) {
   const content = stripRebuildMarkdownFence(markdown).trim();
   if (!content) return "";
@@ -2075,6 +2059,12 @@ function validateSectionDraftContent(markdown) {
   return content;
 }
 
+/**
+ * @param {any} [markdown]
+ * @param {any} [contract]
+ * @param {any} [existingBody]
+ * @returns {any}
+ */
 function validateSectionDraftAuthorLocks(markdown, contract, existingBody) {
   const locks = Array.isArray(contract?.locks) ? contract.locks : Object.entries(contract?.locks || {}).map(([target, value]) => ({ target, value }));
   for (const entry of locks) {
@@ -2089,23 +2079,27 @@ function validateSectionDraftAuthorLocks(markdown, contract, existingBody) {
   return markdown;
 }
 
+/**
+ * @param {any} [sectionTitle]
+ * @returns {Promise<any>}
+ */
 async function draftOutlineSection(sectionTitle) {
   const project = getActiveProject();
   if (!project) return;
   const context = currentSectionDraftContext({ ensureDraft: true, seedBody: true });
   if (!context) {
-    setStatus(t("section_draft_needs_section"));
-    openWindow("outline");
+    setStatus(tr("section_draft_needs_section"));
+    window.AISystem6WindowManager.openWindow("outline");
     return;
   }
   const targetSnapshot = captureSectionDraftTarget(context);
   const editorialContract = resolveWritingEditorialContract(project, { questions: project.questionSheet });
   const invocation = typeof createClioTaskInvocation === "function" ? createClioTaskInvocation({ userText: context.body, taskKind: "draft-section", projectId: project.id }) : null;
   let servedModel = "";
-  const cleanSectionTitle = String(sectionTitle || context.title || "").trim() || t("manual_draft_title");
-  if (!beginLongTask("draft-section", t("drafting_section", cleanSectionTitle))) return;
+  const cleanSectionTitle = String(sectionTitle || context.title || "").trim() || tr("manual_draft_title");
+  if (!beginLongTask("draft-section", tr("drafting_section", cleanSectionTitle))) return;
 
-  openWindow("sectionDrafts");
+  window.AISystem6WindowManager.openWindow("sectionDrafts");
 
   let content = "";
   // Honest failure receipts must survive the empty-content exit below.
@@ -2147,8 +2141,8 @@ ${context.outlineMarkdown || context.outlineBody || cleanSectionTitle}${eli5Bloc
     const streamedContent = await readModelTextStream(response, {
       signal: getLongTaskSignal(),
       throttleMs: 120,
-      onModel: (model) => { servedModel = String(model || ""); },
-      onSnapshot: (markdown) => { if (sectionDraftTargetMatches(targetSnapshot)) showStreamingSurfacePreview("sectionDrafts", stripRebuildMarkdownFence(markdown)); },
+      onModel: (/** @type {any} */ model) => { servedModel = String(model || ""); },
+      onSnapshot: (/** @type {any} */ markdown) => { if (sectionDraftTargetMatches(targetSnapshot)) showStreamingSurfacePreview("sectionDrafts", stripRebuildMarkdownFence(markdown)); },
     });
     content = stripRebuildMarkdownFence(streamedContent || "").trim();
     content = validateSectionDraftContent(content);
@@ -2160,7 +2154,7 @@ ${context.outlineMarkdown || context.outlineBody || cleanSectionTitle}${eli5Bloc
       // status cannot be reclassified as handler-logs-error.
       content = "";
       reportedFailure = true;
-      await reportWritingRouteModelFailure(error, t("section_drafts"));
+      await reportWritingRouteModelFailure(error, tr("section_drafts"));
     }
   } finally {
     endLongTask("draft-section");
@@ -2175,7 +2169,7 @@ ${context.outlineMarkdown || context.outlineBody || cleanSectionTitle}${eli5Bloc
   try { validateSectionDraftAuthorLocks(content, editorialContract, context.body); }
   catch (error) {
     if (receipt?.receiptId) await window.AISystem6RunReceipts?.recordUserAction?.(receipt.receiptId, { action: "reject" });
-    await reportWritingRouteModelFailure(error, t("section_drafts"));
+    await reportWritingRouteModelFailure(error, tr("section_drafts"));
     return;
   }
   const applied = await confirmAndApplySectionDraft(content, "draft_replace_confirm", "section_draft_ai_drafted", targetSnapshot);
@@ -2184,7 +2178,7 @@ ${context.outlineMarkdown || context.outlineBody || cleanSectionTitle}${eli5Bloc
     const contextAfterDraft = currentSectionDraftContext({ ensureDraft: true });
     if (contextAfterDraft?.draft) {
       contextAfterDraft.draft.usedClips = getReaderClipSummaries();
-      saveDeskState();
+      saveF();
       renderPipeline();
     }
   }
@@ -2193,24 +2187,24 @@ ${context.outlineMarkdown || context.outlineBody || cleanSectionTitle}${eli5Bloc
 async function eli5RewriteSection() {
   const context = currentSectionDraftContext({ ensureDraft: true });
   if (!context) {
-    setStatus(t("section_draft_needs_section"));
-    openWindow("outline");
+    setStatus(tr("section_draft_needs_section"));
+    window.AISystem6WindowManager.openWindow("outline");
     return false;
   }
   const targetSnapshot = captureSectionDraftTarget(context);
   const body = String(draftBodyInput?.value || context.body || "").trim();
   if (!body) {
-    setStatus(t("draft_needs_content"));
-    openWindow("sectionDrafts");
+    setStatus(tr("draft_needs_content"));
+    window.AISystem6WindowManager.openWindow("sectionDrafts");
     requestAnimationFrame(() => draftBodyInput?.focus());
     return false;
   }
   const eli5Body = window.AISystem6PromptFilesRuntime?.resolvePromptFile?.("lenses.eli5-explainer", null, currentLanguage)?.body;
   if (!eli5Body) {
-    setStatus(t("quick_draft_eli5_unavailable"));
+    setStatus(tr("quick_draft_eli5_unavailable"));
     return false;
   }
-  if (!beginLongTask("eli5-rewrite-section", t("section_draft_eli5_rewriting"))) return false;
+  if (!beginLongTask("eli5-rewrite-section", tr("section_draft_eli5_rewriting"))) return false;
   let content = "";
   let servedModel = "";
   try {
@@ -2243,7 +2237,7 @@ async function eli5RewriteSection() {
   } catch (error) {
     if (!isAbortError(error)) {
       console.error("ELI5 rewrite failed", error);
-      await reportWritingRouteModelFailure(error, t("section_drafts"));
+      await reportWritingRouteModelFailure(error, tr("section_drafts"));
     }
   } finally {
     endLongTask("eli5-rewrite-section");
@@ -2261,23 +2255,23 @@ async function eli5RewriteSection() {
 async function eli5ReviewSection() {
   const context = currentSectionDraftContext({ ensureDraft: true });
   if (!context) {
-    setStatus(t("section_draft_needs_section"));
-    openWindow("outline");
+    setStatus(tr("section_draft_needs_section"));
+    window.AISystem6WindowManager.openWindow("outline");
     return false;
   }
   const body = String(draftBodyInput?.value || context.body || "").trim();
   if (!body) {
-    setStatus(t("draft_needs_content"));
-    openWindow("sectionDrafts");
+    setStatus(tr("draft_needs_content"));
+    window.AISystem6WindowManager.openWindow("sectionDrafts");
     requestAnimationFrame(() => draftBodyInput?.focus());
     return false;
   }
   const reviewBody = window.AISystem6PromptFilesRuntime?.resolvePromptFile?.("lenses.eli5-review", null, currentLanguage)?.body;
   if (!reviewBody) {
-    setStatus(t("quick_draft_eli5_unavailable"));
+    setStatus(tr("quick_draft_eli5_unavailable"));
     return false;
   }
-  if (!beginLongTask("eli5-review-section", t("section_draft_eli5_reviewing"))) return false;
+  if (!beginLongTask("eli5-review-section", tr("section_draft_eli5_reviewing"))) return false;
   try {
     const response = await fetchModelPayload({
       model: getLocalModelRequestName(),
@@ -2295,13 +2289,13 @@ async function eli5ReviewSection() {
     const raw = String(result?.choices?.[0]?.message?.content || "").trim();
     const data = window.AISystem6ModelTaskRuntime.parseJsonText(raw);
     if (!data || typeof data !== "object") {
-      throw new Error(t("eli5_review_did_not_return_parseable"));
+      throw new Error(tr("eli5_review_did_not_return_parseable"));
     }
     const markdown = window.AISystem6ModelTaskRuntime.eli5ReviewMarkdown(data, currentLanguage);
     if (typeof arrangeWindowAssistantSplit === "function") {
       await arrangeWindowAssistantSplit("sectionDrafts");
-    } else if (typeof openWindow === "function") {
-      await openWindow("assistant");
+    } else if (typeof window.AISystem6WindowManager?.openWindow === "function") {
+      await window.AISystem6WindowManager.openWindow("assistant");
     }
     if (typeof addMessage === "function") {
       addMessage("assistant", markdown);
@@ -2311,7 +2305,7 @@ async function eli5ReviewSection() {
   } catch (error) {
     if (!isAbortError(error)) {
       console.error("ELI5 review failed", error);
-      await reportWritingRouteModelFailure(error, t("section_drafts"));
+      await reportWritingRouteModelFailure(error, tr("section_drafts"));
     }
     return false;
   } finally {
@@ -2319,6 +2313,10 @@ async function eli5ReviewSection() {
   }
 }
 
+/**
+ * @param {any} [kind]
+ * @returns {any}
+ */
 function oneSentenceSystemInstruction(kind = "rewrite") {
   const zh = currentLanguage === "zh";
   if (kind === "check") {
@@ -2334,25 +2332,25 @@ function oneSentenceSystemInstruction(kind = "rewrite") {
 async function oneSentenceRewriteSection() {
   const context = currentSectionDraftContext({ ensureDraft: true });
   if (!context) {
-    setStatus(t("section_draft_needs_section"));
-    openWindow("outline");
+    setStatus(tr("section_draft_needs_section"));
+    window.AISystem6WindowManager.openWindow("outline");
     return false;
   }
   const targetSnapshot = captureSectionDraftTarget(context);
   const body = String(draftBodyInput?.value || context.body || "").trim();
   if (!body) {
-    setStatus(t("draft_needs_content"));
-    openWindow("sectionDrafts");
+    setStatus(tr("draft_needs_content"));
+    window.AISystem6WindowManager.openWindow("sectionDrafts");
     requestAnimationFrame(() => draftBodyInput?.focus());
     return false;
   }
   const promptBody = window.AISystem6PromptFilesRuntime?.resolvePromptFile?.("lenses.one-sentence-rewrite", null, currentLanguage)?.body
     || oneSentenceSystemInstruction("rewrite");
   if (!promptBody) {
-    setStatus(t("section_draft_one_sentence_unavailable"));
+    setStatus(tr("section_draft_one_sentence_unavailable"));
     return false;
   }
-  if (!beginLongTask("one-sentence-rewrite-section", t("section_draft_one_sentence_rewriting"))) return false;
+  if (!beginLongTask("one-sentence-rewrite-section", tr("section_draft_one_sentence_rewriting"))) return false;
   let content = "";
   let servedModel = "";
   try {
@@ -2374,7 +2372,7 @@ async function oneSentenceRewriteSection() {
   } catch (error) {
     if (!isAbortError(error)) {
       console.error("One-sentence rewrite failed", error);
-      await reportWritingRouteModelFailure(error, t("section_drafts"));
+      await reportWritingRouteModelFailure(error, tr("section_drafts"));
     }
   } finally {
     endLongTask("one-sentence-rewrite-section");
@@ -2403,24 +2401,24 @@ async function oneSentenceRewriteSection() {
 async function oneSentenceCheckSection() {
   const context = currentSectionDraftContext({ ensureDraft: true });
   if (!context) {
-    setStatus(t("section_draft_needs_section"));
-    openWindow("outline");
+    setStatus(tr("section_draft_needs_section"));
+    window.AISystem6WindowManager.openWindow("outline");
     return false;
   }
   const body = String(draftBodyInput?.value || context.body || "").trim();
   if (!body) {
-    setStatus(t("draft_needs_content"));
-    openWindow("sectionDrafts");
+    setStatus(tr("draft_needs_content"));
+    window.AISystem6WindowManager.openWindow("sectionDrafts");
     requestAnimationFrame(() => draftBodyInput?.focus());
     return false;
   }
   const promptBody = window.AISystem6PromptFilesRuntime?.resolvePromptFile?.("lenses.one-sentence-check", null, currentLanguage)?.body
     || oneSentenceSystemInstruction("check");
   if (!promptBody) {
-    setStatus(t("section_draft_one_sentence_unavailable"));
+    setStatus(tr("section_draft_one_sentence_unavailable"));
     return false;
   }
-  if (!beginLongTask("one-sentence-check-section", t("section_draft_one_sentence_checking"))) return false;
+  if (!beginLongTask("one-sentence-check-section", tr("section_draft_one_sentence_checking"))) return false;
   try {
     const response = await fetchModelPayload({
       model: getLocalModelRequestName(),
@@ -2436,11 +2434,11 @@ async function oneSentenceCheckSection() {
     if (!response.ok) throw new Error(serviceErrorDetail(response.status, await response.text()));
     const result = await response.json().catch(() => ({}));
     const content = String(result?.choices?.[0]?.message?.content || "").trim();
-    if (!content) throw new Error(t("section_draft_one_sentence_unavailable"));
+    if (!content) throw new Error(tr("section_draft_one_sentence_unavailable"));
     if (typeof arrangeWindowAssistantSplit === "function") {
       await arrangeWindowAssistantSplit("sectionDrafts");
-    } else if (typeof openWindow === "function") {
-      await openWindow("assistant");
+    } else if (typeof window.AISystem6WindowManager?.openWindow === "function") {
+      await window.AISystem6WindowManager.openWindow("assistant");
     }
     if (typeof addMessage === "function") addMessage("assistant", content);
     clearStatus();
@@ -2448,7 +2446,7 @@ async function oneSentenceCheckSection() {
   } catch (error) {
     if (!isAbortError(error)) {
       console.error("One-sentence check failed", error);
-      await reportWritingRouteModelFailure(error, t("section_drafts"));
+      await reportWritingRouteModelFailure(error, tr("section_drafts"));
     }
     return false;
   } finally {
@@ -2465,728 +2463,18 @@ async function oneSentenceCheckSection() {
 // (tests/features/outline-tree.test.mjs proves it on eleven documents), so
 // there is no second copy to migrate, to go stale, or to disagree with what
 // every other part of the route reads.
-// --- The outline as a list -----------------------------------------------
-//
-// Finder's own grammar for a tree: a row per section, subsections indented
-// under it, a disclosure triangle where there is something to disclose, and
-// reverse video for what is selected. Selection reuses the shared .is-selected
-// state class, so every appearance's own selected twin applies to it -- a
-// bespoke class here would tie on specificity and lose on source order.
-//
-// The rows are a rendering of the tree, and the tree is a reading of the
-// string. Nothing here holds state except which id is selected and which
-// sections are collapsed, both of which are about looking, not about content.
-
-let outlineTreeSelectedId = "";
-const outlineTreeCollapsed = new Set();
-
-// A section's own words plus its subsections', so a collapsed section still
-// says what is under it rather than reading as empty.
-function outlineNodeWordCount(node) {
-  const own = typeof countTextWords === "function" ? countTextWords(node.lead || "") : 0;
-  return (node.children || []).reduce((total, child) => total + outlineNodeWordCount(child), own);
-}
-
-function outlineTreeRowMarkup(node, selectedId, hasChildren, collapsed) {
-  const classes = ["outline-tree-row"];
-  if (node.level === 3) classes.push("is-child");
-  if (node.id && node.id === selectedId) classes.push("is-selected");
-
-  const twisty = hasChildren
-    ? `<span class="outline-tree-twisty" aria-hidden="true">${collapsed ? "▶" : "▼"}</span>`
-    : `<span class="outline-tree-twisty" aria-hidden="true"></span>`;
-  const title = escapeHtml(node.title || t("new_outline_section"));
-  // Finder's Size column, and for the same reason: it says which section is
-  // still a shell. A count, never a target -- the target was dropped because a
-  // deficit meter multiplies pressure, and this is a fact about what is there.
-  const words = outlineNodeWordCount(node);
-  const size = words ? `<span class="outline-tree-size">${escapeHtml(t("outline_tree_words", words))}</span>`
-    : `<span class="outline-tree-size outline-tree-size-empty">${escapeHtml(t("outline_tree_shell"))}</span>`;
-
-  return `<button type="button" class="${classes.join(" ")}" role="treeitem" data-outline-id="${escapeHtml(node.id)}"`
-    + ` aria-level="${node.level - 1}"${hasChildren ? ` aria-expanded="${collapsed ? "false" : "true"}"` : ""}>`
-    + `${twisty}<span class="outline-tree-grip" aria-hidden="true"></span>`
-    + `<span class="outline-tree-title">${title}</span>${size}</button>`;
-}
-
-function renderOutlineTree(project = getActiveProject()) {
-  if (!outlineTreeEl) return;
-
-  const tree = markdownOutlineTree(currentOutlineMarkdown(project) || "");
-  if (!tree.sections.length) {
-    outlineTreeEl.innerHTML = html`<p class="empty-folder-note">${html.raw(t("outline_tree_empty"))}</p>`;
-    return;
-  }
-
-  const rows = [];
-  tree.sections.forEach((section) => {
-    const children = section.children || [];
-    const collapsed = outlineTreeCollapsed.has(section.id);
-    rows.push(outlineTreeRowMarkup(section, outlineTreeSelectedId, children.length > 0, collapsed));
-    if (collapsed) return;
-    children.forEach((child) => rows.push(outlineTreeRowMarkup(child, outlineTreeSelectedId, false, false)));
-  });
-  outlineTreeEl.innerHTML = rows.join("");
-}
-
-function outlineTreeVisibleIds() {
-  return Array.from(outlineTreeEl?.querySelectorAll("[data-outline-id]") || [])
-    .map((row) => row.dataset.outlineId)
-    .filter(Boolean);
-}
-
-function selectOutlineTreeRow(id) {
-  outlineTreeSelectedId = String(id || "");
-  renderOutlineTree();
-  outlineTreeEl?.querySelector(".outline-tree-row.is-selected")?.scrollIntoView({ block: "nearest" });
-}
-
-function moveOutlineTreeSelection(step) {
-  const ids = outlineTreeVisibleIds();
-  if (!ids.length) return;
-  const at = ids.indexOf(outlineTreeSelectedId);
-  const next = at < 0 ? 0 : Math.max(0, Math.min(ids.length - 1, at + step));
-  selectOutlineTreeRow(ids[next]);
-}
-
-// Restructuring goes through the same road every other structural edit takes.
-// The selection follows the node rather than the position: after a move, the
-// writer is still on the thing they moved.
-function restructureOutlineTree(operation) {
-  const project = getActiveProject();
-  if (!project || !outlineTreeSelectedId) return false;
-
-  const id = outlineTreeSelectedId;
-  const edit = applyOutlineTreeEdit(project, (tree) => operation(tree, id));
-  if (!edit) {
-    setStatus(t("outline_tree_refused"));
-    return false;
-  }
-
-  saveDeskState();
-  renderPipeline();
-  // A node demoted into a collapsed section would otherwise vanish: the writer
-  // moves something and it is simply not there any more. Whatever it landed
-  // inside gets opened, so a move is always visible.
-  const landed = outlineTreeFind(markdownOutlineTree(currentOutlineMarkdown(project) || ""), id);
-  if (landed?.parent?.id) outlineTreeCollapsed.delete(landed.parent.id);
-  selectOutlineTreeRow(id);
-  return true;
-}
-
-// Switching views is not switching documents: the same Markdown is behind
-// both, so the tree can be opened and closed without anything being saved,
-// converted, or lost.
-function outlineEditorShell() {
-  return outlineContentEl?.closest(".mde-surface") || outlineContentEl;
-}
-
-function outlineTreeIsOpen() {
-  return Boolean(outlineTreeEl && !outlineTreeEl.classList.contains("is-hidden"));
-}
-
-// Which view the Outline opens in. The list is the default now: the sections
-// are the thing, and the text is how they are stored. A writer who prefers the
-// text keeps it -- the preference is theirs, not the document's, so it lives
-// beside the focus mode rather than in the project record.
-const OUTLINE_VIEW_STORAGE_KEY = "ai-system6-outline-view";
-
-function storedOutlineView() {
-  let stored = "";
-  try {
-    stored = String(localStorage.getItem(OUTLINE_VIEW_STORAGE_KEY) || "").trim();
-  } catch {}
-  return stored === "text" ? "text" : "tree";
-}
-
-function rememberOutlineView(view) {
-  try {
-    localStorage.setItem(OUTLINE_VIEW_STORAGE_KEY, view);
-  } catch {}
-}
-
-function setOutlineTreeOpen(open, { remember = true, focus = true } = {}) {
-  if (!outlineTreeEl || !outlineContentEl) return;
-
-  const container = outlineTreeEl.closest(".teachtext-editor-container");
-  if (open) {
-    if (outlinePreviewEl && !outlinePreviewEl.classList.contains("is-hidden")) {
-      toggleTeachTextSurfacePreview("outline");
-    }
-    renderOutlineTree();
-    outlineTreeEl.classList.remove("is-hidden");
-    // The shell, not the textarea. The ink is painted on a sibling overlay
-    // inside .mde-surface, so hiding the textarea alone leaves the words on
-    // screen with the tree underneath them.
-    outlineEditorShell().classList.add("is-hidden");
-    container?.classList.add("is-outlining");
-    if (focus) outlineTreeEl.focus();
-  } else {
-    outlineTreeEl.classList.add("is-hidden");
-    outlineEditorShell().classList.remove("is-hidden");
-    container?.classList.remove("is-outlining");
-    if (focus) outlineContentEl.focus();
-  }
-  if (remember) rememberOutlineView(open ? "tree" : "text");
-  if (typeof updateMenuState === "function") updateMenuState();
-}
-
-function toggleOutlineTreeView() {
-  setOutlineTreeOpen(!outlineTreeIsOpen());
-  setStatus(t(outlineTreeIsOpen() ? "outline_tree_opened" : "outline_tree_closed"));
-}
-
-// Enter and a double click take the writer to that section in the text view.
-// The two views are the same document, so "go to it" is a scroll, not a
-// conversion.
-function revealOutlineSectionInText(id) {
-  const markdown = currentOutlineMarkdown() || "";
-  const node = outlineTreeFind(markdownOutlineTree(markdown), id)?.node;
-  if (!node) return;
-
-  setOutlineTreeOpen(false);
-  const heading = markdownOutlineHeading(node);
-  const at = markdown.indexOf(heading);
-  if (at < 0 || !outlineContentEl) return;
-  outlineContentEl.selectionStart = at;
-  outlineContentEl.selectionEnd = at + heading.length;
-  outlineContentEl.dispatchEvent(new Event("select"));
-}
-
-// Every structural move is a menu command as well as a gesture. Dragging is a
-// desktop accelerator; the commands are the path that works with a keyboard,
-// with a screen reader, and on a phone -- which has no Option key to hold, and
-// where a list that scrolls cannot also have rows that drag.
-function outlineTreeCommand(operation) {
-  if (!outlineTreeSelectedId) {
-    setStatus(t("outline_tree_select_first"));
-    return;
-  }
-  restructureOutlineTree(operation);
-}
-
-// A list that scrolls under a finger cannot also have rows that drag it:
-// touch-action is decided when the gesture begins, not when we work out what
-// the finger meant. So the row carries a grip. The grip alone takes the
-// gesture (touch-action: none); the rest of the row keeps panning, so the list
-// still scrolls. A mouse or a pen may drag from anywhere on the row, having no
-// such conflict.
-//
-// The four commands above remain the path for a keyboard and a screen reader,
-// and the one that needs no aim at all.
-let outlineDrag = null;
-
-function outlineTreeRows() {
-  return Array.from(outlineTreeEl?.querySelectorAll("[data-outline-id]") || []);
-}
-
-// Which gap the pointer is in: the number of rows whose middle is above it.
-function outlineTreeDropSlot(clientY) {
-  const rows = outlineTreeRows();
-  for (let index = 0; index < rows.length; index += 1) {
-    const rect = rows[index].getBoundingClientRect();
-    if (clientY < rect.top + (rect.height / 2)) return { rows, slot: index };
-  }
-  return { rows, slot: rows.length };
-}
-
-// A section can only land among sections; a subsection only among the children
-// of some section. The dragged row is still in the list while it is being
-// dragged, so the index counts it -- outlineTreeMoveTo takes that off again.
-function outlineTreeDropTarget(rows, slot, level) {
-  const isChild = (row) => row.classList.contains("is-child");
-
-  if (level === 2) {
-    let index = 0;
-    for (let at = 0; at < slot; at += 1) if (!isChild(rows[at])) index += 1;
-    return { parentId: "", index };
-  }
-
-  let parentId = "";
-  let index = 0;
-  for (let at = 0; at < slot; at += 1) {
-    if (isChild(rows[at])) index += 1;
-    else {
-      parentId = rows[at].dataset.outlineId;
-      index = 0;
-    }
-  }
-  return parentId ? { parentId, index } : null;
-}
-
-function paintOutlineDropLine(clientY) {
-  const { rows, slot } = outlineTreeDropSlot(clientY);
-  rows.forEach((row) => row.classList.remove("is-drop-before", "is-drop-after"));
-  if (!rows.length) return;
-  if (slot >= rows.length) rows[rows.length - 1].classList.add("is-drop-after");
-  else rows[slot].classList.add("is-drop-before");
-}
-
-function endOutlineDrag() {
-  outlineTreeRows().forEach((row) => row.classList.remove("is-drop-before", "is-drop-after"));
-  outlineTreeEl?.classList.remove("is-dragging");
-  outlineDrag = null;
-}
-
-function dropOutlineDrag(id, clientY) {
-  const level = outlineTreeFind(markdownOutlineTree(currentOutlineMarkdown() || ""), id)?.node?.level || 2;
-  const { rows, slot } = outlineTreeDropSlot(clientY);
-  const target = outlineTreeDropTarget(rows, slot, level);
-  if (!target) {
-    setStatus(t("outline_tree_refused"));
-    return;
-  }
-  restructureOutlineTree((tree, nodeId) => outlineTreeMoveTo(tree, nodeId, target.parentId, target.index));
-}
-
-function wireOutlineTreeDrag() {
-  if (!outlineTreeEl) return;
-
-  outlineTreeEl.addEventListener("pointerdown", (event) => {
-    const row = event.target.closest?.("[data-outline-id]");
-    if (!row || event.target.closest(".outline-tree-twisty")) return;
-    // A finger has to start on the grip; anything else it does here is a scroll.
-    if (event.pointerType === "touch" && !event.target.closest(".outline-tree-grip")) return;
-    outlineDrag = { id: row.dataset.outlineId, from: event.clientY, active: false };
-  });
-
-  outlineTreeEl.addEventListener("pointermove", (event) => {
-    if (!outlineDrag) return;
-    if (!outlineDrag.active) {
-      if (Math.abs(event.clientY - outlineDrag.from) < 4) return;
-      outlineDrag.active = true;
-      // Capture on the container: selecting re-renders the rows, and a capture
-      // held by a row would die with the element that held it.
-      outlineTreeEl.setPointerCapture(event.pointerId);
-      outlineTreeEl.classList.add("is-dragging");
-      selectOutlineTreeRow(outlineDrag.id);
-    }
-    paintOutlineDropLine(event.clientY);
-  });
-
-  outlineTreeEl.addEventListener("pointerup", (event) => {
-    const drag = outlineDrag;
-    const y = event.clientY;
-    endOutlineDrag();
-    if (drag?.active) dropOutlineDrag(drag.id, y);
-  });
-
-  outlineTreeEl.addEventListener("pointercancel", endOutlineDrag);
-
-  outlineTreeEl.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && outlineDrag) endOutlineDrag();
-  });
-}
-
-// The outline as a corkboard. A third view of the same document, alongside the
-// text and the list: free placement so a writer can pin sections into a
-// working order before the writing order is settled, and one deliberate
-// gesture -- dragging a card's grip onto another -- that actually reorders
-// the records, through the same funnel every other structural edit takes.
-//
-// Free placement stores ONLY a layout map (id -> x,y) beside the project's
-// other view state. It never edits the document: moving a card around the
-// board is looking, not writing.
-const OUTLINE_CARDS_STORAGE_KEY = "ai-system6-outline-cards-view";
-const OUTLINE_CARD_WIDTH = 200;
-const OUTLINE_CARD_HEIGHT = 108;
-const OUTLINE_CARD_GAP = 16;
-let outlineCardsSelectedId = "";
-let outlineCardDrag = null;
-
-function storedOutlineCardsOpen() {
-  try {
-    return localStorage.getItem(OUTLINE_CARDS_STORAGE_KEY) === "cards";
-  } catch {
-    return false;
-  }
-}
-
-function rememberOutlineCardsOpen(open) {
-  try {
-    localStorage.setItem(OUTLINE_CARDS_STORAGE_KEY, open ? "cards" : "");
-  } catch {}
-}
-
-function outlineCardsIsOpen() {
-  return Boolean(outlineCardsEl() && !outlineCardsEl().classList.contains("is-hidden"));
-}
-
-function outlineCardsEl() {
-  return document.getElementById("outline-cards");
-}
-
-function setOutlineCardsOpen(open, { remember = true, focus = true } = {}) {
-  const cards = outlineCardsEl();
-  if (!cards || !outlineContentEl) return;
-
-  if (open) {
-    // The board and the tree are two readings of the same list; showing both
-    // at once would just be the tree twice.
-    if (typeof outlineTreeIsOpen === "function" && outlineTreeIsOpen()) setOutlineTreeOpen(false, { remember: false, focus: false });
-    if (outlinePreviewEl && !outlinePreviewEl.classList.contains("is-hidden")) toggleTeachTextSurfacePreview("outline");
-    renderOutlineCards();
-    cards.classList.remove("is-hidden");
-    outlineEditorShell().classList.add("is-hidden");
-    if (focus) cards.focus?.();
-  } else {
-    cards.classList.add("is-hidden");
-    outlineEditorShell().classList.remove("is-hidden");
-    if (focus) outlineContentEl.focus();
-  }
-  if (remember) rememberOutlineCardsOpen(open);
-  if (typeof updateMenuState === "function") updateMenuState();
-}
-
-function toggleOutlineCardsView() {
-  setOutlineCardsOpen(!outlineCardsIsOpen());
-  setStatus(t(outlineCardsIsOpen() ? "outline_cards_opened" : "outline_cards_closed"));
-}
-
-// The first non-empty line of a section's own text, stripped of Markdown --
-// enough to recognize the card by without opening it.
-function outlineCardSnippet(node) {
-  const line = String(node?.lead || "").split("\n").map((item) => item.trim()).find(Boolean) || "";
-  return stripMarkdownInlineSyntax(line.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, ""));
-}
-
-// "Holds text": a Section Draft exists for this record and has something
-// written in it. Matched by id, the same way writeSelectedOutlineSection and
-// the review-desk linkage match a draft to its section.
-function outlineCardHoldsPen(node, project) {
-  return (project?.drafts || []).some((draft) => draft.sectionId === node.id && String(draft.body || "").trim());
-}
-
-// Read the layout map and drop entries for ids the tree no longer has. Prunes
-// silently on read; only a caller that actually changed something saves.
-function outlineCardLayout(project, ids) {
-  const stored = project?.outlineCardLayout || {};
-  const live = new Set(ids);
-  const layout = {};
-  let pruned = false;
-  Object.keys(stored).forEach((id) => {
-    if (live.has(id)) layout[id] = stored[id];
-    else pruned = true;
-  });
-  if (project && pruned) project.outlineCardLayout = layout;
-  return { layout, pruned };
-}
-
-function outlineCardDefaultPosition(index) {
-  const columns = 3;
-  const col = index % columns;
-  const row = Math.floor(index / columns);
-  return {
-    x: OUTLINE_CARD_GAP + col * (OUTLINE_CARD_WIDTH + OUTLINE_CARD_GAP),
-    y: OUTLINE_CARD_GAP + row * (OUTLINE_CARD_HEIGHT + OUTLINE_CARD_GAP),
-  };
-}
-
-function outlineCardMarkup(node, index, project, layout) {
-  const at = layout[node.id] || outlineCardDefaultPosition(index);
-  const classes = ["outline-card"];
-  if (node.level === 3) classes.push("is-child");
-  if (node.id === outlineCardsSelectedId) classes.push("is-selected");
-  if (outlineCardHoldsPen(node, project)) classes.push("holds-pen");
-  if (outlineNodeWordCount(node) > 0) classes.push("has-content");
-
-  const title = escapeHtml(node.title || t("new_outline_section"));
-  const snippet = escapeHtml(outlineCardSnippet(node));
-
-  return `<button type="button" class="${classes.join(" ")}" role="listitem" data-outline-card-id="${escapeHtml(node.id)}"`
-    + ` style="left:${at.x}px;top:${at.y}px" aria-pressed="${node.id === outlineCardsSelectedId}">`
-    + `<span class="outline-card-grip" aria-hidden="true"></span>`
-    + `<span class="outline-card-pen" aria-hidden="true"></span>`
-    + `<span class="outline-card-diamond" aria-hidden="true"></span>`
-    + `<span class="outline-card-title">${title}</span>`
-    + (snippet ? `<span class="outline-card-snippet">${snippet}</span>` : "")
-    + `</button>`;
-}
-
-function outlineCardsFlatNodes(tree) {
-  const nodes = [];
-  (tree.sections || []).forEach((section) => {
-    nodes.push(section);
-    (section.children || []).forEach((child) => nodes.push(child));
-  });
-  return nodes;
-}
-
-function renderOutlineCards(project = getActiveProject()) {
-  const cards = outlineCardsEl();
-  if (!cards) return;
-
-  const tree = markdownOutlineTree(currentOutlineMarkdown(project) || "");
-  const nodes = outlineCardsFlatNodes(tree);
-  if (!nodes.length) {
-    cards.innerHTML = html`<p class="empty-folder-note">${html.raw(t("outline_tree_empty"))}</p>`;
-    return;
-  }
-  if (outlineCardsSelectedId && !nodes.some((node) => node.id === outlineCardsSelectedId)) outlineCardsSelectedId = "";
-
-  const { layout, pruned } = outlineCardLayout(project, nodes.map((node) => node.id));
-  if (pruned) saveDeskState();
-
-  cards.innerHTML = nodes.map((node, index) => outlineCardMarkup(node, index, project, layout)).join("");
-}
-
-function selectOutlineCard(id) {
-  outlineCardsSelectedId = String(id || "");
-  renderOutlineCards();
-}
-
-function openOutlineCard(id) {
-  setOutlineCardsOpen(false, { remember: false });
-  revealOutlineSectionInText(id);
-}
-
-function endOutlineCardDrag() {
-  outlineCardsEl()?.classList.remove("is-dragging");
-  outlineCardDrag = null;
-}
-
-// Deliberate reorder: dropping a card (by its grip) onto another card moves
-// it to just after that card in the record list, through applyOutlineTreeEdit
-// -- never a direct edit of the layout map or the string.
-function reorderOutlineCardOnto(draggedId, targetId) {
-  const project = getActiveProject();
-  if (!project || !draggedId || !targetId || draggedId === targetId) return;
-
-  const tree = markdownOutlineTree(currentOutlineMarkdown(project) || "");
-  const target = outlineTreeFind(tree, targetId);
-  if (!target) return;
-  const parentId = target.parent ? target.parent.id : "";
-  const index = target.siblings.indexOf(target.node) + 1;
-
-  const edit = applyOutlineTreeEdit(project, (liveTree) => outlineTreeMoveTo(liveTree, draggedId, parentId, index));
-  if (!edit) {
-    setStatus(t("outline_tree_refused"));
-    return;
-  }
-  saveDeskState();
-  renderPipeline();
-  renderOutlineCards();
-  outlineCardsSelectedId = draggedId;
-}
-
-function wireOutlineCardDrag() {
-  const cards = outlineCardsEl();
-  if (!cards) return;
-
-  cards.addEventListener("pointerdown", (event) => {
-    const card = event.target.closest?.("[data-outline-card-id]");
-    if (!card) return;
-    const id = card.dataset.outlineCardId;
-    selectOutlineCard(id);
-    const isGrip = Boolean(event.target.closest(".outline-card-grip"));
-    // A finger not on the grip pans the board rather than moving a card.
-    if (event.pointerType === "touch" && !isGrip) return;
-    const rect = card.getBoundingClientRect();
-    const hostRect = cards.getBoundingClientRect();
-    outlineCardDrag = {
-      id,
-      reorder: isGrip,
-      offsetX: event.clientX - rect.left,
-      offsetY: event.clientY - rect.top,
-      hostRect,
-      active: false,
-    };
-  });
-
-  cards.addEventListener("pointermove", (event) => {
-    if (!outlineCardDrag) return;
-    if (!outlineCardDrag.active) {
-      outlineCardDrag.active = true;
-      cards.setPointerCapture(event.pointerId);
-      cards.classList.add("is-dragging");
-    }
-    const card = cards.querySelector(`[data-outline-card-id="${CSS.escape(outlineCardDrag.id)}"]`);
-    if (!card) return;
-    const x = Math.max(0, event.clientX - outlineCardDrag.hostRect.left - outlineCardDrag.offsetX);
-    const y = Math.max(0, event.clientY - outlineCardDrag.hostRect.top - outlineCardDrag.offsetY);
-    card.style.setProperty("--outline-card-x", `${x}px`);
-    card.style.setProperty("--outline-card-y", `${y}px`);
-    if (outlineCardDrag.reorder) {
-      cards.querySelectorAll(".outline-card.is-drop-target").forEach((el) => el.classList.remove("is-drop-target"));
-      const under = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-outline-card-id]");
-      if (under && under !== card) under.classList.add("is-drop-target");
-    }
-  });
-
-  cards.addEventListener("pointerup", (event) => {
-    const drag = outlineCardDrag;
-    cards.querySelectorAll(".outline-card.is-drop-target").forEach((el) => el.classList.remove("is-drop-target"));
-    endOutlineCardDrag();
-    if (!drag?.active) return;
-
-    if (drag.reorder) {
-      const under = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-outline-card-id]");
-      const targetId = under?.dataset.outlineCardId;
-      if (targetId) {
-        reorderOutlineCardOnto(drag.id, targetId);
-        return;
-      }
-    }
-
-    // Free placement: only the layout map changes.
-    const project = getActiveProject();
-    const card = cards.querySelector(`[data-outline-card-id="${CSS.escape(drag.id)}"]`);
-    if (!project || !card) return;
-    project.outlineCardLayout = { ...(project.outlineCardLayout || {}) };
-    project.outlineCardLayout[drag.id] = {
-      x: parseFloat(card.style.getPropertyValue("--outline-card-x")) || 0,
-      y: parseFloat(card.style.getPropertyValue("--outline-card-y")) || 0,
-    };
-    project.updatedAt = new Date().toISOString();
-    saveDeskState();
-  });
-
-  cards.addEventListener("pointercancel", endOutlineCardDrag);
-
-  cards.addEventListener("dblclick", (event) => {
-    const id = event.target.closest?.("[data-outline-card-id]")?.dataset.outlineCardId;
-    if (id) openOutlineCard(id);
-  });
-
-  cards.addEventListener("keydown", (event) => {
-    const card = event.target.closest?.("[data-outline-card-id]");
-    if (!card) return;
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      openOutlineCard(card.dataset.outlineCardId);
-    }
-  });
-}
-
-// Pasting into the list. The free-text outline could take a block of Markdown
-// and sort it out later; the list must not be where that stops working.
-//
-// Pasted sections land after whatever is selected, or at the end when nothing
-// is. A subsection cannot be first at the top level, so a pasted subsection
-// arriving with no section to belong to is raised to one rather than dropped.
-async function pasteOutlineMarkdown(text) {
-  const project = getActiveProject();
-  const nodes = markdownOutlineNodesFromPaste(String(text || ""));
-  if (!project || !nodes.length) return 0;
-
-  const edit = applyOutlineTreeEdit(project, (tree) => {
-    const found = outlineTreeSelectedId ? outlineTreeFind(tree, outlineTreeSelectedId) : null;
-    const anchorSection = found?.parent || found?.node || null;
-    let at = anchorSection ? tree.sections.indexOf(anchorSection) + 1 : tree.sections.length;
-
-    nodes.forEach((node) => {
-      if (node.level === 3) {
-        node.level = 2;
-        node.children = node.children || [];
-      }
-      tree.sections.splice(at, 0, node);
-      at += 1;
-    });
-    return nodes.length;
-  });
-
-  if (!edit) return 0;
-  // The paste is already in the outline tree in memory; only claim it landed
-  // once the desk save actually confirms it, matching insertDocMapNodeAsOutline.
-  const saved = await saveDeskState();
-  renderPipeline();
-  renderOutlineTree();
-  setStatus(saved ? t("outline_tree_pasted", nodes.length) : t("outline_tree_pasted_unsaved", nodes.length));
-  return nodes.length;
-}
-
-// From the list to the desk. Section Drafts are one per `##`, so a subsection
-// takes the writer to the section that holds it -- that is where its words are
-// written. Matching by id is the whole point of ids: no title, no position.
-function writeSelectedOutlineSection() {
-  const project = getActiveProject();
-  if (!project || !outlineTreeSelectedId) {
-    setStatus(t("outline_tree_select_first"));
-    return;
-  }
-
-  const found = outlineTreeFind(markdownOutlineTree(currentOutlineMarkdown(project) || ""), outlineTreeSelectedId);
-  const sectionId = found?.parent?.id || found?.node?.id || "";
-  const refs = syncDraftsFromProjectOutline(project);
-  const index = refs.findIndex((ref) => String(ref.draft?.sectionId || "") === sectionId);
-  if (index < 0) {
-    setStatus(t("outline_tree_no_draft"));
-    return;
-  }
-
-  selectEnsuredDraftRef(refs, index);
-  if (draftSectionSelectEl) draftSectionSelectEl.value = String(index);
-  renderPipeline();
-  openWindow("sectionDrafts");
-  requestAnimationFrame(() => draftBodyInput?.focus());
-}
-
-let outlineTreeWired = false;
-function wireOutlineTree() {
-  if (outlineTreeWired || !outlineTreeEl) return;
-  outlineTreeWired = true;
-  wireOutlineTreeDrag();
-  if (storedOutlineView() === "tree") setOutlineTreeOpen(true, { remember: false, focus: false });
-  wireOutlineCardDrag();
-  if (storedOutlineCardsOpen()) setOutlineCardsOpen(true, { remember: false, focus: false });
-
-  outlineTreeEl.addEventListener("click", (event) => {
-    const row = event.target.closest?.("[data-outline-id]");
-    if (!row) return;
-    const id = row.dataset.outlineId;
-    if (event.target.closest(".outline-tree-twisty") && row.hasAttribute("aria-expanded")) {
-      if (outlineTreeCollapsed.has(id)) outlineTreeCollapsed.delete(id);
-      else outlineTreeCollapsed.add(id);
-      renderOutlineTree();
-      return;
-    }
-    selectOutlineTreeRow(id);
-  });
-
-  outlineTreeEl.addEventListener("dblclick", (event) => {
-    const row = event.target.closest?.("[data-outline-id]");
-    if (row) revealOutlineSectionInText(row.dataset.outlineId);
-  });
-
-  outlineTreeEl.addEventListener("paste", (event) => {
-    const text = event.clipboardData?.getData("text/plain") || "";
-    if (!text.trim()) return;
-    event.preventDefault();
-    pasteOutlineMarkdown(text);
-  });
-
-  outlineTreeEl.addEventListener("keydown", (event) => {
-    const structural = event.altKey;
-    switch (event.key) {
-      case "ArrowDown":
-        event.preventDefault();
-        if (structural) restructureOutlineTree((tree, id) => outlineTreeMove(tree, id, 1));
-        else moveOutlineTreeSelection(1);
-        return;
-      case "ArrowUp":
-        event.preventDefault();
-        if (structural) restructureOutlineTree((tree, id) => outlineTreeMove(tree, id, -1));
-        else moveOutlineTreeSelection(-1);
-        return;
-      case "ArrowRight":
-        if (!structural) return;
-        event.preventDefault();
-        restructureOutlineTree(outlineTreeDemote);
-        return;
-      case "ArrowLeft":
-        if (!structural) return;
-        event.preventDefault();
-        restructureOutlineTree(outlineTreePromote);
-        return;
-      case "Enter":
-        event.preventDefault();
-        if (outlineTreeSelectedId) revealOutlineSectionInText(outlineTreeSelectedId);
-        return;
-      default:
-    }
-  });
-}
-
+// The Outline window itself (its list and card board, their selection,
+// dragging, paste and the structural commands) is TypeScript now:
+// packages/desk-islands/src/windows/outline, in the desk-islands bundle the
+// Writing Flow loader brings in first. It calls applyOutlineTreeEdit below for
+// every structural edit; the desk calls it by the names it installs
+// (renderOutlineTree, setOutlineTreeOpen, ...), typed in desk-globals.d.ts.
+
+/**
+ * @param {any} [project]
+ * @param {(tree: any) => any} [mutate]
+ * @returns {any}
+ */
 function applyOutlineTreeEdit(project, mutate) {
   if (!project || typeof mutate !== "function") return null;
 
@@ -3200,7 +2488,7 @@ function applyOutlineTreeEdit(project, mutate) {
   // one id is the exact failure ids were added to end. Re-stamping is
   // idempotent, so every other edit pays nothing for it.
   const written = ensureMarkdownSectionIds(serializeMarkdownOutlineTree(tree)).markdown;
-  const sections = setProjectOutlineMarkdown(project, written);
+  const sections = window.AISystem6ProjectDisk.setProjectOutlineMarkdown(project, written);
   project.updatedAt = new Date().toISOString();
   syncOutlineDomFromProject(project);
   return { result, sections };
@@ -3209,8 +2497,8 @@ function applyOutlineTreeEdit(project, mutate) {
 async function addOutlineSection() {
   const project = getActiveProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
@@ -3221,11 +2509,11 @@ async function addOutlineSection() {
   project.flowState = { ...(project.flowState || {}), outline: getMeaningfulOutlineSections(outlineSections).length > 0 };
   // The new section is already in the outline tree in memory; only claim it
   // landed once the desk save actually confirms it, matching
-  // insertDocMapNodeAsOutline.
-  const saved = await saveDeskState();
+  // window.AISystem6DocMap?.insertDocMapNodeAsOutline.
+  const saved = await saveF();
   renderPipeline();
-  openWindow("outline");
-  setStatus(saved ? t("outline_section_added") : t("outline_section_added_unsaved"));
+  window.AISystem6WindowManager.openWindow("outline");
+  setStatus(saved ? tr("outline_section_added") : tr("outline_section_added_unsaved"));
 
   requestAnimationFrame(() => {
     if (!outlineContentEl) return;
@@ -3246,8 +2534,8 @@ function draftSelectedOutlineSection() {
   const sectionBlock = selectedOutlineDraftBlock();
   const sectionTitle = sectionBlock?.title || "";
   if (!sectionTitle) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
   ensureDraftForOutlineBlock(sectionBlock, { seedBody: true });
@@ -3258,15 +2546,15 @@ function draftSelectedOutlineSection() {
 function createManualSectionDraft() {
   const project = getActiveProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
   if (!project.drafts) project.drafts = [];
   const now = new Date().toISOString();
   const sectionTitle = selectedOutlineSectionTitle();
-  const title = isPlaceholderOutlineSection(sectionTitle) ? t("manual_draft_title") : sectionTitle;
+  const title = isPlaceholderOutlineSection(sectionTitle) ? tr("manual_draft_title") : sectionTitle;
   project.drafts.push({
     id: crypto.randomUUID(),
     title,
@@ -3284,11 +2572,11 @@ function createManualSectionDraft() {
   selectedDraftIndex = project.drafts.length - 1;
   project.flowState = { ...(project.flowState || {}), drafting: true };
   project.updatedAt = now;
-  saveDeskState();
+  saveF();
   updateFlowGuideChecklist({ render: false });
   renderPipeline();
-  openWindow("sectionDrafts");
-  setStatus(t("section_draft_created"));
+  window.AISystem6WindowManager.openWindow("sectionDrafts");
+  setStatus(tr("section_draft_created"));
   requestAnimationFrame(() => draftTitleInput?.focus());
 }
 
@@ -3303,7 +2591,7 @@ function savePipelineData() {
   const before = JSON.stringify(project);
 
   project.questionSheet = questionSheetBodyInput.value;
-  if (questionCountEl) questionCountEl.textContent = questionSheetCellText(project.questionSheet || "");
+  updateQuestionSheetCount(project);
   updateQuestionSheetManuscriptTitle(project);
   let outlineSections;
   const sourceSurface = resolvePipelineSourceSurface(project);
@@ -3316,11 +2604,11 @@ function savePipelineData() {
     // edits the user actually made reach project.outline at command time. This
     // covers both the drafting and the finalized (review) manuscript.
     project.manuscriptLinkedToOutline = true;
-    outlineSections = setProjectOutlineMarkdown(project, teachTextBodyInput.value);
+    outlineSections = window.AISystem6ProjectDisk.setProjectOutlineMarkdown(project, teachTextBodyInput.value);
     syncDraftsFromProjectOutline(project);
     syncOutlineDomFromProject(project);
   } else {
-    outlineSections = setProjectOutlineMarkdown(project, currentOutlineMarkdown(project));
+    outlineSections = window.AISystem6ProjectDisk.setProjectOutlineMarkdown(project, currentOutlineMarkdown(project));
     syncDraftsFromProjectOutline(project);
     syncLinkedTeachTextFromProject(project);
     syncDraftDomFromProject(project);
@@ -3329,7 +2617,7 @@ function savePipelineData() {
   // Save current draft if editing
   if (selectedDraftIndex >= 0 && project.drafts?.[selectedDraftIndex]) {
     const draft = project.drafts[selectedDraftIndex];
-    const title = draftTitleInput?.value.trim() || draft.title || draft.sectionTitle || t("manual_draft_title");
+    const title = draftTitleInput?.value.trim() || draft.title || draft.sectionTitle || tr("manual_draft_title");
     draft.title = title;
     if (!draft.sectionTitle || draft.sourceType === "manual") draft.sectionTitle = title;
     // Ownership follows the PHASE. The Section Drafts hold the writer's own
@@ -3346,7 +2634,7 @@ function savePipelineData() {
     ...(project.flowState || {}),
     topic: !!project.questionSheet.trim(),
     outline: getMeaningfulOutlineSections(outlineSections).length > 0,
-    drafting: (project.drafts || []).some((draft) => (draft.body || draft.title || "").trim()),
+    drafting: (project.drafts || []).some((/** @type {any} */ draft) => (draft.body || draft.title || "").trim()),
   };
   // One comparison, and both stamps inside it: the project's own, and the
   // selected draft's, which is a field of the same record.
@@ -3355,7 +2643,7 @@ function savePipelineData() {
     const changedDraft = selectedDraftIndex >= 0 ? project.drafts?.[selectedDraftIndex] : null;
     if (changedDraft) changedDraft.updatedAt = project.updatedAt;
   }
-  saveDeskState();
+  saveF();
   updateFlowGuideChecklist({ render: false });
 }
 
@@ -3373,8 +2661,8 @@ function getQuestionSheetTemplate() {
 async function toggleWritingExplanationLens() {
   const project = getActiveProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
@@ -3383,16 +2671,16 @@ async function toggleWritingExplanationLens() {
   project.explanationLens = window.AISystem6ExplanationLens?.normalizeExplanationLens?.({ ...current, enabled: next })
     || { ...current, enabled: next };
   project.updatedAt = new Date().toISOString();
-  saveDeskState();
+  saveF();
   if (typeof updateMenuState === "function") updateMenuState();
-  setStatus(t(next ? "quick_draft_eli5_enabled" : "quick_draft_eli5_title"));
+  setStatus(tr(next ? "quick_draft_eli5_enabled" : "quick_draft_eli5_title"));
 }
 
 function insertQuestionTemplate() {
   const project = getActiveProject();
   if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
@@ -3402,11 +2690,11 @@ function insertQuestionTemplate() {
   project.questionSheet = questionSheetBodyInput.value;
   project.flowState = { ...(project.flowState || {}), topic: true };
   project.updatedAt = new Date().toISOString();
-  saveDeskState();
+  saveF();
   renderPipeline();
-  openWindow("questionSheet");
+  window.AISystem6WindowManager.openWindow("questionSheet");
   questionSheetBodyInput.focus();
-  setStatus(t("question_template_inserted"));
+  setStatus(tr("question_template_inserted"));
 }
 
 function updateFlowGuideChecklist({ render = true } = {}) {
@@ -3423,5 +2711,25 @@ function updateFlowGuideChecklist({ render = true } = {}) {
   if (render) renderPipeline();
 }
 
+
+// The writing route's coordination surface (P4 pre-B/B6). The module is lazy,
+// so callers reach it through the optional namespace; config.js keeps a proxy
+// here before load so the first call still opens the module.
+window.AISystem6WritingFlow = Object.freeze({
+  writingRouteTargetMatches,
+  sectionDraftTargetMatches,
+  renderPipeline,
+  savePipelineData,
+  noteWritingSurfaceEdit,
+  refreshTeachTextSurfacePreview,
+  updateFlowGuideChecklist,
+  syncOutlineDomFromProject,
+  currentOutlineMarkdown,
+  manuscriptPhase,
+});
+
+// Wiring runs once the namespace exists: the Outline window it installs reads
+// the coordination surface (currentOutlineMarkdown) while it mounts.
 wireOutlineTree();
 wireQuestionSheetCards();
+})();

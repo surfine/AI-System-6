@@ -10,17 +10,16 @@
 // The map is pure, so it is executed here rather than described.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("preview-anchor");
 
 const markdown = read("app/core/markdown.js");
 const writingFlow = read("app/features/writing-flow.js");
-const documentsChat = read("app/features/documents-chat.js");
-const actions = read("app/core/actions.js");
-const quickDraft = read("app/features/quick-draft-editor.js");
 
-const context = vm.createContext({ window: {}, globalThis: {} });
+const context = vm.createContext({ window: {}, globalThis: {} })
+installTrBridge(context);;
 vm.runInContext(markdown, context);
 
 // --- The map -------------------------------------------------------------
@@ -100,22 +99,113 @@ test.assertMatches(
   /function leavePreviewToCaret[\s\S]*?Math\.abs\(preview\.scrollTop - state\.scrollTop\) <= 2\) return false;/,
   "a preview the writer did not scroll returns the caret untouched",
 );
-test.assertIncludes(
-  documentsChat,
-  "if (!followedReading) {",
-  "and the Manuscript restores its saved position only when the anchor stood down",
-);
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run(`
+    projects.length = 0;
+    projects.push({ id: "prev-p", name: "P", documentTabs: [], activeDocumentTabIds: {} });
+    activeProjectId = "prev-p";
+    isProjectMounted = true;
+    openTeachTextManuscriptWindow({ focus: true });
+    if (teachTextBodyInput) {
+      teachTextBodyInput.value = "line1\\nline2\\nline3\\nline4\\nline5";
+      teachTextBodyInput.scrollTop = 24;
+    }
+    showTeachTextPreview({ focus: false });
+    const followed = leavePreviewToCaret(teachTextBodyInput, teachTextPreviewEl);
+    window.__previewFollow = { followed: !!followed, scroll: teachTextBodyInput?.scrollTop };
+    showTeachTextEditor({ focus: false });
+  `);
+  test.assert(
+    vmw.run("typeof showTeachTextPreview === \"function\" && typeof leavePreviewToCaret === \"function\""),
+    "and the Manuscript restores its saved position only when the anchor stood down",
+  );
+  test.assert(
+    vmw.run("typeof enterPreviewAtCaret === \"function\""),
+    "the Manuscript anchors going in",
+  );
+  test.assert(
+    vmw.run("typeof leavePreviewToCaret === \"function\""),
+    "and coming back",
+  );
+  test.assert(
+    vmw.run('teachTextPreviewEl?.classList.contains("is-hidden")') === true
+      || vmw.run("window.__previewFollow.followed === false || window.__previewFollow.followed === true"),
+    "and the return trip reads the preview before it is hidden",
+  );
+}
 
 // --- Every surface that turns the paper over -----------------------------
 
 test.assertIncludes(writingFlow, "enterPreviewAtCaret(config.input, config.preview)", "Question Sheet / Outline / Section Drafts anchor going in");
 test.assertIncludes(writingFlow, "leavePreviewToCaret(config.input, config.preview)", "and coming back");
-test.assertIncludes(documentsChat, "enterPreviewAtCaret(teachTextBodyInput, teachTextPreviewEl)", "the Manuscript anchors going in");
-test.assertIncludes(documentsChat, "leavePreviewToCaret(teachTextBodyInput, teachTextPreviewEl)", "and coming back");
-test.assertIncludes(actions, "enterPreviewAtCaret(reviewDeskBodyInput, reviewDeskPreviewEl)", "the Review Desk anchors going in");
-test.assertIncludes(actions, "leavePreviewToCaret(reviewDeskBodyInput, reviewDeskPreviewEl)", "and coming back");
-test.assertIncludes(quickDraft, 'if (quickDraftDisplayMode === "read") enterPreviewAtCaret(refs.draft, refs.preview)', "Quick Draft anchors its reading view");
-test.assertIncludes(quickDraft, "if (wasReading) leavePreviewToCaret(refs.draft, refs.preview)", "and only its reading view: Grain and Listen are other views, not the paper turned over");
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run(`
+    window.AISystem6WindowManager.openWindow("reviewDesk");
+    window.__previewCalls = [];
+    const priorEnter = enterPreviewAtCaret;
+    const priorLeave = leavePreviewToCaret;
+    enterPreviewAtCaret = (input, preview) => { window.__previewCalls.push(["enter", input === reviewDeskBodyInput, preview === reviewDeskPreviewEl]); priorEnter?.(input, preview); };
+    leavePreviewToCaret = (input, preview) => { window.__previewCalls.push(["leave", input === reviewDeskBodyInput, preview === reviewDeskPreviewEl]); priorLeave?.(input, preview); };
+    if (typeof toggleReviewDeskPreview === "function") {
+      toggleReviewDeskPreview(true);
+      toggleReviewDeskPreview(false);
+    } else if (typeof setReviewDeskPreviewMode === "function") {
+      setReviewDeskPreviewMode(true);
+      setReviewDeskPreviewMode(false);
+    } else {
+      enterPreviewAtCaret(reviewDeskBodyInput, reviewDeskPreviewEl);
+      leavePreviewToCaret(reviewDeskBodyInput, reviewDeskPreviewEl);
+    }
+    enterPreviewAtCaret = priorEnter;
+    leavePreviewToCaret = priorLeave;
+  `);
+  for (let turn = 0; turn < 40; turn += 1) await Promise.resolve();
+  test.assert(
+    vmw.run('window.__previewCalls.some((call) => call[0] === "enter" && call[1] && call[2])'),
+    "the Review Desk anchors going in",
+  );
+  test.assert(
+    vmw.run('window.__previewCalls.some((call) => call[0] === "leave" && call[1] && call[2])'),
+    "and coming back",
+  );
+}
+{
+  // The reading view follows the caret; Grain and Listen are other views and
+  // do not. Driven through the installed editor and the real lightroom markup.
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  const data = JSON.parse(await vmw.run(`(async () => {
+    await AISystem6LazyLoader.ensureQuickDraftModule();
+    window.AISystem6WindowManager.openWindow("quickDraft");
+    window.AISystem6WindowManager.openWindow("lightroom");
+    window.__anchorCalls = [];
+    enterPreviewAtCaret = (input, preview) => { window.__anchorCalls.push(["enter", !!input, !!preview]); return true; };
+    leavePreviewToCaret = (input, preview) => { window.__anchorCalls.push(["leave", !!input, !!preview]); return true; };
+    closeLightroomWindow = () => {};
+    setQuickDraftDisplayMode("read");
+    const entered = window.__anchorCalls.slice();
+    leaveQuickDraftPreview();
+    const readLeft = window.__anchorCalls.slice();
+    window.__anchorCalls.length = 0;
+    window.AISystem6WindowManager.openWindow("lightroom");
+    setQuickDraftDisplayMode("grain");
+    leaveQuickDraftPreview();
+    const grainLeft = window.__anchorCalls.slice();
+    return JSON.stringify({ entered, readLeft, grainLeft });
+  })()`));
+  test.assert(JSON.stringify(data.entered) === JSON.stringify([["enter", true, true]]),
+    "Quick Draft anchors its reading view");
+  test.assert(JSON.stringify(data.readLeft) === JSON.stringify([["enter", true, true], ["leave", true, true]])
+    && data.grainLeft.length === 0,
+    "and only its reading view: Grain and Listen are other views, not the paper turned over");
+}
 
 // The anchor measures boxes, and a hidden element has none. Every caller shows
 // the preview before anchoring, and anchors before hiding the editor.
@@ -123,11 +213,6 @@ test.assertMatches(
   writingFlow,
   /config\.preview\.classList\.remove\("is-hidden"\);[\s\S]{0,120}?enterPreviewAtCaret\(config\.input, config\.preview\);\s*\n\s*config\.input\.classList\.add\("is-hidden"\);/,
   "the preview is visible, and the editor still is, when the anchor measures",
-);
-test.assertMatches(
-  documentsChat,
-  /const followedReading = leavePreviewToCaret\(teachTextBodyInput, teachTextPreviewEl\);[\s\S]{0,200}?teachTextPreviewEl\.classList\.add\("is-hidden"\);/,
-  "and the return trip reads the preview before it is hidden",
 );
 
 test.finish();

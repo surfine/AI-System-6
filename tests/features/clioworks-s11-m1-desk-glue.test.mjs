@@ -37,9 +37,9 @@ async function bootDesk() {
 
 const vm = await bootDesk();
 const w = vm.window;
-vm.run('openWindow("clioChart")');
+vm.run('window.AISystem6WindowManager.openWindow("clioChart")');
 await vm.waitFor(() => w.AISystem6ClioChartLoaded);
-await vm.run("ensureClioChartWorkbookModule()");
+await vm.run("AISystem6LazyLoader.ensureClioChartWorkbookModule()");
 await vm.run("ensureLazySystemModule('app/vendor/clioworks-v3/ledger-adapter.js', 'ClioWorksLedgerAdapter')");
 test.assert(!!w.AISystem6ClioChartWorkbook && !!w.ClioWorksLedgerAdapter, "workbook module and real ledger adapter loaded");
 
@@ -88,8 +88,8 @@ w.AISystem6ClioChartComments = { ...realComments, open: (request) => { commentOp
 w.AISystem6Theme = { ...w.AISystem6Theme, hasCapability: () => true };
 w.localStorage.setItem("ai-system-6-minimize", JSON.stringify({ enabled: true }));
 await vm.run("ensureLazySystemModule('app/core/window-minimize.js', 'AISystem6WindowMinimizeLoaded')");
-vm.run('focusWindow(getWindow("clioChart"))');
-vm.run('renderAppMenuBar("clioChart", { force: true })');
+vm.run('window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("clioChart"))');
+vm.run('AISystem6MenuInternals.renderAppMenuBar("clioChart", { force: true })');
 refresh();
 test.assert(w.AISystem6WindowMinimize.minimizeEnabled() === true, "(control) the desk's Minimize is switched on in this harness");
 withCloseBox(true);
@@ -99,7 +99,7 @@ withCloseBox(false);
 test.assert(chartWin.classList.contains("is-minimized"), "no workbook: ⌘M minimizes the front window as before");
 w.AISystem6WindowMinimize.restore(chartWin);
 chartWin.classList.remove("is-minimized");
-vm.run('focusWindow(getWindow("clioChart"))');
+vm.run('window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("clioChart"))');
 
 // ---- before a workbook: nothing of it shows, the chart's commands are live --------
 test.assert(rowState("clio-chart-workbook-save")?.hidden === true && rowState("clio-chart-workbook-revert")?.hidden === true && rowState("clio-chart-workbook-comment")?.hidden === true,
@@ -135,7 +135,7 @@ test.assert(menuRow("clio-chart-workbook-save").dataset.shortcut === "⌘S" && m
   const pick = (row) => w.AISystem6ClioChartWorkbook.findContext().select({ locator: { sheet: SHEET, row, col: 1 } });
   pick(4);
   test.assert(rowState("clio-chart-workbook-freeze-rows")?.checked === false, "nothing frozen: 冻结行 is not checked");
-  await vm.run('handleAction("clio-chart-workbook-freeze-rows")');
+  await vm.run('AISystem6Actions.handleAction("clio-chart-workbook-freeze-rows")');
   test.assert(w.AISystem6ClioChartWorkbook.session().freezeInfo()?.r === 3 && rowState("clio-chart-workbook-freeze-rows")?.checked === true,
     "rows frozen at the selection: 冻结行 reads checked in the menu bar");
   // An app switch rebuilds the bar without the workbook's own redraw; the
@@ -146,7 +146,7 @@ test.assert(menuRow("clio-chart-workbook-save").dataset.shortcut === "⌘S" && m
   pick(6);
   test.assert(rowState("clio-chart-workbook-freeze-rows")?.checked === false, "a selection on another row: the checkmark follows it off");
   pick(4);
-  await vm.run('handleAction("clio-chart-workbook-freeze-rows")');
+  await vm.run('AISystem6Actions.handleAction("clio-chart-workbook-freeze-rows")');
   test.assert(!w.AISystem6ClioChartWorkbook.session().freezeInfo() && rowState("clio-chart-workbook-freeze-rows")?.checked === false, "the checked row unfreezes, and its checkmark goes");
 }
 
@@ -161,10 +161,10 @@ test.assert(!!templateMenu && templateMenu.classList.contains("is-hidden"), "the
 const fileVisibleChartRows = [...menuOf("file").querySelectorAll("[data-action]")].filter((el) => el.dataset.action.startsWith("clio-chart-") && !el.dataset.action.startsWith("clio-chart-workbook-") && !el.classList.contains("is-hidden") && !el.closest(".menu-submenu.is-hidden"));
 test.assert(fileVisibleChartRows.length === 0, `File lists no chart command (${fileVisibleChartRows.map((el) => el.dataset.action).join(",")})`);
 test.assert(rowState("clio-chart-bars")?.disabled === true && rowState("clio-chart-reverse-sort")?.disabled === true, "(keys) the hidden chart rows are still refused");
-const projectionBefore = vm.run("clioChartState.projection");
-await vm.run('handleAction("clio-chart-matrix")');
+const projectionBefore = vm.run("AISystem6ClioChart.state().projection");
+await vm.run('AISystem6Actions.handleAction("clio-chart-matrix")');
 fire("2");
-test.assert(vm.run("clioChartState.projection") === projectionBefore, "⌘2 and the Chart menu do not command the hidden chart");
+test.assert(vm.run("AISystem6ClioChart.state().projection") === projectionBefore, "⌘2 and the Chart menu do not command the hidden chart");
 test.assert(w.AISystem6Runtime.commandAvailability("clio-chart-score").reason === "clio_chart_workbook_reason_chart_off", "the runtime names the reason for any chart command");
 
 // D1: one editing mode — ⌘E switches nothing, and nothing touches dirty.
@@ -195,7 +195,7 @@ test.assert(commentOpens === 1 && !mComposing.defaultPrevented, "⌘M during com
 
 // ---- the close box --------------------------------------------------------------------------
 answers.push("cancel");
-let closed = await vm.run('closeWindow("clioChart")');
+let closed = await vm.run('window.AISystem6WindowManager.closeWindow("clioChart")');
 test.assert(closed === false && asked.length === 1 && asked[0].kind === "confirm" && asked[0].options?.confirmKey === "clio_chart_workbook_cmd_save" && asked[0].options?.altKey === "clio_chart_workbook_dont_save" && asked[0].options?.defaultAction === "cancel", "the close box over unsaved edits asks the three-way question in the surface's own words (存储 / 不存储 / 取消), default Cancel");
 test.assert(!chartWin.classList.contains("is-hidden") && !!w.AISystem6ClioChartWorkbook.current(), "Cancel keeps the window and the workbook");
 test.assert(chartWin.classList.contains("is-workbook-mounted"), "and the workbook still owns the window's chrome");
@@ -210,9 +210,9 @@ test.assert(vm.run("activeProjectId") === activeBefore && !!w.AISystem6ClioChart
 
 // Discard: the close box closes, unmounts and gives the chart its chrome back.
 answers.push("no");
-closed = await vm.run('closeWindow("clioChart")');
+closed = await vm.run('window.AISystem6WindowManager.closeWindow("clioChart")');
 test.assert(!w.AISystem6ClioChartWorkbook.current() && chartWin.classList.contains("is-hidden") && !chartWin.classList.contains("is-workbook-mounted"), "Don't Save closes the window, unmounts the workbook and restores the chart's chrome");
-vm.run('openWindow("clioChart")'); vm.run('focusWindow(getWindow("clioChart"))');
+vm.run('window.AISystem6WindowManager.openWindow("clioChart")'); vm.run('window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("clioChart"))');
 refresh();
 test.assert(rowState("clio-chart-workbook-save")?.hidden === true && menuOf("chart")?.classList.contains("is-hidden") === false && rowState("clio-chart-import")?.hidden === false && w.AISystem6Runtime.commandAvailability("clio-chart-matrix").available === true, "after it unmounts the Chart menu and File rows are back; the workbook's rows are gone and the chart's commands are live again");
 
@@ -225,11 +225,11 @@ adapter.setCell(SHEET, "B2", { value: 251 });
 refresh();
 test.assert(rowState("clio-chart-workbook-revert").disabled === false, "and live once the workbook is edited");
 answers.push("no");
-await vm.run('closeWindow("clioChart")');
-vm.run('openWindow("clioChart")');
+await vm.run('window.AISystem6WindowManager.closeWindow("clioChart")');
+vm.run('window.AISystem6WindowManager.openWindow("clioChart")');
 ({ adapter } = await mount("budget-s11.xlsx"));
 const askedBefore = asked.length;
-closed = await vm.run('closeWindow("clioChart")');
+closed = await vm.run('window.AISystem6WindowManager.closeWindow("clioChart")');
 test.assert(asked.length === askedBefore && !w.AISystem6ClioChartWorkbook.current() && !chartWin.classList.contains("is-workbook-mounted"), "a clean workbook closes without a question, and is unmounted");
 // A clean workbook does not travel into the next project: switching unmounts it without asking.
 ({ adapter } = await mount("budget-s11.xlsx"));

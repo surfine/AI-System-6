@@ -1,3 +1,4 @@
+// @ts-check
 /* ClioWrite font-substitution note (N12): what a docx names that this machine
  * cannot draw itself, what draws each one instead, and the line height the
  * layout pins to the REQUESTED font (SUITE-6, quire/render.js's
@@ -8,15 +9,17 @@
  * officeNote(item) reads only what the session already holds. Loaded lazily —
  * it rides config.js's ClioWrite loader; Get Info calls it only when it is
  * already loaded (its cheap sources exist only then). */
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
   if (root.AISystem6ClioWriteFonts) return;
 
-  const tr = (key, ...args) => (typeof root.t === 'function' ? root.t(key, ...args) : key);
+  /** @param {any} [key] @param {...any} args */
+  const tr = (key, ...args) => (typeof root.tr === 'function' ? root.tr(key, ...args) : key);
 
   /* R.fontSubstitutions through the loaded codec; null when the codec (and so
      the real availability check) is not in memory. `available` passes through
      so tests can inject what this machine has. */
+  /** @param {any} [doc] @param {any} [available] */
   function substitutions(doc, available) {
     const R = root.L && root.L.R;
     if (!doc || !R || typeof R.fontSubstitutions !== 'function') return null;
@@ -24,6 +27,7 @@
   }
 
   /* One display row per substituted font: 「宋体 → 由 Songti SC 代为显示（行高按宋体度量）」. */
+  /** @param {any} [subs] */
   function rows(subs) {
     return (Array.isArray(subs) ? subs : []).map((sub) => ({
       requested: sub.requested,
@@ -33,12 +37,14 @@
   }
 
   /* The one-line count: 「2 种字体由本机字体代替」; nothing when none. */
+  /** @param {any} [subs] */
   function summary(subs) {
     const count = Array.isArray(subs) ? subs.length : 0;
     return count ? tr('clio_write_fonts_summary', count) : '';
   }
 
   /* The note the three readers draw: null when no font was substituted. */
+  /** @param {any} [subs] */
   function note(subs) {
     const count = Array.isArray(subs) ? subs.length : 0;
     if (!count) return null;
@@ -58,6 +64,7 @@
      Otherwise null: Get Info shows no fonts row at all. `available` passes
      through to the availability check (the browser's own probe in prod, an
      injection in tests). */
+  /** @param {any} [item] @param {any} [available] */
   async function officeNote(item, available) {
     const store = root.AISystem6NativeBinaries;
     if (!item || !store || typeof store.projectHandle !== 'function' || typeof store.recordFor !== 'function') return null;
@@ -83,6 +90,7 @@
      simply shows none. The dt carries data-i18n, so a later language switch
      repaints it like every static row. `available` passes through to the
      availability check (null = the browser's own probe; tests inject). */
+  /** @param {any} [item] @param {any} [sameItem] @param {any} [available] */
   function fillInfo(item, sameItem, available) {
     // The previous item's row goes first, whatever this item turns out to be.
     const d0 = root.document;

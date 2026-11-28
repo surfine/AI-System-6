@@ -3,13 +3,14 @@
 // is still going after two minutes. Runs the real script with fake timers.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("boot-safety-net");
 const source = read("app/core/boot-safety-net.js");
 const bootSource = read("app/core/boot.js");
 
-function harness() {
+function harness({ readyState = "complete" } = {}) {
   let clock = 0;
   let timers = [];
   const failures = [];
@@ -21,8 +22,21 @@ function harness() {
     addEventListener(type, fn) { listeners[type] = fn; },
     showBootFailure: (error) => failures.push(error.message),
   };
-  const document = { body: { dataset, classList: { add() {} } }, getElementById: () => null };
-  const context = vm.createContext({ window, document, console: { error() {} }, Date });
+  const documentListeners = {};
+  const document = {
+    readyState,
+    body: { dataset, classList: { add() {} } },
+    getElementById: () => null,
+    addEventListener(type, fn) { documentListeners[type] = fn; },
+  };
+  // The browser's resource timing: `fetched()` delivers one finished download.
+  const resourceObservers = [];
+  class PerformanceObserver {
+    constructor(callback) { this.callback = callback; }
+    observe(options) { if (options?.type === "resource") resourceObservers.push(this); }
+  }
+  const context = vm.createContext({ window, document, console: { error() {} }, Date, PerformanceObserver })
+installTrBridge(context);;
   vm.runInContext(source, context);
   const advance = (ms) => {
     const end = clock + ms;
@@ -36,7 +50,10 @@ function harness() {
     }
     clock = end;
   };
-  return { window, dataset, failures, advance, listeners };
+  // The parser reaches the end of the document: app.bundle.js has run.
+  const parsed = () => { document.readyState = "interactive"; documentListeners.DOMContentLoaded?.(); };
+  const fetched = () => resourceObservers.forEach((observer) => observer.callback({ getEntries: () => [{ name: "app/features/about.js" }] }));
+  return { window, dataset, failures, advance, listeners, parsed, fetched };
 }
 
 {
@@ -65,6 +82,40 @@ function harness() {
   const h = harness();
   for (let at = 0; at < 130000; at += 5000) { h.window.AISystem6BootProgress("looping"); h.advance(5000); }
   test.assert(h.failures.length === 1 && /within 120 seconds/.test(h.failures[0]), "boot that keeps reporting but never finishes fails at the two-minute ceiling");
+}
+{
+  // O101: on a slow link the boot bundle is still downloading (the document
+  // is still loading) and no step can be reported; that is not a hang.
+  const h = harness({ readyState: "loading" });
+  h.advance(45000);
+  test.assert(h.failures.length === 0 && h.dataset.appReady !== "error", "while the document is still loading, a long wait for the boot bundle is not a stall");
+  h.parsed();
+  h.advance(19000);
+  test.assert(h.failures.length === 0, "the stall clock starts when the document has loaded");
+  h.advance(1500);
+  test.assert(h.failures.length === 1 && /no progress for 20 seconds/.test(h.failures[0]), "and twenty quiet seconds after that is still a stall");
+}
+{
+  // O101: one step waiting on lazy modules over a slow link lasts longer than
+  // twenty seconds while downloads keep finishing; that is not a stall.
+  const h = harness();
+  h.window.AISystem6BootProgress("restoreWorkingSession");
+  for (let i = 0; i < 6; i += 1) { h.advance(8000); h.fetched(); }
+  test.assert(h.failures.length === 0, "a 48-second step with downloads finishing is not a stall");
+  h.advance(19000);
+  test.assert(h.failures.length === 0, "the stall clock restarts at the last finished download");
+  h.advance(1500);
+  test.assert(h.failures.length === 1 && /last step: restoreWorkingSession/.test(h.failures[0]), "twenty seconds with no step and no download is a stall that names the last step");
+}
+{
+  const h = harness();
+  for (let at = 0; at < 130000; at += 5000) { h.fetched(); h.advance(5000); }
+  test.assert(h.failures.length === 1 && /within 120 seconds/.test(h.failures[0]), "downloads that never end still meet the two-minute ceiling");
+}
+{
+  const h = harness({ readyState: "loading" });
+  h.advance(121000);
+  test.assert(h.failures.length === 1 && /within 120 seconds/.test(h.failures[0]), "a document that never finishes loading still fails at the two-minute ceiling");
 }
 {
   const h = harness();

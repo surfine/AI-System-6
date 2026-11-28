@@ -395,9 +395,8 @@ const run = async () => {
     test.assert(/isPptx[\s\S]*ensureClioStageNativeModule[\s\S]*presentationSurface\(\)[\s\S]*surface\.open\(record, \{ mountedName, fileName: record\.fileName \}\)/.test(host),
       "native host: a pptx is mounted into ClioStage by the native surface");
     test.assert(/surfaceGlobal = isXlsx \? window\.AISystem6ClioChartWorkbook : isPptx \? window\.AISystem6ClioStageNative/.test(host), "native host: the same pptx opened twice is one session (no re-parse)");
-    const stage = read("app/features/clio-stage.js");
-    test.assert(/registerEditHistory\("clioStage", \(\) => \(window\.AISystem6ClioStageNative\?\.current\?\.\(\) \? window\.AISystem6ClioStageNative\.editHistory/.test(stage),
-      "Edit › Undo in ClioStage is the mounted presentation's history");
+    // Edit › Undo in ClioStage being the mounted presentation's history is asserted on the booted desk:
+    // clioworks-s11-m2-stage-desk.test.mjs (editHistoryFor("clioStage").undoLabel() after a native edit).
     const wm = read("app/core/window-manager.js");
     test.assert((wm.match(/clioStage: window\.AISystem6ClioStageNative[^}]*\}\[(name|appId)\]/g) || []).length === 2, "the close box and Quit ask the mounted presentation first");
     test.assert(/AISystem6ClioStageNative[^\]]*\]\) if \(native\?\.current\?\.\(\) && await native\.close\(\) === "cancelled"\) return false;/.test(read("app/core/desktop-runtime.js")),

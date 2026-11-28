@@ -39,8 +39,10 @@ const NOT_YET_ADMITTED = new Set([
   "sectionDrafts", "sideAskPad", "systemHelp",
 ]);
 const admitted = new Map();
-for (const match of source.matchAll(/^ {4}([A-Za-z0-9]+): \{ app: "([A-Za-z]+)", load: (ensure\w+)([^}]*)\},$/gm)) {
-  admitted.set(match[1], { app: match[2], load: match[3], rest: match[4] });
+// An extracted row (plan section 6) names its group instead of a loader; the
+// generic extracted-app host (ensureAppHost) loads it.
+for (const match of source.matchAll(/^ {4}([A-Za-z0-9]+): \{ app: "([A-Za-z]+)", (?:load: (?:window\.AISystem6LazyLoader\.)?(ensure\w+)|extracted: "[a-z0-9-]+")([^}]*)\},$/gm)) {
+  admitted.set(match[1], { app: match[2], load: match[3] || "ensureAppHost", rest: match[4] });
 }
 test.assert(admitted.size > 20, `the table admits most lazy windows (${admitted.size} of ${lazyWindows.length})`);
 const unadmitted = lazyWindows.filter((name) => !admitted.has(name) && !NOT_YET_ADMITTED.has(name));
@@ -82,7 +84,7 @@ test.assertIncludes(actions, "registerOpeners", "the boot hands the table's open
 //    normal for a window that is still on the later-step list above — the alias
 //    is how its command works until that window moves into the table.)
 const aliasBlock = source.slice(source.indexOf("const ALIASES"), source.indexOf("function openerEntries"));
-const aliasEntries = [...aliasBlock.matchAll(/"([a-z0-9-]+)": (ensure\w+)/g)].map((match) => ({ command: match[1], load: match[2] }));
+const aliasEntries = [...aliasBlock.matchAll(/"([a-z0-9-]+)": (?:window\.AISystem6LazyLoader\.)?(ensure\w+)/g)].map((match) => ({ command: match[1], load: match[2] }));
 test.assert(aliasEntries.length >= 5, `the alias list has the ids that share another window's loader (${aliasEntries.length})`);
 const aliasIds = aliasEntries.map((entry) => entry.command);
 test.assert(new Set(aliasIds).size === aliasIds.length, "every alias command id is declared once");
@@ -117,9 +119,16 @@ test.assert(
 //    only, and the product's derivation must say what the harness spells for
 //    the contracts that read windowRegistryRecords().
 const rows = admissionRows();
-const whole = Object.keys(rows).filter((name) => rows[name].api);
-["bonsaiCity", "micropolis", "openttd", "doom", "oneMoreTune", "clioPaint", "rootline", "joyride"].forEach((name) => {
+const whole = Object.keys(rows).filter((name) => rows[name].api || rows[name].extracted);
+["bonsaiCity", "micropolis", "openttd", "doom", "clioPaint", "rootline", "joyride"].forEach((name) => {
   test.assert(whole.includes(name), `${name} is declared whole by its admission row`);
+});
+// Extracted games are declared whole by naming their group
+// (apps/desktop/apps/<id>/), not a loader or a desk global.
+[["micropolis", "micropolis"], ["openttd", "openttd"], ["doom", "doom"],
+ ["bonsaiCity", "bonsai-city"], ["rootline", "bonsai-city"], ["joyride", "bonsai-city"]].forEach(([name, group]) => {
+  test.assert(rows[name].extracted === group && !rows[name].api && !rows[name].load,
+    `${name}'s row names its extracted group "${group}" and no desk loader or global`);
 });
 const registrySource = read("app/core/window-registry.js");
 const handWritten = [...registrySource.matchAll(/^  ([A-Za-z0-9]+): \{$/gm)].map((match) => match[1]);
@@ -141,7 +150,7 @@ const derived = JSON.parse(vmw.run(`JSON.stringify(Object.fromEntries(Object.ent
   builtByModule: record.builtByModule,
   width: record.width || 0,
   lazy: Object.keys(record.lazy).sort().join(" "),
-  registered: getWindowRecord(name) === null ? "" : getWindowRecord(name).app,
+  registered: window.AISystem6WindowRegistry.getWindowRecord(name) === null ? "" : window.AISystem6WindowRegistry.getWindowRecord(name).app,
 }])))`));
 test.assert(
   Object.keys(derived).sort().join(",") === Object.keys(spelled).sort().join(","),
@@ -159,14 +168,27 @@ Object.entries(spelled).forEach(([name, record]) => {
 // The hooks are the row's own: ensure runs the row's loader, attach calls the
 // global the row names.
 const hookProbe = vmw.run(`(() => {
+  const saved = window.AISystem6ClioPaint;
+  let hit = "";
+  window.AISystem6ClioPaint = { attach: () => { hit = "clioPaint"; } };
+  window.AISystem6WindowRegistry.getWindowRecord("clioPaint").lazy.attach();
+  window.AISystem6ClioPaint = saved;
+  return hit;
+})()`);
+test.assert(hookProbe === "clioPaint", "a derived attach calls the global its row names");
+// An extracted row has no global to call: the generic host attaches the frame,
+// so a derived attach reaches no desk global even if one is planted.
+const extractedProbe = vmw.run(`(() => {
   const saved = window.AISystem6Doom;
   let hit = "";
   window.AISystem6Doom = { attach: () => { hit = "doom"; } };
-  getWindowRecord("doom").lazy.attach();
+  window.AISystem6WindowRegistry.getWindowRecord("doom").lazy.attach();
   window.AISystem6Doom = saved;
-  return hit;
+  return hit + "|" + typeof window.AISystem6WindowRegistry.getWindowRecord("doom").lazy.ensure;
 })()`);
-test.assert(hookProbe === "doom", "a derived attach calls the global its row names");
+test.assert(extractedProbe === "|function", "an extracted row's derived attach calls no desk global; its ensure goes through the generic host");
+// Rootline is extracted with the Bonsai City group; its phone/tile/grow flags
+// still come from the admission row (the host does not invent them).
 const roles = JSON.parse(vmw.run(`JSON.stringify({
   phone: mobileFullScreenAppIds.has("rootline"),
   immersive: [...mobileImmersiveAppIds].sort().join(","),
@@ -178,6 +200,48 @@ const roles = JSON.parse(vmw.run(`JSON.stringify({
 test.assert(roles.phone && roles.tile && roles.grow, `Rootline takes its phone page and frame sets from its row (${JSON.stringify(roles)})`);
 test.assert(roles.immersive === "bonsaiCity,doom,joyride,micropolis,mingwen,openttd,rootline", `the immersive set is the games, from their rows (${roles.immersive})`);
 test.assert(roles.microGrow && !roles.doomGrow, "frame flags stay per window: Micropolis grows, DOOM does not");
+
+// A user app is admitted after boot from GET /api/apps/installed, not from a
+// hand-written row (plan step 6). The registry's frozen table must still answer
+// for it, and the Applications folder must draw it from the same row.
+const userAppsSource = read("app/features/user-apps.js");
+test.assertIncludes(source, "function admitUserAppEntries", "the eager table has one hook for the rows the lazy module builds");
+test.assertIncludes(userAppsSource, 'requestService?.("apps.installed")', "the lazy user-apps module reads the desk's own installed list through the service boundary");
+test.assertIncludes(read("app/core/service-providers.js"), '"/api/apps/installed"', "the installed list stays one same-origin read in the service layer");
+test.assertIncludes(userAppsSource, "open-user-app:", "a user app has one generic opener");
+test.assertIncludes(userAppsSource, "appLabelText", "a user app's label is its manifest string, not a desk key");
+test.assertIncludes(read("app/core/window-registry.js"), "AISystem6UserWindowRecords", "the window registry reads the records the lazy module registers");
+test.assertIncludes(read("app/core/config.js"), 'createLazyModuleLoader("AISystem6UserAppsLoaded"', "the user-apps module is loaded lazily");
+const userAdmission = JSON.parse(vmw.run(`(() => {
+  AISystem6Admissions.admitUserAppEntries([{
+    id: "word-count",
+    rows: {
+      wordCount: {
+        app: "wordCount", extracted: "word-count", command: "open-user-app:word-count",
+        applicationGroup: "extras", appLabelText: { en: "Word Count", zh: "字数便条" },
+        appDescTextKey: "get_more_unpublished", appVersion: "1.0.0",
+        userApp: { id: "word-count", source: "unpublished", capabilities: ["state"], services: [] },
+      },
+    },
+    records: { wordCount: { app: "wordCount", builtByModule: true, lazy: { ensure: () => {}, attach: () => {} } } },
+  }]);
+  const record = window.AISystem6WindowRegistry.getWindowRecord("wordCount");
+  const item = AISystem6Admissions.applicationItems("extras").find((entry) => entry.name === "Word Count") || {};
+  return JSON.stringify({
+    hasRecord: !!record && record.app === "wordCount" && typeof record.lazy.ensure === "function",
+    window: AISystem6Admissions.windowForUserApp("word-count"),
+    action: item.action || "",
+    description: item.description || "",
+    name: item.name || "",
+  });
+})()`));
+test.assert(userAdmission.hasRecord, "a user app admitted after boot has a window record the registry answers for");
+test.assert(userAdmission.window === "wordCount" && userAdmission.action === "open-user-app:word-count",
+  "the user app's opener is open-user-app:<id> and it names the manifest window");
+test.assert(userAdmission.name === "Word Count" && userAdmission.description === "get_more_unpublished",
+  "the Applications row uses the manifest label and marks an unpublished app");
+
+
 
 // 7. The strings a row names must exist in both languages. appLabel and
 //    appDesc are keys the table mints itself, and a missing one announced

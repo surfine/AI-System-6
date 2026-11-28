@@ -1,15 +1,17 @@
+// @ts-check
 (function installSameOriginProviders() {
   "use strict";
 
   const sameOriginNode = {
     id: "same-origin-node",
+    /** @param {any} input */
     request(input = {}) {
       const url = input.url || input.path;
       const init = {
         ...(input.init || {}),
         signal: input.signal || input.init?.signal,
       };
-      return fetch(url, init);
+      return window.AISystem6ApiOrigin.fetch(url, init);
     },
   };
 
@@ -27,12 +29,28 @@
     }
   }
 
+  function isSafariUserAgent() {
+    const userAgent = String(navigator.userAgent || "");
+    return /AppleWebKit/i.test(userAgent)
+      && /Safari/i.test(userAgent)
+      && /Apple/i.test(String(navigator.vendor || ""))
+      && !/(CriOS|FxiOS|EdgiOS|OPiOS|Chrome|Chromium|Edg|OPR)/i.test(userAgent);
+  }
+
+  /**
+   * @param {any} [path]
+   * @param {any} [init]
+   * @param {any} [publicWeb]
+   * @returns {any}
+   */
   function localBridgeFetch(path, init = {}, publicWeb = false) {
-    if (!publicWeb) return fetch(path, init);
+    if (!publicWeb) return window.AISystem6ApiOrigin.fetch(path, init);
     const bridged = { ...init, mode: "cors", credentials: "omit" };
     const token = bridgeToken();
     if (token) bridged.headers = { ...(init.headers || {}), "X-AI-System-6-Bridge": token };
-    if (!window.AISystem6LocalLMStudio?.isSafariBrowser?.()) {
+    // Own detection: the LM Studio client is a lazy module, so asking it
+    // before it loads answered undefined and Safari got the Chromium-only flag.
+    if (!isSafariUserAgent()) {
       bridged.targetAddressSpace = "loopback";
     }
     return fetch(`${LOCAL_BRIDGE_ORIGIN}${path}`, bridged);
@@ -46,6 +64,7 @@
 
   window.AISystem6Capabilities?.registerServiceProvider?.("reader.remote", {
     id: "same-origin-node",
+    /** @param {any} input */
     request(input = {}) {
       return sameOriginNode.request({
         url: `/api/reader?url=${encodeURIComponent(input.url || "")}`,
@@ -58,6 +77,7 @@
   // engines, an imported .html file): HTML in, article out, no fetch.
   window.AISystem6Capabilities?.registerServiceProvider?.("reader.extract", {
     id: "same-origin-node",
+    /** @param {any} input */
     request(input = {}) {
       return sameOriginNode.request({
         url: "/api/reader/extract",
@@ -75,6 +95,7 @@
   // A short-lived token for Time Machine's browse origin (its relay).
   window.AISystem6Capabilities?.registerServiceProvider?.("browse.token", {
     id: "same-origin-node",
+    /** @param {any} input */
     request(input = {}) {
       return sameOriginNode.request({
         url: "/api/browse/token",
@@ -128,16 +149,39 @@
   ].forEach(([name, url]) => {
     window.AISystem6Capabilities?.registerServiceProvider?.(name, {
       id: "same-origin-node",
+      /** @param {any} input */
       request(input = {}) {
         return sameOriginNode.request({ url, init: input.init, signal: input.signal });
       },
     });
   });
 
+  // The installed user-app list is a server read of each manifest, and the
+  // lazy user-apps module that admits the rows must not fetch it itself
+  // (verify-service-boundary). Available at boot: the server decides what the
+  // list holds, so there is nothing to probe first.
+  window.AISystem6Capabilities?.registerServiceProvider?.("apps.installed", {
+    id: "same-origin-node",
+    /** @param {any} input */
+    request(input = {}) {
+      return sameOriginNode.request({
+        url: "/api/apps/installed",
+        init: {
+          ...(input.init || {}),
+          headers: { Accept: "application/json", ...(input.init?.headers || {}) },
+          cache: "no-store",
+        },
+        signal: input.signal,
+      });
+    },
+  });
+  window.AISystem6Capabilities?.setCapability?.("apps.installed", "same-origin-node");
+
   // ClioTalk's engine host (docs/AGENT-HARNESS.md): one provider for the
   // /api/agent/status, /api/agent/folders*, /api/agent/runs*, /api/agent/tasks* and /api/agent/schedules* family, path checked here.
   window.AISystem6Capabilities?.registerServiceProvider?.("agent.harness", {
     id: "same-origin-node",
+    /** @param {any} input */
     request(input = {}) {
       const url = String(input.path || "");
       if (!/^\/api\/agent\/(?:status|folders|runs|tasks|schedules)(?:[/?]|$)/.test(url)) return Promise.reject(new Error("Not an agent route."));
@@ -149,6 +193,7 @@
   // studio and its guests do not fetch it themselves.
   window.AISystem6Capabilities?.registerServiceProvider?.("wensi.api", {
     id: "same-origin-node",
+    /** @param {any} input */
     request(input = {}) {
       const path = String(input.path || "");
       if (!path.startsWith("/") || path.startsWith("//") || path.includes("..")) {
@@ -164,6 +209,7 @@
 
   window.AISystem6Capabilities?.registerServiceProvider?.("search.remote", {
     id: "same-origin-node",
+    /** @param {any} input */
     request(input = {}) {
       if (input.path) {
         return sameOriginNode.request({
@@ -186,6 +232,7 @@
 
   window.AISystem6Capabilities?.registerServiceProvider?.("timeMachine.remote", {
     id: "same-origin-node",
+    /** @param {any} input */
     request(input = {}) {
       const path = input.route
         ? `/api/time-machine/${input.route}${input.params ? `?${input.params}` : ""}`
@@ -199,6 +246,7 @@
 
   window.AISystem6Capabilities?.registerServiceProvider?.("timeMachine.renderUrl", {
     id: "same-origin-node",
+    /** @param {any} input */
     request(input = {}) {
       const params = new URLSearchParams({
         url: input.fetchedUrl || input.url || "",
@@ -210,6 +258,7 @@
 
   window.AISystem6Capabilities?.registerServiceProvider?.("cloud.chat", {
     id: "same-origin-node",
+    /** @param {any} input */
     request(input = {}) {
       return sameOriginNode.request({
         url: typeof cloudCredentialMode === "function" && cloudCredentialMode() === "shared-remote"
@@ -223,6 +272,7 @@
 
   window.AISystem6Capabilities?.registerServiceProvider?.("cloud.quota", {
     id: "same-origin-node",
+    /** @param {any} input */
     request(input = {}) {
       return sameOriginNode.request({
         url: typeof cloudCredentialMode === "function" && cloudCredentialMode() === "shared-remote"
@@ -236,6 +286,7 @@
 
   window.AISystem6Capabilities?.registerServiceProvider?.("device.status", {
     id: "same-origin-node",
+    /** @param {any} input */
     request(input = {}) {
       return sameOriginNode.request({
         url: "/api/device-model/status",
@@ -247,6 +298,7 @@
 
   window.AISystem6Capabilities?.registerServiceProvider?.("cloud.embeddings", {
     id: "same-origin-node",
+    /** @param {any} input */
     request(input = {}) {
       return sameOriginNode.request({
         url: input.path || "/api/cloud/embeddings",
@@ -258,6 +310,7 @@
 
   window.AISystem6Capabilities?.registerServiceProvider?.("endfield.search", {
     id: "same-origin-node",
+    /** @param {any} input */
     request(input = {}) {
       const query = input.query ? `?q=${encodeURIComponent(input.query)}&limit=${encodeURIComponent(input.limit || 18)}` : "";
       return sameOriginNode.request({
@@ -272,6 +325,7 @@
   // boundary like every other same-origin call.
   window.AISystem6Capabilities?.registerServiceProvider?.("aaron-blog.search", {
     id: "same-origin-node",
+    /** @param {any} input */
     request(input = {}) {
       const params = new URLSearchParams({
         q: String(input.query || ""),
@@ -288,6 +342,7 @@
 
   window.AISystem6Capabilities?.registerServiceProvider?.("system.music", {
     id: "same-origin-node",
+    /** @param {any} input */
     request(input = {}) {
       if (input.action !== undefined) {
         const init = input.action === "state"
@@ -311,9 +366,10 @@
   // through the loopback bridge from a public page.
   window.AISystem6Capabilities?.registerServiceProvider?.("soundscape.gamdl", {
     id: "same-origin-node",
+    /** @param {any} input */
     request(input = {}) {
       const publicWeb = input.publicWeb === true;
-      const post = (body) => ({
+      const post = (/** @type {any} */ body) => ({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -345,6 +401,7 @@
 
   window.AISystem6Capabilities?.registerServiceProvider?.("importer.remote", {
     id: "same-origin-node",
+    /** @param {any} input */
     request(input = {}) {
       return sameOriginNode.request({
         url: input.path || "/api/importer-status",
@@ -353,43 +410,8 @@
     },
   });
 
-  // One More Tune's round authority. One registration for its three routes
-  // rather than three: admitting an application is what the System Floppy
-  // Budget pays for, and the window names only which route it is calling.
-  // `credits` and `media` take the id the question's path already carries, so a
-  // question's own material never needs a second route table.
-  const oneMoreTuneRoutes = { round: 1, answer: 1, report: 1, credits: 1, media: 1 };
-  window.AISystem6Capabilities?.registerServiceProvider?.("oneMoreTune.api", {
-    id: "same-origin-node",
-    request(input = {}) {
-      const route = String(input.route || "");
-      if (!oneMoreTuneRoutes[route]) return Promise.reject(new Error("unknown route"));
-      const suffix = /^[A-Za-z0-9_-]{16,}$/.test(String(input.id || "")) ? `/${input.id}` : "";
-      return sameOriginNode.request({
-        url: `/api/one-more-tune/${route}${suffix}`,
-        init: input.init,
-        signal: input.signal,
-      });
-    },
-  });
-
-  // Bonsai City's real-place import: OpenStreetMap features, terrain heights
-  // and place search, relayed by the server (apps/server/server/bonsai-osm.js).
-  const bonsaiOsmRoutes = { osm: 1, elevation: 1, place: 1 };
-  window.AISystem6Capabilities?.registerServiceProvider?.("bonsai.osm", {
-    id: "same-origin-node",
-    request(input = {}) {
-      const route = String(input.route || "");
-      if (!bonsaiOsmRoutes[route]) return Promise.reject(new Error("unknown route"));
-      return sameOriginNode.request({
-        url: `/api/bonsai/${route}?${new URLSearchParams(input.params || {})}`,
-        init: { headers: { "Accept": "application/json" } },
-        signal: input.signal,
-      });
-    },
-  });
-
   window.AISystem6SameOriginProviders = Object.freeze({
+    /** @param {any} enabledNames */
     activate(enabledNames) {
       const names = enabledNames || [
         "reader.remote",
@@ -427,15 +449,13 @@
         "system.version",
         "quickDraft.thesis",
         "bureaucracyMeme.captions",
-        "oneMoreTune.api",
-        "bonsai.osm",
         "agent.executorReply",
         "agent.executorToken",
         "agent.harness",
         "wensi.api",
         "mcp.client",
       ];
-      names.forEach((name) => {
+      names.forEach((/** @type {any} */ name) => {
         window.AISystem6Capabilities?.setCapability?.(name, "same-origin-node");
       });
     },

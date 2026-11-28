@@ -4,13 +4,17 @@
 // key is user-visible because t() falls back to the raw identifier.
 
 import { readdirSync, readFileSync } from "node:fs";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { join, relative } from "node:path";
 import vm from "node:vm";
+import { transformSync } from "esbuild";
 import {
   createFeatureTest,
   desktopRoot,
   forEachAstChild,
   parseJsSource,
+  readAppStrings,
+  root,
 } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("translations-parity");
@@ -20,7 +24,8 @@ const enSource = readFileSync(enPath, "utf8");
 const zhSource = readFileSync(zhPath, "utf8");
 
 function evaluateTable(source, globalName) {
-  const context = vm.createContext({ window: {}, t: (key) => key });
+  const context = vm.createContext({ window: {}, t: (key) => key })
+installTrBridge(context);;
   vm.runInContext(source, context, { timeout: 2000 });
   return context.window[globalName] || {};
 }
@@ -32,8 +37,15 @@ const lazyContext = vm.createContext({
     AISystem6TranslationsEn: { ...enBase },
     AISystem6TranslationsZh: { ...zhBase },
   },
-});
-vm.runInContext(readFileSync(join(desktopRoot, "app/features/bonsai-translations.js"), "utf8"), lazyContext, { timeout: 2000 });
+})
+installTrBridge(lazyContext);;
+// Game strings live in the extracted app's own tables (replacing the old
+// desk module bonsai-translations.js), bundled into its pinned build since
+// 1.1.0. Merge them the way the host merges manifest strings, so parity still
+// covers both desk and Bonsai City keys.
+const bonsaiStrings = readAppStrings("bonsai-city", "bonsai_city_title", { en: "Bonsai City", zh: "盆景城市" });
+Object.assign(lazyContext.window.AISystem6TranslationsEn, bonsaiStrings.en);
+Object.assign(lazyContext.window.AISystem6TranslationsZh, bonsaiStrings.zh);
 const en = lazyContext.window.AISystem6TranslationsEn;
 const zh = lazyContext.window.AISystem6TranslationsZh;
 const enKeys = new Set(Object.keys(en));
@@ -69,7 +81,10 @@ test.assert(
 function walkFiles(directory) {
   const rows = [];
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    if (["generated", "vendor", "warfarin-missions-lines"].includes(entry.name)) continue;
+    // app/islands/*.js are build output: one IIFE concatenating independent
+    // windows, whose data-i18n keys some of them add to the tables at run time.
+    // The desk's static markup and classic source are what this scan owns.
+    if (["generated", "vendor", "warfarin-missions-lines", "islands"].includes(entry.name)) continue;
     const full = join(directory, entry.name);
     if (entry.isDirectory()) rows.push(...walkFiles(full));
     else if (entry.isFile() && entry.name.endsWith(".js")) rows.push(full);
@@ -99,9 +114,34 @@ function walkAst(node, path) {
   forEachAstChild(node, (child) => walkAst(child, path));
 }
 
-for (const path of appFiles) {
+// The windows moved into packages/desk-islands/src carry their keys in TS.
+// The generated bundle is skipped above, so its sources are scanned here:
+// types are stripped (JSX becomes h() calls) for the t()/tr() walk, and the
+// attribute scans read the source as written, where JSX keeps data-i18n="...".
+function walkIslandSources(directory) {
+  const rows = [];
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const full = join(directory, entry.name);
+    if (entry.isDirectory()) rows.push(...walkIslandSources(full));
+    else if (entry.isFile() && /\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts")) rows.push(full);
+  }
+  return rows;
+}
+const islandFiles = walkIslandSources(join(root, "packages", "desk-islands", "src"));
+function scriptOf(path, source) {
+  if (!/\.tsx?$/.test(path)) return source;
+  return transformSync(source, {
+    loader: path.endsWith(".tsx") ? "tsx" : "ts",
+    jsx: "transform",
+    jsxFactory: "h",
+    jsxFragment: "Fragment",
+    format: "esm",
+  }).code;
+}
+
+for (const path of [...appFiles, ...islandFiles]) {
   const source = readFileSync(path, "utf8");
-  walkAst(parseJsSource(source), path);
+  walkAst(parseJsSource(scriptOf(path, source)), path);
   for (const match of source.matchAll(/(?:data-i18n(?:-aria-label|-placeholder|-title|-count|-drop-label)?|data-status-key)=["']([A-Za-z0-9_-]+)["']/g)) {
     record(match[1], path, "data-i18n");
   }
@@ -140,6 +180,27 @@ for (const path of appFiles) {
   const block = source.slice(start, end > start ? end : undefined);
   for (const match of block.matchAll(/(?:^|[\s,{])([a-z][a-z0-9_]*):/g)) localTranslationKeys.add(match[1]);
 }
+// A TS window names its table <APP>_LOCAL_STRINGS (Chooser) and lists the
+// same two language maps; read only that object literal's keys.
+for (const path of islandFiles) {
+  const ast = parseJsSource(scriptOf(path, readFileSync(path, "utf8")));
+  const visit = (node) => {
+    if (node.type === "VariableDeclarator"
+      && /(?:^|_)LOCAL_STRINGS$/.test(node.id?.name || "")
+      && node.init?.type === "ObjectExpression") {
+      for (const languageMap of node.init.properties) {
+        if (languageMap.value?.type !== "ObjectExpression") continue;
+        for (const entry of languageMap.value.properties) {
+          const key = entry.key?.name ?? entry.key?.value;
+          if (typeof key === "string") localTranslationKeys.add(key);
+        }
+      }
+      return;
+    }
+    forEachAstChild(node, visit);
+  };
+  visit(ast);
+}
 
 const unresolved = [...referenced]
   .filter(([key]) => (
@@ -167,7 +228,7 @@ const READER_FACING_SINK = /(setStatus\s*\(|\.textContent\s*=|\.innerHTML\s*=|\.
 const INLINE_UI_STRING_BUDGET = 0;
 
 const inlineUiStrings = [];
-for (const path of appFiles) {
+for (const path of [...appFiles, ...islandFiles]) {
   const lines = readFileSync(path, "utf8").split("\n");
   lines.forEach((line, index) => {
     if (!READER_FACING_SINK.test(line) || !LANGUAGE_TERNARY.test(line)) return;
@@ -187,11 +248,26 @@ test.assert(
 // bar -- which is exactly what Cover Glass did the first time it built its own
 // window. The literal beside the key is only a pre-i18n default, so it cannot
 // cover for a key that resolves to nothing.
+// The windows moved whole into packages/desk-islands/src keep their title key
+// there; read those sources too, never the generated bundles.
+function walkDeskWindowSources(directory) {
+  const rows = [];
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const full = join(directory, entry.name);
+    if (entry.isDirectory()) rows.push(...walkDeskWindowSources(full));
+    else if (entry.isFile() && /\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts")) rows.push(full);
+  }
+  return rows;
+}
+const titleSources = [
+  ...appFiles,
+  ...walkDeskWindowSources(join(root, "packages", "desk-islands", "src", "windows")),
+];
 const titleKeys = [];
-for (const path of appFiles) {
+for (const path of titleSources) {
   const source = readFileSync(path, "utf8");
   for (const match of source.matchAll(/titleKey:\s*"([^"]+)"/g)) {
-    titleKeys.push({ key: match[1], where: relative(desktopRoot, path) });
+    titleKeys.push({ key: match[1], where: relative(root, path) });
   }
 }
 test.assert(titleKeys.length > 8, `module-built windows name their titles through a key (${titleKeys.length} found)`);

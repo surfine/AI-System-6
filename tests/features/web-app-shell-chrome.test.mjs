@@ -9,6 +9,7 @@
 // bar and desk, because the arithmetic is the contract.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("web-app-shell-chrome");
@@ -48,6 +49,7 @@ const webAppShell = read("app/core/web-app-shell.js");
     };
     sandbox.window = sandbox;
     vm.runInContext(webAppShell, vm.createContext(sandbox));
+    installTrBridge(sandbox);
     sandbox.AISystem6WebAppShell.syncThemeColorMeta();
     return meta.content;
   };

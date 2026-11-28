@@ -1,3 +1,4 @@
+// @ts-check
 // The chart copy's context strip on the ordinary desk. One strip above the
 // grid and, while a copy is open, one small panel to edit it and adopt it
 // back. The engine, its history and its owner write-back stay ClioChart's own:
@@ -8,9 +9,36 @@
   "use strict";
   if (window.AISystem6ClioChartContext) return;
 
+  /** @type {any} */
   let live = null;
 
   const fixtureActive = () => new URLSearchParams(location.search).has("fixture") || !!document.getElementById("cw3-mount");
+
+  // The vendor's selection label starts in its own Chinese; the desk owns the
+  // writer's language, so the host overwrites the label table from the
+  // translation files — at attach, and again whenever the language changes
+  // (applyLanguage calls applyLabels).
+  function applyUiModelLabels() {
+    const model = window.ClioWorksUIModel;
+    if (!model?.setSelectionLabels) return;
+    model.setSelectionLabels({
+      document: tr("clioworks_selection_document"),
+      mixed: /** @param {number} count */ (count) => tr("clioworks_selection_mixed", count),
+      object: tr("clioworks_selection_kind_object"),
+      embedded: tr("clioworks_selection_embedded"),
+      kinds: {
+        text: tr("clioworks_selection_kind_text"),
+        table: tr("clioworks_selection_kind_table"),
+        chart: tr("clioworks_selection_kind_chart"),
+        image: tr("clioworks_selection_kind_image"),
+        shape: tr("clioworks_selection_kind_shape"),
+        group: tr("clioworks_selection_kind_group"),
+        page: tr("clioworks_selection_kind_page"),
+        opaque: tr("clioworks_selection_kind_opaque"),
+      },
+    });
+    live?.strip?.refresh?.();
+  }
 
   function attach() {
     if (live) return live;
@@ -18,10 +46,12 @@
     const split = document.getElementById("clio-chart-split");
     const pane = split?.parentElement;
     if (!pane || !window.ClioWorksChart || !window.ClioWorksContextStrip || !window.ClioWorksUIModel) return null;
+    applyUiModelLabels();
     const D = window.ClioWorksDOM;
     const U = window.ClioWorksComponents;
     const integration = window.ClioWorksChart.create(window);
     const adapter = integration.adapter;
+    /** @param {any} [error] */
     const report = (error) => window.setClioChartStatus?.(String(error?.message || error));
 
     // The kit's layout rules are scoped to .cw-native; the host only wraps the
@@ -33,6 +63,7 @@
     host.append(anchor, panel);
     pane.insertBefore(host, split);
 
+    /** @param {any} [id] */
     const run = async (id) => {
       const context = adapter.getContext();
       const verdict = window.ClioWorksUIModel.commandState(id, context);
@@ -47,6 +78,7 @@
       onError: report,
     });
 
+    /** @param {any} [value] @param {any} [label] @param {any} [onChange] */
     const input = (value, label, onChange) => {
       const field = D.h("input", { type: "text", "aria-label": label });
       field.value = value;
@@ -55,34 +87,36 @@
     };
     // The draft grid is built once per open copy: rebuilding it on every
     // notification would destroy the field the writer just tabbed into.
+    /** @type {any} */
     let adopt = null;
+    /** @type {any} */
     let cancel = null;
     function buildPanel() {
       const table = adapter.frame.draftTable();
       const grid = D.h("table", { class: "clio-chart-grid" });
       if (table) {
-        grid.append(D.h("thead", {}, D.h("tr", {}, [D.h("th", { text: table.labelColumn?.text || "" }), ...table.columns.map((c) => D.h("th", { text: c.text }))])));
-        grid.append(D.h("tbody", {}, table.rows.map((row, r) => D.h("tr", {}, [
-          D.h("td", {}, input(row.label, row.label, (value) => adapter.frame.edit({ kind: "set-label", row: r, value }))),
-          ...row.cells.map((cell, c) => D.h("td", {}, input(cell.text, `${row.label} ${table.columns[c].text}`, (value) => adapter.frame.edit({ kind: "set-cell", row: r, column: c, value })))),
+        grid.append(D.h("thead", {}, D.h("tr", {}, [D.h("th", { text: table.labelColumn?.text || "" }), ...table.columns.map((/** @type {any} */ c) => D.h("th", { text: c.text }))])));
+        grid.append(D.h("tbody", {}, table.rows.map((/** @type {any} */ row, /** @type {any} */ r) => D.h("tr", {}, [
+          D.h("td", {}, input(row.label, row.label, (/** @type {any} */ value) => adapter.frame.edit({ kind: "set-label", row: r, value }))),
+          ...row.cells.map((/** @type {any} */ cell, /** @type {any} */ c) => D.h("td", {}, input(cell.text, `${row.label} ${table.columns[c].text}`, (/** @type {any} */ value) => adapter.frame.edit({ kind: "set-cell", row: r, column: c, value })))),
         ]))));
       }
       adopt = U.button({
-        label: t("clio_chart_copy_adopt"), primary: true,
+        label: tr("clio_chart_copy_adopt"), primary: true,
         onClick: async () => {
           const result = await adapter.frame.adopt();
-          if (result?.status !== "ok") report(t("clio_chart_copy_failed", result?.code || ""));
+          if (result?.status !== "ok") report(tr("clio_chart_copy_failed", result?.code || ""));
         },
       });
       cancel = U.button({
-        label: t("cancel"),
+        label: tr("cancel"),
         onClick: async () => {
           const result = await settleAndCancel(adapter);
-          if (result?.status !== "ok") report(t("clio_chart_copy_failed", result?.code || ""));
+          if (result?.status !== "ok") report(tr("clio_chart_copy_failed", result?.code || ""));
         },
       });
       panel.replaceChildren(
-        D.h("p", { class: "cw5-copy-hint", text: t("clio_chart_copy_hint") }),
+        D.h("p", { class: "cw5-copy-hint", text: tr("clio_chart_copy_hint") }),
         D.h("div", { class: "cw5-copy-grid" }, grid),
         D.h("div", { class: "cw5-copy-actions" }, [adopt, cancel]),
       );
@@ -124,6 +158,7 @@
   // An open copy must end before its table goes away. A commit in flight is
   // waited out; one whose outcome was lost is asked of the engine first, so a
   // refused discard never leaves the old copy able to land on a new table.
+  /** @param {any} [adapter] */
   async function settleAndCancel(adapter) {
     for (let i = 0; i < 100; i += 1) {
       const state = adapter.frame.snapshot()?.state || "idle";
@@ -144,11 +179,12 @@
     attach,
     detach: () => live?.dispose(),
     current: () => live,
+    applyLabels: applyUiModelLabels,
     // A different table arrived: an open copy was made from the old one.
     async tableChanged() {
       if (live?.frameOpen()) {
         const ended = await settleAndCancel(live.adapter);
-        if (ended?.status !== "ok") window.setClioChartStatus?.(t("clio_chart_copy_failed", ended?.code || ""));
+        if (ended?.status !== "ok") window.setClioChartStatus?.(tr("clio_chart_copy_failed", ended?.code || ""));
       }
       return attach();
     },

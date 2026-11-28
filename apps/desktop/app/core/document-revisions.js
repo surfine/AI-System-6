@@ -1,4 +1,7 @@
 // @ts-check
+
+// A local handle on the desk-state save (floppy budget).
+const saveDR = () => window.AISystem6DeskState.saveDeskState();
 // Document revisions: durable version history for key writing nodes.
 //
 // The rule that each writing phase has exactly one editable owner is
@@ -93,39 +96,25 @@ function cachedRevisions(projectId, documentId) {
 }
 
 async function readStoredRevisions(projectId, documentId) {
-  let db;
   try {
-    db = await openAppDb();
-    const stored = await window.AISystem6StorageTransactions.runTransaction(
-      db,
+    const stored = await window.AISystem6StoragePort.get(
       keyvalStoreName,
-      "readonly",
-      (tx) => idbRequest(tx.objectStore(keyvalStoreName).get(documentRevisionStorageKey(projectId, documentId)))
+      documentRevisionStorageKey(projectId, documentId)
     );
     if (Array.isArray(stored)) {
       documentRevisionCache.set(documentRevisionStorageKey(projectId, documentId), stored);
     }
   } catch (error) {
     console.warn("Could not read document revisions.", error);
-  } finally {
-    db?.close();
   }
 }
 
 async function persistRevisions(projectId, documentId) {
-  let db;
   try {
-    db = await openAppDb();
-    await window.AISystem6StorageTransactions.runTransaction(
-      db,
+    await window.AISystem6StoragePort.putKeyed(
       keyvalStoreName,
-      "readwrite",
-      (tx) => idbRequest(
-        tx.objectStore(keyvalStoreName).put(
-          cachedRevisions(projectId, documentId),
-          documentRevisionStorageKey(projectId, documentId)
-        )
-      )
+      cachedRevisions(projectId, documentId),
+      documentRevisionStorageKey(projectId, documentId)
     );
   } catch (error) {
     // Version history is user data: a failed write must reach the caller so
@@ -133,8 +122,6 @@ async function persistRevisions(projectId, documentId) {
     // silently losing the recovery point.
     console.warn("Could not persist document revisions.", error);
     throw error;
-  } finally {
-    db?.close();
   }
 }
 
@@ -286,9 +273,9 @@ function compareDocumentRevisions(olderRevision, newerRevision) {
 async function applyRestoredPaperBody(paper, body) {
   const text = String(body ?? "");
   if (!paper) return;
-  if (typeof ensureWritingSafetyModule === "function") {
+  if (typeof window.AISystem6LazyLoader.ensureWritingSafetyModule === "function") {
     try {
-      await ensureWritingSafetyModule();
+      await window.AISystem6LazyLoader.ensureWritingSafetyModule();
     } catch {
       // fall through to the direct write
     }
@@ -322,30 +309,30 @@ async function restoreRouteManuscriptRevision(revision) {
       parentRevisionId: revision.id,
     });
   } catch (error) {
-    setStatus?.(t?.("versions_restore_failed") || "Could not save the pre-restore revision; the document was not changed.");
+    setStatus?.(tr?.("versions_restore_failed") || "Could not save the pre-restore revision; the document was not changed.");
     return false;
   }
   const restored = String(revision.body || "");
-  // setProjectOutlineMarkdown is the one road into the record and it stamps
+  // window.AISystem6ProjectDisk.setProjectOutlineMarkdown is the one road into the record and it stamps
   // record ids on the way in; it lives in the lazy route module, so fall back
   // to a plain write when the route has not been loaded.
-  if (typeof setProjectOutlineMarkdown === "function") setProjectOutlineMarkdown(project, restored);
+  if (typeof window.AISystem6ProjectDisk.setProjectOutlineMarkdown === "function") window.AISystem6ProjectDisk.setProjectOutlineMarkdown(project, restored);
   else project.outline = restored;
   project.updatedAt = new Date().toISOString();
   if (paper) {
     await applyRestoredPaperBody(paper, restored);
     if (typeof markTeachTextModified === "function") markTeachTextModified();
   }
-  const saved = await saveDeskState();
+  const saved = await saveDR();
   if (!saved) {
     project.outline = previous.outline;
     project.updatedAt = previous.updatedAt;
     if (paper && previous.body !== undefined) await applyRestoredPaperBody(paper, previous.body);
     if (previous.statusKey && typeof setTeachTextStatus === "function") setTeachTextStatus(previous.statusKey);
-    setStatus?.(t?.("versions_restore_persist_failed") || "Could not save the restored document; nothing was changed.");
+    setStatus?.(tr?.("versions_restore_persist_failed") || "Could not save the restored document; nothing was changed.");
     return false;
   }
-  if (typeof renderPipeline === "function") renderPipeline();
+  if (typeof window.AISystem6WritingFlow?.renderPipeline === "function") window.AISystem6WritingFlow?.renderPipeline?.();
   try {
     await createDocumentRevision({
       projectId: revision.projectId,
@@ -357,7 +344,7 @@ async function restoreRouteManuscriptRevision(revision) {
       parentRevisionId: revision.id,
     });
   } catch (error) {
-    setStatus?.(t?.("versions_restore_revision_failed") || "The document was restored, but the restore revision could not be saved.");
+    setStatus?.(tr?.("versions_restore_revision_failed") || "The document was restored, but the restore revision could not be saved.");
   }
   return true;
 }
@@ -381,7 +368,7 @@ async function restoreDocumentRevision(revision) {
     });
   } catch (error) {
     // The old state could not be protected; do not overwrite it.
-    setStatus?.(t?.("versions_restore_failed") || "Could not save the pre-restore revision; the document was not changed.");
+    setStatus?.(tr?.("versions_restore_failed") || "Could not save the pre-restore revision; the document was not changed.");
     return false;
   }
   const previous = {
@@ -401,7 +388,7 @@ async function restoreDocumentRevision(revision) {
     markTeachTextModified();
     refreshTeachTextDocumentState();
   }
-  const saved = await saveDeskState();
+  const saved = await saveDR();
   if (!saved) {
     // The new body never landed on disk: roll back the in-memory document,
     // the textarea, and the modified/status state so a reload shows the
@@ -415,7 +402,7 @@ async function restoreDocumentRevision(revision) {
     }
     renderDocuments?.();
     renderProjectDisks?.();
-    setStatus?.(t?.("versions_restore_persist_failed") || "Could not save the restored document; nothing was changed.");
+    setStatus?.(tr?.("versions_restore_persist_failed") || "Could not save the restored document; nothing was changed.");
     return false;
   }
   try {
@@ -430,7 +417,7 @@ async function restoreDocumentRevision(revision) {
     });
   } catch (error) {
     console.warn("Restore applied, but the restore revision could not be persisted.", error);
-    setStatus?.(t?.("versions_restore_revision_failed") || "The document was restored, but the restore revision could not be saved.");
+    setStatus?.(tr?.("versions_restore_revision_failed") || "The document was restored, but the restore revision could not be saved.");
   }
   renderDocuments?.();
   renderProjectDisks?.();
@@ -446,7 +433,7 @@ function renderDocumentVersionsList() {
     if (!revisions.length) {
       const empty = document.createElement("p");
       empty.className = "empty-folder-note";
-      empty.textContent = t("versions_empty");
+      empty.textContent = tr("versions_empty");
       listEl.append(empty);
       return;
     }
@@ -461,8 +448,8 @@ function renderDocumentVersionsList() {
       const when = new Date(revision.createdAt).toLocaleString();
       // 自动存档的 operation 是稳定的机器值（"auto-archive"），列表里显示
       // t() 词条，与显式存储的修订一眼可分；存储不随语言变化。
-      const operationLabel = revision.operation === "auto-archive" && typeof t === "function"
-        ? t("auto_archive")
+      const operationLabel = revision.operation === "auto-archive" && typeof tr === "function"
+        ? tr("auto_archive")
         : revision.operation;
       const parts = [when, operationLabel, revision.origin, revision.contentHash.slice(0, 8)];
       if (revision.runRecordId) {
@@ -477,10 +464,10 @@ function renderDocumentVersionsList() {
           const openRun = document.createElement("button");
           openRun.type = "button";
           openRun.className = "btn mini-btn";
-          openRun.textContent = t("versions_open_run");
+          openRun.textContent = tr("versions_open_run");
           openRun.addEventListener("click", () => {
             selectedChatFileId = run.id;
-            openWindow("documents");
+            window.AISystem6WindowManager.openWindow("documents");
           });
           label.append(openRun);
         }
@@ -503,12 +490,12 @@ async function compareSelectedDocumentVersions() {
     .filter(Boolean)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   if (selected.length !== 2) {
-    setStatus(t("versions_compare_need_two"));
+    setStatus(tr("versions_compare_need_two"));
     return;
   }
   const diff = compareDocumentRevisions(selected[0], selected[1]);
   const lines = [
-    t("versions_compare_title"),
+    tr("versions_compare_title"),
     `${selected[0].createdAt} → ${selected[1].createdAt}`,
     `+ ${diff.addedLines.length} / - ${diff.removedLines.length} / = ${diff.unchanged}`,
     ...(selected[1].runRecordId ? [`Run record: ${selected[1].runRecordId}`] : []),
@@ -527,20 +514,20 @@ async function compareSelectedDocumentVersions() {
 async function restoreSelectedDocumentVersion() {
   const checked = /** @type {HTMLInputElement | null} */ (document.querySelector("#document-versions-list input:checked"));
   if (!checked) {
-    setStatus(t("versions_restore_none"));
+    setStatus(tr("versions_restore_none"));
     return;
   }
   const revisions = await listDocumentRevisions();
   const revision = revisions.find((entry) => entry.id === checked.value);
   if (revision && await restoreDocumentRevision(revision)) {
-    setStatus(t("versions_restored"));
+    setStatus(tr("versions_restored"));
   }
 }
 
 async function openDocumentVersions() {
   const dialog = document.querySelector("#document-versions-modal");
   if (!dialog) {
-    setStatus(t("versions_unavailable"));
+    setStatus(tr("versions_unavailable"));
     return;
   }
   const diffEl = document.querySelector("#document-versions-diff");

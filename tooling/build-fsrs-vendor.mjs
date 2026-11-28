@@ -8,7 +8,9 @@ import { desktopRoot, toolingRoot } from "./lib/paths.mjs";
 // to the desktop, and a scheduling library is only needed once a study card is
 // turned over. The banner keeps the licence with the bytes, because the bytes
 // are what ship.
-const outputDir = path.join(desktopRoot, "app", "vendor");
+// One More Tune is an extracted app: the scheduler is built into its tree,
+// beside the page that imports it, and nothing of it is under the desk's app/.
+const outputDir = path.join(desktopRoot, "apps", "one-more-thing", "tune", "vendor");
 
 await mkdir(outputDir, { recursive: true });
 await build({

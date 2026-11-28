@@ -1,3 +1,4 @@
+// @ts-check
 // Core module: shared model response streaming helpers.
 
 /**
@@ -13,6 +14,7 @@
 function createToolCallAssembler() {
   const drafts = new Map();
 
+  /** @param {any} [index] */
   const draftFor = (index) => {
     const key = Number.isInteger(index) ? index : drafts.size;
     if (!drafts.has(key)) drafts.set(key, { key, id: "", type: "", name: "", arguments: "" });
@@ -22,6 +24,7 @@ function createToolCallAssembler() {
   // A name may arrive whole in the first fragment, or split across fragments.
   // Providers that repeat the whole name in every fragment must not have it
   // concatenated into itself, so an identical repeat is ignored.
+  /** @param {any} [draft] @param {any} [name] */
   const mergeName = (draft, name) => {
     if (!name) return;
     if (!draft.name) draft.name = name;
@@ -29,7 +32,7 @@ function createToolCallAssembler() {
   };
 
   return {
-    /** Merge one incremental `delta.tool_calls` array. */
+    /** Merge one incremental `delta.tool_calls` array.  @param {any} [rawCalls] */
     pushDelta(rawCalls) {
       if (!Array.isArray(rawCalls)) return;
       rawCalls.forEach((call, position) => {
@@ -46,6 +49,7 @@ function createToolCallAssembler() {
      * Replace the drafts with a complete `message.tool_calls` array. Some
      * providers send the finished message inside a stream frame rather than
      * deltas; that is a snapshot, so appending it would double every argument.
+     * @param {any} [rawCalls]
      */
     replaceWithSnapshot(rawCalls) {
       if (!Array.isArray(rawCalls) || !rawCalls.length) return;
@@ -80,7 +84,7 @@ function createToolCallAssembler() {
         if (!args) return;
         try {
           JSON.parse(args);
-        } catch (error) {
+        } catch (/** @type {any} */ error) {
           throw new Error(
             `Streamed tool arguments for "${call.function.name || call.id}" are incomplete JSON: ${String(error?.message || error)}`
           );
@@ -91,6 +95,7 @@ function createToolCallAssembler() {
   };
 }
 
+/** @param {any} response @param {{ onSnapshot?: (markdown: any) => void, onUsage?: (usage: any) => void, onFinishReason?: (reason: any) => void, onResponseId?: (id: any) => void, onResponseApi?: (api: any) => void, onModel?: (model: any) => void, onToolCalls?: (calls: any) => void, onStreamEnd?: (end: any) => void, throttleMs?: number, signal?: any }} [options] @returns {Promise<string>} */
 async function readModelTextStream(response, options = {}) {
   const { onSnapshot, onUsage, onFinishReason, onResponseId, onResponseApi, onModel, onToolCalls, onStreamEnd, throttleMs = 80, signal } = options;
   if (!response?.ok) {
@@ -111,9 +116,11 @@ async function readModelTextStream(response, options = {}) {
    * fail. Parsing line by line as the bytes arrive is what made a split UTF-8
    * character, a CRLF, or a JSON object spread over several data lines look
    * like a broken answer.
+   * @param {any} [frameText]
    */
   const parseEventFrame = (frameText) => {
     const lines = String(frameText ?? "").split(/\r\n|\r|\n/);
+    /** @type {any} */
     const dataLines = [];
     let eventName = "";
     let sawControl = false;
@@ -148,6 +155,7 @@ async function readModelTextStream(response, options = {}) {
    * each data line of the same event; when the joined text is not JSON, each
    * line is decoded on its own. When neither works the event is genuinely
    * corrupt - and it is reported, never dropped as if it had not arrived yet.
+   * @param {any} [raw]
    */
   const decodeEventData = (raw) => {
     try {
@@ -166,7 +174,7 @@ async function readModelTextStream(response, options = {}) {
     return parsed;
   };
 
-  /** The failure an event describes, whichever shape the provider uses. */
+  /** The failure an event describes, whichever shape the provider uses.  @param {any} [data] */
   const errorFromEvent = (data) => {
     const error = data?.error;
     if (error) {
@@ -185,8 +193,9 @@ async function readModelTextStream(response, options = {}) {
     return null;
   };
 
-  /** A failure that keeps the text already received, verbatim. */
+  /** A failure that keeps the text already received, verbatim.  @param {any} [code] @param {any} [message] @param {any} [partial] */
   const modelStreamFailure = (code, message, partial) => {
+    /** @type {any} */
     const error = new Error(message);
     error.code = code;
     if (partial) error.partialContent = partial;
@@ -196,7 +205,7 @@ async function readModelTextStream(response, options = {}) {
   const emitSnapshot = (() => {
     let lastEmitAt = 0;
     let pending = "";
-    return (text, force = false) => {
+    return (/** @type {any} */ text, force = false) => {
       pending = text;
       const now = typeof performance !== "undefined" ? performance.now() : Date.now();
       if (!force && throttleMs > 0 && now - lastEmitAt < throttleMs) return;
@@ -268,13 +277,14 @@ async function readModelTextStream(response, options = {}) {
     if (cancellation && typeof cancellation.catch === "function") cancellation.catch(() => {});
   };
 
+  /** @param {any} [chunk] */
   const appendChunk = (chunk) => {
     if (!chunk) return;
     content += chunk;
     emitSnapshot(content);
   };
 
-  /** Handle one decoded payload of one event. */
+  /** Handle one decoded payload of one event.  @param {any} [data] */
   const consumePayload = (data) => {
     const failure = errorFromEvent(data);
     if (failure) throw modelStreamFailure(failure.code, failure.message, content);
@@ -286,6 +296,13 @@ async function readModelTextStream(response, options = {}) {
     if (nextFinishReason) finishReason = String(nextFinishReason);
     toolCallAssembler.pushDelta(data?.choices?.[0]?.delta?.tool_calls);
     toolCallAssembler.replaceWithSnapshot(data?.choices?.[0]?.message?.tool_calls);
+    // The on-device route sends the whole text again when it differs from
+    // what was streamed (a revised snapshot, a repaired structured answer).
+    if (typeof data?.ai_system6_replace === "string") {
+      content = data.ai_system6_replace;
+      emitSnapshot(content);
+      return;
+    }
     appendChunk(
       data?.choices?.[0]?.delta?.content
       ?? data?.choices?.[0]?.message?.content
@@ -294,6 +311,7 @@ async function readModelTextStream(response, options = {}) {
     );
   };
 
+  /** @param {any} [eventText] */
   const consumeEvent = (eventText) => {
     const frame = parseEventFrame(eventText);
     const looksLikeEvent = frame.hasData || Boolean(frame.eventName) || frame.sawControl;
@@ -332,6 +350,7 @@ async function readModelTextStream(response, options = {}) {
   };
 
   const abortError = () => {
+    /** @type {any} */
     const error = new DOMException("The model response was stopped.", "AbortError");
     if (content) error.partialContent = content;
     return error;
@@ -368,7 +387,7 @@ async function readModelTextStream(response, options = {}) {
       try {
         onToolCalls?.(toolCallAssembler.finish());
         deliveredToolCalls = true;
-      } catch (error) {
+      } catch (/** @type {any} */ error) {
         if (content) error.partialContent = content;
         throw error;
       }
@@ -390,7 +409,7 @@ async function readModelTextStream(response, options = {}) {
       streamed: true,
     });
     return content;
-  } catch (error) {
+  } catch (/** @type {any} */ error) {
     if (content && error && typeof error === "object" && error.partialContent === undefined) {
       error.partialContent = content;
     }
@@ -446,6 +465,7 @@ async function readWebSearchStream(response, options = {}) {
   if (!reader) {
     const data = await response.json().catch(() => null);
     if (data?.ai_system6_error) {
+      /** @type {any} */
       const error = new Error(String(data.ai_system6_error.detail || data.ai_system6_error.error || "Web search failed"));
       error.code = data.ai_system6_error.code || "";
       error.warning = data.ai_system6_error.warning || "";
@@ -457,7 +477,7 @@ async function readWebSearchStream(response, options = {}) {
   const emitDelta = (() => {
     let lastEmitAt = 0;
     let pending = "";
-    return (content, force = false) => {
+    return (/** @type {any} */ content, force = false) => {
       pending = content;
       const now = typeof performance !== "undefined" ? performance.now() : Date.now();
       if (!force && throttleMs > 0 && now - lastEmitAt < throttleMs) return;
@@ -470,6 +490,7 @@ async function readWebSearchStream(response, options = {}) {
   let buffer = "";
   let content = "";
   let result = null;
+  /** @type {any} */
   let streamError = null;
   let finished = false;
   // A frame that carried data and could not be parsed. Tracked rather than
@@ -481,15 +502,19 @@ async function readWebSearchStream(response, options = {}) {
   /**
    * The answer so far, plus the reason it is not a complete one. Callers keep
    * the text through `partialContent`; nothing here invents citations for it.
+   * @param {any} [code]
+   * @param {any} [message]
    */
   const incomplete = (code, message) => {
     if (content) emitDelta(content, true);
+    /** @type {any} */
     const error = new Error(message);
     error.code = code;
     if (content) error.partialContent = content;
     return error;
   };
 
+  /** @param {any} [eventText] @param {any} [complete] */
   const consumeEvent = (eventText, complete = true) => {
     const dataLine = String(eventText || "").split(/\r?\n/).find((line) => line.startsWith("data:"));
     // A comment or a heartbeat frame carries no data line at all.
@@ -523,6 +548,7 @@ async function readWebSearchStream(response, options = {}) {
   // A waiting read is woken by the abort: without this, a cancelled search
   // held its reader (and its connection) until the socket happened to end.
   const abortError = () => {
+    /** @type {any} */
     const error = new DOMException("The web search stream was stopped.", "AbortError");
     if (content) error.partialContent = content;
     return error;
@@ -558,6 +584,7 @@ async function readWebSearchStream(response, options = {}) {
 
     if (signal?.aborted) throw abortError();
     if (streamError) {
+      /** @type {any} */
       const error = new Error(String(streamError.detail || streamError.error || "Web search failed"));
       error.code = String(streamError.code || "");
       error.warning = String(streamError.warning || "");

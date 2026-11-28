@@ -17,6 +17,7 @@
 //                  from the registry, not hard-coded three times over.
 
 import { randomUUID } from "node:crypto";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
 import { createRequire } from "node:module";
 
@@ -109,7 +110,8 @@ test.assert(tools.GUEST_TOOLS === surface.MCP_TOOLS, "the server exports the sur
 
 const pageContext = { window: {}, crypto: { randomUUID }, t: (key) => key, document: { getElementById: () => null } };
 pageContext.window = pageContext;
-vm.createContext(pageContext);
+vm.createContext(pageContext)
+installTrBridge(pageContext);;
 vm.runInContext(read("app/core/mcp-surface.js"), pageContext, { filename: "mcp-surface.js" });
 const pageSurface = pageContext.window.AISystem6McpSurface;
 test.assert(typeof pageSurface?.toolsForPrivilege === "function", "the surface installs itself in the page bundle without touching the DOM");

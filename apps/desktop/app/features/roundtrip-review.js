@@ -1,7 +1,8 @@
+// @ts-check
 /* ClioWorks N8 (Review Desk 回稿 tab): per-paragraph candidates, the verbatim
  * message column and the three-way compare for a 回稿 round (design proposal
  * RoundTrip.dc.html). Loaded lazily behind config.js's
- * ensureRoundtripReviewModule — engine and N14's UI first (lastImport() is
+ * window.AISystem6LazyLoader.ensureRoundtripReviewModule — engine and N14's UI first (lastImport() is
  * where a fresh import is read, openReturnImport() is where the guide button
  * goes), then the shared word-diff core the highlighting reads, then this
  * file. The Review Desk panel (features/review-comments.js) owns only the tab
@@ -46,8 +47,9 @@
   // getter, so the tab reads the preference where N14 wrote it.
   const RECIPIENT_KEY = 'ai-system6-roundtrip-recipient';
 
-  const say = (key, ...args) => (typeof root.t === 'function' ? root.t(key, ...args) : key);
-  const status = (text) => { if (typeof root.setStatus === 'function') root.setStatus(text); };
+  /** @param {string} key @param {...any} args @returns {string} */
+  const say = (key, ...args) => (typeof root.tr === 'function' ? root.tr(key, ...args) : key);
+  const status = (/** @type {any} */ text) => { if (typeof root.setStatus === 'function') root.setStatus(text); };
   const engine = () => root.AISystem6ManuscriptRoundTrip || null;
   const roundTripUI = () => root.AISystem6ManuscriptRoundTripUI || null;
   const activeProject = () => (typeof root.getActiveProject === 'function' ? root.getActiveProject() : null);
@@ -59,19 +61,28 @@
   // the layout added are gone. [^S3] folds back to [S3] because that is the
   // engine's own outbound transform (cleanManuscriptForReview) — folding it
   // back is reading the round trip's own grammar, not a guess.
+  /**
+   * @param {any} [text]
+   * @returns {any}
+   */
   function normalizePara(text) {
     return String(text || '').replace(/\[\^(S\d+)(?::\d+)?\]/g, '[$1]').replace(/\s+/g, '');
   }
 
   // The manuscript's own blocks: runs of non-blank lines, with their offsets.
+  /**
+   * @param {any} [body]
+   * @returns {any}
+   */
   function blocksOf(body) {
     const value = String(body || '');
+    /** @type {any[]} */
     const blocks = [];
     let start = -1;
     let at = 0;
     const lines = value.split('\n');
     for (let index = 0; index < lines.length; index += 1) {
-      const line = lines[index];
+      const line = String(lines[index] || "");
       const lineStart = at;
       at += line.length + 1;
       if (!line.trim() && start < 0) continue;
@@ -87,11 +98,17 @@
     return blocks;
   }
 
+  /**
+   * @param {any} [blocks]
+   * @param {any} [text]
+   * @returns {any}
+   */
   function locateInBlocks(blocks, text) {
     const want = normalizePara(text);
     if (!want) return { status: 'lost', index: -1 };
+    /** @type {any[]} */
     const hits = [];
-    blocks.forEach((block, index) => {
+    blocks.forEach((/** @type {any} */ block, /** @type {any} */ index) => {
       if (normalizePara(block.text) === want) hits.push(index);
     });
     if (hits.length === 1) return { status: 'found', index: hits[0] };
@@ -99,12 +116,22 @@
     return { status: 'ambiguous', count: hits.length };
   }
 
+  /**
+   * @param {any} [body]
+   * @param {any} [text]
+   * @returns {any}
+   */
   function locateInBody(body, text) {
     return locateInBlocks(blocksOf(body), text);
   }
 
   // Removing a block takes one adjoining blank run with it, so the neighbours
   // do not end up glued or double-spaced.
+  /**
+   * @param {any} [blocks]
+   * @param {any} [index]
+   * @returns {any}
+   */
   function deletionRange(blocks, index) {
     const block = blocks[index];
     const next = blocks[index + 1];
@@ -116,6 +143,10 @@
 
   /* -------------------------------------------------------- the round record */
 
+  /**
+   * @param {any} [comment]
+   * @returns {any}
+   */
   function commentState(comment) {
     return {
       author: String((comment && comment.author) || ''),
@@ -127,6 +158,10 @@
     };
   }
 
+  /**
+   * @param {any} [row]
+   * @returns {any}
+   */
   function rowState(row) {
     const source = row || {};
     return {
@@ -150,6 +185,11 @@
     try { return (typeof root.localStorage !== 'undefined' && root.localStorage && root.localStorage.getItem(RECIPIENT_KEY)) || ''; } catch { return ''; }
   }
 
+  /**
+   * @param {any} [comment]
+   * @param {any} [record]
+   * @returns {any}
+   */
   function commentAuthorName(comment, record) {
     const author = String(comment?.author || '').trim();
     if (author) return author;
@@ -157,6 +197,11 @@
   }
 
   /** One fresh record from N14's in-memory import; decisions start undecided. */
+  /**
+   * @param {any} [imp]
+   * @param {any} [options]
+   * @returns {any}
+   */
   function freshRecord(imp, options = {}) {
     const item = imp && imp.item ? imp.item : null;
     const parsed = engine()?.parseRoundName ? engine().parseRoundName(item?.name) : null;
@@ -173,6 +218,10 @@
   }
 
   /** project.roundTrip as this tab reads it, or null when there is none. */
+  /**
+   * @param {any} [project]
+   * @returns {any}
+   */
   function readRecord(project) {
     const record = project?.roundTrip;
     if (!record || typeof record !== 'object' || Number(record.version) !== RECORD_VERSION
@@ -185,11 +234,16 @@
     return record;
   }
 
+  /**
+   * @param {any} [project]
+   * @param {any} [record]
+   * @returns {any}
+   */
   function writeRecord(project, record) {
     if (!project || !record) return false;
     project.roundTrip = record;
     project.updatedAt = new Date().toISOString();
-    if (typeof root.saveDeskState === 'function') root.saveDeskState();
+    if (typeof root.AISystem6DeskState?.saveDeskState === 'function') root.AISystem6DeskState.saveDeskState();
     return true;
   }
 
@@ -197,6 +251,11 @@
    * The record the tab should show. A fresh N14 import (a file id the record
    * does not hold yet) replaces the record as the newest round; the same file
    * id keeps the decisions, replies and handled flags the writer already made.
+   */
+  /**
+   * @param {any} [project]
+   * @param {any} [options]
+   * @returns {any}
    */
   function syncFromLastImport(project, options = {}) {
     if (!project) return null;
@@ -213,9 +272,14 @@
     return existing;
   }
 
+  /**
+   * @param {any} [record]
+   * @param {any} [index]
+   * @returns {any}
+   */
   function rowOf(record, index) {
     const wanted = Number(index);
-    return (record?.rows || []).find((row) => Number(row.index) === wanted) || null;
+    return (/** @type {any} */ (record)?.rows || []).find((/** @type {any} */ row) => Number(row.index) === wanted) || null;
   }
 
   /* ---------------------------------------------------------- adoption plans */
@@ -253,8 +317,8 @@
     // An added paragraph has no send counterpart. It lands after the nearest
     // preceding paragraph the manuscript still carries word for word; without
     // one there is no honest place to put it.
-    for (let at = (record?.rows || []).indexOf(row) - 1; at >= 0; at -= 1) {
-      const anchor = record.rows[at];
+    for (let at = (/** @type {any} */ (record)?.rows || []).indexOf(row) - 1; at >= 0; at -= 1) {
+      const anchor = /** @type {any} */ (record).rows[at];
       if (!anchor || !String(anchor.sentText || '').trim()) continue;
       const found = locateInBlocks(blocks, anchor.sentText);
       if (found.status === 'ambiguous') return { status: 'ambiguous' };
@@ -303,6 +367,11 @@
    * 60%: the design's own 交通费 rewrite (half the characters kept) reads as
    * 改写了整段; a swapped word keeps almost everything and does not.
    */
+  /**
+   * @param {any} [sentText]
+   * @param {any} [returnedText]
+   * @returns {any}
+   */
   function rewriteMeasure(sentText, returnedText) {
     const before = String(sentText || '');
     const total = Math.max(before.length, 1);
@@ -321,16 +390,27 @@
 
   /* ----------------------------------------------- replies as Word comments */
 
+  /**
+   * @param {any} [record]
+   * @param {any} [visit]
+   * @returns {any}
+   */
   function eachComment(record, visit) {
-    for (const row of record?.rows || []) {
-      (row.comments || []).forEach((comment, index) => visit(comment, `r${row.index}-${index}`, row));
+    for (const row of /** @type {any} */ (record)?.rows || []) {
+      (row.comments || []).forEach((/** @type {any} */ comment, /** @type {any} */ index) => visit(comment, `r${row.index}-${index}`, row));
     }
-    (record?.unplacedComments || []).forEach((comment, index) => visit(comment, `u${index}`, null));
+    (record?.unplacedComments || []).forEach((/** @type {any} */ comment, /** @type {any} */ index) => visit(comment, `u${index}`, null));
   }
 
+  /**
+   * @param {any} [record]
+   * @param {any} [commentId]
+   * @param {any} [text]
+   * @returns {any}
+   */
   function setReply(record, commentId, text) {
     let touched = false;
-    eachComment(record, (comment, id) => {
+    eachComment(record, (/** @type {any} */ comment, /** @type {any} */ id) => {
       if (id !== commentId) return;
       const value = String(text || '').trim();
       if (value) {
@@ -345,9 +425,15 @@
     return touched;
   }
 
+  /**
+   * @param {any} [record]
+   * @param {any} [commentId]
+   * @param {any} [done]
+   * @returns {any}
+   */
   function setDone(record, commentId, done) {
     let touched = false;
-    eachComment(record, (comment, id) => {
+    eachComment(record, (/** @type {any} */ comment, /** @type {any} */ id) => {
       if (id !== commentId) return;
       comment.done = !!done;
       touched = true;
@@ -358,6 +444,10 @@
   // The anchor a reply rides on the next 送审: the paragraph as the manuscript
   // holds it now — the accepted text once accepted, else the sent words. An
   // added-but-unaccepted paragraph has no anchor and stays in the tab.
+  /**
+   * @param {any} [row]
+   * @returns {any}
+   */
   function anchorTextFor(row) {
     if (!row) return '';
     if (row.decision === 'accepted' && String(row.acceptedText || '').trim()) return row.acceptedText;
@@ -365,11 +455,17 @@
   }
 
   /** word-export.js findings ({anchor, note, author}) for replies not yet carried. */
+  /**
+   * @param {any} [record]
+   * @param {any} [options]
+   * @returns {any}
+   */
   function replyFindingsFromRecord(record, options = {}) {
     if (!readRecord({ roundTrip: record })) return [];
+    /** @type {any[]} */
     const findings = [];
     const author = String(options.author != null ? options.author : say('review_comment_writer'));
-    eachComment(record, (comment, id, row) => {
+    eachComment(record, (/** @type {any} */ comment, /** @type {any} */ id, /** @type {any} */ row) => {
       if (!comment.reply || comment.carriedIn) return;
       const anchor = anchorTextFor(row);
       if (!normalizePara(anchor)) return; // nowhere to hang it: it stays in the tab, visibly pending
@@ -379,10 +475,16 @@
   }
 
   /** Stamp the replies the pipeline actually placed; the rest stay pending. */
+  /**
+   * @param {any} [record]
+   * @param {any} [fileName]
+   * @param {any} [carriedNotes]
+   * @returns {any}
+   */
   function markCarriedInRecord(record, fileName, carriedNotes) {
     const carried = new Set((carriedNotes || []).map(String));
     let touched = 0;
-    eachComment(record, (comment) => {
+    eachComment(record, (/** @type {any} */ comment) => {
       if (comment.reply && !comment.carriedIn && carried.has(comment.reply)) {
         comment.carriedIn = String(fileName || '');
         touched += 1;
@@ -403,9 +505,9 @@
    */
   function threeWayRows(record, body) {
     const blocks = blocksOf(body);
-    return (record?.rows || [])
-      .filter((row) => row.kind !== 'same')
-      .map((row) => {
+    return (/** @type {any} */ (record)?.rows || [])
+      .filter((/** @type {any} */ row) => row.kind !== 'same')
+      .map((/** @type {any} */ row) => {
         // 「现在」 is located in the live body: the accepted text once
         // accepted, else the sent words, else (the writer took the other
         // side's version by hand) the returned words. A paragraph none of
@@ -437,6 +539,11 @@
 
   /* -------------------------------------------------------------- desk glue */
 
+  /**
+   * @param {any} [project]
+   * @param {any} [record]
+   * @returns {any}
+   */
   function persistRecord(project, record) {
     if (!project || !record) return;
     writeRecord(project, record);
@@ -447,6 +554,12 @@
    * — the same single undo step a Versions restore is — and record it. A
    * paragraph that cannot be located exactly once is left alone; the row is
    * flagged so the card says so, and the decision stays undecided.
+   */
+  /**
+   * @param {any} [record]
+   * @param {any} [index]
+   * @param {any} [options]
+   * @returns {any}
    */
   function adoptRow(record, index, options = {}) {
     const paper = typeof root.teachTextBodyInput !== 'undefined' ? root.teachTextBodyInput : null;
@@ -480,6 +593,11 @@
     return { ok: true };
   }
 
+  /**
+   * @param {any} [record]
+   * @param {any} [index]
+   * @returns {any}
+   */
   function rejectRow(record, index) {
     const project = activeProject();
     const row = rowOf(record, index);
@@ -499,6 +617,11 @@
    * paragraph the writer has since moved on from — or the same words standing
    * twice — is left alone and said aloud, and the card keeps its accepted
    * state: never guessed at.
+   */
+  /**
+   * @param {any} [record]
+   * @param {any} [index]
+   * @returns {any}
    */
   function revertRow(record, index) {
     const paper = typeof root.teachTextBodyInput !== 'undefined' ? root.teachTextBodyInput : null;
@@ -527,21 +650,32 @@
     return { ok: true };
   }
 
+  /**
+   * @param {any} [record]
+   * @returns {any}
+   */
   function decisionCounts(record) {
-    const rows = (record?.rows || []).filter((row) => row.kind !== 'same');
+    const rows = (/** @type {any} */ (record)?.rows || []).filter((/** @type {any} */ row) => row.kind !== 'same');
     const changed = rows.length;
     let comments = 0;
     eachComment(record, () => { comments += 1; });
-    const accepted = rows.filter((row) => row.decision === 'accepted').length;
-    const rejected = rows.filter((row) => row.decision === 'rejected').length;
+    const accepted = rows.filter((/** @type {any} */ row) => row.decision === 'accepted').length;
+    const rejected = rows.filter((/** @type {any} */ row) => row.decision === 'rejected').length;
     return { changed, comments, accepted, rejected, undecided: changed - accepted - rejected };
   }
 
   /* ------------------------------------------------------------ the DOM side */
 
+  /** @type {any} */
   let host = null;
   let compareOpen = false;
 
+  /**
+   * @param {any} [tag]
+   * @param {any} [className]
+   * @param {any} [text]
+   * @returns {any}
+   */
   function node(tag, className = '', text = '') {
     const element = document.createElement(tag);
     if (className) element.className = className;
@@ -549,6 +683,12 @@
     return element;
   }
 
+  /**
+   * @param {any} [label]
+   * @param {any} [action]
+   * @param {any} [className]
+   * @returns {any}
+   */
   function button(label, action, className = 'btn mini-btn') {
     const element = node('button', className, label);
     element.type = 'button';
@@ -556,12 +696,21 @@
     return element;
   }
 
+  /**
+   * @param {any} [record]
+   * @returns {any}
+   */
   function visibleRows(record) {
-    return (record?.rows || []).filter((row) => row.kind !== 'same');
+    return (/** @type {any} */ (record)?.rows || []).filter((/** @type {any} */ row) => row.kind !== 'same');
   }
 
   // The one line each candidate head carries: who did what. The name is the
   // comment author the docx itself carries, else the round's recipient.
+  /**
+   * @param {any} [record]
+   * @param {any} [row]
+   * @returns {any}
+   */
   function rowStatusLabel(record, row) {
     const who = commentAuthorName({ author: '' }, record) || say('roundtrip_reviewer_fallback');
     const measure = rewriteMeasure(row.sentText, row.returnedText);
@@ -574,6 +723,11 @@
   // The candidate's own text as one reading: the words that went, struck
   // through, then the words that came, underlined — the same black-white pair
   // the compare tab already uses (design .del/.ins).
+  /**
+   * @param {any} [sentText]
+   * @param {any} [returnedText]
+   * @returns {any}
+   */
   function diffNode(sentText, returnedText) {
     const holder = node('p', 'roundtrip-cand-text');
     const api = root.AISystem6WordDiff;
@@ -597,6 +751,10 @@
     return holder;
   }
 
+  /**
+   * @param {any} [row]
+   * @returns {any}
+   */
   function decisionNode(row) {
     if (row.lost) return node('p', 'roundtrip-decision is-lost', say('roundtrip_lost_note'));
     if (row.decision === 'accepted') return node('p', 'roundtrip-decision is-accepted', say('roundtrip_accepted_note'));
@@ -604,6 +762,12 @@
     return null;
   }
 
+  /**
+   * @param {any} [record]
+   * @param {any} [row]
+   * @param {any} [editing]
+   * @returns {any}
+   */
   function candidateCard(record, row, editing) {
     const card = node('li', `roundtrip-cand${row.decision === 'accepted' ? ' is-accepted' : ''}${row.lost ? ' is-lost' : ''}`);
     card.dataset.rtRow = String(row.index);
@@ -667,6 +831,13 @@
     return card;
   }
 
+  /**
+   * @param {any} [record]
+   * @param {any} [comment]
+   * @param {any} [commentId]
+   * @param {any} [anchorLabel]
+   * @returns {any}
+   */
   function messageCard(record, comment, commentId, anchorLabel) {
     const card = node('li', `roundtrip-message${comment.done ? ' is-done' : ''}`);
     card.dataset.rtComment = commentId;
@@ -725,6 +896,10 @@
     host.append(open);
   }
 
+  /**
+   * @param {any} [record]
+   * @returns {any}
+   */
   function renderCompare(record) {
     const paper = typeof root.teachTextBodyInput !== 'undefined' ? root.teachTextBodyInput : null;
     const body = paper ? String(paper.value || '') : '';
@@ -744,7 +919,7 @@
     }
     const table = node('div', 'roundtrip-compare-table');
     [say('roundtrip_compare_col_sent'), say('roundtrip_compare_col_now'), say('roundtrip_compare_col_returned')]
-      .forEach((label) => table.append(node('b', 'roundtrip-compare-head', label)));
+      .forEach((/** @type {any} */ label) => table.append(node('b', 'roundtrip-compare-head', label)));
     for (const row of rows) {
       table.append(node('div', 'roundtrip-compare-cell', row.sent));
       table.append(node('div', `roundtrip-compare-cell is-${row.currentStatus}`,
@@ -754,6 +929,10 @@
     host.append(table);
   }
 
+  /**
+   * @param {any} [record]
+   * @returns {any}
+   */
   function renderCandidates(record) {
     host.replaceChildren();
 
@@ -772,14 +951,14 @@
     const list = node('ol', 'roundtrip-candidates');
     const rows = visibleRows(record);
     if (!rows.length) list.append(node('li', 'empty-folder-note', say('roundtrip_no_candidates')));
-    rows.forEach((row) => list.append(candidateCard(record, row, editing)));
+    rows.forEach((/** @type {any} */ row) => list.append(candidateCard(record, row, editing)));
     columns.append(list);
 
     const messages = node('div', 'roundtrip-messages');
     messages.append(node('b', 'roundtrip-messages-title', say('roundtrip_messages_title')));
     const messageList = node('ul', 'roundtrip-message-list');
     let any = false;
-    (record.rows || []).forEach((row) => (row.comments || []).forEach((comment, index) => {
+    (record.rows || []).forEach((/** @type {any} */ row) => (row.comments || []).forEach((/** @type {any} */ comment, /** @type {any} */ index) => {
       any = true;
       messageList.append(messageCard(record, comment, `r${row.index}-${index}`, say('roundtrip_paragraph', row.index)));
     }));
@@ -787,7 +966,7 @@
       const group = node('li', 'roundtrip-unplaced');
       group.append(node('b', '', say('roundtrip_unplaced_title')));
       const inner = node('ul', 'roundtrip-message-list');
-      record.unplacedComments.forEach((comment, index) => {
+      record.unplacedComments.forEach((/** @type {any} */ comment, /** @type {any} */ index) => {
         any = true;
         inner.append(messageCard(record, comment, `u${index}`, say('roundtrip_unplaced')));
       });
@@ -810,7 +989,7 @@
   }
 
   function wire() {
-    host.addEventListener('click', (event) => {
+    host.addEventListener('click', (/** @type {any} */ event) => {
       const target = event.target instanceof Element ? event.target : null;
       const trigger = target?.closest('[data-rt-action]');
       if (!trigger || !host.contains(trigger)) return;
@@ -871,7 +1050,7 @@
         case 'mark-done': {
           if (!record || !project) break;
           let done = false;
-          eachComment(record, (entry, id) => { if (id === commentId) done = !!entry.done; });
+          eachComment(record, (/** @type {any} */ entry, /** @type {any} */ id) => { if (id === commentId) done = !!entry.done; });
           setDone(record, commentId, !done);
           persistRecord(project, record);
           render();
@@ -891,6 +1070,10 @@
   }
 
   /** The panel's tab calls this with its placeholder container. */
+  /**
+   * @param {any} [container]
+   * @returns {any}
+   */
   function show(container) {
     if (!container) return false;
     const fresh = !host || host !== container;
@@ -914,6 +1097,11 @@
     return record ? replyFindingsFromRecord(record) : [];
   }
 
+  /**
+   * @param {any} [fileName]
+   * @param {any} [carriedNotes]
+   * @returns {any}
+   */
   function markRepliesCarried(fileName, carriedNotes) {
     const project = activeProject();
     const record = readRecord(project);
@@ -953,4 +1141,4 @@
     revertRow,
   });
   root.AISystem6RoundtripReviewLoaded = true;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(/** @type {any} */ (typeof window !== 'undefined' ? window : globalThis));

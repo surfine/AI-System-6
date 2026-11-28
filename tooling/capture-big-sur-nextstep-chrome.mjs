@@ -68,19 +68,19 @@ async function scene(name, task, options = {}) {
 await scene("big-sur-window-buttons", async () => {
   const { context, page, errors } = await desk({ theme: "big-sur", deviceScaleFactor: 2 });
   await page.evaluate(async () => {
-    await openWindow("projects");           // browsing
-    await openWindow("teachText");          // a document
-    await openWindow("control");            // settings
+    await window.AISystem6WindowManager.openWindow("projects");           // browsing
+    await window.AISystem6WindowManager.openWindow("teachText");          // a document
+    await window.AISystem6WindowManager.openWindow("control");            // settings
     const places = {
       projects: ["120px", "110px", "560px", "420px"],
       teachText: ["420px", "180px", "620px", "340px"],
       control: ["700px", "360px", "560px", "380px"],
     };
     for (const [name, [left, top, width, height]] of Object.entries(places)) {
-      const win = getWindow(name);
+      const win = window.AISystem6WindowManager.getWindow(name);
       win.style.left = left; win.style.top = top; win.style.width = width; win.style.height = height;
     }
-    focusWindow(getWindow("teachText"));
+    window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("teachText"));
   });
   await page.waitForTimeout(500);
 
@@ -88,7 +88,7 @@ await scene("big-sur-window-buttons", async () => {
   // left end, green Zoom at the right end, the same inset from each edge, and
   // no yellow lamp until this era's Dock ships.
   const groups = await page.evaluate(() => ["projects", "teachText", "control"].map((name) => {
-    const bar = getWindow(name).querySelector(":scope > .title-bar");
+    const bar = window.AISystem6WindowManager.getWindow(name).querySelector(":scope > .title-bar");
     const barRect = bar.getBoundingClientRect();
     const buttons = [...bar.querySelectorAll(":scope > button")].map((button) => {
       const rect = button.getBoundingClientRect();
@@ -121,7 +121,7 @@ await scene("big-sur-window-buttons", async () => {
   // A narrow document window with a long title: what must not happen is a lamp
   // pushed out of the bar or a title drawn under the buttons.
   const narrow = await page.evaluate(() => {
-    const win = getWindow("teachText");
+    const win = window.AISystem6WindowManager.getWindow("teachText");
     win.style.width = "250px";
     const heading = win.querySelector(":scope > .title-bar h1, :scope > .title-bar h2");
     heading.textContent = "The Longest Possible Document Title, Written Out In Full";
@@ -147,16 +147,16 @@ await scene("big-sur-window-buttons", async () => {
   // Minimize and WindowShade are two verbs. With no lamp drawn, the title-bar
   // double-click still rolls the window up where it stands and back down.
   await page.evaluate(() => {
-    const win = getWindow("teachText");
+    const win = window.AISystem6WindowManager.getWindow("teachText");
     win.style.width = "620px";
     win.querySelector(":scope > .title-bar h1, :scope > .title-bar h2").textContent = "Notes";
-    focusWindow(win);
+    window.AISystem6WindowManager.focusWindow(win);
   });
   await page.locator('[data-window="teachText"] > .title-bar h1, [data-window="teachText"] > .title-bar h2').first().dblclick();
-  await page.waitForFunction(() => getWindow("teachText").classList.contains("is-collapsed"));
+  await page.waitForFunction(() => window.AISystem6WindowManager.getWindow("teachText").classList.contains("is-collapsed"));
   await page.locator('[data-window="teachText"] > .title-bar').screenshot({ path: resolve(output, "big-sur-windowshade.png") });
   await page.locator('[data-window="teachText"] > .title-bar h1, [data-window="teachText"] > .title-bar h2').first().dblclick();
-  await page.waitForFunction(() => !getWindow("teachText").classList.contains("is-collapsed"));
+  await page.waitForFunction(() => !window.AISystem6WindowManager.getWindow("teachText").classList.contains("is-collapsed"));
   record("big-sur-windowshade", "passed", "the title-bar double-click rolls the window up in place and back");
   assert.deepEqual(errors, [], "no browser errors during the Big Sur scenes");
   await context.close();
@@ -168,13 +168,13 @@ await scene("big-sur-phone-title-bar", async () => {
   const { context, page, errors } = await desk({ theme: "big-sur", viewport: { width: 390, height: 760 }, deviceScaleFactor: 2 });
   await page.evaluate(async () => {
     await setFinderEnvironment("multifinder", { persistStartup: false });
-    await openWindow("teachText");
-    const win = getWindow("teachText");
+    await window.AISystem6WindowManager.openWindow("teachText");
+    const win = window.AISystem6WindowManager.getWindow("teachText");
     win.querySelector(":scope > .title-bar h1, :scope > .title-bar h2").textContent = "A Document Title That Cannot Fit On A Phone";
   });
   await page.waitForTimeout(400);
   const narrow = await page.evaluate(() => {
-    const win = getWindow("teachText");
+    const win = window.AISystem6WindowManager.getWindow("teachText");
     const bar = win.querySelector(":scope > .title-bar");
     const heading = bar.querySelector("h1, h2");
     return {
@@ -208,19 +208,19 @@ await scene("big-sur-phone-title-bar", async () => {
 await scene("nextstep-dock-regions", async () => {
   const { context, page, errors } = await desk({ theme: "nextstep", experimental: true, deviceScaleFactor: 2 });
   await page.evaluate(async () => {
-    await openWindow("projects");
-    await openWindow("teachText");
-    await openWindow("control");
+    await window.AISystem6WindowManager.openWindow("projects");
+    await window.AISystem6WindowManager.openWindow("teachText");
+    await window.AISystem6WindowManager.openWindow("control");
     const places = {
       projects: ["90px", "90px", "480px", "360px"],
       teachText: ["330px", "160px", "520px", "320px"],
       control: ["600px", "330px", "520px", "360px"],
     };
     for (const [name, [left, top, width, height]] of Object.entries(places)) {
-      const win = getWindow(name);
+      const win = window.AISystem6WindowManager.getWindow(name);
       win.style.left = left; win.style.top = top; win.style.width = width; win.style.height = height;
     }
-    focusWindow(getWindow("teachText"));
+    window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("teachText"));
   });
   await page.waitForTimeout(400);
   await page.screenshot({ path: resolve(output, "nextstep-desktop.png") });
@@ -242,8 +242,8 @@ await scene("nextstep-dock-regions", async () => {
 
   await page.evaluate(() => {
     for (const name of ["projects", "teachText"]) {
-      const win = getWindow(name);
-      focusWindow(win);
+      const win = window.AISystem6WindowManager.getWindow(name);
+      window.AISystem6WindowManager.focusWindow(win);
       window.AISystem6NextstepShell.minimize(win);
     }
   });

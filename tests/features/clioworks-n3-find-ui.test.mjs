@@ -17,10 +17,12 @@
 //     editor maps the engine's 「替换」 / 「全部替换 N 处」 steps into its Edit
 //     menu's words.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
 import { createQuireEditorVm } from "../helpers/quire-editor-vm.mjs";
+import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
 
 const test = createFeatureTest("clioworks-n3-find-ui");
 const FIND_MODULE = "app/features/clioworks-find.js";
@@ -269,7 +271,8 @@ const run = async () => {
   /* ------------------------------------- the Edit menu rows, in both languages */
   {
     const evaluate = (source, globalName) => {
-      const context = vm.createContext({ window: {}, t: (key) => key });
+      const context = vm.createContext({ window: {}, t: (key) => key })
+installTrBridge(context);;
       vm.runInContext(source, context, { timeout: 2000 });
       return context.window[globalName] || {};
     };
@@ -299,11 +302,35 @@ const run = async () => {
       "the batch replace step keeps its count in the Edit menu's words");
 
     // The rows stand in the three editors' Edit menus, each gated to its editor.
-    const write = read("app/features/clio-write.js");
-    test.assertIncludes(write, "menuRow('clio-write-find'), menuRow('clio-write-find-next')", "ClioWrite's Edit menu lists 查找 / 替换… and 查找下一个");
-    const chart = read("app/features/clio-chart.js");
-    test.assertIncludes(chart, 'menuItem("clio-chart-workbook-find", "clioworks_find_replace_menu", "clio-chart-workbook-find", { menuCondition: "cwk-on" })',
-      "the workbook's Edit menu lists 查找 / 替换… while a workbook is mounted");
+    const surface = await (await import("../helpers/clio-write-surface.mjs")).bootClioWriteSurface();
+    const editActions = surface.actions("edit");
+    const findAt = editActions.indexOf("clio-write-find");
+    test.assert(findAt > 0 && editActions[findAt + 1] === "clio-write-find-next"
+      && surface.row("edit", "clio-write-find").labelKey === "clioworks_find_replace_menu" && surface.row("edit", "clio-write-find-next").labelKey === "find_next",
+    `ClioWrite's Edit menu lists 查找 / 替换… and 查找下一个, one after the other (${editActions.join()})`);
+    test.assert(surface.v.menu("clio-write-find").available() && surface.v.menu("clio-write-find-next").available(),
+      "both rows are live while a document is mounted");
+    // The workbook's Edit menu is data the app registers for ClioChart: the
+    // 查找 / 替换… row must be there, gated to a mounted workbook (cwk-on).
+    const app = createAppBootVm();
+    await app.settleBoot();
+    app.run(`
+      window.__chartEditMenu = null;
+      AISystem6RegisterApplicationMenuSet = ((real) => (id, menus) => { if (id === "clioChart") window.__chartEditMenu = (menus || []).find((entry) => entry.id === "edit") || null; return real(id, menus); })(AISystem6RegisterApplicationMenuSet);
+    `);
+    await app.run("AISystem6LazyLoader.ensureClioChartModule()");
+    const findRow = JSON.parse(app.run(`(() => {
+      const flat = [];
+      const walk = (items) => items.forEach((item) => { if (item.items) walk(item.items); if (item.type === "item") flat.push(item); });
+      walk((window.__chartEditMenu || {}).items || []);
+      return JSON.stringify(flat.find((item) => item.action === "clio-chart-workbook-find") || null);
+    })()`));
+    test.assert(
+      findRow?.labelKey === "clioworks_find_replace_menu"
+        && findRow?.shortcutId === "clio-chart-workbook-find"
+        && findRow?.menuCondition === "cwk-on",
+      "the workbook's Edit menu lists 查找 / 替换… while a workbook is mounted",
+    );
     const stage = read("app/features/clio-stage-native.js");
     test.assertIncludes(stage, "item('clio-stage-native-find', 'clioworks_find_replace_menu')", "the deck's Edit menu lists 查找 / 替换… while mounted");
 

@@ -9,6 +9,7 @@
 // app asks for is defined.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
@@ -46,7 +47,8 @@ const requestedTypes = new Set();
 for (const match of appSources.matchAll(/playSystemSound\.?\(\s*["']([A-Za-z0-9_-]+)["']/g)) {
   requestedTypes.add(match[1]);
 }
-const context = vm.createContext({ window: {} });
+const context = vm.createContext({ window: {} })
+installTrBridge(context);;
 vm.runInContext(source, context);
 const registryTypes = Object.keys(context.window.AISystem6SystemSounds.SYSTEM_SOUND_TONES);
 const missing = [...requestedTypes].filter((type) => !registryTypes.includes(type));
@@ -129,7 +131,8 @@ const engineContext = vm.createContext({
   window: { AudioContext: FakeAudioContext },
   document: { dataset: {}, addEventListener() {} },
   Promise,
-});
+})
+installTrBridge(engineContext);;
 vm.runInContext(source, engineContext);
 let enabled = true;
 const engine = engineContext.window.AISystem6SystemSounds.createSystemSoundEngine({

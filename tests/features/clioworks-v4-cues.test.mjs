@@ -2,6 +2,7 @@
 // narration body; making fields never enter the narration; deleted paragraphs
 // land in the unlocated area; cue edits undo on their own stack.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clioworks-v4-cues");
@@ -12,7 +13,8 @@ const run = async () => {
   };
   context.globalThis = context;
   context.window = context;
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
   vm.runInContext(read("app/vendor/clioworks-v3/creator-cues.js"), context, { filename: "creator-cues.js" });
   const { createCueStore } = context.AISystem6CreatorCues;
   test.assert(typeof createCueStore === "function", "creator-cues installs bare");

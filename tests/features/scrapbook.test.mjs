@@ -3,6 +3,7 @@
 // another app first.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read, readAppSurface } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("scrapbook");
@@ -32,6 +33,84 @@ test.assertIncludes(
 );
 
 test.assertIncludes(app, 'data-action="new-note"', "Scrapbook exposes a direct New Scrap action");
+
+// The book, its stack/filter answer, the empty words, the row preview and the
+// batch view run against the booted desk.
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  const data = JSON.parse(await vmw.run(`(() => {
+    const newline = String.fromCharCode(10);
+    const now = "2026-11-20T00:00:00.000Z";
+    scraps.push(
+      { id: "a1", projectId: activeProjectId, title: "Alpha", body: ["正文第一行", "", "第二段"].join(newline), tags: ["reader-clip"], source: { title: "來源筆記" }, createdAt: now, updatedAt: now, stack: "sources" },
+      { id: "a2", projectId: activeProjectId, title: "Beta", body: "beta body", tags: ["reader-clip"], createdAt: now, updatedAt: now, stack: "sources" },
+    );
+    window.AISystem6WindowManager.openWindow("scrapbook");
+    window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("scrapbook"));
+    selectedScrapStack = "all";
+    selectedScrapId = "a1";
+    selectedScrapIds.clear();
+    selectedScrapIds.add("a1");
+    renderScraps();
+    const withSelection = describeScrapbookAskScope();
+    selectedScrapId = null;
+    selectedScrapIds.clear();
+    const allScraps = describeScrapbookAskScope();
+    // One answer: the list and the pager show the same rows under a stack and
+    // under a filter.
+    selectedScrapStack = "sources";
+    renderScraps();
+    const stackTicks = document.querySelectorAll("#scrapbook-page-track button").length;
+    const stackRows = document.querySelectorAll("#scrap-list > button:not(.scrap-empty-card)").length;
+    scrapFilterQuery = "zzz";
+    renderScraps();
+    const filterTicks = document.querySelectorAll("#scrapbook-page-track button").length;
+    const filterRows = document.querySelectorAll("#scrap-list > button:not(.scrap-empty-card)").length;
+    const emptyCard = document.querySelector(".scrap-empty-card");
+    const filterCopy = emptyCard ? emptyCard.textContent : "";
+    scrapFilterQuery = "";
+    // A Sources stack with nothing in it says what the filter said.
+    const savedScraps = scraps.splice(0, scraps.length);
+    selectedScrapStack = "sources";
+    renderScraps();
+    const sourcesCard = document.querySelector(".scrap-empty-card");
+    const sourcesCopy = sourcesCard ? sourcesCard.textContent : "";
+    savedScraps.forEach((scrap) => scraps.push(scrap));
+    selectedScrapStack = "all";
+    selectedScrapId = "a1";
+    selectedScrapIds.clear();
+    selectedScrapIds.add("a1");
+    renderScraps();
+    const preview = document.querySelector(".scrap-card-list-stats")?.textContent || "";
+    const meta = document.querySelector(".scrap-card-list-meta")?.textContent || "";
+    // Two selected: the editor gives way to the batch actions.
+    selectedScrapIds.clear();
+    selectedScrapIds.add("a1");
+    selectedScrapIds.add("a2");
+    renderScraps();
+    const scrapMode = document.getElementById("scrap-form")?.dataset.scrapMode || "";
+    const batchHidden = document.querySelector(".scrap-selection-actions")?.classList.contains("is-hidden");
+    return JSON.stringify({
+      ready: withSelection.ready, selectedRange: withSelection.range,
+      allRange: allScraps.range, expectedSelected: tr("ask_scope_scraps", 1), expectedAll: tr("ask_scope_all_scraps", 2),
+      stackTicks, stackRows, filterTicks, filterRows, filterCopy,
+      sourcesCopy, expectedFilter: tr("scrap_filter_empty", "zzz"), expectedSources: tr("no_scraps_sources"),
+      preview, meta, scrapMode, batchHidden,
+    });
+  })()`));
+  test.assert(data.ready === true && data.selectedRange === data.expectedSelected && data.allRange === data.expectedAll,
+    "Scrapbook still derives the clips carried into SideAsk");
+  test.assert(data.stackTicks === 2 && data.stackRows === 2 && data.filterTicks === 0 && data.filterRows === 0,
+    "the list draws from the same answer as the page rail");
+  test.assert(data.filterCopy.includes(data.expectedFilter), "an empty filter result says what was filtered for");
+  test.assert(data.sourcesCopy.includes(data.expectedSources), "empty Sources stack uses proposal-aligned copy");
+  test.assert(data.preview === "正文第一行" && !data.preview.includes("來源筆記") && data.meta.includes("來源筆記"),
+    "the row preview skips section labels and the source line");
+  test.assert(data.scrapMode === "multi" && data.batchHidden === false,
+    "a multi-selection switches the editor to its batch view");
+}
 test.assertIncludes(app, 'data-i18n="new_scrap"', "direct Scrapbook creation has a localized visible label");
 test.assertIncludes(app, '"new-note": () => createScrap(null, "")', "New Scrap creates a blank project-scoped scrap");
 test.assertIncludes(scrapbook, "if (!getActiveProject())", "manual scraps still require a mounted Project Hard Disk");
@@ -39,7 +118,6 @@ test.assertIncludes(scrapbook, "source: options.source || null", "manual scraps 
 test.assertIncludes(html, 'class="visually-hidden" for="scrapbook-question"', "Scrapbook keeps its Ask label accessible without taking a content row");
 test.assertIncludes(responsive, ".scrap-list:has(.scrap-empty-card)", "an empty phone Scrapbook gives space back to the editor");
 test.assertIncludes(html, '<form id="scrapbook-ask-form" class="ask-bar" data-ask-source="scrapbook">', "Scrapbook asks through the shared ask bar");
-test.assertIncludes(scrapbook, 't("ask_scope_scraps", selected.length) : t("ask_scope_all_scraps", count)', "Scrapbook still derives the clips carried into SideAsk");
 
 // One answer to "which scraps are showing" -- stack, then filter -- for the
 // list, the System 6 page rail and the in-place row refresh alike.
@@ -48,14 +126,21 @@ test.assertIncludes(html, 'id="scrap-filter" class="scrap-filter" type="text" in
 test.assertIncludes(html, '<div class="select-wrap select-wrap-inline scrap-stack-wrap"><select id="scrap-stack" class="mini-select"', "the stack chooser is visible again, in the System 6 select harness (owner decision D4)");
 test.assertNotIncludes(html, 'data-i18n-aria-label="scrap_stack" hidden', "the stack chooser is no longer hidden");
 test.assertIncludes(scrapbook, "(selectedScrapStack === \"all\" || getScrapStack(scrap) === selectedScrapStack) && scrapMatchesFilter(scrap)", "stack and filter narrow the scraps in one place");
-test.assertIncludes(scrapbook, "const visibleScraps = scrapbookPageScraps();\n  syncScrapSelection(visibleScraps);", "the list draws from the same answer as the page rail");
-test.assertIncludes(scrapbook, 't("scrap_filter_empty", scrapFilterQuery)', "an empty filter result says what was filtered for");
-test.assertIncludes(scrapbook, 't("no_scraps_sources")', "empty Sources stack uses proposal-aligned copy");
-test.assertIncludes(scrapbook, "openRegistrySource(source)", "registry Open Source is still the registry row action");
+{
+  const { createContextPanelVm, renderPanel, seedRegistryFile } = await import("../helpers/context-panel-vm.mjs");
+  const vmw = await createContextPanelVm();
+  seedRegistryFile(vmw, "Notes To Self");
+  vmw.run(`window.__openedSources = []; openRegistrySource = (source) => { window.__openedSources.push(source.key); };`);
+  await renderPanel(vmw);
+  vmw.run('Array.from(document.querySelectorAll("#context-panel-list .source-registry-item button")).find((button) => button.textContent === tr("open_source"))?.onclick()');
+  test.assert(
+    JSON.stringify(vmw.run("window.__openedSources")) === JSON.stringify(["file:cp-file"]),
+    "registry Open Source is still the registry row action",
+  );
+}
 test.assertIncludes(read("app/core/review-sections.js"), "function openRegistrySource", "registry Open Source lives beside openCitationContextItem");
 
 // A row previews what the scrap says, not the source its meta line already names.
-test.assertIncludes(scrapbook, "function scrapPreviewLine(scrap, meta)", "the row preview skips section labels and the source line");
 
 // The source is a citation beside its Open Source button, not a field.
 test.assertMatches(html, /class="scrap-citation-row">\s*<div id="scrap-source-info" class="source-info-panel scrap-citation">[\s\S]*?id="open-scrap-source"/, "Open Source sits beside the citation it opens");
@@ -67,7 +152,6 @@ test.assertIncludes(apps, ".scrap-editor .button-row {\n  flex-wrap: wrap;", "th
 
 // Two or more selected: the batch actions that sat hidden since May come back.
 test.assertNotIncludes(html, 'class="scrap-selection-actions" hidden', "batch actions are no longer hidden in the window");
-test.assertIncludes(scrapbook, 'scrapForm.dataset.scrapMode = selectedScrapIds.size > 1 ? "multi" : "single"', "a multi-selection switches the editor to its batch view");
 test.assertIncludes(apps, '.scrap-editor[data-scrap-mode="multi"] > .scrap-selection-actions {\n  display: grid;', "the batch view shows the batch actions");
 
 
@@ -107,7 +191,8 @@ test.assertIncludes(enCopy, "nothing is saved until you keep it", "English copy 
 {
   const start = scrapbook.indexOf("// --- A clip is the passage");
   const end = scrapbook.indexOf("/**\n * A scrap that is already on disk");
-  const ctx = vm.createContext({ scraps: [], dirty: [], markDeskDirty: (kind, id) => ctx.dirty.push(id) });
+  const ctx = vm.createContext({ scraps: [], dirty: [], markDeskDirty: (kind, id) => ctx.dirty.push(id) })
+installTrBridge(ctx);;
   vm.runInContext(scrapbook.slice(start, end), ctx);
   const old = {
     id: "a", source: { type: "reader-clip", title: "未来通车之后", site: "example.com", url: "https://example.com/a", date: "2026-09-01" },

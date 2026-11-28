@@ -1,4 +1,5 @@
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createRequire } from "node:module";
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
@@ -49,7 +50,8 @@ const context = vm.createContext({
   sessionStorage,
   document: { documentElement: { dataset: {} } },
   window: {},
-});
+})
+installTrBridge(context);;
 vm.runInContext(
   `${cloudHelpers}
   window.cloudCredentialTest = {

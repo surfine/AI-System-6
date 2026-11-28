@@ -1,3 +1,4 @@
+// @ts-check
 // Core runtime module: working-session.
 
 // Loaded before app.js as a classic script; shares the AI System 6 global scope.
@@ -15,6 +16,7 @@ const workingSessionVersion = 3;
 // Above this many project scenes, the least recently saved one is dropped.
 const workingSessionScopeLimit = 24;
 const workingSessionAdapters = new Map();
+/** @type {any} */
 let workingSessionSaveTimer = null;
 let workingSessionSavePromise = Promise.resolve();
 let workingSessionRestoreInProgress = false;
@@ -31,15 +33,25 @@ let workingSessionRestoreInProgress = false;
 // leaves autosave off, which is what a failed boot should do to a saved scene.
 let workingSessionRestoreSettled = false;
 let workingSessionAutosaveInstalled = false;
+/** @type {any} */
 let workingSessionMigrationPromise = null;
 const workingSessionExcludedWindowNames = new Set(["about", "saveChat"]);
 
+/**
+ * @param {any} adapter
+ * @returns {any}
+ */
 function registerWorkingSessionAdapter(adapter) {
   if (!adapter || typeof adapter.id !== "string" || !adapter.id.trim()) return false;
   workingSessionAdapters.set(adapter.id, adapter);
   return true;
 }
 
+/**
+ * @param {any} value
+ * @param {any} fallback
+ * @returns {any}
+ */
 function cloneWorkingSessionValue(value, fallback) {
   if (value === undefined) return fallback;
   try {
@@ -52,11 +64,15 @@ function cloneWorkingSessionValue(value, fallback) {
   }
 }
 
+/**
+ * @param {any} value
+ * @returns {any}
+ */
 function migrateLegacyWorkingSessionValue(value) {
   const copy = cloneWorkingSessionValue(value, {});
   const conversation = copy?.adapters?.assistant?.conversation;
   if (Array.isArray(conversation)) {
-    copy.adapters.assistant.conversation = conversation.map((message) => {
+    copy.adapters.assistant.conversation = conversation.map((/** @type {any} */ message) => {
       const migrated = { ...message };
       // v1/v2 predate recoverable inline images. Treat unexpected image
       // fields as unsupported legacy data instead of blessing provider-shaped
@@ -69,16 +85,32 @@ function migrateLegacyWorkingSessionValue(value) {
   return copy;
 }
 
+/**
+ * @param {any} value
+ * @param {any} [fallback]
+ * @returns {any}
+ */
 function workingSessionNumber(value, fallback = 0) {
   const number = Number(value);
   return Number.isFinite(number) ? number : fallback;
 }
 
+/**
+ * @param {any} value
+ * @param {any} min
+ * @param {any} max
+ * @param {any} [fallback]
+ * @returns {any}
+ */
 function clampWorkingSessionNumber(value, min, max, fallback = min) {
   const number = workingSessionNumber(value, fallback);
   return Math.max(min, Math.min(max, number));
 }
 
+/**
+ * @param {any} control
+ * @returns {any}
+ */
 function captureTextControlWorkingSession(control) {
   return {
     selectionStart: control?.selectionStart ?? 0,
@@ -89,6 +121,12 @@ function captureTextControlWorkingSession(control) {
   };
 }
 
+/**
+ * @param {any} control
+ * @param {any} [state]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function restoreTextControlWorkingSession(control, state = {}, options = {}) {
   if (!control) return;
   const start = Math.min(Math.max(0, Number(state.selectionStart) || 0), control.value.length);
@@ -96,17 +134,28 @@ function restoreTextControlWorkingSession(control, state = {}, options = {}) {
   control.setSelectionRange(start, end, ["forward", "backward"].includes(state.selectionDirection) ? state.selectionDirection : "none");
   control.scrollTop = Math.max(0, Number(state.scrollTop) || 0);
   if (state.focused && options.windowName) {
-    const win = getWindow(options.windowName);
+    const win = AISystem6WindowManager.getWindow(options.windowName);
     if (win && !win.classList.contains("is-hidden") && !control.classList.contains("is-hidden")) {
       control.focus({ preventScroll: true });
     }
   }
 }
 
+/**
+ * @param {any} el
+ * @param {any} property
+ * @returns {any}
+ */
 function inlineStyleValue(el, property) {
   return el?.style?.getPropertyValue(property) || "";
 }
 
+/**
+ * @param {any} el
+ * @param {any} property
+ * @param {any} value
+ * @returns {any}
+ */
 function setInlineStyleValue(el, property, value) {
   if (!el?.style) return;
   const normalized = String(value || "");
@@ -121,6 +170,10 @@ function currentWorkingSessionProjectId() {
   return String(typeof activeProjectId === "undefined" ? "" : activeProjectId || "");
 }
 
+/**
+ * @param {any} projectId
+ * @returns {any}
+ */
 function workingSessionScopeKey(projectId) {
   const id = String(projectId || "").trim();
   return id ? `${workingSessionProjectKeyPrefix}${id}` : workingSessionDesktopKey;
@@ -130,52 +183,68 @@ function currentWorkingSessionKey() {
   return workingSessionScopeKey(currentWorkingSessionProjectId());
 }
 
-async function workingSessionStoreTask(mode, run) {
-  let db;
+/**
+ * @param {any} [key]
+ * @returns {Promise<any>}
+ */
+async function readWorkingSessionSnapshot(key = currentWorkingSessionKey()) {
   try {
-    db = await openAppDb();
-    const value = await window.AISystem6StorageTransactions.runTransaction(
-      db,
-      keyvalStoreName,
-      mode,
-      (tx) => run(tx.objectStore(keyvalStoreName))
-    );
-    return { ok: true, value };
+    return (await window.AISystem6StoragePort.get(keyvalStoreName, key)) || null;
   } catch (error) {
     console.warn("Working Session storage failed.", error);
-    return { ok: false, value: null };
-  } finally {
-    db?.close();
+    return null;
   }
 }
 
-async function readWorkingSessionSnapshot(key = currentWorkingSessionKey()) {
-  return (await workingSessionStoreTask("readonly", (store) => idbRequest(store.get(key)))).value || null;
-}
-
+/**
+ * @param {any} snapshot
+ * @param {any} [key]
+ * @returns {Promise<any>}
+ */
 async function writeWorkingSessionSnapshot(snapshot, key = currentWorkingSessionKey()) {
-  return (await workingSessionStoreTask("readwrite", (store) => idbRequest(store.put(snapshot, key)))).ok;
+  try {
+    await window.AISystem6StoragePort.putKeyed(keyvalStoreName, snapshot, key);
+    return true;
+  } catch (error) {
+    console.warn("Working Session storage failed.", error);
+    return false;
+  }
 }
 
+/**
+ * @param {any} [key]
+ * @returns {Promise<any>}
+ */
 async function deleteWorkingSessionSnapshot(key = currentWorkingSessionKey()) {
-  return (await workingSessionStoreTask("readwrite", (store) => idbRequest(store.delete(key)))).ok;
+  try {
+    await window.AISystem6StoragePort.delete(keyvalStoreName, key);
+    return true;
+  } catch (error) {
+    console.warn("Working Session storage failed.", error);
+    return false;
+  }
 }
 
-async function listWorkingSessionScopeKeys() {
-  const keys = (await workingSessionStoreTask("readonly", (store) => idbRequest(store.getAllKeys()))).value;
-  return (Array.isArray(keys) ? keys : [])
-    .filter((key) => typeof key === "string" && key.startsWith(workingSessionKeyPrefix));
+async function workingSessionListScopeKeys() {
+  try {
+    const keys = await window.AISystem6StoragePort.keys(keyvalStoreName);
+    return (Array.isArray(keys) ? keys : [])
+      .filter((/** @type {any} */ key) => typeof key === "string" && key.startsWith(workingSessionKeyPrefix));
+  } catch (error) {
+    console.warn("Working Session storage failed.", error);
+    return [];
+  }
 }
 
 
 function captureWorkingSessionSnapshot() {
   const adapters = {};
   let failed = false;
-  workingSessionAdapters.forEach((adapter, id) => {
+  workingSessionAdapters.forEach((/** @type {any} */ adapter, /** @type {any} */ id) => {
     if (typeof adapter.capture !== "function") return;
     try {
       const value = adapter.capture();
-      if (value !== undefined) adapters[id] = value;
+      if (value !== undefined) /** @type {Record<string, any>} */ (adapters)[id] = value;
     } catch (error) {
       // The windows adapter is the scene itself. If it cannot capture — a window
       // that is full screen without a restorable frame, say — the scene is
@@ -200,7 +269,11 @@ function captureWorkingSessionSnapshot() {
   };
 }
 
-function scheduleWorkingSessionSave(delay = 350) {
+/**
+ * @param {any} [delay]
+ * @returns {any}
+ */
+function workingSessionScheduleSave(delay = 350) {
   if (workingSessionRestoreInProgress || !workingSessionRestoreSettled) return;
   clearTimeout(workingSessionSaveTimer);
   workingSessionSaveTimer = setTimeout(() => {
@@ -229,8 +302,12 @@ function flushWorkingSessionSave() {
 // are debounced; important boundaries (project switch, closing the active
 // writing app, Continue, environment change, pagehide) call
 // flushWorkingSessionCommit and wait for the durable write.
+/**
+ * @param {any} [delayMs]
+ * @returns {any}
+ */
 function scheduleWorkingSessionCommit(delayMs = 350) {
-  return scheduleWorkingSessionSave(delayMs);
+  return workingSessionScheduleSave(delayMs);
 }
 
 async function flushWorkingSessionCommit() {
@@ -257,6 +334,11 @@ function settleWorkingSessionRestore() {
 
 // Scrub an erased project out of a scene that is not its own: an ejected disk
 // can leave its File Floppy behind in the desktop scene.
+/**
+ * @param {any} key
+ * @param {any} projectId
+ * @returns {Promise<any>}
+ */
 async function scrubWorkingSessionScope(key, projectId) {
   const snapshot = await readWorkingSessionSnapshot(key);
   if (!snapshot?.adapters) return true;
@@ -280,10 +362,14 @@ async function scrubWorkingSessionScope(key, projectId) {
 // No projectId: put the whole desk away (Restart, Shut Down, safe startup,
 // Boot Recovery). With a projectId: that disk was erased, so drop its own
 // scene and scrub it out of every other one.
+/**
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function clearWorkingSession(options = {}) {
   cancelWorkingSessionAutosave();
   const projectId = String(options.projectId || "").trim();
-  const keys = await listWorkingSessionScopeKeys();
+  const keys = await workingSessionListScopeKeys();
   if (!projectId) {
     for (const key of keys) await deleteWorkingSessionSnapshot(key);
     return deleteWorkingSessionSnapshot(workingSessionLegacyStorageKey);
@@ -299,13 +385,13 @@ async function clearWorkingSession(options = {}) {
 // Orphan scenes (the disk is gone) go first; then the least recently saved
 // scenes above the cap. The desktop scene and the mounted disk always stay.
 async function pruneWorkingSessionScopes() {
-  const known = new Set((Array.isArray(projects) ? projects : []).map((project) => project?.id).filter(Boolean));
+  const known = new Set((Array.isArray(projects) ? projects : []).map((/** @type {any} */ project) => project?.id).filter(Boolean));
   const activeKey = currentWorkingSessionKey();
   const live = [];
-  for (const key of await listWorkingSessionScopeKeys()) {
+  for (const key of await workingSessionListScopeKeys()) {
     if (key === workingSessionDesktopKey || key === activeKey) continue;
-    const projectId = key.startsWith(workingSessionProjectKeyPrefix)
-      ? key.slice(workingSessionProjectKeyPrefix.length)
+    const projectId = String(key).startsWith(workingSessionProjectKeyPrefix)
+      ? String(key).slice(workingSessionProjectKeyPrefix.length)
       : "";
     if (!projectId || !known.has(projectId)) {
       await deleteWorkingSessionSnapshot(key);
@@ -313,13 +399,18 @@ async function pruneWorkingSessionScopes() {
     }
     live.push({ key, savedAt: String((await readWorkingSessionSnapshot(key))?.savedAt || "") });
   }
-  live.sort((left, right) => (right.savedAt || "").localeCompare(left.savedAt || ""));
+  live.sort((/** @type {any} */ left, /** @type {any} */ right) => (right.savedAt || "").localeCompare(left.savedAt || ""));
   for (const entry of live.slice(Math.max(0, workingSessionScopeLimit - 1))) {
     await deleteWorkingSessionSnapshot(entry.key);
   }
   return true;
 }
 
+/**
+ * @param {any} written
+ * @param {any} legacy
+ * @returns {any}
+ */
 function migratedWorkingSessionIsReadable(written, legacy) {
   if (!isValidWorkingSessionSnapshot(written)) return false;
   if (String(written.projectId || "") !== String(legacy.projectId || "")) return false;
@@ -335,43 +426,66 @@ function migratedWorkingSessionIsReadable(written, legacy) {
 // payload itself is retained byte-for-byte while the envelope version moves.
 async function migrateWorkingSessionStorage() {
   if (!workingSessionMigrationPromise) {
-    workingSessionMigrationPromise = workingSessionStoreTask("readwrite", async (store) => {
-      const keys = await idbRequest(store.getAllKeys());
-      const legacyEntries = [];
-      for (const key of Array.isArray(keys) ? keys : []) {
-        if (typeof key !== "string" || !key.startsWith(workingSessionV2KeyPrefix)) continue;
-        const value = await idbRequest(store.get(key));
-        if (value && typeof value === "object") legacyEntries.push({ key, value, version: 2 });
-      }
-      const v1 = await idbRequest(store.get(workingSessionLegacyStorageKey));
-      if (v1 && typeof v1 === "object") legacyEntries.push({ key: workingSessionLegacyStorageKey, value: v1, version: 1 });
-      if (!legacyEntries.length) return { migrated: false, reason: "absent" };
+    workingSessionMigrationPromise = (async () => {
+      try {
+        const keys = await window.AISystem6StoragePort.keys(keyvalStoreName);
+        const legacyEntries = [];
+        const v2Keys = (Array.isArray(keys) ? keys : [])
+          .filter((/** @type {any} */ key) => typeof key === "string" && key.startsWith(workingSessionV2KeyPrefix));
+        const v2Values = v2Keys.length
+          ? await window.AISystem6StoragePort.readBatch(v2Keys.map((/** @type {any} */ key) => ({ store: keyvalStoreName, key })))
+          : [];
+        v2Keys.forEach((/** @type {any} */ key, /** @type {any} */ index) => {
+          const value = v2Values[index]?.ok ? v2Values[index].value : undefined;
+          if (value && typeof value === "object") legacyEntries.push({ key, value, version: 2 });
+        });
+        const v1 = await window.AISystem6StoragePort.get(keyvalStoreName, workingSessionLegacyStorageKey);
+        if (v1 && typeof v1 === "object") legacyEntries.push({ key: workingSessionLegacyStorageKey, value: v1, version: 1 });
+        if (!legacyEntries.length) return { migrated: false, reason: "absent" };
 
-      let moved = 0;
-      for (const legacy of legacyEntries) {
-        const migratedValue = migrateLegacyWorkingSessionValue(legacy.value);
-        const key = workingSessionScopeKey(migratedValue.projectId);
-        const existing = await idbRequest(store.get(key));
-        if (!isValidWorkingSessionSnapshot(existing)) {
-          await idbRequest(store.put({
+        // Validate every migrated scene BEFORE any write. The writes and the
+        // legacy deletes then share one port transaction: a failure stores
+        // nothing and deletes nothing, so a half-migration cannot exist.
+        const targets = [];
+        for (const legacy of legacyEntries) {
+          const migratedValue = migrateLegacyWorkingSessionValue(legacy.value);
+          const value = {
             ...migratedValue,
             version: workingSessionVersion,
             migratedFrom: legacy.version,
-          }, key));
-          const written = await idbRequest(store.get(key));
-          if (!migratedWorkingSessionIsReadable(written, migratedValue)) {
-            return { migrated: false, reason: "unverified", key };
+          };
+          if (!isValidWorkingSessionSnapshot(value)) {
+            return { migrated: false, reason: "unverified", key: workingSessionScopeKey(migratedValue.projectId) };
           }
-          moved += 1;
+          targets.push({ key: workingSessionScopeKey(migratedValue.projectId), value, legacy });
         }
-        await idbRequest(store.delete(legacy.key));
+        const decisions = await window.AISystem6StoragePort.mutateBatch([
+          ...targets.map((/** @type {any} */ target) => ({
+            store: keyvalStoreName,
+            key: target.key,
+            decide: (/** @type {any} */ existing) => (isValidWorkingSessionSnapshot(existing) ? null : { put: target.value }),
+          })),
+          ...legacyEntries.map((/** @type {any} */ legacy) => /** @type {{ store: string, key: any, decide: (existing: any) => any }} */ ({
+            store: keyvalStoreName,
+            key: legacy.key,
+            decide: (existing) => (existing ? { delete: true } : null),
+          })),
+        ]);
+        const moved = decisions.slice(0, targets.length).filter((/** @type {any} */ decision) => decision && "put" in decision).length;
+        return { migrated: true, moved, reason: moved ? "moved" : "already-migrated" };
+      } catch (error) {
+        console.warn("Working Session migration failed.", error);
+        return { migrated: false, reason: "write-failed" };
       }
-      return { migrated: true, moved, reason: moved ? "moved" : "already-migrated" };
-    }).then((result) => (result.ok ? result.value : { migrated: false, reason: "write-failed" }));
+    })();
   }
   return workingSessionMigrationPromise;
 }
 
+/**
+ * @param {any} snapshot
+ * @returns {any}
+ */
 function isValidWorkingSessionSnapshot(snapshot) {
   return snapshot
     && snapshot.version === workingSessionVersion
@@ -381,6 +495,10 @@ function isValidWorkingSessionSnapshot(snapshot) {
 
 // options.projectId picks the scope (default: whatever is mounted now).
 // options.mounted means the caller already mounted it, so ownership stays put.
+/**
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function restoreWorkingSession(options = {}) {
   await migrateWorkingSessionStorage();
   const key = options.projectId === undefined
@@ -390,7 +508,7 @@ async function restoreWorkingSession(options = {}) {
   if (!isValidWorkingSessionSnapshot(snapshot)) return false;
   const ownerId = String(snapshot.projectId || "");
   if (ownerId) {
-    const owner = projects.find((project) => project.id === ownerId);
+    const owner = projects.find((/** @type {any} */ project) => project.id === ownerId);
     // The disk was erased: its scene has nothing left to open.
     if (!owner) {
       await deleteWorkingSessionSnapshot(key);
@@ -448,7 +566,7 @@ function installWorkingSessionAutosave() {
     .then(() => pruneWorkingSessionScopes())
     .catch(() => {});
 
-  document.addEventListener("input", (event) => {
+  document.addEventListener("input", (/** @type {any} */ event) => {
     if (event.target?.closest?.("input, textarea, select, [contenteditable='true']")) {
       scheduleWorkingSessionCommit();
     }
@@ -472,11 +590,11 @@ function installWorkingSessionAutosave() {
 
 function captureWindowWorkingSession() {
   const windows = Array.from(document.querySelectorAll(".window[data-window]"))
-    .filter((win) => {
+    .filter((/** @type {any} */ win) => {
       const name = win.dataset.window || "";
       return name && !workingSessionExcludedWindowNames.has(name);
     })
-    .map((win) => {
+    .map((/** @type {any} */ win) => {
       const sideAskRestore = win.dataset.sideaskRestoreActive === "true";
       // WM0: a full-screen window's own frame is 100vw/100dvh while it is up.
       // Read the module's read-only pre-full-screen projection instead of the
@@ -490,7 +608,7 @@ function captureWindowWorkingSession() {
       if (win.classList.contains("is-fullscreen") && !fullscreenRestore && !sideAskRestore) {
         throw new Error(`Window "${win.dataset.window}" is full screen without a restorable frame.`);
       }
-      const frameValue = (property, restoreKey) => {
+      const frameValue = (/** @type {any} */ property, /** @type {any} */ restoreKey) => {
         if (sideAskRestore) return win.dataset[restoreKey] || "";
         if (fullscreenRestore) return fullscreenRestore[property] ?? "";
         return inlineStyleValue(win, property);
@@ -552,13 +670,18 @@ function captureWindowWorkingSession() {
     sideAskEnabled,
     topZ,
     cascadeOffset,
-    activeWindowName: activeWin?.dataset.window || "",
+    activeWindowName: /** @type {HTMLElement | null} */ (activeWin)?.dataset.window || "",
     windows,
   };
 }
 
 const intrinsicSessionSizeWindowNames = new Set(["alarmClock"]);
 
+/**
+ * @param {any} win
+ * @param {any} [frame]
+ * @returns {any}
+ */
 function applyWindowSessionFrame(win, frame = {}) {
   if (!win || isNarrowViewport()) return;
   if (typeof writerMode !== "undefined" && writerMode && win.dataset.window === "systemHelp") return;
@@ -569,7 +692,7 @@ function applyWindowSessionFrame(win, frame = {}) {
   const desktopRect = desktop?.getBoundingClientRect();
   const maxWidth = Math.max(320, (desktopRect?.width || window.innerWidth) - 18);
   const maxHeight = Math.max(220, (desktopRect?.height || window.innerHeight) - 18);
-  const parsePx = (value) => {
+  const parsePx = (/** @type {any} */ value) => {
     const match = String(value || "").match(/^(-?\d+(?:\.\d+)?)px$/);
     return match ? Number(match[1]) : null;
   };
@@ -605,17 +728,26 @@ function applyWindowSessionFrame(win, frame = {}) {
 // Older v3 records have no presentation object: fall back to the frame's own
 // height so an upgraded record still expands to what it showed. An empty
 // string stays empty -- CSS owns that height, it is not a missing value.
+/**
+ * @param {any} win
+ * @param {any} entry
+ * @returns {any}
+ */
 function restoreWindowSessionPresentation(win, entry) {
   // Clear per-DOM leftovers even when switching to an older scene record.
   delete win.dataset.shadeRestoreHeight;
   delete win.dataset.shadeRestoreMaxHeight;
   if (!entry.collapsed) return;
   const presentation = entry.presentation?.version === 1 ? entry.presentation : null;
-  const text = (value) => (typeof value === "string" ? value : "");
+  const text = (/** @type {any} */ value) => (typeof value === "string" ? value : "");
   win.dataset.shadeRestoreHeight = text(presentation ? presentation.shadeRestoreHeight : entry.frame?.height);
   win.dataset.shadeRestoreMaxHeight = text(presentation ? presentation.shadeRestoreMaxHeight : entry.frame?.maxHeight);
 }
 
+/**
+ * @param {any} [state]
+ * @returns {Promise<any>}
+ */
 async function restoreWindowWorkingSession(state = {}) {
   // Instances re-mount by save order (§9B). At P0 every record is main and
   // "absent instance" IS main — the element stays bare. A record carrying a
@@ -625,17 +757,17 @@ async function restoreWindowWorkingSession(state = {}) {
   // window that took over: that window's own record when it has one, else the
   // retired record renamed, and visible when any of them was.
   const savedWindows = Array.isArray(state.windows) ? state.windows : [];
-  const windows = savedWindows.filter((entry) => !retiredWindowNames[entry?.name]);
+  const windows = savedWindows.filter((/** @type {any} */ entry) => !/** @type {Record<string, any>} */ (retiredWindowNames)[entry?.name]);
   for (const entry of savedWindows) {
-    const target = entry && retiredWindowNames[entry.name];
+    const target = entry && /** @type {Record<string, any>} */ (retiredWindowNames)[entry.name];
     if (!target || !entry.visible) continue;
-    const own = windows.findIndex((other) => other?.name === target && !(other.instance && other.instance !== "main"));
+    const own = windows.findIndex((/** @type {any} */ other) => other?.name === target && !(other.instance && other.instance !== "main"));
     if (own >= 0) windows[own] = { ...windows[own], visible: true };
     else windows.push({ ...entry, name: target });
   }
   // Moving to a new scene retires every pending title alignment: the delayed
   // callbacks were scheduled against the previous project's frames.
-  document.querySelectorAll(".window[data-window]").forEach((win) => invalidateWindowAutoLayout(win));
+  document.querySelectorAll(".window[data-window]").forEach((/** @type {any} */ win) => invalidateWindowAutoLayout(win));
   if (!windows.length) return false;
 
   // Unified spec W06: the saved environment is authoritative — including an
@@ -651,22 +783,22 @@ async function restoreWindowWorkingSession(state = {}) {
   quietStartup();
 
   const visibleWindows = windows
-    .filter((entry) => (
+    .filter((/** @type {any} */ entry) => (
       entry?.visible
       && !workingSessionExcludedWindowNames.has(entry.name)
       // A window its module builds has no markup until that module loads;
-      // openWindow() loads it through the registry, so the record counts as
+      // window.AISystem6WindowManager.openWindow() loads it through the registry, so the record counts as
       // the window. Without this every game and lab fell out of the restored
       // scene once its markup left index.html.
-      && (getWindow(entry.name) || lazyWindowRecord(entry.name)
+      && (AISystem6WindowManager.getWindow(entry.name) || window.AISystem6WindowRegistry.lazyWindowRecord(entry.name)
         // A whitelisted kind's instances are built by the identity layer (its
         // builder covers main too) — the record counts as the window, like the
         // lazy-record clause above.
-        || window.AISystem6WindowInstances?.whitelist().includes(entry.name))
+        || /** @type {any} */ (window.AISystem6WindowInstances)?.whitelist?.().includes(entry.name))
       && isWorkspaceWindowAllowed(entry.name)
     ))
-    .sort((a, b) => workingSessionNumber(a.zIndex, 0) - workingSessionNumber(b.zIndex, 0));
-  const shouldArrangeQuickDraftPair = visibleWindows.some((entry) => (
+    .sort((/** @type {any} */ a, /** @type {any} */ b) => workingSessionNumber(a.zIndex, 0) - workingSessionNumber(b.zIndex, 0));
+  const shouldArrangeQuickDraftPair = visibleWindows.some((/** @type {any} */ entry) => (
     entry.name === "quickDraft" && !entry.appHidden
   ));
 
@@ -678,7 +810,7 @@ async function restoreWindowWorkingSession(state = {}) {
       if (entry.instance && entry.instance !== "main") {
         await window.AISystem6WindowInstances?.open?.(entry.name, { instance: entry.instance });
       } else {
-        await openWindow(entry.name, {
+        await window.AISystem6WindowManager.openWindow(entry.name, {
           skipFinderMode: true,
           skipPlacement: true,
           skipFocus: true,
@@ -696,7 +828,7 @@ async function restoreWindowWorkingSession(state = {}) {
     // write lease's boot-scope variable and asked for an instance that cannot
     // exist. Every restored window then skipped its saved app id, put-away state
     // and geometry below. Found by the contract that pins this line.
-    const win = getWindowInstance(entry.name, entry.instance || "main");
+    const win = AISystem6WindowManager.getWindowInstance(entry.name, entry.instance || "main");
     if (!win) continue;
     win.dataset.app = entry.appId || getWindowAppId(win);
     ensureRunningApp(win.dataset.app, entry.name);
@@ -740,10 +872,10 @@ async function restoreWindowWorkingSession(state = {}) {
     const legacyQuickDraftSplit = entry.name === "quickDraft"
       && state.sideAskEnabled
       && entry.frameOwner !== "sideask-restore";
-    if (legacyQuickDraftSplit) maximizeWindow(win);
+    if (legacyQuickDraftSplit) window.AISystem6WindowManager.maximizeWindow(win);
     const quickDraftWidth = Number(String(entry.frame?.width || "").match(/^(-?\d+(?:\.\d+)?)px$/)?.[1] || 0);
     if (entry.name === "quickDraft" && !shouldArrangeQuickDraftPair && (!entry.frame?.width || quickDraftWidth < 360)) {
-      requestAnimationFrame(() => maximizeWindow(win));
+      requestAnimationFrame(() => window.AISystem6WindowManager.maximizeWindow(win));
     }
     // Restore pin before the saved z-index so setWindowLayerZ clamps into the
     // pinned band. Unpinned peers and system-modal layers stay on their paths.
@@ -757,8 +889,8 @@ async function restoreWindowWorkingSession(state = {}) {
     if (entry.zIndex) setWindowLayerZ(win, entry.zIndex);
   }
 
-  const hiddenEntries = windows.filter((entry) => entry?.visible && entry.appHidden);
-  hiddenEntries.forEach((entry) => {
+  const hiddenEntries = windows.filter((/** @type {any} */ entry) => entry?.visible && entry.appHidden);
+  hiddenEntries.forEach((/** @type {any} */ entry) => {
     if (entry.appId) hiddenAppIds.add(entry.appId);
   });
 
@@ -770,18 +902,18 @@ async function restoreWindowWorkingSession(state = {}) {
     await arrangeWindowAssistantSplit("quickDraft");
   }
 
-  const foregroundEntries = visibleWindows.filter((entry) => !entry.minimized && !entry.appHidden);
+  const foregroundEntries = visibleWindows.filter((/** @type {any} */ entry) => !entry.minimized && !entry.appHidden);
   // Every entry here is a main instance (see the filter above), so the saved
   // key window resolves by name, with `entry.active` as the fallback — the
   // same read the desk has always made. P2 pairs this by instance again, once
   // a session can bring back more than one window per kind.
-  const activeName = foregroundEntries.find((entry) => entry.name === state.activeWindowName || entry.active)?.name
+  const activeName = foregroundEntries.find((/** @type {any} */ entry) => entry.name === state.activeWindowName || entry.active)?.name
     || foregroundEntries.at(-1)?.name;
-  const activeWin = activeName ? getWindow(activeName) : null;
+  const activeWin = activeName ? AISystem6WindowManager.getWindow(activeName) : null;
   if (activeWin && !activeWin.classList.contains("is-hidden")) {
-    focusWindow(activeWin);
+    window.AISystem6WindowManager.focusWindow(activeWin);
   } else if (foregroundEntries.length) {
-    focusWindow(getWindow(foregroundEntries.at(-1).name));
+    window.AISystem6WindowManager.focusWindow(AISystem6WindowManager.getWindow(foregroundEntries.at(-1).name));
   } else {
     activeAppId = "finder";
   }
@@ -813,8 +945,12 @@ function captureSelectionWorkingSession() {
   };
 }
 
+/**
+ * @param {any} [state]
+ * @returns {any}
+ */
 function restoreSelectionWorkingSession(state = {}) {
-  if (state.activeProjectId && projects.some((project) => project.id === state.activeProjectId && !project.archived)) {
+  if (state.activeProjectId && projects.some((/** @type {any} */ project) => project.id === state.activeProjectId && !project.archived)) {
     activeProjectId = state.activeProjectId;
     selectedProjectId = state.selectedProjectId || activeProjectId;
     assignProjectScope(activeProjectId);
@@ -823,18 +959,18 @@ function restoreSelectionWorkingSession(state = {}) {
   selectedChatFileId = state.selectedChatFileId || null;
   selectedDocumentFolderId = state.selectedDocumentFolderId || null;
   selectedDocumentItemKeys.clear();
-  (Array.isArray(state.selectedDocumentItemKeys) ? state.selectedDocumentItemKeys : []).forEach((key) => selectedDocumentItemKeys.add(key));
+  (Array.isArray(state.selectedDocumentItemKeys) ? state.selectedDocumentItemKeys : []).forEach((/** @type {any} */ key) => selectedDocumentItemKeys.add(key));
   selectedDocumentAnchorKey = state.selectedDocumentAnchorKey || "";
   selectedMountedFile = state.selectedMountedFile || null;
   selectedMountedFileNames.clear();
-  (Array.isArray(state.selectedMountedFileNames) ? state.selectedMountedFileNames : []).forEach((name) => selectedMountedFileNames.add(name));
+  (Array.isArray(state.selectedMountedFileNames) ? state.selectedMountedFileNames : []).forEach((/** @type {any} */ name) => selectedMountedFileNames.add(name));
   selectedScrapId = state.selectedScrapId || null;
   selectedScrapIds.clear();
-  (Array.isArray(state.selectedScrapIds) ? state.selectedScrapIds : []).forEach((id) => selectedScrapIds.add(id));
+  (Array.isArray(state.selectedScrapIds) ? state.selectedScrapIds : []).forEach((/** @type {any} */ id) => selectedScrapIds.add(id));
   selectedProjectReferenceId = state.selectedProjectReferenceId || null;
   selectedProjectCdItemId = state.selectedProjectCdItemId || null;
   selectedProjectCdItemIds.clear();
-  (Array.isArray(state.selectedProjectCdItemIds) ? state.selectedProjectCdItemIds : []).forEach((id) => selectedProjectCdItemIds.add(id));
+  (Array.isArray(state.selectedProjectCdItemIds) ? state.selectedProjectCdItemIds : []).forEach((/** @type {any} */ id) => selectedProjectCdItemIds.add(id));
   selectedDraftIndex = Number.isInteger(state.selectedDraftIndex) ? state.selectedDraftIndex : selectedDraftIndex;
   activeTextFileId = state.activeTextFileId || null;
   if (typeof renderDocuments === "function") renderDocuments();
@@ -842,7 +978,7 @@ function restoreSelectionWorkingSession(state = {}) {
   if (typeof renderScraps === "function") renderScraps();
   if (typeof renderProjectCd === "function") renderProjectCd();
   if (typeof renderMountedTextDisk === "function") renderMountedTextDisk();
-  if (typeof renderPipeline === "function") renderPipeline();
+  if (typeof window.AISystem6WritingFlow?.renderPipeline === "function") window.AISystem6WritingFlow?.renderPipeline?.();
   return true;
 }
 
@@ -868,8 +1004,8 @@ function captureAssistantWorkingSession() {
     activeChatFileId: suspendedState ? String(suspendedState.activeChatFileId || "") : activeChatFileId,
     prompt: suspendedState ? String(suspendedState.prompt || "") : promptInput?.value || "",
     conversation: suspendedState
-      ? (Array.isArray(suspendedState.conversation) ? suspendedState.conversation : []).map((item) => ({ ...item }))
-      : conversation.map((item) => ({ ...item })),
+      ? (Array.isArray(suspendedState.conversation) ? suspendedState.conversation : []).map((/** @type {any} */ item) => ({ ...item }))
+      : conversation.map((/** @type {any} */ item) => ({ ...item })),
     compressedConversationMemory: suspendedState
       ? { ...suspendedState.compressedConversationMemory }
       : { ...compressedConversationMemory },
@@ -882,6 +1018,10 @@ function captureAssistantWorkingSession() {
   };
 }
 
+/**
+ * @param {any} [state]
+ * @returns {any}
+ */
 function restoreAssistantWorkingSession(state = {}) {
   if (state.projectId && state.projectId !== activeProjectId) return false;
   clioTalkTemporaryMode = false;
@@ -889,7 +1029,7 @@ function restoreAssistantWorkingSession(state = {}) {
   conversation.length = 0;
   activeChatFileId = String(state.activeChatFileId || "") || null;
   if (Array.isArray(state.conversation)) {
-    conversation.push(...state.conversation.map((item) => ({
+    conversation.push(...state.conversation.map((/** @type {any} */ item) => ({
       ...item,
       role: item.role === "assistant" ? "assistant" : "user",
       content: String(item.content || ""),
@@ -907,7 +1047,7 @@ function restoreAssistantWorkingSession(state = {}) {
   lastAssistantText = String(state.lastAssistantText || "");
   lastUserText = String(state.lastUserText || "");
   messagesEl.replaceChildren();
-  conversation.forEach((item, index) => addMessage(item.role, item.content, {
+  conversation.forEach((/** @type {any} */ item, /** @type {any} */ index) => addMessage(item.role, item.content, {
     messageRecord: item,
     messageIndex: index,
     grounding: item.grounding || null,
@@ -937,6 +1077,10 @@ function captureTeachTextWorkingSession() {
   };
 }
 
+/**
+ * @param {any} [state]
+ * @returns {any}
+ */
 function restoreTeachTextWorkingSession(state = {}) {
   if (state.projectId && state.projectId !== activeProjectId) return false;
   activeTextFileId = state.activeTextFileId || null;
@@ -946,7 +1090,7 @@ function restoreTeachTextWorkingSession(state = {}) {
   teachTextBodyInput.value = String(state.body || "");
   // Restoring a scene fills the editor for whichever tab is active, so the
   // editor now speaks for that tab and capturing it is truthful. Without this
-  // the capture guard in teachtext-accessories.js would treat a restored
+  // the TeachText window's capture guard (captureActiveTeachTextTabState) would treat a restored
   // session as "never loaded" and stop saving the writer's edits.
   if (typeof markTeachTextTabLoaded === "function") markTeachTextTabLoaded();
   teachTextFileLabel = normalizeFileLabel(state.fileLabel || "");
@@ -964,7 +1108,7 @@ function restoreTeachTextWorkingSession(state = {}) {
     const project = typeof getActiveProject === "function" ? getActiveProject() : null;
     if (!project) return "";
     const tabs = getDocumentTabs("teachText", project) || [];
-    const active = tabs.find((tab) => tab?.id === state.activeTabId) || tabs[0];
+    const active = tabs.find((/** @type {any} */ tab) => tab?.id === state.activeTabId) || tabs[0];
     return String(active?.state?.statusKey || "");
   })();
   setTeachTextStatus(restoredTabStatus || (teachTextBodyInput.value ? "modified" : "unsaved"));
@@ -994,6 +1138,10 @@ function captureFileFloppyWorkingSession() {
   };
 }
 
+/**
+ * @param {any} [state]
+ * @returns {any}
+ */
 function restoreFileFloppyWorkingSession(state = {}) {
   if (state.projectId && state.projectId !== activeProjectId) return false;
   const disk = state.mountedTextDisk || {};
@@ -1004,19 +1152,24 @@ function restoreFileFloppyWorkingSession(state = {}) {
   // ClioWorks v4: native Office packages ride the same session snapshot.
   // Restoring them reattaches original bytes; a missing/older snapshot simply
   // leaves the store empty (versioned field extension, no migration).
-  mountedTextDisk.nativeFiles = { ...(disk.nativeFiles || {}) };
+  /** @type {any} */ (mountedTextDisk).nativeFiles = { ...(/** @type {any} */ (disk).nativeFiles || {}) };
   mountedTextDisk.chunks = Number(disk.chunks || 0);
   mountedTextDisk.projectId = disk.projectId || state.projectId || null;
   selectedMountedFile = state.selectedMountedFile || mountedTextDisk.files[0] || null;
   selectedMountedFileNames.clear();
   (Array.isArray(state.selectedMountedFileNames) ? state.selectedMountedFileNames : [selectedMountedFile])
     .filter(Boolean)
-    .forEach((name) => selectedMountedFileNames.add(name));
+    .forEach((/** @type {any} */ name) => selectedMountedFileNames.add(name));
   if (typeof updateFilePickerLabels === "function") updateFilePickerLabels();
   if (typeof renderMountedTextDisk === "function") renderMountedTextDisk();
   return true;
 }
 
+/**
+ * @param {any} [state]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function clearFileFloppyWorkingSession(state = {}, options = {}) {
   if (!options.projectId || state.projectId !== options.projectId) return state;
   return undefined;
@@ -1033,6 +1186,10 @@ function captureReaderWorkingSession() {
   };
 }
 
+/**
+ * @param {any} [state]
+ * @returns {Promise<any>}
+ */
 async function restoreReaderWorkingSession(state = {}) {
   if (state.projectId && state.projectId !== activeProjectId) return false;
   await window.AISystem6Runtime?.restoreApplication?.("reader", state);
@@ -1061,9 +1218,13 @@ function captureTimeMachineWorkingSession() {
   };
 }
 
+/**
+ * @param {any} [state]
+ * @returns {Promise<any>}
+ */
 async function restoreTimeMachineWorkingSession(state = {}) {
   if (state.projectId && state.projectId !== activeProjectId) return false;
-  await ensureTimeMachineModule();
+  await window.AISystem6LazyLoader.ensureTimeMachineModule();
   return !!window.AISystem6TimeMachine?.restoreSession?.(state);
 }
 
@@ -1085,6 +1246,10 @@ function captureWritingFlowWorkingSession() {
   };
 }
 
+/**
+ * @param {any} [state]
+ * @returns {any}
+ */
 function restoreWritingFlowWorkingSession(state = {}) {
   if (state.projectId && state.projectId !== activeProjectId) return false;
   writingToolsPanelEl?.classList.toggle("is-shaded", !!state.toolsShaded);
@@ -1099,8 +1264,8 @@ function restoreWritingFlowWorkingSession(state = {}) {
   if (draftTitleInput) draftTitleInput.value = String(state.draftTitle || draftTitleInput.value || "");
   if (draftBodyInput) draftBodyInput.value = String(state.draftBody || draftBodyInput.value || "");
   if (draftSectionSelectEl && state.draftSection) draftSectionSelectEl.value = String(state.draftSection);
-  if (typeof savePipelineData === "function") savePipelineData();
-  if (typeof renderPipeline === "function") renderPipeline();
+  if (typeof window.AISystem6WritingFlow?.savePipelineData === "function") window.AISystem6WritingFlow?.savePipelineData?.();
+  if (typeof window.AISystem6WritingFlow?.renderPipeline === "function") window.AISystem6WritingFlow?.renderPipeline?.();
   requestAnimationFrame(() => {
     if (draftSectionSelectEl && state.draftSection) draftSectionSelectEl.value = String(state.draftSection);
     restoreTextControlWorkingSession(questionSheetBodyInput, state.questionEditor || { scrollTop: state.questionScrollTop }, { windowName: "questionSheet" });
@@ -1121,6 +1286,10 @@ function captureReviewDeskWorkingSession() {
   };
 }
 
+/**
+ * @param {any} [state]
+ * @returns {any}
+ */
 function restoreReviewDeskWorkingSession(state = {}) {
   if (state.projectId && state.projectId !== activeProjectId) return false;
   if (reviewDeskBodyInput) reviewDeskBodyInput.value = String(state.body || "");
@@ -1177,11 +1346,16 @@ const workingSessionBackupAdapterIds = Object.freeze([
   "reviewDesk",
 ]);
 
+/**
+ * @param {any} projectId
+ * @returns {Promise<any>}
+ */
 async function readWorkingSessionForBackup(projectId) {
   const snapshot = await readWorkingSessionSnapshot(workingSessionScopeKey(projectId));
   if (!isValidWorkingSessionSnapshot(snapshot)) return null;
+  /** @type {Record<string, any>} */
   const adapters = {};
-  workingSessionBackupAdapterIds.forEach((id) => {
+  workingSessionBackupAdapterIds.forEach((/** @type {any} */ id) => {
     if (snapshot.adapters[id] !== undefined) adapters[id] = snapshot.adapters[id];
   });
   return {
@@ -1191,3 +1365,23 @@ async function readWorkingSessionForBackup(projectId) {
     adapters,
   };
 }
+
+// The working session's public surface (P4 pre-B): callers ask this object
+// instead of the bare globals; the bare names stay beside it until every call
+// site moves.
+/** @type {any} */ (window).AISystem6WorkingSession = Object.freeze({
+  registerWorkingSessionAdapter,
+  readWorkingSessionSnapshot,
+  writeWorkingSessionSnapshot,
+  deleteWorkingSessionSnapshot,
+  listWorkingSessionScopeKeys: workingSessionListScopeKeys,
+  captureWorkingSessionSnapshot,
+  scheduleWorkingSessionSave: workingSessionScheduleSave,
+  flushWorkingSessionSave,
+  scheduleWorkingSessionCommit,
+  restoreWindowWorkingSession,
+  captureTextControlWorkingSession,
+  restoreTextControlWorkingSession,
+  currentWorkingSessionKey,
+  workingSessionScopeKey,
+});

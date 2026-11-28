@@ -44,16 +44,56 @@ test.assertIncludes(app, 'iconId: "helpFolder"', "Startup Disk distinguishes Hel
 // becomes an ordinary project, so calling it a volume would be a lie.
 test.assertMatches(
   app,
-  /\{ name: t\("demo_disks_title"\), iconId: "projectDisk", icon: "project-disk-icon", action: "open-demo-disks" \}/,
+  /\{ name: tr\("demo_disks_title"\), iconId: "projectDisk", icon: "project-disk-icon", action: "open-demo-disks" \}/,
   "Startup Disk lists the demonstration disks next to the writer's own disk, without pretending to be a volume",
 );
 test.assertIncludes(index, 'data-action="open-demo-disks"', "the Startup Disk's first markup carries the same row");
-test.assertIncludes(app, 'sizeLabel: item.sizeLabel || t("built_in")', "virtual objects use an honest built-in size label");
+test.assertIncludes(app, 'sizeLabel: item.sizeLabel || tr("built_in")', "virtual objects use an honest built-in size label");
 test.assertIncludes(app, "staticFinderBuildDate()", "modified dates derive from the real build stamp");
-test.assertIncludes(app, 'count.textContent = t("items_count", items.length)', "Finder count follows the filtered registry");
-test.assertIncludes(app, "item.updatedAt ? new Date(item.updatedAt).toLocaleDateString()", "list view renders modified dates");
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run('window.AISystem6WindowManager.openWindow("applications")');
+  for (let turn = 0; turn < 100; turn += 1) await Promise.resolve();
+  test.assert(
+    vmw.run('window.AISystem6WindowManager.getWindow("applications").querySelector(".details-bar > span:first-child")?.textContent')
+      === vmw.run('tr("items_count", getStaticFinderItems("applications").length)'),
+    "Finder count follows the filtered registry",
+  );
+}
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  // A fixed build stamp: the built-in applications are dated by the build that
+  // shipped them, 5 March 2024 for a 20240305 build.
+  vmw.run('appVersionInfo = { ...appVersionInfo, build: "20240305.2" }');
+  vmw.run('window.AISystem6WindowManager.openWindow("applications"); windowViewModes.applications = "list"; renderStaticFinderWindow("applications")');
+  for (let turn = 0; turn < 120; turn += 1) await Promise.resolve();
+  const cells = vmw.run('Array.from(window.AISystem6WindowManager.getWindow("applications").querySelector(".finder-list-row")?.children || []).map((cell) => cell.textContent)');
+  // The desk follows the OS locale, so the expected day is that date in this
+  // process's locale, computed here from the literal, not by the desk.
+  const expectedDate = new Date(Date.UTC(2024, 2, 5)).toLocaleDateString();
+  test.assert(
+    Array.isArray(cells) && cells.length === 4 && String(cells[3]) === expectedDate,
+    `list view renders the build's date as the modified date (${JSON.stringify(cells)}, expected ${expectedDate})`,
+  );
+}
 test.assertMatches(runtime, /finderContainerWindowNames\.includes\(name\)[\s\S]*getSelectedStaticFinderItem/, "static Finder selections reach the existing Get Info window");
-test.assertMatches(runtime, /item\.virtual[\s\S]*kindLabel = item\.kind/, "File Info renders virtual system objects");
+// A virtual system object's Get Info names its kind, run through the desk.
+{
+  const { createFileInfoVm, infoText } = await import("../helpers/file-info-vm.mjs");
+  const vmw = await createFileInfoVm();
+  vmw.run('window.AISystem6WindowManager.openWindow("disk"); window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("disk")); selectStaticFinderItem("disk", "open-finder");');
+  await vmw.run("openFileInfo()");
+  const kind = vmw.run('getSelectedStaticFinderItem("disk")?.kind');
+  test.assert(
+    kind === "Folder" && infoText(vmw, "#info-file-name") === "System Folder"
+      && infoText(vmw, "#info-file-kind") === `${vmw.run('tr("kind")')}: ${kind}`,
+    "File Info renders virtual system objects with their own kind",
+  );
+}
 test.assertIncludes(windows, '"open-file-info": !!activeItem', "Get Info availability follows the selected static item or real volume root");
 test.assertIncludes(actions, '"open-system-file-system"', "opening a non-app system object uses the existing alert path");
 

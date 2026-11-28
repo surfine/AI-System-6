@@ -257,9 +257,16 @@ try {
     stream: false,
     ai_system6_task_kind: "humanize-selection",
   });
-  assert(humanizer.status === 200 && humanizerCalls === 3, "two Humanizer repairs make three independently metered upstream calls");
+  // A registered patch task is machine-readable: the task contract turns the
+  // Humanizer instruction off for it (model-task-runtime's structuredOutput
+  // override), so the route meters the rewrite once instead of repairing prose
+  // that a patch schema cannot carry.
+  assert(
+    humanizer.status === 200 && humanizerCalls === 1,
+    `a structured rewrite is metered once (status ${humanizer.status}, calls ${humanizerCalls})`
+  );
   state = await waitForState((value) => Object.keys(value.reservations).length === 0);
-  assert(state.requests === 4 && state.reserved_tokens === 67, "Humanizer settlement accumulates usage from all three calls");
+  assert(state.requests === 2 && state.reserved_tokens === 17, "the rewrite settles the one upstream call");
 
   const streamed = await request(appPort, "/api/cloud/chat", {
     model: "deepseek-v4-flash",
@@ -269,7 +276,7 @@ try {
   assert(streamed.status === 200 && streamed.body.includes("[DONE]"), "the streaming route relays fragmented SSE");
   state = await waitForState((value) => Object.keys(value.reservations).length === 0);
   assert(
-    state.requests === 5 && state.reserved_tokens === 78,
+    state.requests === 3 && state.reserved_tokens === 28,
     "fragmented SSE usage settles to eleven tokens"
   );
 
@@ -300,7 +307,7 @@ try {
   const responsesAfter = upstreamRequests.filter((item) => item.path === "/responses").length;
   assert(subtitle.status === 200 && responsesAfter - responsesBefore === 3, "twenty-four subtitle paragraphs create three real upstream batches");
   state = await waitForState((value) => Object.keys(value.reservations).length === 0);
-  assert(state.requests === 9 && Object.keys(state.reservations).length === 0, "each subtitle batch reserves and settles exactly once");
+  assert(state.requests === 7 && Object.keys(state.reservations).length === 0, "each subtitle batch reserves and settles exactly once");
 } finally {
   await stopChild(child);
   await stopServer(upstream);

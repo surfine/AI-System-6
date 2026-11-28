@@ -9,6 +9,7 @@
 // cases in JavaScriptCore.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createRequire } from "node:module";
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
 import { bundleDeviceRequest, buildCases, collectModules, GLOBAL_NAME } from "../../tooling/build-device-request-bundle.mjs";
@@ -26,6 +27,7 @@ test.assert(
     "apps/desktop/app/shared/model-task-runtime.js",
     "apps/server/server/chat.js",
     "apps/server/server/device-model.js",
+    "apps/server/server/device-output.js",
     "apps/server/server/humanizer.js",
     "apps/server/server/system-integrity.js",
     "tooling/lib/device-request-entry.cjs",
@@ -40,7 +42,8 @@ for (const input of first.inputs) {
   test.assert(first.source.includes(`// input ${input.id} sha256:${input.sha256}`), `the header records ${input.id}'s hash`);
 }
 
-const context = vm.createContext({});
+const context = vm.createContext({})
+installTrBridge(context);;
 vm.runInContext(first.source, context, { filename: "device-request.js" });
 const api = context[GLOBAL_NAME];
 test.assert(api && typeof api.prepare === "function", `the bundle installs globalThis.${GLOBAL_NAME} without Node globals`);
@@ -67,6 +70,11 @@ test.assert(combinedOk === cases.combined.length, `combined status matches for $
 let refusalOk = 0;
 for (const item of cases.refusal) if (api.refusal(item.plan, item.status) === item.expected) refusalOk += 1;
 test.assert(refusalOk === cases.refusal.length && refusalOk > 20, `refusals match for ${refusalOk}/${cases.refusal.length} plan × status pairs`);
+let checkOk = 0;
+for (const item of cases.outputChecks) if (api.checkOutput(item.plan, item.text) === item.expected) checkOk += 1;
+test.assert(checkOk === cases.outputChecks.length && checkOk >= 7, `output checks match for ${checkOk}/${cases.outputChecks.length} answers`);
+test.assert(cases.outputChecks.some((item) => JSON.parse(item.expected)?.repaired === true)
+  && cases.outputChecks.some((item) => item.expected === "null"), "the cases cover a repaired answer and an unchecked one");
 for (const item of cases.helperErrors) {
   test.assert(api.mapHelperError(item.code, item.message, item.reason) === item.expected, `helper error copy: ${item.code}${item.reason ? `/${item.reason}` : ""}`);
   compared += 1;

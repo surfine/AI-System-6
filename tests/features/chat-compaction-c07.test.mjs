@@ -5,6 +5,7 @@
 // any mismatch leaves the previous coverage standing. After a committed
 // compaction the native response chain is rebuilt from the new view.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("chat-compaction-c07");
@@ -24,7 +25,8 @@ context.clioRunHash = (text) => {
   }
   return hash.toString(36);
 };
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 vm.runInContext(compactionSource, context, { filename: "chat-compaction.vm.js" });
 const api = context.window.AISystem6ChatCompaction;
 test.assert(!!api && typeof api.commitCompactionRecord === "function", "the lazy compaction module installs");

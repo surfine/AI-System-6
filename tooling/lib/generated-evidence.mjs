@@ -12,6 +12,7 @@
 // generator command. The gate still fails — a contract that reads generated
 // evidence must not pass without it.
 
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { repositoryRoot } from "./paths.mjs";
@@ -77,4 +78,30 @@ export function assertGeneratedEvidence(gateName, paths, root = repositoryRoot) 
   if (report.ok) return report;
   console.error(describeMissingGeneratedEvidence(report, gateName));
   process.exit(1);
+}
+
+/**
+ * Generators that only write evidence (never a tracked file) and finish in
+ * seconds, so a gate may run them itself. The Liquid Glass board generator is
+ * deliberately absent: it rewrites the tracked icon masters.
+ */
+const SELF_GENERATING = Object.freeze(["internal/evidence/drafts/era-icons/icon-continuity-report.json"]);
+
+/**
+ * Like assertGeneratedEvidence, but a missing file whose generator is safe is
+ * generated first (a fresh worktree then passes without a hand step); anything
+ * else still fails with the command named. A generator that fails or does not
+ * write the file fails the gate with its own output.
+ */
+export function ensureGeneratedEvidence(gateName, paths, root = repositoryRoot) {
+  for (const path of inspectGeneratedEvidence(paths, root).missing.map((entry) => entry.path)) {
+    if (!SELF_GENERATING.includes(path)) continue;
+    const [bin, ...args] = GENERATED_EVIDENCE[path].command.split(" ");
+    const run = spawnSync(bin, args, { cwd: root, encoding: "utf8", timeout: 120000 });
+    if (run.status !== 0) {
+      console.error(`NO  ${gateName}: ${GENERATED_EVIDENCE[path].command} failed (${run.status ?? run.signal ?? run.error?.message}):\n${run.stdout}${run.stderr}`);
+      process.exit(1);
+    }
+  }
+  return assertGeneratedEvidence(gateName, paths, root);
 }

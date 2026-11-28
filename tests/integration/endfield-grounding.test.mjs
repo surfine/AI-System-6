@@ -12,7 +12,14 @@ function loadModule(windowOverrides = {}) {
   vm.runInContext(readFileSync(`${repoRoot}apps/desktop/app/core/endfield-grounding.js`, "utf8"), sandbox);
   const api = sandbox.window.AISystem6EndfieldGrounding;
   if (windowOverrides.capabilities) sandbox.window.AISystem6Capabilities = windowOverrides.capabilities;
-  if (windowOverrides.cached) sandbox.window.AISystem6EndfieldSideAsk = windowOverrides.cached;
+  // The terminal's last answer is published bridge state on the extracted app,
+  // read by the desk at call time; the old AISystem6EndfieldSideAsk global is
+  // no longer consulted.
+  if (windowOverrides.cached) {
+    sandbox.window.AISystem6AppBridgeHost = {
+      publishedContext: (name) => (name === "endfieldTerminal" ? windowOverrides.cached : null),
+    };
+  }
   return api;
 }
 

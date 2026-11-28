@@ -16,6 +16,7 @@
 //      actually support.
 
 import { readFileSync } from "node:fs";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
 
 import { createFeatureTest, exists, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
@@ -108,7 +109,8 @@ test.assert(coverage.independentArtworkCount === owned && coverage.fallbackObjec
 // ---- 3. The runtime asks for the batch, and only for the batch -------------
 
 const sandbox = { window: {}, document: { body: null, querySelectorAll: () => [] } };
-vm.createContext(sandbox);
+vm.createContext(sandbox)
+installTrBridge(sandbox);;
 vm.runInContext(read("app/core/theme-registry.js"), sandbox);
 vm.runInContext(read("app/core/system-icons.js"), sandbox);
 const api = sandbox.window.AISystem6Theme;

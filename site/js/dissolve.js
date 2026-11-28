@@ -76,16 +76,19 @@ export function createDissolve(container, opts = {}) {
 
   // All six captures, stacked. Only the two straddling frames are ever
   // visible, so the browser composites two layers, never six.
+  const initialId = currentEra().id;
+  const initialIdx = Math.max(0, ERAS.findIndex((e) => e.id === initialId));
   const layers = ERAS.map((era, index) => {
     const img = doc.createElement("img");
     img.className = "dissolve-layer";
     img.dataset.era = era.id;
     img.decoding = "async";
+    img.fetchPriority = index === initialIdx ? "high" : "low";
     img.src = frameSrc(era.id);
     img.alt = index === 0
       ? L(
-        "One AI System 6 desktop, captured from the real app, dissolving from its 1988 System 6 appearance to 2026 Liquid Glass. The windows, the manuscript, and the files never move.",
-        "同一张 AI System 6 桌面的真实截图，从 1988 年的 System 6 渐变到 2026 年的 Liquid Glass；窗口、正文和文件始终留在原位。",
+        "One AI System 6 desktop, captured from the real app, dissolving from its 1988 System 6 appearance to 2026 Dewfall, its own glass skin. The windows, the manuscript, and the files never move.",
+        "同一张 AI System 6 桌面的真实截图，从 1988 年的 System 6 渐变到 2026 年它自己的玻璃皮肤「白露」；窗口、正文和文件始终留在原位。",
       )
       : "";
     if (index > 0) img.setAttribute("aria-hidden", "true");

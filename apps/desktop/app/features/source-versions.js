@@ -1,3 +1,4 @@
+// @ts-check
 // ClioWorks unified spec (S05): versions, maintenance and dead anchors.
 // A source's new revision and the reader's old snapshot coexist; older
 // annotations say what they were based on and may request a change
@@ -6,14 +7,17 @@
 // original plus a dead-anchor flag; moving it needs the reader's explicit
 // confirmation. Checks run when the reader asks, by default — no background
 // monitoring of anything. Lazy.
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
   if (root.AISystem6SourceVersions) return;
 
   const contracts = () => root.ClioWorksUnifiedContracts;
 
   /** Coexistence: the old snapshot and the new revision are two records, and
-   * an annotation remembers which one it was made against. */
+   * an annotation remembers which one it was made against.
+   * @param {any} [annotation]
+   * @param {any} [snapshot]
+    */
   function annotateProvenance(annotation, snapshot) {
     if (!annotation || typeof annotation !== "object") return annotation || null;
     if (!snapshot?.revision) return annotation;
@@ -26,7 +30,11 @@
 
   /** Whether an annotation is stale against the current page. A revision
    * mismatch IS the staleness verdict — the quote lookup is for same-revision
-   * loss, not for telling versions apart. */
+   * loss, not for telling versions apart.
+   * @param {any} [annotation]
+   * @param {any} [currentSnapshot]
+   * @param {any} [arg2]
+    */
   function annotationIsStale(annotation, currentSnapshot, { resolveRef = null } = {}) {
     if (!annotation?.basedOnRevision) return { stale: false };
     if (currentSnapshot?.revision
@@ -63,6 +71,7 @@
   // Sentence enders (CJK and Latin) stay attached to the sentence they end.
   // Scanned, not split on a lookbehind: older WebKit (macOS 12) rejects one at
   // parse time and the module would not load.
+  /** @param {any} [text] */
   function sentencesOf(text) {
     const ENDS = "。！？；.!?;";
     const parts = [];
@@ -76,6 +85,7 @@
     return parts;
   }
 
+  /** @param {any} [text] */
   function stripNoise(text) {
     // Sentence-wise: stripping tokens from the whole text re-joins around
     // the holes and shifts every sentence boundary — an ad swap would then
@@ -100,10 +110,12 @@
       .join(" ");
   }
 
+  /** @param {any} [oldText] @param {any} [newText] */
   function compareRevisions(oldText, newText) {
     const before = stripNoise(oldText);
     const after = stripNoise(newText);
     if (before === after) return { changed: false, reason: "no-semantic-change" };
+    /** @param {any} [text] */
     const sentenceIds = (text) => sentencesOf(text).map((part) => part.trim()).filter(Boolean);
     const oldSentences = sentenceIds(before);
     const newSentences = sentenceIds(after);
@@ -121,7 +133,10 @@
 
   /** The dead anchor's honest display: the original words are kept verbatim,
    * flagged; a suggested new position is an offer needing confirmation —
-   * never a silent re-anchor. */
+   * never a silent re-anchor.
+   * @param {any} [annotation]
+   * @param {any} [suggestion]
+    */
   function deadAnchor(annotation, suggestion = null) {
     if (!annotation) return null;
     const confirmed = suggestion && typeof suggestion === "object"
@@ -145,6 +160,7 @@
   /** The refresh rule: checks run when the reader asks. A check record
    * carries who asked; an automatic check is only legal with an explicit,
    * named opt-in — none exists by default. */
+  /** @param {any} [arg0] */
   function checkProvenance({ requestedBy = "reader", automaticOptIn = null } = {}) {
     const automatic = requestedBy !== "reader";
     return {

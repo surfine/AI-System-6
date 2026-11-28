@@ -1,0 +1,45 @@
+{
+  "mutations": [
+    {
+      "id": "namespace-proxy-stub-answers",
+      "file": "apps/desktop/app/core/config.js",
+      "from": "return typeof holder[key] === \"function\" ? (/** @type {any[]} */ ...args) => holder[key](...args) : undefined;",
+      "to": "return typeof holder[key] === \"never\" ? (/** @type {any[]} */ ...args) => holder[key](...args) : undefined;",
+      "test": "node tests/features/writing-flow-lazy-proxy.test.mjs",
+      "expect": "a stub member answers"
+    },
+    {
+      "id": "composition-hold-disabled",
+      "file": "packages/desk-islands/src/composition.ts",
+      "from": "return composing && !!host && !!active && host.contains(active);",
+      "to": "return false;",
+      "before": [
+        "npm run build:islands"
+      ],
+      "test": "node tests/features/rebuild-flow.test.mjs",
+      "expect": "a re-render while composing holds"
+    },
+    {
+      "id": "ime-enter-guard-off",
+      "file": "packages/desk-islands/src/windows/rebuild-flow/window.ts",
+      "from": "!eventIsTextComposition(event)",
+      "to": "true",
+      "before": [
+        "npm run build:islands"
+      ],
+      "test": "node tests/features/rebuild-flow.test.mjs",
+      "expect": "Enter while composing does not commit"
+    },
+    {
+      "id": "storage-embed-defer-off",
+      "file": "apps/desktop/app/core/derived-index-queue.js",
+      "from": "if (readyState !== \"ready\") {",
+      "to": "if (false) {",
+      "test": "node tests/e2e/boot-no-embed-download.spec.mjs",
+      "expect": "the boot window requested the embedding runtime",
+      "before": [
+        "npm run build:app"
+      ]
+    }
+  ]
+}

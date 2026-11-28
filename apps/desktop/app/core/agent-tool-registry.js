@@ -1,3 +1,4 @@
+// @ts-check
 // The desk tool list: one closed, code-constant registry of every tool a role,
 // a skill or an unattended run may ever name (M8 slice 0, section 0.3).
 //
@@ -25,6 +26,7 @@
 })(typeof globalThis !== "undefined" ? globalThis.window || null : null, () => {
   const LEVELS = Object.freeze(["read", "propose"]);
 
+  /** @param {any} [id] @param {any} [en] @param {any} [zh] @param {any} [level] @param {any} [extra] */
   function tool(id, en, zh, level, extra = {}) {
     return Object.freeze({
       id,
@@ -71,8 +73,11 @@
   /** Every bridge tool name some entry stands on. */
   const BRIDGE_TOOL_NAMES = Object.freeze([...new Set(TOOLS.flatMap((entry) => entry.bridge))]);
 
+  /** @param {any} [id] */
   const toolById = (id) => byId.get(String(id)) || null;
+  /** @param {any} [id] */
   const isKnownToolId = (id) => byId.has(String(id));
+  /** @param {any} [id] */
   const isAvailable = (id) => (byId.get(String(id))?.bridge.length || 0) > 0;
   const availableToolIds = () => TOOLS.filter((entry) => entry.bridge.length > 0).map((entry) => entry.id);
 
@@ -80,6 +85,7 @@
    * Check the ids a role or a skill names against the list. Unknown ids are
    * refused; known but unavailable ones are reported apart so a picker can
    * show them as not selectable without losing them.
+   * @param {any} [ids]
    */
   function validateToolIds(ids) {
     const list = Array.isArray(ids) ? ids : [];

@@ -3,6 +3,7 @@
 // off by default and BYOK-only because the API bills per successful request.
 
 import assert from "node:assert/strict";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
 import { createFeatureTest, parseJsSource, read } from "../helpers/feature-test-harness.mjs";
 
@@ -46,7 +47,8 @@ const context = vm.createContext({
       }),
     };
   },
-});
+})
+installTrBridge(context);;
 vm.runInContext(
   functions(read("apps/server/server/web-search.js"), [
     "webSearchUpstreamError",

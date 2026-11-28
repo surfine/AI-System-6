@@ -64,8 +64,7 @@ html.discipline-note:lang(zh-CN) body { line-height: 1.9; }
   margin: 0 0 14px;
   font-family: var(--dp-sans);
   font-size: 13px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.06em;
   color: var(--dp-accent-ink);
 }
 .dp-header h1 {

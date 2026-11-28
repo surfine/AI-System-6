@@ -1,3 +1,4 @@
+// @ts-check
 // WM5 — Window Browse: one list of every open window across applications, with
 // the state each real window reports, and the matching way back.
 //
@@ -8,23 +9,38 @@
 (() => {
   if (window.AISystem6WindowBrowseLoaded) return;
 
+  /** @type {any} */
   let host = null;
+  /** @type {any} */
   let panelEl = null;
+  /** @type {any} */
   let searchEl = null;
+  /** @type {any} */
   let listEl = null;
+  /** @type {any[]} */
   let entries = [];
   let cursor = 0;
+  /** @type {any} */
   let previousFocus = null;
   // The projection carries the raw dataset value; absent is main.
-  const inst = (entry) => entry?.instance || "main";
+  const inst = (/** @type {any} */ entry) => entry?.instance || "main";
+  /** @type {any} */
   let watcher = null;
+  /** @type {Record<string, any>} */
   let options = {};
+  /** @type {any} */
   let previewEl = null;
+  /** @type {any} */
   let titleEl = null;
   let previewTicket = 0;
+  /** @type {any} */
   let leaveTimer = null;
   const project = () => (typeof windowBrowseEntries === "function" ? windowBrowseEntries() : [])
-    .filter((entry) => (!options.appId || entry.appId === options.appId) && (!options.filterEntries || options.filterEntries(entry)));
+    .filter((/** @type {any} */ entry) => (!options.appId || entry.appId === options.appId) && (!options.filterEntries || options.filterEntries(entry)));
+  /**
+   * @param {any} [anchor]
+   * @returns {any}
+   */
   function hoverLeave(anchor) {
     if (!options.hover || (anchor && anchor !== options.anchor)) return;
     clearTimeout(leaveTimer);
@@ -32,6 +48,10 @@
     // path from the icon to a card never closes it on the way.
     leaveTimer = setTimeout(() => close({ returnFocus: false }), 180);
   }
+  /**
+   * @param {any} [anchor]
+   * @returns {any}
+   */
   function closeHover(anchor) {
     if (options.hover && (!anchor || options.anchor === anchor)) close({ returnFocus: false });
   }
@@ -55,6 +75,10 @@
     host.style.left = `${left - (panel.left - outer.left)}px`;
     host.style.top = `${top - (panel.top - outer.top)}px`;
   }
+  /**
+   * @param {any} [entry]
+   * @returns {Promise<any>}
+   */
   async function showPreview(entry) {
     const ticket = ++previewTicket;
     if (!previewEl) return;
@@ -65,12 +89,12 @@
     previewEl.append(caption);
     try {
       if (!window.AISystem6WindowPreview) {
-        if (typeof ensureWindowPreviewModule === "function") await ensureWindowPreviewModule();
+        if (typeof window.AISystem6LazyLoader.ensureWindowPreviewModule === "function") await window.AISystem6LazyLoader.ensureWindowPreviewModule();
         else await ensureLazySystemModule("app/core/window-preview.js", "AISystem6WindowPreviewLoaded");
       }
       if (ticket !== previewTicket || !previewEl) return;
-      const win = getWindowInstance(entry.name, inst(entry));
-      const picture = await window.AISystem6WindowPreview.get(win);
+      const win = AISystem6WindowManager.getWindowInstance(entry.name, inst(entry));
+      const picture = await /** @type {any} */ (window.AISystem6WindowPreview).get(win);
       if (ticket !== previewTicket || !previewEl) return;
       if (picture.url) {
         const image = document.createElement("img");
@@ -86,7 +110,7 @@
     } catch (_) { if (ticket === previewTicket) { caption.textContent = `${entry.title} — ${label("window_preview_unavailable")}`; positionAtAnchor(); } }
   }
 
-  const label = (key) => (typeof t === "function" ? t(key) : key);
+  const label = (/** @type {any} */ key) => (typeof tr === "function" ? tr(key) : key);
   const isOpen = () => !!host;
 
   function restoreFocus() {
@@ -120,7 +144,12 @@
 
   // The state is shown as a plain-text suffix, never as HTML, so a document
   // title can never become markup.
+  /**
+   * @param {any} [entry]
+   * @returns {any}
+   */
   function stateSuffix(entry) {
+    /** @type {any[]} */
     const parts = [];
     if (entry.state !== "open") {
       const mark = label(`window_state_${entry.state.replace(/-/g, "_")}`);
@@ -133,14 +162,14 @@
   function visibleEntries() {
     const query = (searchEl?.value || "").trim().toLowerCase();
     if (!query) return entries;
-    return entries.filter((entry) => `${entry.appLabel} ${entry.title}`.toLowerCase().includes(query));
+    return entries.filter((/** @type {any} */ entry) => `${entry.appLabel} ${entry.title}`.toLowerCase().includes(query));
   }
 
   function render() {
     if (!listEl) return;
     const rows = visibleEntries();
     if (cursor >= rows.length) cursor = Math.max(0, rows.length - 1);
-    listEl.replaceChildren(...rows.map((entry, index) => {
+    listEl.replaceChildren(...rows.map((/** @type {any} */ entry, /** @type {any} */ index) => {
       const row = document.createElement("button");
       row.type = "button";
       row.tabIndex = index === cursor ? 0 : -1;
@@ -154,7 +183,7 @@
       row.addEventListener("click", () => commit(entry.name, entry.instance || "main"));
       row.addEventListener("focus", () => {
         cursor = index;
-        listEl.querySelectorAll("button").forEach((item) => {
+        listEl.querySelectorAll("button").forEach((/** @type {any} */ item) => {
           const selected = item === row;
           item.tabIndex = selected ? 0 : -1;
           item.setAttribute("aria-selected", String(selected));
@@ -176,7 +205,7 @@
     const selected = visibleEntries()[cursor];
     entries = project();
     if (options.hover || options.cards) { renderCards(); return; }
-    cursor = Math.max(0, visibleEntries().findIndex((entry) => (
+    cursor = Math.max(0, visibleEntries().findIndex((/** @type {any} */ entry) => (
       entry.name === selected?.name && (entry.instance || "main") === (selected?.instance || "main")
     )));
     render();
@@ -194,7 +223,13 @@
   // the list the Window menu opens.
   let pictureTicket = 0;
 
+  /**
+   * @param {any} [entry]
+   * @param {any} [picture]
+   * @returns {any}
+   */
   function cardState(entry, picture) {
+    /** @type {any[]} */
     const parts = [];
     if (entry.state !== "open") {
       const mark = label(`window_state_${entry.state.replace(/-/g, "_")}`);
@@ -206,6 +241,10 @@
     return parts.join(" · ");
   }
 
+  /**
+   * @param {any} [entry]
+   * @returns {any}
+   */
   function buildCard(entry) {
     const card = document.createElement("button");
     card.type = "button";
@@ -225,6 +264,12 @@
     return updateCard(card, entry);
   }
 
+  /**
+   * @param {any} [card]
+   * @param {any} [entry]
+   * @param {any} [picture]
+   * @returns {any}
+   */
   function updateCard(card, entry, picture = null) {
     card.querySelector(".window-card-title").textContent = entry.title;
     const state = cardState(entry, picture);
@@ -239,10 +284,10 @@
     if (!listEl) return;
     if (titleEl) titleEl.textContent = entries[0]?.appLabel || "";
     panelEl.dataset.cardCount = String(Math.min(entries.length, 5));
-    const existing = new Map([...listEl.children].map((node) => [
+    const existing = new Map([...listEl.children].map((/** @type {any} */ node) => [
       `${node.dataset.windowBrowseName}:${node.dataset.windowBrowseInstance || "main"}`, node,
     ]));
-    listEl.replaceChildren(...entries.map((entry) => {
+    listEl.replaceChildren(...entries.map((/** @type {any} */ entry) => {
       const card = existing.get(`${entry.name}:${entry.instance || "main"}`);
       return card ? updateCard(card, entry) : buildCard(entry);
     }));
@@ -252,6 +297,10 @@
 
   // Arrow keys walk the cards by the grid's real columns; Return or Space
   // chooses (the card is a button); Escape puts the panel away.
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function onCardsKeydown(event) {
     event.stopPropagation?.();
     if (event.key === "Escape") { event.preventDefault(); close(); return; }
@@ -259,7 +308,7 @@
     const at = cards.indexOf(document.activeElement);
     if (at < 0) return;
     const columns = Math.max(1, Number(getComputedStyle(listEl).gridTemplateColumns.split(" ").filter(Boolean).length) || 1);
-    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns }[event.key];
+    const step = /** @type {Record<string, number>} */ ({ ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns })[event.key];
     if (event.key === "Home" || event.key === "End") {
       event.preventDefault();
       cards[event.key === "Home" ? 0 : cards.length - 1].focus();
@@ -276,7 +325,7 @@
     const ticket = ++pictureTicket;
     try {
       if (!window.AISystem6WindowPreview) {
-        if (typeof ensureWindowPreviewModule === "function") await ensureWindowPreviewModule();
+        if (typeof window.AISystem6LazyLoader.ensureWindowPreviewModule === "function") await window.AISystem6LazyLoader.ensureWindowPreviewModule();
         else await ensureLazySystemModule("app/core/window-preview.js", "AISystem6WindowPreviewLoaded");
       }
     } catch (_) { return; }
@@ -284,12 +333,12 @@
     const worker = async () => {
       while (queue.length && ticket === pictureTicket && listEl) {
         const entry = queue.shift();
-        const card = [...listEl.children].find((node) => node.dataset.windowBrowseName === entry.name
+        const card = [...listEl.children].find((/** @type {any} */ node) => node.dataset.windowBrowseName === entry.name
           && (node.dataset.windowBrowseInstance || "main") === (entry.instance || "main"));
         if (!card || card.dataset.pictured === "true") continue;
-        const win = getWindowInstance(entry.name, inst(entry));
+        const win = AISystem6WindowManager.getWindowInstance(entry.name, inst(entry));
         let picture = { url: null, stale: false, unavailable: true };
-        try { picture = await window.AISystem6WindowPreview.get(win); } catch (_) { /* labelled unavailable below */ }
+        try { picture = await /** @type {any} */ (window.AISystem6WindowPreview).get(win); } catch (_) { /* labelled unavailable below */ }
         if (ticket !== pictureTicket || !card.isConnected) return;
         const frame = card.querySelector(".window-card-picture");
         if (picture.url) {
@@ -309,6 +358,11 @@
     if (ticket === pictureTicket) positionAtAnchor();
   }
 
+  /**
+   * @param {any} [name]
+   * @param {any} [instance]
+   * @returns {any}
+   */
   function commit(name, instance = "main") {
     // Restoring raises the window it names; binding is closed first so the
     // list's own focus rules never fight the restored window. The identity
@@ -322,6 +376,10 @@
     }
   }
 
+  /**
+   * @param {any} [delta]
+   * @returns {any}
+   */
   function moveCursor(delta) {
     const rows = [...(listEl?.querySelectorAll("button") || [])];
     if (!rows.length) return;
@@ -333,6 +391,10 @@
     if (rowFocused) listEl?.querySelector('[aria-current="true"]')?.focus();
   }
 
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function onKeydown(event) {
     // This surface owns its keyboard interaction; the generic menu navigator
     // must not move the combobox caret to a preview button (including IME keys).
@@ -358,11 +420,19 @@
     else if (event.key === "End") { event.preventDefault(); cursor = visibleEntries().length - 1; render(); }
   }
 
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function onDocumentPointerDown(event) {
     if (host && !host.contains(event.target)) close();
   }
   function onViewportChange() { if (isOpen()) close({ returnFocus: false }); }
 
+  /**
+   * @param {any} [settings]
+   * @returns {any}
+   */
   function open(settings = {}) {
     const { returnFocus = document.activeElement } = settings;
     close({ returnFocus: false });
@@ -454,9 +524,9 @@
     });
   }
 
-  globalThis.AISystem6WindowBrowse = Object.freeze({
+  /** @type {any} */ (globalThis).AISystem6WindowBrowse = Object.freeze({
     open,
-    close: (options) => close(options),
+    close: (/** @type {any} */ options) => close(options),
     refresh,
     hoverLeave,
     closeHover,

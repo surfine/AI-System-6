@@ -36,7 +36,7 @@ test.assert(Object.keys(en).some((key) => key.startsWith("download_markdown")), 
 // The close targets the key window's own instance (multi-instance spec §4:
 // closeWindow升级为 (kind, force, instance)); the await and the blocked-close
 // rule are unchanged.
-test.assertIncludes(actions, 'const closed = await closeWindow(active.dataset.window, false, active.dataset.windowInstance)', "close-active-window awaits the close");
+test.assertIncludes(actions, 'const closed = await window.AISystem6WindowManager.closeWindow(active.dataset.window, false, active.dataset.windowInstance)', "close-active-window awaits the close");
 test.assertIncludes(actions, 'if (closed === false) return', "a blocked close never hands focus away");
 
 // Error copy pairs message + next step across the five apps' high-frequency

@@ -7,6 +7,7 @@
 // only the missing-token refusal and the plan's blockers are asserted.
 
 import http from "node:http";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -277,8 +278,15 @@ const wizardContext = vm.createContext({
   setTimeout,
   clearTimeout,
   fetch: () => Promise.reject(new Error("the wizard helper does not fetch")),
-});
-vm.runInContext(read("app/features/wensi-quanyong.js"), wizardContext, { timeout: 2000 });
+})
+installTrBridge(wizardContext);;
+// The shipped bundle, run the way the page loads it: the islands runtime
+// (Preact), the window's bundle, then its installer.
+for (const file of ["app/islands/desk-runtime.js", "app/islands/desk-wensi-quanyong.js"]) {
+  vm.runInContext(read(`apps/desktop/${file}`), wizardContext, { filename: file, timeout: 5000 });
+  if (wizardContext.window.AISystem6Preact) wizardContext.AISystem6Preact = wizardContext.window.AISystem6Preact;
+}
+wizardContext.window.AISystem6DeskApps.installWensiQuanyongModule();
 const extra = wizardContext.window.AISystem6WensiQuanyong.wizardExtraContentType({
   id: "notes",
   label: "笔记",

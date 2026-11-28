@@ -1,3 +1,4 @@
+// @ts-check
 // Find / Change for the writing surfaces.
 //
 // Modeless on purpose. MacWrite's Find/Change was a window you kept open while
@@ -12,6 +13,7 @@
 // working. Change All is a single apply over the whole document: one undo
 // entry, not one per match.
 
+/** @type {any} */
 const findChangeSurfaceSelectors = Object.freeze({
   teachText: "#teachtext-body",
   questionSheet: "#question-sheet-body",
@@ -20,6 +22,7 @@ const findChangeSurfaceSelectors = Object.freeze({
   reviewDesk: "#review-desk-body",
 });
 
+/** @type {any} */
 const findChangeSurfaceLabelKeys = Object.freeze({
   teachText: "manuscript",
   questionSheet: "question_sheet",
@@ -30,24 +33,27 @@ const findChangeSurfaceLabelKeys = Object.freeze({
 
 let findChangeTargetName = "";
 
+/** @returns {any} */
 function findChangeQueryInput() {
   return document.querySelector("#find-change-query");
 }
 
+/** @returns {any} */
 function findChangeReplacementInput() {
   return document.querySelector("#find-change-replacement");
 }
 
 function findChangeMatchCase() {
-  return document.querySelector("#find-change-match-case")?.checked === true;
+  return /** @type {HTMLInputElement | null} */ (document.querySelector("#find-change-match-case"))?.checked === true;
 }
 
 // A candidate surface is one Find can actually land a match in. An open window
 // is not enough: a surface showing its Markdown preview has no caret and cannot
 // display a selection, so targeting it would report matches the writer could
 // never see.
+/** @param {any} [name] */
 function findChangeSurfaceIsOpen(name) {
-  const win = typeof getWindow === "function" ? getWindow(name) : null;
+  const win = typeof window.AISystem6WindowManager?.getWindow === "function" ? AISystem6WindowManager.getWindow(name) : null;
   if (!win || win.classList.contains("is-hidden")) return false;
   const editor = document.querySelector(findChangeSurfaceSelectors[name]);
   if (!editor || editor.classList.contains("is-hidden")) return false;
@@ -85,7 +91,7 @@ function findChangeResolveTargetName() {
     findChangeTargetName = caret;
     return findChangeTargetName;
   }
-  const active = document.querySelector(".window.is-active:not(.is-hidden)")?.dataset.window || "";
+  const active = /** @type {HTMLElement | null} */ (document.querySelector(".window.is-active:not(.is-hidden)"))?.dataset.window || "";
   if (findChangeSurfaceSelectors[active]) {
     findChangeTargetName = active;
     return findChangeTargetName;
@@ -103,6 +109,7 @@ function findChangeTargetElement() {
   return document.querySelector(findChangeSurfaceSelectors[name]) || null;
 }
 
+/** @param {any} [target] */
 function findChangeTargetIsWritable(target) {
   return !!target && !target.readOnly && !target.disabled;
 }
@@ -113,35 +120,31 @@ function renderFindChangeTarget() {
   const name = findChangeResolveTargetName();
   const target = name ? document.querySelector(findChangeSurfaceSelectors[name]) : null;
   const writable = findChangeTargetIsWritable(target);
-  const win = typeof getWindow === "function"
-    ? getWindow("findChange")
+  const win = typeof window.AISystem6WindowManager?.getWindow === "function"
+    ? AISystem6WindowManager.getWindow("findChange")
     : document.querySelector('[data-window="findChange"]');
   if (!name) {
-    label.textContent = t("find_no_target");
+    label.textContent = tr("find_no_target");
     win?.setAttribute("data-empty", "");
   } else {
-    const surface = t(findChangeSurfaceLabelKeys[name] || name);
-    label.textContent = writable ? t("find_target", surface) : t("find_target_read_only", surface);
+    const surface = tr(findChangeSurfaceLabelKeys[name] || name);
+    label.textContent = writable ? tr("find_target", surface) : tr("find_target_read_only", surface);
     win?.removeAttribute("data-empty");
   }
   // Goal #2 empty-next: no writing surface → one TeachText step, not a demo wall.
+  /** @type {any} */
   let emptyNext = win?.querySelector?.(".find-change-empty-next");
   if (!name) {
     if (!emptyNext && win) {
       emptyNext = document.createElement("div");
-      emptyNext.className = "empty-folder-note empty-next-note find-change-empty-next";
-      emptyNext.dataset.emptyNext = "1";
-      const cue = document.createElement("p");
-      cue.dataset.i18n = "find_no_target";
-      cue.textContent = t("find_no_target");
-      const go = document.createElement("button");
-      go.type = "button";
-      go.className = "btn default";
-      go.dataset.action = "open-teachtext";
-      go.dataset.i18n = "teachtext";
-      go.textContent = t("teachtext");
-      emptyNext.append(cue, go);
+      emptyNext.className = "find-change-empty-host";
       win.querySelector(".find-change-pane")?.prepend(emptyNext);
+      paintDeskIsland("projectDiskEmpty", emptyNext, {
+        message: String(tr("find_no_target")),
+        actionLabel: String(tr("teachtext")),
+        action: "open-teachtext",
+        className: "empty-folder-note empty-next-note find-change-empty-next",
+      });
     }
   } else {
     emptyNext?.remove();
@@ -160,14 +163,17 @@ const findChangeWriteControls = new Set([
   "find-change-replacement",
 ]);
 
+/** @param {any} [element] */
 function findChangeControlIsReadOnly(element) {
   if (!findChangeWriteControls.has(element?.id)) return false;
   return !findChangeTargetIsWritable(findChangeTargetElement());
 }
 
+/** @param {any} [text] @param {any} [query] @param {any} [matchCase] */
 function findChangeOccurrences(text, query, matchCase) {
   const haystack = matchCase ? text : text.toLowerCase();
   const needle = matchCase ? query : query.toLowerCase();
+  /** @type {any} */
   const found = [];
   if (!needle) return found;
   let index = haystack.indexOf(needle, 0);
@@ -178,14 +184,15 @@ function findChangeOccurrences(text, query, matchCase) {
   return found;
 }
 
+/** @param {any} [target] @param {any} [name] @param {any} [start] @param {any} [end] */
 function findChangeRevealMatch(target, name, start, end) {
-  // Raise, do not re-open: openWindow runs the whole placement pipeline and
+  // Raise, do not re-open: window.AISystem6WindowManager.openWindow runs the whole placement pipeline and
   // would re-arrange the workspace on every press of Find Next.
-  const win = name && typeof getWindow === "function" ? getWindow(name) : null;
+  const win = name && typeof window.AISystem6WindowManager?.getWindow === "function" ? AISystem6WindowManager.getWindow(name) : null;
   if (win?.classList.contains("is-hidden")) {
-    if (typeof openWindow === "function") openWindow(name);
-  } else if (win && typeof focusWindow === "function") {
-    focusWindow(win);
+    if (typeof window.AISystem6WindowManager.openWindow === "function") window.AISystem6WindowManager.openWindow(name);
+  } else if (win && typeof window.AISystem6WindowManager?.focusWindow === "function") {
+    window.AISystem6WindowManager.focusWindow(win);
   }
   target.focus();
   target.setSelectionRange(start, end);
@@ -204,34 +211,34 @@ function findChangeNext({ announce = true } = {}) {
   renderFindChangeTarget();
   const query = String(findChangeQueryInput()?.value || "");
   if (!query) {
-    if (announce) setStatus(t("find_enter_text"));
+    if (announce) setStatus(tr("find_enter_text"));
     findChangeQueryInput()?.focus();
     return null;
   }
   const name = findChangeResolveTargetName();
   const target = findChangeTargetElement();
   if (!target) {
-    if (announce) setStatus(t("find_no_target"));
+    if (announce) setStatus(tr("find_no_target"));
     return null;
   }
 
   const matchCase = findChangeMatchCase();
   const matches = findChangeOccurrences(target.value, query, matchCase);
   if (!matches.length) {
-    if (announce) setStatus(t("find_no_match", query));
+    if (announce) setStatus(tr("find_no_match", query));
     return null;
   }
 
   const from = Number(target.selectionEnd) || 0;
-  let ordinal = matches.findIndex((index) => index >= from);
+  let ordinal = matches.findIndex((/** @type {any} */ index) => index >= from);
   const wrapped = ordinal < 0;
   if (wrapped) ordinal = 0;
   const start = matches[ordinal];
   findChangeRevealMatch(target, name, start, start + query.length);
   if (announce) {
     setStatus(wrapped
-      ? t("find_wrapped", ordinal + 1, matches.length)
-      : t("find_match_count", ordinal + 1, matches.length));
+      ? tr("find_wrapped", ordinal + 1, matches.length)
+      : tr("find_match_count", ordinal + 1, matches.length));
   }
   return { target, name, start, end: start + query.length, total: matches.length };
 }
@@ -242,13 +249,13 @@ function findChangeCurrent() {
   renderFindChangeTarget();
   const target = findChangeTargetElement();
   if (!findChangeTargetIsWritable(target)) {
-    setStatus(t("find_change_blocked"));
+    setStatus(tr("find_change_blocked"));
     renderFindChangeTarget();
     return;
   }
   const query = String(findChangeQueryInput()?.value || "");
   if (!query) {
-    setStatus(t("find_enter_text"));
+    setStatus(tr("find_enter_text"));
     findChangeQueryInput()?.focus();
     return;
   }
@@ -271,7 +278,7 @@ function findChangeCurrent() {
   const replacement = String(findChangeReplacementInput()?.value || "");
   mdeApply(target, { from: start, to: end, insert: replacement, selStart: start + replacement.length });
   const next = findChangeNext({ announce: false });
-  setStatus(next ? t("find_changed_one_more", next.total) : t("find_changed_one"));
+  setStatus(next ? tr("find_changed_one_more", next.total) : tr("find_changed_one"));
 }
 
 async function findChangeAll() {
@@ -280,13 +287,13 @@ async function findChangeAll() {
   renderFindChangeTarget();
   const target = findChangeTargetElement();
   if (!findChangeTargetIsWritable(target)) {
-    setStatus(t("find_change_blocked"));
+    setStatus(tr("find_change_blocked"));
     renderFindChangeTarget();
     return;
   }
   const query = String(findChangeQueryInput()?.value || "");
   if (!query) {
-    setStatus(t("find_enter_text"));
+    setStatus(tr("find_enter_text"));
     findChangeQueryInput()?.focus();
     return;
   }
@@ -295,32 +302,33 @@ async function findChangeAll() {
   const text = target.value;
   const matches = findChangeOccurrences(text, query, matchCase);
   if (!matches.length) {
-    setStatus(t("find_no_match", query));
+    setStatus(tr("find_no_match", query));
     return;
   }
 
   // One edit that rewrites every match at once has one undo entry and one
   // input event; N separate edits would leave the writer pressing Cmd-Z N times
   // to take back a single decision.
-  const confirmed = await showSystemModal(t("find_change_all_confirm", matches.length, query), "confirm");
+  const confirmed = await showSystemModal(tr("find_change_all_confirm", matches.length, query), "confirm");
   if (confirmed !== "yes") return;
 
   const replacement = String(findChangeReplacementInput()?.value || "");
   let rebuilt = "";
   let cursor = 0;
-  matches.forEach((index) => {
+  matches.forEach((/** @type {any} */ index) => {
     rebuilt += text.slice(cursor, index) + replacement;
     cursor = index + query.length;
   });
   rebuilt += text.slice(cursor);
   mdeApply(target, { from: 0, to: text.length, insert: rebuilt, selStart: 0 });
-  setStatus(t("find_changed_all", matches.length));
+  setStatus(tr("find_changed_all", matches.length));
 }
 
 function openFindChangeWindow() {
   renderFindChangeTarget();
-  const opened = typeof openWindow === "function" ? openWindow("findChange") : null;
+  const opened = typeof window.AISystem6WindowManager.openWindow === "function" ? window.AISystem6WindowManager.openWindow("findChange") : null;
   const focusField = () => {
+    /** @type {any} */
     const field = findChangeQueryInput();
     if (!field) return;
     field.focus();
@@ -332,6 +340,7 @@ function openFindChangeWindow() {
 }
 
 function initializeFindChange() {
+  /** @type {any} */
   const form = document.querySelector("#find-change-form");
   if (!form || form.dataset.findChangeWired === "true") {
     renderFindChangeTarget();
@@ -339,14 +348,14 @@ function initializeFindChange() {
   }
   form.dataset.findChangeWired = "true";
   window.AISystem6WriteLease?.registerReadOnlyRule?.(findChangeControlIsReadOnly);
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", (/** @type {any} */ event) => {
     event.preventDefault();
     findChangeNext();
   });
   findChangeQueryInput()?.addEventListener("input", () => renderFindChangeTarget());
   // Clicking into another writing surface re-aims the panel, so the row always
   // names the surface the next press will act on.
-  document.addEventListener("focusin", (event) => {
+  document.addEventListener("focusin", (/** @type {any} */ event) => {
     if (!event.target?.matches?.("#teachtext-body, #question-sheet-body, #outline-content, #draft-body, #review-desk-body")) return;
     renderFindChangeTarget();
   }, true);

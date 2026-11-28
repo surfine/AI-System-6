@@ -25,10 +25,6 @@ declare let runtimeEnvironment: string;
 declare const workspaceProfile: string;
 declare const modalScrim: HTMLElement;
 declare function getActiveProject(): any;
-declare function currentOutlineMarkdown(project: any): string;
-declare function saveDeskState(): Promise<boolean>;
-declare function openAppDb(): Promise<any>;
-declare function idbRequest(request: any): Promise<any>;
 declare function getProjectFiles(): any[];
 declare function getLocalModelRequestName(): string;
 declare function isManualLocalModelMode(): boolean;
@@ -44,18 +40,11 @@ declare function markTeachTextModified(): void;
 declare function refreshTeachTextDocumentState(): void;
 declare const teachTextStatusEl: HTMLElement | null;
 declare function setTeachTextStatus(key: string): void;
-declare function openWindow(name: string): void;
-declare function t(key: string, ...args: any[]): string;
-declare function renderPipeline(): void;
 declare function scheduleRenderTasks(kind: string): void;
 declare function updateMenuState(): void;
 // The menu bar caches its [data-action] rows. A feature that rebuilds rows
 // inside a popover has to say so, or the next pass greys yesterday's buttons.
 declare function invalidateMenuActionCache(): void;
-// The lazy print module's loader lives in config.js, across a lazy boundary
-// from the darkroom's print command, so it is declared here beside
-// updateMenuState() rather than left as an unresolved name.
-declare function ensureProjectCdPrintModule(): Promise<any>;
 declare function createDocumentRevision(options: any): Promise<any>;
 declare const crypto: Crypto;
 declare const structuredClone: typeof globalThis.structuredClone;
@@ -68,6 +57,32 @@ interface Window {
   lastTaskRunManifest?: any;
   lastContextManifest?: any;
   AISystem6StorageTransactions?: any;
+  /** core/storage-port.js — the desk's only storage boundary (P1a). */
+  AISystem6StoragePort?: {
+    get(store: string, key: IDBValidKey): Promise<any>;
+    getAll(store: string): Promise<any[]>;
+    put(store: string, value: any): Promise<void>;
+    putKeyed(store: string, value: any, key: IDBValidKey): Promise<void>;
+    delete(store: string, key: IDBValidKey): Promise<void>;
+    keys(store: string): Promise<IDBValidKey[]>;
+    readBatch(ops: Array<{ store: string, key: IDBValidKey }>): Promise<Array<{ op: any, ok: boolean, value?: any }>>;
+    readAllBatch(stores: string[]): Promise<Record<string, any[]>>;
+    readSnapshot(stores: string[]): Promise<Record<string, { values: any[], keys: IDBValidKey[] }>>;
+    writeBatch(ops: any[], options?: { expectFence?: any, abortIf?: () => Error | null }): Promise<void>;
+    mutateBatch(ops: any[], options?: { expectFence?: any, abortIf?: () => Error | null }): Promise<any[]>;
+    schemaVersion?: number;
+    available?(): boolean;
+    appState?: {
+      get(groupId: string, key: string): Promise<any>;
+      getMany(groupId: string, keys: string[]): Promise<Record<string, any>>;
+      keys(groupId: string): Promise<string[]>;
+      put(groupId: string, key: string, value: any): Promise<void>;
+      putMany(groupId: string, entries: Array<{ key: string, value: any }>): Promise<void>;
+      delete(groupId: string, key: string): Promise<void>;
+    };
+    legacyAppRecord(source: { db: string, store: string, record: any }): Promise<any>;
+    legacyAppDatabaseExists(name: string): Promise<boolean>;
+  };
   AISystem6DerivedIndexQueue?: any;
   AISystem6DesktopMaintenance?: any;
   AISystem6DesktopMaintenanceLoaded?: boolean;

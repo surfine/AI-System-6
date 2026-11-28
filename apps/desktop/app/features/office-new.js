@@ -1,3 +1,4 @@
+// @ts-check
 // Lazy feature module: ClioWorks N4 — 新建 (New) and 文具 (Stationery) for
 // Office documents.
 //
@@ -19,9 +20,15 @@
 
   const FORMATS = ['docx', 'xlsx', 'pptx'];
 
+  /** @param {string} key @param {...any} args @returns {string} */
   function tr(key, ...args) {
-    return typeof t === 'function' ? t(key, ...args) : key;
+    if (typeof (/** @type {any} */ (globalThis)).t === 'function') return (/** @type {any} */ (globalThis)).t(key, ...args);
+    return typeof window.AISystem6I18n?.t === 'function' ? window.AISystem6I18n.t(key, ...args) : key;
   }
+  /**
+   * @param {any} [text]
+   * @returns {any}
+   */
   function status(text) {
     if (typeof setStatus === 'function') setStatus(text);
   }
@@ -53,6 +60,7 @@
    * the first sheet named 工作表1 / Sheet1.
    * @returns {Promise<Uint8Array>}
    */
+  /** @param {any} format @returns {Promise<any>} */
   async function blankBytes(format) {
     const host = await clioworksHost();
     if (format === 'docx') {
@@ -98,6 +106,10 @@
     return store;
   }
 
+  /**
+   * @param {any} [item]
+   * @returns {Promise<any>}
+   */
   async function openInEditor(item) {
     const host = await clioworksHost();
     return host.openNativeDocument(item);
@@ -106,11 +118,12 @@
   // 未命名 1, 未命名 2 … counted here the way nextAvailableFileName counts a
   // name (first free index from 1); the store's own uniqueName stays behind it
   // as the last guard against a race.
+  /** @param {{ projectId?: any, folderId?: any, format?: any }} args @returns {string} */
   function untitledName({ projectId, folderId, format }) {
     const files = typeof chatFiles !== 'undefined' && Array.isArray(chatFiles) ? chatFiles : [];
     const taken = new Set(files
-      .filter((file) => file && file.projectId === projectId && (file.folderId || null) === (folderId || null))
-      .map((file) => String(file.name || '').trim().toLowerCase()));
+      .filter((/** @type {any} */ file) => file && file.projectId === projectId && (file.folderId || null) === (folderId || null))
+      .map((/** @type {any} */ file) => String(file.name || '').trim().toLowerCase()));
     const ext = `.${format}`;
     for (let index = 1; index < 1000; index += 1) {
       if (!taken.has(`${tr('untitled')} ${index}${ext}`.toLowerCase())) return `${tr('untitled')} ${index}`;
@@ -123,18 +136,19 @@
    * editor. Bytes first, item second (the N0 store's order): a failure throws
    * with nothing left behind. `options.folderId` is the folder the Finder is
    * showing; null is the top level.
-   * @returns {Promise<{ok: boolean, item?: object, reason?: string}>}
+   * @returns {Promise<any>}
    */
+  /** @param {any} format @param {any} [options] @returns {Promise<any>} */
   async function createBlank(format, options = {}) {
     if (!FORMATS.includes(format)) return { ok: false, reason: 'unsupported-format' };
     if (typeof getActiveProject === 'function' && !getActiveProject()) {
-      if (typeof openWindow === 'function') openWindow('projects');
+      if (typeof window.AISystem6WindowManager.openWindow === 'function') window.AISystem6WindowManager.openWindow('projects');
       status(tr('no_project_mounted'));
       return { ok: false, reason: 'no-project' };
     }
     const projectId = typeof activeProjectId !== 'undefined' ? activeProjectId : '';
     if (!projectId) {
-      if (typeof openWindow === 'function') openWindow('projects');
+      if (typeof window.AISystem6WindowManager.openWindow === 'function') window.AISystem6WindowManager.openWindow('projects');
       status(tr('no_project_mounted'));
       return { ok: false, reason: 'no-project' };
     }
@@ -142,8 +156,8 @@
     try {
       bytes = await blankBytes(format);
     } catch (error) {
-      status(tr('office_new_failed', tr(`office_new_blank_${format}`), String((error && error.message) || error)));
-      return { ok: false, reason: 'encode-failed', message: String((error && error.message) || error) };
+      status(tr('office_new_failed', tr(`office_new_blank_${format}`), String((error && /** @type {any} */ (error).message) || error)));
+      return { ok: false, reason: 'encode-failed', message: String((error && /** @type {any} */ (error).message) || error) };
     }
     const store = await ensureStore();
     const name = untitledName({ projectId, folderId: options.folderId || null, format });
@@ -164,7 +178,7 @@
       status(tr('office_new_created', item.name));
       return { ok: true, item, opened: opened.ok !== false };
     } catch (error) {
-      const failure = String((error && error.message) || error);
+      const failure = String((error && /** @type {any} */ (error).message) || error);
       status(tr('office_new_failed', name, failure));
       return { ok: false, reason: 'store-failed', message: failure };
     }
@@ -241,20 +255,24 @@
 
   // A window built after the boot sweep translates itself through the scoped
   // helper, never through applyLanguage() (that one re-renders half the desk).
+  /**
+   * @param {any} [dialog]
+   * @returns {any}
+   */
   function applyLanguageToDialog(dialog) {
     if (typeof translateWithin === 'function') {
       translateWithin(dialog);
       return;
     }
-    dialog.querySelectorAll('[data-i18n]').forEach((element) => { element.textContent = tr(element.dataset.i18n); });
+    dialog.querySelectorAll('[data-i18n]').forEach((/** @type {any} */ element) => { element.textContent = tr(element.dataset.i18n); });
   }
 
   function officeStationeryPads() {
     const files = typeof chatFiles !== 'undefined' && Array.isArray(chatFiles) ? chatFiles : [];
     const active = typeof isInActiveProject === 'function'
-      ? (file) => isInActiveProject(file)
-      : (file) => file && file.projectId === (typeof activeProjectId !== 'undefined' ? activeProjectId : '');
-    return files.filter((file) => file && file.type === 'office' && file.stationery === true && active(file));
+      ? (/** @type {any} */ file) => isInActiveProject(file)
+      : (/** @type {any} */ file) => file && file.projectId === (typeof activeProjectId !== 'undefined' ? activeProjectId : '');
+    return files.filter((/** @type {any} */ file) => file && file.type === 'office' && file.stationery === true && active(file));
   }
 
   /**
@@ -262,13 +280,17 @@
    * the format of the app in front preselected. Resolves
    * { kind: "blank", format } | { kind: "stationery", fileId } | null.
    */
+  /**
+   * @param {any} [defaultFormat]
+   * @returns {any}
+   */
   function askChoice(defaultFormat) {
-    const dialog = ensureDialog();
+    const dialog = /** @type {any} */ (ensureDialog());
     const chosen = FORMATS.includes(defaultFormat) ? defaultFormat : 'docx';
-    dialog.querySelectorAll('input[name="office-new-choice"]').forEach((radio) => {
+    dialog.querySelectorAll('input[name="office-new-choice"]').forEach((/** @type {any} */ radio) => {
       radio.checked = radio.value === chosen;
     });
-    const padsList = dialog.querySelector('[data-office-new-pads]');
+    const padsList = /** @type {any} */ (dialog.querySelector('[data-office-new-pads]'));
     padsList.replaceChildren();
     const pads = officeStationeryPads();
     if (!pads.length) {
@@ -278,7 +300,7 @@
       empty.textContent = tr('office_new_no_stationery');
       padsList.append(empty);
     } else {
-      pads.forEach((pad) => {
+      pads.forEach((/** @type {any} */ pad) => {
         const label = document.createElement('label');
         label.style.display = 'block';
         label.style.marginBlock = '4px';
@@ -296,7 +318,7 @@
     if (typeof playSystemSound === 'function') { try { playSystemSound('save'); } catch (error) { /* a sound is a courtesy */ } }
     document.body.classList.add('has-system-modal');
     if (typeof modalScrim !== 'undefined' && modalScrim) modalScrim.classList.remove('is-hidden');
-    return new Promise((resolve) => {
+    return new Promise((/** @type {any} */ resolve) => {
       const settle = () => {
         dialog.onclose = null;
         const value = dialog.querySelector('input[name="office-new-choice"]:checked')?.value || chosen;
@@ -322,16 +344,20 @@
    * blank goes to createBlank; a stationery pad opens as its 未命名 copy
    * through the same helper the Finder's open uses.
    */
+  /**
+   * @param {any} [defaultFormat]
+   * @returns {Promise<any>}
+   */
   async function open(defaultFormat) {
     const choice = await askChoice(defaultFormat || defaultFormatForFrontApp());
     if (!choice) return { ok: false, reason: 'cancelled' };
     if (choice.kind === 'blank') return createBlank(choice.format, { folderId: finderTargetFolderId() });
     const files = typeof chatFiles !== 'undefined' ? chatFiles : [];
-    const pad = files.find((file) => file && file.id === choice.fileId && file.type === 'office');
+    const pad = files.find((/** @type {any} */ file) => file && file.id === choice.fileId && file.type === 'office');
     if (!pad) return { ok: false, reason: 'missing-pad' };
     if (typeof ensureFinderObjectsModule === 'function') await ensureFinderObjectsModule().catch(() => {});
-    if (typeof openProjectFileWithStationery !== 'function') return { ok: false, reason: 'stationery-unavailable' };
-    const copy = await openProjectFileWithStationery(pad);
+    if (typeof window.AISystem6FinderObjects?.openProjectFileWithStationery !== 'function') return { ok: false, reason: 'stationery-unavailable' };
+    const copy = await window.AISystem6FinderObjects?.openProjectFileWithStationery(pad);
     return copy ? { ok: true, item: copy } : { ok: false, reason: 'copy-failed' };
   }
 
@@ -360,18 +386,22 @@
    * 存为文具…: mark an Office document as a stationery pad — the same flag the
    * Get Info checkbox writes. With no fileId, the document in the front editor.
    */
+  /**
+   * @param {any} [fileId]
+   * @returns {Promise<any>}
+   */
   async function saveAsStationery(fileId = '') {
     await ensureStore();
     const id = String(fileId || '') || frontOfficeFileId();
     const files = typeof chatFiles !== 'undefined' ? chatFiles : [];
-    const item = files.find((file) => file && file.id === id && file.type === 'office');
+    const item = files.find((/** @type {any} */ file) => file && file.id === id && file.type === 'office');
     if (!item) {
       status(tr('office_stationery_need_document'));
       return { ok: false, reason: 'no-document' };
     }
     item.stationery = true;
     item.updatedAt = new Date().toISOString();
-    const saved = typeof saveDeskState === 'function' ? await saveDeskState() : true;
+    const saved = typeof window.AISystem6DeskState?.saveDeskState === 'function' ? await window.AISystem6DeskState.saveDeskState() : true;
     if (saved && typeof renderProjectDisks === 'function') { try { renderProjectDisks(); } catch (error) { /* repaints on the next render */ } }
     if (saved && typeof renderDocuments === 'function') { try { renderDocuments(); } catch (error) { /* repaints on the next render */ } }
     status(saved ? tr('stationery_enabled', item.name) : tr('office_stationery_unsaved', item.name));
@@ -393,4 +423,4 @@
   }
 
   root.AISystem6OfficeNew = Object.freeze({ open, createBlank, saveAsStationery });
-})(typeof window !== 'undefined' ? window : globalThis);
+})(/** @type {any} */ (typeof window !== 'undefined' ? window : globalThis));

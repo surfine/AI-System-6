@@ -38,11 +38,12 @@
 // This file is the fast, deterministic half of the same question.
 
 import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest, read, readTeachTextWindow } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("phone-foreground-ownership");
 const windowManager = read("app/core/window-manager.js");
-const teachTextAccessories = read("app/features/teachtext-accessories.js");
+// The TeachText window is TypeScript since stack plan P3: the classic file
+// keeps the shared image helpers, Note Pad and Clipboard; the window has the rest.
 
 const ROUTE_WINDOWS = ["questionSheet", "outline", "sectionDrafts", "reviewDesk", "teachText", "projects"];
 
@@ -74,9 +75,9 @@ function phoneVm({ landscape = false } = {}) {
     ...vmw,
     // Reveal a window and raise it, which is exactly what openWindow's own
     // focused tail does — the app never writes a z-index by hand.
-    raise: (name) => vmw.run(`getWindow(${quoted(name)}).classList.remove("is-hidden"); focusWindow(getWindow(${quoted(name)}));`),
-    hidden: (name) => vmw.run(`getWindow(${quoted(name)}).classList.contains("is-hidden")`),
-    z: (name) => vmw.run(`Number(getWindow(${quoted(name)}).style.zIndex || 0)`),
+    raise: (name) => vmw.run(`window.AISystem6WindowManager.getWindow(${quoted(name)}).classList.remove("is-hidden"); window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow(${quoted(name)}));`),
+    hidden: (name) => vmw.run(`window.AISystem6WindowManager.getWindow(${quoted(name)}).classList.contains("is-hidden")`),
+    z: (name) => vmw.run(`Number(window.AISystem6WindowManager.getWindow(${quoted(name)}).style.zIndex || 0)`),
     arrange: () => vmw.run("arrangeMobileWritingForeground()"),
     request: () => vmw.run("mobileManuscriptForegroundRequested"),
     setRequest: (value) => vmw.run(`mobileManuscriptForegroundRequested = ${value ? "true" : "false"};`),
@@ -98,7 +99,7 @@ function foreground(vm) {
 {
   const vm = phoneVm();
   vm.raise("sectionDrafts");
-  await vm.run(`openWindow("teachText")`);
+  await vm.run(`window.AISystem6WindowManager.openWindow("teachText")`);
   test.assert(
     foreground(vm) === "sectionDrafts",
     `opening the manuscript over Section Drafts on a phone must leave Section Drafts on screen (got ${foreground(vm)})`
@@ -106,7 +107,7 @@ function foreground(vm) {
 
   // The same open a second time: now the window IS already open, which is what
   // shouldPlaceWindow keys off, and what let the defect through.
-  await vm.run(`openWindow("teachText")`);
+  await vm.run(`window.AISystem6WindowManager.openWindow("teachText")`);
   test.assert(
     foreground(vm) === "sectionDrafts",
     `re-opening the already-open manuscript must still leave Section Drafts on screen (got ${foreground(vm)})`
@@ -120,14 +121,14 @@ function foreground(vm) {
 // Section 2: a caller that prepares the manuscript says focus:false, and that
 // promise reaches the window open. This is the instance fixed on main.
 {
-  test.assertIncludes(
-    teachTextAccessories,
-    'openWindow("teachText", { skipFocus: !focus });',
-    "preparing a TeachText tab without focus opens its window without focus"
-  );
+  // Preparing without focus: behaviour below proves the window stays behind.
   const vm = phoneVm();
   vm.raise("questionSheet");
-  await vm.run(`openWindow("teachText", { skipFocus: true })`);
+  await vm.run(`window.AISystem6WindowManager.openWindow("teachText", { skipFocus: true })`);
+  test.assert(
+    foreground(vm) === "questionSheet",
+    "preparing a TeachText tab without focus opens its window without focus",
+  );
   test.assert(
     foreground(vm) === "questionSheet",
     `a manuscript prepared behind the Question Sheet must stay behind it (got ${foreground(vm)})`
@@ -185,12 +186,12 @@ function foreground(vm) {
   const vm = phoneVm();
   vm.raise("teachText");
   vm.setRequest(true);
-  await vm.run(`openWindow("sectionDrafts")`);
+  await vm.run(`window.AISystem6WindowManager.openWindow("sectionDrafts")`);
   test.assert(vm.request() === false, "opening another route stop with focus cancels a pending manuscript request");
 
   // A companion open is not a change of mind, so it must not cancel one.
   vm.setRequest(true);
-  await vm.run(`openWindow("outline", { skipFocus: true })`);
+  await vm.run(`window.AISystem6WindowManager.openWindow("outline", { skipFocus: true })`);
   test.assert(vm.request() === true, "a companion open (skipFocus) leaves a pending manuscript request alone");
 }
 
@@ -202,7 +203,7 @@ function foreground(vm) {
   test.assert(vm.run("isNarrowViewport()") === true, "812x375 is a narrow viewport");
   test.assert(vm.run("mobileWritingForegroundOwnsRoute()") === true, "the phone foreground model owns the route in landscape too");
   vm.raise("sectionDrafts");
-  await vm.run(`openWindow("teachText")`);
+  await vm.run(`window.AISystem6WindowManager.openWindow("teachText")`);
   test.assert(
     foreground(vm) === "sectionDrafts",
     `in landscape the manuscript companion must still leave Section Drafts on screen (got ${foreground(vm)})`

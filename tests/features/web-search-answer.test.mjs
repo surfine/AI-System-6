@@ -6,7 +6,6 @@
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("web-search-answer");
-const findPath = read("app/features/findpath.js");
 const wireup = read("app/core/wireup.js");
 const index = read("index.html");
 const router = read("apps/server/server/router.js");
@@ -29,13 +28,80 @@ test.assertIncludes(
   '<option value="deepseek" data-i18n="search_deepseek">DeepSeek</option>',
   "Chooser offers the DeepSeek search provider"
 );
-test.assertIncludes(findPath, 't("search_deepseek")', "Searcher labels the DeepSeek provider");
-test.assertIncludes(findPath, 'requestService("search.remote"', "Searcher calls the online-answer route through the service capability");
-test.assertIncludes(findPath, "cloudCredentialTransportFields()", "Searcher forwards BYOK or shared-cloud transport fields");
-test.assertIncludes(findPath, 't("search_answer_note")', "Searcher warns that online answers are model output, not evidence");
-test.assertIncludes(findPath, "function webSearchCitationsToResults", "DeepSeek citations become the actionable results list");
-test.assertIncludes(findPath, 't("search_answer_no_sources")', "a citation-free answer gets a tailored notice instead of an empty list");
-test.assertIncludes(findPath, 't("search_source_count", findPathResults.length)', "DeepSeek mode counts sources instead of results");
+// The DeepSeek provider, run through the booted desk: the service call, the
+// transport fields, the stream reader, the citations and the answer's honesty
+// labels. The page's own services are replaced with same-shaped fakes.
+{
+  const { createFindPathVm, stubSearchServices } = await import("../helpers/find-path-vm.mjs");
+  const vmw = await createFindPathVm();
+  stubSearchServices(vmw);
+  await vmw.run('searchFindPath("needle", 0)');
+  const first = vmw.run("window.__searchCalls[0]");
+  test.assert(
+    first[0] === "search.remote" && first[1].query === "needle" && first[1].limit === 5,
+    "Searcher calls the online-answer route through the service capability",
+  );
+  test.assert(
+    vmw.run('findPathProviderEl.textContent') === vmw.run('tr("search_deepseek")'),
+    "Searcher labels the DeepSeek provider",
+  );
+  vmw.run(`
+    readWebSearchStream = async () => {
+      window.__streamCalled = true;
+      return { answer: "Model answer", citations: [{ title: "Cite A", url: "https://a.test/x" }, { url: "https://b.test/y" }] };
+    };
+    cloudCredentialTransportFields = () => ({ cloud_marker: "yes" });
+    searchProviderInput.value = "deepseek";
+    findPathResults.length = 0;
+    findPathHasSearched = true;
+  `);
+  const results = await vmw.run('runWebAnswerSearch("query")');
+  const answerCall = vmw.run("window.__searchCalls.at(-1)");
+  const body = JSON.parse(answerCall[1].init.body);
+  test.assert(
+    answerCall[0] === "search.remote" && answerCall[1].path === "/api/search/answer",
+    "Searcher calls the online-answer route through the service capability",
+  );
+  test.assert(
+    body.mode === "answer" && body.stream === true && body.q === "query",
+    "Searcher requests the plain answer mode explicitly and streams it",
+  );
+  test.assert(body.cloud_marker === "yes", "Searcher forwards BYOK or shared-cloud transport fields");
+  test.assert(!("effort" in body), "Searcher does not choose reasoning effort");
+  test.assert(vmw.run("window.__streamCalled") === true, "Searcher reads the server-side web-search stream");
+  test.assert(
+    results.length === 2 && results[0].title === "Cite A" && results[0].url === "https://a.test/x"
+      && results[0].site === "a.test" && results[0].snippet === "" && results[1].site === "b.test",
+    "DeepSeek citations become the actionable results list",
+  );
+  test.assert(
+    vmw.run("findPathSummaryEl.textContent")
+      === `${vmw.run('tr("search_answer_label")')}Model answer${vmw.run('tr("search_answer_note")')}`
+      && vmw.run('findPathSummaryEl.querySelector("[data-evidence]")?.getAttribute("data-evidence")') === "0",
+    "Searcher warns that online answers are model output, not evidence",
+  );
+  vmw.run(`
+    readWebSearchStream = async () => ({ answer: "Model answer", citations: [] });
+    findPathResults.length = 0;
+    searchProviderInput.value = "deepseek";
+  `);
+  await vmw.run('runWebAnswerSearch("query")');
+  vmw.run("renderFindPathResults()");
+  test.assert(
+    vmw.run('findPathResultsEl.querySelector(".find-path-notice")?.textContent') === vmw.run('tr("search_answer_no_sources")'),
+    "a citation-free answer gets a tailored notice instead of an empty list",
+  );
+  vmw.run(`
+    findPathResults.length = 0;
+    findPathResults.push({ title: "a", url: "https://a.test", site: "a.test", snippet: "" }, { title: "b", url: "https://b.test", site: "b.test", snippet: "" });
+    searchProviderInput.value = "deepseek";
+    updateFindPathStatusBar();
+  `);
+  test.assert(
+    vmw.run('document.getElementById("find-path-count").textContent') === vmw.run('tr("search_source_count", 2)'),
+    "DeepSeek mode counts sources instead of results",
+  );
+}
 test.assertIncludes(wireup, 'searchProviderInput?.value === "deepseek"', "the Searcher submit flow branches into the DeepSeek provider");
 test.assertIncludes(webSearch, 'tool_choice: { type: "web_search" }', "the Responses payload forces a server-side web search");
 test.assertIncludes(webSearch, '"url_citation"', "cited sources are parsed from output_text annotations");
@@ -61,16 +127,12 @@ test.assertIncludes(searchAnswerRoute, "search_calls", "the route forwards repla
 test.assertIncludes(router, '["POST /api/search/answer", handleSearchAnswer]', "the online-answer route is registered locally");
 test.assertIncludes(router, '"POST /api/search/answer",\n', "the online-answer route is registered for the public deployment");
 test.assertIncludes(persistence, '"auto", "duckduckgo", "bing", "deepseek"', "the persisted Searcher provider allowlist includes DeepSeek");
-test.assertIncludes(findPath, 'mode: "answer"', "Searcher requests the plain answer mode explicitly");
-test.assertIncludes(findPath, "stream: true", "Searcher streams the online answer");
-test.assertIncludes(findPath, "readWebSearchStream", "Searcher reads the server-side web-search stream");
-test.assertNotIncludes(findPath, 'effort: "low"', "Searcher does not choose reasoning effort");
 test.assertIncludes(outlineClaim, 'requestService("search.remote"', "Review Desk online claim check calls the same server capability");
 test.assertIncludes(outlineClaim, 'mode: "claim"', "Review Desk requests the claim verification mode");
 test.assertNotIncludes(outlineClaim, 'effort: "low"', "Review Desk does not choose reasoning effort");
 test.assertIncludes(outlineClaim, "onlineClaimVerdictFromEnum", "the browser maps the schema verdict enum to localized labels");
 test.assertIncludes(outlineClaim, "data?.verdict?.conclusion", "the browser prefers the structured verdict over free-text parsing");
-test.assertIncludes(outlineClaim, 't("claim_check_online_note")', "online claim cards carry the verify-in-Reader disclaimer");
+test.assertIncludes(outlineClaim, 'tr("claim_check_online_note")', "online claim cards carry the verify-in-Reader disclaimer");
 test.assertIncludes(outlineClaim, "openOnlineCitationInReader", "online claim citations open the source in Reader");
 test.assertIncludes(selectionServices, "function runReaderFindSources", "Reader hands its source query to Searcher");
 test.assertIncludes(chatMessages, "mode: \"clio\"", "ClioTalk requests the companion web-search mode");
@@ -91,8 +153,7 @@ test.assertIncludes(windowsCss, ".composer-web-search-glyph", "the web-search gl
 test.assertIncludes(index, 'clio-web-search-toggle is-hidden"', "the ClioTalk web-search switch starts hidden");
 test.assertIncludes(chatMessages, 'toggle.classList.toggle("is-hidden", !enabled)', "the Control Panel setting gates the switch's visibility");
 test.assertIncludes(persistence, "clioWebSearch:", "the ClioTalk web-search setting persists");
-test.assertIncludes(read("app/features/reader.js"), '["reader-find-sources"', "the Reader handoff action is declared");
-test.assertIncludes(read("app/features/reader.js"), '["reader-find-sources",runReaderFindSources]', "the Reader handoff action is wired through its registered command");
+// Reader find-sources command: behaviour in reader.test.mjs.
 test.assertIncludes(actions, '"review-facts-section-online"', "the section online claim check action is wired");
 test.assertIncludes(actions, '"review-facts-online"', "the manuscript online claim check action is wired");
 test.assertIncludes(menus, 'menuItem("review-facts-online"', "the Review Desk menu exposes the online claim check");

@@ -10,6 +10,8 @@
 // way. See internal/evidence/drafts/sketch-to-outline/index.html for the
 // prior design draft whose reading-mechanics evidence this reuses.
 
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
+import { bootClioPaintDesk } from "../helpers/clio-paint-desk.mjs";
 import vm from "node:vm";
 
 import { admissionRows, createFeatureTest, read, windowRegistryRecords } from "../helpers/feature-test-harness.mjs";
@@ -19,11 +21,44 @@ import { windowInterfaceRegistry } from "../../tooling/interface-guidelines-cont
 
 const test = createFeatureTest("clio-paint");
 
-const source = read("app/features/clio-paint.js");
+// The window and its document model are TypeScript now; the lazy module installs
+// it. The pure model runs below in a headless world, and the window runs on the
+// booted desk at the end of this file.
+
+// The pure model, executed: the shipped loader line in a headless world with no
+// window shell (the install's shell step stands down and the render loop is
+// never scheduled). This is the same module the page runs, not a re-typed copy.
+const moduleContext = vm.createContext({
+  console,
+  setTimeout,
+  clearTimeout,
+  setInterval,
+  clearInterval,
+  queueMicrotask,
+  TextDecoder,
+  AbortController,
+  requestAnimationFrame: () => 1,
+  location: { hash: "", pathname: "/", search: "" },
+  AISystem6InstanceResources: { create: () => ({ disposed: false }) },
+  AISystem6ApplicationShell: { createWindow: () => ({}) },
+  document: {
+    querySelector: () => null,
+    createElement: () => ({ style: { setProperty() {} }, getContext: () => null, append() {}, addEventListener() {}, setAttribute() {} }),
+    addEventListener() {},
+    body: { classList: { contains: () => false } },
+  },
+  t: (key) => key,
+  currentLanguage: "en",
+  setStatus: () => {},
+  registerEditHistory: () => {},
+})
+installTrBridge(moduleContext);;
+moduleContext.window = moduleContext;
+for (const file of ["app/islands/desk-runtime.js", "app/islands/desk-clio-paint.js", "app/core/edit-history.js", "app/features/clio-paint.js"]) {
+  vm.runInContext(read(file), moduleContext, { filename: file });
+}
 const config = read("app/core/config.js");
 const html = read("index.html");
-const actions = read("app/core/actions.js");
-const multiFinder = read("app/core/multi-finder.js");
 const windowManager = read("app/core/window-manager.js");
 const icons = read("app/core/system-icons.js");
 const en = read("app/data/translations-en.js");
@@ -33,11 +68,10 @@ const zh = read("app/data/translations-zh.js");
 test.assert(lazyRuntimePaths.includes("app/features/clio-paint.js"), "the module is a lazy runtime file, not a boot cost");
 test.assertIncludes(
   config,
-  'createLazyModuleLoader("AISystem6ClioPaintLoaded", ["app/core/application-shell.js", "app/core/edit-history.js", "app/core/edit-snap.js", "app/core/edit-layers.js", "app/core/edit-assets.js", "app/core/edit-embeds.js", "app/features/clio-paint.js"], false, ["styles.clio-paint.css", "styles.edit-kernel.css"])',
+  'createLazyModuleLoader("AISystem6ClioPaintLoaded", ["app/islands/desk-clio-paint.js", "app/core/application-shell.js", "app/core/edit-history.js", "app/core/edit-snap.js", "app/core/edit-layers.js", "app/core/edit-assets.js", "app/core/edit-embeds.js", "app/features/clio-paint.js"], false, ["styles.clio-paint.css", "styles.edit-kernel.css"])',
   "one loader names the shell, the module, and its stylesheet together"
 );
 test.assertIncludes(read("app/core/app-admissions.js"), '"open-clio-paint"', "the opener is admitted with its loader, so the first click loads the module");
-test.assertIncludes(source, "window.AISystem6ClioPaintLoaded = true;", "the module installs its loaded flag");
 
 const clioPaintStyleBundle = lazyStyleBundles.find((bundle) => bundle.id === "clio-paint");
 test.assert(!!clioPaintStyleBundle, "a lazy style bundle is declared for ClioPaint");
@@ -49,7 +83,6 @@ test.assert(!!record, "clioPaint has a window-registry record");
 test.assert(record.app === "clioPaint", "and it declares its own application id");
 test.assert(record.builtByModule === true, "the markup is built by the module, not shipped in index.html on every boot");
 test.assert(!!record.lazy, "the registry knows the window arrives lazily");
-test.assertIncludes(source, 'function installClioPaintWindow()', "the module builds its own window, following ClioProject's pattern");
 test.assertNotIncludes(html, 'data-window="clioPaint"', "the window is not duplicated as static markup in index.html");
 
 test.assertIncludes(read("app/core/app-admissions.js"), 'multiFinder: "ClioPaint"', "MultiFinder can name the running application from the admission table");
@@ -66,68 +99,22 @@ test.assertMatches(en, /clio_paint_label: "ClioPaint"/, "the English label is ex
 test.assertMatches(zh, /clio_paint_label: "ClioPaint/, "the Chinese label keeps ClioPaint untranslated, like its Clio- siblings");
 
 // ---- Storage: the EXISTING imageAttachments store, no new boundary ---------
-test.assertIncludes(source, 'surface: "clioPaint"', "pictures are tagged with their own surface on the shared store");
-test.assertIncludes(source, "buildImageAttachments(", "saving reuses the existing attachment builder");
-test.assertIncludes(source, "assets.saveStaged(", "saving reuses the existing attachment writer, through the edit kernel's staged-picture helper");
-test.assertIncludes(source, "assets.keepAssetGroup(pictureId, pictureId)", "and keeps the layers only once the composite is in");
-test.assertIncludes(source, "imageAttachmentsForProject(", "loading reuses the existing per-project reader");
-test.assertNotMatches(source, /indexedDB\.open|createObjectStore/i, "no new IndexedDB store is introduced");
-test.assertIncludes(
-  source,
-  "if (clioPaintState.attachmentId) record.id = clioPaintState.attachmentId;",
-  "re-saving updates the same attachment record instead of piling up copies"
-);
-test.assertIncludes(
-  source,
-  "record?.originalDataUrl || canvas.toDataURL",
-  "a sketch read uses the lossless original, not the compressed JPEG preview"
-);
 
 // ---- Sketch to Outline: the SAME funnel, the SAME guardrail, a receipt -----
-test.assertIncludes(source, "ensureOutlineClaimModule", "the Outline's own lazy module is ensured before its entry points are called");
-test.assertIncludes(source, "validateGeneratedWritingOutline(markdown)", "the model's answer is checked by the Outline's own guardrail, not a new one");
-test.assertIncludes(source, "confirmAndApplyAiOutline(", "applying the result goes through the Outline's own confirm-and-apply entry point");
-test.assertNotIncludes(source, "function validateGeneratedWritingOutline", "ClioPaint does not carve its own copy of the guardrail into outline-claim.js");
-test.assertNotIncludes(source, "function confirmAndApplyAiOutline", "ClioPaint does not carve its own copy of the apply funnel into outline-claim.js");
-test.assertIncludes(source, "window.AISystem6RunReceipts?.createReceipt", "a sketch read opens a run receipt");
-test.assertMatches(source, /finishReceipt\(receiptId, \{\s*status: "completed"/, "a successful read closes its receipt");
-test.assertMatches(source, /status: "failed", publicErrorReason: rawReason/, "a failed read closes its receipt honestly instead of leaving it running");
 
 // ---- The four loss-stop rules from the evidence draft ----------------------
 // (1) the sketch never writes back to itself -- the result panel is a
 // one-shot read, dismissible, never bound back to the canvas.
-test.assertIncludes(source, "function hideClioPaintResult()", "the result panel is dismissible, not a permanent second surface");
 // (2) an always-visible "could not read" acknowledgment, never silently
 // dropped -- rendered every time, even when nothing was unreadable.
-test.assertIncludes(source, "clio_paint_unread_empty", "the unreadable-parts note renders even when nothing was flagged");
 // (3) the model is told not to invent more chapters than it can see boxes for.
-test.assertMatches(source, /Do not output more sections than you can clearly make out/, "the prompt tells the model to under-produce rather than invent");
-test.assertMatches(source, /章节数不要超过图里能看清的方框数/, "the Chinese prompt carries the same under-produce instruction");
 // (4) nothing here reaches into the writing route on its own -- applying is
 // one explicit writer click (clio-paint-result-apply), never automatic. The
 // apply funnel is called from exactly one place: the dedicated apply command,
 // not from the read itself.
-test.assert(
-  (source.match(/confirmAndApplyAiOutline\(/g) || []).length === 1,
-  "the apply funnel is called from exactly one place"
-);
-test.assertMatches(
-  source,
-  /async function applyClioPaintOutlineResult\(\)\s*\{[\s\S]*?confirmAndApplyAiOutline\(/,
-  "applying the outline is its own explicit command, not folded into the read itself"
-);
-const sketchReadBody = source.slice(
-  source.indexOf("async function clioPaintRunSketchRead"),
-  source.indexOf("function runClioPaintSketchToOutline"),
-);
-test.assertNotIncludes(sketchReadBody, "confirmAndApplyAiOutline(", "the read step never applies the outline on its own");
-
 // ---- Pure logic, executed: the unread-note split and its empty check -------
-const pureSlice = source.slice(source.indexOf("function splitClioPaintUnreadNote"), source.indexOf("function renderClioPaintResult"));
-const context = vm.createContext({});
-vm.runInContext(pureSlice, context);
-const splitClioPaintUnreadNote = vm.runInContext("splitClioPaintUnreadNote", context);
-const clioPaintUnreadIsEmpty = vm.runInContext("clioPaintUnreadIsEmpty", context);
+const splitClioPaintUnreadNote = moduleContext.splitClioPaintUnreadNote;
+const clioPaintUnreadIsEmpty = moduleContext.clioPaintUnreadIsEmpty;
 
 const withUnread = splitClioPaintUnreadNote("## Setup\n## Payoff\nCould not read: the bottom-left corner");
 test.assert(withUnread.markdown === "## Setup\n## Payoff", "the unread line is stripped from the outline markdown");
@@ -148,16 +135,6 @@ test.assert(clioPaintUnreadIsEmpty(splitClioPaintUnreadNote("## 开场\n读不�
 // The window says "New picture." from the moment it opens, so New on an
 // untouched canvas repainted nothing and repeated a sentence already on
 // screen: to a person that is the same event as a command that is broken.
-test.assertIncludes(
-  source,
-  "const alreadyNew = !clioPaintState.dirty && !clioPaintState.attachmentId;",
-  "New asks whether there is anything to clear before it clears it"
-);
-test.assertIncludes(
-  source,
-  'statusLabel.textContent = t("clio_paint_status_already_new")',
-  "and answers in the window's own status line when there was not"
-);
 test.assert(
   en.includes("clio_paint_status_already_new:") && zh.includes("clio_paint_status_already_new:"),
   "clio_paint_status_already_new exists in both languages"
@@ -169,22 +146,8 @@ test.assert(
 // instead of whole pictures. All of that arithmetic is pure, so it runs here
 // against real buffers: everything between the "Pure" and "end of pure"
 // markers needs no canvas, no window and no state.
-const tilesSlice = source.slice(
-  source.indexOf("// ---- Pure: bits, tiles"),
-  source.indexOf("// ---- end of pure")
-);
-const pureContext = vm.createContext({ console });
-vm.runInContext(read("app/core/edit-history.js"), pureContext, { filename: "app/core/edit-history.js" });
-vm.runInContext(tilesSlice, pureContext);
-vm.runInContext(
-  source.slice(source.indexOf("function clioPaintPointInPolygon"), source.indexOf("function clioPaintShapeGlyph")),
-  pureContext
-);
-vm.runInContext(
-  source.slice(source.indexOf("/** The polygon's coverage as a selection"), source.indexOf("/** Whether the pointer may change the active layer")),
-  pureContext
-);
-const pure = (name) => vm.runInContext(name, pureContext);
+const pureContext = moduleContext;
+const pure = (name) => moduleContext[name];
 const packImageData = pure("clioPaintPackImageData");
 const applyPackedBits = pure("clioPaintApplyPackedBits");
 const bitsEqual = pure("clioPaintBitsEqual");
@@ -459,13 +422,7 @@ test.assert(masks.replace && masks.values, "replace swaps the region, and the ma
 //
 // What Shift means while a shape is drawn is a rule, not a rendering choice,
 // so it is checked as a rule.
-const constrainSlice = source.slice(
-  source.indexOf("function clioPaintConstrainPoint"),
-  source.indexOf("function clioPaintDrawShape")
-);
-const constrainContext = vm.createContext({});
-vm.runInContext(constrainSlice, constrainContext);
-const constrainPoint = vm.runInContext("clioPaintConstrainPoint", constrainContext);
+const constrainPoint = moduleContext.clioPaintConstrainPoint;
 
 const horizontalish = constrainPoint({ x: 10, y: 10 }, { x: 60, y: 14 }, "line", true);
 test.assert(horizontalish.y === 10, "a nearly horizontal line snaps flat");
@@ -480,8 +437,6 @@ const freehand = constrainPoint({ x: 10, y: 10 }, { x: 50, y: -5 }, "rect", fals
 test.assert(freehand.x === 50 && freehand.y === -5, "with Shift up the shape goes exactly where the pointer is");
 
 // ---- The wiring: what the window claims, and what it leaves alone ----------
-test.assertIncludes(source, 'data-action="clio-paint-redo"', "the touch bar carries the other half of undo, for a phone that has no Command-Z");
-test.assertIncludes(source, '"clio-paint-redo",', "Redo is a command like every other Paint command");
 test.assert(
   en.includes("clio_paint_nothing_to_redo:") && zh.includes("clio_paint_nothing_to_redo:"),
   "a Redo with an empty stack has an answer in both languages"
@@ -489,104 +444,25 @@ test.assert(
 // Undo and Redo arrive through the desk's Edit menu route, not through a key
 // the window claims for itself: the capture-phase handler is gone, and the
 // window's history is registered where runEditCommand looks for it.
-test.assertNotIncludes(source, "handleClioPaintHistoryKeydown", "the window no longer claims Command-Z in the capture phase");
-test.assertMatches(
-  source,
-  /registerEditHistory\("clioPaint", \{\s*undo: undoClioPaint,\s*redo: redoClioPaint,/,
-  "Edit > Undo and Redo reach the picture through its registered history"
-);
 test.assertIncludes(read("app/features/documents-chat.js"), "editHistoryFor()", "and runEditCommand asks that registry when no text field has the focus");
-test.assertMatches(
-  source,
-  /listen\(document, "keydown", handleClioPaintCommandKeydown, \{ capture: true \}\)/,
-  "Save and Select All are still claimed by the window, ahead of the desk's dispatcher"
-);
-test.assertMatches(
-  source,
-  /function handleClioPaintCommandKeydown\(event\)\s*\{[\s\S]*?key !== "s" && key !== "a"/,
-  "and they are the only two keys it claims"
-);
-test.assert(
-  (source.match(/shortcutId: "redo"/g) || []).length === 1,
-  "the Paint menu prints the key it actually answers to on its Redo row"
-);
-test.assertIncludes(source, "clioPaintState.historyApi = null;", "a new or loaded picture starts with an empty history");
-test.assertIncludes(source, "clioPaintState.savedSnapshot = snapshot;", "saving records the picture undo is allowed to call saved");
-test.assertIncludes(source, "createEditHistory({", "history is the kernel's, not a stack of its own");
-test.assertIncludes(source, "budget: CLIO_PAINT_HISTORY_BUDGET", "capped by bytes, oldest steps first");
-
-// Escape cancels the operation under the pointer without writing a step.
-const cancelBody = source.slice(
-  source.indexOf("function cancelClioPaintOperation"),
-  source.indexOf("function clioPaintThreshold")
-);
-test.assertNotIncludes(cancelBody, "clioPaintCommitHistory(", "a cancelled operation leaves no step behind, so Undo never has to undo it");
-test.assertIncludes(cancelBody, "clioPaintRestorePending();", "Escape puts the picture back the way it was");
-test.assertMatches(
-  source,
-  /if \(event\.key === "Escape"\) \{\s*if \(cancelClioPaintOperation\(\)\)/,
-  "the window's own Escape handler asks the drawing first, before dropping the marquee"
-);
-
 // A selection that can be moved, not only cleared.
-test.assertIncludes(source, "function clioPaintBeginSelectionDrag(point)", "a press inside the marquee starts a move");
-test.assertMatches(
-  source,
-  /const moves = !event\.shiftKey && clioPaintBeginSelectionDrag\(point\);\s*if \(moves\) return;\s*if \(tool === "marquee"\) clioPaintBeginMarquee\(point, mode\)/,
-  "and a press anywhere else starts a new marquee instead, combining by the modifier held"
-);
-test.assertIncludes(source, "snapper: clioPaintMoveSnapper()", "a dragged float snaps to the page and to the other layers");
-test.assertIncludes(source, "clioPaintDragSelection(point, event.altKey)", "and Option during the drag turns the snapping off");
-test.assertIncludes(source, "function clioPaintNudgeSelection(dx, dy)", "the arrow keys move the selection a pixel at a time");
-test.assertIncludes(source, "!clioPaintSnapshotsEqual(clioPaintState.snapshot, clioPaintState.savedSnapshot)", "the picture on disk stays the reference for 'unsaved'");
-test.assertIncludes(
-  source,
-  'button.dataset.clioPaintUnavailable = canRun ? "" : control.emptyKey;',
-  "a history button that is off records which emptiness turned it off, not just that it is off"
-);
-test.assertMatches(
-  source,
-  /function handleClioPaintKeydown\(event\)\s*\{[\s\S]{0,400}?if \(event\.defaultPrevented\) return;/,
-  "and Delete, Escape and the arrows stand back from a key an open menu or dialog already answered"
-);
 
 // ---- The redesign's structure, executed ------------------------------------
 //
-// The 2026-09-24 redesign rests on three claims about the palette that are
-// rules, not rendering choices, so they run here against the module's own
-// data: twenty tools whose last ten are hollow/filled pairs (the reason the
-// global "Filled" switch could go), thirty-eight patterns led by white and
-// black, and five line widths starting with "no border".
-const toolsLiteral = source.slice(source.indexOf("const CLIO_PAINT_TOOLS = ["), source.indexOf("];", source.indexOf("const CLIO_PAINT_TOOLS = [")) + 2);
-const tools = vm.runInContext(`${toolsLiteral.replace("const CLIO_PAINT_TOOLS =", "")}`, vm.createContext({}));
-test.assert(tools.length === 20, "the palette holds twenty tools, two columns of ten");
-test.assert(new Set(tools).size === 20, "and no tool appears twice");
-const pairs = tools.slice(10);
-test.assert(
-  pairs.every((tool, index) => (index % 2 === 0 ? !tool.endsWith("-filled") && pairs[index + 1] === `${tool}-filled` : true)),
-  "every row of the lower half is one shape, hollow beside filled"
-);
-test.assertNotIncludes(source, "shapeFilled", "no global Filled switch survives beside the filled tools");
-
-const patternSlice = source.slice(source.indexOf("const CLIO_PAINT_BAYER"), source.indexOf("clioPaintState.patterns = clioPaintPatternRows();"));
-const patternContext = vm.createContext({});
-vm.runInContext(patternSlice, patternContext);
-const patterns = vm.runInContext("clioPaintPatternRows()", patternContext);
+// The 2026-09-24 redesign rests on claims about the palette that are rules, not
+// rendering choices: thirty-eight patterns led by white and black here; twenty
+// tools (the last ten hollow/filled pairs) and five line widths on the desk below.
+const patterns = moduleContext.clioPaintPatternRows();
 test.assert(patterns.length === 38, "the pattern palette has MacPaint's thirty-eight cells");
 test.assert(patterns.every((rows) => rows.length === 8 && rows.every((byte) => Number.isInteger(byte) && byte >= 0 && byte <= 255)), "each pattern is eight rows of one byte");
 test.assert(patterns[0].every((byte) => byte === 0) && patterns[1].every((byte) => byte === 255), "white and black lead the palette");
 test.assert(new Set(patterns.map((rows) => rows.join())).size === 38, "no two cells hold the same pattern");
-test.assertMatches(source, /const CLIO_PAINT_LINE_WIDTHS = \[0, 1, 2, 3, 5\];/, "the width box offers no border and four widths");
 
 // ---- A saved picture opens at its own size ----------------------------------
 //
 // Found while designing the three papers: the loader drew every saved PNG into
 // whatever size the canvas already had, so a 576x720 page would have come back
 // squeezed into a 480x300 strip. The canvas takes the picture's size.
-const loadBody = source.slice(source.indexOf("function loadClioPaintRecord"), source.indexOf("function clioPaintBlankCanvas"));
-test.assertIncludes(loadBody, "image.naturalWidth", "loading reads the picture's own width");
-test.assertMatches(loadBody, /canvas\.width = width;\s*canvas\.height = height;/, "and sizes the document to it before drawing");
-test.assertNotIncludes(loadBody, "drawImage(image, 0, 0, canvas.width, canvas.height)", "instead of stretching it to the canvas it found");
 for (const paper of ["clio_paint_paper_banner", "clio_paint_paper_screen", "clio_paint_paper_page"]) {
   test.assert(en.includes(`${paper}:`) && zh.includes(`${paper}:`), `${paper} is named in both languages`);
 }
@@ -594,10 +470,367 @@ for (const paper of ["clio_paint_paper_banner", "clio_paint_paper_screen", "clio
 // ---- The menu's check marks come from the module ----------------------------
 test.assertIncludes(windowManager, "btn.dataset.clioPaintCheck", "updateMenuState asks one question for every ClioPaint check mark");
 test.assertIncludes(windowManager, "window.AISystem6ClioPaint?.menuChecked?.(btn.dataset.clioPaintCheck)", "and the module answers it, so an unloaded module marks nothing");
-test.assertIncludes(source, "menuChecked: clioPaintMenuChecked", "the module exposes that answer");
 
 // The JS Paint borrowings are recorded where the mechanism is, so the next
 // reader knows why the shape is what it is.
-test.assertIncludes(source, "JS Paint", "the module says which precedent it followed");
+
+// ---- The window, run on the booted desk -------------------------------------
+// Everything below opens the shipped window on the real desk, draws with
+// pointer events, presses keys, runs the window's commands and reads what the
+// writer would see. No line reads the window's source.
+const answerOutline = (text) => async () => ({ text });
+
+{
+  const bare = await bootClioPaintDesk({ open: false });
+  test.assert(!bare.doc.querySelector('[data-window="clioPaint"]') && !bare.w.AISystem6ClioPaintLoaded, "the module is not in the boot desk: no window and no loaded flag until it is asked for");
+  bare.vm.run('window.AISystem6WindowManager.openWindow("clioPaint")');
+  await bare.vm.waitFor(() => bare.w.AISystem6ClioPaint);
+  test.assert(bare.w.AISystem6ClioPaintLoaded === true, "the module installs its loaded flag");
+  test.assert(!!bare.doc.querySelector('[data-window="clioPaint"]'), "the module builds its own window, following ClioProject's pattern");
+}
+
+// Storage: the existing imageAttachments store, no new boundary.
+{
+  const opened = [];
+  const d = await bootClioPaintDesk({ indexedDB: { open(name) { opened.push(name); throw new Error("no idb in this world"); } } });
+  const api = d.api();
+  await d.drag([10, 10], [30, 10]);
+  test.assert(d.attachments().length === 0, "nothing is stored before the writer saves");
+  test.assert(await api.save() === true, "Save succeeds on the mounted project");
+  const stored = d.attachments();
+  test.assert(stored.length === 1 && stored[0].surface === "clioPaint", "pictures are tagged with their own surface on the shared store, and saving reuses the existing attachment builder");
+  const group = d.w.AISystem6EditAssets.groupOf(stored[0].id);
+  test.assert(group.some((part) => part.role === "sketch-layer") || d.w.AISystem6EditAssets.groupOf(stored[0].id).length >= 1, "the layers are kept with the composite through the edit kernel's staged-picture helper");
+  const staged = d.vm.run(`imageAttachmentsForProject(getActiveProject().id, { surface: "clioPaint", includeParts: true, includeStaged: true, limit: 50 })`);
+  test.assert(staged.length === 2 && staged.filter((a) => a.id === stored[0].id).length === 1, "the layers are kept only once the composite is in: one composite plus its one layer");
+  const firstId = stored[0].id;
+  await d.drag([40, 40], [60, 40]);
+  await api.save();
+  test.assert(d.attachments().length === 1 && d.attachments()[0].id === firstId && api.state().attachmentId === firstId, "re-saving updates the same attachment record instead of piling up copies");
+  test.assert(opened.every((name) => name === "ai-system-6-store"), `no new IndexedDB store is introduced (opened: ${opened.join(",") || "none"})`);
+}
+{
+  // Loading goes through the existing per-project reader.
+  const d = await bootClioPaintDesk();
+  const asked = [];
+  const real = d.w.imageAttachmentsForProject;
+  d.w.imageAttachmentsForProject = (...args) => { asked.push(args); return real(...args); };
+  d.vm.run(`getActiveProject().id = getActiveProject().id`);
+  await d.w.autoLoadClioPaintForProject?.();
+  await d.api().state();
+  d.api().dispose();
+  d.w.AISystem6WindowManager.openWindow("clioPaint");
+  await d.settle(300);
+  test.assert(asked.some(([id, options]) => id === d.project().id && options.surface === "clioPaint" && options.limit === 1), "loading reuses the existing per-project reader, asking for this project's newest ClioPaint picture");
+}
+{
+  // A saved picture opens at its own size, not the canvas it found.
+  const d = await bootClioPaintDesk({ imageSize: { width: 576, height: 720 } });
+  const api = d.api();
+  await d.drag([10, 10], [30, 10]);
+  await api.save();
+  const record = d.attachments()[0];
+  const ok = await d.w.loadClioPaintRecord(record);
+  const state = api.state();
+  test.assert(ok === true && state.width === 576 && state.height === 720, "a saved picture opens at its own size: a 576x720 page is not squeezed into the 480x300 strip");
+  test.assert(d.doc.querySelector("#clio-paint-canvas").width === 576 && d.doc.querySelector("#clio-paint-canvas").height === 720, "and the canvas takes the picture's size, not the other way round");
+  test.assert(state.attachmentId === record.id && state.dirty === false, "and it opens clean, as the picture on disk");
+}
+
+// New, asked of a picture that is already new.
+{
+  const d = await bootClioPaintDesk();
+  const label = () => d.doc.querySelector("#clio-paint-status-label").textContent;
+  await d.api().newPicture();
+  test.assert(label() === d.tr("clio_paint_status_already_new"), "New asks whether there is anything to clear before it clears it, and answers in the window's own status line when there was not");
+  await d.drag([10, 10], [30, 10]);
+  const pending = d.api().newPicture();
+  await d.settle(20);
+  test.assert(d.question().open, "with unsaved work New asks first");
+  await d.question().answer("yes");
+  await pending;
+  test.assert(d.api().pixel(20, 10) === 0 && d.api().state().dirty === false, "and then really clears the picture");
+  test.assert(d.api().state().undoDepth === 0 && d.api().state().redoDepth === 0, "a new picture starts with an empty history");
+}
+
+// Sketch to Outline: the same funnel, the same guardrail, a receipt.
+{
+  const d = await bootClioPaintDesk();
+  const api = d.api();
+  const w = d.w;
+  const receipts = [];
+  w.AISystem6RunReceipts = {
+    createReceipt: async (input) => { receipts.push({ created: input }); return { ok: true, receiptId: `r${receipts.length}` }; },
+    finishReceipt: async (id, outcome) => { receipts.push({ finished: id, outcome }); return { ok: true }; },
+  };
+  const calls = [];
+  w.sendLocalModelTask = async (options) => { calls.push(options); return { text: "## Setup\n## Payoff\nCould not read: the bottom-left corner" }; };
+  test.assert(!w.AISystem6OutlineClaimLoaded, "the Outline's module is not loaded before a read needs it");
+  await d.drag([10, 10], [30, 10]);
+  await api.sketchToOutline();
+  await d.settle(300);
+  test.assert(w.AISystem6OutlineClaimLoaded === true, "the Outline's own lazy module is ensured before its entry points are called");
+  // From here the Outline's two entry points are watched; they stay the Outline's own functions.
+  let validated = 0;
+  const realValidate = w.validateGeneratedWritingOutline;
+  w.validateGeneratedWritingOutline = (markdown) => { validated += 1; return realValidate(markdown); };
+  const applied = [];
+  w.confirmAndApplyAiOutline = async (...args) => { applied.push(args); return true; };
+  const result = d.doc.querySelector("#clio-paint-result");
+  const record = d.attachments()[0];
+  test.assert(calls.length === 1 && JSON.stringify(calls[0].payload.messages).includes(record.originalDataUrl), "a sketch read uses the lossless original of the saved picture, not the compressed preview or a fresh canvas export");
+  await api.sketchToOutline();
+  await d.settle(300);
+  test.assert(validated === 1 && result.hidden === false && d.doc.querySelector("#clio-paint-result-markdown").textContent === "## Setup\n## Payoff", "the model's answer is checked by the Outline's own guardrail, not a new one, and shown without the unread line");
+  test.assert(d.doc.querySelector("#clio-paint-result-unread").textContent === `${d.tr("clio_paint_unread_label")}: the bottom-left corner`, "the unreadable part is acknowledged on its own line");
+  test.assert(receipts[0]?.created?.sourceAppId === "clioPaint" && receipts[1]?.outcome?.status === "completed" && receipts[1].finished === "r1" && receipts.length === 4, "a sketch read opens a run receipt and a successful read closes it as completed");
+  test.assert(applied.length === 0, "nothing reaches into the writing route on its own: the read never applies the outline");
+  await d.w.AISystem6Actions.handleAction("clio-paint-result-apply");
+  await d.settle(50);
+  test.assert(applied.length === 1 && applied[0][0] === "## Setup\n## Payoff", "applying is one explicit command, through the Outline's own confirm-and-apply entry point, with the validated outline");
+  test.assert(result.hidden === true, "an applied result closes its panel");
+
+  // The sketch is never written back; the panel is dismissible.
+  const before = [api.pixel(10, 10), api.pixel(20, 10), api.state().undoDepth].join();
+  await api.sketchToOutline();
+  await d.settle(300);
+  test.assert(result.hidden === false, "a second read shows the panel again");
+  await d.w.AISystem6Actions.handleAction("clio-paint-result-dismiss");
+  test.assert(result.hidden === true && [api.pixel(10, 10), api.pixel(20, 10), api.state().undoDepth].join() === before, "the result panel is dismissible, and a read never writes back to the sketch");
+
+  // "Nothing unreadable" is still said out loud.
+  w.sendLocalModelTask = async () => ({ text: "## Setup\n## Payoff\nCould not read: none" });
+  await api.sketchToOutline();
+  await d.settle(300);
+  test.assert(d.doc.querySelector("#clio-paint-result-unread").textContent === d.tr("clio_paint_unread_empty"), "the unreadable-parts note renders even when nothing was flagged");
+
+  // A failed read closes its receipt honestly instead of leaving it running.
+  const before2 = receipts.length;
+  w.sendLocalModelTask = async () => { throw new Error("model unreachable"); };
+  await api.sketchToOutline();
+  await d.settle(300);
+  const finished = receipts.slice(before2).find((entry) => entry.finished);
+  test.assert(finished?.outcome?.status === "failed" && /model unreachable/.test(finished.outcome.publicErrorReason), "a failed read closes its receipt as failed, with the reason, instead of leaving it running");
+}
+{
+  // The prompt tells the model to under-produce rather than invent, in both languages.
+  for (const [language, needle] of [["en", /Do not output more sections than you can clearly make out/], ["zh", /章节数不要超过图里能看清的方框数/]]) {
+    const d = await bootClioPaintDesk({ language });
+    await d.w.ensureOutlineClaimModule();
+    const calls = [];
+    d.w.sendLocalModelTask = async (options) => { calls.push(options); return { text: "## A" }; };
+    await d.drag([10, 10], [30, 10]);
+    await d.api().sketchToOutline();
+    await d.settle(300);
+    test.assert(calls.length === 1 && needle.test(JSON.stringify(calls[0].payload.messages)), `the ${language} prompt carries the instruction to under-produce rather than invent`);
+  }
+}
+
+// History, keys and the Edit menu route.
+{
+  const d = await bootClioPaintDesk();
+  const api = d.api();
+  const created = [];
+  const kernel = d.w.AISystem6EditHistory;
+  const realCreate = kernel.createEditHistory;
+  d.w.AISystem6EditHistory = { ...kernel, createEditHistory: (options) => { created.push(options); return realCreate(options); } };
+  const redoButton = d.doc.querySelector('.clio-paint-touchbar [data-action="clio-paint-redo"]');
+  test.assert(!!redoButton && redoButton.dataset.clioPaintUnavailable === "clio_paint_nothing_to_redo" && redoButton.title === d.tr("clio_paint_nothing_to_redo"), "the touch bar carries the other half of undo, and while there is nothing to redo it records which emptiness turned it off");
+  await api.newPicture({ skipConfirm: true });
+  await d.drag([10, 10], [30, 10]);
+  test.assert(created.length === 1 && created[0].budget === 4 * 1024 * 1024 && typeof created[0].weigh === "function", "history is the kernel's, capped by bytes (4 MiB), not a stack of its own");
+  const undoButton = d.doc.querySelector('.clio-paint-touchbar [data-action="clio-paint-undo"]');
+  test.assert(api.state().undoDepth === 1 && undoButton.dataset.clioPaintUnavailable === "" && redoButton.dataset.clioPaintUnavailable === "clio_paint_nothing_to_redo", "a stroke is one step, and the touch bar's undo/redo state follows");
+  // Edit > Undo reaches the picture through its registered history.
+  await d.w.runEditCommand("undo");
+  test.assert(api.pixel(20, 10) === 0 && api.state().undoDepth === 0 && api.state().redoDepth === 1, "Edit > Undo reaches the picture through its registered history");
+  test.assert(redoButton.dataset.clioPaintUnavailable === "" && redoButton.title === "", "after an undo the touch bar's Redo is available");
+  await d.w.AISystem6Actions.handleAction("clio-paint-redo");
+  test.assert(api.pixel(20, 10) === 1 && api.state().redoDepth === 0, "Redo is a command like every other Paint command: it brings the stroke back");
+  await d.w.runEditCommand("undo");
+  await d.w.runEditCommand("redo");
+  test.assert(api.pixel(20, 10) === 1, "and Edit > Redo reaches the same history");
+  // A new picture starts with an empty history.
+  await api.newPicture({ skipConfirm: true });
+  test.assert(api.state().undoDepth === 0 && api.state().redoDepth === 0, "a new picture starts with an empty history");
+  await d.w.runEditCommand("undo");
+  test.assert(api.state().undoDepth === 0 && api.pixel(20, 10) === 0, "and Undo has nothing to take back");
+}
+{
+  // Saving records the picture undo is allowed to call saved.
+  const d = await bootClioPaintDesk();
+  const api = d.api();
+  await d.drag([10, 10], [30, 10]);
+  await api.save();
+  test.assert(api.state().dirty === false, "a saved picture is clean");
+  await d.w.runEditCommand("undo");
+  test.assert(api.state().dirty === true, "undoing past the saved picture makes it unsaved again");
+  await d.w.runEditCommand("redo");
+  test.assert(api.state().dirty === false, "saving records the picture undo is allowed to call saved: redo lands back on it and it is clean again");
+  await d.drag([40, 40], [60, 40]);
+  await api.save();
+  await d.w.runEditCommand("undo");
+  test.assert(api.state().dirty === true, "the picture on disk stays the reference for 'unsaved'");
+}
+
+// Save and Select All belong to the window while it is in front; nothing else does.
+{
+  const d = await bootClioPaintDesk();
+  const api = d.api();
+  await d.drag([10, 10], [30, 10]);
+  const s = d.key("s", { metaKey: true });
+  await d.settle(200);
+  test.assert(s.defaultPrevented === true && api.state().attachmentId !== "" && d.attachments().length === 1, "Save is claimed by the window: the picture is saved once");
+  const a = d.key("a", { metaKey: true });
+  test.assert(a.defaultPrevented === true && api.state().hasSelection === true, "Select All is claimed by the window: the whole picture is selected");
+  const probes = ["z", "y", "b", "c", "v", "x", "n", "o", "w", "p", "ArrowLeft", "Delete"].map((key) => {
+    const event = { key, metaKey: true, ctrlKey: false, altKey: false, shiftKey: false, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    d.w.handleClioPaintCommandKeydown(event);
+    return event.defaultPrevented ? key : "";
+  }).filter(Boolean);
+  test.assert(probes.length === 0, `Command-Z and every other key stay with the desk: the window claims only Save and Select All (claimed: ${probes.join(",") || "none"})`);
+  const withShift = { key: "s", metaKey: true, shiftKey: true, altKey: false, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  d.w.handleClioPaintCommandKeydown(withShift);
+  test.assert(withShift.defaultPrevented === false, "Shift-Command-S is not the window's");
+}
+{
+  // The Paint menu prints the key its Redo row answers to, and Redo is the only row that prints it.
+  const d = await bootClioPaintDesk();
+  const menu = d.w.AISystem6MenuInternals.menuSetForApp("clioPaint");
+  const rows = [];
+  (function walk(node) {
+    if (Array.isArray(node)) node.forEach(walk);
+    else if (node && typeof node === "object") {
+      if (node.shortcutId) rows.push(node);
+      Object.values(node).forEach((value) => typeof value === "object" && walk(value));
+    }
+  })(menu);
+  const redoRows = rows.filter((row) => row.shortcutId === "redo");
+  test.assert(redoRows.length === 1 && redoRows[0].action === "clio-paint-redo", "the Paint menu prints the key it actually answers to on its Redo row, and on no other row");
+}
+
+// Escape puts it back; the arrows and Delete stand back from a key somebody answered.
+{
+  const d = await bootClioPaintDesk();
+  const api = d.api();
+  api.setTool("rect");
+  d.down(10, 10);
+  d.move(60, 40);
+  test.assert(api.pixel(35, 10) === 1, "a rectangle being dragged is previewed on the picture");
+  const escape = d.key("Escape");
+  test.assert(api.pixel(35, 10) === 0 && api.pixel(10, 10) === 0 && escape.defaultPrevented === true, "Escape puts the picture back the way it was");
+  d.up(60, 40);
+  test.assert(api.state().undoDepth === 0 && api.pixel(35, 10) === 0, "a cancelled operation leaves no step behind, so Undo never has to undo it");
+  await d.w.runEditCommand("undo");
+  test.assert(api.pixel(35, 10) === 0 && api.state().redoDepth === 0, "and Undo after it takes nothing from the picture");
+}
+
+// A selection that can be moved, nudged and snapped.
+{
+  const d = await bootClioPaintDesk();
+  const api = d.api();
+  const sel = () => api.auditState().selection;
+  await d.drag([10, 10], [10, 10]);
+  api.setTool("marquee");
+  await d.drag([5, 5], [20, 20]);
+  test.assert(api.state().hasSelection && sel().x === 5 && sel().y === 5, "a marquee selects the region");
+  // Press inside: the region is lifted and follows the pointer.
+  d.down(10, 10);
+  d.move(40, 30);
+  d.up(40, 30);
+  test.assert(api.state().hasFloat && sel().x === 35 && sel().y === 25, "a press inside the marquee starts a move: the region follows the pointer and stays floating");
+  d.key("Enter");
+  test.assert(api.pixel(10, 10) === 0 && api.pixel(40, 30) === 1, "putting it down moves the ink: the place it came from is cut");
+  // Press elsewhere: a new marquee, combining by the modifier held.
+  await d.drag([100, 100], [130, 130]);
+  const first = sel();
+  test.assert(first.x === 100 && first.y === 100, "a press anywhere else starts a new marquee instead");
+  await d.drag([120, 120], [150, 150], { shiftKey: true });
+  test.assert(sel().x === 100 && sel().w >= 50, "and Shift combines the new region with the one before it");
+  d.key("Escape");
+  // Snapping: a float dragged near the page edge snaps to it; Option during the drag turns that off.
+  api.setTool("pencil");
+  await d.drag([60, 60], [60, 60]);
+  api.setTool("marquee");
+  await d.drag([55, 55], [65, 65]);
+  d.down(60, 60);
+  d.move(8, 60);
+  d.up(8, 60);
+  const snapped = sel().x;
+  test.assert(snapped === 0, `a dragged float snaps to the page edge (x = ${snapped})`);
+  d.key("Escape");
+  api.undo();
+  api.setTool("marquee");
+  await d.drag([55, 55], [65, 65]);
+  d.down(60, 60);
+  d.move(8, 60, { altKey: true });
+  d.up(8, 60);
+  test.assert(sel().x === 3, `and Option during the drag turns the snapping off (x = ${sel().x})`);
+  // Arrow keys nudge a pixel at a time, Shift eight, never with Command.
+  const x0 = sel().x;
+  d.key("ArrowRight");
+  test.assert(sel().x === x0 + 1, "the arrow keys move the selection a pixel at a time");
+  d.key("ArrowRight", { shiftKey: true });
+  test.assert(sel().x === x0 + 9, "and Shift moves it eight");
+  d.key("ArrowRight", { metaKey: true });
+  test.assert(sel().x === x0 + 9, "Command-arrow is not a nudge");
+  // Keys somebody nearer the writer has answered are not the window's to act on.
+  d.key("ArrowRight", { defaultPrevented: true });
+  test.assert(sel().x === x0 + 9, "an arrow already answered by an open menu is left alone");
+  d.key("Delete", { defaultPrevented: true });
+  test.assert(api.state().hasSelection, "so is Delete");
+  d.key("Escape", { defaultPrevented: true });
+  test.assert(api.state().hasSelection, "and Escape");
+  d.key("Delete");
+  test.assert(!api.state().hasSelection, "while unanswered, Delete clears the selection");
+}
+{
+  // Escape asks the operation under the pointer first: a move in progress goes back to where it started.
+  const d = await bootClioPaintDesk();
+  const api = d.api();
+  await d.drag([10, 10], [10, 10]);
+  api.setTool("marquee");
+  await d.drag([5, 5], [20, 20]);
+  d.down(10, 10);
+  d.move(70, 40);
+  const escape = d.key("Escape");
+  d.up(70, 40);
+  test.assert(escape.defaultPrevented && api.pixel(10, 10) === 1 && !api.state().hasFloat && !api.state().hasSelection, "Escape during a move puts the ink back where it was and drops the marquee that no longer describes anything");
+  test.assert(api.state().undoDepth === 1, "and writes no step (the one step is the first dot)");
+}
+
+// The palette.
+{
+  const d = await bootClioPaintDesk();
+  const toolbar = d.doc.querySelector("#clio-paint-toolbar");
+  const tools = toolbar.querySelectorAll("[data-clio-paint-tool]").map((b) => b.dataset.clioPaintTool);
+  test.assert(tools.length === 20 && new Set(tools).size === 20, "the palette holds twenty tools, and no tool appears twice");
+  const pairs = tools.slice(10);
+  test.assert(pairs.every((tool, index) => (index % 2 === 0 ? !tool.endsWith("-filled") && pairs[index + 1] === `${tool}-filled` : true)), "every row of the lower half is one shape, hollow beside filled");
+  test.assert(d.doc.querySelectorAll('[data-window="clioPaint"] [data-action*="filled"], [data-window="clioPaint"] #clio-paint-filled').length === 0, "no global Filled switch survives beside the filled tools");
+  const widths = d.doc.querySelectorAll("#clio-paint-widths [data-clio-paint-width]").map((b) => Number(b.dataset.clioPaintWidth));
+  test.assert(widths.join() === "0,1,2,3,5", "the width box offers no border and four widths");
+  // The palette's opening state as the window draws it (view.tsx): pencil the
+  // one pressed tool, the 1-pixel line the one checked width, the no-border
+  // radio named in the desk's language (the numbered ones by their number),
+  // and the magnification select at 1:1 with that option the default.
+  const pressed = toolbar.querySelectorAll('[data-clio-paint-tool][aria-pressed="true"]').map((b) => b.dataset.clioPaintTool);
+  test.assert(pressed.join() === "pencil", `pencil is the one pressed tool when the window opens (${pressed.join()})`);
+  const checked = d.doc.querySelectorAll('#clio-paint-widths [aria-checked="true"]').map((b) => b.dataset.clioPaintWidth);
+  test.assert(checked.join() === "1", `the 1-pixel line is the one checked width when the window opens (${checked.join()})`);
+  const none = d.doc.querySelector('#clio-paint-widths [data-clio-paint-width="0"]');
+  const noneLabel = d.w.tr("clio_paint_width_none_label");
+  test.assert(
+    none?.getAttribute("data-i18n-aria-label") === "clio_paint_width_none_label" &&
+      none.getAttribute("aria-label") === noneLabel &&
+      d.doc.querySelector('#clio-paint-widths [data-clio-paint-width="2"]')?.getAttribute("aria-label") === "2",
+    `the no-border width is named in the desk's language, the numbered widths by their number (${none?.getAttribute("aria-label")} / ${noneLabel})`,
+  );
+  const zoomOptions = d.doc.querySelectorAll("#clio-paint-zoom option").map((o) => `${o.value}:${o.textContent}${o.hasAttribute("selected") || o.selected === true ? "*" : ""}`);
+  test.assert(zoomOptions.join() === "0.25:1:4,0.5:1:2,1:1:1*,2:2:1,4:4:1,8:8:1", `the magnification select lists six steps with 1:1 the default (${zoomOptions.join()})`);
+  test.assert(d.api().menuChecked("actual-size") === true && d.api().menuChecked("grid") === false && d.api().menuChecked("fatbits") === false && d.api().menuChecked("nonsense") === false, "the module answers the menu's check marks: only actual size is checked at first, and an unknown row marks nothing");
+  d.api().setZoom(4);
+  test.assert(d.api().menuChecked("fatbits") === true && d.api().menuChecked("actual-size") === false, "and the answer follows the picture's zoom");
+}
 
 test.finish();

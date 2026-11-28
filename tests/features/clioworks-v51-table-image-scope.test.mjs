@@ -6,6 +6,7 @@
 // context sufficiency). Drives the REAL port with the same faithful engine
 // double as CW51-04.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clioworks-v51-table-image-scope");
@@ -18,7 +19,8 @@ const context = {
   crypto: { randomUUID: () => `op-${Math.random().toString(36).slice(2, 10)}` },
 };
 context.globalThis = context; context.window = context;
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 vm.runInContext(frameSession, context, { filename: "frame-session.vm.js" });
 vm.runInContext(portSource, context, { filename: "chart-frame-port.vm.js" });
 const frames = context.window.ClioWorksFrames;

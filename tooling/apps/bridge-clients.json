@@ -1,0 +1,6 @@
+{
+  "note": "Bridge clients an app may carry besides the current packages/app-kit/ais6-bridge.js: earlier kit-1 clients that a pinned app already vendors. A pinned tree is not rewritten when the kit client gains an additive method, so its older copy stays allow-listed by hash. Add a hash only when the kit client changes; never remove one an app in apps.lock.json still carries.",
+  "accepted": [
+    { "sha256": "a9017e13d24746fc7dc5f7aa5dd74030b308c33d780d19ea1dc6591e80702ccc", "since": "kit 1, phase 0 (plaintext v1.0.0)" }
+  ]
+}

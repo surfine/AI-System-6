@@ -1,3 +1,4 @@
+// @ts-check
 // The shape of speech — structure only, never a word.
 //
 // Ten minutes of talking arrives as one unbroken run: no paragraphs, no list
@@ -46,16 +47,19 @@ const DICTATION_SHAPE_MAX_SENTENCES = 4;
 const DICTATION_SHAPE_MAX_CHARS = 180;
 
 // Everything this shaper is allowed to add, and the only thing it adds.
+/** @param {any} [text] */
 function dictationShapeSignature(text) {
   return String(text ?? "").replace(/\n/g, "");
 }
 
 // The gate. Remove the structure and the two texts must be the same text.
+/** @param {any} [source] @param {any} [shaped] */
 function dictationShapeIsVerbatim(source, shaped) {
   return dictationShapeSignature(shaped) === dictationShapeSignature(source);
 }
 
 // Slices only — the parts concatenate back into the segment exactly.
+/** @param {any} [segment] */
 function dictationShapeSentences(segment) {
   const sentences = [];
   let start = 0;
@@ -72,6 +76,7 @@ function dictationShapeSentences(segment) {
 // One sentence finds its line. Items and questions get their own; ordinary
 // prose collects into the paragraph above it until the speaker turns away from
 // the subject or the paragraph simply gets long.
+/** @param {any} [lines] @param {any} [sentence] */
 function dictationShapePlace(lines, sentence) {
   const head = sentence.replace(/^\s+/, "");
   const previous = lines[lines.length - 1];
@@ -103,15 +108,17 @@ function dictationShapePlace(lines, sentence) {
 }
 
 // A stretch with no line break in it already.
+/** @param {any} [segment] */
 function dictationShapeSegment(segment) {
   if (!segment.trim()) return segment;
+  /** @type {any} */
   const lines = [];
   for (const sentence of dictationShapeSentences(segment)) {
     for (const piece of sentence.split(dictationShapeEnumeratorInline)) {
       if (piece) dictationShapePlace(lines, piece);
     }
   }
-  return lines.map((line, index) => {
+  return lines.map((/** @type {any} */ line, /** @type {any} */ index) => {
     if (!index) return line.text;
     const previous = lines[index - 1];
     // Counted items sit together, and an answer sits under its question. A
@@ -126,6 +133,7 @@ function dictationShapeSegment(segment) {
 // between them is shaped on its own and the break stays where it was. That is
 // also why running this twice cannot change anything the first run decided —
 // every decision reads only the stretch it is inside.
+/** @param {any} [text] */
 function dictationShapeRun(text) {
   return String(text ?? "")
     .split(/(\n+)/)
@@ -137,6 +145,7 @@ function dictationShapeRun(text) {
 
 // The one door. Returns the shaped text, or null when shaping would have
 // touched the words — in which case the caller must land nothing and say so.
+/** @param {any} [source] */
 function shapeDictationText(source) {
   const text = String(source ?? "");
   let shaped;
@@ -149,6 +158,7 @@ function shapeDictationText(source) {
 }
 
 // How many blocks the writer got, for the line that reports what happened.
+/** @param {any} [text] */
 function dictationShapeBlockCount(text) {
   return String(text ?? "").split(/\n{2,}/).filter((block) => block.trim()).length;
 }

@@ -1,9 +1,12 @@
+// @ts-check
+(() => {
 // Feature module: file-disk.
 
 // Loaded before app.js as a classic script; shares the AI System 6 global scope.
 
 
 
+/** @param {any} [name] */
 function fileDiskKindFromName(name) {
   const ext = (name.match(/\.([^.]+)$/)?.[1] || "").toLowerCase();
   if (["aac", "aif", "aiff", "amr", "caf", "flac", "m4a", "mp3", "oga", "ogg", "opus", "wav", "webm"].includes(ext)) return "audio";
@@ -16,8 +19,9 @@ function fileDiskKindFromName(name) {
   return "text";
 }
 
+/** @param {any} [kind] */
 function fileDiskKindLabel(kind) {
-  return t({
+  return tr(/** @type {Record<string, string>} */ ({
     table: "file_disk_kind_table",
     pdf: "file_disk_kind_pdf",
     ocr: "file_disk_kind_ocr",
@@ -26,15 +30,17 @@ function fileDiskKindLabel(kind) {
     document: "file_disk_kind_document",
     audio: "file_disk_kind_audio",
     text: "file_disk_kind_text",
-  }[kind] || "file_disk_kind_text");
+  })[kind] || "file_disk_kind_text");
 }
 
+/** @param {any} [name] */
 function mountedFileChunks(name) {
   return ragChunks.filter((chunk) =>
     chunk.source === name && chunk.projectId === activeProjectId && !chunk.fromProjectReference
   );
 }
 
+/** @param {any} [file] @param {any} [text] @param {any} [chunks] */
 function buildMountedFileDiagnostic(file, text, chunks) {
   const value = String(text || "");
   const readable = value.match(/[\p{Script=Han}\p{L}\p{N}]/gu)?.length || 0;
@@ -55,15 +61,7 @@ function buildMountedFileDiagnostic(file, text, chunks) {
   };
 }
 
-function diagnosticWarningLabel(warning) {
-  return t({
-    short: "file_disk_warn_short",
-    unreadable: "file_disk_warn_unreadable",
-    replacement: "file_disk_warn_replacement",
-    no_chunks: "file_disk_warn_no_chunks",
-  }[warning] || "file_disk_warning");
-}
-
+/** @param {any} [name] */
 function mountedFileDiagnostic(name) {
   const report = mountedTextDisk.fileDiagnostics[name];
   if (report) return report;
@@ -71,196 +69,28 @@ function mountedFileDiagnostic(name) {
   return buildMountedFileDiagnostic({ name, size: 0 }, mountedTextDisk.fileBodies[name] || "", chunks);
 }
 
-function compactFileDiskCount(value) {
-  const count = Number(value || 0);
-  if (count >= 1000000) return `${(count / 1000000).toFixed(1)}M`;
-  if (count >= 1000) return `${(count / 1000).toFixed(1)}K`;
-  return String(count);
-}
+// The Text Disk window (the mounted-file grid, its row gestures, the
+// Do Selected control and the empty/status cells) is TypeScript:
+// packages/desk-islands/src/windows/text-disk/window.ts, built into
+// app/islands/desk-text-disk.js and installed right after the Preact runtime. What
+// stays here is the record layer this file and the rest of the desk share:
+// the mounted disk, the diagnostic model, ejection, removal to Trash and the
+// add-to-project operation.
 
-function mountedFileMeta(report) {
-  return t("file_disk_meta", compactFileDiskCount(report.chars), report.chunks || 0);
-}
-
-function mountedFileDiagnosticTitle(name, report) {
-  const lines = [
-    name,
-    `${fileDiskKindLabel(report.kind)} · ${report.bytes || 0} bytes`,
-    t("file_disk_meta", report.chars || 0, report.chunks || 0),
-  ];
-  if (report.warnings?.length) {
-    lines.push(`${t("file_disk_warning")}: ${report.warnings.map(diagnosticWarningLabel).join(", ")}`);
-  }
-  return lines.join("\n");
-}
-
+/** @param {any} [failures] @param {any} [limit] */
 function formatFileDiskFailureSummary(failures, limit = 3) {
   if (!failures.length) return "";
   return failures
     .slice(0, limit)
-    .map((failure) => t("file_disk_file_failed", failure.name, failure.message))
+    .map((/** @type {any} */ failure) => tr("file_disk_file_failed", failure.name, failure.message))
     .join("\n");
 }
 
+/** @param {any} [failures] */
 function formatFileDiskFailureTitle(failures) {
   return failures
-    .map((failure) => t("file_disk_file_failed", failure.name, failure.message))
+    .map((/** @type {any} */ failure) => tr("file_disk_file_failed", failure.name, failure.message))
     .join("\n");
-}
-
-function renderMountedTextDisk() {
-  const mountedChunkCount = getMountedTextDiskChunks().length;
-  const mounted = isProjectMounted && mountedChunkCount > 0 && mountedTextDisk.projectId === activeProjectId;
-  mountedTextDiskEl.hidden = !mounted;
-  const starter = document.querySelector("#desktop-file-floppy-starter");
-  if (starter) starter.hidden = mounted;
-  if (spineFileFloppyButtonEl) spineFileFloppyButtonEl.hidden = mounted;
-  indexFilesButton.textContent = fileDiskImportController ? t("cancel") : mounted ? t("add_to_text_disk") : t("mount");
-  const files = mounted ? mountedTextDisk.files : [];
-  const visibleNames = new Set(files);
-  Array.from(selectedMountedFileNames).forEach((name) => {
-    if (!visibleNames.has(name)) selectedMountedFileNames.delete(name);
-  });
-  if (selectedMountedFile && !selectedMountedFileNames.size && visibleNames.has(selectedMountedFile)) {
-    selectedMountedFileNames.add(selectedMountedFile);
-  }
-  textDiskCountEl.textContent = t("files_count", files.length);
-  textDiskGridEl.replaceChildren();
-
-  if (files.length) {
-    files.forEach((name) => {
-      const report = mountedFileDiagnostic(name);
-      const hasWarning = report.warnings?.length > 0;
-      const button = document.createElement("button");
-      button.type = "button";
-      button.draggable = true;
-      button.className = `finder-item${selectedMountedFileNames.has(name) || name === selectedMountedFile ? " is-selected" : ""}`;
-      button.dataset.dragType = "mounted-file";
-      button.dataset.id = name;
-      button.dataset.projectId = activeProjectId || "";
-      button.dataset.mountedFile = name;
-      button.innerHTML = html`
-        ${html.raw(renderSystemIcon("document", { size: "finder"}))}
-        <span>${name}</span>
-        <small>${mountedFileMeta(report)}</small>
-        ${html.raw(hasWarning ? html`<small>${html.raw(t("file_disk_warning"))}</small>` : "")}
-      `;
-      button.title = mountedFileDiagnosticTitle(name, report);
-      button.addEventListener("click", (event) => {
-        if (
-          !event.metaKey && !event.ctrlKey && !event.shiftKey
-          && selectedMountedFile === name
-          && selectedMountedFileNames.has(name)
-          && finderCoarsePointer()
-        ) {
-          openMountedTextFile(name);
-          return;
-        }
-        if (event.metaKey || event.ctrlKey) {
-          if (selectedMountedFileNames.has(name) && selectedMountedFileNames.size > 1) selectedMountedFileNames.delete(name);
-          else selectedMountedFileNames.add(name);
-        } else if (event.shiftKey && selectedMountedFile) {
-          const anchorIndex = files.indexOf(selectedMountedFile);
-          const itemIndex = files.indexOf(name);
-          selectedMountedFileNames.clear();
-          if (anchorIndex >= 0 && itemIndex >= 0) {
-            files.slice(Math.min(anchorIndex, itemIndex), Math.max(anchorIndex, itemIndex) + 1).forEach((fileName) => selectedMountedFileNames.add(fileName));
-          } else {
-            selectedMountedFileNames.add(name);
-          }
-        } else {
-          selectedMountedFileNames.clear();
-          selectedMountedFileNames.add(name);
-        }
-        selectedMountedFile = selectedMountedFileNames.has(name) ? name : selectedMountedFileNames.values().next().value || null;
-        const hintDetail = event.detail;
-        const hintAfterSelect = !event.metaKey && !event.ctrlKey && !event.shiftKey;
-        renderMountedTextDisk();
-        if (hintAfterSelect) {
-          const next = textDiskGridEl?.querySelector(`.finder-item.is-selected[data-mounted-file="${CSS.escape(name)}"]`);
-          revealSelectOpenTapHint(next, { detail: hintDetail });
-        }
-      });
-      button.addEventListener("dblclick", () => {
-        selectedMountedFileNames.clear();
-        selectedMountedFileNames.add(name);
-        selectedMountedFile = name;
-        renderMountedTextDisk();
-        openMountedTextFile(name);
-      });
-      textDiskGridEl.append(button);
-    });
-  } else {
-    // The insert controls sit above this grid in the same window, so a blank
-    // File Floppy only says what to do next.
-    const empty = document.createElement("div");
-    empty.className = "empty-folder-note empty-next-note file-floppy-empty-next";
-    empty.dataset.emptyNext = "1";
-    const text = document.createElement("p");
-    text.textContent = t("no_mounted_files");
-    empty.append(text);
-    textDiskGridEl.append(empty);
-  }
-
-  if (mounted) {
-    ragStatusEl.textContent = t("text_disk_mounted", files.length, mountedChunkCount);
-  } else {
-    ragStatusEl.textContent = t("no_text_disk_mounted");
-  }
-  syncTextDiskActionControls();
-
-  if (!getWindow("projects")?.classList.contains("is-hidden")) {
-    renderProjectDisks();
-  }
-  if (!getWindow("disk")?.classList.contains("is-hidden") && typeof renderStaticFinderWindow === "function") {
-    renderStaticFinderWindow("disk");
-  }
-  updateProjectLabels();
-  updateDocMapEntryButtons();
-  updateMenuState();
-}
-
-function syncTextDiskActionControls() {
-  const go = document.querySelector("#text-disk-more-go");
-  const select = document.querySelector("#text-disk-more");
-  if (!go || !select) return;
-  const mountedChunkCount = typeof getMountedTextDiskChunks === "function"
-    ? getMountedTextDiskChunks().length
-    : 0;
-  const mounted = !!isProjectMounted
-    && mountedChunkCount > 0
-    && mountedTextDisk.projectId === activeProjectId;
-  const needsMount = select.value === "write" || select.value === "eject";
-  const blocked = needsMount && !mounted;
-  go.disabled = blocked;
-  go.dataset.balloonHelpDisabled = blocked
-    ? "balloon_text_disk_mount_first"
-    : "balloon_text_disk_select_first";
-  go.classList.toggle("danger", !blocked && select.value === "eject");
-  go.classList.toggle("default", true);
-}
-
-function runTextDiskMoreAction() {
-  const select = document.querySelector("#text-disk-more");
-  const value = select?.value || "write";
-  const mountedChunkCount = typeof getMountedTextDiskChunks === "function"
-    ? getMountedTextDiskChunks().length
-    : 0;
-  const mounted = !!isProjectMounted
-    && mountedChunkCount > 0
-    && mountedTextDisk.projectId === activeProjectId;
-  if ((value === "write" || value === "eject") && !mounted) {
-    setStatus(t("balloon_text_disk_mount_first"));
-    return;
-  }
-  if (value === "write") {
-    addMountedTextDiskToProject();
-    return;
-  }
-  if (value === "eject") {
-    ejectTextDisk();
-    return;
-  }
 }
 
 function ejectTextDisk({ silent = false } = {}) {
@@ -284,11 +114,12 @@ function ejectTextDisk({ silent = false } = {}) {
   if (typeof closeReaderFileDocumentTabs === "function") closeReaderFileDocumentTabs();
   updateMenuState();
   if (!silent) {
-    setStatus(t("text_disk_ejected"));
-    saveDeskState();
+    setStatus(tr("text_disk_ejected"));
+    window.AISystem6DeskState.saveDeskState();
   }
 }
 
+/** @param {any} [fileNames] @param {any} [projectId] */
 function removeMountedFileChunks(fileNames, projectId = activeProjectId) {
   const names = new Set(Array.from(fileNames || []).map((name) => String(name || "")).filter(Boolean));
   if (!names.size) return 0;
@@ -308,6 +139,7 @@ function removeMountedFileChunks(fileNames, projectId = activeProjectId) {
   return removed;
 }
 
+/** @param {any} [fileNames] @param {any} [projectId] */
 function removeMountedFilesByName(fileNames, projectId = activeProjectId) {
   const names = new Set(Array.from(fileNames || []).map((name) => String(name || "")).filter(Boolean));
   if (!names.size || mountedTextDisk.projectId !== projectId) return 0;
@@ -332,7 +164,7 @@ function removeMountedFilesByName(fileNames, projectId = activeProjectId) {
 function removeSelectedMountedFile() {
   const names = selectedMountedFileNames.size ? [...selectedMountedFileNames] : selectedMountedFile ? [selectedMountedFile] : [];
   if (!names.some((name) => mountedTextDisk.files.includes(name))) {
-    setStatus(t("no_mounted_file_selected"));
+    setStatus(tr("no_mounted_file_selected"));
     return;
   }
 
@@ -343,7 +175,7 @@ function ejectSelectedMountedFile({ silent = false } = {}) {
   const names = selectedMountedFileNames.size ? [...selectedMountedFileNames] : selectedMountedFile ? [selectedMountedFile] : [];
   const mountedNames = names.filter((name) => mountedTextDisk.files.includes(name));
   if (!mountedNames.length) {
-    setStatus(t("no_mounted_file_selected"));
+    setStatus(tr("no_mounted_file_selected"));
     return 0;
   }
 
@@ -353,13 +185,14 @@ function ejectSelectedMountedFile({ silent = false } = {}) {
   selectedMountedFile = mountedTextDisk.files[0] || null;
   if (selectedMountedFile) selectedMountedFileNames.add(selectedMountedFile);
   renderMountedTextDisk();
-  saveDeskState();
+  window.AISystem6DeskState.saveDeskState();
   if (!silent) {
-    setStatus(mountedNames.length === 1 ? t("ejected_mounted_file", mountedNames[0]) : t("ejected_mounted_files", mountedNames.length));
+    setStatus(mountedNames.length === 1 ? tr("ejected_mounted_file", mountedNames[0]) : tr("ejected_mounted_files", mountedNames.length));
   }
   return mountedNames.length;
 }
 
+/** @param {any} [fileNames] */
 function removeMountedFilesToTrash(fileNames = []) {
   const names = [...new Set(Array.from(fileNames || []).filter((name) => mountedTextDisk.files.includes(name)))];
   if (!names.length) return 0;
@@ -368,7 +201,7 @@ function removeMountedFilesToTrash(fileNames = []) {
       projectId: activeProjectId,
       title: name,
       body: mountedTextDisk.fileBodies[name] || "",
-      originalPath: [projectDisplayName(getActiveProject()), t("mounted_text_disk")].filter(Boolean).join(" / "),
+      originalPath: [projectDisplayName(getActiveProject()), tr("mounted_text_disk")].filter(Boolean).join(" / "),
       originalType: "mountedFile",
       originalData: {
         name,
@@ -385,8 +218,8 @@ function removeMountedFilesToTrash(fileNames = []) {
   selectedMountedFile = mountedTextDisk.files[0] || null;
   renderMountedTextDisk();
   renderTrash();
-  saveDeskState();
-  setStatus(names.length === 1 ? t("removed_mounted_file", names[0]) : t("mounted_files_moved_trash", names.length));
+  window.AISystem6DeskState.saveDeskState();
+  setStatus(names.length === 1 ? tr("removed_mounted_file", names[0]) : tr("mounted_files_moved_trash", names.length));
   return names.length;
 }
 
@@ -394,7 +227,7 @@ async function addMountedTextDiskToProject() {
   const mountedChunks = getMountedTextDiskChunks();
 
   if (!mountedChunks.length || mountedTextDisk.projectId !== activeProjectId) {
-    setStatus(t("no_text_disk_to_save"));
+    setStatus(tr("no_text_disk_to_save"));
     return;
   }
 
@@ -403,7 +236,7 @@ async function addMountedTextDiskToProject() {
   );
 
   if (!files.length) {
-    setStatus(t("no_text_disk_to_save"));
+    setStatus(tr("no_text_disk_to_save"));
     return;
   }
 
@@ -456,10 +289,28 @@ async function addMountedTextDiskToProject() {
     // Disk document (ClioWorks N0).
     savedCount += (await window.AISystem6NativeBinaries?.keepFloppyDocuments(activeProjectId))?.length || 0;
     ejectTextDisk({ silent: true });
-    await loadActiveProjectReferences();
-    openWindow("projects");
-    setStatus(t("project_reference_saved", savedCount));
+    await window.AISystem6ProjectDisk.loadActiveProjectReferences();
+    window.AISystem6WindowManager.openWindow("projects");
+    setStatus(tr("project_reference_saved", savedCount));
   } catch (error) {
-    setStatus(t("project_reference_error", friendlyErrorDetail(error)));
+    setStatus(tr("project_reference_error", friendlyErrorDetail(error)));
   }
 }
+
+// File Floppy's coordination surface (P4 pre-B/B6): mounting, ejecting and
+// removing files on the Text Disk, plus their labels and failure copy.
+window.AISystem6Floppy = Object.freeze({
+  fileDiskKindLabel,
+  buildMountedFileDiagnostic,
+  mountedFileDiagnostic,
+  formatFileDiskFailureSummary,
+  formatFileDiskFailureTitle,
+  ejectTextDisk,
+  removeMountedFileChunks,
+  removeMountedFilesByName,
+  removeSelectedMountedFile,
+  ejectSelectedMountedFile,
+  removeMountedFilesToTrash,
+  addMountedTextDiskToProject,
+});
+})();

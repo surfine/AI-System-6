@@ -7,7 +7,6 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 import { connectWriteLeaseChannels, createWriteLeaseInstance } from "../helpers/write-lease-vm.mjs";
 
 const test = createFeatureTest("single-writer-race");
-const transactionsSource = read("app/core/storage-transactions.js");
 
 // Simultaneous acquisition with a stale read and a late rival claim: the
 // read-back fence leaves exactly one writer.
@@ -48,15 +47,14 @@ const transactionsSource = read("app/core/storage-transactions.js");
   test.assert(b.lease.isOwner() === true, "the rival claimant remains the only writer");
   test.assert(a.lease.isOwner() === false, "instance A never becomes a writer");
 
-  // A's storage boundary rejects writes because the STORED owner is not A.
-  vm.runInContext(transactionsSource, a.context);
+  // A's write fence rejects the memory-writer whose stored lease is gone.
   let rejected = null;
   try {
-    await a.context.window.AISystem6StorageTransactions.runTransaction({}, "keyval", "readwrite", () => {});
+    a.lease.assertCanWrite();
   } catch (error) {
     rejected = error;
   }
-  test.assert(rejected?.code === "READ_ONLY_INSTANCE", "the transaction fence rejects the memory-writer whose stored lease is gone");
+  test.assert(rejected?.code === "READ_ONLY_INSTANCE", "the fence rejects the memory-writer whose stored lease is gone");
 
   await b.lease.release();
 }

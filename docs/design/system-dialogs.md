@@ -62,7 +62,7 @@ which the writer reads when they look and never has to answer.
 
 | Where | Why it stays |
 | --- | --- |
-| `apps/desktop/app/core/window-manager.js` — `closeWindow`, `quitApp`, `prepareFinderModeForApp`; `apps/desktop/app/features/teachtext-accessories.js` — `closeTeachTextDocumentTab`; `apps/desktop/app/core/workspace-profile.js` — `exitWritingStudio` | Unsaved TeachText changes: Save / Don't Save / Cancel is the writer's call, and Cancel is what a bare Enter fires |
+| `apps/desktop/app/core/window-manager.js` — `closeWindow`, `quitApp`, `prepareFinderModeForApp`; `packages/desk-islands/src/windows/teachtext/window.ts` — `closeTeachTextDocumentTab`; `apps/desktop/app/core/workspace-profile.js` — `exitWritingStudio` | Unsaved TeachText changes: Save / Don't Save / Cancel is the writer's call, and Cancel is what a bare Enter fires |
 | `apps/desktop/app/core/window-manager.js` — `restartSystem` save failure | The desk could not write the state; reloading anyway would discard it |
 | `apps/desktop/app/core/desktop-runtime.js` — Empty Trash, Erase Disk, Reset System | Permanent removal with no undo |
 | `apps/desktop/app/features/micropolis.js` — delete city, and the three New City commands | "Unsaved progress in the current city will be lost" |
@@ -83,7 +83,7 @@ which the writer reads when they look and never has to answer.
 | --- | --- |
 | `apps/desktop/app/core/modal.js` — `showInputDialog` and the desk's form dialogs (`startup-settings-modal`, `new-project-disk-modal`, `app-input-modal`, `public-verification-modal`, `erase-disk-modal` preview) | They collect names, paths, codes and settings the desk cannot invent |
 | `apps/desktop/app/core/external-drop.js` | "Read the source of this URL, or keep its text?" — two different results, and one of them fetches a remote page |
-| `apps/desktop/app/features/clio-paint.js` and `apps/desktop/app/features/teachtext-accessories.js` — cloud read confirms | The writer's own material leaves the machine |
+| `apps/desktop/app/features/clio-paint.js` and `packages/desk-islands/src/windows/teachtext/window.ts` — cloud read confirms | The writer's own material leaves the machine |
 | `apps/desktop/app/core/desktop-runtime.js` — `setStartupEnvironmentPreference` | Restarting to change the startup environment |
 | `apps/desktop/app/features/documents-chat.js` — `configureSkillAutoCall`, `confirmSuggestedProjectSkill` | Grants a Skill standing permission over the project |
 | `apps/desktop/app/features/guest-tools.js` — rotate desk, adopt review, commit a guest intent | Rotating invalidates every invitation the writer sent; adopting writes a review record and marks the receipt accepted; committing runs a guest's request as the owner |

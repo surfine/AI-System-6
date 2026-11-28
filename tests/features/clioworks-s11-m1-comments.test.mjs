@@ -3,6 +3,7 @@
 // through the adapter, comments that have no anchor kept in their own group, one
 // windoid per host window, and close. A real DOM (linkedom) stands in for the browser.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clioworks-s11-m1-comments");
@@ -17,7 +18,8 @@ try {
 
 const { window, document } = parseHTML("<!doctype html><html><body><div id='a'></div><div id='b'></div></body></html>");
 window.t = (key, ...args) => `${key}${args.length ? `(${args.join(",")})` : ""}`;
-const sandbox = vm.createContext({ window, document, queueMicrotask, console });
+const sandbox = vm.createContext({ window, document, queueMicrotask, console })
+installTrBridge(sandbox);;
 vm.runInContext(read("apps/desktop/app/features/clio-chart-comments.js"), sandbox, { filename: "clio-chart-comments.js" });
 const Comments = window.AISystem6ClioChartComments;
 test.assert(!!Comments && typeof Comments.open === "function", "the comments windoid is published as AISystem6ClioChartComments.open");

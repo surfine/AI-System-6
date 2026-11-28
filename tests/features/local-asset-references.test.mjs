@@ -34,7 +34,6 @@ function assertReferenceFiles(source, label) {
 
 assertReferenceFiles(read("apps/desktop/styles/00-foundation.css"), "the Classic font faces");
 assertReferenceFiles(read("apps/desktop/sw.js"), "the service-worker precache");
-assertReferenceFiles(read("apps/desktop/endfield-terminal.html"), "the Endfield Terminal page");
 
 // The browser URL is the stable half of the move. The server must map it to the
 // vendor directory, or every installed client loses its fonts on the next load.

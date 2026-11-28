@@ -1,10 +1,16 @@
+// @ts-check
+(() => {
 // Writer-mode transitions and the Clio-first introduction.
+
+// A local handle on the desk-state save (floppy budget).
+const saveWG = window.AISystem6DeskState.saveDeskState;
 
 // Entering and leaving both close and open windows, and both are async, so a
 // second transition that starts before the first settles interleaves their
 // closes and opens. The mode is entered once at boot today, which cannot
 // collide -- this guard is what a switch would need, and is kept because
 // leaveWriterMode still fires whenever the writer moves to another app.
+/** @type {any} */
 let writerModeTransition = null;
 
 async function enterWriterMode() {
@@ -49,12 +55,12 @@ async function enterWriterModeNow() {
     "questionSheet", "outline", "sectionDrafts", "reviewDesk",
   ]);
 
-  if (getWindow("teachText").classList.contains("is-hidden")) newTextDocument();
-  else await openWindow("teachText");
-  await openWindow("assistant");
+  if (/** @type {HTMLElement} */ (AISystem6WindowManager.getWindow("teachText")).classList.contains("is-hidden")) newTextDocument();
+  else await window.AISystem6WindowManager.openWindow("teachText");
+  await window.AISystem6WindowManager.openWindow("assistant");
   setAssistantDesklet(true);
 
-  focusWindow(getWindow("teachText"));
+  window.AISystem6WindowManager.focusWindow(AISystem6WindowManager.getWindow("teachText"));
   applyLanguage();
 
   // The sweep runs LAST, after every step that can put a window on the desk.
@@ -65,12 +71,12 @@ async function enterWriterModeNow() {
   // earlier sweep, then Note Pad survived a later one.
   await Promise.all(
     Array.from(document.querySelectorAll(".window[data-window]"))
-      .map((win) => win.dataset.window)
+      .map((/** @type {any} */ win) => win.dataset.window)
       .filter((name) => name && !writerModeKeepsOpen.has(name))
-      .map((name) => closeWindow(name, true)),
+      .map((name) => window.AISystem6WindowManager.closeWindow(name, true)),
   );
 
-  saveDeskState();
+  saveWG();
 }
 
 async function leaveWriterMode() {
@@ -84,10 +90,10 @@ function leaveWriterModeNow() {
   clearSideAskMode();
   document.body.classList.remove("is-writer-mode");
   setAssistantDesklet(false);
-  openWindow("assistant");
+  window.AISystem6WindowManager.openWindow("assistant");
   tileWindows();
   applyLanguage();
-  saveDeskState();
+  saveWG();
 }
 
 function isClioIntroductionActive() {
@@ -101,7 +107,7 @@ async function completeClioOnboarding(reason = "completed") {
   if (clioOnboardingCompleted) return false;
   clioOnboardingCompleted = true;
   if (aboutStartup.show !== true) aboutStartup = { ...aboutStartup, show: false };
-  await saveDeskState();
+  await saveWG();
   window.dispatchEvent(new CustomEvent("ai-system6:clio-onboarding-complete", {
     detail: { reason },
   }));
@@ -110,7 +116,7 @@ async function completeClioOnboarding(reason = "completed") {
 }
 
 async function openAboutFirstTime({ startup = false } = {}) {
-  await ensureAboutModule();
+  await window.AISystem6LazyLoader.ensureAboutModule();
   return window.AISystem6About.open({ face: "first", startup });
 }
 
@@ -132,6 +138,19 @@ async function useThisWindowForClio() {
 }
 
 async function openModelSettings() {
-  await openWindow("control");
+  await window.AISystem6WindowManager.openWindow("control");
   if (typeof setControlTab === "function") setControlTab();
 }
+
+// Writer Guide's coordination surface (P4 pre-B/B6): the onboarding flow and
+// the Writer Mode entry points the desk, boot and the menus call.
+window.AISystem6WriterGuide = Object.freeze({
+  enterWriterMode,
+  leaveWriterMode,
+  isClioIntroductionActive,
+  completeClioOnboarding,
+  openAboutFirstTime,
+  useThisWindowForClio,
+  openModelSettings,
+});
+})();

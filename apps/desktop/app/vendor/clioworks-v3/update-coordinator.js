@@ -135,52 +135,63 @@
    * The production commit port binding. Returns null when the real modules
    * are absent (a caller then refuses the update rather than degrading).
    */
-  function createDeskPort({ db, storeName, fence, saveDeskState }) {
+  function createDeskPort({ db, storeName, fence, saveDeskState: saveState }) {
     const commits = root.AISystem6DeskCommits;
-    const transactions = root.AISystem6StorageTransactions;
-    if (!commits || typeof commits.enqueue !== 'function' || !transactions || typeof transactions.runTransaction !== 'function') {
+    const port = root.AISystem6StoragePort;
+    if (!commits || typeof commits.enqueue !== 'function' || !port || typeof port.mutateBatch !== 'function') {
       return null;
     }
     return {
       commit(plan, { signal } = {}) {
-        return commits.enqueue(() => transactions.runTransaction(db, storeName, 'readwrite', (tx) => {
+        return commits.enqueue(async () => {
           if (signal?.aborted) return { status: 'cancelled' };
-          const store = tx.objectStore(storeName);
-          const get = (id) => new Promise((resolve, reject) => {
-            const request = store.get(id);
-            request.addEventListener('success', () => resolve(request.result), { once: true });
-            request.addEventListener('error', () => reject(request.error), { once: true });
-          });
-          const put = (record) => new Promise((resolve, reject) => {
-            const request = store.put(record, record.id);
-            request.addEventListener('success', () => resolve(record), { once: true });
-            request.addEventListener('error', () => reject(request.error), { once: true });
-          });
           const I = integration();
-          return (async () => {
-            for (const read of plan.reads) {
-              const current = await get(read.id);
-              if (!current) return { status: 'blocked', code: 'READ_DEPENDENCY_MISSING', id: read.id };
-              if (current.generation !== read.generation) return { status: 'blocked', code: 'READ_DEPENDENCY_REPLACED', id: read.id };
-              if (current.revision !== read.revision || I.canonical(current.body) !== read.fingerprint) return { status: 'blocked', code: 'READ_DEPENDENCY_CHANGED', id: read.id };
-            }
-            if (signal?.aborted) return { status: 'cancelled' };
-            const next = [];
-            for (const write of plan.writes) {
-              const current = await get(write.id);
-              if (!current) return { status: 'blocked', code: 'WRITE_TARGET_MISSING', id: write.id };
-              if (current.readonly || current.frozen) return { status: 'blocked', code: 'WRITE_TARGET_READ_ONLY', id: write.id };
-              next.push({ ...current, body: write.after, revision: current.revision + 1 });
-            }
-            for (const record of next) await put(record);
-            if (typeof saveDeskState === 'function') await saveDeskState();
-            return {
-              status: 'ok',
-              operationId: plan.operationId,
-              committed: next.map((d) => ({ id: d.id, generation: d.generation, revision: d.revision })),
-            };
-          })();
-        }));
+          let blocked = null;
+          const next = [];
+          const ops = [];
+          // Reads and writes are all decided after the port has read every row
+          // in the same transaction; a blocked dependency aborts the transaction
+          // so no write lands.
+          for (const read of plan.reads) {
+            ops.push({ store: storeName, key: read.id, decide: (current) => {
+              if (blocked) return null;
+              if (!current) { blocked = { status: 'blocked', code: 'READ_DEPENDENCY_MISSING', id: read.id }; return null; }
+              if (current.generation !== read.generation) { blocked = { status: 'blocked', code: 'READ_DEPENDENCY_REPLACED', id: read.id }; return null; }
+              if (current.revision !== read.revision || I.canonical(current.body) !== read.fingerprint) { blocked = { status: 'blocked', code: 'READ_DEPENDENCY_CHANGED', id: read.id }; return null; }
+              return null;
+            } });
+          }
+          for (const write of plan.writes) {
+            ops.push({ store: storeName, key: write.id, decide: (current) => {
+              if (blocked) return null;
+              if (!current) { blocked = { status: 'blocked', code: 'WRITE_TARGET_MISSING', id: write.id }; return null; }
+              if (current.readonly || current.frozen) { blocked = { status: 'blocked', code: 'WRITE_TARGET_READ_ONLY', id: write.id }; return null; }
+              const record = { ...current, body: write.after, revision: current.revision + 1 };
+              next.push(record);
+              return { put: record };
+            } });
+          }
+          try {
+            await port.mutateBatch(ops, {
+              ...(fence ? { expectFence: fence } : {}),
+              abortIf: () => {
+                if (blocked) { const error = new Error('update blocked'); error.blocked = true; return error; }
+                if (signal?.aborted) { const error = new Error('update cancelled'); error.cancelled = true; return error; }
+                return null;
+              },
+            });
+          } catch (error) {
+            if (blocked) return blocked;
+            if (error?.cancelled) return { status: 'cancelled' };
+            throw error;
+          }
+          if (typeof saveState === 'function') await saveState();
+          return {
+            status: 'ok',
+            operationId: plan.operationId,
+            committed: next.map((d) => ({ id: d.id, generation: d.generation, revision: d.revision })),
+          };
+        });
       },
     };
   }

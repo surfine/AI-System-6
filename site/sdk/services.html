@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Services and context · AI System 6 App SDK</title>
+<link rel="canonical" href="https://aisystem6.aaronlau.me/sdk/services">
+<link rel="alternate" type="text/markdown" href="services.md">
+<link rel="alternate" hreflang="zh-CN" href="services.zh-CN.html">
+<link rel="icon" href="../img/app-icon-192.png">
+<link rel="stylesheet" href="sdk.css">
+</head>
+<body>
+<header class="sdk-bar"><a class="sdk-home" href="index.html">AI System 6 App SDK</a><span class="sdk-links"><a href="services.md">Markdown</a> · <a href="llms.txt">llms.txt</a> · <a href="services.zh-CN.html">中文</a></span></header>
+<div class="sdk-layout">
+<nav class="sdk-nav" aria-label="SDK pages"><ul><li><a href="index.html">Overview</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="manifest.html">Manifest</a></li><li><a href="bridge.html">Bridge</a></li><li><a href="capabilities.html">Capabilities and methods</a></li><li><a href="services.html" aria-current="page">Services and context</a></li><li><a href="state-and-files.html">State and files</a></li><li><a href="styling.html">Appearance and styling</a></li><li><a href="publishing.html">Publishing and checks</a></li></ul></nav>
+<main class="sdk-page">
+<h1 id="services-and-context">Services and context</h1>
+<h2 id="why-services">Why services</h2>
+<p>The writer configures models in the desk's Control Panel: a cloud provider with a key, or a local model server. An app must never see any of it. So an app asks the desk for a <strong>named service</strong>, and the desk runs the call with its own settings and answers with plain data.</p>
+<h2 id="calling-a-service">Calling a service</h2>
+<p>The window lists the names it may call:</p>
+<pre><code class="language-json">&quot;capabilities&quot;: [&quot;services&quot;],
+&quot;services&quot;: [&quot;desk.modelLabel&quot;]</code></pre>
+<div class="table"><table><thead><tr><th>Method</th><th>Params → result</th></tr></thead><tbody><tr><td><code>service.request</code></td><td><code>{ name, params, requestId? }</code> → the service's plain result</td></tr><tr><td><code>service.cancel</code></td><td><code>{ requestId }</code> → <code>{ cancelled }</code></td></tr></tbody></table></div>
+<ul><li>A name not on the window's list, or a window without <code>services</code>, answers <code>not-permitted</code>; a name the desk has no adapter for answers <code>unavailable</code>.</li><li>Failures come back as <code>{ ok: false, reason }</code> with a short reason. No reply and no reason ever carries a key, credential id, base URL or endpoint.</li><li>Give a call a short <code>requestId</code> if you may need to stop it; <code>service.cancel</code> aborts every request and model task the desk started for it, and the reply becomes <code>{ ok: false, reason: &quot;cancelled&quot; }</code>. Closing the window cancels what it left running.</li><li>A request waits 15 s by default. A service that runs a model can take a minute or more (six captions from a small local model took about 26 s), so pass a longer wait as the call's third argument: <code>client.call(&quot;service.request&quot;, { name, params }, { timeout: 240000 })</code>. Bureaucracy Meme and Endfield Terminal wait 240 s for their model services.</li><li>On the app's own page every service answers <code>unavailable</code>.</li></ul>
+<h2 id="services-the-desk-offers-today">Services the desk offers today</h2>
+<div class="table"><table><thead><tr><th>Name</th><th>Params → result</th></tr></thead><tbody><tr><td><code>desk.modelLabel</code></td><td><code>{}</code> → <code>{ model }</code>: the display name of the desk's current model, <code>&quot;&quot;</code> if none. For &quot;Calling &lt;model&gt;…&quot; before a request</td></tr><tr><td><code>bureaucracyMeme.captions</code></td><td>Bureaucracy Meme's caption drafting</td></tr><tr><td><code>cmf.capabilities</code>, <code>cmf.exportUsdz</code></td><td>CMF Studio's export service</td></tr><tr><td><code>endfield.search</code>, <code>endfield.ask</code>, <code>endfield.answer</code></td><td>Endfield Terminal's archive search and answers</td></tr></tbody></table></div>
+<p>App-specific services are added to the desk with the app that needs them. When an app's behaviour depends on a setting it cannot see (cloud or local, which model is ready), the service carries the whole decision and the app makes one call.</p>
+<h2 id="model-calls">Model calls</h2>
+<p><code>model.request</code> and <code>model.cancel</code> are reserved in protocol 1 for a general model call and answer <code>unavailable</code> today. Use a named service.</p>
+<h2 id="publishing-context-to-other-windows">Publishing context to other windows</h2>
+<p>An app can hand the desk a small value that the desk's own windows read, for example what the writer just looked up, so the desk's assistant can ground an answer in it.</p>
+<div class="table"><table><thead><tr><th>Method</th><th>Params → result</th></tr></thead><tbody><tr><td><code>context.publish</code></td><td><code>{ kind, value }</code> → <code>{ ok: true }</code></td></tr></tbody></table></div>
+<p>The value is plain data up to 256 KB; the desk keeps the latest per window and drops it when the window closes. Kinds are a closed list (today <code>endfield</code>: <code>{ query, answer, results }</code>); another kind is <code>invalid</code>.</p>
+</main>
+</div>
+</body>
+</html>

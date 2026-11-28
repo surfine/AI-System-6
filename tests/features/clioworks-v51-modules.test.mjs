@@ -6,6 +6,7 @@
 // cancellations, and the context strip's rows. Drives the REAL vendored
 // modules; a port that returns a fake applied is not a pass.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clioworks-v51-modules");
@@ -21,7 +22,8 @@ const context = {
 context.globalThis = context; context.window = context;
 context.setTimeout = (fn) => { fn(); return 0; }; // VM timers are lazy; run inline.
 context.clearTimeout = () => {};
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 vm.runInContext(uiModel, context, { filename: "ui-model.vm.js" });
 vm.runInContext(frameSession, context, { filename: "frame-session.vm.js" });
 vm.runInContext(runtimePort, context, { filename: "runtime-port.vm.js" });

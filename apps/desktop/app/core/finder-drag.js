@@ -1,3 +1,5 @@
+// @ts-check
+
 // Finder Pointer Events drag engine and spring-loaded folder session (lazy).
 //
 // The eager pointerdown guard in drag-drop.js records a press on a Finder item
@@ -13,6 +15,10 @@
 // The Trash and disk drop handlers of the shared drop chain (dispatchInternalDrop
 // in drag-drop.js). They load with this module and stay globals, so the HTML5
 // drop and the pointer engine reach the same code.
+/**
+ * @param {any} [data]
+ * @returns {any}
+ */
 function handleDropToTrash(data) {
   if (data.type === "file") {
     if (Array.isArray(data.items) && data.items.length) {
@@ -23,7 +29,7 @@ function handleDropToTrash(data) {
     selectedDocumentFolderId = null;
     moveFileToTrashById(data.id);
   } else if (data.type === "scrap") {
-    moveItemsToTrash((Array.isArray(data.ids) && data.ids.length ? data.ids : [data.id]).map((id) => ({ type: "scrap", id })));
+    moveItemsToTrash((Array.isArray(data.ids) && data.ids.length ? data.ids : [data.id]).map((/** @type {any} */ id) => ({ type: "scrap", id })));
   } else if (data.type === "document-folder") {
     if (Array.isArray(data.items) && data.items.length) {
       moveItemsToTrash(data.items);
@@ -34,46 +40,52 @@ function handleDropToTrash(data) {
     // The disk you are working in cannot be put away from under you; eject it
     // first, which is the same order a Macintosh has always asked for.
     if (data.id === activeProjectId && isProjectMounted) {
-      setStatus(t("finder_refuse_mounted_disk_trash"));
+      setStatus(tr("finder_refuse_mounted_disk_trash"));
     } else {
       archiveProjectDiskById(data.id);
     }
   } else if (data.type === "project-cd-item") {
-    moveItemsToTrash((Array.isArray(data.ids) && data.ids.length ? data.ids : [data.id]).map((id) => ({ type: "projectCd", id })));
+    moveItemsToTrash((Array.isArray(data.ids) && data.ids.length ? data.ids : [data.id]).map((/** @type {any} */ id) => ({ type: "projectCd", id })));
   } else if (data.type === "projectReference") {
-    moveItemsToTrash((Array.isArray(data.ids) && data.ids.length ? data.ids : [data.id]).map((id) => ({ type: "projectReference", id })));
+    moveItemsToTrash((Array.isArray(data.ids) && data.ids.length ? data.ids : [data.id]).map((/** @type {any} */ id) => ({ type: "projectReference", id })));
   } else if (data.type === "mounted-file") {
-    removeMountedFilesToTrash(Array.isArray(data.ids) && data.ids.length ? data.ids : [data.id]);
+    window.AISystem6Floppy.removeMountedFilesToTrash(Array.isArray(data.ids) && data.ids.length ? data.ids : [data.id]);
   } else if (data.type === "mounted-disk") {
-    ejectTextDisk();
+    window.AISystem6Floppy.ejectTextDisk();
   }
 }
 
+/**
+ * @param {any} [data]
+ * @param {any} [targetProjectId]
+ * @param {any} [ejected]
+ * @returns {any}
+ */
 function handleDropToProject(data, targetProjectId, ejected) {
   if (ejected) {
-    setStatus(t("finder_refuse_ejected_readonly"));
+    setStatus(tr("finder_refuse_ejected_readonly"));
     return;
   }
   if (!targetProjectId) {
-    openWindow("projects");
-    setStatus(t("no_project_drop_target"));
+    window.AISystem6WindowManager.openWindow("projects");
+    setStatus(tr("no_project_drop_target"));
     return;
   }
 
   if (data.projectId === targetProjectId) return;
 
   if (data.type === "file") {
-    const file = chatFiles.find(f => f.id === data.id);
+    const file = chatFiles.find((/** @type {any} */ f) => f.id === data.id);
     if (file) {
       file.projectId = targetProjectId;
-      saveDeskState();
+      window.AISystem6DeskState.saveDeskState();
       renderDocuments();
     }
   } else if (data.type === "scrap") {
-    const scrap = scraps.find(s => s.id === data.id);
+    const scrap = scraps.find((/** @type {any} */ s) => s.id === data.id);
     if (scrap) {
       scrap.projectId = targetProjectId;
-      saveDeskState();
+      window.AISystem6DeskState.saveDeskState();
       renderScraps();
     }
   }
@@ -92,15 +104,23 @@ function handleDropToProject(data, targetProjectId, ejected) {
   // on tap-and-hold). Both engines call it: the pointer engine below for Finder
   // items and the HTML5 handlers in drag-drop.js for Reader clippings.
   const springFolderDelayMs = 650;
+  /** @type {any} */
   let activeInternalDragData = null;
+  /** @type {any} */
   let springFolderTimer = null;
+  /** @type {any} */
   let springTimerFolderId = null;
+  /** @type {any} */
   let springFolderSession = null;
 
   function isPrecisePointerAvailable() {
     return finderPrecisePointer();
   }
 
+  /**
+   * @param {any} [dragData]
+   * @returns {any}
+   */
   function isSpringAllowedDrag(dragData) {
     return !!dragData
       && (dragData.type === "file"
@@ -109,6 +129,10 @@ function handleDropToProject(data, targetProjectId, ejected) {
   }
 
   // The session only remembers the origin path; every navigation is transient.
+  /**
+   * @param {any} [dragData]
+   * @returns {any}
+   */
   function beginSpringFolderSession(dragData) {
     // A session another drag left behind is dropped, never restored.
     cancelSpringFolderTimer();
@@ -135,6 +159,10 @@ function handleDropToProject(data, targetProjectId, ejected) {
     springTimerFolderId = null;
   }
 
+  /**
+   * @param {any} [folderId]
+   * @returns {any}
+   */
   function armSpringFolderTimer(folderId) {
     if (springTimerFolderId === folderId && springFolderTimer !== null) return;
     cancelSpringFolderTimer();
@@ -149,11 +177,15 @@ function handleDropToProject(data, targetProjectId, ejected) {
     }, springFolderDelayMs);
   }
 
+  /**
+   * @param {any} [folderId]
+   * @returns {any}
+   */
   function springFolderTargetValid(folderId) {
     if (!springFolderSession || !activeInternalDragData) return false;
     const dragData = activeInternalDragData;
     if (dragData.projectId !== activeProjectId) return false;
-    if (!folderId || !getProjectFolders().some((folder) => folder.id === folderId)) return false;
+    if (!folderId || !getProjectFolders().some((/** @type {any} */ folder) => folder.id === folderId)) return false;
     if (dragData.type === "document-folder") {
       if (dragData.id === folderId) return false;
       if (typeof isDocumentFolderDescendant === "function" && isDocumentFolderDescendant(folderId, dragData.id)) return false;
@@ -161,6 +193,10 @@ function handleDropToProject(data, targetProjectId, ejected) {
     return true;
   }
 
+  /**
+   * @param {any} [dropTarget]
+   * @returns {any}
+   */
   function maybeSpringFolder(dropTarget) {
     if (!springFolderSession) return;
     if (!isPrecisePointerAvailable()) return;
@@ -172,6 +208,10 @@ function handleDropToProject(data, targetProjectId, ejected) {
   }
 
   // Leaving the folder cancels a timer that has not fired yet.
+  /**
+   * @param {any} [dropTarget]
+   * @returns {any}
+   */
   function springLeave(dropTarget) {
     if (dropTarget?.dataset?.dropTarget === "document-folder" && dropTarget.dataset.folderId === springTimerFolderId) {
       cancelSpringFolderTimer();
@@ -181,8 +221,12 @@ function handleDropToProject(data, targetProjectId, ejected) {
   // Temporary navigation: both Finder surfaces follow the same path. The shared
   // helpers clear stale selections and render, and they never save desk state,
   // show status text, or play sounds.
+  /**
+   * @param {any} [folderId]
+   * @returns {any}
+   */
   function springNavigateToFolder(folderId) {
-    if (typeof openDocumentFolder === "function") openDocumentFolder(folderId);
+    if (typeof window.AISystem6DocumentsChat.openDocumentFolder === "function") window.AISystem6DocumentsChat.openDocumentFolder(folderId);
     else {
       selectedFolderId = folderId;
       if (typeof renderDocuments === "function") renderDocuments();
@@ -232,6 +276,11 @@ function handleDropToProject(data, targetProjectId, ejected) {
 
   // File Floppy rows stay HTML5 (DocMap and ClioStage take them through the
   // external-drop surface); dragging one carries the whole selection.
+  /**
+   * @param {any} [target]
+   * @param {any} [dragData]
+   * @returns {any}
+   */
   function prepareHtml5Drag(target, dragData) {
     if (dragData.type !== "mounted-file" || !dragData.id) return;
     if (!selectedMountedFileNames.has(dragData.id)) {
@@ -252,9 +301,15 @@ function handleDropToProject(data, targetProjectId, ejected) {
   // On a phone the only drag is the long-press move into a folder, a disk or
   // the Trash; a release anywhere else cancels.
   const PHONE_TARGETS = new Set(["document-folder", "document-current-folder", "trash", "project"]);
+  /** @type {any} */
   let drag = null;
+  /** @type {any} */
   let layer = null;
 
+  /**
+   * @param {any} [el]
+   * @returns {any}
+   */
   function isDeskIcon(el) {
     return !!el?.matches?.(".icon-column .desktop-icon");
   }
@@ -262,6 +317,10 @@ function handleDropToProject(data, targetProjectId, ejected) {
   // A press belongs to this engine when it is on a desktop icon, or on a Finder
   // object that carries a drag type, and is not under an HTML5 draggable (File
   // Floppy rows, scraps, Project CD items keep the browser's own drag).
+  /**
+   * @param {any} [el]
+   * @returns {any}
+   */
   function sourceOf(el) {
     if (!el || el.closest('[draggable="true"]')) return null;
     if (!isDeskIcon(el) && !el.dataset?.dragType) return null;
@@ -272,6 +331,10 @@ function handleDropToProject(data, targetProjectId, ejected) {
     return typeof isPhoneFinderViewport === "function" && isPhoneFinderViewport();
   }
 
+  /**
+   * @param {any} [pending]
+   * @returns {any}
+   */
   function adopt(pending) {
     if (!pending || pending.up || drag) return false;
     const el = sourceOf(pending.target);
@@ -297,10 +360,18 @@ function handleDropToProject(data, targetProjectId, ejected) {
     return true;
   }
 
+  /**
+   * @param {any} [e]
+   * @returns {any}
+   */
   function modsOf(e) {
     return { altKey: !!e.altKey, metaKey: !!e.metaKey, ctrlKey: !!e.ctrlKey, shiftKey: !!e.shiftKey };
   }
 
+  /**
+   * @param {any} [on]
+   * @returns {any}
+   */
   function listen(on) {
     const m = on ? "addEventListener" : "removeEventListener";
     document[m]("pointermove", onMove, true);
@@ -321,16 +392,28 @@ function handleDropToProject(data, targetProjectId, ejected) {
     start();
   }
 
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function onTouchMove(event) {
     if (drag?.armed && drag.touch) event.preventDefault();
   }
 
   // Only a drag under way swallows the menu: a Ctrl-click on a Mac is a
   // primary-button press that must still open the contextual menu.
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function onContextMenu(event) {
     if (drag?.started) event.preventDefault();
   }
 
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function onKey(event) {
     if (event.key !== "Escape" || !drag) return;
     event.preventDefault();
@@ -338,16 +421,28 @@ function handleDropToProject(data, targetProjectId, ejected) {
     cancel();
   }
 
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function onCancelEvent(event) {
     if (!drag) return;
     if (event?.pointerId !== undefined && event.type === "pointercancel" && event.pointerId !== drag.p.pointerId) return;
     cancel();
   }
 
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function outsideViewport(event) {
     return event.clientX < 0 || event.clientY < 0 || event.clientX > window.innerWidth || event.clientY > window.innerHeight;
   }
 
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function onMove(event) {
     if (!drag || event.pointerId !== drag.p.pointerId) return;
     if (event.buttons === 0 && !drag.touch) {
@@ -376,10 +471,14 @@ function handleDropToProject(data, targetProjectId, ejected) {
     track();
   }
 
+  /**
+   * @param {any} [el]
+   * @returns {any}
+   */
   function selectionOf(el) {
     if (isDeskIcon(el)) {
       if (!el.classList.contains("is-selected")) {
-        document.querySelectorAll(".icon-column .desktop-icon.is-selected").forEach((icon) => icon.classList.remove("is-selected"));
+        document.querySelectorAll(".icon-column .desktop-icon.is-selected").forEach((/** @type {any} */ icon) => icon.classList.remove("is-selected"));
         if (typeof selectDesktopIcon === "function") selectDesktopIcon(el);
         else el.classList.add("is-selected");
       }
@@ -400,6 +499,10 @@ function handleDropToProject(data, targetProjectId, ejected) {
   }
 
   // The same payload the HTML5 dragstart used to build, plus where it came from.
+  /**
+   * @param {any} [el]
+   * @returns {any}
+   */
   function dragDataOf(el) {
     const d = el.dataset;
     const data = {
@@ -409,11 +512,11 @@ function handleDropToProject(data, targetProjectId, ejected) {
       source: "pointer",
       sourceVolume: d.dragType && d.projectId ? d.projectId : "system",
     };
-    if (d.documentItemType && typeof getSelectedDocumentItems === "function") {
-      data.items = getSelectedDocumentItems().map((entry) => ({ type: entry.type, id: entry.id }));
+    if (d.documentItemType && typeof window.AISystem6DocumentsChat.getSelectedDocumentItems === "function") {
+      /** @type {any} */ (data).items = window.AISystem6DocumentsChat.getSelectedDocumentItems().map((/** @type {any} */ entry) => ({ type: entry.type, id: entry.id }));
       if (d.dragType === "projectReference") {
-        const ids = data.items.filter((item) => item.type === "projectReference").map((item) => item.id);
-        data.ids = ids.length ? ids : [d.id];
+        const ids = /** @type {any} */ (data).items.filter((/** @type {any} */ item) => item.type === "projectReference").map((/** @type {any} */ item) => item.id);
+        /** @type {any} */ (data).ids = ids.length ? ids : [d.id];
       }
     }
     return data;
@@ -425,7 +528,7 @@ function handleDropToProject(data, targetProjectId, ejected) {
     drag.dragData = dragDataOf(drag.el);
     // Each item's offset from the press point, taken now: a spring-loaded
     // folder re-renders the sources and a scroll moves them before the drop.
-    drag.off = new Map(drag.els.map((el) => {
+    drag.off = new Map(drag.els.map((/** @type {any} */ el) => {
       const rect = el.getBoundingClientRect();
       return [el, { x: rect.left - drag.p.x, y: rect.top - drag.p.y }];
     }));
@@ -441,7 +544,7 @@ function handleDropToProject(data, targetProjectId, ejected) {
       + '<feMorphology in="SourceAlpha" operator="erode" radius="1" result="inner"/>'
       + '<feComposite in="SourceAlpha" in2="inner" operator="out" result="ring"/>'
       + '<feFlood flood-color="#000"/><feComposite in2="ring" operator="in"/></filter></svg>';
-    drag.els.forEach((item) => {
+    drag.els.forEach((/** @type {any} */ item) => {
       // Only the icon travels: the dithered outline carries no label box.
       const icon = item.querySelector(".sys-icon");
       if (!icon) return;
@@ -463,19 +566,29 @@ function handleDropToProject(data, targetProjectId, ejected) {
   // The first [data-drop-target] under the point, skipping the overlay and the
   // dragged items themselves. A desktop hit inside a window belongs to that
   // window, so it is no target at all.
+  /**
+   * @param {any} [x]
+   * @param {any} [y]
+   * @param {any} [skip]
+   * @returns {any}
+   */
   function hitTest(x, y, skip = []) {
     const stack = typeof document.elementsFromPoint === "function" ? document.elementsFromPoint(x, y) : [];
     for (const el of stack) {
       if (el.id === "finder-drag-layer" || el.closest?.("#finder-drag-layer")) continue;
-      if (skip.some((item) => item === el || item.contains?.(el))) continue;
+      if (skip.some((/** @type {any} */ item) => item === el || item.contains?.(el))) continue;
       const target = el.closest?.("[data-drop-target]");
       if (!target || skip.includes(target)) continue;
-      if (target.dataset.dropTarget === "desktop" && el.closest(".window")) return null;
+      if (/** @type {any} */ (target).dataset.dropTarget === "desktop" && el.closest(".window")) return null;
       return target;
     }
     return null;
   }
 
+  /**
+   * @param {any} [target]
+   * @returns {any}
+   */
   function targetKind(target) {
     const kind = target.dataset.dropTarget;
     if (kind === "document-folder" || kind === "document-current-folder") return "folder";
@@ -485,6 +598,12 @@ function handleDropToProject(data, targetProjectId, ejected) {
 
   // Until finder-ops.js carries the full matrix (L4), every valid target is a
   // move, with the refusals the desk already knows how to say.
+  /**
+   * @param {any} [target]
+   * @param {any} [dragData]
+   * @param {any} [ctx]
+   * @returns {any}
+   */
   function localDecision(target, dragData, ctx) {
     const kind = target.dataset.dropTarget;
     if (target.dataset.ejected === "true") return "refuse:finder_refuse_ejected_readonly";
@@ -505,6 +624,12 @@ function handleDropToProject(data, targetProjectId, ejected) {
   // decideDrop in finder-ops.js answers with a decision string (move, copy,
   // alias, place, eject, dispatch, refuse:<reasonKey>); anything else falls back
   // to the local decision. A phone only ever moves into folders, disks or Trash.
+  /**
+   * @param {any} [target]
+   * @param {any} [dragData]
+   * @param {any} [ctx]
+   * @returns {any}
+   */
   function decide(target, dragData, ctx = {}) {
     if (!target) return "refuse:";
     if (ctx.phone && !PHONE_TARGETS.has(target.dataset.dropTarget)) return "refuse:";
@@ -537,36 +662,56 @@ function handleDropToProject(data, targetProjectId, ejected) {
     };
   }
 
+  /**
+   * @param {any} [target]
+   * @returns {any}
+   */
   function clearHit(target) {
     target?.classList?.remove("is-drag-over", "is-drop-reject");
     if (target?.dataset?.dropTarget === "editor-insert") {
       delete target.dataset.dropCaretOffset;
-      if (typeof clearEditorInsertCaret === "function") clearEditorInsertCaret(target);
+      if (typeof window.AISystem6FinderObjects?.clearEditorInsertCaret === "function") window.AISystem6FinderObjects?.clearEditorInsertCaret(target);
     }
   }
 
   // TeachText and Question Sheet: the insertion point follows the pointer, as
   // the HTML5 dragover does (finder-objects.js owns the caret helpers).
+  /**
+   * @param {any} [target]
+   * @returns {any}
+   */
   function editorTextarea(target) {
     const surface = target.dataset.editorSurface || target.id || "";
     if (surface === "teachtext") return typeof teachTextBodyInput !== "undefined" ? teachTextBodyInput : null;
     return surface === "questionSheet" && typeof questionSheetBodyInput !== "undefined" ? questionSheetBodyInput : null;
   }
 
+  /**
+   * @param {any} [target]
+   * @param {any} [x]
+   * @param {any} [y]
+   * @returns {any}
+   */
   function editorCaret(target, x, y) {
     const textarea = editorTextarea(target);
     if (!textarea) return;
-    if (typeof textareaDropOffset !== "function") {
+    if (typeof window.AISystem6FinderObjects?.textareaDropOffset !== "function") {
       if (typeof ensureFinderObjectsModule === "function") ensureFinderObjectsModule().catch(() => {});
       return;
     }
-    const offset = textareaDropOffset(textarea, { clientX: x, clientY: y });
+    const offset = window.AISystem6FinderObjects?.textareaDropOffset(textarea, { clientX: x, clientY: y });
     target.dataset.dropCaretOffset = String(offset);
-    if (typeof positionDropCaret === "function") positionDropCaret(target, textarea, offset);
+    if (typeof window.AISystem6FinderObjects?.positionDropCaret === "function") window.AISystem6FinderObjects?.positionDropCaret(target, textarea, offset);
   }
 
   // The drop reads the offset of this drag's release point, never one left
   // behind by an earlier drag, and the offset is gone once the insert ran.
+  /**
+   * @param {any} [target]
+   * @param {any} [dragData]
+   * @param {any} [event]
+   * @returns {any}
+   */
   function dropOnEditor(target, dragData, event) {
     const { clientX: x, clientY: y } = dragData;
     delete target.dataset.dropCaretOffset;
@@ -575,7 +720,7 @@ function handleDropToProject(data, targetProjectId, ejected) {
       dispatchInternalDrop(target, dragData, event);
       setTimeout(() => clearHit(target), 0);
     };
-    if (typeof textareaDropOffset === "function" || typeof ensureFinderObjectsModule !== "function") run();
+    if (typeof window.AISystem6FinderObjects?.textareaDropOffset === "function" || typeof ensureFinderObjectsModule !== "function") run();
     else ensureFinderObjectsModule().then(run, run);
   }
 
@@ -603,7 +748,7 @@ function handleDropToProject(data, targetProjectId, ejected) {
 
   // A real drag never also opens or reselects what was dragged.
   function swallowClick() {
-    const stop = (event) => {
+    const stop = (/** @type {any} */ event) => {
       event.preventDefault();
       event.stopPropagation();
     };
@@ -615,6 +760,10 @@ function handleDropToProject(data, targetProjectId, ejected) {
     return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
+  /**
+   * @param {any} [animateBack]
+   * @returns {any}
+   */
   function end(animateBack) {
     if (!drag) return;
     listen(false);
@@ -648,6 +797,10 @@ function handleDropToProject(data, targetProjectId, ejected) {
     end(started);
   }
 
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function onUp(event) {
     if (!drag || event.pointerId !== drag.p.pointerId) return;
     if (!drag.started) {
@@ -672,7 +825,7 @@ function handleDropToProject(data, targetProjectId, ejected) {
     const decision = decide(target, drag.dragData, ctx);
     if (decision.startsWith("refuse")) {
       const reason = decision.slice("refuse:".length);
-      if (reason && typeof setStatus === "function") setStatus(t(reason));
+      if (reason && typeof setStatus === "function") setStatus(tr(reason));
       cancel();
       return;
     }
@@ -681,7 +834,7 @@ function handleDropToProject(data, targetProjectId, ejected) {
     // The release point is taken before end() clears the drag: the place paths
     // below still ask at() where each item was let go.
     const release = { x: drag.x, y: drag.y };
-    const at = (el) => ({ left: release.x + (off.get(el)?.x || 0), top: release.y + (off.get(el)?.y || 0) });
+    const at = (/** @type {any} */ el) => ({ left: release.x + (off.get(el)?.x || 0), top: release.y + (off.get(el)?.y || 0) });
     const els = drag.els;
     if (target?.dataset.dropTarget === "document-current-folder") dragData.windowPositions = windowLanding(els, at, target);
     swallowClick();
@@ -694,16 +847,21 @@ function handleDropToProject(data, targetProjectId, ejected) {
       else if (!window.AISystem6FinderOps?.perform?.(decision, target, dragData, event)) dispatchInternalDrop(target, dragData, event);
     } catch (error) {
       console.error("Drop failed", error);
-      if (typeof setStatus === "function") setStatus(t("drop_failed", typeof friendlyErrorDetail === "function" ? friendlyErrorDetail(error) : ""));
+      if (typeof setStatus === "function") setStatus(tr("drop_failed", typeof friendlyErrorDetail === "function" ? friendlyErrorDetail(error) : ""));
     }
   }
 
   // Where each dragged item lands, in desktop-layer px (the .desktop element's
   // top-left), keeping the grab offset. at(el) is the item's top-left on screen
   // at the release, from the offset taken when the drag started.
+  /**
+   * @param {any} [els]
+   * @param {any} [at]
+   * @returns {any}
+   */
   function landing(els, at) {
     const desk = document.querySelector(".desktop")?.getBoundingClientRect() || { left: 0, top: 0 };
-    return els.map((el) => {
+    return els.map((/** @type {any} */ el) => {
       const rect = at(el);
       return { el, x: rect.left - desk.left, y: rect.top - desk.top };
     });
@@ -711,10 +869,17 @@ function handleDropToProject(data, targetProjectId, ejected) {
 
   // Where each dragged item lands inside a Finder window's icon area: the
   // grid's content-box origin, its scroll included.
+  /**
+   * @param {any} [els]
+   * @param {any} [at]
+   * @param {any} [grid]
+   * @returns {any}
+   */
   function windowLanding(els, at, grid) {
     const box = grid.getBoundingClientRect();
+    /** @type {Record<string, any>} */
     const positions = {};
-    els.forEach((el) => {
+    els.forEach((/** @type {any} */ el) => {
       const key = el.dataset.finderKey || `${el.dataset.documentItemType}:${el.dataset.documentItemId}`;
       const rect = at(el);
       positions[key] = {
@@ -725,13 +890,21 @@ function handleDropToProject(data, targetProjectId, ejected) {
     return positions;
   }
 
+  /**
+   * @param {any} [els]
+   * @param {any} [at]
+   * @param {any} [dragData]
+   * @param {any} [target]
+   * @param {any} [ctx]
+   * @returns {any}
+   */
   function place(els, at, dragData, target, ctx) {
     endSpringFolderSession();
     if (target?.dataset.dropTarget === "document-current-folder") {
       const positions = dragData.windowPositions || windowLanding(els, at, target);
-      const run = () => window.AISystem6FinderOps.placeInWindow(positions, ctx.mods, target);
+      const run = () => /** @type {any} */ (window.AISystem6FinderOps).placeInWindow(positions, ctx.mods, target);
       if (window.AISystem6FinderOps?.placeInWindow) run();
-      else ensureFinderOpsModule().then(run).catch((error) => console.warn("Finder operations failed to load.", error));
+      else ensureFinderOpsModule().then(run).catch((/** @type {any} */ error) => console.warn("Finder operations failed to load.", error));
       return;
     }
     const entries = landing(els, at);
@@ -739,15 +912,16 @@ function handleDropToProject(data, targetProjectId, ejected) {
       // Classic eras keep the icon where it was released; Cmd snaps it to the
       // Clean Up grid. Modern eras snap by default.
       const snap = typeof isClassicFinderEra === "function" && isClassicFinderEra() ? ctx.mods.metaKey : true;
-      ensureFinderDeskModule()
-        .then(() => window.AISystem6FinderDesk.placeIcons(entries, { snap }))
-        .catch((error) => console.warn("Finder desk failed to load.", error));
+      window.AISystem6LazyLoader.ensureFinderDeskModule()
+        .then(() => /** @type {any} */ (window.AISystem6FinderDesk).placeIcons(entries, { snap }))
+        .catch((/** @type {any} */ error) => console.warn("Finder desk failed to load.", error));
       return;
     }
     const ops = window.AISystem6FinderOps;
     if (typeof ops?.place === "function") {
+      /** @type {Record<string, any>} */
       const positions = {};
-      entries.forEach(({ el, x, y }) => {
+      entries.forEach((/** @type {any} */ entry) => { const { el, x, y } = entry;
         positions[`${el.dataset.documentItemType}:${el.dataset.documentItemId}`] = { x: Math.round(x), y: Math.round(y) };
       });
       ops.place(dragData, { target, positions }, ctx.mods);
@@ -758,7 +932,7 @@ function handleDropToProject(data, targetProjectId, ejected) {
 
   // The browser's own image drag would steal the pointer from an icon this
   // engine owns.
-  document.addEventListener("dragstart", (event) => {
+  document.addEventListener("dragstart", (/** @type {any} */ event) => {
     const el = event.target?.closest?.(SOURCES);
     if (drag || (sourceOf(el) && !event.target.closest("input,textarea,[contenteditable]"))) event.preventDefault();
   }, true);
@@ -770,6 +944,10 @@ function handleDropToProject(data, targetProjectId, ejected) {
 
   // Right-click: a modern Finder opens its small menu; a classic one has no
   // contextual menus, and the browser's own menu is not shown on Finder items.
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function onFinderContextMenu(event) {
     const el = event.target?.closest?.(SOURCES);
     if (!el || drag?.started || !(el.matches(".icon-column .desktop-icon") || el.dataset?.dragType)) return;
@@ -780,7 +958,7 @@ function handleDropToProject(data, targetProjectId, ejected) {
   document.addEventListener("contextmenu", onFinderContextMenu);
 
   function frontFinderWindow() {
-    const name = document.querySelector(".window.is-active:not(.is-hidden)")?.dataset.window;
+    const name = /** @type {any} */ (document.querySelector(".window.is-active:not(.is-hidden)"))?.dataset.window;
     return name === "projects" || name === "documents" ? name : "";
   }
 
@@ -790,7 +968,7 @@ function handleDropToProject(data, targetProjectId, ejected) {
     const list = scope
       ? scope.querySelectorAll(":is(.finder-item, .finder-list-row)[data-drag-type], :is(.finder-item, .finder-list-row)[data-document-item-type]")
       : document.querySelectorAll(".icon-column .desktop-icon");
-    return [...list].filter((el) => el.offsetParent !== null);
+    return [...list].filter((/** @type {any} */ el) => el.offsetParent !== null);
   }
 
   // What a rename keystroke names: the focused desktop object, else the one
@@ -809,14 +987,18 @@ function handleDropToProject(data, targetProjectId, ejected) {
   // A press inside a window ends the desktop's selection, as on the Finder
   // desk, so a later menu command or keystroke never acts on a desktop icon
   // the writer has left.
-  document.addEventListener("pointerdown", (event) => {
+  document.addEventListener("pointerdown", (/** @type {any} */ event) => {
     if (!event.target?.closest?.(".window")) return;
-    document.querySelectorAll(".icon-column .desktop-icon.is-selected").forEach((icon) => icon.classList.remove("is-selected"));
+    document.querySelectorAll(".icon-column .desktop-icon.is-selected").forEach((/** @type {any} */ icon) => icon.classList.remove("is-selected"));
     try {
       if (typeof selectedDesktopIconEl !== "undefined") selectedDesktopIconEl = null;
     } catch {}
   }, true);
 
+  /**
+   * @param {any} [el]
+   * @returns {any}
+   */
   function pick(el) {
     if (el.matches(".icon-column .desktop-icon") && typeof selectDesktopIcon === "function") selectDesktopIcon(el);
     else el.click();
@@ -836,17 +1018,27 @@ function handleDropToProject(data, targetProjectId, ejected) {
   const ARROWS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 
   // Modern eras only: classic eras type to rename (inline rename lane).
+  /**
+   * @param {any} [items]
+   * @param {any} [key]
+   * @param {any} [now]
+   * @returns {any}
+   */
   function typeSelect(items, key, now = Date.now()) {
     typed = now - typedAt > 1000 ? key : typed + key;
     typedAt = now;
-    const name = (el) => (el.querySelector(":scope > .finder-list-name-cell > span:not(.sys-icon), :scope > span:not(.sys-icon)") || el).textContent.trim().toLowerCase();
-    return items.find((el) => name(el).startsWith(typed.toLowerCase())) || null;
+    const name = (/** @type {any} */ el) => (el.querySelector(":scope > .finder-list-name-cell > span:not(.sys-icon), :scope > span:not(.sys-icon)") || el).textContent.trim().toLowerCase();
+    return items.find((/** @type {any} */ el) => name(el).startsWith(typed.toLowerCase())) || null;
   }
 
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function onFinderKey(event) {
     if (event.defaultPrevented && !event.metaKey) return;
     if (event.isComposing || event.key === "Process" || !finderKeyReady() || event.target?.closest?.("select,input,[role=tab],[role=slider],[role=radio],[role=menuitem],[role=listbox]")) return;
-    const arrow = ARROWS[event.key];
+    const arrow = /** @type {Record<string, string>} */ (ARROWS)[event.key];
     const theme = typeof getCurrentTheme === "function" ? getCurrentTheme() : "";
     if (event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && theme !== "nextstep" && arrow) {
       if (arrow === "down") {
@@ -854,7 +1046,7 @@ function handleDropToProject(data, targetProjectId, ejected) {
         if (!document.querySelector(".desktop-icon.is-selected, .finder-item.is-selected, .finder-list-row.is-selected")) return;
         event.preventDefault();
         event.stopImmediatePropagation();
-        handleAction("open-menu-selection");
+        window.AISystem6Actions.handleAction("open-menu-selection");
       } else if (arrow === "up" && frontFinderWindow() && typeof navigateFinderUp === "function") {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -874,7 +1066,7 @@ function handleDropToProject(data, targetProjectId, ejected) {
         event.preventDefault();
         event.stopPropagation();
         if (typeof closeMenus === "function") closeMenus();
-        const run = () => window.AISystem6FinderOps.run("begin-rename", { el: picked[0], selectAll: text === null, initialText: text ?? undefined });
+        const run = () => /** @type {any} */ (window.AISystem6FinderOps).run("begin-rename", { el: picked[0], selectAll: text === null, initialText: text ?? undefined });
         if (window.AISystem6FinderOps) run();
         else ensureFinderOpsModule().then(run).catch(() => {});
         return;
@@ -884,14 +1076,14 @@ function handleDropToProject(data, targetProjectId, ejected) {
       const items = navigable();
       if (!items.length) return;
       event.preventDefault();
-      const current = items.filter((el) => el.classList.contains("is-selected")).pop();
+      const current = items.filter((/** @type {any} */ el) => el.classList.contains("is-selected")).pop();
       if (!current) {
         pick(items[0]);
         return;
       }
-      const rect = (el) => { const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height, el }; };
+      const rect = (/** @type {any} */ el) => { const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height, el }; };
       ensureFinderSpaceModule().then(() => {
-        const next = window.AISystem6FinderSpace.nearestInDirection(rect(current), items.filter((el) => el !== current).map(rect), arrow);
+        const next = window.AISystem6FinderSpace.nearestInDirection(rect(current), items.filter((/** @type {any} */ el) => el !== current).map(rect), arrow);
         if (next) pick(next.el);
       }).catch(() => {});
       return;
@@ -912,14 +1104,22 @@ function handleDropToProject(data, targetProjectId, ejected) {
   // which cancels at the viewport edge. Safari and the macOS shell (WKWebView,
   // no DownloadURL and no native export bridge yet) never get the proxy or its
   // hint.
+  /**
+   * @param {any} [nav]
+   * @returns {any}
+   */
   function dragOutSupported(nav = typeof navigator !== "undefined" ? navigator : null) {
     const brands = nav?.userAgentData?.brands;
-    return Array.isArray(brands) && brands.some((b) => /Chromium|Google Chrome/.test(b.brand));
+    return Array.isArray(brands) && brands.some((/** @type {any} */ b) => /Chromium|Google Chrome/.test(b.brand));
   }
 
+  /**
+   * @param {any} [item]
+   * @returns {any}
+   */
   function downloadUrlFor(item) {
-    if (!item || typeof formatInfoItemMarkdown !== "function") return "";
-    const body = String(formatInfoItemMarkdown(item) || "");
+    if (!item || typeof window.AISystem6ExportImport?.formatInfoItemMarkdown !== "function") return "";
+    const body = String(window.AISystem6ExportImport.formatInfoItemMarkdown(item) || "");
     if (!body || body.length > 4000000) return "";
     const name = (typeof sanitizeFilename === "function" ? sanitizeFilename(item.name || item.title || "Untitled") : "Untitled").replace(/:/g, "-");
     return `text/markdown:${name}.md:data:text/markdown;charset=utf-8,${encodeURIComponent(body)}`;
@@ -927,18 +1127,18 @@ function handleDropToProject(data, targetProjectId, ejected) {
 
   if (dragOutSupported()) {
     const stageSel = ".info-icon-stage";
-    document.addEventListener("pointerover", (event) => {
+    document.addEventListener("pointerover", (/** @type {any} */ event) => {
       const stage = event.target?.closest?.(stageSel);
       if (!stage || typeof fileInfoItem === "undefined" || !fileInfoItem || !downloadUrlFor(fileInfoItem)) return;
       stage.draggable = true;
       if (!stage.parentElement.querySelector(".finder-drag-out-hint")) {
         const hint = document.createElement("p");
         hint.className = "hint finder-drag-out-hint";
-        hint.textContent = t("drag_out_hint");
+        hint.textContent = tr("drag_out_hint");
         stage.parentElement.querySelector(".info-main")?.append(hint);
       }
     });
-    document.addEventListener("dragstart", (event) => {
+    document.addEventListener("dragstart", (/** @type {any} */ event) => {
       const stage = event.target?.closest?.(stageSel);
       if (!stage) return;
       const url = typeof fileInfoItem !== "undefined" ? downloadUrlFor(fileInfoItem) : "";

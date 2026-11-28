@@ -107,7 +107,7 @@ const STOPS = [
     caption: "The writer's own raw questions, before any prose.",
     async setup(page) {
       await page.evaluate((text) => {
-        openWindow("questionSheet");
+        window.AISystem6WindowManager.openWindow("questionSheet");
         const field = document.getElementById("question-sheet-body");
         if (field) {
           field.value = text;
@@ -124,7 +124,7 @@ const STOPS = [
     caption: "The same material as structure, still in the writer's words.",
     async setup(page) {
       await page.evaluate((text) => {
-        openWindow("outline");
+        window.AISystem6WindowManager.openWindow("outline");
         const field = document.getElementById("outline-content");
         if (field) {
           field.value = text;
@@ -145,7 +145,7 @@ const STOPS = [
       // Forcing text into an unselected draft would photograph a state no
       // writer can reach.
       await page.evaluate(async (outline) => {
-        openWindow("outline");
+        window.AISystem6WindowManager.openWindow("outline");
         const field = document.getElementById("outline-content");
         if (field) {
           field.value = outline;
@@ -172,7 +172,7 @@ const STOPS = [
     caption: "The manuscript, on paper the writer owns.",
     async setup(page) {
       await page.evaluate((text) => {
-        openWindow("teachText");
+        window.AISystem6WindowManager.openWindow("teachText");
         const field = document.getElementById("teachtext-body");
         if (field) {
           field.value = text;

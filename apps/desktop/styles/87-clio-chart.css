@@ -1071,8 +1071,10 @@ body .clio-chart-projection-switcher .btn {
 
 @container (max-width: 520px) {
   .clio-chart-gallery-cards {
-    grid-template-columns: repeat(3, minmax(120px, 1fr));
-    overflow-x: auto;
+    /* Two 120 px-minimum columns fit a 375 px phone's ~303 px window with no
+       horizontal scroll, so the failed band that spans them — and its Retry
+       button — stays inside the window instead of riding past the edge. */
+    grid-template-columns: repeat(2, minmax(120px, 1fr));
   }
 }
 

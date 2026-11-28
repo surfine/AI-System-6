@@ -1,0 +1,1254 @@
+{"processed":436,"promptTokens":2237,"total":2180,"type":"prefill"}
+{"processed":872,"promptTokens":2237,"total":2180,"type":"prefill"}
+{"processed":1308,"promptTokens":2237,"total":2180,"type":"prefill"}
+{"processed":1744,"promptTokens":2237,"total":2180,"type":"prefill"}
+{"processed":2179,"promptTokens":2237,"total":2180,"type":"prefill"}
+{"processed":2180,"promptTokens":2237,"total":2180,"type":"prefill"}
+{"text":"#","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"可用性","type":"delta"}
+{"text":"矩阵","type":"delta"}
+{"text":"与","type":"delta"}
+{"text":"状态","type":"delta"}
+{"text":"处理","type":"delta"}
+{"text":"\n\n","type":"delta"}
+{"text":"|","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"条件","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"系统","type":"delta"}
+{"text":"报告","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"路由","type":"delta"}
+{"text":"状态","type":"delta"}
+{"text":" /","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"门上","type":"delta"}
+{"text":"怎么说","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"|","type":"delta"}
+{"text":" ---","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ---","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ---","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"|","type":"delta"}
+{"text":" macOS","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"1","type":"delta"}
+{"text":"5","type":"delta"}
+{"text":"（","type":"delta"}
+{"text":"应用","type":"delta"}
+{"text":"下限","type":"delta"}
+{"text":"）","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"没有","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"Foundation","type":"delta"}
+{"text":"Models","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"框架","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"辅助","type":"delta"}
+{"text":"程序","type":"delta"}
+{"text":"像","type":"delta"}
+{"text":" Vision","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"一样","type":"delta"}
+{"text":"输出","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"{\"available\": false}`","type":"delta"}
+{"text":"；","type":"delta"}
+{"text":"永不","type":"delta"}
+{"text":"提供","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"device","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"|","type":"delta"}
+{"text":" Intel","type":"delta"}
+{"text":" Mac","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"不是","type":"delta"}
+{"text":" Apple","type":"delta"}
+{"text":" Intelligence","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"的","type":"delta"}
+{"text":" Mac","type":"delta"}
+{"text":"（","type":"delta"}
+{"text":"苹果","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"M","type":"delta"}
+{"text":"1","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"或","type":"delta"}
+{"text":"更新","type":"delta"}
+{"text":"）","type":"delta"}
+{"text":"；","type":"delta"}
+{"text":"发布","type":"delta"}
+{"text":"的应用","type":"delta"}
+{"text":"本来","type":"delta"}
+{"text":"就只有","type":"delta"}
+{"text":" arm","type":"delta"}
+{"text":"6","type":"delta"}
+{"text":"4","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"不提供","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"|","type":"delta"}
+{"text":" macOS","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"2","type":"delta"}
+{"text":"6","type":"delta"}
+{"text":"/","type":"delta"}
+{"text":"2","type":"delta"}
+{"text":"7","type":"delta"}
+{"text":"、","type":"delta"}
+{"text":"Apple","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"芯片","type":"delta"}
+{"text":"、","type":"delta"}
+{"text":"Apple","type":"delta"}
+{"text":" Intelligence","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"未","type":"delta"}
+{"text":"开","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" `.","type":"delta"}
+{"text":"un","type":"delta"}
+{"text":"available","type":"delta"}
+{"text":"(.","type":"delta"}
+{"text":"apple","type":"delta"}
+{"text":"Int","type":"delta"}
+{"text":"elligence","type":"delta"}
+{"text":"Not","type":"delta"}
+{"text":"Enabled","type":"delta"}
+{"text":")`","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"变","type":"delta"}
+{"text":"灰","type":"delta"}
+{"text":"并","type":"delta"}
+{"text":"说明","type":"delta"}
+{"text":"「","type":"delta"}
+{"text":"请在","type":"delta"}
+{"text":"系统","type":"delta"}
+{"text":"设置","type":"delta"}
+{"text":"中","type":"delta"}
+{"text":"打开","type":"delta"}
+{"text":" Apple","type":"delta"}
+{"text":" Intelligence","type":"delta"}
+{"text":"」","type":"delta"}
+{"text":"；","type":"delta"}
+{"text":"应用","type":"delta"}
+{"text":"不能","type":"delta"}
+{"text":"也不","type":"delta"}
+{"text":"应","type":"delta"}
+{"text":"替","type":"delta"}
+{"text":"用户","type":"delta"}
+{"text":"打开","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"|","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"已","type":"delta"}
+{"text":"开启","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"模型","type":"delta"}
+{"text":"仍在","type":"delta"}
+{"text":"下载","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" `.","type":"delta"}
+{"text":"un","type":"delta"}
+{"text":"available","type":"delta"}
+{"text":"(.","type":"delta"}
+{"text":"model","type":"delta"}
+{"text":"Not","type":"delta"}
+{"text":"Ready","type":"delta"}
+{"text":")`","type":"delta"}
+{"text":" —","type":"delta"}
+{"text":" **","type":"delta"}
+{"text":"这台","type":"delta"}
+{"text":" Mac","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"今天的","type":"delta"}
+{"text":"状态","type":"delta"}
+{"text":"**","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"变","type":"delta"}
+{"text":"灰","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"「","type":"delta"}
+{"text":"苹果","type":"delta"}
+{"text":"还在","type":"delta"}
+{"text":"准备","type":"delta"}
+{"text":"模型","type":"delta"}
+{"text":"」","type":"delta"}
+{"text":"；","type":"delta"}
+{"text":"窗口","type":"delta"}
+{"text":"获得","type":"delta"}
+{"text":"焦点","type":"delta"}
+{"text":"时","type":"delta"}
+{"text":"重新","type":"delta"}
+{"text":"探测","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"|","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"设备","type":"delta"}
+{"text":"不符合","type":"delta"}
+{"text":"条件","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" `.","type":"delta"}
+{"text":"un","type":"delta"}
+{"text":"available","type":"delta"}
+{"text":"(.","type":"delta"}
+{"text":"device","type":"delta"}
+{"text":"Not","type":"delta"}
+{"text":"El","type":"delta"}
+{"text":"ig","type":"delta"}
+{"text":"ible","type":"delta"}
+{"text":")`","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"不提供","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"|","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"设备","type":"delta"}
+{"text":"语言","type":"delta"}
+{"text":" ≠","type":"delta"}
+{"text":" Siri","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"语言","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"或","type":"delta"}
+{"text":"语言","type":"delta"}
+{"text":"不受","type":"delta"}
+{"text":"支持","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"苹果","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"两者","type":"delta"}
+{"text":"须","type":"delta"}
+{"text":"为","type":"delta"}
+{"text":"同","type":"delta"}
+{"text":"一种","type":"delta"}
+{"text":"受","type":"delta"}
+{"text":"支持","type":"delta"}
+{"text":"语言","type":"delta"}
+{"text":"；","type":"delta"}
+{"text":"用","type":"delta"}
+{"text":"不受","type":"delta"}
+{"text":"支持","type":"delta"}
+{"text":"的语言","type":"delta"}
+{"text":"提示","type":"delta"}
+{"text":"会","type":"delta"}
+{"text":"抛","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"unsupported","type":"delta"}
+{"text":"Language","type":"delta"}
+{"text":"Or","type":"delta"}
+{"text":"Locale","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"变","type":"delta"}
+{"text":"灰","type":"delta"}
+{"text":"并","type":"delta"}
+{"text":"说明","type":"delta"}
+{"text":"原因","type":"delta"}
+{"text":"；","type":"delta"}
+{"text":"绝不","type":"delta"}
+{"text":"悄悄","type":"delta"}
+{"text":"换","type":"delta"}
+{"text":"另一种","type":"delta"}
+{"text":"语言","type":"delta"}
+{"text":"作答","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"|","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"中国大陆","type":"delta"}
+{"text":"设备","type":"delta"}
+{"text":"或","type":"delta"}
+{"text":" Apple","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"账户","type":"delta"}
+{"text":"地区","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"苹果","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"功能","type":"delta"}
+{"text":"「","type":"delta"}
+{"text":"目前","type":"delta"}
+{"text":"无法","type":"delta"}
+{"text":"使用","type":"delta"}
+{"text":"」","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"黑","type":"delta"}
+{"text":"掉","type":"delta"}
+{"text":"；","type":"delta"}
+{"text":"原因","type":"delta"}
+{"text":"码","type":"delta"}
+{"text":"未","type":"delta"}
+{"text":"公开","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"任何","type":"delta"}
+{"text":" `.","type":"delta"}
+{"text":"un","type":"delta"}
+{"text":"available","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"都","type":"delta"}
+{"text":"按","type":"delta"}
+{"text":"不可","type":"delta"}
+{"text":"用","type":"delta"}
+{"text":"处理","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"|","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"中文","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"苹果","type":"delta"}
+{"text":"列出","type":"delta"}
+{"text":"简体","type":"delta"}
+{"text":"和","type":"delta"}
+{"text":"繁体","type":"delta"}
+{"text":"中文","type":"delta"}
+{"text":"；","type":"delta"}
+{"text":"这台","type":"delta"}
+{"text":" Mac","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"的","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"supported","type":"delta"}
+{"text":"Languages","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"含","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"zh","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"、","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"zh","type":"delta"}
+{"text":"-H","type":"delta"}
+{"text":"K","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"、","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"zh","type":"delta"}
+{"text":"-T","type":"delta"}
+{"text":"W","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"supports","type":"delta"}
+{"text":"Locale","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"对","type":"delta"}
+{"text":" zh","type":"delta"}
+{"text":"-H","type":"delta"}
+{"text":"ans","type":"delta"}
+{"text":"、","type":"delta"}
+{"text":"zh","type":"delta"}
+{"text":"-H","type":"delta"}
+{"text":"ant","type":"delta"}
+{"text":"、","type":"delta"}
+{"text":"zh","type":"delta"}
+{"text":"-CN","type":"delta"}
+{"text":"、","type":"delta"}
+{"text":"zh","type":"delta"}
+{"text":"-T","type":"delta"}
+{"text":"W","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"均为","type":"delta"}
+{"text":" true","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" Apple","type":"delta"}
+{"text":" Intelligence","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"可用","type":"delta"}
+{"text":"之处","type":"delta"}
+{"text":"即可","type":"delta"}
+{"text":"用","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"|","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"存储","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"最多","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"8","type":"delta"}
+{"text":" GB","type":"delta"}
+{"text":"；","type":"delta"}
+{"text":"M","type":"delta"}
+{"text":"3","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"及以上","type":"delta"}
+{"text":"且","type":"delta"}
+{"text":"内存","type":"delta"}
+{"text":" ≥","type":"delta"}
+{"text":"1","type":"delta"}
+{"text":"2","type":"delta"}
+{"text":" GB","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"的","type":"delta"}
+{"text":" Mac","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"最多","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"1","type":"delta"}
+{"text":"4","type":"delta"}
+{"text":" GB","type":"delta"}
+{"text":"（","type":"delta"}
+{"text":"苹果","type":"delta"}
+{"text":"支持","type":"delta"}
+{"text":"页","type":"delta"}
+{"text":"）","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"下载","type":"delta"}
+{"text":"由","type":"delta"}
+{"text":"苹果","type":"delta"}
+{"text":"负责","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"不是","type":"delta"}
+{"text":"我们","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"|","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"上下文","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"每个","type":"delta"}
+{"text":"会话","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"4","type":"delta"}
+{"text":",","type":"delta"}
+{"text":"0","type":"delta"}
+{"text":"9","type":"delta"}
+{"text":"6","type":"delta"}
+{"text":" token","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"输入","type":"delta"}
+{"text":"输出","type":"delta"}
+{"text":"共用","type":"delta"}
+{"text":"；","type":"delta"}
+{"text":"中日","type":"delta"}
+{"text":"韩","type":"delta"}
+{"text":"约","type":"delta"}
+{"text":"每","type":"delta"}
+{"text":"字","type":"delta"}
+{"text":"一个","type":"delta"}
+{"text":" token","type":"delta"}
+{"text":"（","type":"delta"}
+{"text":"TN","type":"delta"}
+{"text":"3","type":"delta"}
+{"text":"1","type":"delta"}
+{"text":"9","type":"delta"}
+{"text":"3","type":"delta"}
+{"text":"）","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"路由","type":"delta"}
+{"text":"限定","type":"delta"}
+{"text":"任务","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"|","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"安全","type":"delta"}
+{"text":"层","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"护栏","type":"delta"}
+{"text":"检查","type":"delta"}
+{"text":"输入","type":"delta"}
+{"text":"和","type":"delta"}
+{"text":"输出","type":"delta"}
+{"text":"；","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"guard","type":"delta"}
+{"text":"rail","type":"delta"}
+{"text":"Violation","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"错误","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"另有","type":"delta"}
+{"text":"以","type":"delta"}
+{"text":"普通","type":"delta"}
+{"text":"文本","type":"delta"}
+{"text":"出现的","type":"delta"}
+{"text":"拒","type":"delta"}
+{"text":"答","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"映射","type":"delta"}
+{"text":"为","type":"delta"}
+{"text":"清楚的","type":"delta"}
+{"text":"提示","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"不","type":"delta"}
+{"text":"静","type":"delta"}
+{"text":"默","type":"delta"}
+{"text":"重试","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"|","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"并发","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"一个","type":"delta"}
+{"text":"会话","type":"delta"}
+{"text":"一次","type":"delta"}
+{"text":"只","type":"delta"}
+{"text":"处理","type":"delta"}
+{"text":"一个","type":"delta"}
+{"text":"请求","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"每个","type":"delta"}
+{"text":"请求","type":"delta"}
+{"text":"一个","type":"delta"}
+{"text":"辅助","type":"delta"}
+{"text":"进程","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"|","type":"delta"}
+{"text":" Private","type":"delta"}
+{"text":" Cloud","type":"delta"}
+{"text":" Compute","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"模型","type":"delta"}
+{"text":"（","type":"delta"}
+{"text":"仅","type":"delta"}
+{"text":" macOS","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"2","type":"delta"}
+{"text":"7","type":"delta"}
+{"text":"）","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"Private","type":"delta"}
+{"text":"Cloud","type":"delta"}
+{"text":"Compute","type":"delta"}
+{"text":"Language","type":"delta"}
+{"text":"Model","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"3","type":"delta"}
+{"text":"2","type":"delta"}
+{"text":"K","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"上下文","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"由","type":"delta"}
+{"text":"苹果","type":"delta"}
+{"text":"托管","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"不在","type":"delta"}
+{"text":"范围内","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"它会","type":"delta"}
+{"text":"离开","type":"delta"}
+{"text":"这台","type":"delta"}
+{"text":" Mac","type":"delta"}
+{"text":" |","type":"delta"}
+{"text":"\n\n","type":"delta"}
+{"text":"##","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"桥","type":"delta"}
+{"text":"接","type":"delta"}
+{"text":"方案","type":"delta"}
+{"text":"架构","type":"delta"}
+{"text":"\n\n","type":"delta"}
+{"text":"-","type":"delta"}
+{"text":" **","type":"delta"}
+{"text":"C","type":"delta"}
+{"text":"lio","type":"delta"}
+{"text":"Talk","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"页面","type":"delta"}
+{"text":"调用","type":"delta"}
+{"text":"**","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"AIS","type":"delta"}
+{"text":"ystem","type":"delta"}
+{"text":"6","type":"delta"}
+{"text":"Capabilities","type":"delta"}
+{"text":".request","type":"delta"}
+{"text":"Service","type":"delta"}
+{"text":"(\"","type":"delta"}
+{"text":"device","type":"delta"}
+{"text":".chat","type":"delta"}
+{"text":"\")","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"触发","type":"delta"}
+{"text":"服务","type":"delta"}
+{"text":"提供方","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"-","type":"delta"}
+{"text":" **","type":"delta"}
+{"text":"API","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"路由","type":"delta"}
+{"text":"处理","type":"delta"}
+{"text":"**","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"POST","type":"delta"}
+{"text":" `/","type":"delta"}
+{"text":"api","type":"delta"}
+{"text":"/device","type":"delta"}
+{"text":"-model","type":"delta"}
+{"text":"/chat","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"使用","type":"delta"}
+{"text":" SSE","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"格式","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"调用","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"apply","type":"delta"}
+{"text":"Chat","type":"delta"}
+{"text":"Task","type":"delta"}
+{"text":"Contract","type":"delta"}
+{"text":"()`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"拼装","type":"delta"}
+{"text":"护栏","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"-","type":"delta"}
+{"text":" **","type":"delta"}
+{"text":"辅助","type":"delta"}
+{"text":"程序","type":"delta"}
+{"text":"启动","type":"delta"}
+{"text":"**","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"启动","type":"delta"}
+{"text":" Swift","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"Foundation","type":"delta"}
+{"text":"Models","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"进程","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"输出","type":"delta"}
+{"text":"标准","type":"delta"}
+{"text":" JSON","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"行","type":"delta"}
+{"text":"快照","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"-","type":"delta"}
+{"text":" **","type":"delta"}
+{"text":"状态","type":"delta"}
+{"text":"查询","type":"delta"}
+{"text":"**","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"GET","type":"delta"}
+{"text":" `/","type":"delta"}
+{"text":"api","type":"delta"}
+{"text":"/device","type":"delta"}
+{"text":"-model","type":"delta"}
+{"text":"/status","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"返回","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"{ available","type":"delta"}
+{"text":",","type":"delta"}
+{"text":" reason","type":"delta"}
+{"text":",","type":"delta"}
+{"text":" languages","type":"delta"}
+{"text":",","type":"delta"}
+{"text":" context","type":"delta"}
+{"text":"Size","type":"delta"}
+{"text":" }","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"\n\n","type":"delta"}
+{"text":"##","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"技术","type":"delta"}
+{"text":"选型","type":"delta"}
+{"text":"决策","type":"delta"}
+{"text":"\n\n","type":"delta"}
+{"text":"-","type":"delta"}
+{"text":" **","type":"delta"}
+{"text":"辅助","type":"delta"}
+{"text":"程序","type":"delta"}
+{"text":" +","type":"delta"}
+{"text":" Node","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"路由","type":"delta"}
+{"text":"**","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"在","type":"delta"}
+{"text":"发布","type":"delta"}
+{"text":" Tiny","type":"delta"}
+{"text":"JS","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"外壳","type":"delta"}
+{"text":"、","type":"delta"}
+{"text":"开发","type":"delta"}
+{"text":"用","type":"delta"}
+{"text":" Swift","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"外壳","type":"delta"}
+{"text":"和","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"npm","type":"delta"}
+{"text":" start","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"下","type":"delta"}
+{"text":"均","type":"delta"}
+{"text":"可用","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"-","type":"delta"}
+{"text":" **","type":"delta"}
+{"text":"护栏","type":"delta"}
+{"text":"文本","type":"delta"}
+{"text":"生成","type":"delta"}
+{"text":"**","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"由","type":"delta"}
+{"text":"现有","type":"delta"}
+{"text":" Node","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"函数","type":"delta"}
+{"text":"生成","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"不","type":"delta"}
+{"text":"新增","type":"delta"}
+{"text":"副本","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"避免","type":"delta"}
+{"text":"页面","type":"delta"}
+{"text":"自己","type":"delta"}
+{"text":"拼装","type":"delta"}
+{"text":"导致的","type":"delta"}
+{"text":"第三","type":"delta"}
+{"text":"份","type":"delta"}
+{"text":"副本","type":"delta"}
+{"text":"问题","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"-","type":"delta"}
+{"text":" **","type":"delta"}
+{"text":"流","type":"delta"}
+{"text":"式","type":"delta"}
+{"text":"与","type":"delta"}
+{"text":"取消","type":"delta"}
+{"text":"**","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"利用","type":"delta"}
+{"text":"现有","type":"delta"}
+{"text":" SSE","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"路径","type":"delta"}
+{"text":"和","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"Abort","type":"delta"}
+{"text":"Signal","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"无需","type":"delta"}
+{"text":"自建","type":"delta"}
+{"text":"外壳","type":"delta"}
+{"text":"→","type":"delta"}
+{"text":"页面","type":"delta"}
+{"text":"事件","type":"delta"}
+{"text":"和","type":"delta"}
+{"text":"取消","type":"delta"}
+{"text":"消息","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"-","type":"delta"}
+{"text":" **","type":"delta"}
+{"text":"构建","type":"delta"}
+{"text":"风险","type":"delta"}
+{"text":"**","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"新增","type":"delta"}
+{"text":" Swift","type":"delta"}
+{"text":"PM","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"目标","type":"delta"}
+{"text":"有","type":"delta"}
+{"text":"先","type":"delta"}
+{"text":"例","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"而","type":"delta"}
+{"text":"改","type":"delta"}
+{"text":"补丁","type":"delta"}
+{"text":"源码","type":"delta"}
+{"text":"会导致","type":"delta"}
+{"text":"锚","type":"delta"}
+{"text":"点","type":"delta"}
+{"text":"漂移","type":"delta"}
+{"text":"抛","type":"delta"}
+{"text":"错","type":"delta"}
+{"text":"（","type":"delta"}
+{"text":"build","type":"delta"}
+{"text":"-t","type":"delta"}
+{"text":"iny","type":"delta"}
+{"text":"js","type":"delta"}
+{"text":"-native","type":"delta"}
+{"text":".m","type":"delta"}
+{"text":"js","type":"delta"}
+{"text":":","type":"delta"}
+{"text":"1","type":"delta"}
+{"text":"6","type":"delta"}
+{"text":"1","type":"delta"}
+{"text":"）","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"-","type":"delta"}
+{"text":" **","type":"delta"}
+{"text":"页面","type":"delta"}
+{"text":"改动","type":"delta"}
+{"text":"**","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"只需","type":"delta"}
+{"text":"服务","type":"delta"}
+{"text":"提供方","type":"delta"}
+{"text":"名称","type":"delta"}
+{"text":"变更","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"无需","type":"delta"}
+{"text":"新增","type":"delta"}
+{"text":"原生","type":"delta"}
+{"text":"探测","type":"delta"}
+{"text":"分支","type":"delta"}
+{"text":"\n\n","type":"delta"}
+{"text":"##","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"可","type":"delta"}
+{"text":"抄","type":"delta"}
+{"text":"现","type":"delta"}
+{"text":"先","type":"delta"}
+{"text":"例","type":"delta"}
+{"text":"\n\n","type":"delta"}
+{"text":"-","type":"delta"}
+{"text":" **","type":"delta"}
+{"text":"AIS","type":"delta"}
+{"text":"ystem","type":"delta"}
+{"text":"6","type":"delta"}
+{"text":"Vision","type":"delta"}
+{"text":"**","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"#","type":"delta"}
+{"text":"available","type":"delta"}
+{"text":"(mac","type":"delta"}
+{"text":"OS","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"2","type":"delta"}
+{"text":"6","type":"delta"}
+{"text":".","type":"delta"}
+{"text":"0","type":"delta"}
+{"text":",","type":"delta"}
+{"text":" *)","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"否则","type":"delta"}
+{"text":"输出","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"{\"available\": false}`","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"-","type":"delta"}
+{"text":" **","type":"delta"}
+{"text":"vision","type":"delta"}
+{"text":"-helper","type":"delta"}
+{"text":".js","type":"delta"}
+{"text":"**","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"路径","type":"delta"}
+{"text":"取自","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"AI","type":"delta"}
+{"text":"_SYSTEM","type":"delta"}
+{"text":"6","type":"delta"}
+{"text":"_V","type":"delta"}
+{"text":"ISION","type":"delta"}
+{"text":"_HELPER","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"6","type":"delta"}
+{"text":"0","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"秒","type":"delta"}
+{"text":"超时","type":"delta"}
+{"text":"缺失","type":"delta"}
+{"text":"则","type":"delta"}
+{"text":"跳过","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"-","type":"delta"}
+{"text":" **","type":"delta"}
+{"text":"环境","type":"delta"}
+{"text":"接线","type":"delta"}
+{"text":"**","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"参考","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"platform","type":"delta"}
+{"text":"/m","type":"delta"}
+{"text":"acos","type":"delta"}
+{"text":"/tiny","type":"delta"}
+{"text":"js","type":"delta"}
+{"text":"/src","type":"delta"}
+{"text":"/main","type":"delta"}
+{"text":".js","type":"delta"}
+{"text":":","type":"delta"}
+{"text":"9","type":"delta"}
+{"text":"4","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"和","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"main","type":"delta"}
+{"text":".swift","type":"delta"}
+{"text":":","type":"delta"}
+{"text":"4","type":"delta"}
+{"text":"3","type":"delta"}
+{"text":"3","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"的环境","type":"delta"}
+{"text":"变量","type":"delta"}
+{"text":"\n\n","type":"delta"}
+{"text":"##","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"流","type":"delta"}
+{"text":"式","type":"delta"}
+{"text":"与","type":"delta"}
+{"text":"取消","type":"delta"}
+{"text":"机制","type":"delta"}
+{"text":"\n\n","type":"delta"}
+{"text":"-","type":"delta"}
+{"text":" **","type":"delta"}
+{"text":"流","type":"delta"}
+{"text":"式","type":"delta"}
+{"text":"输出","type":"delta"}
+{"text":"**","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"stream","type":"delta"}
+{"text":"Response","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"给出","type":"delta"}
+{"text":"部分","type":"delta"}
+{"text":"字符串","type":"delta"}
+{"text":"累积","type":"delta"}
+{"text":"快照","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"辅助","type":"delta"}
+{"text":"程序","type":"delta"}
+{"text":"每个","type":"delta"}
+{"text":"快照","type":"delta"}
+{"text":"写","type":"delta"}
+{"text":"一行","type":"delta"}
+{"text":" JSON","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"Node","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"路由","type":"delta"}
+{"text":"将","type":"delta"}
+{"text":"新增","type":"delta"}
+{"text":"后缀","type":"delta"}
+{"text":"作为","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"choices","type":"delta"}
+{"text":"[","type":"delta"}
+{"text":"0","type":"delta"}
+{"text":"].","type":"delta"}
+{"text":"delta","type":"delta"}
+{"text":".content","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"块","type":"delta"}
+{"text":"发出","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"-","type":"delta"}
+{"text":" **","type":"delta"}
+{"text":"取消","type":"delta"}
+{"text":"处理","type":"delta"}
+{"text":"**","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"子","type":"delta"}
+{"text":"进程","type":"delta"}
+{"text":"归","type":"delta"}
+{"text":"路由","type":"delta"}
+{"text":"所有","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"客户端","type":"delta"}
+{"text":"中止","type":"delta"}
+{"text":"或","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"signal","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ⇒","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"SIG","type":"delta"}
+{"text":"TERM","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"辅助","type":"delta"}
+{"text":"程序","type":"delta"}
+{"text":"取消","type":"delta"}
+{"text":"自己的","type":"delta"}
+{"text":" Swift","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"Task","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"；","type":"delta"}
+{"text":"每","type":"delta"}
+{"text":"请求","type":"delta"}
+{"text":"启动","type":"delta"}
+{"text":"一个","type":"delta"}
+{"text":"进程","type":"delta"}
+{"text":"符合","type":"delta"}
+{"text":"「","type":"delta"}
+{"text":"接口","type":"delta"}
+{"text":"无","type":"delta"}
+{"text":"状态","type":"delta"}
+{"text":"、","type":"delta"}
+{"text":"持久","type":"delta"}
+{"text":"化","type":"delta"}
+{"text":"在","type":"delta"}
+{"text":"浏览器","type":"delta"}
+{"text":"」","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"-","type":"delta"}
+{"text":" **","type":"delta"}
+{"text":"P","type":"delta"}
+{"text":"0","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"确认","type":"delta"}
+{"text":"项","type":"delta"}
+{"text":"**","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"确认","type":"delta"}
+{"text":"取消","type":"delta"}
+{"text":"确实","type":"delta"}
+{"text":"停止","type":"delta"}
+{"text":"生成","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"且","type":"delta"}
+{"text":"下一次","type":"delta"}
+{"text":"启动","type":"delta"}
+{"text":"是","type":"delta"}
+{"text":"干净的","type":"delta"}
+{"text":"；","type":"delta"}
+{"text":"带","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"pre","type":"delta"}
+{"text":"warm","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"的","type":"delta"}
+{"text":"常驻","type":"delta"}
+{"text":"辅助","type":"delta"}
+{"text":"进程","type":"delta"}
+{"text":"仅在","type":"delta"}
+{"text":"实测","type":"delta"}
+{"text":"启动","type":"delta"}
+{"text":"成本","type":"delta"}
+{"text":"需要","type":"delta"}
+{"text":"时","type":"delta"}
+{"text":"作为","type":"delta"}
+{"text":"优化","type":"delta"}
+{"text":"\n\n","type":"delta"}
+{"text":"##","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"错误","type":"delta"}
+{"text":"映射","type":"delta"}
+{"text":"与","type":"delta"}
+{"text":"构建","type":"delta"}
+{"text":"策略","type":"delta"}
+{"text":"\n\n","type":"delta"}
+{"text":"-","type":"delta"}
+{"text":" **","type":"delta"}
+{"text":"错误","type":"delta"}
+{"text":"映射","type":"delta"}
+{"text":"**","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"超出","type":"delta"}
+{"text":"上下文","type":"delta"}
+{"text":" →","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"context","type":"delta"}
+{"text":"-budget","type":"delta"}
+{"text":"-ex","type":"delta"}
+{"text":"ceeded","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"（","type":"delta"}
+{"text":"4","type":"delta"}
+{"text":"1","type":"delta"}
+{"text":"3","type":"delta"}
+{"text":"）","type":"delta"}
+{"text":"；","type":"delta"}
+{"text":"限","type":"delta"}
+{"text":"流","type":"delta"}
+{"text":" →","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"4","type":"delta"}
+{"text":"2","type":"delta"}
+{"text":"9","type":"delta"}
+{"text":"；","type":"delta"}
+{"text":"护栏","type":"delta"}
+{"text":"违规","type":"delta"}
+{"text":" →","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"device","type":"delta"}
+{"text":"_guard","type":"delta"}
+{"text":"rail","type":"delta"}
+{"text":"_v","type":"delta"}
+{"text":"iol","type":"delta"}
+{"text":"ation","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"；","type":"delta"}
+{"text":"语言","type":"delta"}
+{"text":"不支持","type":"delta"}
+{"text":" →","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"device","type":"delta"}
+{"text":"_language","type":"delta"}
+{"text":"_un","type":"delta"}
+{"text":"supported","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"；","type":"delta"}
+{"text":"可用性","type":"delta"}
+{"text":"原因","type":"delta"}
+{"text":" →","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"状态","type":"delta"}
+{"text":"载荷","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"-","type":"delta"}
+{"text":" **","type":"delta"}
+{"text":"构建","type":"delta"}
+{"text":"与","type":"delta"}
+{"text":"打包","type":"delta"}
+{"text":"**","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"在","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"Package","type":"delta"}
+{"text":".swift","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"里","type":"delta"}
+{"text":" Vision","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"旁边","type":"delta"}
+{"text":"加","type":"delta"}
+{"text":"可","type":"delta"}
+{"text":"执行","type":"delta"}
+{"text":"目标","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"API","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"放在","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"@","type":"delta"}
+{"text":"available","type":"delta"}
+{"text":"(mac","type":"delta"}
+{"text":"OS","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"2","type":"delta"}
+{"text":"6","type":"delta"}
+{"text":",","type":"delta"}
+{"text":" *)","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"之后","type":"delta"}
+{"text":"；","type":"delta"}
+{"text":"修改","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"build","type":"delta"}
+{"text":"-t","type":"delta"}
+{"text":"iny","type":"delta"}
+{"text":"js","type":"delta"}
+{"text":"-shell","type":"delta"}
+{"text":"-app","type":"delta"}
+{"text":".m","type":"delta"}
+{"text":"js","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"将","type":"delta"}
+{"text":"单个","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"helper","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"条目","type":"delta"}
+{"text":"改成","type":"delta"}
+{"text":"列表","type":"delta"}
+{"text":"\n","type":"delta"}
+{"text":"-","type":"delta"}
+{"text":" **","type":"delta"}
+{"text":"命名","type":"delta"}
+{"text":"规范","type":"delta"}
+{"text":"**","type":"delta"}
+{"text":"：","type":"delta"}
+{"text":"导出","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"AI","type":"delta"}
+{"text":"_SYSTEM","type":"delta"}
+{"text":"6","type":"delta"}
+{"text":"_DEVICE","type":"delta"}
+{"text":"_MODEL","type":"delta"}
+{"text":"_HELPER","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":"，","type":"delta"}
+{"text":"或","type":"delta"}
+{"text":"做成","type":"delta"}
+{"text":" `","type":"delta"}
+{"text":"AIS","type":"delta"}
+{"text":"ystem","type":"delta"}
+{"text":"6","type":"delta"}
+{"text":"Vision","type":"delta"}
+{"text":"`","type":"delta"}
+{"text":" ","type":"delta"}
+{"text":"的子","type":"delta"}
+{"text":"命令","type":"delta"}
+{"text":"（","type":"delta"}
+{"text":"代价","type":"delta"}
+{"text":"是","type":"delta"}
+{"text":"名字","type":"delta"}
+{"text":"有","type":"delta"}
+{"text":"误导","type":"delta"}
+{"text":"）","type":"delta"}
+{"finish":"stop","model":"bonsai-2-4b-ternary","type":"done","usage":{"cachedPromptTokens":0,"completionTokens":1255,"decoder":"standard","generateSeconds":29.64775800704956,"promptSeconds":3.340096950531006,"promptTokens":2237,"tokensPerSecond":42.3}}

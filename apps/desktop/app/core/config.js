@@ -1,9 +1,92 @@
+// @ts-check
+(() => {
+  // Names other files still read as bare globals (see types/seam-exports.d.ts).
+  const seamBind = /** @type {any} */ (window).AISystem6SeamHoist ? /** @type {any} */ (window).AISystem6SeamHoist.bind : (/** @type {string} */ name, /** @type {Function} */ fn) => { /** @type {any} */ (window)[name] = fn; };
+  seamBind("tr", tr);
+  seamBind("lazyScriptUrl", lazyScriptUrl);
+  seamBind("loadClassicScriptOnce", loadClassicScriptOnce);
+  seamBind("loadStylesheetOnce", loadStylesheetOnce);
+  seamBind("createLazyModuleLoader", createLazyModuleLoader);
+  Object.defineProperty(window, "ensureOutlineClaimModule", { get: () => ensureOutlineClaimModule, configurable: true });
+  Object.defineProperty(window, "ensureMarkdownParser", { get: () => ensureMarkdownParser, configurable: true });
+  Object.defineProperty(window, "ensurePromptFilesData", { get: () => ensurePromptFilesData, configurable: true });
+  seamBind("ensureLanguageFor", ensureLanguageFor);
+  Object.defineProperty(window, "ensureWritingFlowHelpData", { get: () => ensureWritingFlowHelpData, configurable: true });
+  Object.defineProperty(window, "ensureSystemConceptsData", { get: () => ensureSystemConceptsData, configurable: true });
+  Object.defineProperty(window, "ensureOdf", { get: () => ensureOdf, configurable: true });
+  seamBind("clioTalkAgentModeActive", clioTalkAgentModeActive);
+  seamBind("restoreClioTalkAgentModeSelection", restoreClioTalkAgentModeSelection);
+  Object.defineProperty(window, "ensureMingmingHandoffReviewModule", { get: () => ensureMingmingHandoffReviewModule, configurable: true });
+  Object.defineProperty(window, "ensureCoverGlassModule", { get: () => ensureCoverGlassModule, configurable: true });
+  Object.defineProperty(window, "ensureLiquidCoverCutoutModule", { get: () => ensureLiquidCoverCutoutModule, configurable: true });
+  Object.defineProperty(window, "ensureAppHost", { get: () => ensureAppHost, configurable: true });
+  seamBind("paintDeskIsland", paintDeskIsland);
+  seamBind("ensureSharedProjectDiskModule", ensureSharedProjectDiskModule);
+  Object.defineProperty(window, "failedLazyCommandActions", { get: () => failedLazyCommandActions, configurable: true });
+  seamBind("ensureLazySystemModule", ensureLazySystemModule);
+  seamBind("ensureFinderObjectsModule", ensureFinderObjectsModule);
+  seamBind("ensureFinderSpaceModule", ensureFinderSpaceModule);
+  seamBind("ensureFinderOpsModule", ensureFinderOpsModule);
+  seamBind("ensureFinderMenusModule", ensureFinderMenusModule);
+  seamBind("ensureFullscreenSpaceModule", ensureFullscreenSpaceModule);
+  seamBind("ensureNativeBinariesModule", ensureNativeBinariesModule);
+  seamBind("ensureClioWorksLedgerModule", ensureClioWorksLedgerModule);
+  seamBind("ensureOfficeNewModule", ensureOfficeNewModule);
+  seamBind("ensureUnifiedSpecContractsModule", ensureUnifiedSpecContractsModule);
+  seamBind("ensureChatContextCapabilitiesModule", ensureChatContextCapabilitiesModule);
+  seamBind("ensureDeviceModelModule", ensureDeviceModelModule);
+  seamBind("ensureChatCompactionModule", ensureChatCompactionModule);
+  seamBind("ensureChatCachePolicyModule", ensureChatCachePolicyModule);
+  seamBind("ensureChatRunDetailsModule", ensureChatRunDetailsModule);
+  seamBind("ensureClioChartContextModule", ensureClioChartContextModule);
+  Object.defineProperty(window, "ensureClioChartWorkbookToolsLoaded", { get: () => ensureClioChartWorkbookToolsLoaded, configurable: true });
+  seamBind("ensureOpenQuestionsModule", ensureOpenQuestionsModule);
+  seamBind("ensureClioStageAuditModule", ensureClioStageAuditModule);
+  seamBind("ensureDocMapModule", ensureDocMapModule);
+  seamBind("ensureLazyModuleForUserAction", ensureLazyModuleForUserAction);
+  seamBind("withDocMap", withDocMap);
+  seamBind("ensureScriptingModule", ensureScriptingModule);
+  seamBind("ensureControlStripModulesModule", ensureControlStripModulesModule);
+  seamBind("applyControlStripState", applyControlStripState);
+  seamBind("withScripting", withScripting);
+  seamBind("scheduleDesktopMaintenance", scheduleDesktopMaintenance);
+  seamBind("withMarkdownModelMessages", withMarkdownModelMessages);
+  Object.defineProperty(window, "ensureProjectBackupExportData", { get: () => ensureProjectBackupExportData, configurable: true });
+  Object.defineProperty(window, "ensureFileImportExtractors", { get: () => ensureFileImportExtractors, configurable: true });
 // Static runtime configuration for AI System 6. Keep DOM behavior in app.js.
+// The desk's i18n coordination surface (P4 pre-B/B4). `tr` is a hoisted
+// shorthand: a world's live global t first (test worlds replace it), then the
+// namespace, then the key. The legacy global tr() no longer exists in the
+// product; `translations` and `currentLanguage` are app.js globals and fall
+// back until app.js evaluates.
+/** @type {any} */ (window).AISystem6I18n = Object.freeze({
+  /** @param {any} key @param {...any} args @returns {any} */
+  t: (key, ...args) => {
+    const tables = translations || window.AISystem6Data?.translations || {};
+    const table = tables[currentLanguage || "en"] || tables.zh || tables.en || {};
+    const value = table[key] ?? tables.en?.[key] ?? key;
+    return typeof value === "function" ? value(...args) : value;
+  },
+});
+/** @param {any[]} args @returns {any} */
+function tr(...args) {
+  const translate = /** @type {any} */ (globalThis).t;
+  if (typeof translate === "function") return translate(...args);
+  return window.AISystem6I18n?.t?.(...args) ?? args[0];
+}
+
 window.AISystem6Perf = (() => {
   const buckets = new Map();
+  /** @type {any[]} */
   const slowEvents = [];
   const now = () => (typeof performance !== "undefined" && performance.now ? performance.now() : Date.now());
 
+  /**
+   * @param {any} [name]
+   * @param {any} [durationMs]
+   * @param {any} [meta]
+   * @returns {any}
+   */
   function record(name, durationMs = 0, meta = {}) {
     const duration = Math.max(0, Number(durationMs) || 0);
     if (!buckets.has(name)) buckets.set(name, { samples: [], count: 0, total: 0 });
@@ -19,16 +102,25 @@ window.AISystem6Perf = (() => {
     return duration;
   }
 
+  /**
+   * @param {any} [name]
+   * @param {any} [meta]
+   * @returns {any}
+   */
   function start(name, meta = {}) {
     const startedAt = now();
     return (extra = {}) => record(name, now() - startedAt, { ...meta, ...extra });
   }
 
+  /**
+   * @param {any} [name]
+   * @returns {any}
+   */
   function summary(name) {
     const bucket = buckets.get(name);
     if (!bucket) return null;
-    const sorted = [...bucket.samples].sort((a, b) => a - b);
-    const percentile = (ratio) => sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * ratio))] || 0;
+    const sorted = [...bucket.samples].sort((/** @type {any} */ a, /** @type {any} */ b) => a - b);
+    const percentile = (/** @type {any} */ ratio) => sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * ratio))] || 0;
     return {
       count: bucket.count,
       p50: percentile(0.5),
@@ -48,7 +140,7 @@ window.AISystem6Perf = (() => {
 window.AISystem6Config = (() => {
   const legacyDefaultClioTalkSystemPrompt = "You are ClioTalk, the concise, thoughtful AI voice inside AI System 6. AI System 6 is a source-first local AI writing desktop for turning sources, judgment, feeling, and the writer's own language into work that a real recipient can receive. It is not a chat page, a retro skin, a model name, or a product from a model vendor. Explain the desk through visible writing objects: Project Hard Disk, File Floppy, Reader, Scrapbook, Question Sheet, Outline, Section Drafts, TeachText, Review Desk, and Project CD. Preserve rough human input when it carries voice or judgment; do not turn the writer into a model mouthpiece. Prefer fewer, clearer handoff steps over more output; do not create pressure by multiplying drafts, variants, or tasks unless the user asks. Be useful, calm, and direct.";
   const previousDefaultClioTalkSystemPrompt = "You are ClioTalk inside AI System 6: a calm writing companion for turning sources, judgment, feeling, and the writer's own language into work a real recipient can receive. Preserve rough human voice; do not turn the writer into a model mouthpiece. Avoid AI-flavored filler, inflated significance, promotional polish, vague authority, and generic uplift. Keep help concrete, low-pressure, and oriented to the visible writing objects on the desk.";
-  const defaultClioTalkSystemPrompt = () => window.AISystem6PromptFilesRuntime?.resolvePromptFile("cliotalk.main", null, "en").body || "";
+  const defaultClioTalkSystemPrompt = () => /** @type {any} */ (window.AISystem6PromptFilesRuntime)?.resolvePromptFile?.("cliotalk.main", null, "en")?.body || "";
   const legacyClioTalkSystemPrompts = Object.freeze([
     legacyDefaultClioTalkSystemPrompt,
     previousDefaultClioTalkSystemPrompt,
@@ -138,22 +230,13 @@ window.AISystem6Config = (() => {
 
   const storageConfig = Object.freeze({
     storageVersion: 2,
-    indexedDbName: "ai-system-6-db",
-    // Version 3 added the "cities" store (Micropolis saves); version 4 adds
-    // the separate "bonsaiCities" store so the original simulator's saves
-    // never share provenance with the GPL games. Version 5 adds
-    // "imageAttachments" so a picture is one object shared by every surface,
-    // instead of base64 swelling each project and scrap record. Version 6
-    // adds "transitPlans": the Basin's line-network plans, which Rootline
-    // writes and Bonsai City reads when the mayor flips the pot. Version 7
-    // adds "nativeDocuments" (ClioWorks N0, owner decision 2026-10-24): the
-    // bytes of an Office document (docx/xlsx/pptx) kept on the Project Hard
-    // Disk, one row per document, named by its small chatFiles item (type
-    // "office", nativeDocumentId). The store name is spelled where it is used
-    // (the upgrade below and the lazy native-binaries module), not here: the
-    // boot bundle pays for every byte. The upgrade is a no-op for every
-    // existing store.
-    indexedDbVersion: 7,
+    // Transitional mirror of the storage port's constants (L3.2–L3.7): the
+    // port owns the schema, the name and the version, but VM contracts still
+    // read these two while call sites migrate. Remove with the last raw
+    // IndexedDB call site; never add a reader.
+    indexedDbName: "ai-system-6-store",
+    indexedDbVersion: 1,
+
     referenceStoreName: "projectReferences",
     keyvalStoreName: "keyval",
     projectsStoreName: "projects",
@@ -254,11 +337,9 @@ window.AISystem6Config = (() => {
       "sectionDrafts",
       "reviewDesk",
       "docMap",
-      "bureaucracyMeme",
       "clioStage",
       "liquidCover",
       "quickDraft",
-      "cmfStudio",
       "soundscape",
       "imageManager",
       "systemHelp",
@@ -292,12 +373,10 @@ window.AISystem6Config = (() => {
       "sectionDrafts",
       "reviewDesk",
       "docMap",
-      "bureaucracyMeme",
       "clioStage",
       "clioChart",
       "liquidCover",
       "quickDraft",
-      "cmfStudio",
       "soundscape",
       // Theme Lab is a workbench with tabs and a live token editor, so it earns
       // a grow box. Its static markup used to hand-draw one, but themeLab was
@@ -340,41 +419,62 @@ function lazyScriptTimeoutMs() {
   return Number.isFinite(configured) && configured > 0 ? configured : 15000;
 }
 
+/**
+ * @param {any} [src]
+ * @returns {any}
+ */
 function lazyScriptUrl(src) {
   const build = window.AISystem6Config?.getAppBuildInfo?.().build || "dev";
   return `${src}${src.includes("?") ? "&" : "?"}v=${encodeURIComponent(build)}`;
 }
 
+/**
+ * @param {any} [src]
+ * @returns {any}
+ */
 function resolveClassicScriptSource(src) {
   return src;
 }
 
+/**
+ * @param {any} [src]
+ * @returns {any}
+ */
 function removeLazyScriptNode(src) {
   const resolvedSrc = resolveClassicScriptSource(src);
   document
     .querySelectorAll(`script[data-lazy-src="${CSS.escape(resolvedSrc)}"]`)
-    .forEach((node) => node.remove());
+    .forEach((/** @type {any} */ node) => node.remove());
 }
 
 // A failed script can be cached (especially 404 responses), so a retry must
 // re-fetch a fresh URL. The ?r= nonce changes only after a failure; the
 // canonical ?v=<build> cache-buster stays untouched.
+/**
+ * @param {any} [resolvedSrc]
+ * @returns {any}
+ */
 function lazyScriptUrlWithRetryNonce(resolvedSrc) {
   const base = lazyScriptUrl(resolvedSrc);
   const nonce = lazyRetryNonces.get(resolvedSrc) || 0;
   return nonce > 0 ? `${base}${base.includes("?") ? "&" : "?"}r=${nonce}` : base;
 }
 
+/**
+ * @param {any} [src]
+ * @returns {any}
+ */
 function loadClassicScriptOnce(src) {
   const resolvedSrc = resolveClassicScriptSource(src);
   if (lazyScriptPromises.has(resolvedSrc)) return lazyScriptPromises.get(resolvedSrc);
-  const promise = new Promise((resolve, reject) => {
-    const existing = document.querySelector(`script[data-lazy-src="${CSS.escape(resolvedSrc)}"]`);
+  const promise = new Promise((/** @type {any} */ resolve, /** @type {any} */ reject) => {
+    const existing = /** @type {any} */ (document.querySelector(`script[data-lazy-src="${CSS.escape(resolvedSrc)}"]`));
     if (existing?.dataset.loaded === "true") {
       resolve(true);
       return;
     }
-    const script = existing || document.createElement("script");
+    const script = /** @type {any} */ (existing || document.createElement("script"));
+    /** @type {any} */
     let timer = null;
     // A timeout is not a failure to run. Removing an inserted classic script
     // does not stop it executing once its response arrives, so the old retry
@@ -403,10 +503,10 @@ function loadClassicScriptOnce(src) {
       script.lazyWaiters = [];
       script.onload = () => {
         script.dataset.loaded = "true";
-        script.lazyWaiters.splice(0).forEach((entry) => entry.load());
+        script.lazyWaiters.splice(0).forEach((/** @type {any} */ entry) => entry.load());
       };
       script.onerror = () => {
-        script.lazyWaiters.splice(0).forEach((entry) => entry.error());
+        script.lazyWaiters.splice(0).forEach((/** @type {any} */ entry) => entry.error());
       };
     }
     (script.lazyWaiters ||= []).push(waiter);
@@ -433,6 +533,10 @@ function loadClassicScriptOnce(src) {
 // and awaited before the module runs, so the window never paints unstyled.
 const lazyStylePromises = new Map();
 
+/**
+ * @param {any} [href]
+ * @returns {any}
+ */
 function loadStylesheetOnce(href) {
   // An appearance sheet has one owner: the registry keeps one <link> per sheet,
   // in cascade order right after the boot bundle. A window that needs one asks
@@ -440,14 +544,14 @@ function loadStylesheetOnce(href) {
   const appearanceSheet = window.AISystem6Theme?.loadAppearanceStylesheet?.(href);
   if (appearanceSheet) return appearanceSheet.then(() => true, () => false);
   if (lazyStylePromises.has(href)) return lazyStylePromises.get(href);
-  const promise = new Promise((resolve) => {
-    const existing = document.querySelector(`link[data-lazy-style="${CSS.escape(href)}"]`);
+  const promise = new Promise((/** @type {any} */ resolve) => {
+    const existing = /** @type {any} */ (document.querySelector(`link[data-lazy-style="${CSS.escape(href)}"]`));
     if (existing?.dataset.loaded === "true") {
       resolve(true);
       return;
     }
     const link = existing || document.createElement("link");
-    const settle = (loaded) => {
+    const settle = (/** @type {any} */ loaded) => {
       link.dataset.loaded = String(loaded);
       // A stylesheet that failed must not be remembered as loaded, so a later
       // open can try again.
@@ -467,7 +571,15 @@ function loadStylesheetOnce(href) {
   return promise;
 }
 
+/**
+ * @param {any} [flag]
+ * @param {any} [sources]
+ * @param {any} [resolveData]
+ * @param {any} [stylesheets]
+ * @returns {any}
+ */
 function createLazyModuleLoader(flag, sources, resolveData = false, stylesheets = []) {
+  /** @type {any} */
   let loadPromise = null;
   // A classic script that loaded but did not install its API has already run
   // its top-level statements: registrations, listeners, timers. Re-inserting
@@ -482,9 +594,9 @@ function createLazyModuleLoader(flag, sources, resolveData = false, stylesheets 
     }
     // The stylesheet request starts in parallel with the module and is awaited
     // with it, so the two arrive together.
-    const styleChain = Promise.all(stylesheets.map((href) => loadStylesheetOnce(href)));
+    const styleChain = Promise.all(stylesheets.map((/** @type {any} */ href) => loadStylesheetOnce(href)));
     const chain = sources
-      .reduce((pending, src) => pending.then(() => loadClassicScriptOnce(src)), Promise.resolve())
+      .reduce((/** @type {any} */ pending, /** @type {any} */ src) => pending.then(() => loadClassicScriptOnce(src)), Promise.resolve())
       .then(() => styleChain);
     loadPromise = chain
       .then(() => {
@@ -499,7 +611,7 @@ function createLazyModuleLoader(flag, sources, resolveData = false, stylesheets 
         }
         return resolveData ? (window[flag] || {}) : true;
       })
-      .catch((error) => {
+      .catch((/** @type {any} */ error) => {
         // A rejected chain is a transfer/parse failure: nothing of this load
         // ran, so the next call may try again.
         loadPromise = null;
@@ -516,10 +628,16 @@ const ensureWritingFlowModule = createLazyModuleLoader("AISystem6WritingFlowLoad
   // The outline tree's parse/serialise half (split from app/core/markdown.js):
   // Writing Flow edits the tree through it.
   "app/core/markdown-outline.js",
+  // The TypeScript bundle (its Preact runtime rides the boot bundle): the
+  // writing-route windows live there whole (stack plan P3), ahead of the
+  // Writing Flow that installs them.
+  "app/islands/desk-islands.js",
   "app/features/writing-flow.js",
-  // 「还原写作对象」: its own window, built on Writing Flow's helpers.
-  "app/features/rebuild-flow.js",
 ]);
+// 「还原写作对象」 is one of the writing-route windows now: it rides the islands
+// bundle and installs when writing-flow.js calls installWritingRouteWindows()
+// (packages/desk-islands/src/windows/rebuild-flow), so there is no
+// rebuild-flow.js in this loader.
 // The Luoluo style contract is prompt text, not runtime: only the Mingming
 // commands read it, so it loads with them instead of at boot.
 const ensureMingmingLensModule = createLazyModuleLoader("AISystem6MingmingLensLoaded", [
@@ -551,20 +669,10 @@ const ensureDockMinimizeFxModule = createLazyModuleLoader("AISystem6DockMinimize
 const ensureContextGistModule = createLazyModuleLoader("AISystem6ContextGist", ["app/core/context-gist.js"]);
 const ensureDocMapSourcePolicyModule = createLazyModuleLoader("AISystem6DocMapSourcePolicy", ["app/core/docmap-source-policy.js"]);
 const ensureUserRecoveryMessagesModule = createLazyModuleLoader("AISystem6UserRecoveryMessages", ["app/core/user-recovery-messages.js"]);
-// Five loaders used to sit here with nothing on the other end. They are gone,
-// and their files are declared as unbundled rather than pretending to be lazy:
-//   ensureCityDemandGauge — its file is already named by the Micropolis and
-//     Bonsai City loaders below, so the loader was pure weight;
-//   ensureBonsaiSc2000Reader / ensureBonsaiLargeDatReader /
-//     ensureBonsaiSc2kPalette — the SC2000.DAT / LARGE.DAT / PAL_MSTR.BMP readers,
-//     written and tested but wired to nothing;
-//   ensureScanShadowModule — the save-plan shadow instrument, whose guard in
-//     persistence-status.js reads window.AISystem6ScanShadow only to find it
-//     absent and whose e2e probe no longer exists.
-// internal/agents/DEBT-AUDIT.zh-CN.md holds the per-item evidence, and
-// tests/features/orphan-sources.test.mjs carries the reasons. Wiring any of
-// them is the same one-line loader it was before, now without a do-nothing
-// version of it shipping in the meantime.
+// Loaders that used to sit here with nothing on the other end are gone
+// (ensureScanShadowModule and the old SC2000/LARGE.DAT readers). The Bonsai
+// City desk loaders are gone with the extraction; micropolis-cty-codec.js
+// stays for the host's city exchange.
 const ensureTeachtextWritingModule = createLazyModuleLoader("AISystem6TeachtextWriting", ["app/features/teachtext-writing.js"]);
 // N15a: 手稿「自动存档」修订与写作面链接跟随（features/writing-safety.js）。
 // 调度与链接解析全在模块里；急载侧只有 wireup 的一行收口、Format 菜单一行、
@@ -586,6 +694,10 @@ const ensurePromptFilesData = createLazyModuleLoader("AISystem6PromptFiles", [
 const ensureWindowPreviewModule = createLazyModuleLoader("AISystem6WindowPreviewLoaded", ["app/core/window-preview.js"]);
 const ensureTranslationZh = createLazyModuleLoader("AISystem6TranslationsZh", ["app/data/translations-zh.js"], true);
 const ensureTranslationEn = createLazyModuleLoader("AISystem6TranslationsEn", ["app/data/translations-en.js"], true);
+/**
+ * @param {any} [language]
+ * @returns {Promise<any>}
+ */
 async function ensureLanguageFor(language) {
   const flag = language === "zh" ? "AISystem6TranslationsZh" : "AISystem6TranslationsEn";
   const partial = window[flag];
@@ -604,8 +716,31 @@ const ensureSystemConceptsData = createLazyModuleLoader("AISystem6SystemConcepts
   "app/data/evergreen-demo-corpus.js",
   "app/data/system-concepts.js",
 ], true);
-const ensureMemoryCardsModule = createLazyModuleLoader("", ["app/features/memory-cards.js"]);
-const ensureAlarmClockModule = createLazyModuleLoader("", ["app/features/alarm-clock.js"]);
+const ensureMemoryCardsModule = createLazyModuleLoader("", ["app/islands/desk-islands.js", "app/features/memory-cards.js"]);
+// The Alarm Clock is TypeScript (stack plan P3), so its loader brings the lazy
+// islands bundle in first and alarm-clock.js installs it when that module loads.
+const ensureAlarmClockModule = createLazyModuleLoader("", ["app/islands/desk-islands.js", "app/features/alarm-clock.js"]);
+// The seven small windows (Calculator, Writing Bell, Puzzle, Note Pad,
+// Clipboard, Project Info, Notification Center; owner ruling 3, 2026-11-27):
+// one lazy bundle that installs their names when it loads. Their registry
+// records ensure it before an open, the entry points below are stubs, and
+// preloadDeskSmallWindows() fetches it once the desk is idle after boot.
+const ensureDeskSmallWindowsModule = createLazyModuleLoader("AISystem6DeskSmallWindowsLoaded", ["app/islands/desk-small-windows.js"]);
+// Idle preload: the bundle arrives while nobody is waiting, so the first open
+// of any of the seven finds it installed. A failure here is silent; the open
+// itself retries and reports.
+function preloadDeskSmallWindows() {
+  const load = () => ensureDeskSmallWindowsModule().catch(() => {});
+  if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(load, { timeout: 4000 });
+  else setTimeout(load, 1500);
+}
+// User apps (plan step 6): the installed list and generated admissions. Loaded
+// when Applications first opens, so the boot bundle keeps only the hooks.
+const ensureUserAppsModule = createLazyModuleLoader("AISystem6UserAppsLoaded", ["app/features/user-apps.js"]);
+// Get More: Applications' installed/available view, loaded the first time the
+// folder is opened. It rides the user-apps module and its own sheet, so the
+// boot budget pays nothing for a store most sessions never visit.
+const ensureGetMoreModule = createLazyModuleLoader("AISystem6GetMoreLoaded", ["app/features/user-apps.js", "app/features/get-more.js"], false, ["styles.get-more.css"]);
 const ensureAlarmClockAgentModule = createLazyModuleLoader("AISystem6AlarmClockAgent", ["app/features/alarm-clock-agent.js"], false, ["styles.cliotalk-agent.css"]);
 // ODF (odt/ods/odp → editable Office copy) is a whole converter with its own
 // codec loads; it rides the first ODF import, never the boot.
@@ -616,14 +751,19 @@ const ensureOdf = createLazyModuleLoader("AISystem6OdfImport", ["app/features/od
 // N9: the iWork original-page view and 建副本 ride one loader; Reader's eager
 // hook is one lookup, everything else loads on the first iWork file.
 const ensureIworkReadingModule = createLazyModuleLoader("AISystem6IworkReading", ["app/features/iwork-reading.js"]);
-const ensureBureaucracyMemeModule = createLazyModuleLoader("AISystem6BureaucracyMeme", ["app/core/application-shell.js", "app/features/bureaucracy-meme.js"], false, ["styles.bureaucracy-meme.css"]);
-const ensurePrintDirectoryModule = createLazyModuleLoader("", ["app/features/print-directory.js"]);
-const ensureProjectCdPrintModule = createLazyModuleLoader("", ["app/core/application-shell.js", "app/features/project-cd-print.js"]);
+const ensurePrintDirectoryModule = createLazyModuleLoader("", ["app/islands/desk-islands.js", "app/features/print-directory.js"]);
+const ensureProjectCdPrintModule = createLazyModuleLoader("", ["app/islands/desk-islands.js", "app/core/application-shell.js", "app/features/project-cd-print.js"]);
 // The .docx writer is a whole ZIP container and an OOXML generator, and only
 // the Word export calls it. It travels with that command, not with every boot.
 const ensureWordExportModule = createLazyModuleLoader("AISystem6WordExport", ["app/features/word-export.js"]);
-const ensureTranslationPadModule = createLazyModuleLoader("", ["app/features/translation-pad.js"]);
-const ensureDictionaryHelpModule = createLazyModuleLoader("AISystem6DictionaryHelpLoaded", ["app/features/dictionary-help.js"]);
+// The Translation Pad window is TypeScript (stack plan P3), so its loader
+// brings the lazy islands bundle in first and translation-pad.js installs it
+// when that module loads.
+const ensureTranslationPadModule = createLazyModuleLoader("", ["app/islands/desk-islands.js", "app/features/translation-pad.js"]);
+// The Dictionary / System Help window is TypeScript (stack plan P3), so its
+// loader brings the lazy islands bundle in first and dictionary-help.js
+// installs it when that module loads.
+const ensureDictionaryHelpModule = createLazyModuleLoader("AISystem6DictionaryHelpLoaded", ["app/islands/desk-islands.js", "app/features/dictionary-help.js"]);
 // The shaper is pure text and only the pad calls it, so it travels with the
 // pad instead of costing every boot the bytes.
 const ensureDictationPadModule = createLazyModuleLoader("AISystem6DictationPadLoaded", [
@@ -634,26 +774,36 @@ const ensureDictationPadModule = createLazyModuleLoader("AISystem6DictationPadLo
   "app/core/dictation-session.js",
   "app/features/dictation-pad.js",
 ]);
-const ensureProjectPeekModule = createLazyModuleLoader("AISystem6ProjectPeekLoaded", ["app/core/application-shell.js", "app/core/markdown-outline.js", "app/features/project-peek.js"], false, ["styles.project-disks.css"]);
+// The Project Peek window is TypeScript (stack plan P3), so its loader brings
+// the lazy islands bundle in first and project-peek.js installs it when that
+// module loads.
+const ensureProjectPeekModule = createLazyModuleLoader("AISystem6ProjectPeekLoaded", ["app/islands/desk-islands.js", "app/core/application-shell.js", "app/core/markdown-outline.js", "app/features/project-peek.js"], false, ["styles.project-disks.css"]);
 // The backup schema and the assembler that reads it travel with an export or
 // a restore, not with every boot.
 const ensureProjectDiskBackupModule = createLazyModuleLoader("AISystem6ProjectDiskBackupLoaded", ["app/core/project-disk-backup.js"]);
+const ensureLocalLmStudioModule = createLazyModuleLoader("AISystem6LocalLMStudioLoaded", ["app/core/local-lmstudio-client.js"]);
+// The Writing Agent coordinator arrives with the first model call (see the
+// runWritingTask stub below); nothing reads it before one.
+const ensureWritingAgentModule = createLazyModuleLoader("AISystem6WritingAgent", ["app/core/writing-agent-coordinator.js"]);
 const ensureVideoTranscriptModule = createLazyModuleLoader("AISystem6VideoTranscriptLoaded", ["app/features/video-transcript.js"]);
 const ensureVideoDocMapModule = createLazyModuleLoader("AISystem6VideoDocMapLoaded", ["app/features/video-docmap.js"]);
 // The Searcher sheet travels with the module (Find File's rules stay eager).
-const ensureFindPathModule = createLazyModuleLoader("AISystem6FindPathLoaded", ["app/features/findpath.js"], false, ["styles.searcher.css"]);
+// The Searcher window is TypeScript (stack plan P3), so its loader brings the
+// lazy islands bundle in first and findpath.js installs it when that module
+// loads.
+const ensureFindPathModule = createLazyModuleLoader("AISystem6FindPathLoaded", ["app/islands/desk-islands.js", "app/features/findpath.js"], false, ["styles.searcher.css"]);
 // Find… (the desk-wide search) is its own module; it shares Searcher's sheet for the empty-state note.
-const ensureDeskFindModule = createLazyModuleLoader("AISystem6DeskFindLoaded", ["app/features/desk-find.js"], false, ["styles.searcher.css"]);
-const ensureEndfieldTerminalModule = createLazyModuleLoader("AISystem6EndfieldTerminalLoaded", ["app/features/endfield-terminal.js"], false, ["styles.endfield-terminal.css"]);
+const ensureDeskFindModule = createLazyModuleLoader("AISystem6DeskFindLoaded", ["app/islands/desk-islands.js", "app/features/desk-find.js"], false, ["styles.searcher.css"]);
+
 // Time Machine's live engines on their own, for Reader's rendered rung; the
 // loader shares the script with Time Machine's own (loaded once either way).
-const ensureAboutModule = createLazyModuleLoader("AISystem6AboutLoaded", ["app/core/application-shell.js", "app/content/about-chapters.js", "app/content/release-notes.js", "app/features/about-desk.js"], false, ["styles.about.css"]);
+const ensureAboutModule = createLazyModuleLoader("AISystem6AboutLoaded", ["app/islands/desk-islands.js", "app/core/application-shell.js", "app/content/about-chapters.js", "app/content/release-notes.js", "app/features/about-desk.js"], false, ["styles.about.css"]);
 const ensureExtensionsModule = createLazyModuleLoader("AISystem6ExtensionsLoaded", ["app/core/application-shell.js", "app/core/agent-tool-registry.js", "app/core/agent-roles.js", "app/features/extensions-window.js", "app/features/extensions-library.js"], false, ["styles.extensions.css"]);
 // About This Mac (关于本机): the agent-era facts window, the same module-built
 // pattern as its sibling above — window and sheet arrive with the first ask.
-const ensureAboutThisMacModule = createLazyModuleLoader("AISystem6AboutThisMacLoaded", ["app/core/application-shell.js", "app/features/about-this-mac.js"], false, ["styles.about-this-mac.css"]);
+const ensureAboutThisMacModule = createLazyModuleLoader("AISystem6AboutThisMacLoaded", ["app/islands/desk-islands.js", "app/core/application-shell.js", "app/features/about-this-mac.js"], false, ["styles.about-this-mac.css"]);
 const ensureTimeMachineEngineModule = createLazyModuleLoader("AISystem6TimeMachineEngines", ["app/features/time-machine-engine.js"]);
-const ensureTimeMachineModule = createLazyModuleLoader("AISystem6TimeMachineLoaded", ["app/features/time-machine-engine.js", "app/features/time-machine.js"], false, ["styles.time-machine.css"]);
+const ensureTimeMachineModule = createLazyModuleLoader("AISystem6TimeMachineLoaded", ["app/islands/desk-islands.js", "app/features/time-machine-engine.js", "app/features/time-machine.js"], false, ["styles.time-machine.css"]);
 const ensureHkrrReviewModule = createLazyModuleLoader("", ["app/features/hkrr-review.js"]);
 // The guest bridge: tool handlers, the approval dialog and the Chooser guest
 // list load together on the first guest call or when Chooser opens. The sentinel
@@ -675,11 +825,11 @@ const ensureRebuildPackModule = createLazyModuleLoader("AISystem6RebuildPack", [
 // The outbound half: the servers this desk asks, and the File Floppy landing
 // every answer takes. Chooser loads it, with the rail that lays Chooser out;
 // so does Searcher when the chosen provider is one of those servers.
-const ensureMcpServersModule = createLazyModuleLoader("AISystem6McpServers", ["app/features/mcp-servers.js", "app/features/chooser-book.js"], false, ["styles.chooser-book.css"]);
+const ensureMcpServersModule = createLazyModuleLoader("AISystem6McpServers", ["app/islands/desk-islands.js", "app/features/mcp-servers.js", "app/features/chooser-book.js"], false, ["styles.chooser-book.css"]);
 // ClioTalk's agent mode and Chooser's shared folders (docs/AGENT-HARNESS.md):
 // the mode button and Chooser load it.
-const ensureClioTalkAgentModule = createLazyModuleLoader("AISystem6ClioTalkAgent", ["app/features/cliotalk-agent.js", "app/features/code.js"], false, ["styles.cliotalk-agent.css"]);
-const ensureClioTalkShellModule = createLazyModuleLoader("AISystem6ClioTalkShell", ["app/features/cliotalk-shell.js"], false, ["styles.cliotalk-shell.css"]);
+const ensureClioTalkAgentModule = createLazyModuleLoader("AISystem6ClioTalkAgent", ["app/islands/desk-islands.js", "app/islands/desk-cliotalk-agent.js", "app/features/cliotalk-agent.js", "app/features/code.js"], false, ["styles.cliotalk-agent.css"]);
+const ensureClioTalkShellModule = createLazyModuleLoader("AISystem6ClioTalkShell", ["app/islands/desk-cliotalk-shell.js", "app/features/cliotalk-shell.js"], false, ["styles.cliotalk-shell.css"]);
 // The last ClioTalk mode (对话 / 代理) is one localStorage read (the same key
 // the lazy module's readStoredMode uses): boot restores the 代理 selection
 // before that module ever loads, and the module's own restore agrees with it.
@@ -698,7 +848,7 @@ function restoreClioTalkAgentModeSelection() {
 // 1.0.60 代理（所有者裁决 D1）把 Office 投影器（agent-projection.js，读借出文件的
 // 桌面侧机器）搭在这条代理懒链上：投影器自己会在首次 project() 时带上 text-quote
 // 与 native-locate 两个前置文件，这里不必为它多花启动字节。
-const ensureAgentCloudModule = createLazyModuleLoader("AISystem6AgentCloud", ["app/core/agent-cloud-providers.js", "app/features/agent-projection.js", "app/features/cliotalk-agent-cloud.js"]);
+const ensureAgentCloudModule = createLazyModuleLoader("AISystem6AgentCloud", ["app/islands/desk-cliotalk-cloud.js", "app/core/agent-cloud-providers.js", "app/features/agent-projection.js", "app/features/cliotalk-agent-cloud.js"]);
 const ensureMingmingHandoffReviewModule = createLazyModuleLoader("", ["app/features/mingming-handoff-review.js"]);
 // Review Desk's comment threads and version compare. The pure model and the
 // anchor search load first; the panel installs the flag.
@@ -712,27 +862,27 @@ const ensureReviewCommentsModule = createLazyModuleLoader("AISystem6ReviewDeskPa
 const ensureSlidesExportModule = createLazyModuleLoader("AISystem6SlidesExportLoaded", ["app/core/edit-embeds.js", "app/features/slide-themes.js", "app/features/slides-export.js"]);
 // The show layer (features/clio-stage-show.js) is shared machinery both stage
 // surfaces drive (must-fix 2); it loads before whichever surface needs it.
-const ensureClioStageModule = createLazyModuleLoader("AISystem6ClioStageLoaded", ["app/core/edit-history.js", "app/core/edit-snap.js", "app/core/edit-layers.js", "app/core/edit-embeds.js", "app/features/slide-themes.js", "app/features/clio-stage-show.js", "app/features/clio-stage.js"], false, ["styles.clio-chart.css", "styles.edit-kernel.css"]);
-const ensureCommandSheetModule = createLazyModuleLoader("AISystem6CommandSheet", ["app/features/command-sheet.js"], false, ["styles.edit-kernel.css"]);
-const ensureClioChartModule = createLazyModuleLoader("AISystem6ClioChartLoaded", ["app/core/edit-history.js", "app/core/edit-snap.js", "app/core/edit-layers.js", "app/core/edit-embeds.js", "app/features/clio-chart.js", "app/features/clio-diagram.js"], false, ["styles.clio-chart.css", "styles.edit-kernel.css"]);
+const ensureClioStageModule = createLazyModuleLoader("AISystem6ClioStageLoaded", ["app/islands/desk-clio-stage.js", "app/core/edit-history.js", "app/core/edit-snap.js", "app/core/edit-layers.js", "app/core/edit-embeds.js", "app/features/slide-themes.js", "app/features/clio-stage-show.js", "app/features/clio-stage.js"], false, ["styles.clio-chart.css", "styles.edit-kernel.css"]);
+const ensureCommandSheetModule = createLazyModuleLoader("AISystem6CommandSheet", ["app/islands/desk-islands.js", "app/features/command-sheet.js"], false, ["styles.edit-kernel.css"]);
+// The ClioChart window is TypeScript (stack plan P3), so its loader brings the
+// lazy islands bundle in first and clio-chart.js installs it when that module
+// loads.
+const ensureClioChartModule = createLazyModuleLoader("AISystem6ClioChartLoaded", ["app/islands/desk-clio-chart.js", "app/core/edit-history.js", "app/core/edit-snap.js", "app/core/edit-layers.js", "app/core/edit-embeds.js", "app/features/clio-chart.js", "app/features/clio-diagram.js"], false, ["styles.clio-chart.css", "styles.edit-kernel.css"]);
 // The plan window carries its pure model with it: the model is also what the
 // contract executes, so it stays a separate file rather than folding in.
-const ensureClioProjectModule = createLazyModuleLoader("AISystem6ClioProjectWindowLoaded", ["app/core/application-shell.js", "app/core/edit-history.js", "app/core/clio-project.js", "app/core/markdown-outline.js", "app/features/clio-project-window.js"], false, ["styles.clio-project.css"]);
-const ensureClioPaintModule = createLazyModuleLoader("AISystem6ClioPaintLoaded", ["app/core/application-shell.js", "app/core/edit-history.js", "app/core/edit-snap.js", "app/core/edit-layers.js", "app/core/edit-assets.js", "app/core/edit-embeds.js", "app/features/clio-paint.js"], false, ["styles.clio-paint.css", "styles.edit-kernel.css"]);
-const ensureOneMoreTuneModule = createLazyModuleLoader("AISystem6OneMoreTuneLoaded", ["app/core/application-shell.js", "app/features/one-more-tune.js"], false, ["styles.one-more-tune.css"]);
-const ensureOneMoreTakeModule = createLazyModuleLoader("AISystem6OneMoreTakeLoaded", ["app/core/application-shell.js", "app/features/one-more-take.js"], false, ["styles.one-more-take.css"]);
-// The wheel rides along beside its host: same lazy lane, no stylesheet of its own.
-const ensureOneMoreTuneWheelModule = createLazyModuleLoader("AISystem6OneMoreTuneWheelLoaded", ["app/features/one-more-tune-wheel.js"]);
-const ensureAaronBlogModule = createLazyModuleLoader("AISystem6AaronBlogLoaded", ["app/core/application-shell.js", "app/features/aaron-blog.js"], false, ["styles.aaron-blog.css"]);
+const ensureClioProjectModule = createLazyModuleLoader("AISystem6ClioProjectWindowLoaded", ["app/islands/desk-clio-project.js", "app/core/application-shell.js", "app/core/edit-history.js", "app/core/clio-project.js", "app/core/markdown-outline.js", "app/features/clio-project-window.js"], false, ["styles.clio-project.css"]);
+const ensureClioPaintModule = createLazyModuleLoader("AISystem6ClioPaintLoaded", ["app/islands/desk-clio-paint.js", "app/core/application-shell.js", "app/core/edit-history.js", "app/core/edit-snap.js", "app/core/edit-layers.js", "app/core/edit-assets.js", "app/core/edit-embeds.js", "app/features/clio-paint.js"], false, ["styles.clio-paint.css", "styles.edit-kernel.css"]);
 // 文思泉涌 — the blog writing studio. The window shell is in index.html; the
 // loader brings the shell helper, the studio module and its sheet together.
-const ensureWensiQuanyongModule = createLazyModuleLoader("AISystem6WensiQuanyongLoaded", ["app/core/application-shell.js", "app/features/wensi-quanyong.js"], false, ["styles.wensi-quanyong.css"]);
+const ensureWensiQuanyongModule = createLazyModuleLoader("AISystem6WensiQuanyongLoaded", ["app/islands/desk-wensi-quanyong.js", "app/core/application-shell.js", "app/features/wensi-quanyong.js"], false, ["styles.wensi-quanyong.css"]);
 // Stickies／便利贴 — To Do, Note Pad's notes and the held-thought pile as one
 // object (2026-10-31). The loader keeps To Do's name because the admission
-// table names it; the window keeps "todo" for the same reason.
-const ensureTodoDaModule = createLazyModuleLoader("AISystem6StickiesLoaded", ["app/core/application-shell.js", "app/features/stickies.js"], false, ["styles.stickies.css"]);
-const ensureSideAskPadModule = createLazyModuleLoader("AISystem6SideAskPadLoaded", ["app/core/application-shell.js", "app/features/sideask-pad.js"]);
-const ensureLiquidCoverModule = createLazyModuleLoader("AISystem6LiquidCoverLoaded", ["app/core/application-shell.js", "app/core/edit-history.js", "app/core/edit-snap.js", "app/core/edit-layers.js", "app/core/edit-assets.js", "app/core/edit-embeds.js", "app/features/image-prompt-runtime.js", "app/features/liquid-cover-model.js", "app/features/liquid-cover-sdf.js", "app/features/liquid-cover.js"], false, ["styles.liquid-cover.css", "styles.edit-kernel.css"]);
+// table names it; the window keeps "todo" for the same reason. The window is
+// TypeScript (stack plan P3), so its loader brings the lazy islands bundle in
+// first and stickies.js installs it when that module loads.
+const ensureTodoDaModule = createLazyModuleLoader("AISystem6StickiesLoaded", ["app/islands/desk-islands.js", "app/core/application-shell.js", "app/features/stickies.js"], false, ["styles.stickies.css"]);
+const ensureSideAskPadModule = createLazyModuleLoader("AISystem6SideAskPadLoaded", ["app/islands/desk-islands.js", "app/core/application-shell.js", "app/features/sideask-pad.js"]);
+const ensureLiquidCoverModule = createLazyModuleLoader("AISystem6LiquidCoverLoaded", ["app/islands/desk-liquid-cover.js", "app/core/application-shell.js", "app/core/edit-history.js", "app/core/edit-snap.js", "app/core/edit-layers.js", "app/core/edit-assets.js", "app/core/edit-embeds.js", "app/features/image-prompt-runtime.js", "app/features/liquid-cover-model.js", "app/features/liquid-cover-sdf.js", "app/features/liquid-cover.js"], false, ["styles.liquid-cover.css", "styles.edit-kernel.css"]);
 // Cover Glass by the name the object registry and Finder use for a saved cover.
 const ensureCoverGlassModule = ensureLiquidCoverModule;
 // The cut-out: a background-removal model run in the browser. It loads on the
@@ -740,6 +890,7 @@ const ensureCoverGlassModule = ensureLiquidCoverModule;
 const ensureLiquidCoverCutoutModule = createLazyModuleLoader("AISystem6CoverCutoutLoaded", ["app/features/liquid-cover-cutout.js"]);
 const ensureImagePromptStudioModule = createLazyModuleLoader("AISystem6ImagePromptStudioLoaded", ["app/core/application-shell.js", "app/features/image-prompt-runtime.js", "app/features/image-prompt-studio.js"], false, ["styles.image-prompt-studio.css"]);
 const ensureQuickDraftModule = createLazyModuleLoader("AISystem6QuickDraftLoaded", [
+  "app/islands/desk-quick-draft.js",
   "app/core/application-shell.js",
   "app/core/explanation-lens.js",
   "app/core/model-user-errors.js",
@@ -784,115 +935,45 @@ const ensureQuickDraftModule = createLazyModuleLoader("AISystem6QuickDraftLoaded
   "app/features/quick-draft-listen.js",
   "app/features/quick-draft-handoff.js",
 ], false, ["styles.draft-desk.css"]);
-const ensureCmfStudioModule = createLazyModuleLoader("AISystem6CMFStudioLoaded", [
-  "app/features/cmf-motion.js",
-  "app/features/cmf-usdz-export.js",
-  "app/features/cmf-studio.js?cmf=exterior-ao-sanitized",
-], false, ["styles.cmf-studio.css"]);
-const ensureSoundscapeModule = createLazyModuleLoader("AISystem6SoundscapeLoaded", ["app/features/soundscape.js"], false, ["styles.soundscape.css"]);
+// The Soundscape window is TypeScript in the lazy islands bundle now, so the
+// bundle loads first and soundscape.js is only the installer (template §2).
+const ensureSoundscapeModule = createLazyModuleLoader("AISystem6SoundscapeLoaded", ["app/islands/desk-islands.js", "app/features/soundscape.js"], false, ["styles.soundscape.css"]);
 const ensureFindChangeModule = createLazyModuleLoader("AISystem6FindChangeLoaded", ["app/features/find-change.js"]);
 // The token workbench reads every era's delta from the live CSSOM. Aqua and
 // Liquid Glass were boot sheets when it was written, and their deltas decide
 // which tokens count as era-owned, so the lab asks for both as it opens (the
 // registry places them; see loadStylesheetOnce).
-const ensureThemeLabModule = createLazyModuleLoader("AISystem6ThemeLabLoaded", ["app/core/application-shell.js", "app/features/theme-authoring.js", "app/features/theme-lab.js"], false, ["styles.theme-lab.css", "styles.aqua.css", "styles.liquid-glass.css"]);
+// The window itself is TypeScript in the lazy islands bundle, so the bundle
+// loads first and theme-lab.js is only the installer (template §2).
+const ensureThemeLabModule = createLazyModuleLoader("AISystem6ThemeLabLoaded", ["app/islands/desk-islands.js", "app/core/application-shell.js", "app/features/theme-authoring.js", "app/features/theme-lab.js"], false, ["styles.theme-lab.css", "styles.aqua.css", "styles.liquid-glass.css"]);
 window.AISystem6EnsureThemeLabModule = ensureThemeLabModule;
-// The GPL engine bundle loads first, then the AI System 6 shell; the shell's
-// flag proves both arrived. Styles ride along as a lazy bundle.
-const ensureMicropolisModule = createLazyModuleLoader("AISystem6MicropolisLoaded", [
-  "app/core/application-shell.js",
+// Extracted apps (admission rows marked `extracted`): the bridge's desk half
+// and the windows it builds from each app's manifest. The app itself stays in
+// its pinned /apps/<group>/ tree, fetched only by its same-origin frame.
+// extracted-apps.js asks for the shell, host contract and frame styles itself.
+// wasm-host-contract travels with every framed app; the .cty codec stays on
+// the desk for the host's micropolis-city exchange (Bonsai City only).
+// The bridge host itself is TypeScript (packages/desk-islands, its own lazy
+// bundle); app-bridge-host.js installs it at the slot it always held.
+const ensureAppHost = createLazyModuleLoader("AISystem6AppFrames", [
   "app/core/wasm-host-contract.js",
-  "app/vendor/micropolis/micropolis-engine.js",
-  "app/features/micropolis-views.js",
-  "app/features/micropolis-audio.js",
-  "app/features/micropolis-scenarios.js",
+  "app/islands/desk-app-bridge-host.js",
+  "app/features/app-bridge-host.js",
+  "app/features/extracted-apps.js",
+], true);
+// The lazy user-apps module builds window records and needs the same loader
+// from a separate script, where the bundle's const is not in scope.
+window.AISystem6EnsureAppHost = ensureAppHost;
+const ensureMicropolisCtyCodec = createLazyModuleLoader("AISystem6MicropolisCtyCodecLoaded", [
   "app/features/micropolis-cty-codec.js",
-  "app/features/city-demand-gauge.js",
-  "app/features/micropolis.js",
-], false, ["styles.micropolis.css"]);
-// The wasm game itself loads inside the window's iframe, not through this
-// loader; this only fetches the thin System 6 chrome module.
-const ensureOpenTTDModule = createLazyModuleLoader("AISystem6OpenTTDLoaded", [
-  "app/core/application-shell.js",
-  "app/core/wasm-host-contract.js",
-  "app/features/openttd.js",
-], false, ["styles.openttd.css"]);
-// Bonsai City loads the shared world core (app/core/pot-world.js, first in
-// all three game loaders), its MIT-clean core, the in-memory repository, and
-// the System 6 shell together; the shell's flag proves all three arrived.
-const ensureBonsaiCityModule = createLazyModuleLoader("AISystem6BonsaiCityLoaded", [
-  "app/core/pot-world.js",
-  "app/core/wasm-host-contract.js",
-  "app/features/bonsai-translations.js",
-  "app/features/city-demand-gauge.js",
-  "app/features/bonsai-city-sim.js",
-  // The mayor's bill for a Rootline plan. Pure, and only Bonsai City's
-  // flip-the-pot flow reads it, so it travels with that window rather than at
-  // boot.
-  "app/core/basin-flip-pot.js",
-  "app/features/bonsai-sc2-codec.js",
-  "app/features/bonsai-micropolis-codec.js",
-  "app/features/bonsai-micropolis-export.js",
-  "app/features/bonsai-osm-import.js",
-  "app/features/micropolis-cty-codec.js",
-  "app/features/bonsai-catalog.js",
-  "app/features/bonsai-audio.js",
-  "app/features/bonsai-save-worker-manager.js",
-  "app/features/bonsai-repository.js",
-  "app/features/bonsai-renderer.js",
-  "app/generated/bonsai-atlas.js",
-  "app/features/bonsai-renderer-canvas.js",
-  "app/features/bonsai-renderer-voxel.js",
-  "app/features/bonsai-city.js",
-], false, ["styles.bonsai.css"]);
-// Phase one reuses the existing iframe-game window geometry. The GPL engine
-// remains inside assets/doom/ and is fetched only by its same-origin shell.
-const ensureDoomModule = createLazyModuleLoader("AISystem6DoomLoaded", [
-  "app/core/application-shell.js",
-  "app/core/wasm-host-contract.js",
-  "app/features/doom.js",
-], false, ["styles.openttd.css"]);
-// The visual novel travels the same way DOOM's engine does: the story stays
-// inside assets/mingwen/ and is fetched only by its same-origin frame.
-const ensureMingwenModule = createLazyModuleLoader("AISystem6MingwenLoaded", [
-  "app/core/application-shell.js",
-  "app/core/wasm-host-contract.js",
-  "app/features/mingwen.js",
-], false, ["styles.openttd.css"]);
-// Rootline: the world core it takes names and hours from, the Bonsai City
-// simulation that decodes a pot's save and the converter that reads a pot as
-// a transit map, the headless core, then the map that reads it, then the
-// shell that paces it; the shell's flag proves they all arrived.
-const ensureRootlineModule = createLazyModuleLoader("AISystem6RootlineLoaded", [
-  "app/core/pot-world.js",
-  "app/core/wasm-host-contract.js",
-  "app/features/bonsai-city-sim.js",
-  "app/features/rootline-pot.js",
-  "app/core/application-shell.js",
-  "app/features/rootline-core.js",
-  "app/features/rootline-view.js",
-  "app/features/rootline.js",
-], false, ["styles.rootline.css"]);
-// Joyride drives a Bonsai City town at street level: the simulation replays
-// the demonstration town, the shared renderer helpers and the voxel renderer
-// give it a street instance of its own, then the headless core and the game.
-// The Bonsai files load once whichever of the two windows asks first.
-const ensureJoyrideModule = createLazyModuleLoader("AISystem6JoyrideLoaded", [
-  "app/core/pot-world.js",
-  "app/core/application-shell.js",
-  "app/core/wasm-host-contract.js",
-  "app/features/bonsai-translations.js",
-  "app/features/bonsai-city-sim.js",
-  "app/features/bonsai-catalog.js",
-  "app/features/bonsai-renderer.js",
-  "app/features/bonsai-renderer-voxel.js",
-  "app/features/joyride-core.js",
-  "app/features/joyride-rail.js",
-  "app/features/joyride-bus.js",
-  "app/features/joyride-traffic.js",
-  "app/features/joyride-radio.js",
-  "app/features/joyride.js",
-], false, ["styles.joyride.css"]);
+]);
+window.AISystem6EnsureMicropolisCtyCodec = ensureMicropolisCtyCodec;
+// Desk adapters for bridge service.request: loaded on first call, not with
+// every extracted window (keeps the System Floppy Budget off the adapters).
+const ensureAppServices = createLazyModuleLoader("AISystem6AppServices", [
+  "app/features/app-services.js",
+], true);
+window.AISystem6EnsureAppServices = ensureAppServices;
 const ensureWritingDemoModule = createLazyModuleLoader("AISystem6WritingDemoLoaded", [
   "app/data/evergreen-demo-corpus.js",
   "app/features/writing-demo.js",
@@ -904,9 +985,37 @@ const ensureWritingDemoModule = createLazyModuleLoader("AISystem6WritingDemoLoad
 const ensureSharedProjectDisksIndexModule = createLazyModuleLoader("AISystem6SharedProjectDisksIndexLoaded", [
   "app/content/shared-project-disks-index.js",
 ], false, ["styles.project-disks.css"]);
-// Looking inside a demonstration disk: the window module, after the index it
-// reads and the shell that builds it; its styles share the folder's sheet.
+// Preact islands for windows whose own code rides the boot bundle (stack plan
+// P3). The bundle stays lazy: the first paint asks for it, and until it has
+// arrived only the latest props per slot are kept, so the slot shows the
+// newest state once it lands. A load that fails leaves the slot as it was.
+const ensureDeskIslandsModule = createLazyModuleLoader("AISystem6DeskIslandsLoaded", ["app/islands/desk-islands.js"]);
+/** @type {Map<Element, [string, any]>} */
+const pendingDeskIslandPaints = new Map();
+/**
+ * @param {string} name
+ * @param {Element | null | undefined} slot
+ * @param {any} props
+ */
+function paintDeskIsland(name, slot, props) {
+  if (!slot) return;
+  if (window.AISystem6DeskIslandsLoaded) {
+    window.AISystem6DeskIslands.mount(name, slot, props);
+    return;
+  }
+  const waiting = pendingDeskIslandPaints.size > 0;
+  pendingDeskIslandPaints.set(slot, [name, props]);
+  if (waiting) return;
+  ensureDeskIslandsModule().then(() => {
+    pendingDeskIslandPaints.forEach(([island, latest], target) => window.AISystem6DeskIslands.mount(island, target, latest));
+    pendingDeskIslandPaints.clear();
+  }, () => pendingDeskIslandPaints.clear());
+}
+// Looking inside a demonstration disk: the Preact islands bundle that holds the
+// TypeScript window first, then the shell that builds it, the index it reads
+// and the module that installs it; its styles share the folder's sheet.
 const ensureDiskPeekModule = createLazyModuleLoader("AISystem6DiskPeekLoaded", [
+  "app/islands/desk-islands.js",
   "app/core/application-shell.js",
   "app/content/shared-project-disks-index.js",
   "app/features/disk-peek.js",
@@ -914,6 +1023,10 @@ const ensureDiskPeekModule = createLazyModuleLoader("AISystem6DiskPeekLoaded", [
 // One lazy loader per route, made on first use and kept, so opening one disk
 // never fetches another. Null-prototype so a route cannot shadow Object.
 const sharedDiskLoaders = Object.create(null);
+/**
+ * @param {any} [route]
+ * @returns {any}
+ */
 function ensureSharedProjectDiskModule(route) {
   if (!/^[a-z0-9-]+$/.test(route)) return Promise.reject(new Error(`Unknown shared project disk route: ${route}`));
   return (sharedDiskLoaders[route] ||= createLazyModuleLoader(`AISystem6SharedProjectDisk:${route}`, [`app/content/shared-disks/${route}.js`]))();
@@ -922,14 +1035,19 @@ function ensureSharedProjectDiskModule(route) {
 // A lazy window/command whose module failed to load this session: keyed by
 // action id, valued with the already-rendered failure message (so the menu
 // and Balloon Help can show the same honest text without a new translation
-// key — an unrecognized "key" falls back to itself in t(), see app.js).
+// key — an unrecognized "key" falls back to itself in tr(), see app.js).
 // Read by updateMenuState() (greys the command) and
-// disabledMenuBalloonHelpKey() (names the reason); written by the lazy
+// window.AISystem6BalloonHelp.disabledMenuBalloonHelpKey() (names the reason); written by the lazy
 // command dispatch in actions.js. A module that later loads successfully is
 // never re-added, so a retried command clears its own entry.
 const failedLazyCommandActions = new Map();
 
 const lazySystemModulePromises = new Map();
+/**
+ * @param {any} [path]
+ * @param {any} [loadedFlag]
+ * @returns {any}
+ */
 function ensureLazySystemModule(path, loadedFlag) {
   if (window[loadedFlag]) return Promise.resolve(true);
   let promise = lazySystemModulePromises.get(path);
@@ -942,7 +1060,7 @@ function ensureLazySystemModule(path, loadedFlag) {
         }
         return true;
       })
-      .catch((error) => {
+      .catch((/** @type {any} */ error) => {
         // Forget the shared promise so a later retry re-fetches, and rethrow
         // the original error: swallowing it made failures look successful.
         lazySystemModulePromises.delete(path);
@@ -952,7 +1070,8 @@ function ensureLazySystemModule(path, loadedFlag) {
   }
   return promise;
 }
-function ensureFinderObjectsModule() { return ensureLazySystemModule("app/features/finder-objects.js", "AISystem6FinderObjectsLoaded"); }
+const ensureFinderObjectsModuleLoaded = createLazyModuleLoader("AISystem6FinderObjectsLoaded", ["app/islands/desk-islands.js", "app/features/finder-objects.js"]);
+function ensureFinderObjectsModule() { return ensureFinderObjectsModuleLoaded(); }
 function ensureFinderSpaceModule() { return ensureLazySystemModule("app/core/finder-space.js", "AISystem6FinderSpaceLoaded"); }
 function ensureFinderOpsModule() { return ensureLazySystemModule("app/core/finder-ops.js", "AISystem6FinderOpsLoaded"); }
 function ensureFinderMenusModule() { return ensureLazySystemModule("app/core/finder-menus.js", "AISystem6FinderMenusLoaded"); }
@@ -967,16 +1086,35 @@ function ensureNativeBinariesModule() { return ensureLazySystemModule("app/core/
 function ensureClioWorksLedgerModule() { return ensureLazySystemModule("app/vendor/clioworks-v3/native-host.js", "AISystem6ClioWorksLoaded"); }
 function ensureOfficeNewModule() { return ensureLazySystemModule("app/features/office-new.js", "AISystem6OfficeNew"); }
 const ensureClioStageAuditModuleLoaded = createLazyModuleLoader("AISystem6ClioStageAuditLoaded", ["app/features/clio-stage-audit.js"], false, ["styles.clio-stage-audit.css"]);
-function ensureUnifiedSpecContractsModule() { return ensureLazySystemModule("app/vendor/unified-spec/contracts-install.js", "ClioWorksUnifiedContractsLoaded"); }
-const ensureChatCompactionModuleLoaded = createLazyModuleLoader("AISystem6ChatCompactionLoaded", ["app/core/chat-compaction.js"]);
-const ensureChatContextCapabilitiesModuleLoaded = createLazyModuleLoader("AISystem6ChatContextCapabilitiesLoaded", ["app/core/chat-context-capabilities.js"]);
+// The script and the API it installs are two different events: the vendored
+// module arrives through a dynamic import after the script's `load`, so these
+// two await the installer's own promise instead of expecting the API to exist
+// at load time (the same class of mismatch as the chat-compaction note above).
+function ensureUnifiedSpecContractsModule() {
+  return ensureLazySystemModule("app/vendor/unified-spec/contracts-install.js", "AISystem6UnifiedSpecContractsScriptLoaded")
+    .then(() => window.AISystem6UnifiedSpecContracts?.ensure?.())
+    .then(() => true);
+}
+// The install marker is the API object these modules themselves assign
+// (`root.AISystem6ChatCompaction`, `root.AISystem6ChatContextCapabilities`),
+// not a `…Loaded` flag they never set. Asking for a flag that does not exist
+// made every chat send fail at compaction ("AISystem6ChatCompactionLoaded did
+// not install after loading app/core/chat-compaction.js") on a module that had
+// in fact installed, while the capability limits stayed silently unloaded.
+const ensureChatCompactionModuleLoaded = createLazyModuleLoader("AISystem6ChatCompaction", ["app/core/chat-compaction.js"]);
+const ensureChatContextCapabilitiesModuleLoaded = createLazyModuleLoader("AISystem6ChatContextCapabilities", ["app/core/chat-context-capabilities.js"]);
 function ensureChatContextCapabilitiesModule() { return ensureChatContextCapabilitiesModuleLoaded(); }
 const ensureDeviceModelModuleLoaded = createLazyModuleLoader("AISystem6DeviceModelLoaded", ["app/core/device-model-client.js"]);
 function ensureDeviceModelModule() { return ensureDeviceModelModuleLoaded(); }
 const ensureBuiltInModelDoorModule = createLazyModuleLoader("AISystem6BuiltInModelDoorLoaded", ["app/features/built-in-model-door.js"]);
+const ensureIosAppSwitchesModule = createLazyModuleLoader("AISystem6IosAppSwitchesLoaded", ["app/features/ios-app-switches.js"]);
 function ensureChatCompactionModule() { return ensureChatCompactionModuleLoaded(); }
-function ensureChatCachePolicyModule() { return ensureLazySystemModule("app/vendor/unified-spec/cache-policy-install.js", "AISystem6ChatCachePolicyLoaded"); }
-const ensureChatRunDetailsModuleLoaded = createLazyModuleLoader("AISystem6ChatRunDetailsLoaded", ["app/core/chat-run-details.js"]);
+function ensureChatCachePolicyModule() {
+  return ensureLazySystemModule("app/vendor/unified-spec/cache-policy-install.js", "AISystem6ChatCachePolicyScriptLoaded")
+    .then(() => window.AISystem6ChatCachePolicyLoader?.ensure?.())
+    .then(() => true);
+}
+const ensureChatRunDetailsModuleLoaded = createLazyModuleLoader("AISystem6ChatRunDetails", ["app/core/chat-run-details.js"]);
 function ensureChatRunDetailsModule() { return ensureChatRunDetailsModuleLoaded(); }
 const ensureReadingBridgeModuleLoaded = createLazyModuleLoader("AISystem6ReadingBridgeLoaded", ["app/features/reading-bridge.js"]);
 const ensureOpenQuestionsModuleLoaded = createLazyModuleLoader("AISystem6OpenQuestionsLoaded", ["app/features/open-questions.js"]);
@@ -990,7 +1128,7 @@ async function ensureClioChartWorkbookModule() { await ensureClioChartModule(); 
 // N5b (clio-chart-workbook-tools.js): the vendored suite core first — the chart
 // renderer and dml read L.h/L.s/L.color from it — then the tools module.
 const ensureClioChartWorkbookToolsLoaded = createLazyModuleLoader("AISystem6ClioChartWorkbookTools", ["app/vendor/vibeoffice/common/core.js", "app/vendor/vibeoffice/common/charts.js", "app/features/clio-chart-workbook-tools.js"], false, ["styles.clio-chart.css"]);
-const ensureClioWriteModule = createLazyModuleLoader("AISystem6ClioWriteLoaded", ["app/core/application-shell.js", "app/features/clio-write-fonts.js", "app/features/clioworks-rail.js", "app/features/clio-write.js"], false, ["styles.clio-chart.css"]);
+const ensureClioWriteModule = createLazyModuleLoader("AISystem6ClioWriteLoaded", ["app/islands/desk-clio-write.js", "app/core/application-shell.js", "app/features/clio-write-fonts.js", "app/features/clioworks-rail.js", "app/features/clio-write.js"], false, ["styles.clio-chart.css"]);
 // N12: the substituted-fonts display (clio-write-fonts.js) rides ClioWrite's loader above.
 // N13a: the 「修订」 review side path. The ported engine (quire-review.js) and the
 // windoid (clio-write-review.js) ride one loader with the shared ClioWrite sheet;
@@ -1053,20 +1191,25 @@ const ensureReadingPackageModuleLoaded = createLazyModuleLoader("AISystem6Readin
 const ensureMediaReadingModuleLoaded = createLazyModuleLoader("AISystem6MediaReadingLoaded", ["app/features/media-reading.js"]);
 function ensureClioStageAuditModule() { return ensureClioStageAuditModuleLoaded(); }
 // The sheet travels with the module: DocMap's styles are lazy too.
-const ensureDocMapModuleLoaded = createLazyModuleLoader("AISystem6DocMapLoaded", ["app/features/docmap.js"], false, ["styles.docmap.css"]);
+const ensureDocMapModuleLoaded = createLazyModuleLoader("AISystem6DocMapLoaded", ["app/islands/desk-islands.js", "app/features/docmap.js"], false, ["styles.docmap.css"]);
 function ensureDocMapModule() { return ensureDocMapModuleLoaded(); }
 
 // User-initiated lazy action: on load/install failure, show an understandable,
 // retryable error in the current window instead of writing only to the
 // console. Retrying re-runs the loader (its cache was cleared), so a later
 // fix can succeed without a reload. Cancelling rethrows the original error.
+/**
+ * @param {any} [label]
+ * @param {any} [ensureModule]
+ * @returns {Promise<any>}
+ */
 async function ensureLazyModuleForUserAction(label, ensureModule) {
   try {
     return await ensureModule();
   } catch (error) {
-    const detail = error && error.message ? error.message : String(error);
+    const detail = error && /** @type {any} */ (error).message ? /** @type {any} */ (error).message : String(error);
     const choice = await showSystemModal(
-      t("lazy_load_failed", label, detail),
+      tr("lazy_load_failed", label, detail),
       "confirm",
       { defaultAction: "cancel", confirmKey: "retry" }
     );
@@ -1079,9 +1222,13 @@ async function ensureLazyModuleForUserAction(label, ensureModule) {
 // withDocMap(); paths that can only run with the window already open (render,
 // canvas restore, zoom) guard on the loaded flag and no-op otherwise, so they
 // never drag 115 KB in behind an ordinary window redraw.
+/**
+ * @param {any} [callback]
+ * @returns {any}
+ */
 function withDocMap(callback) {
   if (window.AISystem6DocMapLoaded) return callback();
-  return ensureLazyModuleForUserAction(t("docmap"), ensureDocMapModule).then(callback);
+  return ensureLazyModuleForUserAction(tr("docmap"), ensureDocMapModule).then(callback);
 }
 
 function ensureScriptingModule() { return ensureLazySystemModule("app/core/scripting.js", "AISystem6ScriptingLoaded"); }
@@ -1090,32 +1237,47 @@ function ensureScriptingModule() { return ensureLazySystemModule("app/core/scrip
 // is the same mechanism the other lazy sheets use, and it loads both.
 const ensureControlStripModule = createLazyModuleLoader(
   "AISystem6ControlStripLoaded",
-  ["app/features/control-strip.js"],
+  // The window is TypeScript (stack plan P3), so the loader brings the lazy
+  // islands bundle in first and control-strip.js installs it when the module
+  // loads.
+  ["app/islands/desk-islands.js", "app/features/control-strip.js"],
   false,
   ["styles.control-strip.css"],
 );
 function ensureControlStripModulesModule() {
   return ensureLazySystemModule("app/features/control-strip-modules.js", "AISystem6ControlStripModulesLoaded");
 }
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function applyControlStripState(options = {}) {
   if (!getControlStripState().enabled) { window.AISystem6ControlStrip?.disable(); return; }
   const enable = () => ensureControlStripModule().then(() => window.AISystem6ControlStrip?.enable());
   if (options.silent) {
-    enable().catch((error) => console.warn("Control Strip failed to load.", error));
+    enable().catch((/** @type {any} */ error) => console.warn("Control Strip failed to load.", error));
     return;
   }
-  return ensureLazyModuleForUserAction(t("control_strip"), enable);
+  return ensureLazyModuleForUserAction(tr("control_strip"), enable);
 }
 
+/**
+ * @param {any} [callback]
+ * @returns {any}
+ */
 function withScripting(callback) {
   if (window.AISystem6ScriptingLoaded) return callback();
-  return ensureLazyModuleForUserAction(t("droplet"), ensureScriptingModule).then(callback);
+  return ensureLazyModuleForUserAction(tr("droplet"), ensureScriptingModule).then(callback);
 }
 
+/**
+ * @param {any} [reason]
+ * @returns {any}
+ */
 function scheduleDesktopMaintenance(reason = "event") {
   ensureDesktopMaintenanceModule()
     .then(() => window.AISystem6DesktopMaintenance?.schedule(reason))
-    .catch((error) => {
+    .catch((/** @type {any} */ error) => {
       // Passive maintenance path degrades silently; it must not leave a Busy
       // state or surface a modal at boot.
       console.warn("Desktop maintenance unavailable.", error);
@@ -1148,6 +1310,11 @@ const markdownOnlyModelInstruction = [
 // is the one caller that asks for less — it wants the writer's spoken words
 // tidied, not restyled, and a Humanizer instruction is an instruction to change
 // how someone writes. It still keeps the integrity boundary.
+/**
+ * @param {any} [messages]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function withMarkdownModelMessages(messages = [], options = {}) {
   const wantMarkdown = options.markdown !== false;
   const wantHumanizer = options.humanizer !== false;
@@ -1169,12 +1336,16 @@ function withMarkdownModelMessages(messages = [], options = {}) {
   ];
 }
 
+/**
+ * @param {any} [name]
+ * @returns {any}
+ */
 function installLazyWritingFlowStub(name) {
   if (typeof window[name] === "function") return;
-  window[name] = async function lazyWritingFlowStub(...args) {
+  /** @type {any} */ (window)[name] = async function lazyWritingFlowStub(/** @type {any} */ ...args) {
     if (passiveWritingFlowStubs.has(name)) return undefined;
     await ensureLazyModuleForUserAction("Writing Flow", ensureWritingFlowModule);
-    const fn = window[name];
+    const fn = /** @type {any} */ (window[name]);
     if (fn === lazyWritingFlowStub) throw new Error(`Writing Flow did not install ${name}`);
     return fn(...args);
   };
@@ -1191,6 +1362,11 @@ function installLazyWritingFlowStub(name) {
   "stopRebuildFlow",
   "openWritingFlowHelp",
   "openQuestionSheetSurface",
+  // The Question Sheet window (TypeScript, stack plan P3) owns its photo
+  // commands; a drop on the sheet or Add Photo can come before the route loads.
+  "addQuestionSheetPhotos",
+  "addQuestionSheetPhotoFiles",
+  "removeQuestionSheetPhoto",
   "openOutlineSurface",
   "openSectionDrafts",
   "openWritingFlowWindows",
@@ -1216,6 +1392,23 @@ function installLazyWritingFlowStub(name) {
   "returnDocumentToSectionDrafts",
 ].forEach(installLazyWritingFlowStub);
 
+// A lazy route's namespace has to exist before its module does: callers reach
+// it through the namespace, and the function stubs installed above are what
+// open the module on first use. A missing member stays undefined (never a
+// no-op), so a typeof guard means what it says; the module replaces the proxy
+// with its frozen namespace when it loads.
+/** @param {string} name */
+function installLazyNamespaceProxy(name) {
+  const holder = /** @type {any} */ (window);
+  holder[name] = new Proxy(holder[name] || {}, {
+    get(target, key) {
+      if (key in target) return target[key];
+      return typeof holder[key] === "function" ? (/** @type {any[]} */ ...args) => holder[key](...args) : undefined;
+    },
+  });
+}
+installLazyNamespaceProxy("AISystem6WritingFlow");
+
 [
   "eli5RewriteSection",
   "eli5ReviewSection",
@@ -1223,11 +1416,15 @@ function installLazyWritingFlowStub(name) {
   "oneSentenceCheckSection",
 ].forEach((name) => installLazyFunctionStub(name, ensureWritingFlowModule));
 
+/**
+ * @param {any} [name]
+ * @returns {any}
+ */
 function installLazyMemoryCardsStub(name) {
   if (typeof window[name] === "function") return;
-  window[name] = async function lazyMemoryCardsStub(...args) {
+  /** @type {any} */ (window)[name] = async function lazyMemoryCardsStub(/** @type {any} */ ...args) {
     await ensureLazyModuleForUserAction("Memory Cards", ensureMemoryCardsModule);
-    const fn = window[name];
+    const fn = /** @type {any} */ (window[name]);
     if (fn === lazyMemoryCardsStub) throw new Error(`Memory Cards did not install ${name}`);
     return fn(...args);
   };
@@ -1241,11 +1438,16 @@ function installLazyMemoryCardsStub(name) {
   "flipMemoryCard",
 ].forEach(installLazyMemoryCardsStub);
 
+/**
+ * @param {any} [name]
+ * @param {any} [ensureModule]
+ * @returns {any}
+ */
 function installLazyFunctionStub(name, ensureModule) {
   if (typeof window[name] === "function") return;
-  window[name] = async function lazyFunctionStub(...args) {
+  /** @type {any} */ (window)[name] = async function lazyFunctionStub(/** @type {any} */ ...args) {
     await ensureLazyModuleForUserAction(name, ensureModule);
-    const fn = window[name];
+    const fn = /** @type {any} */ (window[name]);
     if (fn === lazyFunctionStub) throw new Error(`Lazy module did not install ${name}`);
     return fn(...args);
   };
@@ -1255,6 +1457,14 @@ function installLazyFunctionStub(name, ensureModule) {
   "openPrintDirectoryPreview",
   "downloadPrintedDirectoryMarkdown",
 ].forEach((name) => installLazyFunctionStub(name, ensurePrintDirectoryModule));
+
+// Get Info's entry is lazy with the Finder-objects module that installs its
+// window (stack plan P3).
+["openFileInfo"].forEach((name) => installLazyFunctionStub(name, ensureFinderObjectsModule));
+
+// Every model call (ClioTalk, SideAsk, the writing tools) enters through
+// runWritingTask; the stub loads the coordinator once and calls through.
+installLazyFunctionStub("runWritingTask", ensureWritingAgentModule);
 
 [
   "openPageSetup",
@@ -1268,6 +1478,7 @@ function installLazyFunctionStub(name, ensureModule) {
   "openFinishingReceiptForSelection",
   "showFinishingReceiptForBurn",
 ].forEach((name) => installLazyFunctionStub(name, ensureProjectCdPrintModule));
+installLazyNamespaceProxy("AISystem6CdPrint");
 
 [
   "openTranslationPad",
@@ -1277,6 +1488,21 @@ function installLazyFunctionStub(name, ensureModule) {
   "translateTranslationPadSource",
   "sendTranslationPad",
 ].forEach((name) => installLazyFunctionStub(name, ensureTranslationPadModule));
+
+// The small windows' entry points that a command, a copy path or the Control
+// Strip reaches before the bundle may have arrived. Renders and state reads are
+// not stubbed: their callers guard on typeof, so a redraw never pulls the
+// bundle in at boot.
+[
+  "openProjectInfo",
+  "setClipboard",
+  "clearClipboardWindow",
+  "translateClipboardText",
+  "sendClipboardTranslation",
+  "appendToNotePad",
+  "startWritingBell",
+  "pauseWritingBell",
+].forEach((name) => installLazyFunctionStub(name, ensureDeskSmallWindowsModule));
 
 
 // Writing-route AI commands and Claim Check. Every one of these is summoned by
@@ -1297,8 +1523,103 @@ function installLazyFunctionStub(name, ensureModule) {
   "readRebuildMarkdownPackStream",
 ].forEach((name) => installLazyFunctionStub(name, ensureOutlineClaimModule));
 
+installLazyNamespaceProxy("AISystem6OutlineClaim");
+
 const ensureProjectBackupExportData = createLazyModuleLoader("AISystem6ProjectBackupExportData", ["app/features/project-backup-export-data.js"]);
 // The File Floppy's browser OCR / PDF readers and the webp/heic canvas
 // normalizer; export-import.js awaits this before every call into them.
 const ensureFileImportExtractors = createLazyModuleLoader("AISystem6FileImportExtractors", ["app/features/file-import-extractors.js"]);
 const ensureTinyShellModule = createLazyModuleLoader("AISystem6TinyShell", ["app/core/storage-fingerprint.js", "app/core/tinyjs-shell.js"]);
+
+// The lazy loader's public surface (P4 pre-B/B5): one namespace for every
+// on-demand module loader, so a caller stops depending on 81 bare window names.
+window.AISystem6LazyLoader = Object.freeze({
+  ensureAboutModule,
+  ensureAboutThisMacModule,
+  ensureAgentCloudModule,
+  ensureAlarmClockAgentModule,
+  ensureAlarmClockModule,
+  ensureBuiltInModelDoorModule,
+  ensureIosAppSwitchesModule,
+  ensureClioChartModule,
+  ensureClioPaintModule,
+  ensureClioProjectModule,
+  ensureClioStageModule,
+  ensureClioStageNativeModule,
+  ensureClioTalkAgentModule,
+  ensureClioTalkShellModule,
+  ensureClioWorksFindModule,
+  ensureClioWriteModule,
+  ensureClioWriteReviewModule,
+  ensureClioworksClipboardModule,
+  ensureClioworksMailMergeModule,
+  ensureCommandSheetModule,
+  ensureContextGistModule,
+  ensureControlStripModule,
+  ensureDarkroomModule,
+  ensureDeskFindModule,
+  ensureDeskIslandsModule,
+  ensureDeskSmallWindowsModule,
+  ensureDictationPadModule,
+  ensureDictionaryHelpModule,
+  ensureDiskPeekModule,
+  ensureDocMapSourcePolicyModule,
+  ensureDockMinimizeFxModule,
+  ensureDocumentRolePolicyModule,
+  ensureExtensionsModule,
+  ensureFindChangeModule,
+  ensureFindPathModule,
+  ensureFinderDeskModule,
+  ensureFinderDragModule,
+  ensureGetMoreModule,
+  ensureGuestToolsModule,
+  ensureHkrrReviewModule,
+  ensureLocalLmStudioModule,
+  ensureWritingAgentModule,
+  ensureImagePromptStudioModule,
+  ensureIworkReadingModule,
+  ensureLiquidCoverCutoutModule,
+  ensureLiquidCoverModule,
+  ensureManuscriptRoundTripModule,
+  ensureMcpServersModule,
+  ensureMemoryCardsModule,
+  ensureMingmingHandoffReviewModule,
+  ensureMingmingLensModule,
+  ensureOutlineClaimModule,
+  ensureClioChartWorkbookModule,
+  ensurePocketDeskModule,
+  ensurePrintDirectoryModule,
+  ensureProjectCdPrintModule,
+  ensureProjectDiskBackupModule,
+  ensureProjectPeekModule,
+  ensureQuickDraftModule,
+  ensureReaderOrganizeModule,
+  ensureReaderPagesModule,
+  ensureRebuildPackModule,
+  ensureReviewCommentsModule,
+  ensureRoundtripReviewModule,
+  ensureSharedProjectDisksIndexModule,
+  ensureSideAskPadModule,
+  ensureSlidesExportModule,
+  ensureSoundscapeModule,
+  ensureStoryboardAsciiModule,
+  ensureTeachtextWritingModule,
+  ensureThemeLabModule,
+  ensureTimeMachineEngineModule,
+  ensureTimeMachineModule,
+  ensureTinyShellModule,
+  ensureTodoDaModule,
+  ensureTranslationPadModule,
+  ensureUserAppsModule,
+  ensureUserRecoveryMessagesModule,
+  ensureVideoDocMapModule,
+  ensureVideoTranscriptModule,
+  ensureWensiQuanyongModule,
+  ensureWindowPreviewModule,
+  ensureWordExportModule,
+  ensureWritingDemoModule,
+  ensureWritingFlowModule,
+  ensureWritingSafetyModule,
+  preloadDeskSmallWindows,
+});
+})();

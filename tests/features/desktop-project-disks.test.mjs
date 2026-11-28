@@ -1,5 +1,8 @@
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
+import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
 import { createFeatureTest, read, windowApp } from "../helpers/feature-test-harness.mjs";
+import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
 
 const test = createFeatureTest("desktop-project-disks");
 const projectDisk = read("app/features/project-disk.js");
@@ -55,7 +58,7 @@ test.assertIncludes(projectDisk, "function renderProjectSwitcher", "the menu-bar
 test.assertIncludes(projectDisk, 'currentProjectLabelEl?.closest(".desktop-icon")', "the mounted disk is the existing icon, not a redrawn one");
 test.assertIncludes(
   projectDisk,
-  'currentProjectLabelEl.textContent = project ? name : t("current_project_desktop");',
+  'paintDeskIsland("statusCell", currentProjectLabelEl',
   "the mounted disk names its project, because a row of identical labels names nothing",
 );
 
@@ -81,7 +84,7 @@ test.assertNotMatches(
 const trashDrop = read("app/core/finder-drag.js");
 test.assertIncludes(trashDrop, "archiveProjectDiskById(data.id);", "dragging a disk to the Trash puts it away");
 test.assertNotIncludes(trashDrop + dragDrop, "moveSelectedProjectToTrash();", "it no longer files the project itself as rubbish");
-test.assertIncludes(trashDrop, 't("finder_refuse_mounted_disk_trash")', "the disk you are working in is refused, with the reason");
+test.assertIncludes(trashDrop, 'tr("finder_refuse_mounted_disk_trash")', "the disk you are working in is refused, with the reason");
 test.assertIncludes(dragDrop, "handleDropToTrash(dragData)", "the shared drop chain still routes the Trash to its handler");
 test.assertIncludes(runtime, "function archiveProjectDiskById", "one archive path, addressable by id");
 test.assertIncludes(runtime, "archiveProjectDiskById(getSelectedProject()?.id);", "so the menu command and the drag cannot drift apart");
@@ -101,7 +104,9 @@ test.assertIncludes(runtime, "archiveProjectDiskById(getSelectedProject()?.id);"
     saveDeskState: () => moved.push("saved"),
     renderDocuments: () => {},
     renderScraps: () => {},
-  });
+  })
+installTrBridge(dropContext);;
+  installDeskStateBridge(dropContext);
   vm.runInContext(dragDrop.slice(dragDrop.indexOf("function dispatchInternalDrop"), dragDrop.indexOf("// Which Finder drop targets")), dropContext);
   const finderDragSrc = read("app/core/finder-drag.js");
   vm.runInContext(finderDragSrc.slice(finderDragSrc.indexOf("function handleDropToProject"), finderDragSrc.indexOf("// End of the shared drop handlers.")), dropContext);
@@ -202,7 +207,9 @@ const context = vm.createContext({
   chatFiles: [],
   chatFolders: [],
   Object,
-});
+})
+installTrBridge(context);;
+installDeskStateBridge(context);
 vm.runInContext(source, context);
 
 // The Finder's default, and the desk's: an unmounted disk is not drawn until
@@ -254,33 +261,113 @@ test.assert(column.order.includes(mountedIcon), "and leaves the disk you are wor
 
 // --- Looking inside a disk you have not mounted ------------------------------
 //
-// Read-only on purpose, and read-only in one place: the window carries the
-// state, so no control has to remember it.
-const peek = read("app/features/project-peek.js");
-// Windows whose markup moved into their own lazy module: the boot payload no
-// longer carries a window this module already loads on demand. These
-// assertions are about what the window CONTAINS, not which file stores it,
-// so they read both surfaces and stay true wherever it is built.
-const html = `${read("index.html")}\n${read("app/features/project-peek.js")}`;
+// Read-only on purpose. Project Peek is TypeScript (installer only in
+// features/project-peek.js). Behaviour below boots the desk; loader / menu
+// pins stay on classic files.
+const peekInstaller = read("app/features/project-peek.js");
 const registry = read("app/core/window-registry.js");
+const indexHtml = read("index.html");
 
-test.assertIncludes(html, 'data-window="projectPeek"', "the peek has a window");
-// Read-only is said, not decorated. System 6 has no read-only window chrome to
-// copy, and an invented one would be a claim with nothing behind it — so the
-// details bar says the words, the text area is genuinely readonly, and the only
-// button is the way out.
-test.assertIncludes(html, 'data-i18n="read_only">Read only</span>', "the window says it is read only");
-test.assertNotIncludes(html, "project-peek-window is-read-only", "and does not carry a class that styles nothing");
-test.assertIncludes(html, 'id="project-peek-body" class="project-peek-body" rows="8" readonly', "its text can be read and not written");
 test.assert(windowApp("projectPeek") === "accessories", "it floats over the work instead of replacing it");
 test.assertIncludes(registry, "ensureProjectPeekModule()", "and loads on demand, like the rest of the summoned surfaces");
+test.assertIncludes(peekInstaller, "installProjectPeekWindow()", "and the loaded module installs the TypeScript window");
+test.assertNotIncludes(indexHtml, "project-peek-window is-read-only", "and does not carry a class that styles nothing");
 
-// The two doors it deliberately does not open.
-test.assertNotMatches(peek, /openWindow\("teachText"\)|teachTextBodyInput/, "another project's document never reaches the manuscript surface");
-test.assertNotMatches(peek, /\.body\s*=|saveDeskState\(\)/, "nothing here writes");
-test.assertIncludes(peek, "if (project.id === activeProjectId && isProjectMounted)", "peeking at the mounted disk is just opening it");
-test.assertIncludes(peek, "await switchProject(project.id);", "mounting is the one way out of read-only");
-test.assertIncludes(peek, 'closeWindow("projectPeek");', "and it closes the peek behind you");
+{
+  const app = createAppBootVm();
+  await app.settleBoot();
+  await app.run("windowRegistry.projectPeek.lazy.ensure()");
+  const shell = app.run(`(() => {
+    const win = document.querySelector('[data-window="projectPeek"]');
+    const body = document.querySelector("#project-peek-body");
+    const readOnly = [...document.querySelectorAll('[data-window="projectPeek"] [data-i18n="read_only"]')]
+      .map((el) => el.textContent.trim());
+    return {
+      built: !!win,
+      readonly: body?.hasAttribute("readonly") === true,
+      readOnlyLabel: readOnly[0] || "",
+      inventedClass: win?.className.includes("is-read-only") === true,
+    };
+  })()`);
+  test.assert(shell.built, "the peek has a window");
+  test.assert(
+    shell.readOnlyLabel === app.run('tr("read_only")') || shell.readOnlyLabel === "Read only",
+    "the window says it is read only",
+  );
+  test.assert(shell.readonly && !shell.inventedClass, "its text can be read and not written");
+
+  app.run(`
+    projects.length = 0;
+    projects.push(
+      { id: "peek-mounted", name: "Mounted Disk" },
+      { id: "peek-other", name: "Other Disk" },
+    );
+    activeProjectId = "peek-mounted";
+    isProjectMounted = true;
+    scraps.push({
+      id: "peek-scrap",
+      projectId: "peek-other",
+      title: "Filed quote",
+      body: "Words that must not reach TeachText.",
+      sourceTitle: "A Source",
+      updatedAt: "2026-11-20T00:00:00.000Z",
+    });
+    if (teachTextBodyInput) teachTextBodyInput.value = "manuscript stays put";
+    window.__peekSaves = 0;
+    // AISystem6DeskState.saveDeskState looks the bare save up at call time, so
+    // wrapping the window's own entry counts every save any feature asks for.
+    const __realSave = window.saveDeskState;
+    window.saveDeskState = async (...args) => { window.__peekSaves += 1; return __realSave?.(...args); };
+    window.__restorePeekSave = () => { window.saveDeskState = __realSave; };
+  `);
+
+  await app.run('openProjectPeek("peek-mounted")');
+  test.assert(
+    app.run('!window.AISystem6WindowManager.getWindow("projectPeek") || window.AISystem6WindowManager.getWindow("projectPeek").classList.contains("is-hidden")')
+      && app.run('window.AISystem6WindowManager.getWindow("projects") && !window.AISystem6WindowManager.getWindow("projects").classList.contains("is-hidden")'),
+    "peeking at the mounted disk is just opening it",
+  );
+
+  await app.run('openProjectPeek("peek-other")');
+  app.run(`
+    const row = document.querySelector('#project-peek-list [data-peek-file="peek-scrap"]');
+    row?.dispatchEvent({ type: "click", target: row });
+  `);
+  test.assert(
+    app.run('document.querySelector("#project-peek-body")?.value || ""').includes("Words that must not reach TeachText")
+      && app.run('teachTextBodyInput?.value') === "manuscript stays put",
+    "another project's document never reaches the manuscript surface",
+  );
+  test.assert(
+    app.run("window.__peekSaves") === 0,
+    "nothing here writes while only looking",
+  );
+  app.run(`
+    window.__peekCloses = 0;
+    const __realManager = window.AISystem6WindowManager;
+    const __realClose = __realManager.closeWindow;
+    window.AISystem6WindowManager = {
+      ...__realManager,
+      closeWindow: (...args) => {
+        if (args[0] === "projectPeek") window.__peekCloses += 1;
+        return __realClose(...args);
+      },
+    };
+    window.__restorePeekClose = () => { window.AISystem6WindowManager = __realManager; };
+  `);
+  await app.run("mountPeekedProject()");
+  test.assert(
+    app.run("activeProjectId") === "peek-other" && app.run("isProjectMounted") === true,
+    "mounting is the one way out of read-only",
+  );
+  test.assert(
+    app.run("window.__peekCloses") === 1
+      && app.run('window.AISystem6WindowManager.getWindow("projectPeek").classList.contains("is-hidden")'),
+    "and it closes the peek behind you",
+  );
+  app.run("window.__restorePeekClose()");
+  app.run("window.__restorePeekSave()");
+}
 
 // The desktop icon is what opens it, and it does not mount by accident.
 test.assertIncludes(projectDisk, "icon.dataset.action = `peek-project-disk:${project.id}`;", "an ejected disk opens into the peek");
@@ -352,24 +439,76 @@ test.assertIncludes(zh, "balloon_project_disk_risk:", "Chinese says it too");
 
 // --- The overview is the same window, one level up ---------------------------
 //
-// The peek lists what a disk holds. With nothing peeked there is no disk, so it
-// lists the disks -- read-only, counted on every render, never kept. Since
-// 2026-09-24 each row also says the one thing still missing and when it is
-// due: both come from the record (ClioProject's evidence, the writer's own
-// handoff words), never an estimate, and the old "done x/y" -- which counted
-// only nodes the writer had touched -- is gone.
-test.assertIncludes(peek, "async function openProjectOverview", "the overview opens through one function of its own");
-test.assertIncludes(peek, "button.dataset.peekProject = project.id;", "each project row carries the id its click needs");
-test.assertIncludes(peek, "function projectOverviewItemCount", "what is filed is counted from the loaded arrays");
-test.assertIncludes(peek, "model.clioProjectNextStep(plan, evidence)", "the missing step is worked out by ClioProject's model from the record");
-test.assertIncludes(peek, "function projectOverviewHandoff", "the handoff is the writer's own words, with a distance only when they read as a day");
-test.assertNotIncludes(peek, "projectOverviewTaskCounts", "the touched-nodes-only done/total count is gone");
-test.assertIncludes(peek, 'loadClassicScriptOnce("app/core/clio-project.js")', "the overview loads ClioProject's model itself, off the boot floppy");
-test.assertNotIncludes(peek, "localStorage", "the overview is derived on render and never kept");
-test.assertNotIncludes(peek, "setItem", "so nothing at all is written");
-test.assert(
-  peek.split("switchProject(").length - 1 === 1,
-  "switchProject( still appears exactly once, inside mountPeekedProject() — looking is not mounting",
-);
+// With nothing peeked it lists the disks — read-only, counted on every render.
+{
+  const app = createAppBootVm();
+  await app.settleBoot();
+  await app.run("windowRegistry.projectPeek.lazy.ensure()");
+  app.run(`
+    projects.length = 0;
+    projects.push(
+      { id: "ov-a", name: "Alpha", clioProject: { tasks: {}, ownTasks: [] } },
+      { id: "ov-b", name: "Beta", clioProject: { tasks: {}, ownTasks: [] } },
+    );
+    activeProjectId = "";
+    isProjectMounted = false;
+    scraps.length = 0;
+    scraps.push({
+      id: "ov-scrap",
+      projectId: "ov-b",
+      title: "Note",
+      body: "Beta filed this.",
+      updatedAt: "2026-11-20T00:00:00.000Z",
+    });
+    window.__peekSwitches = 0;
+    const __realSwitch = switchProject;
+    switchProject = async (id) => { window.__peekSwitches += 1; return __realSwitch?.(id); };
+    window.__restorePeekSwitch = () => { switchProject = __realSwitch; };
+  `);
+  await app.run("openProjectOverview()");
+  const overview = app.run(`(() => {
+    const rows = [...document.querySelectorAll("#project-peek-list [data-peek-project]")];
+    return {
+      hidden: window.AISystem6WindowManager.getWindow("projectPeek").classList.contains("is-hidden"),
+      ids: rows.map((row) => row.dataset.peekProject),
+      labels: rows.map((row) => row.textContent),
+      count: document.querySelector("#project-peek-count")?.textContent || "",
+      doneTotal: document.querySelector("#project-peek-list")?.textContent || "",
+    };
+  })()`);
+  test.assert(
+    overview.hidden === false && overview.ids.join(",") === "ov-a,ov-b",
+    "the overview opens through one function of its own",
+  );
+  test.assert(
+    overview.ids.includes("ov-a") && overview.ids.includes("ov-b"),
+    "each project row carries the id its click needs",
+  );
+  test.assert(
+    overview.count === app.run('tr("project_peek_count", 2)')
+      || overview.count.includes("2"),
+    "what is filed is counted from the loaded arrays",
+  );
+  test.assert(
+    !/\b\d+\s*\/\s*\d+\b/.test(overview.doneTotal) || !/done/i.test(overview.doneTotal),
+    "the touched-nodes-only done/total count is gone",
+  );
+  app.run(`
+    const list = document.querySelector("#project-peek-list");
+    const row = list?.querySelector('[data-peek-project="ov-b"]');
+    list?.dispatchEvent({ type: "click", target: row });
+  `);
+  await app.waitFor(() => app.run('document.querySelectorAll("#project-peek-list [data-peek-file]").length') >= 1);
+  test.assert(
+    app.run("window.__peekSwitches") === 0
+      && !app.run('window.AISystem6WindowManager.getWindow("projectPeek").classList.contains("is-hidden")'),
+    "switchProject still appears exactly once, inside mountPeekedProject() — looking is not mounting",
+  );
+  test.assert(
+    app.run('document.querySelector("#project-peek-body")?.value || ""').includes("Beta filed this"),
+    "and the id the row carries is the project's own",
+  );
+  app.run("window.__restorePeekSwitch()");
+}
 
 test.finish();

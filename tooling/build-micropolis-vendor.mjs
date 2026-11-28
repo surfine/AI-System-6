@@ -12,7 +12,7 @@ import { desktopRoot, repositoryRoot, toolingRoot } from "./lib/paths.mjs";
 import { micropolisHdPatchPlugin } from "./vendor/micropolis-hd-patch.mjs";
 
 const upstreamRoot = join(repositoryRoot, "external", "micropolisjs");
-const outputDir = join(desktopRoot, "app", "vendor", "micropolis");
+const outputDir = join(desktopRoot, "apps", "micropolis", "engine");
 const outputFile = join(outputDir, "micropolis-engine.js");
 
 // Upstream files that must never enter the engine bundle: the jQuery UI

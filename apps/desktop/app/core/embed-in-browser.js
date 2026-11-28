@@ -1,3 +1,4 @@
+// @ts-check
 // Lazy in-browser embedding backend (option B).
 //
 // Loads transformers.js on demand and runs multilingual-e5-small locally so
@@ -10,13 +11,14 @@
 //   Xenova/multilingual-e5-small, 384 dims, mean pooling + L2 normalization,
 //   "query: " / "passage: " prefixes per sentence-transformers conventions.
 //
-// Asset strategy (one code path for every surface):
-//   - Same-origin assets win when present: `/app/vendor/embed-model/` holds
-//     the e5 ONNX tree and `/app/vendor/embed/` holds the ORT wasm files.
-//     tooling/build-embed-assets.mjs stages them (deploy-time; gitignored).
-//   - Otherwise we fall back to the remote defaults (Hugging Face model +
-//     jsdelivr wasm), which is the desktop-dev path with no CSP and needs no
-//     staged files. The choice is probed once per session and cached.
+// Assets: same-origin only. `/app/vendor/embed-model/` holds the e5 ONNX
+// tree and `/app/vendor/embed/` holds the ORT wasm files;
+// tooling/build-embed-assets.mjs stages them (deploy-time; gitignored). The
+// desk's own server sends connect-src 'self' plus loopback, so the remote
+// defaults (Hugging Face, jsdelivr) were refused on every surface it serves:
+// without staged files this backend says it is unavailable, before it loads
+// transformers.js, instead of making a request the page will block. The
+// probe runs once per session and is cached.
 
 "use strict";
 
@@ -26,11 +28,13 @@ window.AISystem6EmbedInBrowser = (() => {
   const VENDOR_URL = "/app/vendor/embed/transformers.min.js";
   const DTYPE = "q8";
 
+  /** @type {any} */
   let extractorPromise = null;
 
   const MODEL_ROOT = "/app/vendor/embed-model/";
   const WASM_ROOT = "/app/vendor/embed/";
 
+  /** @type {any} */
   let assetProbe = null;
 
   async function sameOriginAssetsAvailable() {
@@ -43,24 +47,21 @@ window.AISystem6EmbedInBrowser = (() => {
   }
 
   async function loadTransformerModule() {
+    if (!(await sameOriginAssetsAvailable())) {
+      throw new Error("embed_in_browser_unavailable: the model files are not staged on this origin");
+    }
     const mod = await import(VENDOR_URL);
     if (!mod || typeof mod.pipeline !== "function") {
       throw new Error("embed_in_browser_bad_vendor: transformers.js did not expose pipeline");
     }
-    if (await sameOriginAssetsAvailable()) {
-      // Same-origin staged assets: keep everything inside the app origin so the
-      // strict public CSP (connect-src 'self') never needs a third party.
-      const env = mod.env;
-      if (env.wasm) env.wasm.wasmPaths = WASM_ROOT;
-      else if (env.backends?.onnx?.wasm) env.backends.onnx.wasm.wasmPaths = WASM_ROOT;
-      mod.env.allowLocalModels = true;
-      mod.env.allowRemoteModels = false;
-      mod.env.localModelPath = MODEL_ROOT;
-    } else {
-      // No staged assets (fresh desktop checkout): remote defaults, proven path.
-      mod.env.allowLocalModels = false;
-      mod.env.allowRemoteModels = true;
-    }
+    // Everything stays inside the app origin, so the page's policy never
+    // needs a third party.
+    const env = mod.env;
+    if (env.wasm) env.wasm.wasmPaths = WASM_ROOT;
+    else if (env.backends?.onnx?.wasm) env.backends.onnx.wasm.wasmPaths = WASM_ROOT;
+    mod.env.allowLocalModels = true;
+    mod.env.allowRemoteModels = false;
+    mod.env.localModelPath = MODEL_ROOT;
     return mod;
   }
 
@@ -77,6 +78,7 @@ window.AISystem6EmbedInBrowser = (() => {
     extractorPromise = null;
   }
 
+  /** @param {any} [text] @param {any} [isQuery] */
   async function encode(text, isQuery) {
     const extractor = await getExtractor();
     const output = await extractor(

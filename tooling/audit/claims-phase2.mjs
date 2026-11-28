@@ -111,7 +111,7 @@ numberCheck(
 numberCheck(
   "DEVELOPMENT:deleted e2e spec reference",
   !/tests\/e2e\/scan-shadow\.spec\.mjs/.test(development),
-  "the scan-shadow instrument is apps/desktop/app/core/persistence-scan-shadow.js"
+  "the scan-shadow instrument is retired; DEVELOPMENT.md should not point at its spec"
 );
 
 const budget = Number((readFileSync(`${root}/tooling/runtime-manifest.mjs`, "utf8").match(/floppyBudgetBytes = ([\d_]+)/) || [])[1]?.replaceAll("_", ""));

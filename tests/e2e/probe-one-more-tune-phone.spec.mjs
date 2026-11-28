@@ -75,7 +75,7 @@ async function openGame(page, { insets = true } = {}) {
   }
   await bootApp(page);
   await dismissGuide(page);
-  await page.evaluate(() => handleAction("open-one-more-tune"));
+  await page.evaluate(() => window.AISystem6Actions.handleAction("open-one-more-tune"));
   await page.waitForSelector('[data-window="oneMoreTune"]:not(.is-hidden)', { timeout: 20_000 });
   await page.locator('[data-one-more-tune-view="challenge"]').click();
   await page.waitForTimeout(400);
@@ -303,7 +303,7 @@ try {
     const page = await context.newPage();
     await bootApp(page);
     await dismissGuide(page);
-    await page.evaluate(() => handleAction("open-one-more-tune"));
+    await page.evaluate(() => window.AISystem6Actions.handleAction("open-one-more-tune"));
     await page.waitForSelector('[data-window="oneMoreTune"]:not(.is-hidden)', { timeout: 20_000 });
     await page.waitForTimeout(1_200);
     // Entered the way a person does: the Study tab, then a unit — that tap is
@@ -342,9 +342,9 @@ try {
     const page = await context.newPage();
     await bootApp(page);
     await dismissGuide(page);
-    await page.evaluate(() => handleAction("open-one-more-tune"));
+    await page.evaluate(() => window.AISystem6Actions.handleAction("open-one-more-tune"));
     await page.waitForSelector('[data-window="oneMoreTune"]:not(.is-hidden)', { timeout: 20_000 });
-    await page.evaluate(() => maximizeWindow(getWindow("oneMoreTune")));
+    await page.evaluate(() => window.AISystem6WindowManager.maximizeWindow(window.AISystem6WindowManager.getWindow("oneMoreTune")));
     await page.locator('[data-one-more-tune-view="challenge"]').click();
     await page.waitForTimeout(400);
     await page.locator('[data-one-more-tune-command="one-more-tune-start-round"]').click();
@@ -486,7 +486,7 @@ try {
     const page = await context.newPage();
     await bootApp(page);
     await dismissGuide(page);
-    await page.evaluate(() => handleAction("open-one-more-tune"));
+    await page.evaluate(() => window.AISystem6Actions.handleAction("open-one-more-tune"));
     await page.waitForSelector('[data-window="oneMoreTune"]:not(.is-hidden)', { timeout: 20_000 });
     await page.locator('[data-one-more-tune-view="challenge"]').click();
     await page.waitForTimeout(400);
@@ -546,7 +546,7 @@ try {
     check(before.committed === before.body && before.recorded === before.committed,
       `the desk opens in the writer's own Appearance (${before.committed})`);
 
-    await page.evaluate(() => handleAction("open-one-more-tune"));
+    await page.evaluate(() => window.AISystem6Actions.handleAction("open-one-more-tune"));
     await page.waitForSelector('[data-window="oneMoreTune"]:not(.is-hidden)', { timeout: 20_000 });
     await page.locator('[data-one-more-tune-view="challenge"]').click();
     await page.waitForTimeout(400);
@@ -581,7 +581,7 @@ try {
     check(revealed.recorded === before.committed,
       `and the desk record still stores it, not the visit (${revealed.recorded})`);
 
-    await page.evaluate(() => closeWindow("oneMoreTune", true));
+    await page.evaluate(() => window.AISystem6WindowManager.closeWindow("oneMoreTune", true));
     await page.waitForTimeout(600);
     const closed = await page.evaluate(() => ({
       body: document.body.dataset.theme,
@@ -721,7 +721,7 @@ try {
     const page = await context.newPage();
     await bootApp(page);
     await dismissGuide(page);
-    await page.evaluate(() => handleAction("open-one-more-tune"));
+    await page.evaluate(() => window.AISystem6Actions.handleAction("open-one-more-tune"));
     await page.waitForSelector('[data-window="oneMoreTune"]:not(.is-hidden)', { timeout: 20_000 });
     await page.evaluate(() => {
       // The blocked network, from the page's point of view: Apple's CDN never
@@ -770,7 +770,7 @@ try {
     const page = await context.newPage();
     await bootApp(page);
     await dismissGuide(page);
-    await page.evaluate(() => handleAction("open-one-more-tune"));
+    await page.evaluate(() => window.AISystem6Actions.handleAction("open-one-more-tune"));
     await page.waitForSelector('[data-window="oneMoreTune"]:not(.is-hidden)', { timeout: 20_000 });
     await page.locator('[data-one-more-tune-view="challenge"]').click();
     await page.waitForTimeout(400);

@@ -7,6 +7,7 @@
 // of the file.
 
 import assert from "node:assert/strict";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
 import vm from "node:vm";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
@@ -31,7 +32,8 @@ function notifyHandler({ state = "undetermined" } = {}) {
       },
       notify: async (payload) => { order.push("post"); posts.push(payload); },
     },
-  });
+  })
+installTrBridge(context);;
   const handler = vm.runInContext("({" + notifySource + "})['shell.notify']", context);
   return { handler, order, posts };
 }

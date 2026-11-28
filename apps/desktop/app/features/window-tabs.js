@@ -1,3 +1,4 @@
+// @ts-check
 // Window tabs (P3, WINDOW-TABS-SPEC P0): Sierra's window-tab verbs, wired to the
 // tab strip the desk already draws.
 //
@@ -40,12 +41,14 @@
     return document.querySelector(".window.is-active[data-window] .tdi-tabs");
   }
 
+  /** @param {any} [strip] */
   function tabButtons(strip) {
     return [...strip.querySelectorAll(".tdi-tab")];
   }
 
   // Previous / next with wrap at both ends — the strip is a ring, which is
   // macOS's own rule (Show Next Tab at the last tab returns to the first).
+  /** @param {any} [delta] */
   function step(delta) {
     const strip = keyTabStrip();
     if (!strip) return false;
@@ -77,12 +80,13 @@
 
   // The kind of the window the desk has key: a name is a kind (§2.1).
   function keyWindowKind() {
-    return document.querySelector(".window.is-active[data-window]")?.dataset?.window || "";
+    return /** @type {HTMLElement | null} */ (document.querySelector(".window.is-active[data-window]"))?.dataset?.window || "";
   }
 
   // The kind's own rail renderer, by the name its module uses. Nothing on the
   // desk renders every rail, and this command changed one kind's storage, so it
   // asks that kind. A lazy kind's renderer exists because its window is open.
+  /** @type {any} */
   const RAIL_RENDERERS = {
     docMap: "renderDocMapTabs",
     reader: "renderReaderTabs",
@@ -90,9 +94,10 @@
     timeMachine: "renderTimeMachineTabs",
   };
 
+  /** @param {any} [kind] */
   function renderRailFor(kind) {
     const name = RAIL_RENDERERS[kind];
-    if (name && typeof window[name] === "function") window[name]();
+    if (name && typeof window[name] === "function") /** @type {any} */ (window)[name]();
   }
 
   // Move a tab into a window of its own (§4.2). The command moves the key
@@ -106,7 +111,9 @@
   // The window is what is read, never its drawn rail: the rail is a view of the
   // store, and a verb that refused to work until a view had been painted would
   // be answering the wrong question.
+  /** @param {any} [tabId] @param {any} [context] */
   async function moveTabToNewWindow(tabId = "", context = {}) {
+    /** @type {any} */
     const win = context?.rail?.closest?.(".window")
       || document.querySelector(".window.is-active[data-window]");
     const kind = win?.dataset?.window || "";
@@ -114,7 +121,7 @@
     const project = getActiveProject();
     const from = win.dataset.windowInstance || documentTabMainInstance;
     const tab = tabId
-      ? getWindowDocumentTabs(kind, project, from).find((item) => item.id === tabId) || null
+      ? getWindowDocumentTabs(kind, project, from).find((/** @type {any} */ item) => item.id === tabId) || null
       : getActiveDocumentTab(kind, project, from);
     if (!tab) return false;
     // The identity layer builds second windows and may not have been needed yet
@@ -129,7 +136,7 @@
     assignDocumentTabWindow(kind, tab.id, instance, project);
     setActiveDocumentTab(kind, tab.id, project, instance);
     renderRailFor(kind);
-    await saveDeskState();
+    await window.AISystem6DeskState.saveDeskState();
     return true;
   }
 
@@ -139,6 +146,7 @@
   async function mergeAllWindows() {
     const kind = keyWindowKind();
     if (!kind) return false;
+    /** @type {any[]} */
     const windows = [...document.querySelectorAll(`.window[data-window="${kind}"][data-window-instance]`)];
     if (!windows.length) return false;
     const project = getActiveProject();
@@ -146,11 +154,11 @@
     for (const win of windows) {
       const instance = win.dataset.windowInstance;
       getWindowDocumentTabs(kind, project, instance)
-        .forEach((tab) => { if (assignDocumentTabWindow(kind, tab.id, documentTabMainInstance, project)) moved += 1; });
-      await closeWindow(kind, false, instance);
+        .forEach((/** @type {any} */ tab) => { if (assignDocumentTabWindow(kind, tab.id, documentTabMainInstance, project)) moved += 1; });
+      await window.AISystem6WindowManager.closeWindow(kind, false, instance);
     }
     renderRailFor(kind);
-    if (moved) await saveDeskState();
+    if (moved) await window.AISystem6DeskState.saveDeskState();
     return moved > 0;
   }
 

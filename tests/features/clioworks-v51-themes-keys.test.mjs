@@ -7,6 +7,7 @@
 // focus restoration is forbidden). Drives the REAL vendored ui-model
 // across all twelve themes.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clioworks-v51-themes-keys");
@@ -15,7 +16,8 @@ const themeRegistry = read("app/core/theme-registry.js");
 
 const context = { console, String, Number, JSON, Math, Array, Object, Set, Map, Error, Boolean, Promise, Date, RegExp };
 context.globalThis = context; context.window = context;
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 vm.runInContext(uiModel, context, { filename: "ui-model.vm.js" });
 const ui = context.window.ClioWorksUIModel;
 test.assert(!!ui && typeof ui.commandState === "function", "the ui-model installs");

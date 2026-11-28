@@ -325,27 +325,27 @@ await page.evaluate(async () => {
   await setFinderEnvironment("multifinder", { persistStartup: false });
 });
 await page.evaluate(async () => {
-  await openWindow("projects");
-  await openWindow("teachText");
-  await openWindow("control");
+  await window.AISystem6WindowManager.openWindow("projects");
+  await window.AISystem6WindowManager.openWindow("teachText");
+  await window.AISystem6WindowManager.openWindow("control");
 });
 await page.evaluate(() => {
   const places = { projects: [80, 60, 520, 380], teachText: [470, 130, 560, 330], control: [120, 430, 620, 320] };
   for (const [name, [left, top, width, height]] of Object.entries(places)) {
-    const win = getWindow(name);
+    const win = window.AISystem6WindowManager.getWindow(name);
     win.style.left = `${left}px`;
     win.style.top = `${top}px`;
     win.style.width = `${width}px`;
     win.style.height = `${height}px`;
   }
-  focusWindow(getWindow("teachText"));
+  window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("teachText"));
 });
 await page.waitForTimeout(400);
 
 for (const entry of report.references.filter((r) => r.window)) {
   // Brought to the front first: a background window's lamps are grey on
   // purpose, and a grey lamp has no colour family to measure.
-  await page.evaluate((name) => focusWindow(getWindow(name)), entry.window);
+  await page.evaluate((name) => window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow(name)), entry.window);
   await page.waitForTimeout(120);
   const path = resolve(output, `ours-${entry.id}-chrome.png`);
   await page.locator(`[data-window="${entry.window}"]`).screenshot({ path });
@@ -354,7 +354,7 @@ for (const entry of report.references.filter((r) => r.window)) {
   // Only the title bar is searched: a lamp lives there, and a settings pane or
   // a Finder toolbar below it keeps green and red swatches of its own.
   const bar = await page.evaluate((name) => {
-    const titleBar = getWindow(name).querySelector(":scope > .title-bar");
+    const titleBar = window.AISystem6WindowManager.getWindow(name).querySelector(":scope > .title-bar");
     return {
       height: titleBar.getBoundingClientRect().height,
       controls: [...titleBar.querySelectorAll(":scope > :is(.close-box, .minimize-box, .resize-box)")].map((control) => control.className),
@@ -372,7 +372,7 @@ for (const entry of report.references.filter((r) => r.window)) {
   `${entry.window}: Close sits at the left end and Zoom at the right end, the same inset from each edge (${JSON.stringify(geometry.firstLampOffset)} / ${geometry.zoomFromRight})`);
   // The state the native sheet capture demonstrates per lamp: a window that is
   // not the key window greys every lamp it carries, together.
-  await page.evaluate((name) => focusWindow(getWindow(name === "teachText" ? "control" : "teachText")), entry.window);
+  await page.evaluate((name) => window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow(name === "teachText" ? "control" : "teachText")), entry.window);
   await page.waitForTimeout(120);
   const inactive = await page.evaluate((name) => [...getWindow(name).querySelectorAll(":scope > .title-bar > :is(.close-box, .minimize-box, .resize-box)")]
     .filter((box) => !box.hidden && !box.disabled && getComputedStyle(box).display !== "none")

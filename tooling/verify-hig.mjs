@@ -72,7 +72,7 @@ async function pinImportedProject(page, projectId) {
     if (typeof activeProjectId !== "undefined") activeProjectId = id;
     if (typeof selectedProjectId !== "undefined") selectedProjectId = id;
     if (typeof isProjectMounted !== "undefined") isProjectMounted = true;
-    if (typeof renderPipeline === "function") renderPipeline();
+    if (typeof window.AISystem6WritingFlow?.renderPipeline === "function") window.AISystem6WritingFlow.renderPipeline();
     if (typeof renderProjectDisks === "function") renderProjectDisks();
   }, projectId);
 }
@@ -122,7 +122,7 @@ async function runThemeGate(browser, serverUrl, theme, options) {
       if (scene.target) {
         await page.evaluate(async (name) => {
           if (typeof loadLazyWindowModule === "function") await loadLazyWindowModule(name).catch(() => {});
-          if (typeof openWindow === "function") await openWindow(name);
+          if (typeof window.AISystem6WindowManager?.openWindow === "function") await window.AISystem6WindowManager.openWindow(name);
         }, scene.target);
         await page.waitForTimeout(150);
         await pinImportedProject(page, projectId);

@@ -1,9 +1,13 @@
+// @ts-check
+(() => {
+  // Names other files still read as bare globals (see types/seam-exports.d.ts).
+  /** @type {any} */ (window).buildMingmingReviewPrompt = buildMingmingReviewPrompt;
 // Feature module: Mingming / Luoluo style lens.
 
 // Loaded on demand as a classic script; shares the AI System 6 global scope.
 // This file is one long style contract that only the Mingming commands read,
 // so it stays off the startup disk: the Review Desk command awaits
-// ensureMingmingLensModule, and the two lazy writing modules that build a
+// window.AISystem6LazyLoader.ensureMingmingLensModule, and the two lazy writing modules that build a
 // rewrite prompt (outline-claim, quick-draft-ai) load it with themselves.
 
 window.AISystem6MingmingLensLoaded = true;
@@ -95,3 +99,10 @@ function buildMingmingReviewPrompt({
     fullContext,
   ].join("\n");
 }
+
+// Mingming lens' coordination surface (P4 pre-B/B6): the rewrite prompt the
+// outline operation builds after this module is ensured.
+window.AISystem6MingmingLens = Object.freeze({
+  buildMingmingRewritePrompt,
+});
+})();

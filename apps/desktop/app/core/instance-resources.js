@@ -1,3 +1,4 @@
+// @ts-check
 // Per-instance resource cleanup.
 //
 // A window that can be opened again needs to give back exactly what it took:
@@ -23,7 +24,7 @@ window.AISystem6InstanceResources = (() => {
    * @param {string} [name] the instance's identity, for diagnostics
    */
   function create(name = "") {
-    /** @type {Set<() => void>} */
+    /** @type {Set<{ dispose: () => void, label: string }>} */
     const disposers = new Set();
     let disposed = false;
 
@@ -51,6 +52,8 @@ window.AISystem6InstanceResources = (() => {
      * behind a size of zero. The returned function is a no-op, because the
      * cleanup has already run and running it twice is a second side effect,
      * not a second release.
+     * @param {any} [dispose]
+     * @param {any} [label]
      */
     const add = (dispose, label = "") => {
       if (typeof dispose !== "function") return () => {};
@@ -79,6 +82,10 @@ window.AISystem6InstanceResources = (() => {
        * A listener that removes itself. Prefers the signal so the browser can
        * drop it with the rest, and keeps the explicit remove for targets and
        * handlers that do not take one.
+       * @param {any} [target]
+       * @param {any} [type]
+       * @param {any} [handler]
+       * @param {any} [options]
        */
       listen(target, type, handler, options = {}) {
         // Nothing is created for a disposed instance: the listener would keep
@@ -97,7 +104,7 @@ window.AISystem6InstanceResources = (() => {
           if (controller) controller.abort();
         }, `listen:${type}`);
       },
-      /** A timer that is guaranteed to be cleared. */
+      /** A timer that is guaranteed to be cleared.  @param {any} [callback] @param {any} [delayMs] */
       timeout(callback, delayMs) {
         // Same rule as a listener: a disposed instance does not start new work
         // it cannot later stop.
@@ -116,6 +123,7 @@ window.AISystem6InstanceResources = (() => {
       dispose(reason = "") {
         if (disposed) return { disposed: false, reason: String(reason), failures: [] };
         disposed = true;
+        /** @type {any} */
         const failures = [];
         [...disposers].reverse().forEach((entry) => {
           const failure = release(entry);

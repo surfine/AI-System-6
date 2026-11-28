@@ -5,11 +5,13 @@
 // to the run card. Rules the gateway enforces are in connector-gateway.test.mjs.
 
 import fs from "node:fs";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import path from "node:path";
 import vm from "node:vm";
 
 import { createFeatureTest, root } from "../helpers/feature-test-harness.mjs";
 
+import { bootClioTalkAgentModel } from "../helpers/cliotalk-agent-desk.mjs";
 const test = createFeatureTest("connector-ui");
 const source = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
@@ -22,7 +24,8 @@ function loadDesk() {
     document: { getElementById: () => null },
     scheduleSettingsSave: () => {},
     t: (key) => key,
-  });
+  })
+installTrBridge(context);;
   vm.runInContext(source("apps/desktop/app/core/guest-executor.js"), context);
   vm.runInContext(source("apps/desktop/app/features/mcp-servers.js"), context);
   return window;
@@ -88,11 +91,8 @@ function loadDesk() {
 
 // --- The question on the run card --------------------------------------------
 {
-  const window = { AISystem6TranslationsEn: {}, AISystem6TranslationsZh: {} };
-  window.window = window;
-  const context = vm.createContext({ window, console, TextEncoder, t: (key) => key, localStorage: { getItem: () => null, setItem: () => {} } });
-  vm.runInContext(source("apps/desktop/app/features/cliotalk-agent.js"), context);
-  const { reduceEvent, emptyRunView } = window.AISystem6ClioTalkAgent.model;
+  // The agent module's view model, from the shipped bundle on the booted desk.
+  const { reduceEvent, emptyRunView } = (await bootClioTalkAgentModel()).model;
 
   let view = reduceEvent(emptyRunView("r1"), { type: "status", state: "running" });
   view = reduceEvent(view, { type: "connector_ask", askId: "a1", connector: "mail", tool: "send_mail", title: "Send mail", args: '{"to":"x"}' });
@@ -108,11 +108,7 @@ function loadDesk() {
 
 // --- Tasks carry connectors on every turn and settle cards -------------------
 {
-  const window = { AISystem6TranslationsEn: {}, AISystem6TranslationsZh: {} };
-  window.window = window;
-  const context = vm.createContext({ window, console, TextEncoder, t: (key) => key, localStorage: { getItem: () => null, setItem: () => {} } });
-  vm.runInContext(source("apps/desktop/app/features/cliotalk-agent.js"), context);
-  const { createTaskLink } = window.AISystem6ClioTalkAgent.model;
+  const { createTaskLink } = (await bootClioTalkAgentModel()).model;
 
   const sent = [];
   let transport = null;

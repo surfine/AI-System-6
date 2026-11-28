@@ -197,7 +197,7 @@ async function settle(page, themeId, profile) {
   // the showcase pins the clock and the Finder mode.
   await page.evaluate(() => {
     const bridge = document.getElementById("chooser-guest-bridge");
-    if (bridge && typeof t === "function") bridge.textContent = t("guest_bridge_offline");
+    if (bridge && typeof tr === "function") bridge.textContent = tr("guest_bridge_offline");
   });
   // Liquid Glass pulls a lazy stylesheet, and until it lands the layout is a
   // different one — the Outline came out 540px wide in one run and 563px (540
@@ -311,12 +311,12 @@ async function settleImages(page, selector) {
  */
 async function pinLiveStatusLines(page) {
   await page.evaluate(() => {
-    if (typeof t !== "function") return;
+    if (typeof tr !== "function") return;
     const bridge = document.getElementById("chooser-guest-bridge");
-    if (bridge) bridge.textContent = t("guest_bridge_offline");
+    if (bridge) bridge.textContent = tr("guest_bridge_offline");
     const importer = document.getElementById("importer-status");
     if (importer) {
-      importer.textContent = t("importer_status_unavailable");
+      importer.textContent = tr("importer_status_unavailable");
       importer.dataset.state = "unavailable";
     }
     // And the switcher again, here, because it is drawn by the same code that
@@ -346,7 +346,7 @@ async function captureCell(page, cell, outDir) {
         win.classList.toggle("is-hidden", !clioTalk);
         win.classList.toggle("is-active", clioTalk);
       }
-      if (typeof renderAppMenuBar === "function") renderAppMenuBar("clioTalk");
+      if (typeof window.AISystem6MenuInternals?.renderAppMenuBar === "function") window.AISystem6MenuInternals.renderAppMenuBar("clioTalk");
       document.querySelector(".multifinder-menu")?.classList.add("is-hidden");
       // The right end of the bar is a second, later reader of the same mode: the
       // switcher button is drawn whenever the desk is in MultiFinder mode, and
@@ -459,7 +459,7 @@ async function captureCell(page, cell, outDir) {
       });
       if (portrait) await page.waitForTimeout(250 * (attempt + 1));
       await page.evaluate((id) => {
-        if (typeof openWindow === "function") openWindow(id);
+        if (typeof window.AISystem6WindowManager?.openWindow === "function") window.AISystem6WindowManager.openWindow(id);
       }, cell.target);
       // How long the foreground handover takes is not a number worth guessing
       // — poll for the laid-out box. Chasing it with fixed delays only moved

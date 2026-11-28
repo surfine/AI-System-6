@@ -164,8 +164,8 @@ test.assert(
 // 4. A put-away window gets one cell, named for its window, and clicking it
 //    restores the SAME window node.
 vmw.run('runtimeEnvironment = "multifinder"');
-await vmw.context.openWindow("notePad");
-vmw.run('focusWindow(getWindow("notePad")); minimizeWindow(getWindow("notePad"));');
+await vmw.context.AISystem6WindowManager.openWindow("notePad");
+vmw.run('window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("notePad")); minimizeWindow(window.AISystem6WindowManager.getWindow("notePad"));');
 vmw.run("window.AISystem6DeskDock.sync()");
 await vmw.waitFor(() => vmw.run('!!document.querySelector(\'.desk-dock-items [data-miniwindow="notePad"]\')'));
 test.assert(
@@ -177,13 +177,13 @@ test.assert(
   "and the cell is marked as a miniwindow",
 );
 vmw.run(`(() => {
-  const win = getWindow("notePad");
+  const win = window.AISystem6WindowManager.getWindow("notePad");
   win.__dockContractId = "same-node";
   document.querySelector('.desk-dock-items [data-miniwindow="notePad"]').dispatchEvent(new Event("click"));
 })()`);
-await vmw.waitFor(() => vmw.run('!getWindow("notePad").classList.contains("is-minimized")'));
+await vmw.waitFor(() => vmw.run('!window.AISystem6WindowManager.getWindow("notePad").classList.contains("is-minimized")'));
 test.assert(
-  vmw.run('getWindow("notePad").__dockContractId === "same-node"'),
+  vmw.run('window.AISystem6WindowManager.getWindow("notePad").__dockContractId === "same-node"'),
   "clicking the minimized-window cell restores the same window node, not a reopened copy",
 );
 
@@ -191,13 +191,13 @@ test.assert(
 //    when its Dock cell is clicked -- the way a person will actually find.
 // Note Pad above is a desk accessory, and accessories have no Dock cell of
 // their own; an application's cell needs an application, so TeachText.
-await vmw.context.openWindow("teachText");
+await vmw.context.AISystem6WindowManager.openWindow("teachText");
 vmw.run(`(() => {
-  const win = getWindow("teachText");
-  focusWindow(win);
+  const win = window.AISystem6WindowManager.getWindow("teachText");
+  window.AISystem6WindowManager.focusWindow(win);
   minimizeWindow(win);
 })()`);
-const notePadApp = vmw.run('getWindowAppId(getWindow("teachText"))');
+const notePadApp = vmw.run('getWindowAppId(window.AISystem6WindowManager.getWindow("teachText"))');
 vmw.run("window.AISystem6DeskDock.sync()");
 test.assert(
   vmw.run(`visibleWindowsForApp(${JSON.stringify(notePadApp)}).length === 0`),
@@ -251,13 +251,13 @@ await vmw.waitFor(() => vmw.run('document.querySelectorAll(".desk-dock").length 
 // 8. Switching the Dock off removes it and leaves every put-away window
 //    minimized: the Dock is an entry point, never a container of state.
 vmw.run(`(() => {
-  const win = getWindow("notePad");
-  if (!win.classList.contains("is-minimized")) { focusWindow(win); minimizeWindow(win); }
+  const win = window.AISystem6WindowManager.getWindow("notePad");
+  if (!win.classList.contains("is-minimized")) { window.AISystem6WindowManager.focusWindow(win); minimizeWindow(win); }
 })()`);
 vmw.run("window.AISystem6DeskDock.sync()");
 await vmw.waitFor(() => vmw.run('document.querySelectorAll(".desk-dock").length === 1'));
 test.assert(
-  vmw.run('getWindow("notePad").classList.contains("is-minimized")'),
+  vmw.run('window.AISystem6WindowManager.getWindow("notePad").classList.contains("is-minimized")'),
   "a window is put away while the Dock is on",
 );
 vmw.run("window.AISystem6WindowMinimize.setDockVisible(false)");
@@ -265,7 +265,7 @@ await vmw.waitFor(() => vmw.run('document.querySelectorAll(".desk-dock").length 
 test.assert(dockCount() === 0, "with the Dock switched off the root is gone");
 test.assert(!dockShown(), "and the reserve is released with it");
 test.assert(
-  vmw.run('getWindow("notePad").classList.contains("is-minimized")'),
+  vmw.run('window.AISystem6WindowManager.getWindow("notePad").classList.contains("is-minimized")'),
   "and the put-away window stays put away: the Dock was a way back, not the thing that held it",
 );
 
@@ -279,12 +279,12 @@ vmw.run("window.AISystem6WindowMinimize.setMinimizeEnabled(false)");
 test.assert(lampsOnDesk() === 0, "switched off, no window draws the lamp");
 test.assert(vmw.run('document.body.classList.contains("minimize-off")'), "and the desk says so, for NeXTSTEP's own button");
 test.assert(
-  !vmw.run('getWindow("notePad").classList.contains("is-minimized")')
-    && vmw.run('getWindow("notePad").classList.contains("is-collapsed")'),
+  !vmw.run('window.AISystem6WindowManager.getWindow("notePad").classList.contains("is-minimized")')
+    && vmw.run('window.AISystem6WindowManager.getWindow("notePad").classList.contains("is-collapsed")'),
   "the window that was put away is rolled up in place, still on the desk",
 );
 test.assert(
-  vmw.run('minimizeWindow(getWindow("teachText")) === false'),
+  vmw.run('minimizeWindow(window.AISystem6WindowManager.getWindow("teachText")) === false'),
   "and the verb refuses while it is off",
 );
 test.assert(
@@ -355,8 +355,8 @@ await vmw.context.AISystem6Theme.whenReady();
 vmw.run("window.AISystem6WindowMinimize.setDockVisible(true); window.AISystem6WindowMinimize.setMinimizeEnabled(true)");
 await vmw.waitFor(() => vmw.run('document.querySelectorAll(".desk-dock").length === 1'));
 vmw.run('runtimeEnvironment = "multifinder"');
-if (!vmw.run('!!getWindow("notePad")')) await vmw.context.openWindow("notePad");
-vmw.run('focusWindow(getWindow("notePad")); minimizeWindow(getWindow("notePad"));');
+if (!vmw.run('!!window.AISystem6WindowManager.getWindow("notePad")')) await vmw.context.AISystem6WindowManager.openWindow("notePad");
+vmw.run('window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("notePad")); minimizeWindow(window.AISystem6WindowManager.getWindow("notePad"));');
 vmw.run("window.AISystem6DeskDock.sync()");
 await vmw.waitFor(() => vmw.run('!!document.querySelector(\'.desk-dock-items [data-miniwindow="notePad"] .desk-dock-miniature\')'));
 {
@@ -436,19 +436,19 @@ test.assert(vmw.run('!!document.querySelector(".desk-dock-menu")'), "Shift F10 o
 vmw.run(`document.dispatchEvent({type: 'keydown', key: 'Escape', target: document.activeElement, preventDefault() {}, stopPropagation() {}})`);
 test.assert(vmw.run('!document.querySelector(".desk-dock-menu") && document.activeElement === window.__dockMenuCell'), "Escape closes the menu and returns focus to its application icon");
 
-await vmw.context.openWindow("quickDraft");
+await vmw.context.AISystem6WindowManager.openWindow("quickDraft");
 vmw.run('window.AISystem6DeskDock.sync()');
 await vmw.waitFor(() => vmw.run(`!!document.querySelector('.desk-dock-item[data-app-id="quickDraft"]')`));
-test.assert(vmw.run('!getWindow("quickDraft").classList.contains("is-hidden")'), "a removed shortcut remains visible while its application runs");
+test.assert(vmw.run('!window.AISystem6WindowManager.getWindow("quickDraft").classList.contains("is-hidden")'), "a removed shortcut remains visible while its application runs");
 vmw.run(`(() => {
- const win = getWindow('quickDraft'); win.classList.add('is-collapsed');
+ const win = window.AISystem6WindowManager.getWindow('quickDraft'); win.classList.add('is-collapsed');
  window.__dockRestoredWindow = win;
  const cell = document.querySelector('.desk-dock-item[data-app-id="quickDraft"]');
  document.querySelector('.desk-dock').dispatchEvent({type:'contextmenu', target:cell, clientX:400, clientY:800, preventDefault(){}});
 })()`);
-test.assert(vmw.run('document.querySelector(".desk-dock-menu button").textContent.includes(t("window_state_collapsed"))'), "application menu marks the existing rolled window state");
+test.assert(vmw.run('document.querySelector(".desk-dock-menu button").textContent.includes(tr("window_state_collapsed"))'), "application menu marks the existing rolled window state");
 vmw.run(`document.querySelector('.desk-dock-menu button').dispatchEvent(new Event('click'))`);
-test.assert(vmw.run('getWindow("quickDraft") === window.__dockRestoredWindow && getWindow("quickDraft").classList.contains("is-collapsed")'), "choosing a rolled window restores the same window without unfolding it");
+test.assert(vmw.run('window.AISystem6WindowManager.getWindow("quickDraft") === window.__dockRestoredWindow && window.AISystem6WindowManager.getWindow("quickDraft").classList.contains("is-collapsed")'), "choosing a rolled window restores the same window without unfolding it");
 vmw.run(`localStorage.setItem('ai-system-6-dock-favorites', '{broken'); window.dispatchEvent({type:'storage', key:'ai-system-6-dock-favorites'})`);
 await new Promise((resolve) => setTimeout(resolve, 20));
 test.assert(vmw.run(`!!document.querySelector('.desk-dock-item[data-app-id="quickDraft"]')`), "corrupt preference falls back to the default application projection");
@@ -476,7 +476,7 @@ test.assert(vmw.run('document.querySelector("#balloon-help").classList.contains(
 
 vmw.run(`window.__dockLabelBefore = translations[currentLanguage].dock; translations[currentLanguage].dock = 'Dock label after lazy translation'; window.AISystem6DeskDock.sync()`);
 await new Promise((resolve) => setTimeout(resolve, 20));
-test.assert(vmw.run('document.querySelector(".desk-dock").getAttribute("aria-label") === t("dock") && document.querySelector(".desk-dock [role=toolbar]").getAttribute("aria-label") === t("dock")'), "existing Dock root and toolbar refresh their accessible names when a translation arrives");
+test.assert(vmw.run('document.querySelector(".desk-dock").getAttribute("aria-label") === tr("dock") && document.querySelector(".desk-dock [role=toolbar]").getAttribute("aria-label") === tr("dock")'), "existing Dock root and toolbar refresh their accessible names when a translation arrives");
 vmw.run('translations[currentLanguage].dock = window.__dockLabelBefore; window.AISystem6DeskDock.sync()');
 
 test.finish();

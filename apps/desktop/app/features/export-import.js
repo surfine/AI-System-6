@@ -1,14 +1,53 @@
+// @ts-check
+(() => {
+  // Names other files still read as bare globals (see types/seam-exports.d.ts).
+  const seamBind = /** @type {any} */ (window).AISystem6SeamHoist ? /** @type {any} */ (window).AISystem6SeamHoist.bind : (/** @type {string} */ name, /** @type {Function} */ fn) => { /** @type {any} */ (window)[name] = fn; };
+  seamBind("formatChatFile", formatChatFile);
+  seamBind("formatChatFileMarkdown", formatChatFileMarkdown);
+  seamBind("sanitizeFilename", sanitizeFilename);
+  seamBind("copyMarkdown", copyMarkdown);
+  seamBind("downloadMarkdown", downloadMarkdown);
+  seamBind("burnMarkdownToProjectCd", burnMarkdownToProjectCd);
+  seamBind("downloadPlainMarkdown", downloadPlainMarkdown);
+  Object.defineProperty(window, "ProjectBackupError", { get: () => ProjectBackupError, configurable: true });
+  seamBind("buildProjectDiskExport", buildProjectDiskExport);
+  seamBind("collectProjectDocumentRevisions", collectProjectDocumentRevisions);
+  seamBind("collectProjectDarkroomRecords", collectProjectDarkroomRecords);
+  seamBind("readyProjectDiskBackup", readyProjectDiskBackup);
+  seamBind("exportActiveProjectDisk", exportActiveProjectDisk);
+  seamBind("shareActiveProjectDisk", shareActiveProjectDisk);
+  seamBind("noteProjectCdExportReviewState", noteProjectCdExportReviewState);
+  seamBind("addProjectCdItem", addProjectCdItem);
+  seamBind("renderProjectCd", renderProjectCd);
+  seamBind("openProjectCdItemInReader", openProjectCdItemInReader);
+  seamBind("getSelectedProjectCdItem", getSelectedProjectCdItem);
+  seamBind("attachSelectedProjectCdToAssistantContext", attachSelectedProjectCdToAssistantContext);
+  seamBind("moveProjectCdItemsToTrash", moveProjectCdItemsToTrash);
+  seamBind("clearProjectCd", clearProjectCd);
+  seamBind("getDeploymentCapabilities", getDeploymentCapabilities);
+  seamBind("fileDiskAbortError", fileDiskAbortError);
+  seamBind("throwIfAborted", throwIfAborted);
+  seamBind("loadBrowserVendorScriptOnce", loadBrowserVendorScriptOnce);
+  seamBind("extractFileText", extractFileText);
+  seamBind("previewImportFiles", previewImportFiles);
+  seamBind("importProjectBackupAsNewProject", importProjectBackupAsNewProject);
+  Object.defineProperty(window, "sharedProjectDiskMountKey", { get: () => sharedProjectDiskMountKey, configurable: true });
+  seamBind("rememberedSharedProjectDiskId", rememberedSharedProjectDiskId);
+  seamBind("openSharedProjectDisk", openSharedProjectDisk);
+  seamBind("previewProjectBackupFile", previewProjectBackupFile);
+  seamBind("importReadyFilesToDocuments", importReadyFilesToDocuments);
 // Feature module: export-import.
 
 // Loaded before app.js as a classic script; shares the AI System 6 global scope.
 
-function compactStatusDetail(detail) {
-  return String(detail || "").replace(/\s+/g, " ").trim().slice(0, 160);
-}
+// A local handle on the desk-state save (floppy budget).
+const saveEI = window.AISystem6DeskState.saveDeskState;
 
-
+/**
+ * @returns {any}
+ */
 function getChatFileTitle() {
-  const firstUserMessage = conversation.find((item) => item.role === "user")?.content;
+  const firstUserMessage = conversation.find((/** @type {any} */ item) => item.role === "user")?.content;
   if (!firstUserMessage) {
     // "Chat" is the object name and stays untranslated, as it does in "Chat
     // file" everywhere else; the clock is not, and an empty locale list gave the
@@ -23,11 +62,19 @@ function getChatFileTitle() {
   return firstUserMessage.replace(/\s+/g, " ").slice(0, 42);
 }
 
+/**
+ * @param {any} [file]
+ * @returns {any}
+ */
 function formatChatFile(file) {
   // An Office document has no messages (and no text body to show).
-  return (file.messages || []).map((item) => `${item.role}: ${item.content}`).join("\n\n");
+  return (file.messages || []).map((/** @type {any} */ item) => `${item.role}: ${item.content}`).join("\n\n");
 }
 
+/**
+ * @param {any} [file]
+ * @returns {any}
+ */
 function formatChatFileMarkdown(file) {
   return [
     `# ${file.name}`,
@@ -37,8 +84,8 @@ function formatChatFileMarkdown(file) {
     `- Fork Message ID: ${file.forkMessageId || "none"}`,
     `- Generation: ${Number(file.generation || 0)}`,
     "",
-    ...file.messages.flatMap((item) => [
-      `## ${item.role === "user" ? t("you") : t("assistant")}`,
+    ...file.messages.flatMap((/** @type {any} */ item) => [
+      `## ${item.role === "user" ? tr("you") : tr("assistant")}`,
       "",
       item.content,
       "",
@@ -46,16 +93,24 @@ function formatChatFileMarkdown(file) {
   ].join("\n").trim();
 }
 
+/**
+ * @param {any} [name]
+ * @returns {any}
+ */
 function sanitizeFilename(name) {
   const cleaned = (name || "Untitled").replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim();
   return cleaned || "Untitled";
 }
 
+/**
+ * @param {any} [markdown]
+ * @returns {Promise<any>}
+ */
 async function copyMarkdown(markdown) {
   try {
     await navigator.clipboard.writeText(markdown);
-    setClipboard(markdown, t("copy_markdown"));
-    setStatus(t("copied_markdown"));
+    setClipboard(markdown, tr("copy_markdown"));
+    setStatus(tr("copied_markdown"));
   } catch {
     const helper = document.createElement("textarea");
     helper.value = markdown;
@@ -67,12 +122,12 @@ async function copyMarkdown(markdown) {
     helper.remove();
 
     if (!copied) {
-      setStatus(t("copy_failed"));
+      setStatus(tr("copy_failed"));
       return;
     }
 
-    setClipboard(markdown, t("copy_markdown"));
-    setStatus(t("copied_markdown"));
+    setClipboard(markdown, tr("copy_markdown"));
+    setStatus(tr("copied_markdown"));
   }
 }
 
@@ -82,6 +137,11 @@ async function copyMarkdown(markdown) {
  * Project CD action) so a download can never claim a CD write that did not
  * happen.
  */
+/**
+ * @param {any} [markdown]
+ * @param {any} [name]
+ * @returns {any}
+ */
 function saveMarkdownArtifact(markdown, name) {
   return window.AISystem6WebPlatform.saveArtifact({
     text: String(markdown || ""),
@@ -90,13 +150,18 @@ function saveMarkdownArtifact(markdown, name) {
   });
 }
 
+/**
+ * @param {any} [markdown]
+ * @param {any} [name]
+ * @returns {any}
+ */
 function downloadMarkdown(markdown, name) {
   // [lane-honesty] saveArtifact returns false when it could not build a file
   // (e.g. empty content) — the status must not claim "downloaded" over that.
   // The answer is returned as well, because a caller that records a run has to
   // report what happened rather than that it asked.
   const saved = saveMarkdownArtifact(markdown, name);
-  setStatus(saved ? t("downloaded_markdown_only") : t("markdown_download_failed"));
+  setStatus(saved ? tr("downloaded_markdown_only") : tr("markdown_download_failed"));
   return saved;
 }
 
@@ -104,6 +169,12 @@ function downloadMarkdown(markdown, name) {
  * Burn Markdown to the Project CD. The pre-burn document revision is
  * persisted first; a failed revision write aborts the burn and nothing is
  * written. Returns the new Project CD item, or null when the burn failed.
+ */
+/**
+ * @param {any} [markdown]
+ * @param {any} [name]
+ * @param {any} [options]
+ * @returns {Promise<any>}
  */
 async function burnMarkdownToProjectCd(markdown, name, options = {}) {
   return addProjectCdItem(markdown, name, options);
@@ -115,6 +186,12 @@ async function burnMarkdownToProjectCd(markdown, name, options = {}) {
  * succeed; only then is the file downloaded and the combined success status
  * shown. A failed burn reports the failure and produces no download.
  */
+/**
+ * @param {any} [markdown]
+ * @param {any} [name]
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function downloadMarkdownAndBurnToProjectCd(markdown, name, options = {}) {
   const item = await addProjectCdItem(markdown, name, options);
   if (!item) return false;
@@ -122,15 +199,25 @@ async function downloadMarkdownAndBurnToProjectCd(markdown, name, options = {}) 
   // fails, say so distinctly rather than claiming a download that did not
   // happen.
   const saved = saveMarkdownArtifact(markdown, name);
-  setStatus(saved ? t("downloaded_markdown_exported", item.title) : t("burned_markdown_download_failed", item.title));
+  setStatus(saved ? tr("downloaded_markdown_exported", item.title) : tr("burned_markdown_download_failed", item.title));
   return saved;
 }
 
+/**
+ * @param {any} [markdown]
+ * @param {any} [name]
+ * @param {any} [statusKey]
+ * @returns {any}
+ */
 function downloadPlainMarkdown(markdown, name, statusKey = "downloaded_plain_markdown") {
   const saved = saveMarkdownArtifact(markdown, name);
-  setStatus(saved ? t(statusKey) : t("markdown_download_failed"));
+  setStatus(saved ? tr(statusKey) : tr("markdown_download_failed"));
 }
 
+/**
+ * @param {any} [item]
+ * @returns {any}
+ */
 function projectCdItemArtifact(item) {
   const type = item?.format || "text/markdown";
   const title = item?.title || "Project CD Item.md";
@@ -141,17 +228,26 @@ function projectCdItemArtifact(item) {
   };
 }
 
+/**
+ * @param {any} [item]
+ * @returns {any}
+ */
 function downloadProjectCdItem(item) {
   if (!item) return;
   // [lane-honesty] Same guard as the other download helpers above.
   const saved = window.AISystem6WebPlatform.saveArtifact(projectCdItemArtifact(item));
   if (!saved) {
-    setStatus(t("markdown_download_failed"));
+    setStatus(tr("markdown_download_failed"));
     return;
   }
-  setStatus((item.format || "text/markdown") === "text/html" ? t("downloaded_html_file") : t("downloaded_plain_markdown"));
+  setStatus((item.format || "text/markdown") === "text/html" ? tr("downloaded_html_file") : tr("downloaded_plain_markdown"));
 }
 
+/**
+ * @param {any} [data]
+ * @param {any} [name]
+ * @returns {any}
+ */
 function downloadJsonFile(data, name) {
   return window.AISystem6WebPlatform.saveArtifact({
     text: JSON.stringify(data, null, 2),
@@ -160,6 +256,10 @@ function downloadJsonFile(data, name) {
   });
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function countMarkdownWords(text) {
   const source = String(text || "");
   const cjk = source.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu)?.length || 0;
@@ -171,6 +271,7 @@ function countMarkdownWords(text) {
 
 /** Raised when a backup's required data cannot be read completely. */
 class ProjectBackupError extends Error {
+  /** @param {any} message */
   constructor(message) {
     super(message);
     this.code = "BACKUP_READ_FAILED";
@@ -178,6 +279,11 @@ class ProjectBackupError extends Error {
   }
 }
 
+/**
+ * @param {any} [name]
+ * @param {any} [args]
+ * @returns {Promise<any>}
+ */
 async function runProjectBackupExport(name, args) {
   const finish = window.AISystem6TinyShell?.beginFileActivity();
   try {
@@ -185,25 +291,35 @@ async function runProjectBackupExport(name, args) {
     return await window.AISystem6ProjectBackupExportData[name](...args);
   } finally { finish?.(); }
 }
+/** @param {...any} args @returns {Promise<any>} */
 async function buildProjectDiskExport(...args) { return runProjectBackupExport("buildProjectDiskExport", args); }
+/** @param {...any} args @returns {Promise<any>} */
 async function collectProjectDocumentRevisions(...args) { return runProjectBackupExport("collectProjectDocumentRevisions", args); }
+/** @param {...any} args @returns {Promise<any>} */
 async function collectProjectDarkroomRecords(...args) { return runProjectBackupExport("collectProjectDarkroomRecords", args); }
+/** @param {...any} args @returns {Promise<any>} */
 async function readyProjectDiskBackup(...args) { return runProjectBackupExport("readyProjectDiskBackup", args); }
+/** @param {...any} args @returns {Promise<any>} */
 async function exportActiveProjectDisk(...args) { return runProjectBackupExport("exportActiveProjectDisk", args); }
+/** @param {...any} args @returns {Promise<any>} */
 async function shareActiveProjectDisk(...args) { return runProjectBackupExport("shareActiveProjectDisk", args); }
 
 function openProjectBackupPanel() {
-  openWindow("importUtility");
-  const backupSection = document.querySelector(".backup-preview-section");
+  window.AISystem6WindowManager.openWindow("importUtility");
+  const backupSection = /** @type {any} */ (document.querySelector(".backup-preview-section"));
   if (backupSection) {
     backupSection.open = true;
     // The rows, not the backups: choosing a backup file is when the ready-made
     // disks are worth showing, and that list is ~20 KB rather than 3.7 MB.
-    ensureSharedProjectDisksIndexModule?.();
+    window.AISystem6LazyLoader.ensureSharedProjectDisksIndexModule?.();
   }
   projectBackupFileButton?.focus();
 }
 
+/**
+ * @param {any} [item]
+ * @returns {any}
+ */
 function projectCdItemReviewRecorded(item) {
   return item?.metadata?.reviewDeskComplete === true || item?.metadata?.workflowState === "final";
 }
@@ -212,16 +328,20 @@ function projectCdItemReviewRecorded(item) {
 // manuscript stays where it is and the Project CD stays editable. The note is
 // worth keeping, so it rides the notification list instead of stopping the
 // export the writer just asked for.
+/**
+ * @param {any} [item]
+ * @returns {any}
+ */
 function noteProjectCdExportReviewState(item) {
   if (!item) return;
   if (item.sourceKind !== "markdown" || projectCdItemReviewRecorded(item)) return;
-  pushSystemNotification(t("project_cd_review_reminder", item.title), { state: "running" });
+  pushSystemNotification(tr("project_cd_review_reminder", item.title), { state: "running" });
 }
 
 async function downloadSelectedProjectCdItem() {
   const item = getSelectedProjectCdItem();
   if (!item) {
-    setStatus(t("select_find_path_first"));
+    setStatus(tr("select_find_path_first"));
     return false;
   }
   noteProjectCdExportReviewState(item);
@@ -232,7 +352,7 @@ async function downloadSelectedProjectCdItem() {
 function copySelectedProjectCdMarkdown() {
   const item = getSelectedProjectCdItem();
   if (!item) {
-    setStatus(t("select_find_path_first"));
+    setStatus(tr("select_find_path_first"));
     return false;
   }
   copyMarkdown(item.body || "");
@@ -242,22 +362,22 @@ function copySelectedProjectCdMarkdown() {
 async function shareSelectedProjectCdMarkdown() {
   const item = getSelectedProjectCdItem();
   if (!item) {
-    setStatus(t("select_find_path_first"));
+    setStatus(tr("select_find_path_first"));
     return false;
   }
   try {
     // The Project CD holds Markdown and HTML; both leave through the one
     // artifact exit, which shares the real file when the platform can.
     const result = await window.AISystem6WebPlatform.shareArtifact({
-      title: item.title || t("project_cd"),
+      title: item.title || tr("project_cd"),
       ...projectCdItemArtifact(item),
       fallback: "text",
     });
-    if (result.shared) setStatus(t("share_markdown_done"), { notify: false });
+    if (result.shared) setStatus(tr("share_markdown_done"), { notify: false });
     return result.shared;
   } catch (error) {
     console.warn("Project CD share failed.", error);
-    setStatus(t("share_markdown_failed"));
+    setStatus(tr("share_markdown_failed"));
     return false;
   }
 }
@@ -265,17 +385,23 @@ async function shareSelectedProjectCdMarkdown() {
 async function printSelectedProjectCdItem() {
   const item = getSelectedProjectCdItem();
   if (!item) {
-    setStatus(t("select_find_path_first"));
+    setStatus(tr("select_find_path_first"));
     return false;
   }
   noteProjectCdExportReviewState(item);
   return printSelectedProjectCdPdf();
 }
 
+/**
+ * @param {any} [markdown]
+ * @param {any} [name]
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function addProjectCdItem(markdown, name, options = {}) {
   const mountedProject = getActiveProject();
   if (!mountedProject) {
-    setStatus(t("no_project_mounted"));
+    setStatus(tr("no_project_mounted"));
     return null;
   }
 
@@ -297,7 +423,7 @@ async function addProjectCdItem(markdown, name, options = {}) {
   // move out from under this one. All three are captured now and re-checked
   // inside the commit queue, where the draft is the desk as it really is.
   const targetAtRequest = projectCdItems.find(
-    (entry) => String(entry?.projectId) === projectId && entry?.title === title
+    (/** @type {any} */ entry) => String(entry?.projectId) === projectId && entry?.title === title
   ) || null;
   const requestedId = String(targetAtRequest?.id || "");
   const requestedBody = String(targetAtRequest?.body ?? "");
@@ -344,16 +470,16 @@ async function addProjectCdItem(markdown, name, options = {}) {
   /** @type {any} */
   let stored = null;
   let refused = "";
-  await window.AISystem6StateStores?.projects.commit((draft) => {
+  await window.AISystem6StateStores?.projects.commit((/** @type {any} */ draft) => {
     options.validateBeforeCommit?.();
-    if (!draft.projects.some((project) => String(project?.id) === projectId)) {
+    if (!draft.projects.some((/** @type {any} */ project) => String(project?.id) === projectId)) {
       // The project this burn belonged to is gone. Writing its CD item anyway
       // would file a deliverable under a disk the writer no longer has.
-      refused = t("no_project_mounted");
+      refused = tr("no_project_mounted");
       return;
     }
     const holdsName = draft.projectCdItems.find(
-      (entry) => String(entry?.projectId) === projectId && entry?.title === title
+      (/** @type {any} */ entry) => String(entry?.projectId) === projectId && entry?.title === title
     ) || null;
 
     if (requestedId) {
@@ -362,7 +488,7 @@ async function addProjectCdItem(markdown, name, options = {}) {
       // the name. A name is not an identity, and an id whose body changed is a
       // different deliverable than the writer chose; either way the burn is
       // cancelled rather than written onto something it never named.
-      const target = draft.projectCdItems.find((entry) => String(entry?.id) === requestedId) || null;
+      const target = draft.projectCdItems.find((/** @type {any} */ entry) => String(entry?.id) === requestedId) || null;
       if (
         !target
         || String(target.projectId) !== projectId
@@ -370,7 +496,7 @@ async function addProjectCdItem(markdown, name, options = {}) {
         || String(target.body ?? "") !== requestedBody
         || (holdsName && holdsName !== target)
       ) {
-        refused = t("project_cd_burn_conflict");
+        refused = tr("project_cd_burn_conflict");
         return;
       }
       stored = { ...item, id: target.id, burnedAt: target.burnedAt || item.burnedAt };
@@ -379,11 +505,11 @@ async function addProjectCdItem(markdown, name, options = {}) {
       // Nothing held this name when the burn started. A file that holds it now
       // arrived while the burn waited: a conflict, not an invitation to write.
       if (holdsName) {
-        refused = t("project_cd_burn_conflict");
+        refused = tr("project_cd_burn_conflict");
         return;
       }
       // The reserved id may only be used while nothing has taken it.
-      const reservedIsFree = !draft.projectCdItems.some((entry) => entry?.id === item.id);
+      const reservedIsFree = !draft.projectCdItems.some((/** @type {any} */ entry) => entry?.id === item.id);
       stored = reservedIsFree ? item : { ...item, id: crypto.randomUUID() };
     }
     draft.projectCdItems.unshift(stored);
@@ -393,7 +519,7 @@ async function addProjectCdItem(markdown, name, options = {}) {
     // A refusal is not a burn: the caller must not report one, and the caller
     // that also downloads checks this null before it does. The version history
     // already written stands; the CD still holds what it held.
-    setStatus(refused || t("no_project_mounted"));
+    setStatus(refused || tr("no_project_mounted"));
     return null;
   }
   selectedProjectCdItemId = stored.id;
@@ -424,6 +550,10 @@ function projectCdBurnIsAvailable() {
   return isManuscript || isSlidesMarkdown;
 }
 
+/**
+ * @param {any} [visibleItems]
+ * @returns {any}
+ */
 function syncProjectCdBurnActionVisibility(visibleItems = getProjectCdItems()) {
   if (!spineBurnProjectCdButtonEl) return;
   const burned = visibleItems.length > 0;
@@ -448,8 +578,8 @@ function syncProjectCdBurnActionVisibility(visibleItems = getProjectCdItems()) {
     // The stop carries the object name; only the ready state shows the verb.
     // dataset.i18n moves with the text so a language switch keeps the state.
     const labelKey = ready ? "burn_project_cd" : "project_cd";
-    label.dataset.i18n = labelKey;
-    label.textContent = t(labelKey);
+    /** @type {any} */ (label).dataset.i18n = labelKey;
+    label.textContent = tr(labelKey);
   }
 }
 
@@ -460,36 +590,35 @@ function renderProjectCd() {
   if (desktopProjectCdEl) desktopProjectCdEl.hidden = !hasVisibleItems;
   syncProjectCdBurnActionVisibility(visibleItems);
   desktopProjectCdEl?.setAttribute("aria-hidden", String(!hasVisibleItems));
-  desktopProjectCdEl?.setAttribute("title", t("project_cd_items_count", visibleItems.length));
-  const visibleIds = new Set(visibleItems.map((item) => item.id));
-  Array.from(selectedProjectCdItemIds).forEach((id) => {
+  desktopProjectCdEl?.setAttribute("title", tr("project_cd_items_count", visibleItems.length));
+  const visibleIds = new Set(visibleItems.map((/** @type {any} */ item) => item.id));
+  Array.from(selectedProjectCdItemIds).forEach((/** @type {any} */ id) => {
     if (!visibleIds.has(id)) selectedProjectCdItemIds.delete(id);
   });
-  if (!visibleItems.some((item) => item.id === selectedProjectCdItemId)) {
+  if (!visibleItems.some((/** @type {any} */ item) => item.id === selectedProjectCdItemId)) {
     selectedProjectCdItemId = visibleItems[0]?.id || null;
   }
   if (selectedProjectCdItemId && !selectedProjectCdItemIds.size) selectedProjectCdItemIds.add(selectedProjectCdItemId);
   syncProjectCdSelectionControls(visibleItems);
-  projectCdCountEl.textContent = t("project_cd_items_count", visibleItems.length);
+  paintDeskIsland("statusCell", projectCdCountEl, {
+    text: String(tr("project_cd_items_count", visibleItems.length)),
+  });
   projectCdGridEl.replaceChildren();
 
   if (!visibleItems.length) {
     // Goal #2/#6: blank Project CD is a next-step object (like Project Hard
     // Disk empty → Add…), not a dead note. TeachText is where a burn starts.
-    const empty = document.createElement("button");
-    empty.type = "button";
-    empty.className = "finder-empty-object project-empty-object export-empty-note";
-    empty.innerHTML = html`
-      <span class="mini-icon export-empty-icon"></span>
-      <b>${html.raw(t("export_empty_title"))}</b>
-      <small>${html.raw(t("export_empty_body"))}</small>
-    `;
-    empty.addEventListener("click", () => handleAction("open-teachtext"));
-    projectCdGridEl.append(empty);
+    paintDeskIsland("finderEmptyObject", projectCdGridEl, {
+      title: String(tr("export_empty_title")),
+      body: String(tr("export_empty_body")),
+      iconClass: "mini-icon export-empty-icon",
+      className: "finder-empty-object project-empty-object export-empty-note",
+      onAction: () => window.AISystem6Actions.handleAction("open-teachtext"),
+    });
     return;
   }
 
-  visibleItems.forEach((item) => {
+  visibleItems.forEach((/** @type {any} */ item) => {
     const button = document.createElement("button");
     button.type = "button";
     button.draggable = true;
@@ -500,13 +629,13 @@ function renderProjectCd() {
     button.className = `finder-item export-item${selectedProjectCdItemIds.has(item.id) ? " is-selected" : ""}`;
     const updatedAt = new Date(item.updatedAt || item.burnedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const bytes = new Blob([item.body || ""]).size;
-    button.title = t("project_cd_open_hint");
+    button.title = tr("project_cd_open_hint");
     button.innerHTML = html`
       <span class="mini-icon doc-icon"></span>
       <span>${item.title}</span>
-      <small>${html.raw(t("export_item_meta", updatedAt, bytes))}</small>
+      <small>${html.raw(tr("export_item_meta", updatedAt, bytes))}</small>
     `;
-    button.addEventListener("click", (event) => {
+    button.addEventListener("click", (/** @type {any} */ event) => {
       const alreadySelected = selectedProjectCdItemId === item.id
         && selectedProjectCdItemIds.has(item.id);
       if (
@@ -518,13 +647,13 @@ function renderProjectCd() {
         return;
       }
       if (event.shiftKey && selectedProjectCdItemId) {
-        const anchorIndex = visibleItems.findIndex((entry) => entry.id === selectedProjectCdItemId);
-        const itemIndex = visibleItems.findIndex((entry) => entry.id === item.id);
+        const anchorIndex = visibleItems.findIndex((/** @type {any} */ entry) => entry.id === selectedProjectCdItemId);
+        const itemIndex = visibleItems.findIndex((/** @type {any} */ entry) => entry.id === item.id);
         selectedProjectCdItemIds.clear();
         if (anchorIndex >= 0 && itemIndex >= 0) {
           const start = Math.min(anchorIndex, itemIndex);
           const end = Math.max(anchorIndex, itemIndex);
-          visibleItems.slice(start, end + 1).forEach((entry) => selectedProjectCdItemIds.add(entry.id));
+          visibleItems.slice(start, end + 1).forEach((/** @type {any} */ entry) => selectedProjectCdItemIds.add(entry.id));
         } else {
           selectedProjectCdItemIds.add(item.id);
         }
@@ -549,6 +678,10 @@ function renderProjectCd() {
   });
 }
 
+/**
+ * @param {any} [visibleItems]
+ * @returns {any}
+ */
 function syncProjectCdSelectionControls(visibleItems = getProjectCdItems()) {
   const hasSelectedItem = !!selectedProjectCdItemId;
   [
@@ -556,7 +689,7 @@ function syncProjectCdSelectionControls(visibleItems = getProjectCdItems()) {
     printProjectCdPdfButton,
     document.querySelector("[data-action='copy-project-cd-markdown']"),
     document.querySelector("[data-action='share-project-cd-markdown']"),
-  ].forEach((button) => {
+  ].forEach((/** @type {any} */ button) => {
     if (!button) return;
     const blocked = !hasSelectedItem;
     if (typeof markGrayAffordance === "function") {
@@ -579,13 +712,17 @@ function syncProjectCdSelectionControls(visibleItems = getProjectCdItems()) {
     }
     clearProjectCdButton.classList.toggle("is-disabled", blocked);
   }
-  projectCdGridEl?.querySelectorAll("[data-project-cd-item-id]").forEach((button) => {
+  projectCdGridEl?.querySelectorAll("[data-project-cd-item-id]").forEach((/** @type {any} */ button) => {
     button.classList.toggle("is-selected", selectedProjectCdItemIds.has(button.dataset.projectCdItemId));
   });
   syncProjectCdSlidesHtmlButton();
   updateMenuState();
 }
 
+/**
+ * @param {any} [item]
+ * @returns {any}
+ */
 function createProjectCdReaderDocumentTab(item) {
   if (!item) return null;
   return upsertDocumentTab("reader", "export_preview", {
@@ -595,12 +732,16 @@ function createProjectCdReaderDocumentTab(item) {
       kind: "projectCd",
       title: item.title || "Project CD Item.md",
       text: item.body || "",
-      source: t("project_cd"),
+      source: tr("project_cd"),
       fileName: item.title || "",
     },
   });
 }
 
+/**
+ * @param {any} [item]
+ * @returns {any}
+ */
 function openProjectCdItemInReader(item) {
   if (!item?.body?.trim()) return;
   const tab = createProjectCdReaderDocumentTab(item);
@@ -611,18 +752,18 @@ function openProjectCdItemInReader(item) {
       kind: "projectCd",
       title: item.title || "Project CD Item.md",
       text: item.body || "",
-      source: t("project_cd"),
+      source: tr("project_cd"),
       fileName: item.title || "",
     });
   }
-  openWindow("reader");
+  window.AISystem6WindowManager.openWindow("reader");
 }
 
 function getSelectedProjectCdItems() {
   const visibleItems = getProjectCdItems();
   if (!selectedProjectCdItemIds.size && selectedProjectCdItemId) selectedProjectCdItemIds.add(selectedProjectCdItemId);
-  const selected = visibleItems.filter((item) => selectedProjectCdItemIds.has(item.id));
-  return selected.length ? selected : visibleItems.filter((item) => item.id === selectedProjectCdItemId);
+  const selected = visibleItems.filter((/** @type {any} */ item) => selectedProjectCdItemIds.has(item.id));
+  return selected.length ? selected : visibleItems.filter((/** @type {any} */ item) => item.id === selectedProjectCdItemId);
 }
 
 function selectedProjectCdItemIsSlidesMarkdown() {
@@ -637,81 +778,86 @@ function syncProjectCdSlidesHtmlButton() {
   if (!openButton) {
     openButton = document.createElement("button");
     openButton.className = "btn";
-    openButton.type = "button";
+    /** @type {any} */ (openButton).type = "button";
     openButton.id = "open-project-cd-clio-stage";
-    openButton.textContent = t("open_in_clio_stage");
+    openButton.textContent = tr("open_in_clio_stage");
     openButton.addEventListener("click", openSelectedProjectCdInClioStage);
     row.insertBefore(openButton, clearProjectCdButton || null);
   }
   const enabled = selectedProjectCdItemIsSlidesMarkdown();
-  openButton.hidden = !enabled;
-  openButton.disabled = !enabled;
+  /** @type {any} */ (openButton).hidden = !enabled;
+  /** @type {any} */ (openButton).disabled = !enabled;
 }
 
 async function openSelectedProjectCdInClioStage() {
   const item = getSelectedProjectCdItem();
   if (!item || !selectedProjectCdItemIsSlidesMarkdown()) return;
-  await openClioStageApp({
+  await openClioStageApp(/** @type {any} */ ({
     title: item.title || "slides.md",
     markdown: item.body || "",
     sourceKind: "projectCd",
     sourceItemId: item.id,
-  });
+  }));
 }
 
 function getSelectedProjectCdItem() {
   const visibleItems = getProjectCdItems();
-  return visibleItems.find((item) => item.id === selectedProjectCdItemId) || visibleItems[0] || null;
+  return visibleItems.find((/** @type {any} */ item) => item.id === selectedProjectCdItemId) || visibleItems[0] || null;
 }
 
 function attachSelectedProjectCdToAssistantContext() {
   const item = getSelectedProjectCdItem();
   const body = String(item?.body || "").trim();
   if (!item || !body) {
-    setStatus(t("select_find_path_first"));
+    setStatus(tr("select_find_path_first"));
     return null;
   }
 
-  let scrap = scraps.find((entry) =>
+  let scrap = scraps.find((/** @type {any} */ entry) =>
     entry.projectId === activeProjectId
     && entry.source?.type === "project-cd"
     && entry.source?.projectCdItemId === item.id
   );
   if (!scrap) {
-    scrap = createScrap(`Project CD Context: ${item.title || t("project_cd")}`, [
-      `Project CD item: ${item.title || t("project_cd")}`,
+    scrap = createScrap(`Project CD Context: ${item.title || tr("project_cd")}`, [
+      `Project CD item: ${item.title || tr("project_cd")}`,
       "",
       body,
       "",
       "---",
-      `Source: ${t("project_cd")}`,
+      `Source: ${tr("project_cd")}`,
       `Project CD item id: ${item.id || ""}`,
       `Time: ${new Date().toLocaleString()}`,
     ].join("\n"), {
       reveal: false,
       source: {
         type: "project-cd",
-        title: item.title || t("project_cd"),
+        title: item.title || tr("project_cd"),
         projectCdItemId: item.id || "",
       },
     });
     if (scrap) {
       scrap.tags = [...new Set(["project-cd", "final-manuscript", ...(scrap.tags || [])])];
       renderScraps();
-      saveDeskState();
+      saveEI();
     }
   }
   if (!scrap) return null;
 
   attachedClipIds.add(scrap.id);
   renderAttachedClips();
-  openWindow("assistant");
+  window.AISystem6WindowManager.openWindow("assistant");
   return scrap;
 }
 
+/**
+ * @param {any} [ids]
+ * @returns {any}
+ */
 function moveProjectCdItemsToTrash(ids = []) {
   const idSet = new Set(ids.filter(Boolean));
   if (!idSet.size && selectedProjectCdItemId) idSet.add(selectedProjectCdItemId);
+  /** @type {any[]} */
   const moved = [];
   for (let index = projectCdItems.length - 1; index >= 0; index -= 1) {
     const item = projectCdItems[index];
@@ -726,20 +872,20 @@ function moveProjectCdItemsToTrash(ids = []) {
       deletedAt: new Date().toISOString(),
       originalType: "projectCd",
       originalData: structuredClone(item),
-      originalPath: [projectDisplayName(getActiveProject()), t("project_cd")].filter(Boolean).join(" / "),
+      originalPath: [projectDisplayName(getActiveProject()), tr("project_cd")].filter(Boolean).join(" / "),
     });
   }
   AISystem6DeskUndo.trashed(trashItems.slice(0, moved.length));
   selectedProjectCdItemIds.clear();
   selectedProjectCdItemId = getProjectCdItems()[0]?.id || null;
   if (selectedProjectCdItemId) selectedProjectCdItemIds.add(selectedProjectCdItemId);
-  purgeContextForTrashedItems(moved.map((item) => ({ type: "projectCd", id: item.id, item })));
+  purgeContextForTrashedItems(moved.map((/** @type {any} */ item) => ({ type: "projectCd", id: item.id, item })));
   renderProjectCd();
   renderTrash();
-  saveDeskState();
+  saveEI();
   if (moved.length) {
     playSystemSound("trash");
-    setStatus(t("project_cd_trashed", moved.length));
+    setStatus(tr("project_cd_trashed", moved.length));
   }
 }
 
@@ -752,92 +898,31 @@ function clearProjectCd() {
   selectedProjectCdItemId = null;
   selectedProjectCdItemIds.clear();
   renderProjectCd();
-  setStatus(t("project_cd_cleared"));
-  saveDeskState();
+  setStatus(tr("project_cd_cleared"));
+  saveEI();
 }
 
-async function refreshImporterStatus() {
-  if (!importerStatusEl) return;
-  importerStatusEl.classList.remove("is-hidden");
-  importerStatusEl.textContent = t("importer_status_checking");
-  importerStatusEl.dataset.state = "checking";
-
-  try {
-    const capabilities = await getDeploymentCapabilities();
-    if (capabilities.public_deployment) {
-      importerStatusEl.textContent = t("importer_status_browser");
-      importerStatusEl.dataset.state = "ready";
-      importerStatusEl.title = t("importer_status_browser_detail");
-      if (ocrEngineInput) {
-        ocrEngineInput.value = "paddle";
-        ocrEngineInput.disabled = true;
-        refreshSystemSelectControl(ocrEngineInput);
-      }
-      if (importerModeInput) {
-        importerModeInput.value = "builtin";
-        importerModeInput.disabled = true;
-        refreshSystemSelectControl(importerModeInput);
-      }
-      return;
-    }
-    if (!window.AISystem6Capabilities?.capabilityAvailable?.("importer.remote")) {
-      importerStatusEl.textContent = t("importer_status_browser");
-      importerStatusEl.dataset.state = "ready";
-      importerStatusEl.title = t("importer_status_browser_detail");
-      if (ocrEngineInput) {
-        ocrEngineInput.value = "paddle";
-        ocrEngineInput.disabled = true;
-        refreshSystemSelectControl(ocrEngineInput);
-      }
-      if (importerModeInput) {
-        importerModeInput.value = "builtin";
-        importerModeInput.disabled = true;
-        refreshSystemSelectControl(importerModeInput);
-      }
-      return;
-    }
-    const response = await window.AISystem6Capabilities.requestService("importer.remote", {
-      path: "/api/importer-status",
-    });
-    const status = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(status.detail || response.statusText);
-
-    if (status.markitdown) {
-      importerStatusEl.textContent = t("importer_status_ready", status.python || "python3");
-      importerStatusEl.dataset.state = "ready";
-    } else if (status.enabled === false) {
-      importerStatusEl.textContent = t("importer_status_disabled");
-      importerStatusEl.dataset.state = "disabled";
-    } else {
-      const detail = compactStatusDetail(status.detail);
-      importerStatusEl.textContent = detail
-        ? t("importer_status_unavailable_detail", detail)
-        : t("importer_status_unavailable");
-      importerStatusEl.dataset.state = "unavailable";
-      importerStatusEl.title = [
-        status.detail || "",
-        status.python ? `Python: ${status.python}` : "",
-      ].filter(Boolean).join("\n");
-    }
-  } catch (error) {
-    const detail = compactStatusDetail(error.message || String(error));
-    importerStatusEl.textContent = detail
-      ? t("importer_status_unavailable_detail", detail)
-      : t("importer_status_unavailable");
-    importerStatusEl.dataset.state = "unavailable";
-    importerStatusEl.title = error.message || String(error);
-  }
-}
-
+/**
+ * @param {any} [file]
+ * @returns {any}
+ */
 function isSupportedImportFile(file) {
   return /\.(txt|text|srt|rtf|md|mdx|markdown|mdown|mkd|mkdn|csv|tsv|json|js|ts|htm|html|xhtml|webarchive|css|xml|log|pdf|docx|doc|pages|numbers|key|epub|pptx|xlsx|odt|ods|odp|ipynb|zip|gz|eml|mbox|mht|mhtml|svg|bmp|jpe?g|png|webp|heic|heif|gif|tiff?)$/i.test(file.name || "")
     || isAudioImportFile(file);
 }
 
+/**
+ * @param {any} [file]
+ * @returns {any}
+ */
 function isPlainTextImportFile(file) {
   return /\.(txt|text|srt|md|mdx|markdown|mdown|mkd|mkdn|csv|tsv|json|js|ts|htm|html|xhtml|css|xml|log)$/i.test(file.name || "");
 }
 
+/**
+ * @param {any} [file]
+ * @returns {any}
+ */
 function isAudioImportFile(file) {
   return /\.(aac|aif|aiff|amr|caf|flac|m4a|mp3|oga|ogg|opus|wav|webm)$/i.test(file.name || "")
     || /^audio\//i.test(file.type || "");
@@ -850,6 +935,7 @@ function importTranscriptionLanguage() {
 const importPayloadMaxRawBytes = 60 * 1024 * 1024;
 const pdfJsBrowserPath = "/app/vendor/pdf.min.js";
 const pdfJsWorkerPath = "/app/vendor/pdf.worker.min.js";
+/** @type {any} */
 let pdfJsBrowserPromise = null;
 
 async function getDeploymentCapabilities() {
@@ -863,11 +949,20 @@ async function getDeploymentCapabilities() {
   };
 }
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function stripLeadingBom(value) {
   return String(value || "").replace(/^\uFEFF/, "");
 }
 
+/**
+ * @param {any} [bytes]
+ * @returns {any}
+ */
 function decodeUtf16BEBytes(bytes) {
+  /** @type {any[]} */
   const chars = [];
   const length = bytes.length - (bytes.length % 2);
   for (let index = 0; index < length; index += 2) {
@@ -876,6 +971,12 @@ function decodeUtf16BEBytes(bytes) {
   return chars.join("");
 }
 
+/**
+ * @param {any} [bytes]
+ * @param {any} [label]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function decodeBytesWithLabel(bytes, label, options = {}) {
   try {
     return new TextDecoder(label, options).decode(bytes);
@@ -893,6 +994,10 @@ function decodeBytesWithLabel(bytes, label, options = {}) {
   }
 }
 
+/**
+ * @param {any} [buffer]
+ * @returns {any}
+ */
 function decodePlainTextArrayBuffer(buffer) {
   const bytes = new Uint8Array(buffer);
   if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
@@ -913,6 +1018,10 @@ function decodePlainTextArrayBuffer(buffer) {
   }
 }
 
+/**
+ * @param {any} [buffer]
+ * @returns {any}
+ */
 function arrayBufferToBase64(buffer) {
   const bytes = new Uint8Array(buffer);
   let binary = "";
@@ -929,6 +1038,10 @@ function fileDiskAbortError() {
   return error;
 }
 
+/**
+ * @param {any} [signal]
+ * @returns {any}
+ */
 function throwIfAborted(signal) {
   if (signal?.aborted) throw fileDiskAbortError();
 }
@@ -939,18 +1052,22 @@ function throwIfAborted(signal) {
 // the build cache-buster). The name deliberately differs from the canonical
 // loadClassicScriptOnce in app/core/config.js so the concatenated bundle keeps
 // exactly one definition of that shared loader.
+/**
+ * @param {any} [src]
+ * @returns {any}
+ */
 function loadBrowserVendorScriptOnce(src) {
   const existing = document.querySelector(`script[data-ai-system6-src="${CSS.escape(src)}"]`);
   if (existing) {
-    return existing.dataset.loaded === "true"
+    return /** @type {any} */ (existing).dataset.loaded === "true"
       ? Promise.resolve()
-      : new Promise((resolve, reject) => {
+      : new Promise((/** @type {any} */ resolve, /** @type {any} */ reject) => {
         existing.addEventListener("load", resolve, { once: true });
         existing.addEventListener("error", () => reject(new Error(`Could not load ${src}.`)), { once: true });
       });
   }
 
-  return new Promise((resolve, reject) => {
+  return new Promise((/** @type {any} */ resolve, /** @type {any} */ reject) => {
     const script = document.createElement("script");
     script.src = src;
     script.async = true;
@@ -965,6 +1082,10 @@ function loadBrowserVendorScriptOnce(src) {
 }
 
 // wasm decoders, packed CJK cmaps and standard fonts: fetched one file at a time.
+/**
+ * @param {any} [data]
+ * @returns {any}
+ */
 function pdfJsDocumentOptions(data) {
   return {
     data,
@@ -978,7 +1099,7 @@ function pdfJsDocumentOptions(data) {
 async function getBrowserPdfJs() {
   if (!pdfJsBrowserPromise) {
     pdfJsBrowserPromise = import(pdfJsBrowserPath)
-      .then((pdfjs) => {
+      .then((/** @type {any} */ pdfjs) => {
         if (!pdfjs || typeof pdfjs.getDocument !== "function") {
           throw new Error("PDF.js did not expose its browser PDF API.");
         }
@@ -989,6 +1110,11 @@ async function getBrowserPdfJs() {
   return pdfJsBrowserPromise;
 }
 
+/**
+ * @param {any} [file]
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function buildImportFilePayload(file, options = {}) {
   const signal = options.signal;
   throwIfAborted(signal);
@@ -1001,10 +1127,10 @@ async function buildImportFilePayload(file, options = {}) {
   // OCR readers (app/features/file-import-extractors.js); ensure it before
   // reading its gates.
   await ensureFileImportExtractors();
-  if (window.AISystem6FileImportExtractors.canBrowserNormalizeImageFile(file)) {
+  if (/** @type {any} */ (window.AISystem6FileImportExtractors).canBrowserNormalizeImageFile(file)) {
     try {
       throwIfAborted(signal);
-      const pngBuffer = await window.AISystem6FileImportExtractors.convertImageFileToPngArrayBuffer(file);
+      const pngBuffer = await /** @type {any} */ (window.AISystem6FileImportExtractors).convertImageFileToPngArrayBuffer(file);
       throwIfAborted(signal);
       return {
         name: file.name,
@@ -1033,10 +1159,17 @@ async function buildImportFilePayload(file, options = {}) {
   };
 }
 
+/**
+ * @param {any} [text]
+ * @param {any} [file]
+ * @param {any} [signal]
+ * @returns {Promise<any>}
+ */
 async function repairImportedTextWithLocalModel(text, file, signal) {
   if (!localLmStudioConnectionEnabled || !String(text || "").trim()) return text;
   const source = String(text).trim();
   const chunkSize = 12000;
+  /** @type {any[]} */
   const repaired = [];
   for (let offset = 0; offset < source.length; offset += chunkSize) {
     const chunk = source.slice(offset, offset + chunkSize);
@@ -1065,6 +1198,11 @@ async function repairImportedTextWithLocalModel(text, file, signal) {
 // what is in the picture — but that is a different act: OCR transcribes, a
 // vision model describes. The copy says so, and it says the image leaves the
 // browser, because on the public web it does.
+/**
+ * @param {any} [file]
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function extractImageTextWithCloudVision(file, options = {}) {
   throwIfAborted(options.signal);
   const prepared = await prepareClioImageInline(file, { detail: "original" });
@@ -1096,10 +1234,15 @@ async function extractImageTextWithCloudVision(file, options = {}) {
     streamPreference: "json",
   });
   const text = String(result?.text || "").trim();
-  if (!text) throw new Error(t("import_vision_failed"));
+  if (!text) throw new Error(tr("import_vision_failed"));
   return text;
 }
 
+/**
+ * @param {any} [file]
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function extractFileText(file, options = {}) {
   const signal = options.signal;
   throwIfAborted(signal);
@@ -1123,7 +1266,7 @@ async function extractFileText(file, options = {}) {
         return { text: heading + article.text, subtitleTranslations: null, videoTranscript: null };
       }
     } catch (error) {
-      if (error?.name === "AbortError") throw error;
+      if (/** @type {any} */ (error)?.name === "AbortError") throw error;
     }
     return { text: html, subtitleTranslations: null, videoTranscript: null };
   }
@@ -1133,7 +1276,7 @@ async function extractFileText(file, options = {}) {
     throwIfAborted(signal);
     const text = decodePlainTextArrayBuffer(buffer);
     if (/\.srt$/i.test(file.name || "")) {
-      await ensureVideoTranscriptModule();
+      await window.AISystem6LazyLoader.ensureVideoTranscriptModule();
       throwIfAborted(signal);
       const videoTranscript = window.AISystem6VideoTranscript?.buildVideoTranscriptSource?.(text, file.name) || null;
       return {
@@ -1147,14 +1290,14 @@ async function extractFileText(file, options = {}) {
 
   if (capabilities.public_deployment && /\.pdf$/i.test(file.name || "")) {
     await ensureFileImportExtractors();
-    const text = await window.AISystem6FileImportExtractors.extractPdfTextInBrowser(file, { signal });
+    const text = await /** @type {any} */ (window.AISystem6FileImportExtractors).extractPdfTextInBrowser(file, { signal });
     return { text, subtitleTranslations: null, videoTranscript: null };
   }
 
   const browserPaddleRequired =
     capabilities.public_deployment || ocrEngineInput?.value === "paddle";
   if (browserPaddleRequired) await ensureFileImportExtractors();
-  const extractors = window.AISystem6FileImportExtractors;
+  const extractors = /** @type {any} */ (window.AISystem6FileImportExtractors);
   if (browserPaddleRequired && extractors.isBrowserPaddleOcrFile(file)) {
     if (extractors.isImageImportFile(file)) {
       let text = "";
@@ -1163,20 +1306,28 @@ async function extractFileText(file, options = {}) {
       } catch (paddleError) {
         throwIfAborted(signal);
         if (!capabilities.features?.cloud_vision) throw paddleError;
-        if (importStatusEl) importStatusEl.textContent = t("import_vision_reading", file.name);
+        if (importStatusEl) {
+          paintDeskIsland("statusCell", importStatusEl, {
+            text: String(tr("import_vision_reading", file.name)),
+          });
+        }
         text = await extractImageTextWithCloudVision(file, { signal });
-        if (importStatusEl) importStatusEl.textContent = t("import_vision_described", file.name);
+        if (importStatusEl) {
+          paintDeskIsland("statusCell", importStatusEl, {
+            text: String(tr("import_vision_described", file.name)),
+          });
+        }
       }
       return { text, subtitleTranslations: null, videoTranscript: null };
     }
     const text = capabilities.public_deployment
-      ? (() => { throw new Error(t("public_import_unsupported", file.name)); })()
+      ? (() => { throw new Error(tr("public_import_unsupported", file.name)); })()
       : await extractors.extractRenderedPagesWithBrowserPaddle(file, { signal });
     return { text, subtitleTranslations: null, videoTranscript: null };
   }
 
   if (capabilities.public_deployment) {
-    throw new Error(t("public_import_unsupported", file.name));
+    throw new Error(tr("public_import_unsupported", file.name));
   }
 
   const payload = await buildImportFilePayload(file, { signal });
@@ -1209,7 +1360,7 @@ async function extractFileText(file, options = {}) {
   // rule against claiming work that never happened reads the same in reverse,
   // and a picture that went to a third party in silence is the worse half.
   if (data.ocrReadBy === "cloud-vision") {
-    setStatus(t("import_read_by_cloud_vision", file?.name || ""));
+    setStatus(tr("import_read_by_cloud_vision", file?.name || ""));
   }
   return {
     text: extractedText,
@@ -1223,12 +1374,12 @@ async function previewImportFiles() {
   try {
 
   const files = Array.from(selectedImportFiles || []);
-  importCandidates.splice(0, importCandidates.length);
+  /** @type {any[]} */ (importCandidates).splice(0, importCandidates.length);
   importPreviewEl.replaceChildren();
 
   if (!files.length) {
     paintImportEmptyNext();
-    importStatusEl.textContent = t("import_ready");
+    paintDeskIsland("statusCell", importStatusEl, { text: String(tr("import_ready")) });
     return;
   }
 
@@ -1260,7 +1411,7 @@ async function previewImportFiles() {
         }
       } catch (error) {
         record.supported = false;
-        record.body = error.message;
+        record.body = /** @type {any} */ (error).message;
         skipped += 1;
       }
     } else {
@@ -1269,274 +1420,178 @@ async function previewImportFiles() {
     importCandidates.push(record);
   }
 
-  importStatusEl.textContent = t("import_preview_status", ready, skipped);
+  paintDeskIsland("statusCell", importStatusEl, {
+    text: String(tr("import_preview_status", ready, skipped)),
+  });
   renderImportPreview();
 
   } finally { finishNativeActivity?.(); }
 }
 
-function syncImportEmptyChrome(isEmpty) {
-  const win = typeof getWindow === "function"
-    ? getWindow("importUtility")
-    : document.querySelector('[data-window="importUtility"]');
-  if (isEmpty) win?.setAttribute("data-empty", "");
-  else win?.removeAttribute("data-empty");
-}
+// The Import Utility window (the importer status, the chosen-file preview and
+// its empty next step, the Write button's availability, the Project backup
+// preview) is TypeScript:
+// packages/desk-islands/src/windows/import-utility/window.ts, built into
+// app/islands/desk-import-utility.js and installed right after this module.
+// What stays here is the pipeline and the operations: the extraction, the
+// backup validation / remap / commit, the file pickers and the records.
 
-function paintImportEmptyNext() {
-  importPreviewEl.replaceChildren();
-  syncImportEmptyChrome(true);
-  const empty = document.createElement("div");
-  empty.className = "empty-folder-note empty-next-note import-empty-next";
-  empty.dataset.emptyNext = "1";
-  const cue = document.createElement("p");
-  cue.dataset.i18n = "import_empty";
-  cue.textContent = t("import_empty");
-  const go = document.createElement("button");
-  go.type = "button";
-  go.className = "btn default";
-  go.dataset.i18n = "select_files_button";
-  go.textContent = t("select_files_button");
-  go.addEventListener("click", () => importFilesButton?.click());
-  empty.append(cue, go);
-  importPreviewEl.append(empty);
-}
-
-function renderImportPreview() {
-  importPreviewEl.replaceChildren();
-  const readyCount = importCandidates.filter((item) => item.supported).length;
-  if (importDocumentsButton) {
-    importDocumentsButton.disabled = readyCount === 0;
-    importDocumentsButton.dataset.balloonHelpDisabled = "balloon_import_needs_files";
-  }
-  if (!importCandidates.length) {
-    paintImportEmptyNext();
-    return;
-  }
-  syncImportEmptyChrome(false);
-
-  importCandidates.forEach((item) => {
-    const row = document.createElement("div");
-    row.className = `import-row${item.supported ? "" : " is-unsupported"}`;
-    row.innerHTML = html`
-      <span class="mini-icon ${item.supported ? "doc-icon" : "trash-icon"}"></span>
-      <span>${item.name}</span>
-      <small>${item.supported ? html.raw(t("import_supported")) : html.raw(t("import_unsupported"))} · ${item.size} bytes</small>
-    `;
-    importPreviewEl.append(row);
-  });
-}
-
-function backupArrayCount(bundle, key) {
-  return Array.isArray(bundle?.[key]) ? bundle[key].length : 0;
-}
-
-function renderBackupPreview(bundle, fileName = "", validation = null) {
-  if (!projectBackupPreviewEl) return;
-  projectBackupPreviewEl.replaceChildren();
-  previewedProjectBackup = null;
-  if (importProjectBackupButton) {
-    importProjectBackupButton.disabled = true;
-    importProjectBackupButton.dataset.balloonHelpDisabled = "balloon_import_backup_needs_file";
-  }
-
-  if (
-    !bundle
-    || bundle.format !== "ai-system-6-project-disk"
-    || validation?.valid === false
-  ) {
-    const empty = document.createElement("div");
-    empty.className = "empty-folder-note";
-    empty.textContent = bundle ? t("backup_preview_invalid") : t("backup_preview_empty");
-    projectBackupPreviewEl.append(empty);
-    return;
-  }
-
-  const rows = [
-    [t("backup_project_name"), bundle.project?.name || fileName || t("untitled_project")],
-    [t("backup_format"), `${bundle.format} v${bundle.formatVersion || 1}`],
-    [t("backup_exported_at"), bundle.exportedAt ? new Date(bundle.exportedAt).toLocaleString() : "--"],
-    [t("storage_version"), String(bundle.storageVersion || "--")],
-    [t("backup_counts"), [
-      `${t("documents")}: ${backupArrayCount(bundle, "files")}`,
-      `${t("scrapbook")}: ${backupArrayCount(bundle, "scraps")}`,
-      `${t("trash")}: ${backupArrayCount(bundle, "trash")}`,
-      `${t("project_cd")}: ${backupArrayCount(bundle, "projectCdItems")}`,
-      `${t("references")}: ${backupArrayCount(bundle, "references")}`,
-    ].join(" · ")],
-  ];
-
-  rows.forEach(([label, value]) => {
-    const row = document.createElement("div");
-    row.className = "import-row backup-preview-row";
-    row.innerHTML = html`
-      <span class="mini-icon project-disk-icon"></span>
-      <span>${label}</span>
-      <small>${value}</small>
-    `;
-    projectBackupPreviewEl.append(row);
-  });
-
-  previewedProjectBackup = bundle;
-  if (importProjectBackupButton) importProjectBackupButton.disabled = false;
-}
-
+/**
+ * @param {any} [bundle]
+ * @returns {Promise<any>}
+ */
 async function remapProjectDiskBackup(bundle) {
-  if (typeof ensureProjectDiskBackupModule === "function") await ensureProjectDiskBackupModule();
-  return window.AISystem6ProjectDiskBackup.remapBackup(bundle, {
+  if (typeof window.AISystem6LazyLoader?.ensureProjectDiskBackupModule === "function") await window.AISystem6LazyLoader.ensureProjectDiskBackupModule();
+  return /** @type {any} */ (window.AISystem6ProjectDiskBackup).remapBackup(bundle, {
+    /** @param {any} name */
     projectName(name) {
       // The disk keeps its own name; the suffix marks a copy only when the desk already has that name.
-      const base = name || t("untitled_project");
-      return getProjectNameConflict(base) ? uniqueProjectName(`${base}${t("project_name_restored_suffix")}`) : base;
+      const base = name || tr("untitled_project");
+      return getProjectNameConflict(base) ? uniqueProjectName(`${base}${tr("project_name_restored_suffix")}`) : base;
     },
   });
 }
 
+/**
+ * @param {any} [imported]
+ * @returns {Promise<any>}
+ */
 async function commitImportedProjectAtomically(imported) {
-  imported.trash.forEach((item) => {
+  imported.trash.forEach((/** @type {any} */ item) => {
     if (item._storageId === undefined || item._storageId === null || item._storageId === "") {
       item._storageId = crypto.randomUUID();
     }
   });
-  const db = await openAppDb();
-  try {
-    const importedProjectCdItems = [
-      ...imported.projectCdItems,
-      ...projectCdItems,
-    ];
-    const importedSettings = {
-      ...settingsSnapshotPayload(),
-      activeProjectId: imported.project.id,
-      // loadDeskState() re-asserts activeProjectId = startupProjectId on every
-      // boot whenever that project still exists (the "resume into the project
-      // you started up with" contract for MultiFinder-style startup). Without
-      // also updating startupProjectId here, the settings snapshot above still
-      // carries the PRE-import value, so the very next boot silently switched
-      // back to the old project -- the freshly restored/created one stayed on
-      // disk but was never seen again until the user re-selected it by hand.
-      startupProjectId: imported.project.id,
-      startupProjectPinned: true,
-      projectMounted: true,
-      projectCdItems: importedProjectCdItems,
-    };
-    const storeNames = [
-      projectsStoreName,
-      scrapsStoreName,
-      trashStoreName,
-      chatFoldersStoreName,
-      chatFilesStoreName,
-      referenceStoreName,
-      imageAttachmentsStoreName,
-      "nativeDocuments",
-      keyvalStoreName,
-    ];
-    await window.AISystem6StorageTransactions.runTransaction(
-      db,
-      storeNames,
-      "readwrite",
-      async (tx) => {
-        const writes = [];
-        const putAll = (storeName, items, normalize = (item) => item) => {
-          const store = tx.objectStore(storeName);
-          items.forEach((item) => writes.push(idbRequest(store.put(normalize(item)))));
-        };
-        putAll(projectsStoreName, [imported.project]);
-        putAll(scrapsStoreName, imported.scraps);
-        // Pictures land in the same transaction as the manuscripts that cite
-        // them: a disk that restored its figures but not its pictures would
-        // show raw `![](aisystem6-image:...)` markdown and look corrupt.
-        putAll(imageAttachmentsStoreName, imported.imageAttachments || []);
-        // An Office document's bytes land with the item that names them.
-        putAll("nativeDocuments", imported.nativeDocuments || []);
-        const trashStore = tx.objectStore(trashStoreName);
-        imported.trash.forEach((item) => {
-          writes.push(idbRequest(trashStore.put(item, item._storageId)));
-        });
-        putAll(chatFoldersStoreName, imported.folders);
-        putAll(chatFilesStoreName, imported.files);
-        putAll(referenceStoreName, imported.references, normalizeProjectReferenceForStorage);
-        const settingsStore = tx.objectStore(keyvalStoreName);
-        writes.push(idbRequest(settingsStore.put(importedSettings, "settings")));
-        writes.push(idbRequest(settingsStore.put(storageVersion, "storageVersion")));
-        // A v4 backup can carry the disk's desktop scene. It lands under the
-        // imported project's own scope key, in the same transaction as its
-        // files, so the desk and the data can never disagree.
-        if (imported.workingSession) {
-          writes.push(idbRequest(settingsStore.put(
-            imported.workingSession,
-            workingSessionScopeKey(imported.project.id)
-          )));
-        }
-        const revisionsByDocument = new Map();
-        (imported.documentRevisions || []).forEach((revision) => {
-          if (!revision?.id || !revision.documentId) return;
-          const key = `documentRevisions:${String(revision.projectId || imported.project.id)}:${String(revision.documentId)}`;
-          if (!revisionsByDocument.has(key)) revisionsByDocument.set(key, []);
-          revisionsByDocument.get(key).push(revision);
-        });
-        for (const [key, items] of revisionsByDocument) {
-          writes.push((async () => {
-            // Merge with any revisions the import already created (e.g. the
-            // backup-import markers) instead of replacing them.
-            const existing = await idbRequest(settingsStore.get(key));
-            const merged = Array.isArray(existing) ? [...existing, ...items] : items;
-            return idbRequest(settingsStore.put(merged, key));
-          })());
-        }
-        // A v5 backup carries the darkroom of every developed document. One
-        // record per document, so it is a put and not a merge — and the
-        // documentId is already remapped to the imported file, which is why
-        // this lands in the same transaction as the files themselves.
-        (imported.darkroomRecords || []).forEach((record) => {
-          if (!record?.documentId) return;
-          const { projectId: _projectId, documentId, ...stored } = record;
-          writes.push(idbRequest(settingsStore.put(
-            stored,
-            `darkroom:${String(imported.project.id)}:${String(documentId)}`
-          )));
-        });
-        await Promise.all(writes);
-      }
-    );
-    // This transaction wrote settings and every affected collection directly,
-    // outside the desk bookkeeping saveDeskState compares against, so the
-    // records it wrote have to become the base the next save tests itself
-    // against -- otherwise that save reads its own prior write as a foreign
-    // edit and refuses, permanently. The body is lazy; a restore is the only
-    // thing that needs it.
-    if (typeof ensureLazySystemModule === "function") {
-      await ensureLazySystemModule("app/core/persistence-adopt-bases.js", "AISystem6AdoptImportedDeskBasesLoaded").catch(() => {});
-    }
-    window.AISystem6AdoptImportedDeskBases?.({ imported, settings: importedSettings });
-    return importedSettings;
-  } finally {
-    db.close();
+  const importedProjectCdItems = [
+    ...imported.projectCdItems,
+    ...projectCdItems,
+  ];
+  const importedSettings = {
+    ...settingsSnapshotPayload(),
+    activeProjectId: imported.project.id,
+    // loadDeskState() re-asserts activeProjectId = startupProjectId on every
+    // boot whenever that project still exists (the "resume into the project
+    // you started up with" contract for MultiFinder-style startup). Without
+    // also updating startupProjectId here, the settings snapshot above still
+    // carries the PRE-import value, so the very next boot silently switched
+    // back to the old project -- the freshly restored/created one stayed on
+    // disk but was never seen again until the user re-selected it by hand.
+    startupProjectId: imported.project.id,
+    startupProjectPinned: true,
+    projectMounted: true,
+    projectCdItems: importedProjectCdItems,
+  };
+
+  /** @type {Array<{ store: string, key?: IDBValidKey, value?: unknown, decide?: (current: unknown) => { put: unknown } | null }>} */
+  const ops = [];
+  /** @param {any} storeName @param {any} items @param {any} [normalize] */
+  const putAll = (storeName, items, normalize = (/** @type {any} */ item) => item) => {
+    items.forEach((/** @type {any} */ item) => ops.push({ store: storeName, value: normalize(item) }));
+  };
+  putAll(projectsStoreName, [imported.project]);
+  putAll(scrapsStoreName, imported.scraps);
+  // Pictures land in the same transaction as the manuscripts that cite them: a
+  // disk that restored its figures but not its pictures would show raw
+  // `![](aisystem6-image:...)` markdown and look corrupt.
+  putAll(imageAttachmentsStoreName, imported.imageAttachments || []);
+  // An Office document's bytes land with the item that names them.
+  putAll("nativeDocuments", imported.nativeDocuments || []);
+  imported.trash.forEach((/** @type {any} */ item) => {
+    ops.push({ store: trashStoreName, key: item._storageId, value: item });
+  });
+  putAll(chatFoldersStoreName, imported.folders);
+  putAll(chatFilesStoreName, imported.files);
+  putAll(referenceStoreName, imported.references, normalizeProjectReferenceForStorage);
+  ops.push({ store: keyvalStoreName, key: "settings", value: importedSettings });
+  ops.push({ store: keyvalStoreName, key: "storageVersion", value: storageVersion });
+  // A v4 backup can carry the disk's desktop scene. It lands under the
+  // imported project's own scope key, in the same transaction as its files, so
+  // the desk and the data can never disagree.
+  if (imported.workingSession) {
+    ops.push({
+      store: keyvalStoreName,
+      key: workingSessionScopeKey(imported.project.id),
+      value: imported.workingSession,
+    });
   }
+  const revisionsByDocument = new Map();
+  (imported.documentRevisions || []).forEach((/** @type {any} */ revision) => {
+    if (!revision?.id || !revision.documentId) return;
+    const key = `documentRevisions:${String(revision.projectId || imported.project.id)}:${String(revision.documentId)}`;
+    if (!revisionsByDocument.has(key)) revisionsByDocument.set(key, []);
+    revisionsByDocument.get(key).push(revision);
+  });
+  for (const [key, items] of revisionsByDocument) {
+    ops.push({
+      store: keyvalStoreName,
+      key,
+      // Merge with any revisions the import already created (e.g. the
+      // backup-import markers) instead of replacing them.
+      decide: (/** @type {any} */ existing) => ({ put: Array.isArray(existing) ? [...existing, ...items] : items }),
+    });
+  }
+  // A v5 backup carries the darkroom of every developed document. One record
+  // per document, so it is a put and not a merge - and the documentId is
+  // already remapped to the imported file, which is why this lands in the same
+  // transaction as the files themselves.
+  (imported.darkroomRecords || []).forEach((/** @type {any} */ record) => {
+    if (!record?.documentId) return;
+    const { projectId: _projectId, documentId, ...stored } = record;
+    ops.push({
+      store: keyvalStoreName,
+      key: `darkroom:${String(imported.project.id)}:${String(documentId)}`,
+      value: stored,
+    });
+  });
+
+  const expectedFence = window.AISystem6WriteLease?.assertCanWrite?.();
+  if (!expectedFence?.ownerId) {
+    const error = /** @type {Error & { code?: string }} */ (new Error("This window has no persistent write fence."));
+    error.code = "READ_ONLY_INSTANCE";
+    throw error;
+  }
+  await window.AISystem6StoragePort.mutateBatch(ops, { expectFence: expectedFence });
+
+  // This transaction wrote settings and every affected collection directly,
+  // outside the desk bookkeeping saveDeskState compares against, so the
+  // records it wrote have to become the base the next save tests itself
+  // against -- otherwise that save reads its own prior write as a foreign
+  // edit and refuses, permanently. The body is lazy; a restore is the only
+  // thing that needs it.
+  if (typeof ensureLazySystemModule === "function") {
+    await ensureLazySystemModule("app/core/persistence-adopt-bases.js", "AISystem6AdoptImportedDeskBasesLoaded").catch(() => {});
+  }
+  window.AISystem6AdoptImportedDeskBases?.({ imported, settings: importedSettings });
+  return importedSettings;
 }
 
+/**
+ * @param {any} [backup]
+ * @returns {Promise<any>}
+ */
 async function importProjectBackupAsNewProject(backup = previewedProjectBackup) {
   const finishNativeActivity = typeof window !== "undefined" ? window.AISystem6TinyShell?.beginFileActivity() : null;
   try {
 
-  if (typeof ensureProjectDiskBackupModule === "function") await ensureProjectDiskBackupModule();
+  if (typeof window.AISystem6LazyLoader?.ensureProjectDiskBackupModule === "function") await window.AISystem6LazyLoader.ensureProjectDiskBackupModule();
   const backupTools = window.AISystem6ProjectDiskBackup;
-  const validation = backupTools.validateBackup(backup);
+  const validation = /** @type {any} */ (backupTools).validateBackup(backup);
   const integrity = validation.valid
-    ? await backupTools.verifyIntegrity(backup)
+    ? await /** @type {any} */ (backupTools).verifyIntegrity(backup)
     : { valid: false };
   if (!backup || !validation.valid || !integrity.valid) {
-    setStatus(t("backup_import_invalid"));
+    setStatus(tr("backup_import_invalid"));
     return;
   }
 
-  setControlLoading(importProjectBackupButton, true, t("backup_importing"));
+  setControlLoading(importProjectBackupButton, true, tr("backup_importing"));
   try {
     const imported = await remapProjectDiskBackup(backup);
     // Protect the imported documents' version history BEFORE any mutation:
     // if a revision cannot be persisted, the import aborts cleanly instead
     // of importing content with no recovery point.
     if (typeof createDocumentRevision === "function") {
-      for (const file of imported.files.filter((entry) => entry?.type === "text")) {
+      for (const file of imported.files.filter((/** @type {any} */ entry) => entry?.type === "text")) {
         await createDocumentRevision({
           projectId: imported.project.id,
           documentId: file.id,
@@ -1570,9 +1625,9 @@ async function importProjectBackupAsNewProject(backup = previewedProjectBackup) 
     clearProjectTransientState();
     closeProjectScopedWindows();
     scheduleWorkspaceRender({ projectReferences: true, mountedTextDisk: true, menuState: true });
-    openWindow("projects");
+    window.AISystem6WindowManager.openWindow("projects");
     resetAssistantForProject(imported.project.name);
-    await loadActiveProjectReferences();
+    await window.AISystem6ProjectDisk.loadActiveProjectReferences();
     // A v4 backup restores the desk too, not just the files. A scene that
     // cannot be replayed is never allowed to fail the committed import.
     if (imported.workingSession) {
@@ -1592,17 +1647,17 @@ async function importProjectBackupAsNewProject(backup = previewedProjectBackup) 
     storageSnapshotCache.clear();
     if (committedSettings) storageSnapshotCache.set("settings", JSON.stringify(committedSettings));
     if (typeof deskCollectionDefinitions === "function" && typeof deskCollectionPlan === "function") {
-      deskCollectionDefinitions().forEach((definition) => {
+      deskCollectionDefinitions().forEach((/** @type {any} */ definition) => {
         storageRecordFingerprintCache.set(definition.key, deskCollectionPlan(definition).current);
       });
     }
-    const saved = await saveDeskState();
+    const saved = await saveEI();
     if (!saved) throw new Error("Imported project committed, but the active workspace state could not be saved.");
     scheduleDesktopMaintenance("import");
-    setStatus(t("backup_imported_project", imported.project.name));
+    setStatus(tr("backup_imported_project", imported.project.name));
   } catch (error) {
     console.error("Project Hard Disk import failed:", error);
-    setStatus(t("backup_import_invalid"));
+    setStatus(tr("backup_import_invalid"));
   } finally {
     setControlLoading(importProjectBackupButton, false);
   }
@@ -1620,6 +1675,10 @@ async function importProjectBackupAsNewProject(backup = previewedProjectBackup) 
 // the route remembers the id it created and a later visit mounts that instead.
 const sharedProjectDiskMountKey = "aiSystem6SharedDisk:";
 
+/**
+ * @param {any} [route]
+ * @returns {any}
+ */
 function rememberedSharedProjectDiskId(route) {
   try {
     return localStorage.getItem(sharedProjectDiskMountKey + route) || "";
@@ -1628,18 +1687,22 @@ function rememberedSharedProjectDiskId(route) {
   }
 }
 
+/**
+ * @param {any} [route]
+ * @returns {Promise<any>}
+ */
 async function openSharedProjectDisk(route) {
   const remembered = rememberedSharedProjectDiskId(route);
-  const existing = remembered ? projects.find((project) => project.id === remembered) : null;
+  const existing = remembered ? projects.find((/** @type {any} */ project) => project.id === remembered) : null;
   if (existing) {
     if (activeProjectId !== existing.id) {
       mountProject(existing);
       closeProjectScopedWindows();
       scheduleWorkspaceRender({ projectReferences: true, mountedTextDisk: true, menuState: true });
-      await loadActiveProjectReferences();
-      await saveDeskState();
+      await window.AISystem6ProjectDisk.loadActiveProjectReferences();
+      await saveEI();
     }
-    await handleAction("open-teachtext-manuscript");
+    await window.AISystem6Actions.handleAction("open-teachtext-manuscript");
     showSharedDiskManuscriptAsReading();
     return;
   }
@@ -1647,7 +1710,7 @@ async function openSharedProjectDisk(route) {
   await ensureSharedProjectDiskModule(route);
   const backup = (window.AISystem6SharedProjectDisks || {})[route];
   if (!backup) {
-    setStatus(t("backup_import_invalid"));
+    setStatus(tr("backup_import_invalid"));
     return;
   }
   const before = activeProjectId;
@@ -1666,7 +1729,7 @@ async function openSharedProjectDisk(route) {
   // scratch tab and makes a NEW empty document when there is none, and a disk
   // from a shared link has only a manuscript. This is the command behind
   // Writing > Go To > Manuscript, and it syncs the linked document first.
-  await handleAction("open-teachtext-manuscript");
+  await window.AISystem6Actions.handleAction("open-teachtext-manuscript");
   showSharedDiskManuscriptAsReading();
 }
 
@@ -1694,25 +1757,27 @@ async function previewProjectBackupFile() {
   try {
     // The schema's own limits and validators live with the backup module, so
     // the preview is the first place a restore needs it.
-    if (typeof ensureProjectDiskBackupModule === "function") await ensureProjectDiskBackupModule();
+    if (typeof window.AISystem6LazyLoader?.ensureProjectDiskBackupModule === "function") await window.AISystem6LazyLoader.ensureProjectDiskBackupModule();
     if (file.size > window.AISystem6ProjectDiskBackup.maxBackupBytes) {
       renderBackupPreview({});
-      importStatusEl.textContent = t("backup_preview_too_large");
+      paintDeskIsland("statusCell", importStatusEl, { text: String(tr("backup_preview_too_large")) });
       return;
     }
     const bundle = JSON.parse(await file.text());
-    const validation = window.AISystem6ProjectDiskBackup.validateBackup(bundle);
+    const validation = /** @type {any} */ (window.AISystem6ProjectDiskBackup).validateBackup(bundle);
     const integrity = validation.valid
-      ? await window.AISystem6ProjectDiskBackup.verifyIntegrity(bundle)
+      ? await /** @type {any} */ (window.AISystem6ProjectDiskBackup).verifyIntegrity(bundle)
       : { valid: false, errors: [] };
     const accepted = validation.valid && integrity.valid;
     renderBackupPreview(bundle, file.name, { valid: accepted });
-    importStatusEl.textContent = accepted
-      ? t("backup_preview_status", bundle.project?.name || file.name)
-      : t("backup_preview_invalid");
+    paintDeskIsland("statusCell", importStatusEl, {
+      text: String(accepted
+        ? tr("backup_preview_status", bundle.project?.name || file.name)
+        : tr("backup_preview_invalid")),
+    });
   } catch (error) {
     renderBackupPreview({});
-    importStatusEl.textContent = t("backup_preview_invalid");
+    paintDeskIsland("statusCell", importStatusEl, { text: String(tr("backup_preview_invalid")) });
   }
 
   } finally { finishNativeActivity?.(); }
@@ -1723,22 +1788,22 @@ async function importReadyFilesToDocuments() {
   try {
 
   if (!getActiveProject()) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
 
-  const ready = importCandidates.filter((item) => item.supported);
+  const ready = /** @type {any[]} */ (importCandidates).filter((/** @type {any} */ item) => item.supported);
   if (!ready.length) {
-    setStatus(t("import_nothing_ready"));
+    setStatus(tr("import_nothing_ready"));
     return;
   }
 
-  const folder = ensureFolder(t("default_folder"));
+  const folder = ensureFolder(tr("default_folder"));
   const now = new Date().toISOString();
   let subtitleOutputs = 0;
   const sourceExtPattern = /\.(txt|text|srt|rtf|md|mdx|markdown|mdown|mkd|mkdn|csv|tsv|json|js|ts|htm|html|xhtml|webarchive|css|xml|log|pdf|docx|pages|numbers|key|epub|pptx|xlsx|bmp|jpe?g|png|webp|heic|heif|aac|aif|aiff|amr|caf|flac|m4a|mp3|oga|ogg|opus|wav|webm)$/i;
-  const looksLikeDocMap = (item) => /^DocMap\b/i.test(item.name.replace(sourceExtPattern, ""))
+  const looksLikeDocMap = (/** @type {any} */ item) => /^DocMap\b/i.test(item.name.replace(sourceExtPattern, ""))
     || /^DocMap\b/i.test(item.name)
     || (typeof isExportedDocMapMarkdown === "function" && isExportedDocMapMarkdown(item.body || ""));
   // DocMap parsing lives in the lazy docmap module. Load it only when a
@@ -1752,10 +1817,10 @@ async function importReadyFilesToDocuments() {
       // Covered by the reopen path.
     }
   }
-  ready.forEach((item) => {
+  ready.forEach((/** @type {any} */ item) => {
     const name = item.name.replace(sourceExtPattern, "");
-    const docMap = looksLikeDocMap(item) && typeof restoreDocMapFromMarkdown === "function"
-      ? restoreDocMapFromMarkdown(item.body, {
+    const docMap = looksLikeDocMap(item) && typeof window.AISystem6DocMap?.restoreDocMapFromMarkdown === "function"
+      ? window.AISystem6DocMap?.restoreDocMapFromMarkdown(item.body, {
         label: name,
         scope: "documents",
         meta: { importedFileName: item.name },
@@ -1772,7 +1837,7 @@ async function importReadyFilesToDocuments() {
       folderId: folder.id,
       createdAt: now,
       updatedAt: now,
-      source: t("import_utility"),
+      source: tr("import_utility"),
       durable: true,
     });
 
@@ -1799,25 +1864,33 @@ async function importReadyFilesToDocuments() {
     }
   });
 
-  importCandidates.splice(0, importCandidates.length);
+  /** @type {any[]} */ (importCandidates).splice(0, importCandidates.length);
   selectedImportFiles = [];
   updateFilePickerLabels();
-  importStatusEl.textContent = t("imported_documents", ready.length);
+  paintDeskIsland("statusCell", importStatusEl, {
+    text: String(tr("imported_documents", ready.length)),
+  });
   if (subtitleOutputs) {
     setStatus(`Imported ${ready.length} document(s). Subtitle Translator generated ${subtitleOutputs} Project CD item(s).`);
   }
   renderImportPreview();
   renderDocuments();
-  saveDeskState();
-  openWindow("documents");
+  saveEI();
+  window.AISystem6WindowManager.openWindow("documents");
 
   } finally { finishNativeActivity?.(); }
 }
 
+/**
+ * @param {any} [text]
+ * @param {any} [title]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function addProjectCdTextItem(text, title, options = {}) {
   if (!getActiveProject()) return null;
   const safeTitle = sanitizeFilename(String(title || "Untitled"));
-  const existingIndex = projectCdItems.findIndex((item) => item.projectId === activeProjectId && item.title === safeTitle);
+  const existingIndex = projectCdItems.findIndex((/** @type {any} */ item) => item.projectId === activeProjectId && item.title === safeTitle);
   const now = new Date().toISOString();
   const item = {
     id: existingIndex >= 0 ? projectCdItems[existingIndex].id : crypto.randomUUID(),
@@ -1844,10 +1917,14 @@ function addProjectCdTextItem(text, title, options = {}) {
   return item;
 }
 
+/**
+ * @param {any} [project]
+ * @returns {any}
+ */
 function formatProjectBackupMarkdown(project) {
-  const projectFiles = chatFiles.filter((file) => file.projectId === project.id);
-  const projectScraps = scraps.filter((scrap) => scrap.projectId === project.id);
-  const projectRefs = projectReferences.filter((reference) => reference.projectId === project.id);
+  const projectFiles = chatFiles.filter((/** @type {any} */ file) => file.projectId === project.id);
+  const projectScraps = scraps.filter((/** @type {any} */ scrap) => scrap.projectId === project.id);
+  const projectRefs = projectReferences.filter((/** @type {any} */ reference) => reference.projectId === project.id);
   const lines = [
     `# ${project.name}`,
     "",
@@ -1856,15 +1933,15 @@ function formatProjectBackupMarkdown(project) {
     "",
     "## Summary",
     "",
-    `- ${t("documents")}: ${projectFiles.length}`,
-    `- ${t("scrapbook")}: ${projectScraps.length}`,
-    `- ${t("references")}: ${projectRefs.length}`,
+    `- ${tr("documents")}: ${projectFiles.length}`,
+    `- ${tr("scrapbook")}: ${projectScraps.length}`,
+    `- ${tr("references")}: ${projectRefs.length}`,
     "",
   ];
 
   lines.push("## Documents", "");
   if (projectFiles.length) {
-    projectFiles.forEach((file) => {
+    projectFiles.forEach((/** @type {any} */ file) => {
       lines.push(`### ${file.name}`, "");
       if (file.type === "chat") {
         lines.push(formatChatFileMarkdown(file), "");
@@ -1878,7 +1955,7 @@ function formatProjectBackupMarkdown(project) {
 
   lines.push("## Scrapbook", "");
   if (projectScraps.length) {
-    projectScraps.forEach((scrap) => {
+    projectScraps.forEach((/** @type {any} */ scrap) => {
       lines.push(`### ${scrap.title}`, "");
       if (scrap.tags?.length) lines.push(`Tags: ${scrap.tags.join(", ")}`, "");
       lines.push(scrapDocumentText(scrap) || "", "");
@@ -1889,9 +1966,9 @@ function formatProjectBackupMarkdown(project) {
 
   lines.push("## Saved References", "");
   if (projectRefs.length) {
-    projectRefs.forEach((reference) => {
+    projectRefs.forEach((/** @type {any} */ reference) => {
       lines.push(`### ${reference.name}`, "");
-      lines.push(reference.body || (reference.chunks || []).map((chunk) => chunk.content).join("\n\n---\n\n") || "_Indexed reference only._", "");
+      lines.push(reference.body || (reference.chunks || []).map((/** @type {any} */ chunk) => chunk.content).join("\n\n---\n\n") || "_Indexed reference only._", "");
     });
   } else {
     lines.push("_No project references._", "");
@@ -1900,6 +1977,10 @@ function formatProjectBackupMarkdown(project) {
   return lines.join("\n").trim();
 }
 
+/**
+ * @param {any} [item]
+ * @returns {any}
+ */
 function formatInfoItemMarkdown(item) {
   if (!item) return "";
   if (item.type === "chat") return formatChatFileMarkdown(item);
@@ -1907,5 +1988,27 @@ function formatInfoItemMarkdown(item) {
   if (projects.includes(item)) {
     return formatProjectBackupMarkdown(item);
   }
-  return [`# ${item.title || t("scrapbook")}`, "", scrapDocumentText(item) || ""].join("\n");
+  return [`# ${item.title || tr("scrapbook")}`, "", scrapDocumentText(item) || ""].join("\n");
 }
+
+// The export/import coordination surface (P4 pre-B/B6): the download, count,
+// PDF and info-format helpers other modules call.
+window.AISystem6ExportImport = Object.freeze({
+  downloadMarkdownAndBurnToProjectCd,
+  openProjectBackupPanel,
+  downloadSelectedProjectCdItem,
+  copySelectedProjectCdMarkdown,
+  shareSelectedProjectCdMarkdown,
+  printSelectedProjectCdItem,
+  projectCdBurnIsAvailable,
+  syncProjectCdBurnActionVisibility,
+  getChatFileTitle,
+  downloadJsonFile,
+  countMarkdownWords,
+  arrayBufferToBase64,
+  pdfJsDocumentOptions,
+  getBrowserPdfJs,
+  formatInfoItemMarkdown,
+  getSelectedProjectCdItems,
+});
+})();

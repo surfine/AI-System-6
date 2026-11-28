@@ -108,6 +108,7 @@ test("36 Dock bindings capture only the selected hover and reject old lazy and p
   entries.push({ name: 'dense-extra', appId: 'app-35', title: 'Second window', state: 'open' });
   h.context.windowBrowseEntries = () => entries;
   h.context.getWindow = name => ({ dataset: { window: name } });
+  h.context.AISystem6WindowManager = { getWindow: name => ({ dataset: { window: name } }), getWindowInstance: name => ({ dataset: { window: name } }), isOpen: () => true, list: () => [] };
   h.context.AISystem6WindowPreview = { get: win => {
     const name = win.dataset.window; captures.push(name);
     return new Promise(resolve => pictureResolvers.set(name, resolve));

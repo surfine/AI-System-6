@@ -7,6 +7,8 @@
 // is lazy: nothing in the eager boot names it except the one loader.
 
 import vm from "node:vm";
+import { installHttpApiOrigin } from "../helpers/api-origin-port.mjs";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 import { lazyRuntimePaths } from "../../tooling/runtime-manifest.mjs";
 
@@ -15,7 +17,8 @@ const source = read("app/features/built-in-model-door.js");
 
 const tables = {};
 for (const [lang, file, name] of [["en", "app/data/translations-en.js", "AISystem6TranslationsEn"], ["zh", "app/data/translations-zh.js", "AISystem6TranslationsZh"]]) {
-  const context = vm.createContext({ window: {}, t: (key) => key });
+  const context = vm.createContext({ window: {}, t: (key) => key })
+installTrBridge(context);;
   vm.runInContext(read(file), context);
   tables[lang] = context.window[name];
 }
@@ -84,12 +87,14 @@ function setup({ catalog, status = { builtIn: { reason: "noModelDownloaded" } },
     fetch: async (url, init) => routes(url, init),
     t: (key, ...args) => { const value = tables[language][key]; return typeof value === "function" ? value(...args) : value ?? key; },
     TextDecoder, Response, JSON, Number, Math, String, Object, Promise,
-  });
+  })
+installTrBridge(context);;
+  installHttpApiOrigin(context);
   vm.runInContext(source, context);
   return { window, requests, script, stream, invalidated: () => invalidated };
 }
 const pack = (extra = {}) => ({
-  id: "qwen3.5-4b-4bit", displayName: "Qwen3.5 4B (4-bit)", repo: "mlx-community/Qwen3.5-4B-MLX-4bit", license: "Apache-2.0",
+  id: "bonsai-2-4b-ternary", displayName: "Bonsai 2 4B (ternary)", repo: "mlx-community/Qwen3.5-4B-MLX-4bit", license: "Apache-2.0",
   licenseURL: "https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE", totalBytes: 3_061_000_000, estimatedResidentBytes: 4_090_000_000,
   contextTokens: 16384, languages: ["en"], state: "notInstalled", bytesOnDisk: null, memoryGate: { allowed: true, limitBytes: 9_600_000_000 }, ...extra,
 });
@@ -104,7 +109,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
   const shown = rootElement.children.filter((child) => child.dataset?.builtInModel === "door");
   test.assert(shown.length === 10 && heading.children.length === 0 && rootElement.children[0] === heading && rootElement.children[1].dataset.builtInModel === "door", "the door sits under the panel heading");
   const text = shown.filter((node) => !node.hidden).map((node) => node.textContent).join("\n");
-  test.assert(text.includes("Qwen3.5 4B (4-bit)") && text.includes("3.06 GB") && text.includes("3,061,000,000 bytes"), "the curated model and its exact download size are shown");
+  test.assert(text.includes("Bonsai 2 4B (ternary)") && text.includes("3.06 GB") && text.includes("3,061,000,000 bytes"), "the curated model and its exact download size are shown");
   test.assert(text.includes("Apache-2.0") && text.includes("Read the license") && text.includes("huggingface.co"), "the license and the source host are shown");
   test.assert(text.includes("Not downloaded yet."), "the not-downloaded state reads plainly");
   const download = door("built-in-model-download");
@@ -127,7 +132,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
   download.fire("click");
   await settle();
   const post = h.requests.find((request) => request.method === "POST");
-  test.assert(post.body.consentBytes === 3_061_000_000 && post.body.id === "qwen3.5-4b-4bit", "the consent sent is exactly the byte count that was shown");
+  test.assert(post.body.consentBytes === 3_061_000_000 && post.body.id === "bonsai-2-4b-ternary", "the consent sent is exactly the byte count that was shown");
   test.assert(door("built-in-model-download").parent.hidden === true && /Downloaded and ready/.test(rootElement.children.find((n) => n.attrs.role === "status").textContent), "a finished download reads installed");
   test.assert(h.invalidated() === "model-installed", "the Clio provider probes again after the install");
 }

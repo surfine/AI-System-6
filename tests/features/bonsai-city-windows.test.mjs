@@ -1,122 +1,123 @@
-// The three SC2K-parity city data windows: Population, Industry, Neighbors.
-// Their read models are pure derivations of saved state — deterministic,
-// exact-sum, save-stable — and the shell draws them in the shared 1-bit
-// instrument style of the graphs panel.
+// Bonsai City, Rootline and Joyride as the desk hosts them: the pinned build
+// (app.manifest.json and the built pages), the window registry, admissions,
+// MultiFinder, the immersive shell and the storage port. The games' own
+// behaviour (the city data windows, the rules, the saves) is tested in the
+// app repository (surfine/bonsai-city, tests/contracts), not here: this file
+// reads the manifest and the build output, never the app's sources.
 
-import vm from "node:vm";
-import { webcrypto } from "node:crypto";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import {
+  admissionRows,
+  admittedApplicationGroup,
+  createFeatureTest,
+  exists,
+  read,
+  readAppBuild,
+  readAppEntry,
+  windowApp,
+} from "../helpers/feature-test-harness.mjs";
+import { lazyRuntimePaths } from "../../tooling/runtime-manifest.mjs";
+import { lazyStyleBundles } from "../../tooling/style-manifest.mjs";
 
 const test = createFeatureTest("bonsai-city-windows");
-const context = vm.createContext({ window: {}, crypto: webcrypto, TextEncoder });
-vm.runInContext(read("app/features/bonsai-city-sim.js"), context);
-const sim = context.window.AISystem6BonsaiSim;
+const APP = "apps/desktop/apps/bonsai-city";
 
-function command(state, type, payload) {
-  return sim.submitCommand(state, { schemaVersion: 2, type, payload, targetTick: state.tick, clientCommandId: `${type}-${state.nextCommandSequence}` });
+// --- the pinned build ---------------------------------------------------------
+const manifest = JSON.parse(read(`${APP}/app.manifest.json`));
+const lock = JSON.parse(read("apps/desktop/apps.lock.json")).apps.find((entry) => entry.id === "bonsai-city");
+const windowOf = (name) => manifest.windows.find((entry) => entry.window === name);
+const cityWindow = windowOf("bonsaiCity");
+const rootlineWindow = windowOf("rootline");
+const joyrideWindow = windowOf("joyride");
+test.assert(manifest.id === "bonsai-city" && lock?.protocol === manifest.protocol, "the tree is pinned in apps.lock.json under the group's id and protocol");
+test.assert(!Object.hasOwn(lock || {}, "engineFiles"), "the bonsai-city lock entry declares no engineFiles");
+test.assert(cityWindow?.app === "bonsaiCity" && cityWindow.entry === "city/index.html", "the manifest declares the city window and the page that draws it");
+test.assert(rootlineWindow?.app === "rootline" && rootlineWindow.entry === "rootline/index.html", "the manifest declares the Rootline window and its page");
+test.assert(joyrideWindow?.app === "joyride" && joyrideWindow.entry === "joyride/index.html", "the manifest declares the Joyride window and its page");
+test.assert(Array.isArray(cityWindow.capabilities) && cityWindow.capabilities.includes("state") && cityWindow.capabilities.includes("files"), "the manifest declares the city window's state and files capabilities");
+test.assert(Array.isArray(rootlineWindow.capabilities) && rootlineWindow.capabilities.includes("state") && rootlineWindow.capabilities.includes("windows"), "the manifest grants Rootline state and windows");
+
+for (const page of ["city", "rootline", "joyride"]) {
+  const html = read(`${APP}/${page}/index.html`);
+  const links = [...html.matchAll(/<link rel="stylesheet"[^>]*>/g)].map((match) => match[0]);
+  // The bridge swaps the href of the page's own kit link for the desk's kit, so
+  // the kit stays the first stylesheet, ahead of the app's CSS (v1.0.1 order).
+  test.assert(links[0] === '<link rel="stylesheet" href="../kit.css" data-ais6-kit>' && links.filter((link) => link.includes("data-ais6-kit")).length === 1, `the ${page} page keeps kit.css as its own first stylesheet`);
+  test.assert(html.indexOf('<script src="../ais6-bridge.js"></script>') > 0, `the ${page} page loads the bridge client`);
+  test.assert(readAppEntry("bonsai-city", page).length > 0, `the ${page} page names a module entry the pin carries`);
 }
+test.assert(exists(`${APP}/kit.css`), "the pin carries kit.css beside the pages");
 
-// --- Population: the pyramid is an exact, deterministic split ----------------
-{
-  const city = sim.replayExampleCity("starter-town");
-  const breakdown = sim.populationBreakdown(city);
-  test.assert(breakdown.cohorts.length === 10, "the pyramid holds ten ten-year cohorts");
-  test.assert(breakdown.cohorts.every((cohort) => Number.isInteger(cohort.population) && cohort.population >= 0), "every cohort is a non-negative integer");
-  test.assert(breakdown.cohorts.reduce((sum, cohort) => sum + cohort.population, 0) === breakdown.total, "the cohorts sum exactly to the total population");
-  test.assert(breakdown.total === city.population + city.arcoPopulation, "the total counts city and arcology residents");
-  test.assert(breakdown.cohorts[0].population >= breakdown.cohorts[9].population, "a young growing town holds more children than elders");
-  test.assert(breakdown.workforce === Math.floor(city.population * city.workforcePercent / 100), "the workforce follows the saved workforce share");
-  test.assert(sim.canonicalStringify(breakdown) === sim.canonicalStringify(sim.populationBreakdown(city)), "the breakdown is a pure read: two calls agree");
-  const before = sim.canonicalStringify(sim.serialize(city));
-  sim.populationBreakdown(city);
-  test.assert(sim.canonicalStringify(sim.serialize(city)) === before, "reading the breakdown never mutates the save");
-}
+// The save worker is a bundled ES module; the city page must start it as one,
+// or Chromium refuses it and every .sc2/.cty/Micropolis path is lost.
+const worker = read(`${APP}/shared/bonsai-save-worker.js`);
+const cityEntry = readAppEntry("bonsai-city", "city");
+test.assert(/^import\{/.test(worker), "the pinned save worker is an ES module");
+test.assert(/new \w+\(\w+,\{type:`module`\}\)/.test(cityEntry) && cityEntry.includes("bonsai-save-worker.js?v="), "the city page starts the save worker as a module worker");
 
-// --- Industry: sectors ride the era curve and split iJobs exactly ------------
-{
-  const city = sim.replayExampleCity("starter-town");
-  const industry = sim.industryBreakdown(city);
-  test.assert(industry.sectors.length === sim.INDUSTRY_SECTORS.length && industry.sectors.length === 10, "ten original sectors report");
-  test.assert(industry.sectors.reduce((sum, sector) => sum + sector.jobs, 0) === city.iJobs, "sector jobs sum exactly to the industrial workforce");
-  test.assert(industry.sectors.every((sector) => sector.demand >= -100 && sector.demand <= 100), "sector demand stays on the SC2K -100..100 scale");
-  const year1900 = industry.sectors.find((sector) => sector.id === "farming");
-  const biotech1900 = industry.sectors.find((sector) => sector.id === "biotech");
-  test.assert(year1900.ratio > biotech1900.ratio, "in the founding era, farming outweighs biotech");
-  test.assert(sim.canonicalStringify(industry) === sim.canonicalStringify(sim.industryBreakdown(city)), "the industry mix is a pure read: two calls agree");
-  test.assert(command(city, "set-policy", { policy: "ordinance", id: "pollutionControls", enacted: true }).accepted, "the pollution-controls ordinance enacts");
-  const cleaned = sim.industryBreakdown(city);
-  test.assert(cleaned.cleanIndustry === true, "the mix reports the ordinance");
-  const dirtyShare = (report) => report.sectors.filter((sector) => sector.pollution >= 6).reduce((sum, sector) => sum + sector.ratio, 0);
-  test.assert(dirtyShare(cleaned) < dirtyShare(industry), "pollution controls shift the mix away from dirty sectors");
-}
+// --- no desk loader or lazy module carries the games -------------------------
+test.assert(!lazyRuntimePaths.some((path) => /bonsai|rootline|joyride/.test(path)) && !lazyStyleBundles.some((bundle) => ["bonsai", "rootline", "joyride"].includes(bundle.id)), "no desk module or lazy stylesheet carries Bonsai City, Rootline or Joyride");
+const config = read("app/core/config.js");
+test.assertNotIncludes(config, "AISystem6BonsaiCityLoaded", "the desk has no Bonsai loader: the extracted-app host opens the frame");
+test.assertNotIncludes(config, "AISystem6RootlineLoaded", "the desk has no Rootline loader either");
+test.assert(!read("tooling/runtime-manifest.mjs").includes("bonsai-city.js") && !read("tooling/style-manifest.mjs").includes("94-bonsai"), "no desk runtime or style manifest still carries the old Bonsai modules");
 
-// --- Neighbors: four cities on the national clock, trade follows edges -------
-{
-  const city = sim.createCity({ seed: 4242, size: 64, terrainPreset: "balanced" });
-  const report = sim.neighborsReport(city);
-  test.assert(report.neighbors.length === 4, "four neighbors surround the city");
-  test.assert(JSON.stringify(report.neighbors.map((neighbor) => neighbor.direction)) === JSON.stringify(["north", "east", "south", "west"]), "the neighbors sit on the four compass edges");
-  test.assert(report.neighbors.every((neighbor) => neighbor.population > 0), "every neighbor holds people from the start");
-  test.assert(new Set(report.neighbors.map((neighbor) => neighbor.nameIndex)).size === 4, "no two neighbors share a name");
-  test.assert(report.neighbors.every((neighbor) => neighbor.connections === 0 && !neighbor.linked && neighbor.trade === 0), "an unconnected map trades with nobody");
-  test.assert(sim.canonicalStringify(report) === sim.canonicalStringify(sim.neighborsReport(city)), "the neighbors report is a pure read: two calls agree");
+// --- the window registry, admissions and the desktop --------------------------
+const registry = read("tooling/interface-guidelines-contract.mjs");
+test.assertIncludes(registry, "bonsaiCity: creativeLab()", "the window registry declares the creative-lab shell");
+const hostSource = read("app/features/extracted-apps.js");
+test.assert(/bonsaiCity/i.test([JSON.stringify(manifest), hostSource, registry, read("app.js")].join("\n")), "the Bonsai City window is declared on the extracted-app manifest and host");
+const admissions = read("app/core/app-admissions.js");
+test.assertIncludes(admissions, '"open-bonsai-city"', "the open action is registered in the admission table");
+test.assert(admissionRows().bonsaiCity?.extracted === "bonsai-city", "the open action routes through the extracted-app host");
+test.assert(admittedApplicationGroup("open-bonsai-city") === "games", "Applications lists Bonsai City in Games (from the admission table)");
+const rootlineAdmission = admissions.match(/rootline:\s*\{[^}]*\}/)?.[0] || "";
+test.assert(/command: "open-rootline"/.test(rootlineAdmission) && /applicationGroup: "games"/.test(rootlineAdmission) && /extracted: "bonsai-city"/.test(rootlineAdmission), "Rootline is admitted in Games as a window of the extracted bonsai-city group");
+const joyrideAdmission = admissions.match(/joyride:\s*\{[^}]*\}/)?.[0] || "";
+test.assert(/extracted: "bonsai-city"/.test(joyrideAdmission), "Joyride is a sibling window of the same extracted group");
+const windowManager = read("app/core/window-manager.js");
+const windowRegistrySource = read("app/core/window-registry.js");
+test.assert(admissionRows().bonsaiCity?.extracted === "bonsai-city" && windowRegistrySource.includes("...window.AISystem6Admissions.windowRecords()"), "one declaration owns the window entry: the admission row, merged into the registry");
+test.assertIncludes(windowManager, "mobileImmersiveAppIds", "the window participates in the immersive mobile shell");
+test.assertIncludes(windowManager, "writerMode && !writerModeCompatible", "opening Bonsai leaves the writing-only desktop mode before immersive layout");
+test.assertIncludes(admissions, 'multiFinder: "Bonsai City"', "MultiFinder labels the application from the admission table");
+test.assert(windowApp("bonsaiCity") === "bonsaiCity", "the window maps to the application identity");
+test.assertIncludes(read("app/core/wireup.js"), "function wireTitleBarChrome(", "one shared title-bar wiring exists");
+test.assertIncludes(read("app/core/wireup.js"), 'win.querySelectorAll(".title-bar").forEach((bar) => wireTitleBarChrome(bar))', "wireWindowChrome hands module-built title bars to it");
+// The pinned city stylesheet keeps the no-select window root (a pointer drag
+// over the chrome never paints a text selection) and lets text edits opt back in.
+const cityCss = readAppBuild("bonsai-city", "css");
+const windowRootRule = cityCss.split(".bonsai-window {")[1]?.split("}")[0] || "";
+test.assertIncludes(windowRootRule, "user-select: none", "the window root carries the no-select rule");
+test.assertIncludes(cityCss, '.bonsai-window [contenteditable="true"]', "real text-edit surfaces opt back into selection");
 
-  // A road built to the north edge links exactly that neighbor.
-  let edgeX = -1;
-  for (let x = 1; x < city.size - 1 && edgeX < 0; x += 1) {
-    let dry = true;
-    for (let y = 0; y <= 6; y += 1) if (city.water[y * city.size + x]) { dry = false; break; }
-    if (dry) edgeX = x;
-  }
-  test.assert(edgeX >= 0, "the balanced preset offers a dry column to the north edge");
-  test.assert(command(city, "build-path", { network: "road", points: [{ x: edgeX, y: 6 }, { x: edgeX, y: 0 }] }).accepted, "a road reaches the north map edge");
-  const linked = sim.neighborsReport(city);
-  const north = linked.neighbors.find((neighbor) => neighbor.direction === "north");
-  const east = linked.neighbors.find((neighbor) => neighbor.direction === "east");
-  test.assert(north.linked && north.connections === 1 && north.trade > 0, "the north neighbor now trades over one connection");
-  test.assert(!east.linked && east.trade === 0, "the east neighbor stays unlinked");
+// --- the storage port: stores the desk keeps, and the clean break -------------
+test.assertIncludes(config, 'bonsaiCitiesStoreName: "bonsaiCities"', "the port's schema keeps the bonsaiCities store name");
+test.assertIncludes(config, 'transitPlansStoreName: "transitPlans"', "the legacy plan store keeps its name");
+const storagePort = read("app/core/storage-port.js");
+test.assertIncludes(storagePort, 'bonsaiCities: { keyPath: "id" }', "the storage port's new schema carries bonsaiCities");
+test.assertIncludes(storagePort, 'transitPlans: { keyPath: "id", indexes: { cityId: "cityId" } }', "the port's schema creates transitPlans with its cityId index");
+test.assertNotIncludes(read("app/features/project-disk.js"), "createObjectStore", "project-disk no longer carries a schema upgrade");
+test.assertNotIncludes(hostSource, 'mainStore: "bonsaiCities"', "the clean break does not copy the old main database into the group");
+test.assertNotIncludes(hostSource, 'mainStore: "transitPlans"', "the clean break does not copy the old transitPlans store into the group");
+test.assertNotIncludes(hostSource, "mainStore", "the clean break leaves no copy of the old main-database stores");
+test.assertNotIncludes(hostSource, "LEGACY_STORES", "no legacy store table survives in the extracted-app host");
 
-  // The national clock lifts every neighbor as months pass.
-  const beforePopulations = linked.neighbors.map((neighbor) => neighbor.population);
-  sim.advanceTicks(city, 125 * 12);
-  const later = sim.neighborsReport(city);
-  test.assert(later.neighbors.every((neighbor, index) => neighbor.population > beforePopulations[index]), "a year of the national clock grows all four neighbors");
-
-  // Save round-trip: the report is a stable fact of the save alone.
-  const revived = sim.deserialize(JSON.parse(JSON.stringify(sim.serialize(city))));
-  test.assert(sim.canonicalStringify(sim.neighborsReport(revived)) === sim.canonicalStringify(sim.neighborsReport(city)), "the report survives a save round-trip byte-for-byte");
-  test.assert(sim.canonicalStringify(sim.populationBreakdown(revived)) === sim.canonicalStringify(sim.populationBreakdown(city)), "the population breakdown survives a save round-trip");
-  test.assert(sim.canonicalStringify(sim.industryBreakdown(revived)) === sim.canonicalStringify(sim.industryBreakdown(city)), "the industry mix survives a save round-trip");
-}
-
-// --- Shell: the three windows draw in the shared 1-bit style -----------------
-const shell = read("app/features/bonsai-city.js");
-test.assertIncludes(shell, "drawPopulationPyramid", "the population window draws an age pyramid");
-test.assertIncludes(shell, "data-bonsai-population-pyramid", "the pyramid canvas lives in the panel host");
-test.assertIncludes(shell, "drawDemographicsChart", "the population window draws the health/education/unemployment trend");
-test.assertIncludes(shell, "data-bonsai-demographics-canvas", "the trend canvas lives in the panel host");
-test.assertIncludes(shell, "data-bonsai-open-demographic-graphs", "the population window hands off to the shared graphs panel");
-test.assertIncludes(shell, "drawIndustryChart", "the industry window draws the sector mix");
-test.assertIncludes(shell, "data-bonsai-industry-canvas", "the industry canvas lives in the panel host");
-test.assertIncludes(shell, "drawNeighborsMap", "the neighbors window draws the compass card");
-test.assertIncludes(shell, "data-bonsai-neighbors-canvas", "the neighbors canvas lives in the panel host");
-test.assertIncludes(shell, "populationBreakdown", "the shell reads the core's population model, never its own");
-test.assertIncludes(shell, "industryBreakdown", "the shell reads the core's industry model, never its own");
-test.assertIncludes(shell, "neighborsReport", "the shell reads the core's neighbor model, never its own");
-
-// Every dynamically-built key the three windows use exists in both languages.
-const translationContext = vm.createContext({ window: {} });
-vm.runInContext(read("app/features/bonsai-translations.js"), translationContext);
-const en = translationContext.window.AISystem6TranslationsEn;
-const zh = translationContext.window.AISystem6TranslationsZh;
-const dynamicKeys = [
-  ...sim.INDUSTRY_SECTORS.map((sector) => `bonsai_sector_${sector.id}`),
-  ...sim.NEIGHBOR_DIRECTIONS.map((direction) => `bonsai_neighbor_${direction}`),
-  ...Array.from({ length: sim.NEIGHBOR_NAME_COUNT }, (_, index) => `bonsai_neighbor_name_${index}`),
-];
-for (const key of dynamicKeys) {
-  test.assert(Object.prototype.hasOwnProperty.call(en, key), `English defines ${key}`);
-  test.assert(Object.prototype.hasOwnProperty.call(zh, key), `Chinese defines ${key}`);
-}
+// --- the city-simulator docs and tooling the desk owns ------------------------
+const foundation = JSON.parse(read("docs/city-simulator/foundation-contract.json"));
+const { BUDGET } = await import("../../tooling/probe-bonsai-sim-cost.mjs");
+const budget = foundation.ruleset5.simCostBudgetMs;
+test.assert(BUDGET.meanTickMs === budget.meanTick && BUDGET.monthPeakMs === budget.monthPeak && BUDGET.maxTickMs === budget.maxTick, "the cost probe measures against the contract's budget");
+for (const path of [
+  "docs/city-simulator/README.md",
+  "docs/city-simulator/ARCHITECTURE.md",
+  "docs/city-simulator/SAVE-FORMAT.md",
+  "docs/city-simulator/LEGAL-AND-PROVENANCE.md",
+  "docs/city-simulator/OPENSC2K-RESEARCH.md",
+  "docs/city-simulator/SC2-COMPAT.md",
+  "docs/city-simulator/AGENTS.md",
+  "internal/plans/CITY-SIMULATOR-IMPLEMENTATION-STATUS.md",
+]) test.assert(exists(path), `${path} exists`);
+test.assertIncludes(read("AGENTS.md"), "docs/city-simulator/AGENTS.md", "the root AGENTS file routes city-simulator work to the scoped file");
+test.assertIncludes(read("docs/README.md"), "city-simulator/README.md", "the public docs index links the city simulator");
 
 test.finish();

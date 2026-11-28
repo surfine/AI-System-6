@@ -4,7 +4,6 @@ import { createFeatureTest, read, windowRegistryRecords } from "../helpers/featu
 import { windowInterfaceRegistry } from "../../tooling/interface-guidelines-contract.mjs";
 
 const test = createFeatureTest("window-registry");
-const registry = read("app/core/window-registry.js");
 const windowManager = read("app/core/window-manager.js");
 const multiFinder = read("app/core/multi-finder.js");
 const html = read("index.html");

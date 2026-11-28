@@ -66,6 +66,19 @@
   .cw-native .cw-tool { min-inline-size: 32px; }
   .cw-native .cw-tool-divider { margin-inline: 1px; }
 }
+@container (max-width: 470px) {
+  /* The context strip's nowrap row of labelled buttons measured 22-25 px past
+     a 375 px phone's edge (o54). The toolbar above it already goes icon-only
+     at 600 px; the strip follows it there, and its object label truncates
+     with the full text kept in the DOM for screen readers and find-in-page. */
+  .cw-native .cw5-context { flex-shrink: 1; min-inline-size: 0; }
+  .cw-native .cw5-context .cw-button .cw-button-label { display: none; }
+  .cw-native .cw5-context .cw5-context-label {
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
 @media (pointer: coarse) {
   .cw-native .cw-tool { min-inline-size: 44px; min-block-size: 44px; }
 }

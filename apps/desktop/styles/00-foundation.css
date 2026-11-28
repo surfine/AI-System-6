@@ -54,7 +54,6 @@
   --style-note-border: var(--system-border);
   --style-note-type-border: 1px solid var(--ink);
   --outline-notes-border: var(--system-border);
-  --draft-list-border: var(--system-border);
   --claim-results-border: var(--system-border);
   --composer-file-active-bg: var(--ink);
   --composer-file-active-fg: var(--paper);
@@ -221,11 +220,9 @@
   --md-table-heading-bg: var(--quiet-panel);
 
   --desktop: #b6b6b6;
-  /* System 6.0.8 desktop: 8px grey stipple, not a 12px web grid. */
-  --desktop-surface:
-    radial-gradient(rgba(0, 0, 0, 0.28) 0.7px, transparent 0.85px) 0 0 / 8px 8px,
-    radial-gradient(rgba(255, 255, 255, 0.16) 0.6px, transparent 0.75px) 4px 4px / 8px 8px,
-    var(--desktop);
+  /* System 6.0.8 desktop: a 1px 50% checker of ink and paper, read 1:1 from
+     the emulator canvas (2026-11-13). */
+  --desktop-surface: repeating-conic-gradient(var(--ink) 0 25%, var(--paper) 0 50%) 0 0 / 2px 2px;
   --panel: #ededed;
   --quiet-panel: #f8f8f8;
   --rule: #777777;
@@ -739,7 +736,11 @@
     );
   --empty-note-shadow: none;
   --empty-note-fg: var(--ink);
-  --system-menu-height: 24px;
+  /* System 6.0.8 and System 7.5.3 draw a 20-row menu bar, the rule on the
+     last row (clio.css EVIDENCE, Infinite Mac captures file-menu and
+     hd-window). A coarse pointer still raises the bar to the touch floor in
+     60-responsive.css. */
+  --system-menu-height: 20px;
   --z-local-base: 0;
   --z-local-control: 1;
   --z-local-chrome: 2;
@@ -963,7 +964,8 @@
   --tdi-tab-close-gutter: 10px;
   --tdi-tab-close-mark-opacity: 1;
   --system-radio-size: 12px;
-  --system-check-size: 13px;
+  /* System 6.0.8: a 12px check box (Get Info, 2026-11-13). */
+  --system-check-size: 12px;
   --desktop-icon-column-gap: 10px;
   --desktop-icon-width: 82px;
   /* Desktop icon label material. Classic owns the white paper tag; eras
@@ -2376,7 +2378,12 @@ textarea,
   z-index: var(--z-system-menu);
 }
 
-body.is-booting .menu-bar,
+/* Starting hides the bar but keeps its row, so the desk does not drop by the
+   bar's height the moment the bar appears (a boot layout shift). */
+body.is-booting .menu-bar {
+  visibility: hidden;
+}
+
 body.is-shutting-down .menu-bar {
   display: none;
 }
@@ -3121,8 +3128,13 @@ body[data-menu-bar-model="system-owned"] {
   position: fixed;
   inset: 0;
   z-index: var(--z-boot-screen);
+  /* The greeting (Happy Mac and its sentence) keeps one place from first
+     paint to fade: the rows above and below it are fixed shares of the
+     screen, and the slow-start checks and failure actions open in the
+     reserved row under it, so nothing already showing moves. */
   display: grid;
-  place-content: center;
+  grid-template-rows: minmax(0, 2fr) auto auto minmax(max-content, 3fr);
+  place-content: stretch center;
   gap: 24px;
   justify-items: center;
   padding: 32px;
@@ -3130,6 +3142,22 @@ body[data-menu-bar-model="system-owned"] {
     radial-gradient(rgba(0, 0, 0, 0.24) 1.5px, transparent 1.5px) 0 0 / 20px 20px,
     var(--desktop);
   transition: opacity 0.22s ease-out;
+}
+
+.boot-screen > .happy-mac {
+  grid-row: 2;
+}
+
+.boot-screen > #boot-message {
+  grid-row: 3;
+}
+
+.boot-details {
+  grid-row: 4;
+  align-self: start;
+  display: grid;
+  gap: inherit;
+  justify-items: center;
 }
 
 .boot-screen.is-done {
@@ -3140,6 +3168,14 @@ body[data-menu-bar-model="system-owned"] {
 
 .boot-screen[hidden] {
   display: none;
+}
+
+/* While the starting screen is opaque, the desk under it is still being
+   decided (settings, profile and windows arrive from storage). It is laid out
+   but not painted until the screen fades, so nothing moves out of sight.
+   Opacity, not visibility, so boot can still place keyboard focus. */
+.boot-screen:not(.is-done, [hidden]) ~ * {
+  opacity: 0;
 }
 
 .happy-mac {
@@ -3278,13 +3314,15 @@ body[data-menu-bar-model="system-owned"] {
 }
 
 /* Until starting turns slow (or fails) the screen is System 6's greeting:
-   one sentence in a plain box, no progress bar, no checklist. */
+   one sentence in a plain box, no progress bar, no checklist. The box stays
+   the same size when starting turns slow or its sentence changes, wide
+   enough for the longest one, so it never moves. */
 .boot-screen:not(.is-slow) :is(.boot-progress, .boot-ledger) {
   display: none;
 }
 
-.boot-screen:not(.is-slow) > #boot-message {
-  min-width: 0;
+.boot-screen > #boot-message {
+  min-width: min(19em, 100vw - 28px);
   padding: 16px 28px;
   border: var(--system-border);
   background: var(--paper);

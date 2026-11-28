@@ -26,7 +26,6 @@ const windowManager = read("app/core/window-manager.js");
 const persistenceStatus = read("app/core/persistence-status.js");
 const wireup = read("app/core/wireup.js");
 const menus = read("app/data/menus.js");
-const multiFinder = read("app/core/multi-finder.js");
 const findChange = read("app/features/find-change.js");
 const config = read("app/core/config.js");
 const manifest = read("tooling/runtime-manifest.mjs");
@@ -75,14 +74,14 @@ test.assertNotIncludes(html, 'class="window find-change-window is-hidden" data-w
 test.assertIncludes(manifest, '"app/features/find-change.js"', "the module is lazy, so the panel costs nothing until it is summoned");
 test.assertIncludes(config, 'createLazyModuleLoader("AISystem6FindChangeLoaded"', "the lazy loader is declared");
 test.assertIncludes(actions, '"open-find-change": async () => {', "the action loads the module before using it");
-test.assertIncludes(actions, "await ensureFindChangeModule();", "one mechanism: the action table owns these, so the handler loads the module");
+test.assertMatches(actions, /await (?:window\.AISystem6LazyLoader\.)?ensureFindChangeModule\(\);/, "one mechanism: the action table owns these, so the handler loads the module");
 test.assertIncludes(findChange, "mdeApply(target", "edits go through the house helper, so native undo and the input event survive");
 test.assertMatches(
   findChange,
   /async function findChangeAll\(\)[\s\S]*?mdeApply\(target, \{ from: 0, to: text\.length/,
   "Change All is one edit over the whole document: one undo entry, not one per match",
 );
-test.assertIncludes(findChange, "showSystemModal(t(\"find_change_all_confirm\"", "Change All names the count before it runs");
+test.assertIncludes(findChange, "showSystemModal(tr(\"find_change_all_confirm\"", "Change All names the count before it runs");
 test.assertIncludes(findChange, "function findChangeCaretSurfaceName", "the panel aims at the caret first");
 test.assertIncludes(
   findChange,
@@ -129,7 +128,7 @@ test.assertIncludes(windowManager, "function writingSpineStopHasContent", "one m
 test.assertIncludes(windowManager, "function writingMarkdownHasWork", "the system's own placeholder does not count as content");
 test.assertMatches(
   windowManager,
-  /function updateMenuState\(\)[\s\S]{0,200}renderWritingSpineState\(\);/,
+  /function updateMenuState\(\)[\s\S]{0,400}renderWritingSpineState\(\);/,
   "the palette refreshes with the rest of the menu state",
 );
 test.assertIncludes(wireup, "renderWritingSpineState();", "and follows typing, so a content mark is never a command behind");

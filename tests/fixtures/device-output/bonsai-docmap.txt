@@ -1,0 +1,36 @@
+# 可用性矩阵
+系统报告与路由状态对设备条件及 Apple Intelligence 可用性的判定逻辑。
+
+## 系统报告框架
+- 基础框架：macOS 15 及以下无 `FoundationModels` 框架支持
+- 硬件限制：Intel Mac 非 Apple 芯片（M1 更新）且非 AI 发布应用
+- 系统状态：未开启 Apple Intelligence 或芯片未支持时显示不可用
+- 模型准备：已开启但模型未下载时显示“苹果还在准备模型”
+- 设备合规：设备不符合条件或语言不支持时直接提示原因
+
+## 路由状态表现
+- 辅助程序行为：类似 Vision 模式输出 `{"available": false}`，永不提供 `device`
+- 变灰提示：说明“请在系统设置中打开 Apple Intelligence"，窗口获得焦点时重新探测
+- 状态码映射：`.unavailable(.appleIntelligenceNotEnabled)`、`.modelNotReady` 等
+- 语言处理：不支持的语言会抛出 `unsupportedLanguageOrLocale` 错误
+
+## 环境限制条件
+- 存储容量：最多 8 GB，M3 及以上且内存≥12 GB 最多 14 GB
+- 上下文限制：每个会话 4,096 token，输入输出共用
+- 安全层：护栏检查输入输出，违规时映射为清楚提示而非静默重试
+- 并发控制：一个会话一次只处理一个请求，每个请求独立辅助进程
+- 私有云：macOS 27 专属 Private Cloud Compute 模型，不在本地范围
+
+## 桥接方案逻辑
+- 服务调用：通过 `AISystem6Capabilities.requestService` 请求设备聊天能力
+- 路由路径：POST `/api/device-model/chat` 采用 SSE 格式，OpenAI 风格块
+- 辅助程序：启动 Swift `FoundationModels`，标准输出 JSON 行
+- 状态查询：GET `/api/device-model/status` 返回可用状态、原因及语言信息
+- 构建优化：新增 SwiftPM 目标，避免修改原生探测分支源码
+
+## 护栏与产品宪章
+- 护栏拼装：Node 里拼装现有函数，不产生新护栏副本
+- 输出管理：辅助程序不在磁盘留对话，路由处理标准输出
+- 错误映射：超出上下文→413，限流→429，护栏违规→新提示代码
+- 取消机制：客户端中止或信号触发 SIGTERM，辅助程序取消 Swift Task
+- 构建要求：macOS 26+ SDK，Vision 要求 macOS 27.0、Swift 6.4

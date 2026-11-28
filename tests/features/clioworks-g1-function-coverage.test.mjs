@@ -11,6 +11,7 @@
 // later batch cannot move them. FORECAST.ETS rows are limited to exact data: Excel's optimiser is undocumented, so
 // noisy-series values are not asserted (see the ADOPTION entry).
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clioworks-g1-function-coverage");
@@ -145,7 +146,8 @@ function load() {
   };
   context.globalThis = context;
   context.window = context;
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
   for (const path of MODULES) vm.runInContext(read(path), context, { filename: path });
   return context;
 }

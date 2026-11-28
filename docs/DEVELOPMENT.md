@@ -122,11 +122,13 @@ test when a bug exposed a missing invariant, or when a feature creates a new
 boundary. Prefer testing observable structure or behavior over implementation
 spelling.
 
-The Chromium and WebKit static smoke runs in CI on every change
-(`.github/workflows/ci.yml`, one job per engine); the release gate boots the desk
-in Chromium once and runs the cascade ledger at two viewports, and the
-eight-stop `audit:walk` is an on-demand audit. Broader browser probes remain diagnostics, and no
-browser probe replaces a deterministic product contract.
+The Chromium and WebKit static smoke runs on every change in the public
+snapshot's CI (`.github/workflows/ci.yml`, one job per engine). The maintainer
+tree's CI runs the gates `verify:changed` selects for the diff, including the
+browser specs those paths name; the release gate boots the desk in Chromium once
+and runs the cascade ledger at two viewports, and the eight-stop `audit:walk` is
+an on-demand audit. Broader browser probes remain diagnostics, and no browser
+probe replaces a deterministic product contract.
 
 ## Assets and generated files
 
@@ -197,10 +199,11 @@ Pad actually use.
   would lose its edit at the next save.
 
   `chatFiles`, `chatFolders`, `scraps`, `trash` and `imageAttachments` are on
-  the trust list: each joined it when the comparison in
-  `app/core/persistence-scan-shadow.js` (loaded lazily by the check that uses
-  it, so it is not part of the boot payload) showed every writer there
-  reporting, with the run's deliberate unreported edit still caught. `projects` is not on the
+  the trust list: each joined it when a save-plan shadow comparison showed
+  every writer there reporting, with the run's deliberate unreported edit
+  still caught. That instrument is retired (it could no longer see a save once
+  the persistence module stopped calling through window globals), so a new
+  collection needs a new measurement before it joins. `projects` is not on the
   list — the outline claim, DocMap, the dictionary and the Finder labels still
   write that record in place — so it keeps the full scan and an unreported edit
   there is still caught. The instrument names the two cases apart, so a miss on
@@ -236,9 +239,7 @@ The startup side is unchanged by application work: the desk ships
 `app.bundle.js` and `styles.bundle.css` (their current sizes are the first two
 lines of `npm run verify:floppy`), against a Floppy budget of 2,954,624 B for
 the whole core. Development-only instruments
-do not live in that payload - the save-plan shadow comparison, for instance,
-ships as a lazy file that the check using it loads
-(`app/core/persistence-scan-shadow.js`).
+do not live in that payload.
 
 ### Compatibility aliases
 
@@ -268,4 +269,4 @@ edit — is held by the record feed.
 
 See [CONTRIBUTING.md](../.github/CONTRIBUTING.md) for community and review expectations.
 
-<!-- claim-check: node tooling/verify-features.mjs --list (prints the current contract count) | npm run verify:floppy (budget + bundle sizes) | .github/workflows/ci.yml | apps/desktop/app/core/persistence-scan-shadow.js -->
+<!-- claim-check: node tooling/verify-features.mjs --list (prints the current contract count) | npm run verify:floppy (budget + bundle sizes) | .github/workflows/ci.yml -->

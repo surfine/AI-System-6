@@ -56,7 +56,7 @@ const allRouteWindowNames = routeStops.map((stop) => stop.windowName);
 for (const stop of routeStops) {
   const vmw = createAppBootVm();
   seedProject(vmw);
-  await vmw.context.handleAction(stop.action);
+  await vmw.context.AISystem6Actions.handleAction(stop.action);
   const win = vmw.windowElement(stop.windowName);
   const settled = await vmw.waitFor(
     () => win.classList.contains("is-active") && !win.classList.contains("is-hidden")
@@ -83,11 +83,11 @@ for (const stop of routeStops) {
 {
   const vmw = createAppBootVm();
   seedProject(vmw);
-  await vmw.context.handleAction("open-teachtext-manuscript");
+  await vmw.context.AISystem6Actions.handleAction("open-teachtext-manuscript");
   await vmw.waitFor(() => vmw.windowElement("teachText").classList.contains("is-active"));
   test.assert(vmw.windowElement("teachText").classList.contains("is-active"), "Manuscript is focused before Review Desk opens");
 
-  await vmw.context.handleAction("open-review-desk");
+  await vmw.context.AISystem6Actions.handleAction("open-review-desk");
   const reviewSettled = await vmw.waitFor(() => vmw.windowElement("reviewDesk").classList.contains("is-active"));
   test.assert(reviewSettled, "Review Desk becomes focused after Manuscript was already open");
   test.assert(

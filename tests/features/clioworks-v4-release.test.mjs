@@ -4,6 +4,7 @@
 // exists; public receipts carry identity, never private body text; later edits
 // make old artifacts stale instead of silently re-packaging them.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clioworks-v4-release");
@@ -12,7 +13,8 @@ function makeContext() {
   const context = { console, setTimeout, clearTimeout, queueMicrotask };
   context.globalThis = context;
   context.window = context;
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
   vm.runInContext(read("app/vendor/clioworks-v3/creator-integration.js"), context, { filename: "creator-integration.js" });
   return context;
 }

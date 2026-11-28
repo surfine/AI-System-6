@@ -4,6 +4,7 @@
 // incoming additions are surfaced (never silently dropped or applied), and the
 // original comments' authors survive the round trip.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 
@@ -27,7 +28,8 @@ function makeContext() {
     body: { appendChild() {}, removeChild() {} }, documentElement: { style: { setProperty() {} } },
     head: { appendChild(el) { queueMicrotask(() => { try { vm.runInContext(read(el.src), context, { filename: el.src }); el.onload(); } catch (error) { el.onerror(new Error(String(error && error.message || error))); } }); } },
   };
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
   return context;
 }
 

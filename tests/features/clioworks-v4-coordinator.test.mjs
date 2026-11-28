@@ -9,6 +9,7 @@
 // crosses into the vm is re-created there — foreign prototypes are (correctly)
 // rejected as NON_JSON.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clioworks-v4-coordinator");
@@ -22,7 +23,8 @@ function makeContext() {
   };
   context.globalThis = context;
   context.window = context;
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
   vm.runInContext(read("app/vendor/clioworks-v3/creator-integration.js"), context, { filename: "creator-integration.js" });
   vm.runInContext(read("app/vendor/clioworks-v3/update-coordinator.js"), context, { filename: "update-coordinator.js" });
   return context;

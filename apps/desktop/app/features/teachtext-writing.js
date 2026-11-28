@@ -1,3 +1,5 @@
+// @ts-check
+(() => {
 // Feature module: teachtext-writing.
 
 // Loaded before app.js as a classic script; shares the AI System 6 global scope.
@@ -6,7 +8,7 @@
 
 function clipLastReplyToScrapbook() {
   if (!lastAssistantText) {
-    setStatus(t("no_reply_clip"));
+    setStatus(tr("no_reply_clip"));
     return;
   }
 
@@ -23,17 +25,18 @@ function clipLastReplyToScrapbook() {
 
 function insertLastReplyIntoTeachText() {
   if (!lastAssistantText) {
-    setStatus(t("no_reply_insert"));
+    setStatus(tr("no_reply_insert"));
     return;
   }
 
   insertIntoTeachText(lastAssistantText, {
-    source: t("assistant"),
-    title: t("assistant"),
+    source: tr("assistant"),
+    title: tr("assistant"),
   });
 }
 
-globalThis.AISystem6TeachtextWriting = Object.freeze({
+window.AISystem6TeachtextWriting = Object.freeze({
   clipLastReplyToScrapbook,
   insertLastReplyIntoTeachText,
 });
+})();

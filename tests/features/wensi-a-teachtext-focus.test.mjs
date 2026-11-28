@@ -9,6 +9,7 @@
 // writing-focus quieting can never disagree.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("wensi-a-teachtext-focus");
@@ -129,7 +130,8 @@ function createFocusDom() {
   };
   context.window = context;
   context.globalThis = context;
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
   vm.runInContext(`${read("app/core/input-guard.js")}\n;\n${editor}`, context);
   const flush = () => frames.splice(0, frames.length).forEach((fn) => fn());
   return { context, body, store, flush, Element, HTMLTextAreaElement };

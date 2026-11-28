@@ -1,3 +1,4 @@
+// @ts-check
 // WindowShade's released placement vocabulary, adapted to in-page windows.
 // Reference: surfine/WindowShade v1.0.15, Core/TrackpadGesture.swift.
 // No native window APIs, document copies, new persistence store, or theme rules.
@@ -15,17 +16,33 @@
   // the window's own size, so target() computes it from the live frame.
   const ownSizeSlots = Object.freeze(["center"]);
   Object.values(slots).forEach(Object.freeze);
-  const ownsSlot = (action) => Object.prototype.hasOwnProperty.call(slots, action);
-  const hasSlot = (action) => ownsSlot(action) || ownSizeSlots.includes(action);
-  const finite = (n) => typeof n === "number" && Number.isFinite(n);
-  const validRect = (r) => !!r && [r.left, r.top, r.width, r.height].every(finite)
+  /** @param {string} action */
+  const ownsSlot = (/** @type {any} */ action) => Object.prototype.hasOwnProperty.call(slots, action);
+  /** @param {string} action */
+  const hasSlot = (/** @type {any} */ action) => ownsSlot(action) || ownSizeSlots.includes(action);
+  /** @param {any} n @returns {boolean} */
+  const finite = (/** @type {any} */ n) => typeof n === "number" && Number.isFinite(n);
+  /** @param {any} r @returns {boolean} */
+  const validRect = (/** @type {any} */ r) => !!r && [r.left, r.top, r.width, r.height].every(finite)
     && r.width > 0 && r.height > 0;
-  const clamp = (n, low, high) => Math.min(Math.max(n, low), high);
+  /** @param {number} n @param {number} low @param {number} high @returns {number} */
+  const clamp = (/** @type {any} */ n, /** @type {any} */ low, /** @type {any} */ high) => Math.min(Math.max(n, low), high);
+  /**
+   * @param {any} side
+   * @param {any} direction
+   * @returns {any}
+   */
   function nextSide(side, direction) {
     if (direction !== "left" && direction !== "right") return null;
     const ladder = [`${direction}Half`, `${direction}TwoThirds`, `${direction}Third`];
     return ladder[(ladder.indexOf(side) + 1) % ladder.length];
   }
+  /**
+   * @param {any} direction
+   * @param {any} elapsed
+   * @param {any} vertical
+   * @returns {any}
+   */
   function keyTurn(direction, elapsed, vertical) {
     if (!["left", "right"].includes(direction) || !finite(elapsed) || elapsed < 0 || elapsed > 800) return null;
     if (vertical !== "up" && vertical !== "down") return null;
@@ -38,6 +55,10 @@
   const flickMinimumSpeed = 1800;
   const flickMinimumTravel = 24;
   const wheelMinimumDelta = 10;
+  /**
+   * @param {any} [input]
+   * @returns {any}
+   */
   function classifyFlick(input = {}) {
     const dx = input.dx;
     const dy = input.dy;
@@ -58,6 +79,11 @@
   // WheelEvent.deltaMode: 0 = pixels, 1 = lines, 2 = pages. A wheel stream can
   // never prove two-finger identity, Force Touch or an inertia phase, so this
   // only normalizes the unit before the same pixel threshold is applied.
+  /**
+   * @param {any} deltaY
+   * @param {any} deltaMode
+   * @returns {any}
+   */
   function wheelPixels(deltaY, deltaMode) {
     if (!finite(deltaY)) return null;
     if (deltaMode === 1) return deltaY * 16;
@@ -67,6 +93,10 @@
     }
     return deltaY;
   }
+  /**
+   * @param {any} [input]
+   * @returns {any}
+   */
   function classifyWheel(input = {}) {
     // ctrl/meta wheel is browser zoom / system UI — never claim it.
     if (input.ctrlKey || input.metaKey || input.defaultPrevented) return null;
@@ -77,8 +107,15 @@
     if (deltaY > 0) return collapsed ? null : "shade";
     return collapsed ? "expand" : "fill";
   }
+  /**
+   * @param {string} action
+   * @param {any} area
+   * @param {any} [limits]
+   * @returns {any}
+   */
   function targetFrame(action, area, limits = {}) {
-    const slot = ownsSlot(action) ? slots[action] : null;
+    const slotTable = /** @type {Record<string, [number, number, number, number]>} */ (/** @type {unknown} */ (slots));
+    const slot = ownsSlot(action) ? slotTable[action] : null;
     if (!slot || !validRect(area)) return null;
     const gap = limits.gap === undefined ? 8 : limits.gap;
     const minWidth = limits.minWidth === undefined ? 1 : limits.minWidth;
@@ -101,6 +138,11 @@
     // An aspect-locked canvas keeps its ratio and anchors to the requested edge.
     return { left: x0 > 0 ? right - width : left, top: y0 > 0 ? bottom - height : top, width, height };
   }
+  /**
+   * @param {any} frame
+   * @param {any} area
+   * @returns {any}
+   */
   function reachableFrame(frame, area) {
     if (!validRect(frame) || !validRect(area)) return null;
     // Never shrink a user's document just to recover its title bar.
@@ -111,15 +153,21 @@
   }
   // Plan the complete group without touching any window. Fixed-size surfaces
   // keep their measured frame; resizable surfaces respect their paper floor.
+  /**
+   * @param {any} items
+   * @param {any} area
+   * @param {any} gap
+   * @returns {any}
+   */
   function tileFrames(items, area, gap = 12) {
     if (!items.length || !validRect(area) || !finite(gap) || gap < 0) return null;
-    const columns = Array.from({ length: items.length }, (_, index) => index + 1)
-      .sort((a, b) => Math.abs(a - Math.sqrt(items.length)) - Math.abs(b - Math.sqrt(items.length)));
+    const columns = Array.from({ length: items.length }, (/** @type {any} */ _, /** @type {any} */ index) => index + 1)
+      .sort((/** @type {any} */ a, /** @type {any} */ b) => Math.abs(a - Math.sqrt(items.length)) - Math.abs(b - Math.sqrt(items.length)));
     for (const cols of columns) {
       const rows = Math.ceil(items.length / cols);
       const width = Math.floor((area.width - gap * (cols - 1)) / cols);
       const height = Math.floor((area.height - gap * (rows - 1)) / rows);
-      const frames = items.map((item, index) => {
+      const frames = items.map((/** @type {any} */ item, /** @type {any} */ index) => {
         const cell = { left: area.left + index % cols * (width + gap),
           top: area.top + Math.floor(index / cols) * (height + gap), width, height };
         if (item.fixed) return item.width <= width && item.height <= height && item.width > 0 && item.height > 0
@@ -134,31 +182,36 @@
     nextSide, keyTurn, targetFrame, reachableFrame, tileFrames, slots,
     classifyFlick, classifyWheel, flickMinimumSpeed, flickMinimumTravel, wheelMinimumDelta,
   });
-  globalThis.AISystem6WindowShadePolicy = policy;
+  /** @type {any} */ (globalThis).AISystem6WindowShadePolicy = policy;
   // The very same policy is exercised by node:test, without a DOM imitation.
-  if (typeof document === "undefined" || globalThis.AISystem6WindowShadeLoaded) return;
+  if (typeof document === "undefined" || /** @type {any} */ (globalThis).AISystem6WindowShadeLoaded) return;
 
   const records = new Map();
   const properties = ["left", "top", "right", "bottom", "width", "height", "min-width", "max-width", "min-height", "max-height", "transform", "--window-shade-width"];
   const metadata = ["zoomed", "restoreLeft", "restoreTop", "restoreWidth", "restoreHeight", "shadeRestoreHeight", "shadeRestoreMaxHeight", "userPositioned", "systemPositioned", "appHiddenCollapsed"];
   const presentation = ["is-collapsed", "is-desklet", "is-finder-content-fit"];
+  /** @type {any} */
   let menu = null;
+  /** @type {any} */
   let menuWindow = null;
+  /** @type {any} */
   let previousFocus = null;
   let resizeFrame = 0;
+  /** @type {any} */
   let lastTurn = null;
   // Title-bar gestures are an authorized experiment. They reuse dispatch() only.
   // Measurable on web: pointer velocity after a real title-bar drag, and
   // wheel/trackpad scroll deltas on the title bar. Not measurable: native
   // two-finger identity, pinch scale as a distinct gesture stream, Force Touch.
   let gesturesEnabled = true;
+  /** @type {any} */
   let flickTrack = null;
   let wheelLockUntil = 0;
   const reducedMotion = () => {
     try { return !!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches; }
     catch { return false; }
   };
-  const blankTitleBar = (node) => !node?.closest?.(
+  const blankTitleBar = (/** @type {any} */ node) => !node?.closest?.(
     "button, a, input, select, textarea, [contenteditable]:not([contenteditable='false']), [role='button'], [role='tab'], [role='menuitem']",
   ) && node?.closest?.(".window[data-window] > .title-bar");
   // One vocabulary for one verb. The Window menu, this popover and the Special
@@ -184,10 +237,19 @@
     peek: "window_peek", pinSuspend: "window_pin_suspend", pinRestore: "window_pin_restore",
     pinClear: "window_pin_clear", pinList: "window_pinned_list",
   };
+  /**
+   * @param {any} key
+   * @returns {any}
+   */
   function label(key) {
     // The menu title carries its ellipsis on the bar; the popover's own name does not.
-    return key === "menu" ? t(labelKeys.menu).replace(/[…]|\.\.\.$/g, "") : t(labelKeys[key] || key);
+    return key === "menu" ? tr(labelKeys.menu).replace(/[…]|\.\.\.$/g, "") : tr(/** @type {Record<string, string>} */ (labelKeys)[key] || key);
   }
+  /**
+   * @param {any} ok
+   * @param {any} [reason]
+   * @returns {any}
+   */
   function result(ok, reason) {
     if (!ok && reason && typeof setStatus === "function") setStatus(label(reason));
     return { ok, ...(reason ? { reason } : {}) };
@@ -198,8 +260,12 @@
       && !(typeof modalScrim !== "undefined" && modalScrim && !modalScrim.classList.contains("is-hidden") && modalScrim.getClientRects().length)
       && !document.fullscreenElement
       && !document.body.classList.contains("window-fullscreen-active")
-      && !Array.from(document.querySelectorAll('.system-modal:not(.is-hidden), dialog[open], [aria-modal="true"], .window[data-window="saveChat"]:not(.is-hidden)')).some((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden");
+      && !Array.from(document.querySelectorAll('.system-modal:not(.is-hidden), dialog[open], [aria-modal="true"], .window[data-window="saveChat"]:not(.is-hidden)')).some((/** @type {any} */ el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden");
   }
+  /**
+   * @param {any} win
+   * @returns {any}
+   */
   function eligible(win) {
     if (!desktopReady() || !win?.isConnected || !win.matches(".window[data-window]")) return false;
     if (win.matches(".is-hidden, .is-app-hidden, .is-minimized, .is-fullscreen, .is-mobile-fullscreen, .is-desklet")) return false;
@@ -211,14 +277,23 @@
     return css.position === "absolute" && (css.visibility !== "hidden" || slides.has(win)) && win.getClientRects().length > 0
       && win.offsetParent === document.querySelector(".desktop");
   }
+  /**
+   * @param {any} win
+   * @returns {any}
+   */
   function snapshot(win) {
     return {
-      style: [...new Set([...properties, ...Array.from(win.style).filter((key) => key.startsWith("--finder-fit-"))])].map((key) => [key, win.style.getPropertyValue(key), win.style.getPropertyPriority(key)]),
-      data: [...new Set([...metadata, ...Object.keys(win.dataset).filter((key) => key.startsWith("finderFit"))])].map((key) => [key, win.dataset[key]]),
-      classes: presentation.map((key) => [key, win.classList.contains(key)]),
+      style: [...new Set([...properties, ...Array.from(win.style).filter((/** @type {any} */ key) => key.startsWith("--finder-fit-"))])].map((/** @type {any} */ key) => [key, win.style.getPropertyValue(key), win.style.getPropertyPriority(key)]),
+      data: [...new Set([...metadata, ...Object.keys(win.dataset).filter((/** @type {any} */ key) => key.startsWith("finderFit"))])].map((/** @type {any} */ key) => [key, win.dataset[key]]),
+      classes: presentation.map((/** @type {any} */ key) => [key, win.classList.contains(key)]),
     };
   }
-  const signature = (win) => JSON.stringify(snapshot(win));
+  const signature = (/** @type {any} */ win) => JSON.stringify(snapshot(win));
+  /**
+   * @param {any} win
+   * @param {any} state
+   * @returns {any}
+   */
   function restore(win, state) {
     // Invalidate any deferred system placement before putting the exact frame back.
     placeWindowForExplicitLayout(win, {}, { userPositioned: true });
@@ -232,33 +307,52 @@
     }
     for (const [key, value] of state.classes) win.classList.toggle(key, value);
   }
+  /**
+   * @param {any} win
+   * @returns {any}
+   */
   function forget(win) {
     records.get(win)?.watcher.disconnect();
     records.delete(win);
     if (lastTurn?.win === win) lastTurn = null;
   }
+  /**
+   * @param {any} win
+   * @param {any} checkGeometry
+   * @returns {any}
+   */
   function recordFor(win, checkGeometry = true) {
     const record = records.get(win);
     if (!record) return null;
     if (!eligible(win) || record.signature !== signature(win)
-      || (checkGeometry && ["left", "top", "width", "height"].some((key) => Math.abs(localFrame(win)[key] - record.frame[key]) > 2))) { forget(win); return null; }
+      || (checkGeometry && ["left", "top", "width", "height"].some((/** @type {any} */ key) => Math.abs(localFrame(win)[key] - record.frame[key]) > 2))) { forget(win); return null; }
     return record;
   }
+  /**
+   * @param {any} win
+   * @param {any} history
+   * @param {any} layout
+   * @returns {any}
+   */
   function remember(win, history, layout) {
     forget(win);
-    const watcher = new MutationObserver((changes) => {
+    const watcher = new MutationObserver((/** @type {any} */ changes) => {
       // A close/reopen in one task still invalidates the old window history.
-      const leftDesk = changes.some((change) => change.attributeName === "class"
+      const leftDesk = changes.some((/** @type {any} */ change) => change.attributeName === "class"
         && /(?:^|\s)is-(?:hidden|app-hidden|minimized|fullscreen)(?:\s|$)/.test(change.oldValue || ""));
       if (leftDesk || !eligible(win) || records.get(win)?.signature !== signature(win)) forget(win);
     });
     const record = { history: history.slice(-20), layout, signature: signature(win), frame: localFrame(win), watcher };
     records.set(win, record);
-    watcher.observe(win, { attributes: true, attributeOldValue: true, attributeFilter: ["style", "class", ...metadata.map((key) => `data-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`)] });
+    watcher.observe(win, { attributes: true, attributeOldValue: true, attributeFilter: ["style", "class", ...metadata.map((/** @type {any} */ key) => `data-${key.replace(/[A-Z]/g, (/** @type {any} */ letter) => `-${letter.toLowerCase()}`)}`)] });
     return record;
   }
+  /**
+   * @param {any} win
+   * @returns {any}
+   */
   function areaFor(win) {
-    const desktop = document.querySelector(".desktop");
+    const desktop = /** @type {HTMLElement} */ (document.querySelector(".desktop"));
     if (!desktop || win.offsetParent !== desktop) return null;
     const rect = desktop.getBoundingClientRect();
     const view = window.visualViewport;
@@ -278,6 +372,10 @@
     return { left: left - rect.left - desktop.clientLeft + desktop.scrollLeft,
       top: top - rect.top - desktop.clientTop + desktop.scrollTop, width: right - left, height: bottom - top };
   }
+  /**
+   * @param {any} win
+   * @returns {any}
+   */
   function localFrame(win) {
     const box = win.getBoundingClientRect();
     const parent = win.offsetParent;
@@ -285,6 +383,11 @@
     return { left: box.left - base.left - parent.clientLeft + parent.scrollLeft,
       top: box.top - base.top - parent.clientTop + parent.scrollTop, width: box.width, height: box.height };
   }
+  /**
+   * @param {any} win
+   * @param {any} action
+   * @returns {any}
+   */
   function target(win, action) {
     if (!isResizableWindow(win)) return null;
     const area = areaFor(win);
@@ -298,6 +401,11 @@
   }
   // The modern Center verb repositions without resizing, so this reads the live
   // frame and only clamps what a smaller work area cannot hold.
+  /**
+   * @param {any} win
+   * @param {any} area
+   * @returns {any}
+   */
   function centeredFrame(win, area) {
     if (!validRect(area)) return null;
     const frame = localFrame(win);
@@ -314,13 +422,22 @@
       height,
     };
   }
+  /**
+   * @param {any} win
+   * @param {any} frame
+   * @returns {any}
+   */
   function writeFrame(win, frame) {
     if (win.classList.contains("is-collapsed")) toggleCollapsed(win);
     win.style.removeProperty("bottom");
     placeWindowForExplicitLayout(win, { ...frame, maxHeight: frame.height }, { userPositioned: true });
     const actual = localFrame(win);
-    return ["left", "top", "width", "height"].every((key) => Math.abs(actual[key] - frame[key]) <= 2);
+    return ["left", "top", "width", "height"].every((/** @type {any} */ key) => Math.abs(actual[key] - frame[key]) <= 2);
   }
+  /**
+   * @param {any} win
+   * @returns {any}
+   */
   function moveIntoView(win) {
     const frame = localFrame(win);
     const next = reachableFrame(frame, areaFor(win));
@@ -334,9 +451,13 @@
     markWindowUserPositioned(win);
     return true;
   }
+  /**
+   * @param {any} win
+   * @returns {any}
+   */
   function committed(win) {
-    focusWindow(win);
-    scheduleWorkingSessionSave?.();
+    window.AISystem6WindowManager.focusWindow(win);
+    window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
     // Existing canvas owners observe their size. Do not rerender the document.
     win.dispatchEvent(new CustomEvent("ai-system6-window-arranged", { bubbles: true }));
   }
@@ -346,44 +467,65 @@
   const pairs = new Set();
   const relationFrames = new Map();
   let relationBusy = false;
+  /** @type {any} */
   let separatorDrag = null;
   function relationState() {
     return { slides: [...slides].map(([win, value]) => [win, { ...value }]),
-      pairs: [...pairs].map((pair) => ({ ...pair, wins: [...pair.wins] })) };
+      pairs: [...pairs].map((/** @type {any} */ pair) => ({ ...pair, wins: [...pair.wins] })) };
   }
+  /**
+   * @param {any} windows
+   * @returns {any}
+   */
   function clearRelations(windows) {
     for (const win of windows) slides.delete(win);
-    for (const pair of [...pairs]) if (pair.wins.some((win) => windows.includes(win))) pairs.delete(pair);
+    for (const pair of [...pairs]) if (pair.wins.some((/** @type {any} */ win) => windows.includes(win))) pairs.delete(pair);
   }
+  /** @param {any} state @param {any[]} [group] */
   function restoreRelations(state, group = [...relationFrames.keys()]) {
     clearRelations(group);
     for (const [win, value] of state.slides) if (win.isConnected) slides.set(win, { ...value });
-    for (const pair of state.pairs) if (pair.wins.every((win) => win.isConnected)) pairs.add({ ...pair, wins: [...pair.wins] });
+    for (const pair of state.pairs) if (pair.wins.every((/** @type {any} */ win) => win.isConnected)) pairs.add({ ...pair, wins: [...pair.wins] });
     renderRelations();
   }
+  /**
+   * @param {any} win
+   * @returns {any}
+   */
   function arrangementSpec(win) {
     const css = getComputedStyle(win);
     return { minWidth: Math.max(1, parseFloat(css.minWidth) || 1),
       minHeight: Math.max(1, parseFloat(css.minHeight) || 1, win.querySelector(":scope > .title-bar").getBoundingClientRect().height + 48),
       aspect: typeof aspectRatioForWindow === "function" ? aspectRatioForWindow(win) : 0 };
   }
+  /**
+   * @param {any} wins
+   * @param {any} area
+   * @param {any} ratio
+   * @returns {any}
+   */
   function pairFrames(wins, area, ratio = 0.5) {
-    if (!validRect(area) || wins.some((win) => !isResizableWindow(win))) return null;
+    if (!validRect(area) || wins.some((/** @type {any} */ win) => !isResizableWindow(win))) return null;
     const vertical = area.height > area.width;
     const gap = 8;
     const specs = wins.map(arrangementSpec);
     const length = (vertical ? area.height : area.width) - gap;
     const cross = vertical ? area.width : area.height;
-    const minima = specs.map((s) => vertical ? Math.max(s.minHeight, s.aspect ? s.minWidth / s.aspect : 0)
+    const minima = specs.map((/** @type {any} */ s) => vertical ? Math.max(s.minHeight, s.aspect ? s.minWidth / s.aspect : 0)
       : Math.max(s.minWidth, s.aspect ? s.minHeight * s.aspect : 0));
-    if (length < minima[0] + minima[1] || specs.some((s) => cross < (vertical ? s.minWidth : s.minHeight))) return null;
+    if (length < minima[0] + minima[1] || specs.some((/** @type {any} */ s) => cross < (vertical ? s.minWidth : s.minHeight))) return null;
     const first = clamp(Math.round(length * ratio), Math.ceil(minima[0]), Math.floor(length - minima[1]));
     const cells = vertical
       ? [{ ...area, height: first }, { ...area, top: area.top + first + gap, height: length - first }]
       : [{ ...area, width: first }, { ...area, left: area.left + first + gap, width: length - first }];
-    const frames = cells.map((cell, i) => targetFrame("fill", cell, specs[i]));
+    const frames = cells.map((/** @type {any} */ cell, /** @type {any} */ i) => targetFrame("fill", cell, specs[i]));
     return frames.every(Boolean) ? { frames, vertical, ratio: first / length, first, length, gap } : null;
   }
+  /**
+   * @param {any} win
+   * @param {any} side
+   * @returns {any}
+   */
   function slideFrame(win, side) {
     const area = areaFor(win);
     if (!validRect(area)) return null;
@@ -395,35 +537,56 @@
     const cell = { left: side === "left" ? area.left : area.left + area.width - width, top: area.top, width, height };
     return isResizableWindow(win) ? targetFrame("fill", cell, spec) : cell;
   }
+  /**
+   * @param {any} wins
+   * @returns {any}
+   */
   function relationWindows(wins) {
     const group = new Set(wins);
-    for (const pair of pairs) if (pair.wins.some((win) => group.has(win))) pair.wins.forEach((win) => group.add(win));
+    for (const pair of pairs) if (pair.wins.some((/** @type {any} */ win) => group.has(win))) pair.wins.forEach((/** @type {any} */ win) => group.add(win));
     return [...group];
   }
+  /**
+   * @param {any} wins
+   * @param {any} apply
+   * @param {any} after
+   * @returns {any}
+   */
   function transact(wins, apply, after) {
     const group = relationWindows([...new Set(wins)]);
-    if (group.some((win) => !eligible(win))) return result(false, "unavailable");
+    if (group.some((/** @type {any} */ win) => !eligible(win))) return result(false, "unavailable");
     const relations = relationState();
-    const batch = group.map((win) => ({ win, state: snapshot(win), history: [...(recordFor(win)?.history || [])], layout: recordFor(win)?.layout || null }));
-    batch.relations = { slides: relations.slides.filter(([win]) => group.includes(win)),
-      pairs: relations.pairs.filter((pair) => pair.wins.some((win) => group.includes(win))) };
+    const batch = group.map((/** @type {any} */ win) => ({ win, state: snapshot(win), history: [...(recordFor(win)?.history || [])], layout: recordFor(win)?.layout || null }));
+    /** @type {any} */ (batch).relations = { slides: relations.slides.filter(([win]) => group.includes(win)),
+      pairs: relations.pairs.filter((/** @type {any} */ pair) => pair.wins.some((/** @type {any} */ win) => group.includes(win))) };
     relationBusy = true;
-    batch.forEach(({ win }) => forget(win));
+    batch.forEach((/** @type {any} */ entry) => { const { win } = entry; forget(win); });
     try {
       if (apply() === false) throw new Error("Arrangement rejected");
       after?.();
       renderRelations();
-      batch.forEach(({ win, state, history, layout }) => remember(win, [...history, { state, layout, batch }], null));
-      group.forEach((win) => win.dispatchEvent(new CustomEvent("ai-system6-window-arranged", { bubbles: true })));
-      scheduleWorkingSessionSave?.(); updateMenuState?.();
+      batch.forEach((/** @type {any} */ entry) => {
+        const { win, state, history, layout } = entry;
+        remember(win, [...history, { state, layout, batch }], null);
+      });
+      group.forEach((/** @type {any} */ win) => win.dispatchEvent(new CustomEvent("ai-system6-window-arranged", { bubbles: true })));
+      window.AISystem6WorkingSession.scheduleWorkingSessionSave?.(); updateMenuState?.();
       return result(true);
     } catch (error) {
-      batch.forEach(({ win, state }) => restore(win, state));
+      batch.forEach((/** @type {any} */ entry) => { const { win, state } = entry; restore(win, state); });
       restoreRelations(relations);
-      batch.forEach(({ win, history, layout }) => { if (history.length) remember(win, history, layout); });
+      batch.forEach((/** @type {any} */ entry) => {
+        const { win, history, layout } = entry;
+        if (history.length) remember(win, history, layout);
+      });
       return result(false, "rejected");
     } finally { relationBusy = false; }
   }
+  /**
+   * @param {any} win
+   * @param {any} side
+   * @returns {any}
+   */
   function slide(win, side) {
     if (!["left", "right"].includes(side) || !eligible(win) || win.classList.contains("is-collapsed")) return result(false, "unavailable");
     const frame = slideFrame(win, side);
@@ -444,42 +607,65 @@
       slides.set(win, { side, home, homeFrame, hidden: false });
     });
   }
+  /**
+   * @param {any} win
+   * @param {any} hidden
+   * @returns {any}
+   */
+  /** @param {any} win @param {any} hidden */
   function slideVisibility(win, hidden) {
     const value = slides.get(win);
     if (!value) return result(false, "unavailable");
-    const returnToTab = document.activeElement?.dataset?.slideTab === win.dataset.window || win.contains(document.activeElement);
+    const active = /** @type {HTMLElement | null} */ (document.activeElement);
+    const returnToTab = active?.dataset?.slideTab === win.dataset.window || win.contains(active);
     const outcome = transact([win], () => true, () => { value.hidden = hidden; });
-    if (outcome.ok && !hidden) focusWindow(win);
+    if (outcome.ok && !hidden) window.AISystem6WindowManager.focusWindow(win);
     if (outcome.ok && hidden) {
-      if (returnToTab) document.querySelector(`[data-slide-tab="${win.dataset.window}"]`)?.focus();
+      if (returnToTab) /** @type {HTMLElement | null} */ (document.querySelector(`[data-slide-tab="${win.dataset.window}"]`))?.focus();
       refreshApplicationLifecycle?.();
     }
     return outcome;
   }
+  /**
+   * @param {any} win
+   * @param {any} keepPosition
+   * @returns {any}
+   */
   function exitSlide(win, keepPosition = false) {
     const value = slides.get(win);
     if (!value) return result(false, "unavailable");
     return transact([win], () => { if (!keepPosition) restore(win, value.home); return true; }, () => { slides.delete(win); });
   }
+  /**
+   * @param {any} first
+   * @param {any} second
+   * @returns {any}
+   */
   function split(first, second) {
     const wins = [first, second];
-    if (!first || !second || first === second || wins.some((win) => !eligible(win) || win.classList.contains("is-collapsed")
+    if (!first || !second || first === second || wins.some((/** @type {any} */ win) => !eligible(win) || win.classList.contains("is-collapsed")
       || (typeof applicationWindowPresentation === "function" && !["open", "slide-hidden"].includes(applicationWindowPresentation(win))))) return result(false, "unavailable");
     const plan = pairFrames(wins, areaFor(first));
     if (!plan) return result(false, "noRoom");
-    return transact(wins, () => wins.every((win, i) => writeFrame(win, plan.frames[i])), () => {
+    return transact(wins, () => wins.every((/** @type {any} */ win, /** @type {any} */ i) => writeFrame(win, plan.frames[i])), () => {
       clearRelations(wins); pairs.add({ wins, ratio: plan.ratio });
     });
   }
+  /** @param {any} win */
   async function chooseSplit(win) {
     const before = signature(win);
     await ensureLazySystemModule("app/features/window-browse.js", "AISystem6WindowBrowseLoaded");
     if (!eligible(win) || signature(win) !== before) return;
-    window.AISystem6WindowBrowse?.open({ filterEntries: (entry) => {
-      const other = getWindow(entry.name);
+    window.AISystem6WindowBrowse?.open({ filterEntries: (/** @type {any} */ entry) => {
+      const other = AISystem6WindowManager.getWindow(entry.name);
       return other !== win && entry.state === "open" && eligible(other) && !!pairFrames([win, other], areaFor(win));
-    }, onSelect: (name) => { if (eligible(win) && signature(win) === before) split(win, getWindow(name)); } });
+    }, onSelect: (/** @type {any} */ name) => { if (eligible(win) && signature(win) === before) split(win, AISystem6WindowManager.getWindow(name)); } });
   }
+  /**
+   * @param {any} win
+   * @param {any} restoreHome
+   * @returns {any}
+   */
   function detach(win, restoreHome = false) {
     if (relationBusy) return;
     if (separatorDrag?.pair.wins.includes(win)) cancelSeparator();
@@ -489,8 +675,8 @@
     renderRelations();
   }
   function renderRelations() {
-    document.querySelectorAll("[data-slide-tab], [data-split-separator]").forEach((node) => node.remove());
-    const desktop = document.querySelector(".desktop");
+    document.querySelectorAll("[data-slide-tab], [data-split-separator]").forEach((/** @type {any} */ node) => node.remove());
+    const desktop = /** @type {HTMLElement} */ (document.querySelector(".desktop"));
     for (const win of relationFrames.keys()) {
       if (!slides.has(win)) { win.classList.remove("is-slide-hidden"); delete win.dataset.windowSlide; setWindowLayerZ(win, Number(win.style.zIndex)); }
     }
@@ -502,8 +688,8 @@
       const tab = document.createElement("button");
       tab.type = "button"; tab.className = "window-slide-tab";
       tab.dataset.slideTab = win.dataset.window;
-      tab.textContent = value.hidden ? `${t("window_slide_show")}: ${applicationWindowTitle(win)}` : t("window_slide_hide");
-      tab.setAttribute("aria-label", `${value.hidden ? t("window_slide_show") : t("window_slide_hide")}: ${applicationWindowTitle(win)}`);
+      tab.textContent = value.hidden ? `${tr("window_slide_show")}: ${applicationWindowTitle(win)}` : tr("window_slide_hide");
+      tab.setAttribute("aria-label", `${value.hidden ? tr("window_slide_show") : tr("window_slide_hide")}: ${applicationWindowTitle(win)}`);
       const frame = localFrame(win);
       setInlineStyleValue(tab, "left", `${value.hidden ? (value.side === "left" ? frame.left : frame.left + frame.width) : (value.side === "left" ? frame.left + frame.width : frame.left)}px`);
       setInlineStyleValue(tab, "top", `${frame.top + Math.round(frame.height / 2) - 20}px`);
@@ -518,7 +704,7 @@
       if (!plan) continue;
       const grip = document.createElement("div");
       grip.className = "window-split-separator"; grip.dataset.splitSeparator = "true";
-      grip.tabIndex = 0; grip.setAttribute("role", "separator"); grip.setAttribute("aria-label", t("window_split_separator"));
+      grip.tabIndex = 0; grip.setAttribute("role", "separator"); grip.setAttribute("aria-label", tr("window_split_separator"));
       grip.setAttribute("aria-orientation", plan.vertical ? "horizontal" : "vertical");
       grip.setAttribute("aria-valuenow", String(Math.round(plan.ratio * 100)));
       const minPlan = pairFrames(pair.wins, area, 0), maxPlan = pairFrames(pair.wins, area, 1);
@@ -527,39 +713,44 @@
       Object.entries(plan.vertical ? { left: area.left, top: area.top + plan.first, width: area.width, height: plan.gap }
         : { left: area.left + plan.first, top: area.top, width: plan.gap, height: area.height }).forEach(([key, value]) => setInlineStyleValue(grip, key, `${value}px`));
       grip.dataset.axis = plan.vertical ? "y" : "x";
-      grip.addEventListener("pointerdown", (event) => {
+      grip.addEventListener("pointerdown", (/** @type {any} */ event) => {
         if (event.button !== 0) return;
         event.preventDefault();
         separatorDrag = { pair, area, plan, pointerId: event.pointerId,
-          states: pair.wins.map(snapshot), histories: pair.wins.map((win) => recordFor(win)), relations: relationState(), start: plan.vertical ? event.clientY : event.clientX, next: plan.ratio };
+          states: pair.wins.map(snapshot), histories: pair.wins.map((/** @type {any} */ win) => recordFor(win)), relations: relationState(), start: plan.vertical ? event.clientY : event.clientX, next: plan.ratio };
         pair.wins.forEach(forget);
         try { grip.setPointerCapture?.(event.pointerId); } catch {}
       });
-      grip.addEventListener("keydown", (event) => {
+      grip.addEventListener("keydown", (/** @type {any} */ event) => {
         const axisKeys = plan.vertical ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
         if (![...axisKeys, "Home"].includes(event.key)) return;
         event.preventDefault();
         const ratio = event.key === "Home" ? 0.5 : pair.ratio + (event.key === axisKeys[0] ? -1 : 1) * (event.shiftKey ? 48 : 16) / plan.length;
-        resizePair(pair, ratio); document.querySelector("[data-split-separator]")?.focus();
+        resizePair(pair, ratio); /** @type {HTMLElement | null} */ (document.querySelector("[data-split-separator]"))?.focus();
       });
-      desktop.append(grip); pair.wins.forEach((win) => relationFrames.set(win, signature(win)));
+      desktop.append(grip); pair.wins.forEach((/** @type {any} */ win) => relationFrames.set(win, signature(win)));
     }
   }
+  /**
+   * @param {any} pair
+   * @param {any} ratio
+   * @returns {any}
+   */
   function resizePair(pair, ratio) {
     const plan = pairFrames(pair.wins, areaFor(pair.wins[0]), ratio);
     if (!plan) return result(false, "noRoom");
-    return transact(pair.wins, () => pair.wins.every((win, i) => writeFrame(win, plan.frames[i])), () => { pair.ratio = plan.ratio; });
+    return transact(pair.wins, () => pair.wins.every((/** @type {any} */ win, /** @type {any} */ i) => writeFrame(win, plan.frames[i])), () => { pair.ratio = plan.ratio; });
   }
   function cancelSeparator() {
     const drag = separatorDrag; separatorDrag = null;
     if (!drag) return;
     relationBusy = true;
-    drag.pair.wins.forEach((win, i) => restore(win, drag.states[i]));
+    drag.pair.wins.forEach((/** @type {any} */ win, /** @type {any} */ i) => restore(win, drag.states[i]));
     restoreRelations(drag.relations);
-    drag.pair.wins.forEach((win, i) => { const record = drag.histories[i]; if (record?.history.length) remember(win, record.history, record.layout); });
+    drag.pair.wins.forEach((/** @type {any} */ win, /** @type {any} */ i) => { const record = drag.histories[i]; if (record?.history.length) remember(win, record.history, record.layout); });
     relationBusy = false;
   }
-  document.addEventListener("pointermove", (event) => {
+  document.addEventListener("pointermove", (/** @type {any} */ event) => {
     const drag = separatorDrag;
     if (!drag || drag.pointerId !== event.pointerId) return;
     const delta = (drag.plan.vertical ? event.clientY : event.clientX) - drag.start;
@@ -567,17 +758,17 @@
     if (!plan) return;
     drag.next = plan.ratio;
     relationBusy = true;
-    if (!drag.pair.wins.every((win, i) => writeFrame(win, plan.frames[i]))) { relationBusy = false; cancelSeparator(); return; }
-    drag.pair.wins.forEach((win) => relationFrames.set(win, signature(win)));
+    if (!drag.pair.wins.every((/** @type {any} */ win, /** @type {any} */ i) => writeFrame(win, plan.frames[i]))) { relationBusy = false; cancelSeparator(); return; }
+    drag.pair.wins.forEach((/** @type {any} */ win) => relationFrames.set(win, signature(win)));
     const grip = document.querySelector("[data-split-separator]");
     if (grip) setInlineStyleValue(grip, drag.plan.vertical ? "top" : "left", `${(drag.plan.vertical ? drag.area.top : drag.area.left) + plan.first}px`);
     relationBusy = false;
   });
-  document.addEventListener("pointerup", (event) => {
+  document.addEventListener("pointerup", (/** @type {any} */ event) => {
     const drag = separatorDrag;
     if (!drag || drag.pointerId !== event.pointerId) return;
     cancelSeparator();
-    const pair = [...pairs].find((p) => p.wins[0] === drag.pair.wins[0] && p.wins[1] === drag.pair.wins[1]);
+    const pair = [...pairs].find((/** @type {any} */ p) => p.wins[0] === drag.pair.wins[0] && p.wins[1] === drag.pair.wins[1]);
     if (pair && Math.abs(drag.next - drag.plan.ratio) > 0.0001) resizePair(pair, drag.next);
   });
   document.addEventListener("pointercancel", cancelSeparator);
@@ -590,13 +781,26 @@
     if (changed) renderRelations();
   }).observe(document.querySelector(".desktop") || document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style"] });
 
+  /**
+   * @param {any} batch
+   * @returns {any}
+   */
   function batchReady(batch) {
-    return batch.every((item) => recordFor(item.win)?.history.at(-1)?.batch === batch);
+    return batch.every((/** @type {any} */ item) => recordFor(item.win)?.history.at(-1)?.batch === batch);
   }
+  /**
+   * @param {any} win
+   * @returns {any}
+   */
   function canUndo(win) {
     const entry = recordFor(win)?.history.at(-1);
     return !!entry && (!entry.batch || batchReady(entry.batch));
   }
+  /**
+   * @param {any} win
+   * @param {any} action
+   * @returns {any}
+   */
   function available(win, action) {
     if (!eligible(win)) return false;
     if (action === "undo") return canUndo(win);
@@ -608,7 +812,7 @@
     if (action === "splitChoose") return !win.classList.contains("is-collapsed") && isResizableWindow(win);
     if (action === "pinRestore") return !!window.AISystem6WindowPinControls?.isSuspended();
     if (action === "pinClear" && window.AISystem6WindowPinControls?.isSuspended()) return true;
-    if (["pinSuspend", "pinClear", "pinList"].includes(action)) return !!window.AISystem6WindowPinControls?.entries().length;
+    if (["pinSuspend", "pinClear", "pinList"].includes(action)) return !!window.AISystem6WindowPinControls?.entries?.().length;
     if (action === "shade") return !win.classList.contains("is-collapsed");
     if (action === "expand") return win.classList.contains("is-collapsed");
     if (action === "pin" || action === "unpin") return typeof canPinWindow === "function" && canPinWindow(win)
@@ -617,11 +821,15 @@
     if (hasSlot(action)) return !!target(win, action);
     return ["recover", "menu", "up", "down"].includes(action);
   }
+  /**
+   * @param {any} windows
+   * @returns {any}
+   */
   function tile(windows) {
     const group = [...new Set(windows)];
-    if (!group.length || group.some((win) => !eligible(win) || win.classList.contains("is-collapsed")
+    if (!group.length || group.some((/** @type {any} */ win) => !eligible(win) || win.classList.contains("is-collapsed")
       || (typeof applicationWindowPresentation === "function" && applicationWindowPresentation(win) !== "open"))) return result(false, "unavailable");
-    const specs = group.map((win) => {
+    const specs = group.map((/** @type {any} */ win) => {
       const frame = localFrame(win);
       const css = getComputedStyle(win);
       return { fixed: !isResizableWindow(win), width: frame.width, height: frame.height,
@@ -631,36 +839,44 @@
     });
     const frames = tileFrames(specs, areaFor(group[0]));
     if (!frames) {
-      setStatus(t("windows_tile_no_room"));
+      setStatus(tr("windows_tile_no_room"));
       return { ok: false, reason: "noRoom" };
     }
-    if (group.every((win, index) => {
+    if (group.every((/** @type {any} */ win, /** @type {any} */ index) => {
       const frame = localFrame(win);
-      return ["left", "top", "width", "height"].every((key) => Math.abs(frame[key] - frames[index][key]) < 1);
+      return ["left", "top", "width", "height"].every((/** @type {any} */ key) => Math.abs(frame[key] - frames[index][key]) < 1);
     })) return result(true);
-    const batch = group.map((win) => ({ win, state: snapshot(win),
+    const batch = group.map((/** @type {any} */ win) => ({ win, state: snapshot(win),
       history: [...(recordFor(win)?.history || [])], layout: recordFor(win)?.layout || null }));
     const tileRelations = relationState();
-    batch.relations = { slides: tileRelations.slides.filter(([win]) => group.includes(win)),
-      pairs: tileRelations.pairs.filter((pair) => pair.wins.every((win) => group.includes(win))) };
-    batch.forEach(({ win }) => forget(win));
+    /** @type {any} */ (batch).relations = { slides: tileRelations.slides.filter(([win]) => group.includes(win)),
+      pairs: tileRelations.pairs.filter((/** @type {any} */ pair) => pair.wins.every((/** @type {any} */ win) => group.includes(win))) };
+    batch.forEach((/** @type {any} */ entry) => { const { win } = entry; forget(win); });
     try {
       for (let index = 0; index < group.length; index++) {
         if (!writeFrame(group[index], frames[index])) throw new Error("Window rejected tile frame");
       }
     } catch (error) {
-      batch.forEach(({ win, state }) => restore(win, state));
-      batch.forEach(({ win, history, layout }) => { if (history.length) remember(win, history, layout); });
+      batch.forEach((/** @type {any} */ entry) => { const { win, state } = entry; restore(win, state); });
+      batch.forEach((/** @type {any} */ entry) => {
+        const { win, history, layout } = entry;
+        if (history.length) remember(win, history, layout);
+      });
       return result(false, "rejected");
     }
     clearRelations(group); renderRelations();
     batch.forEach(({ win, state, history, layout }) => remember(win, [...history, { state, layout, batch }], null));
-    group.forEach((win) => win.dispatchEvent(new CustomEvent("ai-system6-window-arranged", { bubbles: true })));
-    scheduleWorkingSessionSave?.();
+    group.forEach((/** @type {any} */ win) => win.dispatchEvent(new CustomEvent("ai-system6-window-arranged", { bubbles: true })));
+    window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
     updateMenuState?.();
-    setStatus(t("windows_tiled"));
+    setStatus(tr("windows_tiled"));
     return result(true);
   }
+  /**
+   * @param {any} win
+   * @param {any} action
+   * @returns {any}
+   */
   function dispatch(win, action) {
     closeMenu(false);
     if (!eligible(win)) return result(false, "unavailable");
@@ -672,18 +888,18 @@
       const previous = document.activeElement;
       ensureLazySystemModule("app/core/window-peek.js", "AISystem6WindowPeekLoaded").then(() => {
         if (!win.isConnected || !win.classList.contains("is-collapsed")) return;
-        window.AISystem6WindowPeek?.show(win, previous);
-        const escape = (event) => { if (event.key === "Escape") { previous?.focus?.({ preventScroll: true }); document.removeEventListener("keydown", escape); } };
+        /** @type {any} */ (window.AISystem6WindowPeek)?.show?.(win, previous);
+        const escape = (/** @type {any} */ event) => { if (event.key === "Escape") { /** @type {any} */ (previous)?.focus?.({ preventScroll: true }); document.removeEventListener("keydown", escape); } };
         document.addEventListener("keydown", escape);
       });
       return result(true);
     }
     if (["pinSuspend", "pinRestore", "pinClear"].includes(action)) {
-      window.AISystem6WindowPinControls?.[({ pinSuspend: "suspend", pinRestore: "restore", pinClear: "clear" })[action]]();
+      /** @type {any} */ (window.AISystem6WindowPinControls)?.[/** @type {any} */ ({ pinSuspend: "suspend", pinRestore: "restore", pinClear: "clear" })[action]]();
       updateMenuState?.(); return result(true);
     }
     if (action === "pinList") {
-      ensureLazySystemModule("app/features/window-browse.js", "AISystem6WindowBrowseLoaded").then(() => window.AISystem6WindowBrowse?.open({ filterEntries: (entry) => entry.pinned }));
+      ensureLazySystemModule("app/features/window-browse.js", "AISystem6WindowBrowseLoaded").then(() => window.AISystem6WindowBrowse?.open({ filterEntries: (/** @type {any} */ entry) => entry.pinned }));
       return result(true);
     }
     // Pin is stack ownership, not a layout slot. It must survive arrange /
@@ -701,10 +917,10 @@
       if (!canUndo(win)) return result(false, "stale");
       const batch = record.history.at(-1).batch;
       if (batch) {
-        batch.forEach((item) => forget(item.win));
-        batch.forEach((item) => restore(item.win, item.state));
-        if (batch.relations) restoreRelations(batch.relations, batch.map((item) => item.win));
-        batch.forEach((item) => { if (item.history.length) remember(item.win, item.history, item.layout); });
+        batch.forEach((/** @type {any} */ item) => forget(item.win));
+        batch.forEach((/** @type {any} */ item) => restore(item.win, item.state));
+        if (batch.relations) restoreRelations(batch.relations, batch.map((/** @type {any} */ item) => item.win));
+        batch.forEach((/** @type {any} */ item) => { if (item.history.length) remember(item.win, item.history, item.layout); });
         committed(win);
         updateMenuState?.();
         return result(true);
@@ -722,15 +938,16 @@
     const previousLayout = record?.layout || null;
     const history = [...(record?.history || [])];
     let layout = null;
+    /** @type {any} */
     let frame = null;
     if (hasSlot(action)) {
       frame = target(win, action);
       if (!frame) return result(false, "noRoom");
-      if (!win.classList.contains("is-collapsed") && ["left", "top", "width", "height"].every((key) => Math.abs(localFrame(win)[key] - frame[key]) < 1)) return result(true);
+      if (!win.classList.contains("is-collapsed") && ["left", "top", "width", "height"].every((/** @type {any} */ key) => Math.abs(localFrame(win)[key] - frame[key]) < 1)) return result(true);
       layout = action;
     } else if (!["shade", "expand", "recover"].includes(action)) return result(false, "unavailable");
     if ((action === "shade") === win.classList.contains("is-collapsed") && ["shade", "expand"].includes(action)) return result(true);
-    if (slides.has(win) || [...pairs].some((pair) => pair.wins.includes(win))) {
+    if (slides.has(win) || [...pairs].some((/** @type {any} */ pair) => pair.wins.includes(win))) {
       return transact([win], () => {
         if (frame) return writeFrame(win, frame);
         if (action === "shade" || action === "expand") toggleCollapsed(win);
@@ -743,7 +960,7 @@
       if (frame && !writeFrame(win, frame)) {
         restore(win, before);
         if (history.length) remember(win, history, previousLayout);
-        scheduleWorkingSessionSave?.();
+        window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
         return result(false, "rejected");
       }
       if (action === "shade" || action === "expand") toggleCollapsed(win);
@@ -756,11 +973,12 @@
       forget(win);
       restore(win, before);
       if (history.length) remember(win, history, previousLayout);
-      scheduleWorkingSessionSave?.();
+      window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
       console.warn("WindowShade arrangement rolled back", error);
       return result(false, "rejected");
     }
   }
+  /** @param {any} win @param {string} key @param {number} [at] */
   function direction(win, key, at = performance.now()) {
     if (!["left", "right", "up", "down"].includes(key)) return result(false, "unavailable");
     const record = recordFor(win);
@@ -775,6 +993,10 @@
     lastTurn = outcome.ok && (key === "left" || key === "right") ? { win, direction: key, at } : null;
     return outcome;
   }
+  /**
+   * @param {any} restoreFocus
+   * @returns {any}
+   */
   function closeMenu(restoreFocus = true) {
     if (!menu) return;
     const activeWasMenu = menu.contains(document.activeElement);
@@ -784,10 +1006,15 @@
     if (restoreFocus && activeWasMenu && previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     previousFocus = null;
   }
+  /**
+   * @param {any} win
+   * @param {any} [point]
+   * @returns {any}
+   */
   function openMenu(win, point = {}) {
     closeMenu();
     if (!eligible(win)) return result(false, "unavailable");
-    focusWindow(win);
+    window.AISystem6WindowManager.focusWindow(win);
     previousFocus = document.activeElement;
     menuWindow = win;
     menu = document.createElement("div");
@@ -814,13 +1041,13 @@
       button.addEventListener("click", () => { closeMenu(); dispatch(win, action); });
       panel.append(button);
     }
-    panel.addEventListener("keydown", (event) => {
+    panel.addEventListener("keydown", (/** @type {any} */ event) => {
       const buttons = [...panel.querySelectorAll("button:not(:disabled)")];
-      const index = buttons.indexOf(document.activeElement);
+      const index = buttons.indexOf(/** @type {Element} */ (document.activeElement));
       const next = event.key === "ArrowDown" ? (index + 1) % buttons.length
         : event.key === "ArrowUp" ? (index - 1 + buttons.length) % buttons.length
           : event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : -1;
-      if (next >= 0) { event.preventDefault(); event.stopPropagation(); buttons[next]?.focus(); }
+      if (next >= 0) { event.preventDefault(); event.stopPropagation(); /** @type {HTMLElement | undefined} */ (buttons[next])?.focus(); }
       if (event.key === "Escape" || event.key === "Tab") { event.preventDefault(); event.stopPropagation(); closeMenu(); }
     });
     menu.append(panel);
@@ -829,7 +1056,7 @@
     const box = panel.getBoundingClientRect();
     setInlineStyleValue(menu, "left", `${clamp(finite(point.x) ? point.x : bar.left, 8, Math.max(8, window.innerWidth - box.width - 8))}px`);
     setInlineStyleValue(menu, "top", `${clamp(finite(point.y) ? point.y : bar.bottom, 8, Math.max(8, window.innerHeight - box.height - 8))}px`);
-    panel.querySelector("button:not(:disabled)")?.focus();
+    /** @type {HTMLElement | null} */ (panel.querySelector("button:not(:disabled)"))?.focus();
     return result(true);
   }
   function reflow() {
@@ -852,8 +1079,8 @@
       else {
         const before = pair.wins.map(snapshot);
         pair.wins.forEach(forget);
-        if (pair.wins.every((win, i) => writeFrame(win, plan.frames[i]))) pair.ratio = plan.ratio;
-        else { pair.wins.forEach((win, i) => restore(win, before[i])); pairs.delete(pair); }
+        if (pair.wins.every((/** @type {any} */ win, /** @type {any} */ i) => writeFrame(win, plan.frames[i]))) pair.ratio = plan.ratio;
+        else { pair.wins.forEach((/** @type {any} */ win, /** @type {any} */ i) => restore(win, before[i])); pairs.delete(pair); }
       }
     }
     renderRelations();
@@ -861,15 +1088,15 @@
       const record = recordFor(win, false);
       if (!record?.layout) continue;
       const frame = target(win, record.layout);
-      if (!frame) { forget(win); moveIntoView(win); scheduleWorkingSessionSave?.(); continue; }
+      if (!frame) { forget(win); moveIntoView(win); window.AISystem6WorkingSession.scheduleWorkingSessionSave?.(); continue; }
       const before = snapshot(win);
       forget(win);
       if (writeFrame(win, frame)) remember(win, record.history, record.layout);
       else { restore(win, before); moveIntoView(win); }
-      scheduleWorkingSessionSave?.();
+      window.AISystem6WorkingSession.scheduleWorkingSessionSave?.();
     }
   }
-  document.addEventListener("pointerdown", (event) => {
+  document.addEventListener("pointerdown", (/** @type {any} */ event) => {
     if (menu && !menu.contains(event.target)) closeMenu(false);
     if (!gesturesEnabled || event.button !== 0) { flickTrack = null; clearFlickOutline(); return; }
     const bar = blankTitleBar(event.target);
@@ -893,6 +1120,11 @@
   }, true);
   // WM6: the candidate an owned title-bar drag is heading for, computed by the
   // same rule the release uses so the preview and the commit cannot disagree.
+  /**
+   * @param {any} track
+   * @param {any} event
+   * @returns {any}
+   */
   function flickCandidate(track, event) {
     const win = track.win;
     if (!eligible(win)) return null;
@@ -915,19 +1147,29 @@
   // undo entry. Only the eras whose own chrome draws a dotted frame preview get
   // one (native-window-outline); a live-resize era keeps its own material and
   // is never handed a borrowed spring.
+  /** @type {any} */
   let flickOutline = null;
+  /** @type {any} */
   let gestureHint = null;
   let edgeTimer = 0;
+  /**
+   * @param {any} track
+   * @returns {any}
+   */
   function edgeCandidate(track) {
     if (window.AISystem6WindowShadePreferences?.get("edgeSlideOver") === false || !eligible(track.win) || track.win.classList.contains("is-collapsed")) return null;
     if (Math.hypot(track.lastX - track.x, track.lastY - track.y) < 12) return null;
-    const desktop = document.querySelector(".desktop").getBoundingClientRect();
+    const desktop = /** @type {HTMLElement} */ (document.querySelector(".desktop")).getBoundingClientRect();
     const area = areaFor(track.win);
     const x = track.lastX - desktop.left, y = track.lastY - desktop.top;
     if (y < area.top + area.height * .2 || y > area.top + area.height * .8) return null;
     const side = x <= area.left + 24 ? "left" : x >= area.left + area.width - 24 ? "right" : null;
     return side && slideFrame(track.win, side) ? side : null;
   }
+  /**
+   * @param {any} track
+   * @returns {any}
+   */
   function updateEdge(track) {
     const side = edgeCandidate(track);
     if (side === track.edge) return;
@@ -950,6 +1192,11 @@
     flickOutline = null;
     gestureHint?.remove(); gestureHint = null;
   }
+  /**
+   * @param {any} win
+   * @param {any} action
+   * @returns {any}
+   */
   function showFlickOutline(win, action) {
     clearFlickOutline();
     if (!win || !action) return;
@@ -960,17 +1207,17 @@
       flickOutline.className = "window-arrangement-outline";
       flickOutline.dataset.windowOutlineAction = action;
       flickOutline.setAttribute("aria-hidden", "true");
-      document.querySelector(".desktop").append(flickOutline);
+      /** @type {HTMLElement} */ (document.querySelector(".desktop")).append(flickOutline);
       Object.entries(frame).forEach(([key, value]) => setInlineStyleValue(flickOutline, key, `${value}px`));
     }
     gestureHint = document.createElement("div"); gestureHint.className = "window-gesture-hint";
     gestureHint.setAttribute("role", "status");
-    gestureHint.textContent = side ? t("window_slide_release") : `${t("window_gesture_release")}: ${label(action)}`;
+    gestureHint.textContent = side ? tr("window_slide_release") : `${tr("window_gesture_release")}: ${label(action)}`;
     document.body.append(gestureHint);
     setInlineStyleValue(gestureHint, "left", `${clamp((flickTrack?.lastX || 12) + 12, 12, window.innerWidth - gestureHint.offsetWidth - 12)}px`);
     setInlineStyleValue(gestureHint, "top", `${clamp((flickTrack?.lastY || 40) + 20, 12, window.innerHeight - gestureHint.offsetHeight - 12)}px`);
   }
-  document.addEventListener("pointermove", (event) => {
+  document.addEventListener("pointermove", (/** @type {any} */ event) => {
     if (!flickTrack || flickTrack.pointerId !== event.pointerId) return;
     flickTrack.lastX = event.clientX;
     flickTrack.lastY = event.clientY;
@@ -983,6 +1230,10 @@
     if (action) showFlickOutline(flickTrack.win, action);
     else clearFlickOutline();
   }, true);
+  /**
+   * @param {any} event
+   * @returns {any}
+   */
   function settleFlick(event) {
     const track = flickTrack;
     flickTrack = null;
@@ -1003,7 +1254,7 @@
   document.addEventListener("pointerup", settleFlick);
   document.addEventListener("pointercancel", () => { flickTrack = null; clearFlickOutline(); }, true);
   document.addEventListener("lostpointercapture", () => { flickTrack = null; clearFlickOutline(); }, true);
-  document.addEventListener("wheel", (event) => {
+  document.addEventListener("wheel", (/** @type {any} */ event) => {
     if (!gesturesEnabled) return;
     const bar = blankTitleBar(event.target);
     const win = bar?.parentElement;
@@ -1029,7 +1280,7 @@
     if (typeof cancelAllWindowPeeks === "function") cancelAllWindowPeeks();
     dispatch(win, action);
   }, { capture: true, passive: false });
-  document.addEventListener("keydown", (event) => {
+  document.addEventListener("keydown", (/** @type {any} */ event) => {
     if (event.key === "Escape") {
       cancelSeparator();
       cancelGesture();
@@ -1038,7 +1289,7 @@
       closeMenu();
     }
   });
-  document.addEventListener("focusin", (event) => { if (menu && !menu.contains(event.target)) closeMenu(false); });
+  document.addEventListener("focusin", (/** @type {any} */ event) => { if (menu && !menu.contains(event.target)) closeMenu(false); });
   window.addEventListener("blur", () => { cancelSeparator(); cancelGesture(); closeMenu(false); lastTurn = null; flickTrack = null; clearFlickOutline(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) { cancelSeparator(); cancelGesture(); closeMenu(false); lastTurn = null; flickTrack = null; clearFlickOutline(); } });
   document.addEventListener("ai-system6-themechange", () => { reflow(); closeMenu(); for (const win of records.keys()) forget(win); flickTrack = null; clearFlickOutline(); });
@@ -1050,20 +1301,20 @@
     if (flickTrack && (!flickTrack.win.isConnected || !desktopReady())) { flickTrack = null; clearFlickOutline(); }
   }).observe(document.querySelector(".desktop") || document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
 
-  globalThis.AISystem6WindowShade = Object.freeze({
+  /** @type {any} */ (globalThis).AISystem6WindowShade = Object.freeze({
     dispatch, direction, openMenu, closeMenu, eligible, areaFor, tile, available,
     classifyFlick, classifyWheel,
     gesturesEnabled: () => gesturesEnabled,
-    setGesturesEnabled: (value) => { gesturesEnabled = !!value; if (!gesturesEnabled) { flickTrack = null; clearFlickOutline(); } return gesturesEnabled; },
+    setGesturesEnabled: (/** @type {any} */ value) => { gesturesEnabled = !!value; if (!gesturesEnabled) { flickTrack = null; clearFlickOutline(); } return gesturesEnabled; },
     cancelInteractions: () => { cancelSeparator(); cancelGesture(); closeMenu(); },
     canUndo, slide, slideVisibility, exitSlide, split, chooseSplit, detach, pairFrames,
-    slideState: (win) => slides.get(win) || null,
-    pairState: (win) => [...pairs].find((pair) => pair.wins.includes(win)) || null,
-    isPinned: (win) => !!win && win.dataset.windowPinned === "true",
-    beginPeek: (win) => window.AISystem6WindowPeek?.beginPeek?.(win) || false,
-    endPeek: (win) => window.AISystem6WindowPeek?.endPeek?.(win) || false,
-    commitPeek: (win) => (typeof commitPeek === "function" ? commitPeek(win) : false),
-    isPeeking: (win) => window.AISystem6WindowPeek?.isWindowPeeking?.(win) || false,
+    slideState: (/** @type {any} */ win) => slides.get(win) || null,
+    pairState: (/** @type {any} */ win) => [...pairs].find((/** @type {any} */ pair) => pair.wins.includes(win)) || null,
+    isPinned: (/** @type {any} */ win) => !!win && win.dataset.windowPinned === "true",
+    beginPeek: (/** @type {any} */ win) => window.AISystem6WindowPeek?.beginPeek?.(win) || false,
+    endPeek: (/** @type {any} */ win) => window.AISystem6WindowPeek?.endPeek?.(win) || false,
+    commitPeek: (/** @type {any} */ win) => (typeof commitPeek === "function" ? commitPeek(win) : false),
+    isPeeking: (/** @type {any} */ win) => window.AISystem6WindowPeek?.isWindowPeeking?.(win) || false,
   });
-  globalThis.AISystem6WindowShadeLoaded = true;
+  /** @type {any} */ (globalThis).AISystem6WindowShadeLoaded = true;
 })();

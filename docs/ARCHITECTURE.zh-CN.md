@@ -1,9 +1,11 @@
 <!-- canonical-source: docs/ARCHITECTURE.md -->
-<!-- source-sha256: 5f8081edbbfeaefb89ebdf026eed01b099ce6a23d04258aca1dd6788f6a812e2 -->
+<!-- source-sha256: c132c5f22d16f6298f4ca1a0ceb96fecedd9d03e651cbc0aa356cc61b3ab4e47 -->
 
 > 英文版为准 ・ 仅供人类参考
 
 # 架构
+
+<!-- doc-claims: verified | audited: 2026-09-18 -->
 
 AI System 6 是一个本地优先的浏览器桌面，配有小型、无状态的 Node.js 服务。它优先
 选择可见状态、直接源码、确定性构建和狭窄边界，而不是框架机械。
@@ -33,22 +35,25 @@ flowchart TB
 
 ```text
 apps/
-  desktop/       完整浏览器产品：入口、应用、样式、数据与资产
-  server/        无状态 Node.js 桥接服务与提供商适配器
+  desktop/       完整浏览器产品与静态 web 根
+    app/         核心服务、应用、数据、生成的注册表
+    styles/      对象语法加命名的外观层
+    assets/      运行时媒体与重型惰性载荷
+  server/        无状态服务、提供商适配器、服务端本地类型
 site/            可独立部署的产品官网
 platform/
-  macos/         原生重写与 WebView 壳
-  web/           Web 发布与部署契约
-tooling/         构建器、审计、验证与发布编排
-tests/           可执行产品契约与可选浏览器诊断
-docs/            公开架构、开发与设计证据
-internal/        维护者证据、实验、归档与 vendored 源
+  macos/         原生重写与轻量 WebView 壳
+  web/           生产 Web 发布与主机契约
+tooling/         构建器、审计、验证、打包、发布
+tests/           可执行的功能与架构契约
+docs/            公开的架构、开发与设计知识
+internal/        证据、实验、归档、维护者运维
 ```
 
-`apps/desktop/index.html`、`apps/desktop/app.js` 与 `apps/desktop/styles.css` 是浏览器
-产品的明确入口。源码物理位置已经按产品边界收拢，但浏览器 URL 仍稳定保持为 `/app`、
-`/assets` 与 `/data`。生成的 `apps/desktop/app.bundle.js` 与 `apps/desktop/styles.bundle.css` 是本地构建产物，
-不是规范源码。
+`apps/desktop/index.html`、`apps/desktop/app.js` 与 `apps/desktop/styles.css` 是可检查的浏览器
+入口。生成的 `apps/desktop/app.bundle.js` 与 `apps/desktop/styles.bundle.css` 留在它们所属的桌面旁边，
+不是规范源码。面向浏览器的路径仍为 `/app`、`/assets` 与 `/data`；构建器经由唯一的物理边界
+`apps/desktop` 解析这些逻辑 URL。
 
 ### 物理路径与浏览器 URL
 
@@ -76,7 +81,7 @@ internal/        维护者证据、实验、归档与 vendored 源
 ### 外观系统
 
 `apps/desktop/styles/` 用同一套语义对象语法实现六套正式外观：System 6、Platinum、Aqua、
-Snow Leopard、Yosemite 与 Liquid Glass。外观可以改变材质与有历史依据的几何，
+Snow Leopard、Yosemite 与白露（原创的玻璃皮肤，不是 Apple 的某个时代）。外观可以改变材质与有历史依据的几何，
 但不能建立第二套产品结构，也不能悄悄改变应用状态。
 
 ### 服务端
@@ -92,7 +97,7 @@ OCR 模型、3D 渲染、演示库与其他大型能力只在被调用时加载�
 
 ## 数据与持久化
 
-- IndexedDB 拥有项目、引用、剪贴、文档与用户设置。
+- 桌面代码使用统一的 **storage port**（栈裁定 2026-11-17）。在 Apple 外壳上，原生文件存储为 primary；Web 适配器实现同一 port（IndexedDB `ai-system-6-store`，版本 1，由 port 建立）；旧的 `ai-system-6-db` 因断代而废弃。
 - 项目成品只有在用户明确操作后才导出。
 - AI 输出在用户保存、剪贴、插入或导出前都是临时的。
 - 更换模型或 embedding 提供商不需要迁移项目数据。
@@ -144,3 +149,5 @@ clone 不会宣传已知不可运行的工作流。
 - 威胁启动预算的 eager 依赖。
 
 目的不是冻结系统，而是在架构成本变成维护债之前让它可见。
+
+<!-- claim-check: tests/features/repository-layout.test.mjs | apps/desktop/assets/themes (six appearances) | .github/workflows/ci.yml (chromium + webkit smoke jobs) -->

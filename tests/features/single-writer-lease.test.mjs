@@ -3,12 +3,12 @@
 // explicitly; the old writer loses access and stops writing.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("single-writer-lease");
 const leaseSource = read("app/core/write-lease.js");
-const transactionsSource = read("app/core/storage-transactions.js");
 
 function createLeaseInstance(storage, { noBroadcastChannel = false } = {}) {
   const windowStub = {
@@ -52,7 +52,8 @@ function createLeaseInstance(storage, { noBroadcastChannel = false } = {}) {
       visibilityState: "visible",
     },
     playSystemSound: () => {},
-  });
+  })
+installTrBridge(context);;
   vm.runInContext(leaseSource, context);
   return {
     context,
@@ -90,20 +91,14 @@ function connectChannels(instances) {
   test.assert(b.lease.isReadOnly() === true, "instance B is read-only");
   test.assert(storage.has("ai-system6-write-lease"), "the lease is stored");
 
-  // B's mutating storage transactions are rejected with READ_ONLY_INSTANCE.
-  vm.runInContext(transactionsSource, b.context);
+  // B's writes are rejected at the fence with READ_ONLY_INSTANCE.
   let rejected = null;
   try {
-    await b.context.window.AISystem6StorageTransactions.runTransaction(
-      {},
-      "keyval",
-      "readwrite",
-      () => {}
-    );
+    b.lease.assertCanWrite();
   } catch (error) {
     rejected = error;
   }
-  test.assert(rejected?.code === "READ_ONLY_INSTANCE", "a read-only instance rejects mutating transactions");
+  test.assert(rejected?.code === "READ_ONLY_INSTANCE", "a read-only instance cannot claim the write fence");
 
   // B takes over: A loses the writer role and cancels its pending autosave.
   const tookOver = await b.lease.takeOver();

@@ -1,10 +1,13 @@
+// @ts-check
 (function installServiceCapabilities() {
   "use strict";
 
   const capabilities = new Map();
   const providers = new Map();
 
+  /** @param {any} [name] */
   const normalize = (name) => String(name || "").trim();
+  /** @param {any} [name] @param {any} [fallback] */
   const snapshot = (name, fallback) => {
     const current = capabilities.get(normalize(name));
     return current
@@ -12,6 +15,7 @@
       : { available: false, provider: "none", reason: fallback || "unknown-capability" };
   };
 
+  /** @param {any} [name] @param {any} [provider] */
   function registerServiceProvider(name, provider) {
     const key = normalize(name);
     if (!key || !provider || !provider.id) {
@@ -20,6 +24,7 @@
     providers.set(key, Object.freeze({ ...provider }));
   }
 
+  /** @param {any} [name] @param {any} [providerId] @param {any} [reason] */
   function setCapability(name, providerId, reason = "") {
     capabilities.set(normalize(name), {
       available: true,
@@ -28,6 +33,7 @@
     });
   }
 
+  /** @param {any} [name] @param {any} [reason] */
   function disableCapability(name, reason = "service-unavailable") {
     const current = capabilities.get(normalize(name));
     capabilities.set(normalize(name), {
@@ -37,18 +43,22 @@
     });
   }
 
+  /** @param {any} [name] */
   function getCapability(name) {
     return snapshot(name, "unknown-capability");
   }
 
+  /** @param {any} [name] */
   function capabilityAvailable(name) {
     return snapshot(name, "unknown-capability").available === true;
   }
 
+  /** @param {any} [name] @param {any} [input] */
   function requestService(name, input) {
     const capability = snapshot(name, "unknown-capability");
     if (!capability.available) {
-      const error = new Error(typeof t === "function" ? t("service_unavailable") : name);
+      /** @type {any} */
+      const error = new Error(typeof tr === "function" ? tr("service_unavailable") : name);
       error.code = capability.reason || "service-unavailable";
       error.capability = name;
       error.unavailable = true;
@@ -56,7 +66,8 @@
     }
     const provider = providers.get(normalize(name));
     if (!provider?.request) {
-      const error = new Error(typeof t === "function" ? t("service_unavailable") : name);
+      /** @type {any} */
+      const error = new Error(typeof tr === "function" ? tr("service_unavailable") : name);
       error.code = "provider-missing";
       error.capability = name;
       error.unavailable = true;

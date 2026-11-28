@@ -51,7 +51,13 @@ run(`
   window.__setVisibility = (value) => { window.__visibility = value; document.dispatchEvent(new Event("visibilitychange")); };
   // Count the paint, not updateClock itself: the real updateClock also hands
   // the tick to its subscribers, which is part of what this test checks.
-  renderSystemClock = () => { window.__clockPaints += 1; };
+  // renderSystemClock is private to its module now, so the real one runs and
+  // the paint is counted where it lands: the status clock's time text.
+  Object.defineProperty(statusClockTimeEl, "textContent", {
+    configurable: true,
+    get: () => "",
+    set: () => { window.__clockPaints += 1; },
+  });
 `);
 
 const started = await run(`

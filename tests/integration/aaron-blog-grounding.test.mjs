@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
@@ -25,8 +26,14 @@ function loadAdapter(overrides = {}) {
     URLSearchParams,
   };
   sandbox.window.AISystem6BlogRagRuntime = runtime;
-  if (overrides.ensureAaronBlogModule) sandbox.ensureAaronBlogModule = overrides.ensureAaronBlogModule;
   vm.createContext(sandbox);
+  // The desk's i18n shorthand is a hoisted function in the browser bundle; a
+  // raw world has none, so the bridge gives it `tr`, and `t` reads the
+  // product's own Simplified Chinese table — the labels asserted below are the
+  // ones that ship, not a stub in this file.
+  vm.runInContext(readFileSync(`${repoRoot}apps/desktop/app/data/translations-zh.js`, "utf8"), sandbox);
+  sandbox.t = (key) => sandbox.window.AISystem6TranslationsZh?.[key] ?? String(key);
+  installTrBridge(sandbox);
   vm.runInContext(readFileSync(`${repoRoot}apps/desktop/app/core/aaron-blog-grounding.js`, "utf8"), sandbox);
   return { api: sandbox.window.AISystem6AaronBlogGrounding, sandbox, opened };
 }
@@ -144,14 +151,21 @@ test("searchForSideAsk asks the service boundary with the post scope", async () 
 
 test("prepare falls back to the offline pack, then to the previous evidence", async () => {
   let packAvailable = true;
+  const reads = [];
   const { api } = loadAdapter({
     window: {
       // No AISystem6Capabilities: the service boundary is unreachable, which
       // is how the online path fails on this desk.
-      AISystem6AaronBlog: { ragPack: () => Promise.resolve(packAvailable ? fixturePack() : null) },
+      AISystem6AppBridgeHost: {
+        readState: (app, key) => {
+          reads.push([app, key]);
+          return Promise.resolve(packAvailable ? fixturePack() : null);
+        },
+      },
     },
   });
   const offline = await api.prepare("他 2013 年怎么看 Vista");
+  assert.deepEqual(reads[0], ["tidal-letters", "pack:rag"], "the offline pack is 潮汐信笺's own cached corpus");
   assert.equal(offline.offline, true);
   assert.equal(offline.fallback, false);
   assert.ok(offline.grounding.sourceCount > 0);
@@ -164,15 +178,26 @@ test("prepare falls back to the offline pack, then to the previous evidence", as
 });
 
 test("a chip opens the cited paragraph in 潮汐信笺, else the aaronlau.me page", async () => {
-  const revealed = [];
+  const intents = [];
+  const openedWindows = [];
   let shown = true;
   const { api, opened } = loadAdapter({
-    ensureAaronBlogModule: () => Promise.resolve(true),
-    window: { AISystem6AaronBlog: { reveal: (target) => { revealed.push(target); return Promise.resolve(shown); } } },
+    window: {
+      // 潮汐信笺 is an extracted app: the reader window takes the cited block
+      // through its own frame, and the desk opens it first.
+      AISystem6WindowManager: { openWindow: (name) => { openedWindows.push(name); return Promise.resolve(); } },
+      AISystem6AppFrames: {
+        session: (name) => (name === "aaronBlog" ? {
+          deliverIntent: (intent) => { intents.push(intent); return Promise.resolve({ ok: shown }); },
+        } : null),
+      },
+    },
   });
   const source = api.buildFromResults([{ id: "iphone-air-165", para: 2, text: "薄和轻改变的是拿在手里的感觉", url: "https://aaronlau.me/2025/09/30/", date: "2025-09-30", title: "165 克" }]).sources[0];
   assert.equal(await api.reveal(source), true);
-  assert.deepEqual({ ...revealed[0] }, { postId: "iphone-air-165", para: 2, quote: "薄和轻改变的是拿在手里的感觉" });
+  assert.deepEqual(openedWindows, ["aaronBlog"]);
+  assert.equal(intents[0].intent, "reveal");
+  assert.deepEqual({ ...intents[0].options }, { postId: "iphone-air-165", para: 2, quote: "薄和轻改变的是拿在手里的感觉" });
   assert.equal(opened.length, 0);
   shown = false;
   assert.equal(await api.reveal(source), false);
@@ -185,7 +210,6 @@ test("the adapter registers 潮汐信笺 in SideAsk's anchor registry", async ()
       AISystem6Capabilities: {
         requestService: () => Promise.resolve({ ok: true, json: () => Promise.resolve({ results: [{ id: "vista-2013", para: 0, text: "Vista", date: "2013-01-29", title: "t" }] }) }),
       },
-      AISystem6AaronBlog: { sideAskLabel: () => "潮汐信笺 / 整个博客" },
     },
   });
   const hook = sandbox.window.AISystem6SideAskAnchors.aaronBlog;

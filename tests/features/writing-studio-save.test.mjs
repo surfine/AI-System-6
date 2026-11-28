@@ -62,20 +62,23 @@ function bootSaveDesk() {
     // the real modified/input/capture listeners do not depend on that paint.
     window.updateQuestionSheetManuscriptTitle = () => {};
     playSystemSound = () => {};
-    openWindow = async (name) => { window.__opened.push(name); };
+    window.AISystem6WindowManager = { ...window.AISystem6WindowManager, openWindow: async (name) => { window.__opened.push(name); } };
     openReviewDesk = () => { window.__reviewOpens += 1; };
     unlinkTeachTextPipeline = () => {};
     syncReviewDeskFromTeachText = () => {};
     ensureFolder = () => ({ id: "folder-" + activeProjectId });
     window.AISystem6Perf = { start: () => () => {} };
     window.AISystem6DerivedIndexQueue = { afterProjectCommit: () => {} };
-    persistDeskState = async () => {
+    // persistDeskState is private to its module now, so the controlled boundary
+    // is the storage port under it: the real planner and the real commit run,
+    // and only the transaction that would reach disk is replaced. A refused or
+    // throwing transaction is what the real persistDeskState turns into false.
+    window.AISystem6StoragePort = { ...window.AISystem6StoragePort, mutateBatch: async () => {
       window.__diskCalls += 1;
-      if (window.__diskMode === "false") return false;
+      if (window.__diskMode === "false") throw Object.assign(new Error("controlled transaction refusal"), { code: "STORAGE_REFUSED" });
       if (window.__diskMode === "throw") throw new Error("controlled disk write failure");
       window.__disk = structuredClone({ projects, chatFiles });
-      return true;
-    };
+    } };
     createDocumentRevision = async () => ({ id: "revision" });
   `);
   return vmw;
@@ -84,7 +87,9 @@ function bootSaveDesk() {
 async function settleStorage(vmw) {
   // The old implementation returned before its save promise settled. Drain
   // that boundary too, so this test observes false/throw rather than racing it.
-  await vmw.run("Promise.resolve(saveDeskStatePromise).catch(() => {})");
+  // saveDeskStatePromise is private to its module now; every save rides the
+  // desk's commit slot, so a no-op queued behind them settles when they have.
+  await vmw.run("window.AISystem6DeskCommits.enqueue(async () => {}).catch(() => {})");
   await new Promise((resolve) => setImmediate(resolve));
 }
 
@@ -93,9 +98,11 @@ function currentOutcome(vmw) {
     body: teachTextBodyInput.value,
     workflow: teachTextWorkflowState,
     label: teachTextFileLabel,
-    fileLabel: getTeachTextFile()?.label,
+    // getTeachTextFile is private to documents-chat.js now: the same lookup,
+    // the active text file of the active project.
+    fileLabel: chatFiles.find((item) => item.id === activeTextFileId && item.type === "text" && isInActiveProject(item))?.label,
     tab: structuredClone(getActiveDocumentTab("teachText")),
-    saved: window.__documentStatuses.includes("saved") || window.__statuses.includes(t("saved")),
+    saved: window.__documentStatuses.includes("saved") || window.__statuses.includes(tr("saved")),
     reviewOpens: window.__reviewOpens,
     diskCalls: window.__diskCalls,
     disk: window.__disk,
@@ -242,12 +249,13 @@ for (const switchProject of [true, false]) {
   vmw.run(`
     window.__storageHeld = false;
     window.__releaseStorage = null;
-    const actualPersist = persistDeskState;
-    persistDeskState = async () => {
+    // The held step is the storage transaction (persistDeskState is private now).
+    const actualMutate = window.AISystem6StoragePort.mutateBatch;
+    window.AISystem6StoragePort = { ...window.AISystem6StoragePort, mutateBatch: async (...args) => {
       window.__storageHeld = true;
       await new Promise((resolve) => { window.__releaseStorage = resolve; });
-      return actualPersist();
-    };
+      return actualMutate(...args);
+    } };
     window.__finalizing = setTeachTextFileLabel("final", { confirmed: true, persist: true });
   `);
   test.assert(await vmw.waitFor(() => vmw.run("window.__storageHeld")), "success final: finalization actually waits for durable storage");
@@ -340,12 +348,13 @@ for (const [control, stateKey, latestValue] of [
   vmw.run(`
     window.__storageHeld = false;
     window.__releaseStorage = null;
-    const actualPersist = persistDeskState;
-    persistDeskState = async () => {
+    // The held step is the storage transaction (persistDeskState is private now).
+    const actualMutate = window.AISystem6StoragePort.mutateBatch;
+    window.AISystem6StoragePort = { ...window.AISystem6StoragePort, mutateBatch: async (...args) => {
       window.__storageHeld = true;
       await new Promise((resolve) => { window.__releaseStorage = resolve; });
-      return actualPersist();
-    };
+      return actualMutate(...args);
+    } };
     window.__saving = saveTextDocument({ promptForFolder: false });
   `);
   test.assert(await vmw.waitFor(() => vmw.run("window.__storageHeld")), `${label}: save is waiting for durable storage`);

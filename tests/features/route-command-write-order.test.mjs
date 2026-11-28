@@ -31,10 +31,13 @@ const STALE_OUTLINE = "## New Section\n\n";
 // the app, and running its real source through the VM does exactly that, which
 // is what makes the real command functions reachable. markdown-outline.js goes
 // first, the way config.js's loader orders them: the outline renderer calls
-// into that parse/serialise half.
+// into that parse/serialise half. The Preact island bundle comes next, as the
+// loader also orders it: the Outline's list view is drawn by it.
 function bootRoute() {
   const vmw = createAppBootVm();
   vmw.run(readFileSync(join(root, "apps/desktop/app/core/markdown-outline.js"), "utf8"));
+  vmw.run(readFileSync(join(root, "apps/desktop/app/islands/desk-runtime.js"), "utf8"));
+  vmw.run(readFileSync(join(root, "apps/desktop/app/islands/desk-islands.js"), "utf8"));
   vmw.run(readFileSync(join(root, "apps/desktop/app/features/writing-flow.js"), "utf8"));
   return vmw;
 }
@@ -87,14 +90,19 @@ function installRecorder(vmw, answer) {
       return Promise.resolve(${JSON.stringify(answer)});
     };
     (() => {
-      const realSave = saveDeskState;
-      saveDeskState = function spySave(...args) {
+      // saveDeskState is private to its module now; the desk reaches it through
+      // AISystem6DeskState, which asks a replacement on globalThis first. The spy
+      // steps aside while the real call runs so it is not asked again.
+      const realSave = window.AISystem6DeskState.saveDeskState;
+      globalThis.saveDeskState = function spySave(...args) {
         window.__routeLog.push({
           event: "saveDeskState",
           outline: getActiveProject()?.outline || "",
           body: teachTextBodyInput?.value || "",
         });
-        return realSave(...args);
+        const self = globalThis.saveDeskState;
+        delete globalThis.saveDeskState;
+        try { return realSave(...args); } finally { globalThis.saveDeskState = self; }
       };
       const realRevision = createDocumentRevision;
       createDocumentRevision = function spyRevision(...args) {
@@ -218,7 +226,7 @@ async function runCommand(vmw, name) {
     getActiveProject().drafts = [{ id: "d1", title: "A section", sectionTitle: "A section", body: "", sourceOutlineIndex: 0 }];
     selectedDraftIndex = 0;
     if (draftBodyInput) draftBodyInput.value = ${JSON.stringify(WRITING)};
-    noteWritingSurfaceEdit("draft");
+    AISystem6WritingFlow.noteWritingSurfaceEdit("draft");
     document.activeElement = null;
   `);
   installRecorder(vmw, "yes");
@@ -248,7 +256,7 @@ async function runCommand(vmw, name) {
     getActiveProject().drafts = [{ id: "d1", title: "A section", sectionTitle: "A section", body: "", sourceOutlineIndex: 0 }];
     selectedDraftIndex = 0;
     // The writer typed in the manuscript, then a repaint cleared the marker.
-    noteWritingSurfaceEdit(null);
+    AISystem6WritingFlow.noteWritingSurfaceEdit(null);
     document.activeElement = null;
   `);
   installRecorder(vmw, "yes");

@@ -4,6 +4,7 @@
 // the actual model plus any fallback reason. No agent loops are introduced.
 
 import { createRequire } from "node:module";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
@@ -41,7 +42,8 @@ const context = vm.createContext({
   document: { getElementById: () => null },
   setSelectOptions: () => {},
   modelCatalog: [],
-});
+})
+installTrBridge(context);;
 vm.runInContext(roles, context);
 
 test.assert(context.modelRoleForTaskKind("source.extract-facts") === "researcher", "fact extraction uses the Researcher role");

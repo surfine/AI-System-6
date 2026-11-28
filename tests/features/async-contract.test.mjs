@@ -106,7 +106,7 @@ test.assertIncludes(
 );
 
 test.assert(
-  /(?:await|return)\s+downloadMarkdownAndBurnToProjectCd/.test(documentsChat),
+  /(?:await|return)\s+(?:window\.AISystem6ExportImport\.)?downloadMarkdownAndBurnToProjectCd/.test(documentsChat),
   "saved-chat download burns first, then downloads"
 );
 test.assertIncludes(hkrr, "await addProjectCdItem", "HKRR review save awaits the burn");

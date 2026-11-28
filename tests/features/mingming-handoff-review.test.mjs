@@ -45,20 +45,59 @@ test.assertIncludes(zh, 'review_mingming_handoff_backstage: "交付后台审校"
 test.assertIncludes(en, 'review_mingming_handoff: "How a Listener Would Receive It"', "English copy names the short-card handoff");
 test.assertIncludes(en, 'review_mingming_handoff_backstage: "Backstage Handoff Review"', "English copy names the backstage review");
 
-test.assertIncludes(actions, "function runReviewDeskMingmingHandoffReview()", "Review Desk has a dedicated short-card runner");
-test.assertIncludes(actions, "function runReviewDeskMingmingHandoffBackstageReview()", "Review Desk has a dedicated backstage runner");
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  test.assert(
+    vmw.run('typeof runReviewDeskMingmingHandoffReview === "function"'),
+    "Review Desk has a dedicated short-card runner",
+  );
+  test.assert(
+    vmw.run('typeof runReviewDeskMingmingHandoffBackstageReview === "function"'),
+    "Review Desk has a dedicated backstage runner",
+  );
+  vmw.run(`
+    window.__mingmingModes = [];
+    window.AISystem6WindowManager.openWindow("teachText");
+    window.AISystem6WindowManager.openWindow("reviewDesk");
+    teachTextWorkflowState = "final";
+    if (typeof setTeachTextWorkflowState === "function") setTeachTextWorkflowState("final");
+    if (teachTextBodyInput) teachTextBodyInput.value = "Final manuscript for handoff review.";
+    if (reviewDeskBodyInput) reviewDeskBodyInput.value = teachTextBodyInput.value;
+    ensureLazyModuleForUserAction = async (label, loader) => {
+      runMingmingHandoffReview = (opts) => { window.__mingmingModes.push({ ...opts }); };
+    };
+  `);
+  vmw.run("runReviewDeskMingmingHandoffReview()");
+  for (let turn = 0; turn < 40; turn += 1) await Promise.resolve();
+  vmw.run(`
+    teachTextWorkflowState = "final";
+    if (teachTextBodyInput) teachTextBodyInput.value = "Final manuscript for handoff review.";
+    if (reviewDeskBodyInput) reviewDeskBodyInput.value = teachTextBodyInput.value;
+    runReviewDeskMingmingHandoffBackstageReview();
+  `);
+  for (let turn = 0; turn < 40; turn += 1) await Promise.resolve();
+  const modes = vmw.run("window.__mingmingModes");
+  test.assert(
+    Array.isArray(modes) && modes.some((opts) => opts?.mode === "card" && opts?.sectionOnly === true),
+    "Primary runner requests card mode",
+  );
+  test.assert(
+    Array.isArray(modes) && modes.some((opts) => opts?.mode === "backstage" && opts?.sectionOnly === true),
+    "Backstage runner requests backstage mode",
+  );
+}
 test.assertIncludes(actions, '"review-mingming-handoff": runReviewDeskMingmingHandoffReview', "Action routes to the short-card runner");
 test.assertIncludes(actions, '"review-mingming-handoff-backstage": runReviewDeskMingmingHandoffBackstageReview', "Action routes to the backstage runner");
-test.assertIncludes(actions, 'runMingmingHandoffReview({ mode: "card", sectionOnly: true })', "Primary runner requests card mode");
-test.assertIncludes(actions, 'runMingmingHandoffReview({ mode: "backstage", sectionOnly: true })', "Backstage runner requests backstage mode");
 test.assertIncludes(windowManager, '"review-mingming-handoff": reviewDeskReady && teachTextCanReview && hasStyleSections', "Menu state enables the short-card command only for reviewable text");
 test.assertIncludes(windowManager, '"review-mingming-handoff-backstage": reviewDeskReady && teachTextCanReview && hasStyleSections', "Menu state enables the backstage command only for reviewable text");
 test.assertIncludes(config, '[data-action="review-mingming-handoff"]', "Long task controls disable the short-card command while running");
 test.assertIncludes(config, '[data-action="review-mingming-handoff-backstage"]', "Long task controls disable the backstage command while running");
 test.assertIncludes(config, 'createLazyModuleLoader("", ["app/features/mingming-handoff-review.js"])', "Config exposes one lazy loader for the handoff module");
 test.assertIncludes(config, '"app/features/mingming-handoff-review.js"', "Lazy loader loads the handoff feature file");
-test.assertIncludes(persistenceStatus, '"mingming-handoff-review": { label: t("review_desk"), windowName: "reviewDesk" }', "Short-card task receipt returns to Review Desk");
-test.assertIncludes(persistenceStatus, '"mingming-handoff-backstage-review": { label: t("review_desk"), windowName: "reviewDesk" }', "Backstage task receipt returns to Review Desk");
+test.assertIncludes(persistenceStatus, '"mingming-handoff-review": { label: tr("review_desk"), windowName: "reviewDesk" }', "Short-card task receipt returns to Review Desk");
+test.assertIncludes(persistenceStatus, '"mingming-handoff-backstage-review": { label: tr("review_desk"), windowName: "reviewDesk" }', "Backstage task receipt returns to Review Desk");
 
 test.assertIncludes(manifest, '"app/features/mingming-handoff-review.js"', "Runtime manifest includes the lazy handoff module");
 test.assertMatches(manifest, /lazyRuntimePaths[\s\S]*"app\/features\/mingming-handoff-review\.js"/, "Handoff module is lazy, not a core startup module");
@@ -111,5 +150,20 @@ test.assertIncludes(handoff, "buildBudgetedProjectContext", "Handoff review retr
 test.assertIncludes(mingmingLens, "不要输出关系建议、交接压力或私人合作判断", "Existing Mingming review stays relationship-neutral");
 test.assertNotIncludes(mingmingLens, "如果是落落会怎么接", "Existing Mingming lens is not polluted by handoff review behavior");
 test.assertNotIncludes(mingmingLens, "先给足情绪价值，再给事实护栏", "Existing Mingming lens does not absorb the new handoff ordering");
+
+// The Review Desk's cleared panel keeps the shared next-step note: the note is
+// built as elements, not markup (ticket 5 lane 2).
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run('window.AISystem6WindowManager.openWindow("reviewDesk"); clearReviewFeedbackSlot("facts", "A note")');
+  for (let turn = 0; turn < 100; turn += 1) await Promise.resolve();
+  test.assert(
+    vmw.run('claimResultsEl.querySelector(".empty-folder-note")?.textContent') === "A note"
+      && vmw.run('claimResultsEl.querySelector(".empty-folder-note p")?.tagName') === "P",
+    "the cleared facts panel keeps the shared empty note",
+  );
+}
 
 test.finish();

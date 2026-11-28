@@ -1,3 +1,4 @@
+// @ts-check
 // Multi-instance window identity (P0): the "one window name ↔ one element"
 // equation becomes "one kind ↔ N instances". window-manager.js owns geometry,
 // layering, focus and lifecycle; this module owns only identity.
@@ -14,8 +15,8 @@
 //    the manuscript role of teachText) never enter the whitelist: one editable
 //    document owner per phase is a product invariant, not a per-era choice.
 //
-// The eager side keeps only what every existing getWindow caller needs:
-// getWindow/main semantics, getWindowInstance and windowInstanceKey (see
+// The eager side keeps only what every existing AISystem6WindowManager.getWindow caller needs:
+// AISystem6WindowManager.getWindow/main semantics, AISystem6WindowManager.getWindowInstance and windowInstanceKey (see
 // window-manager.js). The whitelist's registry layer is window-registry.js's
 // `instances: "multi"` lines; this table is the concentrated layer and the
 // contract holds the two sets equal.
@@ -50,8 +51,12 @@
   // the identity layer owns ONLY the identity, and the kind's own anatomy
   // stays with the kind. The boot bundle names every one of those paths (the
   // lazy-reachability gate), so a builder module can never sit unreachable.
+  /**
+   * @param {any} [kind]
+   * @returns {any}
+   */
   function instanceBuilderModule(kind) {
-    return getWindowRecord(kind)?.instanceModule || "";
+    return window.AISystem6WindowRegistry.getWindowRecord(kind)?.instanceModule || "";
   }
 
   const MAIN = "main";
@@ -62,6 +67,10 @@
 
   // Why openWindowInstance would refuse. Unavailable commands must say why —
   // the same rule every grey menu row follows.
+  /**
+   * @param {any} [kind]
+   * @returns {any}
+   */
   function openWindowInstanceRefusal(kind) {
     if (!multiInstanceKinds.has(kind)) return "window_instance_not_whitelisted";
     if (!instanceBuilderModule(kind)) return "window_instance_no_builder";
@@ -72,17 +81,26 @@
   function newInstanceInstanceId() {
     const alphabet = "abcdefghijkmnpqrstuvwxyz23456789";
     const bytes = new Uint8Array(6);
-    (window.crypto || { getRandomValues: (b) => b.forEach((_, i) => { b[i] = Math.floor(Math.random() * 256); }) })
+    (window.crypto || { getRandomValues: (/** @type {any} */ b) => b.forEach((/** @type {any} */ _, /** @type {any} */ i) => { b[i] = Math.floor(Math.random() * 256); }) })
       .getRandomValues(bytes);
-    return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("");
+    return Array.from(bytes, (/** @type {any} */ byte) => alphabet[byte % alphabet.length]).join("");
   }
 
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function windowInstanceIdOf(win) {
     return win?.dataset?.windowInstance || MAIN;
   }
 
   // The whole desk looks an instance up by this selector — docks, the session
   // record, the projections — so one owner keeps the shape.
+  /**
+   * @param {any} [kind]
+   * @param {any} [instance]
+   * @returns {any}
+   */
   function windowInstanceSelector(kind, instance) {
     return instance === MAIN
       ? `[data-window="${kind}"]:not([data-window-instance])`
@@ -94,6 +112,10 @@
   // AISystem6DocMapInstances / …. One rule, so a kind's second window needs
   // the registry's two fields and nothing else — and the contract asserts that
   // each whitelisted kind's module really installs these names.
+  /**
+   * @param {any} [kind]
+   * @returns {any}
+   */
   function instanceBuilderCapability(kind) {
     return kind.charAt(0).toUpperCase() + kind.slice(1);
   }
@@ -103,34 +125,40 @@
   // its instance id here — one owner for the identity. A builder may await its
   // own kind's module first (the map's view waits for the map's renderer), so
   // its answer is awaited too.
+  /**
+   * @param {any} [kind]
+   * @param {any} [instanceId]
+   * @returns {Promise<any>}
+   */
   async function buildWindowInstance(kind, instanceId) {
     const modulePath = instanceBuilderModule(kind);
     if (!modulePath) return null;
     const capability = `AISystem6${instanceBuilderCapability(kind)}Instances`;
     await ensureLazySystemModule(modulePath, `${capability}Loaded`);
-    const built = await window[capability]?.build?.(kind, instanceId);
+    const built = await /** @type {any} */ (window)[capability]?.build?.(kind, instanceId);
     if (!built) return null;
     built.dataset.windowInstance = instanceId;
     return built;
   }
 
   // "Open one more" for a whitelisted kind. The identity layer builds the
-  // element and then hands the window to openWindow(kind, { instance }) — the
+  // element and then hands the window to window.AISystem6WindowManager.openWindow(kind, { instance }) — the
   // ONE open path: chrome wiring, placement, the presentation ticket, the
   // registry hooks, focus and the session save are all window-manager's, so a
   // second instance is a window like any other. Only the identity is new.
-  async function openWindowInstance(kind, { instance = "" } = {}) {
+  /** @param {any} kind @param {{ instance?: string }} [options] @returns {Promise<any>} */
+async function openWindowInstance(kind, { instance = "" } = {}) {
     const refusal = openWindowInstanceRefusal(kind);
     if (refusal) {
-      if (typeof t === "function" && typeof setStatus === "function") setStatus(t(refusal, kind));
+      if (typeof tr === "function" && typeof setStatus === "function") setStatus(tr(refusal, kind));
       return null;
     }
     const instanceId = instance || newInstanceInstanceId();
-    let win = getWindowInstance(kind, instanceId);
-    if (!win) { await buildWindowInstance(kind, instanceId); win = getWindowInstance(kind, instanceId); }
+    let win = AISystem6WindowManager.getWindowInstance(kind, instanceId);
+    if (!win) { await buildWindowInstance(kind, instanceId); win = AISystem6WindowManager.getWindowInstance(kind, instanceId); }
     if (!win) return null;
-    await openWindow(kind, { instance: instanceId });
-    return getWindowInstance(kind, instanceId);
+    await window.AISystem6WindowManager.openWindow(kind, { instance: instanceId });
+    return AISystem6WindowManager.getWindowInstance(kind, instanceId);
   }
 
   // A second instance's tab set dies with its window (§4.2, ruling of
@@ -139,13 +167,17 @@
   // Nothing is lost — and nothing is collected, either: Merge All Windows is the
   // explicit way to give them back, and the desk does not do it on its own when
   // a window closes. A main window owns no instance tabs, so this answers 0.
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function dropInstanceTabs(win) {
     const kind = windowKind(win);
     const instance = windowInstanceIdOf(win);
     if (!kind || instance === MAIN) return 0;
     const project = getActiveProject();
     const owned = getWindowDocumentTabs(kind, project, instance);
-    owned.forEach((tab) => removeDocumentTab(kind, tab.id, project));
+    owned.forEach((/** @type {any} */ tab) => removeDocumentTab(kind, tab.id, project));
     return owned.length;
   }
 
@@ -153,9 +185,13 @@
   // hints, the sequence is the truth. Entries are the windows array in saved
   // order; each gains its final instance id. Legacy records (no instance)
   // keep "main".
+  /**
+   * @param {any} [entries]
+   * @returns {any}
+   */
   function assignRestoreInstanceIds(entries = []) {
     const seen = new Map();
-    return entries.map((entry) => {
+    return entries.map((/** @type {any} */ entry) => {
       const kind = entry?.name || "";
       const stored = entry?.instance || MAIN;
       let id = stored;
@@ -172,7 +208,7 @@
   // runtime's lazy path loads this module first, so the dispatch below lands
   // on a callable command every time.
   window.AISystem6Runtime?.registerCommand?.("open-window-instance", {
-    handler: (context = {}) => openWindowInstance(context?.kind || context?.windowName || ""),
+    handler: (/** @type {any} */ context = {}) => openWindowInstance(context?.kind || context?.windowName || ""),
     isAvailable: () => true,
   });
 
@@ -189,12 +225,12 @@
 // not on this desk is skipped rather than fatal, so this module never takes
 // the desk down over a binding that a future build moved.
 const ACCESS = {
-  currentReaderPage: [() => currentReaderPage, (value) => { currentReaderPage = value || null; }],
-  currentReaderClipCount: [() => currentReaderClipCount, (value) => { currentReaderClipCount = Number(value) || 0; }],
-  activeTextFileId: [() => activeTextFileId, (value) => { activeTextFileId = value || null; }],
-  teachTextFileLabel: [() => teachTextFileLabel, (value) => { teachTextFileLabel = value || ""; }],
-  teachTextWorkflowState: [() => teachTextWorkflowState, (value) => { teachTextWorkflowState = value || ""; }],
-  teachTextDocumentRole: [() => teachTextDocumentRole, (value) => { teachTextDocumentRole = value || "manuscript"; }],
+  currentReaderPage: [() => currentReaderPage, (/** @type {any} */ value) => { currentReaderPage = value || null; }],
+  currentReaderClipCount: [() => currentReaderClipCount, (/** @type {any} */ value) => { currentReaderClipCount = Number(value) || 0; }],
+  activeTextFileId: [() => activeTextFileId, (/** @type {any} */ value) => { activeTextFileId = value || null; }],
+  teachTextFileLabel: [() => teachTextFileLabel, (/** @type {any} */ value) => { teachTextFileLabel = value || ""; }],
+  teachTextWorkflowState: [() => teachTextWorkflowState, (/** @type {any} */ value) => { teachTextWorkflowState = value || ""; }],
+  teachTextDocumentRole: [() => teachTextDocumentRole, (/** @type {any} */ value) => { teachTextDocumentRole = value || "manuscript"; }],
 };
 const SLOTS = Object.freeze(Object.keys(ACCESS));
 
@@ -213,36 +249,67 @@ const SLOT_OWNER = Object.freeze({
   teachTextDocumentRole: "teachText",
 });
 
+/**
+ * @param {any} [kind]
+ * @returns {any}
+ */
 function slotsOwnedBy(kind) {
-  return SLOTS.filter((name) => SLOT_OWNER[name] === kind);
+  return SLOTS.filter((/** @type {any} */ name) => /** @type {Record<string, string>} */ (SLOT_OWNER)[name] === kind);
 }
 
+/**
+ * @param {any} [name]
+ * @returns {any}
+ */
 function readSlot(name) {
-  try { return ACCESS[name][0](); } catch (_) { return undefined; }
+  try { return /** @type {any} */ (/** @type {Record<string, any[]>} */ (ACCESS)[name])[0](); } catch (_) { return undefined; }
 }
 
+/**
+ * @param {any} [name]
+ * @param {any} [value]
+ * @returns {any}
+ */
 function writeSlot(name, value) {
-  try { ACCESS[name][1](value); } catch (_) { /* its owner is not here */ }
+  try { /** @type {any} */ (/** @type {Record<string, any[]>} */ (ACCESS)[name])[1](value); } catch (_) { /* its owner is not here */ }
 }
 
 // element -> { slot: value }. WeakMap: a closed window's bucket goes with it.
 const buckets = new WeakMap();
+/** @type {any} */
 let keyWindow = null;
 
+/**
+ * @param {any} [win]
+ * @returns {any}
+ */
 function windowKind(win) {
   return win?.dataset?.window || "";
 }
 
+/**
+ * @param {any} [kind]
+ * @returns {any}
+ */
 function snapshot(kind) {
+  /** @type {Record<string, any>} */
   const values = {};
-  slotsOwnedBy(kind).forEach((name) => { values[name] = readSlot(name); });
+  slotsOwnedBy(kind).forEach((/** @type {any} */ name) => { values[name] = readSlot(name); });
   return values;
 }
 
+/**
+ * @param {any} [values]
+ * @returns {any}
+ */
 function apply(values = {}) {
-  SLOTS.forEach((name) => { if (name in values) writeSlot(name, values[name]); });
+  SLOTS.forEach((/** @type {any} */ name) => { if (name in values) writeSlot(name, values[name]); });
 }
 
+/**
+ * @param {any} [win]
+ * @returns {any}
+ */
 function bucketFor(win) {
   let bucket = buckets.get(win);
   if (!bucket) {
@@ -254,9 +321,13 @@ function bucketFor(win) {
   return bucket;
 }
 
-// Called from focusWindow with the window that just became key (§2.7). The
+// Called from window.AISystem6WindowManager.focusWindow with the window that just became key (§2.7). The
 // leaving window keeps its own kind's state; the arriving one gets its
 // bucket back. Slots owned by a third kind are not touched at all.
+/**
+ * @param {any} [win]
+ * @returns {any}
+ */
 function focus(win) {
   if (!win || win === keyWindow) return;
   if (keyWindow) buckets.set(keyWindow, snapshot(windowKind(keyWindow)));
@@ -266,6 +337,10 @@ function focus(win) {
 
 // A window going away hands its state back if it was the key window, so the
 // desk's next focus does not inherit a closed window's document.
+/**
+ * @param {any} [win]
+ * @returns {any}
+ */
 function forget(win) {
   if (win !== keyWindow) { buckets.delete(win); return; }
   keyWindow = null;
@@ -278,7 +353,7 @@ window.AISystem6InstanceDocState = Object.freeze({
   apply,
   focus,
   forget,
-  bucketOf: (win) => buckets.get(win) || null,
+  bucketOf: (/** @type {any} */ win) => buckets.get(win) || null,
   keyWindow: () => keyWindow,
 });
   window.AISystem6WindowInstances = Object.freeze({

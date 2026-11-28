@@ -1,3 +1,4 @@
+// @ts-check
 // Time Machine's live engines: real pages with their own scripts running.
 //
 // Time Machine used to show only a snapshot: the server fetched one HTML
@@ -21,17 +22,18 @@ const TimeMachineEngines = (() => {
   "use strict";
 
   /** @type {null | { kind: "native" | "web" | "snapshot", origin?: string, reason?: string }} */
+  /** @type {any} */
   let detected = null;
   /** @type {Promise<any> | null} */
   let detecting = null;
   const hooks = {
-    onState: (_tabId, _state) => {},
-    onLoadFailed: (_tabId, _detail) => {},
-    onOpen: (_url) => {},
-    onKey: (_key, _shift) => {},
+    onState: (/** @type {any} */ _tabId, /** @type {any} */ _state) => {},
+    onLoadFailed: (/** @type {any} */ _tabId, /** @type {any} */ _detail) => {},
+    onOpen: (/** @type {any} */ _url) => {},
+    onKey: (/** @type {any} */ _key, /** @type {any} */ _shift) => {},
     onFocus: () => {},
-    onSelection: (_tabId, _selection) => {},
-    onUnavailable: (_tabId, _reason) => {},
+    onSelection: (/** @type {any} */ _tabId, /** @type {any} */ _selection) => {},
+    onUnavailable: (/** @type {any} */ _tabId, /** @type {any} */ _reason) => {},
   };
   const ADBLOCK_KEY = "aiSystem6.timeMachine.blockAds";
 
@@ -48,7 +50,7 @@ const TimeMachineEngines = (() => {
   async function detect() {
     if (detected) return detected;
     detecting ||= (async () => {
-      if (window.AISystem6Native?.browser && window.webkit?.messageHandlers?.aisystem6Browser) {
+      if (/** @type {any} */ (window.AISystem6Native)?.browser && window.webkit?.messageHandlers?.aisystem6Browser) {
         detected = { kind: "native" };
         return detected;
       }
@@ -79,6 +81,10 @@ const TimeMachineEngines = (() => {
   }
 
   /** Falls back to the snapshot for the rest of this visit, with a reason. */
+  /**
+   * @param {any} [reason]
+   * @returns {any}
+   */
   function demote(reason) {
     detected = { kind: "snapshot", reason: reason || "engine-unavailable" };
   }
@@ -97,11 +103,15 @@ const TimeMachineEngines = (() => {
   const privateStateListeners = new Map();
   const MAX_LIVE_FRAMES = 6;
 
+  /**
+   * @param {any} [force]
+   * @returns {Promise<any>}
+   */
   async function browseToken(force = false) {
     if (!force && token && Date.now() < tokenExpiresAt - 5 * 60 * 1000) return token;
     const response = await window.AISystem6Capabilities.requestService("browse.token", { sid: tokenSid });
     if (!response.ok) {
-      const error = new Error(t("time_machine_engine_unavailable"));
+      const error = /** @type {any} */ (new Error(tr("time_machine_engine_unavailable")));
       error.status = response.status;
       throw error;
     }
@@ -129,12 +139,18 @@ const TimeMachineEngines = (() => {
     return document.getElementById("time-machine-stage");
   }
 
+  /**
+   * @param {any} [tabId]
+   * @param {any} [create]
+   * @param {any} [offscreen]
+   * @returns {any}
+   */
   function frameEntry(tabId, create, offscreen = false) {
     let entry = frames.get(tabId);
     if (entry || !create) return entry || null;
     const iframe = document.createElement("iframe");
     iframe.className = "time-machine-live-frame is-hidden";
-    iframe.title = t("time_machine_live_frame_title");
+    iframe.title = tr("time_machine_live_frame_title");
     // allow-same-origin here is the browse origin's own, never this desk's:
     // the frame's address is always on a different origin (checked below),
     // and the service worker it needs exists only with it.
@@ -158,26 +174,37 @@ const TimeMachineEngines = (() => {
     // oldest hidden one is closed and reopens from its address when chosen.
     if (frames.size > MAX_LIVE_FRAMES) {
       const oldest = [...frames.values()]
-        .filter((candidate) => candidate.tabId !== tabId)
-        .sort((left, right) => left.usedAt - right.usedAt)[0];
+        .filter((/** @type {any} */ candidate) => candidate.tabId !== tabId)
+        .sort((/** @type {any} */ left, /** @type {any} */ right) => left.usedAt - right.usedAt)[0];
       if (oldest) close(oldest.tabId);
     }
     return entry;
   }
 
+  /**
+   * @param {any} [entry]
+   * @param {any} [message]
+   * @returns {any}
+   */
   function postToFrame(entry, message) {
     if (!entry?.iframe?.contentWindow || !detected?.origin) return;
     entry.iframe.contentWindow.postMessage({ ais6: 1, ...message }, detected.origin);
   }
 
+  /**
+   * @param {any} [tabId]
+   * @param {any} [type]
+   * @param {any} [timeoutMs]
+   * @returns {any}
+   */
   function request(tabId, type, timeoutMs = 8000) {
     const entry = frames.get(tabId);
-    if (!entry) return Promise.reject(new Error(t("time_machine_reader_unavailable")));
+    if (!entry) return Promise.reject(new Error(tr("time_machine_reader_unavailable")));
     const id = `r${(requestSeq += 1)}`;
-    return new Promise((resolve, reject) => {
+    return new Promise((/** @type {any} */ resolve, /** @type {any} */ reject) => {
       const timer = window.setTimeout(() => {
         pending.delete(id);
-        reject(new Error(t("time_machine_engine_no_answer")));
+        reject(new Error(tr("time_machine_engine_no_answer")));
       }, timeoutMs);
       pending.set(id, { resolve, reject, timer, tabId });
       postToFrame(entry, { type, id });
@@ -185,15 +212,25 @@ const TimeMachineEngines = (() => {
   }
 
   const eventTimes = new Map();
+  /**
+   * @param {any} [kind]
+   * @param {any} [count]
+   * @param {any} [windowMs]
+   * @returns {any}
+   */
   function allowEvent(kind, count, windowMs) {
     const now = Date.now();
-    const recent = (eventTimes.get(kind) || []).filter((time) => now - time < windowMs);
+    const recent = (eventTimes.get(kind) || []).filter((/** @type {any} */ time) => now - time < windowMs);
     if (recent.length >= count) return false;
     recent.push(now);
     eventTimes.set(kind, recent);
     return true;
   }
 
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function onWebMessage(event) {
     if (!detected?.origin || event.origin !== detected.origin) return;
     const data = event.data;
@@ -264,7 +301,7 @@ const TimeMachineEngines = (() => {
         // The bootstrap page could not install the service worker (a private
         // window, a browser without workers). Its frame has no tab id yet,
         // so it is found by its window.
-        const owner = [...frames.values()].find((candidate) => candidate.iframe.contentWindow === event.source);
+        const owner = [...frames.values()].find((/** @type {any} */ candidate) => candidate.iframe.contentWindow === event.source);
         demote(String(data.reason || "engine-unavailable"));
         if (owner) hooks.onUnavailable(owner.tabId, String(data.reason || ""));
         break;
@@ -275,14 +312,20 @@ const TimeMachineEngines = (() => {
   }
   window.addEventListener("message", onWebMessage);
 
+  /**
+   * @param {any} [tabId]
+   * @param {any} [url]
+   * @param {any} [options]
+   * @returns {Promise<any>}
+   */
   async function openWeb(tabId, url, options = {}) {
     const entry = frameEntry(tabId, true, !!options.offscreen);
     entry.usedAt = Date.now();
     entry.state = { url, title: "", loading: true, canGoBack: false, canGoForward: false };
     entry.selection = null;
     const key = await browseToken();
-    const address = new URL("/__ais6/go", detected.origin);
-    if (address.origin === location.origin) throw new Error(t("time_machine_engine_unavailable"));
+    const address = new URL("/__ais6/go", /** @type {any} */ (detected).origin);
+    if (address.origin === location.origin) throw new Error(tr("time_machine_engine_unavailable"));
     address.searchParams.set("u", url);
     address.searchParams.set("k", key);
     address.searchParams.set("tab", tabId);
@@ -300,13 +343,22 @@ const TimeMachineEngines = (() => {
   const nativeState = new Map();
   const lastNativeSelection = new Map();
 
+  /**
+   * @param {any} [method]
+   * @param {any} [payload]
+   * @returns {Promise<any>}
+   */
   async function native(method, payload = {}) {
     const handler = window.webkit?.messageHandlers?.aisystem6Browser;
-    if (!handler) throw new Error(t("time_machine_engine_unavailable"));
+    if (!handler) throw new Error(tr("time_machine_engine_unavailable"));
     return handler.postMessage({ method, ...payload, seq: (nativeSeq += 1) });
   }
 
   // The shell calls this with events from its WebKit pages.
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function receiveNative(event) {
     if (!event || typeof event !== "object") return;
     const tabId = String(event.tab || "");
@@ -378,13 +430,19 @@ const TimeMachineEngines = (() => {
   }
 
   /** Everything drawn over the page area: windows above, menus, balloons. */
+  /**
+   * @param {any} [win]
+   * @param {any} [rect]
+   * @returns {any}
+   */
   function occludersAbove(win, rect) {
+    /** @type {any[]} */
     const out = [];
     const ownZ = Number.parseInt(getComputedStyle(win).zIndex, 10) || 0;
     const candidates = document.querySelectorAll(".window, .menu-popover, .menu-dropdown, .balloon, .alert-overlay, .modal-overlay, [role='menu'], [role='dialog'], .system-select-popover");
     for (const element of candidates) {
       if (element === win || win.contains(element) && !element.matches("[role='menu'], .menu-popover, .system-select-popover")) continue;
-      if (element.classList.contains("is-hidden") || element.hidden) continue;
+      if (element.classList.contains("is-hidden") || /** @type {any} */ (element).hidden) continue;
       const style = getComputedStyle(element);
       if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) continue;
       if (element.classList.contains("window")) {
@@ -399,6 +457,7 @@ const TimeMachineEngines = (() => {
     return out;
   }
 
+  /** @type {any} */
   let layoutObserver = null;
   function watchNativeLayout() {
     if (layoutObserver) return;
@@ -411,6 +470,11 @@ const TimeMachineEngines = (() => {
 
   // --- The common surface ----------------------------------------------------
 
+  /**
+   * @param {any} [tabId]
+   * @param {any} [url]
+   * @returns {Promise<any>}
+   */
   async function open(tabId, url) {
     const engine = await detect();
     if (engine.kind === "native") {
@@ -428,16 +492,28 @@ const TimeMachineEngines = (() => {
     return false;
   }
 
+  /**
+   * @param {any} [tabId]
+   * @returns {any}
+   */
   function has(tabId) {
     if (kind() === "native") return nativeState.has(tabId);
     return frames.has(tabId);
   }
 
+  /**
+   * @param {any} [tabId]
+   * @returns {any}
+   */
   function state(tabId) {
     if (kind() === "native") return nativeState.get(tabId) || null;
     return frames.get(tabId)?.state || null;
   }
 
+  /**
+   * @param {any} [tabId]
+   * @returns {any}
+   */
   function show(tabId) {
     activeTab = tabId || "";
     if (kind() === "native") {
@@ -460,6 +536,10 @@ const TimeMachineEngines = (() => {
     for (const entry of frames.values()) entry.iframe.classList.add("is-hidden");
   }
 
+  /**
+   * @param {any} [tabId]
+   * @returns {any}
+   */
   function close(tabId) {
     if (kind() === "native") {
       nativeState.delete(tabId);
@@ -475,6 +555,11 @@ const TimeMachineEngines = (() => {
     if (!frames.size) window.clearTimeout(tokenTimer);
   }
 
+  /**
+   * @param {any} [tabId]
+   * @param {any} [type]
+   * @returns {any}
+   */
   function command(tabId, type) {
     if (kind() === "native") {
       native("history", { tab: tabId, action: type }).catch(() => {});
@@ -484,16 +569,28 @@ const TimeMachineEngines = (() => {
     if (entry) postToFrame(entry, { type });
   }
 
+  /**
+   * @param {any} [tabId]
+   * @returns {Promise<any>}
+   */
   async function readDocument(tabId) {
     if (kind() === "native") return native("readDOM", { tab: tabId });
     return request(tabId, "read-dom", 10000);
   }
 
+  /**
+   * @param {any} [tabId]
+   * @returns {any}
+   */
   function selection(tabId) {
     if (kind() === "native") return lastNativeSelection.get(tabId) || null;
     return frames.get(tabId)?.selection || null;
   }
 
+  /**
+   * @param {any} [enabled]
+   * @returns {any}
+   */
   function setAdblock(enabled) {
     try {
       localStorage.setItem(ADBLOCK_KEY, enabled ? "1" : "0");
@@ -515,9 +612,9 @@ const TimeMachineEngines = (() => {
     const iframe = document.createElement("iframe");
     iframe.className = "time-machine-live-frame is-hidden";
     iframe.setAttribute("sandbox", "allow-scripts allow-same-origin");
-    iframe.title = t("time_machine_live_frame_title");
-    const done = new Promise((resolve) => {
-      const listener = (event) => {
+    iframe.title = tr("time_machine_live_frame_title");
+    const done = new Promise((/** @type {any} */ resolve) => {
+      const listener = (/** @type {any} */ event) => {
         if (event.origin !== detected.origin || event.source !== iframe.contentWindow) return;
         if (event.data?.ais6 !== 1 || event.data.type !== "cleared") return;
         window.removeEventListener("message", listener);
@@ -529,7 +626,7 @@ const TimeMachineEngines = (() => {
         resolve(false);
       }, 8000);
     });
-    iframe.src = new URL(`/__ais6/clear.html?d=${encodeURIComponent(location.origin)}`, detected.origin).href;
+    iframe.src = new URL(`/__ais6/clear.html?d=${encodeURIComponent(location.origin)}`, /** @type {any} */ (detected).origin).href;
     document.body.append(iframe);
     const result = await done;
     iframe.remove();
@@ -542,15 +639,19 @@ const TimeMachineEngines = (() => {
    * once and closed. Nothing about it is shown or kept.
    */
   let readerSeq = 0;
+  /**
+   * @param {any} [url]
+   * @returns {Promise<any>}
+   */
   async function renderForReader(url) {
     const engine = await detect();
     if (engine.kind === "native") return native("renderForReader", { url });
     if (engine.kind !== "web") return null;
     const tabId = `reader-render-${(readerSeq += 1)}`;
     try {
-      const loaded = new Promise((resolve) => {
+      const loaded = new Promise((/** @type {any} */ resolve) => {
         const timer = window.setTimeout(() => resolve(false), 25000);
-        privateStateListeners.set(tabId, (state) => {
+        privateStateListeners.set(tabId, (/** @type {any} */ state) => {
           if (state.loading) return;
           window.clearTimeout(timer);
           resolve(true);
@@ -559,7 +660,7 @@ const TimeMachineEngines = (() => {
       await openWeb(tabId, url, { offscreen: true });
       await loaded;
       // Text a page fetches after it loads usually lands within a second.
-      await new Promise((resolve) => window.setTimeout(resolve, 1200));
+      await new Promise((/** @type {any} */ resolve) => window.setTimeout(resolve, 1200));
       return await request(tabId, "read-dom", 10000);
     } catch {
       return null;
@@ -595,5 +696,5 @@ const TimeMachineEngines = (() => {
 window.AISystem6TimeMachineEngines = TimeMachineEngines;
 // The Mac shell delivers WebKit events here.
 window.AISystem6TimeMachineNative = Object.freeze({
-  receive: (event) => TimeMachineEngines.receiveNative(event),
+  receive: (/** @type {any} */ event) => TimeMachineEngines.receiveNative(event),
 });

@@ -11,8 +11,9 @@
  *
  * Three rules keep it honest, and they are why it is small:
  *
- *   - The component is the shipped one. The page loads
- *     `app/features/translation-pad.js` and mounts it through the same
+ *   - The component is the shipped one. The page loads the desk's one Preact
+ *     runtime, the islands bundle that carries the Translation Pad window, and
+ *     the pad's installer, then mounts it through the same
  *     `AISystem6TranslationPad` API the desk uses; the only thing it supplies is
  *     a host. No second implementation exists to drift.
  *   - The markup is the shipped one. The page fetches the real `index.html` and
@@ -113,13 +114,22 @@ const previewPage = `<!doctype html>
         if (!section) throw new Error("index.html has no translationPad window");
         section.classList.remove("is-hidden");
         document.getElementById("preview-host").append(section);
-        // The desk's own translate step, bound by hand: the pad asks the host.
-        await new Promise((resolve) => {
-          const core = document.createElement("script");
-          core.src = "/app/features/translation-pad.js";
-          core.onload = resolve;
-          document.head.append(core);
-        });
+        // The window moved whole into TypeScript: the island bundle carries it
+        // and the pad's classic file is only the installer, so both load first,
+        // in the desk's own order (runtime, islands, installer).
+        for (const src of [
+          "/app/islands/desk-runtime.js",
+          "/app/islands/desk-islands.js",
+          "/app/features/translation-pad.js",
+        ]) {
+          await new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src = src;
+            script.onload = resolve;
+            script.onerror = () => reject(new Error("preview could not load " + src));
+            document.head.append(script);
+          });
+        }
         const pad = window.AISystem6TranslationPad;
         pad.useHost({
           root: () => document.getElementById("preview-host"),

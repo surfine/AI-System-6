@@ -42,7 +42,8 @@ try {
 
   // The writing bell: a timer that interrupts the work it measures should not
   // then wait to be dismissed.
-  await page.evaluate(() => { window.__dialogs = []; startWritingBell(); });
+  // startWritingBell is a stub until the lazy small-windows bundle loads.
+  await page.evaluate(async () => { window.__dialogs = []; await startWritingBell(); });
   let state = await page.evaluate(() => ({ running: writingBellRunning, mode: writingBellMode }));
   check(state.running === true, "the writing bell starts");
   await page.evaluate(() => { writingBellRemaining = 0; completeWritingBell(); });
@@ -79,13 +80,13 @@ try {
 
   // A system file cannot be opened, and that is a sentence, not a dialog.
   await page.evaluate(() => { window.__dialogs = []; });
-  await page.evaluate(() => handleAction("open-system-file-system"));
+  await page.evaluate(() => window.AISystem6Actions.handleAction("open-system-file-system"));
   check((await dialogs()).length === 0, "opening a system file asks nothing");
   check((await status()).trim().length > 0, `the status line explains it (${(await status()).trim().slice(0, 32)})`);
 
   // A droplet explains itself where the reader can keep reading it.
   await page.evaluate(() => { window.__dialogs = []; });
-  await page.evaluate(() => handleAction("open-droplet", { dropletId: "not-a-real-droplet" }));
+  await page.evaluate(() => window.AISystem6Actions.handleAction("open-droplet", { dropletId: "not-a-real-droplet" }));
   check((await dialogs()).length === 0, "double-clicking a droplet asks nothing");
   check(
     (await notifications()).some((message) => /drag|拖放/.test(message)),

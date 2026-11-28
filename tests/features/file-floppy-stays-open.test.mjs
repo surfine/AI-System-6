@@ -93,11 +93,11 @@ function assertUsable(vmw, win, label) {
   // Floppy, and the route's own order is Project Hard Disk -> File Floppy ->
   // Question Sheet. Project creation also opens Project Hard Disk again while
   // the floppy is already up, which is where the bystander hit.
-  await vmw.context.openWindow("projects");
-  await vmw.context.openWindow("textDisk");
+  await vmw.context.AISystem6WindowManager.openWindow("projects");
+  await vmw.context.AISystem6WindowManager.openWindow("textDisk");
   assertUsable(vmw, floppy, "beside Project Hard Disk");
 
-  await vmw.context.openWindow("projects");
+  await vmw.context.AISystem6WindowManager.openWindow("projects");
   assertUsable(vmw, floppy, "when Project Hard Disk opens again");
 
   // The Finder environment is single-task: launching an application quits the
@@ -105,7 +105,7 @@ function assertUsable(vmw, win, label) {
   // multi-finder.js and is real System 6. What must never happen again is the
   // File Floppy going down ALONE while the rest of the Finder stays on
   // screen -- that is the bystander shape this whole test is about.
-  await vmw.context.openWindow("questionSheet");
+  await vmw.context.AISystem6WindowManager.openWindow("questionSheet");
   const finderPeers = ["projects", "disk", "textDisk"].map((name) => vmw.windowElement(name));
   const floppyRetired = invisibleReasons(floppy).length > 0;
   const peerStillShowing = finderPeers.filter((win) => invisibleReasons(win).length === 0);
@@ -126,11 +126,11 @@ function assertUsable(vmw, win, label) {
   vmw.run(`runtimeEnvironment = "multifinder";`);
   const floppy = vmw.windowElement("textDisk");
 
-  await vmw.context.openWindow("projects");
-  await vmw.context.openWindow("textDisk");
+  await vmw.context.AISystem6WindowManager.openWindow("projects");
+  await vmw.context.AISystem6WindowManager.openWindow("textDisk");
   assertUsable(vmw, floppy, "MultiFinder, beside Project Hard Disk");
 
-  await vmw.context.openWindow("questionSheet");
+  await vmw.context.AISystem6WindowManager.openWindow("questionSheet");
   assertUsable(vmw, floppy, "MultiFinder, beside the Question Sheet");
 }
 
@@ -145,8 +145,8 @@ function assertUsable(vmw, win, label) {
   seedProject(vmw);
   const mounted = vmw.windowElement("textDisk");
 
-  await vmw.context.openWindow("textDisk");
-  await vmw.context.openWindow("projects");
+  await vmw.context.AISystem6WindowManager.openWindow("textDisk");
+  await vmw.context.AISystem6WindowManager.openWindow("projects");
 
   const reasons = invisibleReasons(mounted);
   test.assert(
@@ -168,8 +168,8 @@ function assertUsable(vmw, win, label) {
   const vmw = createAppBootVm();
   seedProject(vmw);
 
-  await vmw.context.openWindow("projects");
-  await vmw.context.openWindow("disk");
+  await vmw.context.AISystem6WindowManager.openWindow("projects");
+  await vmw.context.AISystem6WindowManager.openWindow("disk");
   test.assert(
     vmw.windowElement("projects").classList.contains("is-hidden"),
     "opening the parent location still retires the child location it replaces",
@@ -182,7 +182,7 @@ function assertUsable(vmw, win, label) {
 {
   const vmw = createAppBootVm();
   seedProject(vmw);
-  await vmw.context.openWindow("rag");
+  await vmw.context.AISystem6WindowManager.openWindow("rag");
   test.assert(invisibleReasons(vmw.windowElement("textDisk")).length === 0, "opening the retired Insert File Floppy name opens File Floppy");
   test.assert(!vmw.windowElement("rag"), "no window carries the retired rag name");
   const html = read("index.html");

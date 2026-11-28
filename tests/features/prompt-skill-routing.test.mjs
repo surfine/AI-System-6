@@ -26,6 +26,7 @@ function createRuntime(language = "zh") {
     crypto: { randomUUID: () => `id-${context.chatFiles.length + context.chatFolders.length + 1}` },
   };
   context.window = context;
+  vm.runInNewContext(read("app/core/storage-port.js"), context);
   vm.runInNewContext(generated, context);
   vm.runInNewContext(runtimeSource, context);
   return context;

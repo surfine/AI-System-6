@@ -400,6 +400,12 @@
         "32": "icons/trashFull-32.png"
       }
     },
+    "typecycle": {
+      "sizes": {
+        "16": "icons/typecycle-16.png",
+        "32": "icons/typecycle-32.png"
+      }
+    },
     "writingBell": {
       "sizes": {
         "16": "icons/writingBell-16.png",

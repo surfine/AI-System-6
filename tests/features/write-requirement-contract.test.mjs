@@ -8,7 +8,6 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 const test = createFeatureTest("write-requirement-contract");
 const actions = read("app/core/actions.js");
 const writeLease = read("app/core/write-lease.js");
-const storageTransactions = read("app/core/storage-transactions.js");
 const recoveryStorage = read("app/core/recovery-storage.js");
 
 const mutatingActions = [
@@ -59,10 +58,11 @@ test.assertNotMatches(
 
 test.assertIncludes(writeLease, "function canMutate()", "the lease exposes a mutation gate");
 test.assertIncludes(writeLease, 'document.querySelectorAll("[data-requires-write]")', "the UI layer is declarative");
-test.assertIncludes(storageTransactions, "assertCanWrite", "the storage fence remains the final boundary");
+test.assertIncludes(read("app/core/persistence-status.js"), "assertCanWrite", "the storage fence remains the final boundary");
 
-// Recovery is a read-only escape hatch: it never opens a readwrite transaction.
-test.assertNotIncludes(recoveryStorage, '"readwrite"', "Recovery export never requests write access");
-test.assertIncludes(recoveryStorage, '"readonly"', "Recovery export reads through read-only transactions");
+// Recovery is a read-only escape hatch: it only reads through the port.
+test.assertNotIncludes(recoveryStorage, "writeBatch", "Recovery export never requests write access");
+test.assertNotIncludes(recoveryStorage, "mutate", "Recovery export never opens a read-modify-write");
+test.assertIncludes(recoveryStorage, "readAllBatch", "Recovery export reads through the port's batch read");
 
 test.finish();

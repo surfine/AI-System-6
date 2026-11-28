@@ -1,0 +1,357 @@
+{
+  "catalogVersion": 1,
+  "apps": [
+    {
+      "id": "beijing-fusheng",
+      "name": {
+        "en": "Beijing Fusheng",
+        "zh": "北京浮生记"
+      },
+      "summary": {
+        "en": "Guo Xianghao's 2001 trading game: forty days, ten subway stations, eight grey goods and a debt that grows every day.",
+        "zh": "郭祥昊 2001 年的《北京浮生记》：四十天、十个地铁站、八种灰色商品，和一笔天天在涨的债。"
+      },
+      "repo": "surfine/beijing-fusheng",
+      "tag": "v1.1.0",
+      "version": "1.1.0",
+      "licence": "GPL-2.0, as the author's own source (github.com/chrisguo/beijing_fushengji); game by Guo Xianghao",
+      "protocol": 1,
+      "kit": ">=1 <2",
+      "capabilities": [
+        "state",
+        "files",
+        "snapshot",
+        "appearance"
+      ],
+      "services": [],
+      "icon": "icon.svg",
+      "builtIn": false,
+      "dist": {
+        "url": "https://github.com/surfine/beijing-fusheng/releases/download/v1.1.0/dist.zip",
+        "bytes": 418536,
+        "sha256": "717d5df637c52b1fe57d9a9fa692898244cea035b048b69a30f1ebe972b9342e"
+      }
+    },
+    {
+      "id": "bonsai-city",
+      "name": {
+        "en": "Bonsai City",
+        "zh": "盆景城市"
+      },
+      "summary": {
+        "en": "A small pot city that grows from the words you keep.",
+        "zh": "一座随你留下的文字生长的小盆景城市。"
+      },
+      "repo": "surfine/bonsai-city",
+      "tag": "v1.1.0",
+      "version": "1.1.0",
+      "licence": "MIT",
+      "protocol": 1,
+      "kit": ">=1 <2",
+      "capabilities": [
+        "state",
+        "files",
+        "receipts",
+        "intents",
+        "snapshot",
+        "windows",
+        "appearance",
+        "access"
+      ],
+      "services": [],
+      "icon": null,
+      "builtIn": true
+    },
+    {
+      "id": "bureaucracy-meme",
+      "name": {
+        "en": "British Bureaucracy Meme Generator",
+        "zh": "英式官僚梗图生成器"
+      },
+      "summary": {
+        "en": "A British bureaucracy meme generator with the desk's own forms.",
+        "zh": "用桌面自带表格生成英式官僚梗图。"
+      },
+      "repo": "surfine/bureaucracy-meme",
+      "tag": "v1.1.0",
+      "version": "1.1.0",
+      "licence": "MIT",
+      "protocol": 1,
+      "kit": ">=1 <2",
+      "capabilities": [
+        "files",
+        "snapshot",
+        "appearance",
+        "services"
+      ],
+      "services": [
+        "bureaucracyMeme.captions",
+        "desk.modelLabel"
+      ],
+      "icon": null,
+      "builtIn": true
+    },
+    {
+      "id": "cmf-studio",
+      "name": {
+        "en": "CMF Studio",
+        "zh": "配色工作台"
+      },
+      "summary": {
+        "en": "Colour, material and finish studies on device models.",
+        "zh": "在装置模型上研究颜色、材质与表面处理。"
+      },
+      "repo": "surfine/cmf-studio",
+      "tag": "v1.4.0",
+      "version": "1.4.0",
+      "licence": "MIT",
+      "protocol": 1,
+      "kit": ">=1 <2",
+      "capabilities": [
+        "state",
+        "files",
+        "snapshot",
+        "appearance",
+        "services"
+      ],
+      "services": [
+        "cmf.capabilities",
+        "cmf.exportUsdz"
+      ],
+      "icon": null,
+      "builtIn": true
+    },
+    {
+      "id": "doom",
+      "name": {
+        "en": "DOOM",
+        "zh": "DOOM"
+      },
+      "summary": {
+        "en": "Chocolate Doom in a desk window: the 1993 shooter, playable here.",
+        "zh": "桌面窗口里的 Chocolate Doom：一九九三年的射击游戏。"
+      },
+      "repo": "surfine/chocolate-doom-web",
+      "tag": "v1.0.0",
+      "version": "1.0.0",
+      "licence": "GPL-2.0-only",
+      "protocol": 1,
+      "kit": ">=1 <2",
+      "capabilities": [
+        "state",
+        "snapshot",
+        "wake"
+      ],
+      "services": [],
+      "icon": null,
+      "builtIn": false,
+      "optional": true,
+      "dist": {
+        "url": "https://github.com/surfine/chocolate-doom-web/releases/download/v1.0.0/dist.zip",
+        "bytes": 3090891,
+        "sha256": "6ae3953fe28328b35e8017448df65b7dccc557de9a8a0211c6ecae1e17d1db23"
+      }
+    },
+    {
+      "id": "endfield-terminal",
+      "name": {
+        "en": "Endfield Terminal",
+        "zh": "终末地终端"
+      },
+      "summary": {
+        "en": "A terminal-styled search and ask console for Endfield.",
+        "zh": "终末地风格的搜寻与问答终端。"
+      },
+      "repo": "surfine/endfield-terminal",
+      "tag": "v1.1.1",
+      "version": "1.1.1",
+      "licence": "MIT",
+      "protocol": 1,
+      "kit": ">=1 <2",
+      "capabilities": [
+        "state",
+        "intents",
+        "snapshot",
+        "appearance",
+        "services",
+        "context"
+      ],
+      "services": [
+        "endfield.search",
+        "endfield.ask"
+      ],
+      "icon": null,
+      "builtIn": true
+    },
+    {
+      "id": "micropolis",
+      "name": {
+        "en": "Micropolis",
+        "zh": "Micropolis"
+      },
+      "summary": {
+        "en": "The open-source city simulator: zone, budget and grow a city.",
+        "zh": "开源城市模拟器：规划、编预算，让城市长大。"
+      },
+      "repo": "surfine/micropolis-web",
+      "tag": "v1.0.1",
+      "version": "1.0.1",
+      "licence": "GPL-3.0-or-later",
+      "protocol": 1,
+      "kit": ">=1 <2",
+      "capabilities": [
+        "state",
+        "files",
+        "intents",
+        "snapshot",
+        "wake"
+      ],
+      "services": [],
+      "icon": null,
+      "builtIn": false,
+      "optional": true,
+      "dist": {
+        "url": "https://github.com/surfine/micropolis-web/releases/download/v1.0.1/dist.zip",
+        "bytes": 2161473,
+        "sha256": "4bb336c59a5c7584b12501b962fa7a424ce88869eeac3238934b038268ed42d3"
+      }
+    },
+    {
+      "id": "one-more-thing",
+      "name": {
+        "en": "One More Tune",
+        "zh": "再听一首"
+      },
+      "summary": {
+        "en": "A music quiz with study cards, drawn from the desk's own collection.",
+        "zh": "用桌面自己的曲库出题的音乐问答。"
+      },
+      "repo": "surfine/one-more-thing",
+      "tag": "v1.1.0",
+      "version": "1.1.0",
+      "licence": "MIT",
+      "protocol": 1,
+      "kit": ">=1 <2",
+      "capabilities": [
+        "state",
+        "snapshot",
+        "windows",
+        "appearance",
+        "access"
+      ],
+      "services": [],
+      "icon": null,
+      "builtIn": true
+    },
+    {
+      "id": "openttd",
+      "name": {
+        "en": "OpenTTD",
+        "zh": "OpenTTD 运输大亨"
+      },
+      "summary": {
+        "en": "The transport tycoon: lay rail, roads and airports, then run them.",
+        "zh": "运输大亨：铺铁路、公路与机场，经营运输网络。"
+      },
+      "repo": "surfine/openttd-web",
+      "tag": "v1.0.0",
+      "version": "1.0.0",
+      "licence": "GPL-2.0",
+      "protocol": 1,
+      "kit": ">=1 <2",
+      "capabilities": [
+        "state",
+        "snapshot",
+        "wake"
+      ],
+      "services": [],
+      "icon": null,
+      "builtIn": false,
+      "optional": true,
+      "dist": {
+        "url": "https://github.com/surfine/openttd-web/releases/download/v1.0.0/dist.zip",
+        "bytes": 9935547,
+        "sha256": "ad4a56eddb09635bc492af77441f0056d0defa74814916f8b10e7de7f601309a"
+      }
+    },
+    {
+      "id": "plaintext",
+      "name": {
+        "en": "明文",
+        "zh": "明文"
+      },
+      "summary": {
+        "en": "An interactive novel read inside the desk, with its own save and log.",
+        "zh": "在桌面里阅读的互动小说，自带存档与回顾。"
+      },
+      "repo": "surfine/plaintext",
+      "tag": "v1.1.0",
+      "version": "1.1.0",
+      "licence": "MIT (code); script and pictures all rights reserved",
+      "protocol": 1,
+      "kit": ">=1 <2",
+      "capabilities": [
+        "state"
+      ],
+      "services": [],
+      "icon": null,
+      "builtIn": true
+    },
+    {
+      "id": "tidal-letters",
+      "name": {
+        "en": "Tidal Letters",
+        "zh": "潮汐信笺"
+      },
+      "summary": {
+        "en": "The desk's own letters: read, search and keep notes from a blog.",
+        "zh": "桌面的信笺：阅读、搜寻并留下博客笔记。"
+      },
+      "repo": "surfine/tidal-letters",
+      "tag": "v1.1.0",
+      "version": "1.1.0",
+      "licence": "MIT",
+      "protocol": 1,
+      "kit": ">=1 <2",
+      "capabilities": [
+        "state",
+        "intents",
+        "snapshot",
+        "windows"
+      ],
+      "services": [],
+      "icon": null,
+      "builtIn": true
+    },
+    {
+      "id": "typecycle",
+      "name": {
+        "en": "Typecycle",
+        "zh": "字行车"
+      },
+      "summary": {
+        "en": "A typing game that is a bicycle: every correct key is a pedal stroke, and the road runs through twelve eras.",
+        "zh": "一款像自行车的打字游戏：每敲对一个键就是踩一下踏板，一路穿过十二个年代。"
+      },
+      "repo": "surfine/typecycle",
+      "tag": "v1.0.2",
+      "version": "1.0.2",
+      "licence": "MIT",
+      "protocol": 1,
+      "kit": ">=1 <2",
+      "capabilities": [
+        "state",
+        "files",
+        "intents",
+        "snapshot",
+        "appearance",
+        "services"
+      ],
+      "services": [
+        "typecycle.music"
+      ],
+      "icon": null,
+      "builtIn": true
+    }
+  ]
+}

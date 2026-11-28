@@ -1,3 +1,4 @@
+// @ts-check
 // Shared Question Sheet semantics for every feature that creates or rewrites
 // upstream writing intent. Keep labels, prompts, and templates in one place so
 // Rebuild, DocMap, Scrapbook, and Outline do not drift into different objects.
@@ -16,6 +17,7 @@ const QUESTION_SHEET_SECTION_KEYS = [
   "outputRules",
 ];
 
+/** @type {Record<string, any>} */
 const QUESTION_SHEET_SPECS = {
   zh: {
     title: "问题单",
@@ -67,14 +69,17 @@ function questionSheetSpec(language = currentLanguage) {
   return QUESTION_SHEET_SPECS[questionSheetLanguage(language)];
 }
 
+/** @param {any} [key] @param {any} [language] */
 function questionSheetSectionLabel(key, language = currentLanguage) {
   return questionSheetSpec(language).fields[key] || key;
 }
 
+/** @param {any} [key] @param {any} [language] */
 function questionSheetSectionHeading(key, language = currentLanguage) {
   return `## ${questionSheetSectionLabel(key, language)}`;
 }
 
+/** @param {any} [value] */
 function questionSheetItemLines(value) {
   const list = Array.isArray(value) ? value : [value];
   return list
@@ -84,6 +89,7 @@ function questionSheetItemLines(value) {
     .map((item) => `- ${item}`);
 }
 
+/** @param {any} [arg0] */
 function buildQuestionSheetMarkdown({
   title = "",
   sections = {},
@@ -118,9 +124,12 @@ function questionSheetFieldList(language = currentLanguage) {
   return QUESTION_SHEET_SECTION_KEYS.map((key) => `- ${questionSheetSectionLabel(key, language)}`).join("\n");
 }
 
+/** @param {any} [id] @param {any} [language] @param {any} [options] */
 function resolveWritingRoutePrompt(id, language = currentLanguage, options = {}) {
   const projectId = options.projectId ?? (typeof activeProjectId === "undefined" ? null : activeProjectId);
+  /** @type {any} */
   const runtime = window.AISystem6PromptFilesRuntime;
+  /** @type {any} */
   const resolved = runtime?.resolvePromptFile?.(id, projectId, language);
   const record = window.AISystem6PromptFiles?.find?.((item) => item.id === id);
   // A loaded resolver owns missing/disabled status as well as ready overrides.
@@ -251,6 +260,7 @@ const QUESTION_SHEET_LOAD_BEARING = ["recipient", "originalQuestions", "rawInput
 
 // Headings the writer may already have, from earlier versions of the template.
 // A section written under an old heading must not read as unwritten.
+/** @type {any} */
 const QUESTION_SHEET_HEADING_ALIASES = {
   recipient: ["接收者", "受众", "Recipient", "Audience"],
   originalQuestions: ["原始问题", "Original Questions"],
@@ -263,6 +273,7 @@ const QUESTION_SHEET_HEADING_ALIASES = {
 
 function questionSheetHeadingKeyMap() {
   const map = new Map();
+  /** @param {any} [text] @param {any} [key] */
   const add = (text, key) => {
     const normalized = String(text || "").replace(/\s+/g, "").toLowerCase();
     if (normalized && !map.has(normalized)) map.set(normalized, key);
@@ -270,7 +281,7 @@ function questionSheetHeadingKeyMap() {
   QUESTION_SHEET_SECTION_KEYS.forEach((key) => {
     add(questionSheetSectionLabel(key, "zh"), key);
     add(questionSheetSectionLabel(key, "en"), key);
-    (QUESTION_SHEET_HEADING_ALIASES[key] || []).forEach((alias) => add(alias, key));
+    (QUESTION_SHEET_HEADING_ALIASES[key] || []).forEach((/** @type {any} */ alias) => add(alias, key));
   });
   return map;
 }
@@ -278,6 +289,7 @@ function questionSheetHeadingKeyMap() {
 // A section counts as said when something is written under its heading. An
 // empty bullet, the template's "- ", and the empty marker do not count -- they
 // are what the form left behind, not what the writer put there.
+/** @param {any} [markdown] */
 function questionSheetCoveredSections(markdown) {
   const headings = questionSheetHeadingKeyMap();
   const covered = new Set();
@@ -287,6 +299,7 @@ function questionSheetCoveredSections(markdown) {
   normalizeMarkdownText(markdown).split("\n").forEach((line) => {
     const recipient = line.match(/^\s{0,3}(?:接收者|受众|recipient|audience)\s*[:：]\s*(.+)$/i)?.[1]?.trim();
     if (recipient && !emptyMarkers.has(recipient)) covered.add("recipient");
+    /** @type {any} */
     const heading = line.match(/^\s{0,3}#{1,6}\s+(.+?)\s*$/);
     if (heading) {
       current = headings.get(heading[1].replace(/\s+/g, "").toLowerCase()) || "";
@@ -302,6 +315,7 @@ function questionSheetCoveredSections(markdown) {
 
 // Optional prompts for a structured sheet. Freeform notes are welcome: a
 // missing heading is not evidence that the writer omitted an idea.
+/** @param {any} [markdown] */
 function questionSheetFirstGap(markdown) {
   const text = normalizeMarkdownText(markdown);
   if (text.trim()) {
@@ -330,12 +344,15 @@ function questionSheetFirstGap(markdown) {
 //           style check along with the rest of the sheet's constraints.
 
 // The text under one section heading, or "".
+/** @param {any} [markdown] @param {any} [key] */
 function questionSheetSectionBody(markdown, key) {
   const headings = questionSheetHeadingKeyMap();
+  /** @type {any} */
   const lines = [];
   let current = "";
 
   normalizeMarkdownText(markdown).split("\n").forEach((line) => {
+    /** @type {any} */
     const heading = line.match(/^\s{0,3}#{1,6}\s+(.+?)\s*$/);
     if (heading) {
       current = headings.get(heading[1].replace(/\s+/g, "").toLowerCase()) || "";
@@ -353,12 +370,15 @@ function questionSheetSectionBody(markdown, key) {
 // Words the writer quoted inside their own output rules. Quoting is not a
 // syntax anyone has to learn: a writer naming a word they do not want already
 // puts it in quotes.
+/** @param {any} [markdown] */
 function questionSheetQuotedRules(markdown) {
   const body = questionSheetSectionBody(markdown, "outputRules");
   if (!body) return [];
 
+  /** @type {any} */
   const found = [];
   const pattern = /[「『“"']([^」』”"'\n]{1,40})[」』”"']/g;
+  /** @type {any} */
   let match = pattern.exec(body);
   while (match) {
     const term = match[1].trim();
@@ -370,11 +390,13 @@ function questionSheetQuotedRules(markdown) {
 
 // Where each quoted term appears in the manuscript. Exact, so it reports a
 // line rather than an impression.
+/** @param {any} [terms] @param {any} [body] */
 function outputRuleBreaches(terms, body) {
   const lines = normalizeMarkdownText(body).split("\n");
+  /** @type {any} */
   const breaches = [];
 
-  (terms || []).forEach((term) => {
+  (terms || []).forEach((/** @type {any} */ term) => {
     if (!term) return;
     lines.forEach((line, index) => {
       if (!line.includes(term)) return;
@@ -388,6 +410,7 @@ function outputRuleBreaches(terms, body) {
 // The constraints the writer stated, for the check that needs to read them.
 // Not the whole sheet: these five sections are the ones a reviewer has to hold
 // in mind, and the rest would only spend context.
+/** @param {any} [markdown] @param {any} [limit] */
 function questionSheetReviewContext(markdown, limit = 1200) {
   const keys = ["recipient", "mustRemember", "objections", "toneStyle", "outputRules"];
   const parts = keys
@@ -431,77 +454,11 @@ function getQuestionSheetPhotos() {
   });
 }
 
-function renderQuestionSheetPhotos() {
-  const strip = document.getElementById("question-sheet-photos");
-  if (!strip) return;
-  const photos = getQuestionSheetPhotos();
-  strip.classList.toggle("is-hidden", !photos.length);
-  strip.replaceChildren();
-  if (!photos.length) return;
-
-  photos.forEach((photo) => {
-    const item = document.createElement("span");
-    item.className = "question-sheet-photo";
-    const thumb = document.createElement("img");
-    thumb.className = "question-sheet-photo-thumb";
-    thumb.src = imageAttachmentVisionDataUrl(photo);
-    thumb.alt = photo.alt || photo.name || "";
-    const label = document.createElement("span");
-    label.className = "question-sheet-photo-name";
-    label.textContent = photo.name || "";
-    const remove = document.createElement("button");
-    remove.className = "btn mini-btn question-sheet-photo-remove";
-    remove.type = "button";
-    remove.textContent = t("remove");
-    remove.addEventListener("click", () => removeQuestionSheetPhoto(photo.id));
-    item.append(thumb, label, remove);
-    strip.append(item);
-  });
-}
-
-/**
- * @param {ArrayLike<File>} files
- */
-async function addQuestionSheetPhotoFiles(files) {
-  const project = typeof getActiveProject === "function" ? getActiveProject() : null;
-  if (!project) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
-    return;
-  }
-  const incoming = imageFilesFromList(files);
-  if (!incoming.length) return;
-
-  const openSlots = Math.max(0, QUESTION_SHEET_PHOTO_LIMIT - getQuestionSheetPhotos().length);
-  if (!openSlots) {
-    setStatus(t("question_sheet_photo_limit", QUESTION_SHEET_PHOTO_LIMIT));
-    return;
-  }
-
-  const built = await buildImageAttachments(incoming.slice(0, openSlots), {
-    projectId: project.id,
-    surface: QUESTION_SHEET_PHOTO_SURFACE,
-    limit: openSlots,
-  });
-  if (!built.length) return;
-  saveImageAttachments(built);
-  project.updatedAt = new Date().toISOString();
-  renderQuestionSheetPhotos();
-  setStatus(incoming.length > built.length
-    ? t("question_sheet_photo_limit", QUESTION_SHEET_PHOTO_LIMIT)
-    : t("question_sheet_photos_added", built.length));
-  saveDeskState();
-}
-
-function addQuestionSheetPhotos() {
-  if (typeof openTransientFilePicker !== "function") return;
-  // One Choose-button picker, no permanent file input in the markup.
-  openTransientFilePicker({
-    accept: IMAGE_ATTACHMENT_ACCEPT,
-    multiple: true,
-    onSelect: (files) => addQuestionSheetPhotoFiles(files),
-  });
-}
+// The strip, adding photos (picker and drop) and removing one are the Question
+// Sheet window, TypeScript since stack plan P3
+// (packages/desk-islands/src/windows/question-sheet/window.ts); config.js stubs
+// the commands so they load it. Which photos belong to the sheet stays here,
+// because Outline Claim reads them too.
 
 // --- The sheet as a card deck ----------------------------------------------
 //
@@ -517,11 +474,14 @@ const QUESTION_SHEET_UNNAMED_CARD = "unnamed";
 
 // The lines before the first recognized section heading -- skipping a leading
 // `# Title` line, which is the pack's title, not the writer's mess.
+/** @param {any} [markdown] */
 function questionSheetPreamble(markdown) {
   const headings = questionSheetHeadingKeyMap();
+  /** @type {any} */
   const lines = [];
 
   normalizeMarkdownText(markdown).split("\n").some((line) => {
+    /** @type {any} */
     const heading = line.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*$/);
     if (heading) {
       if (heading[1].length === 1) return false; // the title line: skip, keep scanning
@@ -538,6 +498,7 @@ function questionSheetPreamble(markdown) {
 
 // Twelve cards: the unnamed dump first, then the eleven sections in the
 // sheet's own order.
+/** @param {any} [markdown] @param {any} [language] */
 function questionSheetCardsFromMarkdown(markdown, language = currentLanguage) {
   const cards = [{
     key: QUESTION_SHEET_UNNAMED_CARD,
@@ -553,8 +514,9 @@ function questionSheetCardsFromMarkdown(markdown, language = currentLanguage) {
 // The inverse: card bodies back into one Markdown document. Empty cards drop
 // out, exactly as buildQuestionSheetMarkdown already does for empty sections
 // -- the deck does not invent placeholder text the page would not have shown.
+/** @param {any} [cards] @param {any} [language] */
 function questionSheetMarkdownFromCards(cards, language = currentLanguage) {
-  const byKey = new Map((cards || []).map((card) => [card.key, card.body]));
+  const byKey = new Map((cards || []).map((/** @type {any} */ card) => [card.key, card.body]));
   const lines = [];
   const preamble = String(byKey.get(QUESTION_SHEET_UNNAMED_CARD) || "").trim();
   if (preamble) lines.push(preamble, "");
@@ -568,14 +530,3 @@ function questionSheetMarkdownFromCards(cards, language = currentLanguage) {
   return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-/**
- * @param {string} id
- */
-function removeQuestionSheetPhoto(id) {
-  if (!removeImageAttachment(id)) return;
-  const project = typeof getActiveProject === "function" ? getActiveProject() : null;
-  if (project) project.updatedAt = new Date().toISOString();
-  renderQuestionSheetPhotos();
-  setStatus(t("question_sheet_photo_removed"));
-  saveDeskState();
-}

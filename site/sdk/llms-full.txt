@@ -1,0 +1,717 @@
+# AI System 6 App SDK
+
+An AI System 6 app is a web page that runs inside a desk window. The desk
+gives it a window, a menu bar, the writer's appearance and language, and
+lends it a few services; the app talks to the desk through one small client,
+`ais6-bridge.js`, and nothing else. The same page also runs on its own,
+outside the desk, for development and for anyone who opens it directly.
+
+An app the writer installs through Get More runs in a **sandboxed** frame
+with an opaque origin. It cannot read the desk's page, globals, storage,
+cookies or `/api`; the bridge is the only door, and the app's own files are
+served to it with CORS. The eleven built-in apps are pinned and reviewed in
+the repository and keep their same-origin frames; they are not a pattern for
+a new app.
+
+Ten apps already work this way and are published as their own repositories:
+DOOM, Micropolis, OpenTTD, One More, 明文, Tidal Letters, Bonsai City (with
+Rootline and Joyride), Bureaucracy Meme, Endfield Terminal and CMF Studio.
+CMF Studio (`surfine/cmf-studio`) is the reference for new apps: TypeScript,
+Preact and Vite.
+
+## Pages
+
+| Page | What it covers |
+|---|---|
+| [Getting started](getting-started.md) | The shape of an app repository and the first run |
+| [Manifest](manifest.md) | `app.manifest.json`: windows, menus, strings, capabilities, services |
+| [Bridge](bridge.md) | How the page connects, the message envelope, errors, lifecycle |
+| [Capabilities and methods](capabilities.md) | Every method an app may call, grouped by capability |
+| [Services and context](services.md) | Models and server routes through the desk; publishing context to other windows |
+| [State and files](state-and-files.md) | App state, concurrency, project files, importing old data |
+| [Appearance and styling](styling.md) | The kit stylesheet, appearances, the window frame, snapshots |
+| [Publishing and checks](publishing.md) | Repository files, scans, clean builds, tags and pins |
+
+## Rules that do not bend
+
+- **The bridge is the only door.** An app never reads or writes the desk's
+  globals, storage or DOM, and the desk never reaches into the app's page.
+  An installed app is enforced by the browser: its frame is sandboxed with an
+  opaque origin, so storage, cookies, the parent page and the desk's `/api`
+  are refused.
+- **An app never sees a model setting.** Provider, key, credential, base URL
+  and endpoint stay on the desk; an app asks for a named service.
+- **Nothing reaches the writer's project without the writer.** An app creates
+  files only through `files.*` and the clip intent, on the writer's action,
+  and never writes into a document the writing route owns.
+- **Every capability is declared.** A method whose capability the manifest
+  did not list answers `not-permitted`.
+
+## For agents
+
+Every page is plain Markdown. On the site each page is also served as `.md`,
+`/sdk/llms.txt` indexes them and `/sdk/llms-full.txt` holds them all.
+
+An agent that makes apps can install the skill `create-ais6-app`
+(`/sdk/SKILL.md`, or `npx ais6-app skill`): create, build and check an app,
+and publish only when asked. For Claude Code, save it as
+`.claude/skills/create-ais6-app/SKILL.md`; for Codex, as
+`.agents/skills/create-ais6-app/SKILL.md`.
+
+---
+
+# Getting started
+
+## The shape of an app repository
+
+New apps use TypeScript, Preact and Vite, as CMF Studio does
+(`surfine/cmf-studio`). A repository holds the source; its build writes
+`dist/`, which is exactly what a desk vendors and serves under
+`/apps/<id>/`.
+
+```
+my-app/
+  index.html              the page; loads ais6-bridge.js before the app
+  public/
+    app.manifest.json     windows, menus, strings, capabilities (manifest.md)
+    ais6-bridge.js        the bridge client, copied from the kit
+    kit.css               the kit stylesheet, copied from the kit
+  src/
+    bridge/               the typed connection (connect, state, services)
+    strings/              English and Simplified Chinese
+    main.tsx              start the bridge, then render
+  tests/                  unit tests (Vitest)
+  package.json            build, test, check
+  README.md, README.zh-CN.md, LICENSE, LICENSES.md
+```
+
+Plain JavaScript apps (no build step) also work; the eight older apps are
+written that way. Their `tools/build.mjs` copies the files a desk embeds into
+`dist/`.
+
+## The quick way
+
+```bash
+npx ais6-app create my-app --name "My App" --name-zh 我的应用
+cd my-app && npm install
+npm run dev      # the app on its own page
+npm run check    # types, lint, tests, build, then ais6-app check
+```
+
+The template is the shape above, filled with your app's id, window name and
+titles: a note that keeps itself through `state.*`, a File menu with Export
+and Clear, `files.export`, language and lifecycle handling, and a snapshot
+for the Dock. It passes `ais6-app check` before you change anything.
+
+## The first run, by hand
+
+1. Copy `ais6-bridge.js` and `kit.css` from the kit into `public/`.
+2. Write `public/app.manifest.json` with one window (see [Manifest](manifest.md)).
+3. In the page, connect before rendering:
+
+```ts
+const client = await window.AIS6Bridge.connect({
+  appId: "myApp",          // the window's app in the manifest
+  window: "myApp",         // the window name in the manifest
+  version: "1.0.0",        // must equal the manifest version
+});
+client.ready();            // first paint is done
+```
+
+4. Open the page on its own page (your dev server or site): `connect`
+   resolves with a **standalone** client. State is kept in `localStorage`,
+   files become downloads, the appearance follows `prefers-color-scheme`, and
+   desk services answer `unavailable`. Design for that: the app must say
+   plainly what it cannot do on its own page.
+5. Inside a desk, the same code gets a hosted client over a `MessagePort`.
+   An app installed through Get More runs sandboxed with an opaque origin: no
+   storage, cookies, parent page or desk `/api`, so `state.*` through the
+   bridge is the only place its data lives. Its own files are fetched with
+   CORS. The same page opened directly at `/apps/<id>/` on the local desk is
+   sandboxed too, and its standalone client has no storage.
+
+## What the app owns, and what the desk owns
+
+| The app | The desk |
+|---|---|
+| Its pixels, inside the frame | The window, its title bar, menus and status line |
+| Its own state keys (`state.*`) | The writer's projects and files |
+| Its strings, in two languages | The language and appearance in use |
+| What it does with a service's answer | Models, provider settings, keys, server routes |
+
+---
+
+# Manifest
+
+`app.manifest.json` sits at the root of what the desk serves. The desk reads
+it before it creates any window, and checks it when it pins the app.
+
+```json
+{
+  "id": "my-app",
+  "version": "1.0.0",
+  "protocol": 1,
+  "kit": ">=1 <2",
+  "windows": [
+    {
+      "window": "myApp",
+      "app": "myApp",
+      "entry": "index.html",
+      "titleKey": "my_app_title",
+      "windowClass": "my-app-window",
+      "paneClass": "my-app-pane",
+      "size": { "width": "960px", "height": "640px" },
+      "capabilities": ["state", "appearance", "snapshot"],
+      "services": [],
+      "menus": []
+    }
+  ],
+  "intents": [],
+  "strings": { "en": { "my_app_title": "My App" }, "zh": { "my_app_title": "我的应用" } }
+}
+```
+
+## Top level
+
+| Field | Meaning |
+|---|---|
+| `id` | The app's id: the folder under `/apps/` and the repository name. Lower case, dashes |
+| `version` | Semantic version. A published tag is `v<version>`, and the client's `connect({ version })` must say the same |
+| `protocol` | Bridge protocol. `1` |
+| `kit` | The kit range the app was built for, e.g. `">=1 <2"` |
+| `windows` | One entry per window (below) |
+| `intents` | Intents the app accepts from the desk (see [Capabilities](capabilities.md), intents) |
+| `strings` | `{ en: {...}, zh: {...} }` for every key the desk shows on the app's behalf: window titles, menu labels, status text |
+
+## A window
+
+| Field | Meaning |
+|---|---|
+| `window` | The window name, unique on the desk (camelCase) |
+| `app` | The application the window belongs to; the hello must name it |
+| `entry` | The page to load, relative to the app root |
+| `titleKey` | A `strings` key for the title bar |
+| `windowClass`, `paneClass` | Extra class names for the window and its pane. The desk always adds its own frame classes; see [Styling](styling.md) |
+| `frameClass`, `statusClass` | Extra classes for the iframe; a `statusClass` gives the window a details bar for the app's status line |
+| `size` | Preferred `width` and `height` (CSS lengths); the desk still caps it to the screen |
+| `capabilities` | What the window may ask the bridge for (closed set, below) |
+| `services` | Names of desk services the window may call (see [Services](services.md)) |
+| `menus` | Menu sets as data: `{ id, labelKey, items: [{ type: "item", action, labelKey, shortcutId?, conditionId? }, { type: "separator" }] }`. Every `action` reaches the app as `menu.command` |
+| `allow` | Frame permissions, `;`-separated, from a closed list: `fullscreen`, `gamepad`. Anything else is refused when the app is pinned |
+| `status` | Optional `{ loading, failed }` string keys for the desk's status line while the frame loads or fails |
+
+## Capabilities
+
+`state`, `files`, `receipts`, `intents`, `snapshot`, `model`, `windows`,
+`appearance`, `access`, `wake`, `services`, `context`. List only what the
+window uses; anything else answers `not-permitted`. The desk may grant a
+subset (`welcome.capabilities` says which).
+
+---
+
+# Bridge
+
+One implementation on each side: the desk's host and the client
+`ais6-bridge.js` that every app ships. No app writes `postMessage` by hand.
+
+## Connecting
+
+```ts
+const client = await window.AIS6Bridge.connect({
+  appId: "myApp", window: "myApp", version: "1.0.0",
+  timeout,        // optional, ms to wait for the desk (default 10 s)
+  applyAppearance // optional, default true: the kit applies the desk's tokens
+});
+```
+
+1. The desk creates the iframe with `src="/apps/<id>/<entry>?v=<version>&lang=<en|zh>"`.
+2. The client posts `{ ais6: "hello", protocol: 1, appId, window }` to its
+   parent. A built-in frame is same-origin; an installed app's frame is
+   sandboxed and its origin is opaque (`"null"`).
+3. The desk accepts it only from the frame it created (by the message's
+   source window, not by an origin string), with the `appId` and `window` it
+   expects, and answers with a `welcome` and one `MessagePort`. Every later
+   message travels on that port.
+4. No hello within 10 s marks the window as failed; a later success never
+   overwrites that.
+5. With no parent (`window.parent === window`) `connect` resolves a
+   **standalone** client instead (see [Getting started](getting-started.md)).
+
+If `version` differs from the version the desk pinned, the page reloads once;
+if it still differs, the client reports `version-mismatch` and refuses.
+
+A frame has one connection. A second hello from the same frame (a reload)
+gets a new port and the earlier port is closed.
+
+## Installed apps run sandboxed
+
+A built-in app is pinned and reviewed in the repository and runs in the
+desk's own origin. An app the writer installs through Get More is not: its
+frame carries `sandbox="allow-scripts allow-downloads allow-forms"` and no
+`allow-same-origin`, so its origin is opaque. That is the desk's protection,
+not something to work around:
+
+- No `window.parent` or `window.top` beyond posting the hello: the desk's DOM
+  and globals are unreadable, and the desk cannot be navigated.
+- No `localStorage`, `sessionStorage`, `IndexedDB` or `document.cookie`: the
+  browser throws on them, and the desk's databases are out of reach.
+- No `fetch("/api/…")`: the desk's `/api` refuses a cross-site request from
+  the frame, including install and remove.
+- Everything the desk gives or takes goes through the bridge.
+
+Your own files are the exception: the static server sends them with
+`Access-Control-Allow-Origin: *`, so your scripts, styles, images, fonts and
+`fetch()` of your own assets load normally from the opaque origin. The hello
+and the `MessagePort` work exactly as before; `connect()` needs no change.
+
+The same holds when someone opens `/apps/<id>/` directly on the local desk:
+the response carries a `sandbox` policy, so the page has no storage.
+
+## The client
+
+| Member | Does |
+|---|---|
+| `client.welcome` | The welcome object (below) |
+| `client.standalone` | `true` on the app's own page |
+| `client.call(method, params)` | A request; resolves with the result or rejects with a `BridgeError` (`code`, `message`) |
+| `client.on(event, fn)` | Listen to a desk event |
+| `client.handle(method, fn)` | Answer a desk request (`menu.command`, `lifecycle.*`, `intent.deliver`, `window.snapshotRequest`) |
+| `client.ready()` | First paint is done |
+| `client.status({ text?, key?, host? })` | The desk's status line for this window |
+| `client.menuState({ available, checked, reasons? })` | Which menu actions are enabled or checked; the desk caches it and never asks synchronously |
+| `client.setTitle(title)` | The window title |
+| `client.enableSnapshots(config)`, `client.snapshotNow()` | Pictures for window peek and minimize (see [Styling](styling.md)) |
+| `client.close()` | Drop the connection |
+
+`AIS6Bridge.producers.canvas` and `.dom` are the two snapshot producers.
+
+## Welcome
+
+```
+{ protocol: 1, appId, window, version,
+  language: "en" | "zh",
+  appearance: { id, colorMode: "light" | "dark", oneBit, touch, reducedMotion, tokens, kitUrl },
+  capabilities: [ ... ],      // the granted subset of the manifest's list
+  readOnly: bool,             // this desk cannot write right now
+  profile: "desktop" | "writing", phone: 0 | 1 | 2,
+  launch: null | { ... } }    // what the opener handed over
+```
+
+## Envelope and errors
+
+```
+request   { v: 1, id, kind: "request",  method, params }
+response  { v: 1, id, kind: "response", ok: true,  result }
+          { v: 1, id, kind: "response", ok: false, error: { code, message } }
+event     { v: 1,     kind: "event",    method, params }
+```
+
+Error codes are a closed set: `unknown-method`, `not-permitted`, `read-only`,
+`not-found`, `conflict`, `invalid`, `timeout`, `cancelled`, `unavailable`,
+`internal`. Requests time out after 15 s unless the method says otherwise.
+Unknown fields are ignored. Binary data travels as a transferred
+`ArrayBuffer`.
+
+## Lifecycle and desk events
+
+| Direction | Method | Kind | Meaning |
+|---|---|---|---|
+| app → desk | `app.ready` | event | First paint done (`client.ready()`) |
+| app → desk | `app.status` | event | Status line text |
+| app → desk | `menu.state` | event | Enabled and checked menu actions |
+| app → desk | `window.setTitle`, `window.activate` | event | Title; a pointer-down in the frame raises the window |
+| app → desk | `input.shortcut` | event | A modified key the app did not use, so ⌘W and menu shortcuts keep working (the client forwards these itself) |
+| desk → app | `menu.command` | request | `{ action, arg? }` → `{ handled }` |
+| desk → app | `language.changed`, `appearance.changed`, `lease.changed` | event | New language, a full appearance object, `{ readOnly }` |
+| desk → app | `launch.changed` | event | `{ launch }` for a window that was already open |
+| desk → app | `lifecycle.suspend`, `resume`, `dispose` | request | Save what must be saved; the desk waits up to 3 s |
+| desk → app | `state.changed` | event | `{ key }` another window of the same app wrote |
+
+`lifecycle.suspend` carries `{ cause: "close" | "away" }`. Only for `close`
+may the app answer `{ keepOpen: true }` (for example, an unsaved city that
+failed to save) after saying why on its status line; the desk then leaves the
+window open. A late or missing reply never holds a window open.
+
+---
+
+# Capabilities and methods
+
+A window may call a method only if its manifest lists the method's
+capability; otherwise the answer is `not-permitted`. Unknown methods answer
+`unknown-method`.
+
+An installed app runs sandboxed with an opaque origin: it has no storage, no
+cookies, no parent page and no desk `/api` of its own. Every method below is
+the way to reach the desk; there is no second door.
+
+| Capability | Methods and events | Page |
+|---|---|---|
+| `state` | `state.get`, `state.set`, `state.remove`, `state.keys`; event `state.changed` | [State and files](state-and-files.md) |
+| `files` | `files.pick`, `files.read`, `files.create`, `files.save`, `files.export` | [State and files](state-and-files.md) |
+| `intents` | `intent.dispatch`, `intent.available`; request `intent.deliver` from the desk | below |
+| `receipts` | `receipts.begin`, `.update`, `.finish`, `.recordModelAnswer`, `.recordUserAction` | below |
+| `windows` | `window.open` | below |
+| `appearance` | `appearance.visit`; events `appearance.changed`, `language.changed` | [Styling](styling.md) |
+| `snapshot` | event `window.snapshot`; request `window.snapshotRequest` | [Styling](styling.md) |
+| `services` | `service.request`, `service.cancel` | [Services](services.md) |
+| `context` | `context.publish` | [Services](services.md) |
+| `access` | `access.session`, `access.verify` | below |
+| `wake` | none: the desk keeps the screen awake while the window is in front | below |
+| `model` | `model.request`, `model.cancel` (reserved; answer `unavailable`) | [Services](services.md) |
+
+## Windows
+
+`window.open { window, launch? } → { opened: true }` opens another window of
+**the same app** (`not-permitted` for any other). `launch` must be plain JSON
+data (bytes allowed), at most 8 MB; `items` and `intent` are dropped, because
+they would grant access to project files. The opened window receives it in
+`welcome.launch`, or as `launch.changed` if it was already open.
+
+## Intents
+
+The desk's Finder and other apps hand objects to an app through intents.
+
+- **To the app.** For each entry in the manifest's `intents` the desk opens the
+  window, waits for `app.ready`, and sends `intent.deliver { intent, items,
+  receiptId, options }`. The app answers `{ ok, reason?, publicErrorReason?,
+  outputObjectIds?, affectedObjectIds?, destination? }`. The desk records the
+  run receipt around it.
+- **From the app.** `intent.dispatch { intent, itemIds, appId?, options? }` →
+  `{ ok, reason, appId, receiptId }`; `intent.available { intent, itemId,
+  appId? }` says whether an intent would be accepted.
+- **Clip to the File Floppy.** `intent.dispatch { intent: "clip", appId:
+  "fileFloppy", items }`, each item `{ kind: "image" | "text", name, type,
+  blob, alt?, meta? }`, at most 4 items and 8 MB. An image becomes an
+  attachment of the active project, text a File Floppy card. With no active
+  project the answer is `{ ok: false, reason: "no-project" }`. This is the only
+  way an app puts something into a writer's project, and only on the
+  writer's own action.
+
+## Receipts
+
+An app that runs work for the writer can record it. The desk stamps the
+project and the app; the app never names either and touches only receipts it
+began. Unfinished receipts are marked `interrupted` when the frame goes away.
+
+| Method | Params → result |
+|---|---|
+| `receipts.begin` | `{ intent, inputObjectIds, provider?, model?, sourceScope? }` → `{ receiptId }` |
+| `receipts.update` | `{ receiptId, proposal?, attempts?, toolCalls?, provider?, model?, affectedObjectIds? }` |
+| `receipts.finish` | `{ receiptId, status, outputObjectIds?, affectedObjectIds?, destination?, publicErrorReason? }` |
+| `receipts.recordModelAnswer` | `{ intent, answerText, provider, model, attempts?, inputObjectIds?, usage? }` → `{ receiptId }` |
+| `receipts.recordUserAction` | `{ receiptId, action, finalBodyHash? }` |
+
+Receipts hold verifiable facts only: never keys, provider secrets or
+reasoning.
+
+## Access
+
+On the public web desk some server routes need a verified session.
+`access.session` → `{ profile, verified }` says where the desk runs
+(`local`, `public`, …) and whether the visitor is verified;
+`access.verify` → `{ verified }` asks the desk to run its check. An installed
+app cannot call the desk's `/api` directly (its sandboxed frame is refused as
+cross-site); use these to know where you are, and ask the desk for work
+through a capability or a service.
+
+## Wake
+
+A window that lists `wake` keeps the screen awake while it is in front of the
+writer (a game, a reader). The desk holds and releases the lock; the app
+calls nothing.
+
+---
+
+# Services and context
+
+## Why services
+
+The writer configures models in the desk's Control Panel: a cloud provider
+with a key, or a local model server. An app must never see any of it. So an
+app asks the desk for a **named service**, and the desk runs the call with
+its own settings and answers with plain data.
+
+## Calling a service
+
+The window lists the names it may call:
+
+```json
+"capabilities": ["services"],
+"services": ["desk.modelLabel"]
+```
+
+| Method | Params → result |
+|---|---|
+| `service.request` | `{ name, params, requestId? }` → the service's plain result |
+| `service.cancel` | `{ requestId }` → `{ cancelled }` |
+
+- A name not on the window's list, or a window without `services`, answers
+  `not-permitted`; a name the desk has no adapter for answers `unavailable`.
+- Failures come back as `{ ok: false, reason }` with a short reason. No reply
+  and no reason ever carries a key, credential id, base URL or endpoint.
+- Give a call a short `requestId` if you may need to stop it; `service.cancel`
+  aborts every request and model task the desk started for it, and the reply
+  becomes `{ ok: false, reason: "cancelled" }`. Closing the window cancels
+  what it left running.
+- A request waits 15 s by default. A service that runs a model can take a
+  minute or more (six captions from a small local model took about 26 s), so
+  pass a longer wait as the call's third argument:
+  `client.call("service.request", { name, params }, { timeout: 240000 })`.
+  Bureaucracy Meme and Endfield Terminal wait 240 s for their model services.
+- On the app's own page every service answers `unavailable`.
+
+## Services the desk offers today
+
+| Name | Params → result |
+|---|---|
+| `desk.modelLabel` | `{}` → `{ model }`: the display name of the desk's current model, `""` if none. For "Calling <model>…" before a request |
+| `bureaucracyMeme.captions` | Bureaucracy Meme's caption drafting |
+| `cmf.capabilities`, `cmf.exportUsdz` | CMF Studio's export service |
+| `endfield.search`, `endfield.ask`, `endfield.answer` | Endfield Terminal's archive search and answers |
+
+App-specific services are added to the desk with the app that needs them.
+When an app's behaviour depends on a setting it cannot see (cloud or local,
+which model is ready), the service carries the whole decision and the app
+makes one call.
+
+## Model calls
+
+`model.request` and `model.cancel` are reserved in protocol 1 for a general
+model call and answer `unavailable` today. Use a named service.
+
+## Publishing context to other windows
+
+An app can hand the desk a small value that the desk's own windows read, for
+example what the writer just looked up, so the desk's assistant can ground
+an answer in it.
+
+| Method | Params → result |
+|---|---|
+| `context.publish` | `{ kind, value }` → `{ ok: true }` |
+
+The value is plain data up to 256 KB; the desk keeps the latest per window
+and drops it when the window closes. Kinds are a closed list (today
+`endfield`: `{ query, answer, results }`); another kind is `invalid`.
+
+---
+
+# State and files
+
+An app keeps its own data as app state and the writer's work as project files. Choose by what the thing **is**, not by its size.
+
+## App state (capability `state`)
+
+Saves, preferences, caches: anything the writer never sees as a file.
+
+| Method | Params → result |
+|---|---|
+| `state.get` | `{ key }` → `{ value \| null }` |
+| `state.set` | `{ key, value }` → `{}`; `read-only` while the desk cannot write |
+| `state.remove` | `{ key }` → `{}` |
+| `state.keys` | `{ prefix? }` → `{ keys }` |
+| `state.changed` (event) | `{ key }`: another window of the same app wrote it |
+
+Values are structured-cloneable, up to 8 MB each. Keys belong to the app:
+the desk stamps the app's id, so a key can never reach another app's data.
+On the app's own page outside a desk the same calls are kept in
+`localStorage`. Inside a desk an installed app has no storage of its own: its
+frame is sandboxed with an opaque origin, so `localStorage`, `sessionStorage`,
+`IndexedDB` and cookies throw or are unavailable. `state.*` through the
+bridge is the only place app data lives; do not add a storage fallback.
+
+### Several windows, one state
+
+Windows of one app share its state, and the state has no compare-and-set.
+Two windows that read a list, change it and write it back in the same
+instant keep only one change. Store **one key per record** (for example
+`letter:<box>:<id>`), list them with `state.keys`, and let each window write
+only its own records. Read before you write; never keep a long-lived copy
+that you write back whole.
+
+### Bringing old data along
+
+When an app moves into the desk from somewhere that kept data (its own
+`localStorage` or database), the desk can copy that data once, read-only, into
+the app's state keys on first open. The mapping lives in the desk; ask for it
+with the app, and list every old key.
+
+## Project files (capability `files`)
+
+Anything that appears on the writer's Project Hard Disk.
+
+| Method | Params → result |
+|---|---|
+| `files.pick` | `{ kinds, multiple? }` → `{ items }`; the desk shows its own picker |
+| `files.read` | `{ id }` → `{ item }`; only ids the desk handed over (pick, launch, intent) or the app created |
+| `files.create` | `{ name, kind, body \| bytes, folder?, artifactKind? }` → `{ id, hash }` |
+| `files.save` | `{ id, body \| bytes, baseHash }` → `{ hash }`, or `conflict` if the file changed since `baseHash` |
+| `files.export` | `{ name, mime, body \| bytes }` → `{}`; a download, not a project file |
+
+An item is `{ id, name, kind, artifactKind, body?, bytes?, format?, hash,
+updatedAt, projectId }`. Rules the desk enforces:
+
+- An app overwrites only a file it created or one delivered to it to edit,
+  and never a document the writing route owns. An app may **create** an
+  artifact; moving it into a manuscript is the writer's step.
+- `baseHash` is required on every save.
+- Writes honour the desk's write lease; under a read-only lease they are
+  refused `read-only`.
+
+---
+
+# Appearance and styling
+
+The desk has twelve appearances, from System 6's one-bit Classic to Liquid
+Glass, in light and dark. An app should look like it belongs in every one of
+them without knowing which one it is in.
+
+## The kit stylesheet
+
+Load `kit.css` (copied from the kit into your app) before your own styles.
+It is **token-only**: about a hundred `--kit-*` custom properties (ink,
+paper, window background, fonts, control sizes, focus ring, button colours…)
+and a few component classes that use them: `.kit-pane`, `.kit-button`,
+`.kit-link-button`, `.kit-field`, `.kit-select-wrap`, `.kit-list`,
+`.kit-list-row`, `.kit-tabs`, `.kit-tab`, `.kit-scroll`, `.kit-sheet`,
+`.kit-hint`, `.kit-status-bar`.
+
+Inside the desk, the client writes the desk's resolved token values onto your
+page's root on connect and on every `appearance.changed`; the fallbacks in
+`kit.css` are what your page looks like on its own. A sandboxed installed app
+also loads the desk's kit stylesheet and its era fonts by URL; the desk serves
+those, and your own files, with the CORS headers an opaque origin needs. Style your own parts
+with the same tokens (`color: var(--kit-ink)`, `font: var(--kit-control-size)
+var(--kit-ui-font)`) and never with an appearance selector.
+
+The client also sets these on `<html>`:
+
+| Attribute | Value |
+|---|---|
+| `data-appearance` | The appearance id (for the rare case a picture must change) |
+| `data-color-mode` | `light` or `dark` |
+| `data-touch` | `true` on touch screens: keep hit targets at `--kit-hit-target` |
+| `data-reduced-motion` | `true`: no motion that is not essential |
+
+`welcome.appearance.oneBit` is true in the one-bit appearances (Classic):
+draw without grey or colour if your app can.
+
+## The window frame is the desk's
+
+The title bar, the menu bar, alerts, the file picker and the window's
+details bar are drawn by the desk, not by your page. The desk gives every
+app window the classes `extracted-app-window`, `extracted-app-pane`,
+`extracted-app-frame` and, with a `statusClass`, `extracted-app-status`,
+and sizes the frame to fill the pane. Your manifest's `windowClass` and
+`paneClass` are added beside them; you do not need to copy any other app's
+class names.
+
+## Visiting an appearance
+
+An app that previews appearances (Theme Lab does) can ask the desk to show
+one for a moment: `appearance.visit { theme }` → `{ theme }`, and
+`appearance.visit { theme: null }` to end the visit.
+
+## Snapshots
+
+Window peek and the minimize effect show a picture of each window. The desk
+cannot look inside your frame, so your app hands it one:
+
+```ts
+client.enableSnapshots({ producer: "canvas", target: document.querySelector("#stage") });
+```
+
+`producer: "canvas"` composites the canvases under `target` (cheap; use it
+for games and drawings); `"dom"` (the default) rasterises the DOM, which is
+slower: do not use it for a page that changes every frame. The client sends a
+picture after first paint, on suspend, and at most once a second after a
+visible change, and answers the desk's `window.snapshotRequest`. A picture
+never leaves the page and is dropped when the window closes. The sandbox does
+not change this: the desk cannot look inside the frame, but your own images
+are served with CORS, so the picture can still include them.
+
+---
+
+# Publishing and checks
+
+A published app is a public repository with a tag. A desk vendors the
+tag's build and pins it by commit and by the SHA-256 of the built tree, so
+what runs is exactly what anyone can rebuild.
+
+## The repository
+
+| File | Contents |
+|---|---|
+| `README.md`, `README.zh-CN.md` | What the app is, how to run its page, what a host needs, screenshots of it running in the desk, the licence line |
+| `LICENSE` | The code's licence |
+| `LICENSES.md` | One row per bundled asset or third-party file: origin, licence, evidence. Assets used with permission are marked so, and the `LICENSE` says it does not cover them |
+| `package.json` | `build` writes `dist/`; `start` serves the page; `check` runs typecheck, lint, tests and build |
+| `screenshots/` | Pictures for the README; never part of `dist/` |
+
+## Before a tag
+
+1. **Scan the snapshot.** The repository is built from a list of paths and
+   scanned for local paths, credentials, personal details and private
+   strings. Nothing outside the list is published.
+2. **Build from a clean clone.** Clone the tag into an empty folder, install,
+   test and build there. A package that works only inside a larger checkout
+   (a dependency the parent supplied) is not ready.
+3. **`dist/` equals the tree.** The repository's build must reproduce, file
+   for file, what the desk will vendor.
+4. **The version.** The manifest's `version`, the client's
+   `connect({ version })` and the tag `v<version>` agree.
+
+## After the tag
+
+The desk pins the app from the tag, which installs, builds and copies
+`dist/` into `apps/<id>/` and records the commit and tree hash. The desk's
+own checks then confirm, for every pinned app: the manifest's id, protocol
+and kit range; frame permissions from the closed list; that no file in the
+app names a desk global; and that the vendored bytes match the pin.
+
+A change that touches only the README or screenshots goes to the
+repository's main branch without a new tag; the desk keeps its pin.
+
+## Checking an app yourself
+
+`ais6-app` runs the desk's own checks on your folder:
+
+```
+npx ais6-app check                 # the app folder you are in
+npx ais6-app check --build         # build first, then check dist/
+```
+
+It reports one line per check (`OK`, `NO` for something a desk would
+refuse, `--` for a warning) and exits 0 only when nothing is refused:
+
+| Check | What it looks at |
+|---|---|
+| manifest | ids, version, protocol, kit range, each window, capabilities from the closed set, services, menus, frame permissions, strings in both languages |
+| kit | the bridge client beside the manifest |
+| bridge only | no parent page, desk globals or desk storage in your code; the installed app's sandboxed frame enforces it anyway |
+| versions | the manifest, `package.json` and the version your code connects with agree; a mismatch makes the desk refuse the connection and your app falls back to standalone mode inside the frame |
+| repository | both READMEs, a licence, a build script |
+| safe to publish | no keys, tokens, local paths or private files |
+
+The desk's own pin, boundary and release checks import the same rules, so an
+app that passes here passes there. Run it before every tag.
+
+## Trying it in a desk before you publish
+
+A built app can reach a local desk without a repository or a tag:
+
+```
+npx ais6-app install . --desk http://127.0.0.1:4173
+```
+
+It builds an app that has a `package.json`, runs the checks above, zips the
+built folder and stages it on the running local desk. It never installs.
+Open Applications → Get More on that desk, read the capabilities and services
+the app asks for, and approve them there. Get More's Choose button installs
+the same way from a zip of `dist/` or from the folder itself, and marks the
+app Unpublished until it is published and pinned.
+
+Once installed, the app runs in a sandboxed frame with an opaque origin: its
+state is the bridge, its own files are fetched with CORS, and it has no
+access to the desk's storage, cookies, parent page or `/api`. Try the note,
+the export and both appearances after install, not only on the app's own
+page.

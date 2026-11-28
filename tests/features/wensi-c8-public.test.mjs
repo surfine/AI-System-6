@@ -8,13 +8,14 @@
 // editable, because it is not the public page.
 
 import { createRequire } from "node:module";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-c8-public");
-const source = read("app/features/wensi-quanyong.js");
+import { FakeElement, FakeText, buildShell } from "../helpers/wensi-fake-dom.mjs";
 
 // ---- The server: the whole group is absent from the public route table. ----
 
@@ -61,22 +62,43 @@ try {
 
 // ---- The client helpers, in a bare VM (no DOM needed for these). ----
 
+// The shipped bundle, run the way the page loads it: the islands runtime
+// (Preact), the window's bundle, then its installer. The desk's command
+// registry is a recorder, so the menu rows' availability can be asked of the
+// commands the module really registered; the capabilities loader answers
+// "public" the way the public page's does.
+const registered = new Map();
+const shell = buildShell();
+let menuStateUpdates = 0;
 const context = vm.createContext({
-  window: {
-    addEventListener: () => {},
-  },
   document: {
     documentElement: { lang: "zh", dataset: {} },
+    createElement: (tagName) => new FakeElement(tagName),
+    createElementNS: (namespace, tagName) => new FakeElement(tagName, namespace),
+    createTextNode: (data) => new FakeText(data),
     addEventListener: () => {},
     querySelectorAll: () => [],
-    querySelector: () => null,
+    querySelector: (selector) => (shell.win.matches(selector) ? shell.win : shell.win.querySelector(selector)),
   },
   console,
   setTimeout,
   clearTimeout,
   fetch: () => Promise.reject(new Error("the public page must not fetch the wensi API")),
+  // The desk's own menu-state refresh, a free global the window calls.
+  updateMenuState: () => { menuStateUpdates += 1; },
 });
-vm.runInContext(source, context, { timeout: 2000 });
+context.window = context;
+context.addEventListener = () => {};
+context.AISystem6PublicAccess = { loadCapabilities: async () => ({ deployment_profile: "public" }) };
+context.AISystem6Runtime = {
+  registerCommand: (action, definition) => registered.set(action, definition),
+  registerApplication: () => {},
+};
+installTrBridge(context);
+for (const file of ["app/islands/desk-runtime.js", "app/islands/desk-wensi-quanyong.js"]) {
+  vm.runInContext(read(`apps/desktop/${file}`), context, { filename: file, timeout: 5000 });
+}
+context.window.AISystem6DeskApps.installWensiQuanyongModule();
 const api = context.window.AISystem6WensiQuanyong;
 
 test.assert(api.isPublicCapabilities({ deployment_profile: "public" }, undefined) === true,
@@ -129,14 +151,19 @@ test.assert(publicCreate.ok === false && publicCreate.code === "public_read_only
 // The menu row itself: the desk hides a row whose command reports unavailable,
 // so public mode must make 添加站点 report false. The flag is set after boot,
 // which is why the command reads state.readOnly rather than a load-time constant.
-test.assert(
-  source.includes('isAvailable: () => action !== "wensi-add-site" || !state.readOnly'),
-  "the add-site menu command is unavailable when the library is read-only"
-);
-test.assert(
-  source.includes('if (state.readOnly && typeof updateMenuState === "function") updateMenuState();'),
-  "the bar is re-evaluated once the public flag arrives (the row disappears, not greys late)"
-);
+const addSite = registered.get("wensi-add-site");
+test.assert(typeof addSite?.isAvailable === "function" && registered.get("wensi-save")?.isAvailable() === true,
+  "the module registers the add-site command, and an ordinary row is available");
+test.assert(addSite.isAvailable() === true, "before the public flag arrives the add-site row is still offered");
+const updatesBefore = menuStateUpdates;
+context.window.AISystem6WensiQuanyong.attach();
+await context.window.AISystem6WensiQuanyong.open();
+test.assert(context.window.AISystem6WensiQuanyong.state().readOnly === true, "the public capabilities put the window in read-only mode");
+test.assert(addSite.isAvailable() === false,
+  "the add-site menu command is unavailable when the library is read-only");
+test.assert(registered.get("wensi-save").isAvailable() === true, "only the add-site row goes; the others stay available");
+test.assert(menuStateUpdates > updatesBefore,
+  "the bar is re-evaluated once the public flag arrives (the row disappears, not greys late)");
 
 const localStore = api.createDemoStore();
 const localSave = localStore.saveArticle({

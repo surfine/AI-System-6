@@ -35,7 +35,7 @@ export function initTour(section) {
   const steps = [...section.querySelectorAll(".tour-step")];
   if (!stage || !steps.length) return;
 
-  stage.innerHTML = "";
+  stage.replaceChildren();
   const port = doc.createElement("div");
   port.className = "tour-port";
   const img = doc.createElement("img");

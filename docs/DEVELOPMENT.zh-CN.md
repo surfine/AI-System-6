@@ -1,5 +1,5 @@
 <!-- canonical-source: docs/DEVELOPMENT.md -->
-<!-- source-sha256: 7604f0d391d76fe58b5127d2ec91e29331870c7784602b4f0ca506c23a0b9196 -->
+<!-- source-sha256: 7754321e73983277a37a3262a39a81ec1b9bad4e54302e8dd07f415fd8b603ea -->
 
 > 英文版为准 ・ 仅供人类参考
 
@@ -78,7 +78,7 @@ CI 会按锁文件安装依赖、执行 lint 与构建，运行契约、重点�
 `tests/features/` 中的功能测试是轻量、可执行的契约。若 bug 暴露了缺失不变量，或功能
 建立了新边界，就应增加测试。优先测试可观察结构或行为，而不是实现文字。
 
-Chromium 与 WebKit 静态 smoke 在 CI 的每次改动上运行（`.github/workflows/ci.yml`，每个引擎一个 job）；发布门禁在 Chromium 里启动一次桌面并跑两个视口的 cascade ledger，八站 `audit:walk` 是按需运行的审计。更广泛的浏览器探针仍为诊断，任何浏览器探针
+Chromium 与 WebKit 静态 smoke 在公开快照 CI 的每次改动上运行（`.github/workflows/ci.yml`，每个引擎一个 job）。维护者树的 CI 运行 `verify:changed` 为该次 diff 选出的闸门，包括这些路径所指名的浏览器 spec；发布门禁在 Chromium 里启动一次桌面并跑两个视口的 cascade ledger，八站 `audit:walk` 是按需运行的审计。更广泛的浏览器探针仍为诊断，任何浏览器探针
 都不能取代确定性产品契约。
 
 ## 资产与生成文件
@@ -135,8 +135,8 @@ README 聚焦产品价值与第一次成功运行。持久技术细节放在本�
   就会丢掉这次编辑。
 
   `chatFiles`、`chatFolders`、`scraps`、`trash`、`imageAttachments` 已在受信列表上：
-  只有当 `app/core/persistence-scan-shadow.js` 的对照证明该集合的写入者都会报备（该文件由使用它的检查按需懒加载，不占启动载荷），并且同一轮
-  结尾那次"故意不报备的编辑"仍然被抓到，集合才会加入。`projects` 不在列表上——大纲提炼、
+  只有当保存计划影子对照证明该集合的写入者都会报备，并且同一轮
+  结尾那次"故意不报备的编辑"仍然被抓到，集合才会加入。那件仪器已退役（持久化模块不再经由 window 全局调用后，它看不到任何一次保存），新集合要加入须先重新测量。`projects` 不在列表上——大纲提炼、
   DocMap、词典和 Finder 标签仍在原地写这条记录——所以它保持全量扫描，未报备的编辑在那里
   依然会被抓住。仪器把两种情况分开命名：受信集合上的漏报是回归，其余地方的漏报是迁移清单
   （`notYetMigrated`）。
@@ -163,8 +163,7 @@ README 聚焦产品价值与第一次成功运行。持久技术细节放在本�
 `window-manager.js`"——这正是这套框架要守住的分工。
 
 启动侧不受应用工作影响：桌面发布 `app.bundle.js` 与 `styles.bundle.css`（当前体积就是 `npm run verify:floppy` 输出的前两行），整个 core 的 Floppy 预算为 2,954,624 B。
-开发用仪器不进入这份载荷——例如保存计划影子对照就以懒加载文件发布，由使用它的
-检查自己加载（`app/core/persistence-scan-shadow.js`）。
+开发用仪器不进入这份载荷。
 
 ### 兼容别名
 

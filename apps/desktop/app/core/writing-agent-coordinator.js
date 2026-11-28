@@ -1,8 +1,13 @@
+// @ts-check
 // Browser adapter for the pure Writing Agent runtime.
 // It coordinates one model run but never saves, inserts, exports, or commits output.
 
 const writingAgentToolRegistry = window.AISystem6WritingAgentRuntime.createToolRegistry({ maxRounds: 3 });
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function writingAgentSourceScope(options = {}) {
   if (options.sourceScope) return options.sourceScope;
   return {
@@ -11,30 +16,44 @@ function writingAgentSourceScope(options = {}) {
   };
 }
 
+/**
+ * @param {any} [projectId]
+ * @param {any} [sourceScope]
+ * @returns {any}
+ */
 function writingAgentEvidenceSnapshot(projectId, sourceScope) {
   const runtime = window.AISystem6RetrievalRuntime;
   const retrievedAt = new Date().toISOString();
   return (lastRetrievedContextItems || [])
-    .filter((item) => item?.included !== false && !item?.excluded)
-    .map((item) => runtime.normalizeEvidence(item, { projectId, retrievedAt }))
-    .filter((item) => runtime.evidenceBelongsToScope(item, {
+    .filter((/** @type {any} */ item) => item?.included !== false && !item?.excluded)
+    .map((/** @type {any} */ item) => runtime.normalizeEvidence(item, { projectId, retrievedAt }))
+    .filter((/** @type {any} */ item) => runtime.evidenceBelongsToScope(item, {
       projectId,
       ...window.AISystem6WritingAgentRuntime.normalizeSourceScope(sourceScope),
     }));
 }
 
+/**
+ * @param {any} [value]
+ * @param {any} [maxChars]
+ * @returns {any}
+ */
 function writingAgentClip(value, maxChars = 12000) {
   const text = String(value || "");
   return text.length > maxChars ? `${text.slice(0, Math.max(0, maxChars - 1))}…` : text;
 }
 
+/**
+ * @param {any} [projectId]
+ * @returns {any}
+ */
 function writingAgentProjectToolContext(projectId) {
   const project = typeof getActiveProject === "function" ? getActiveProject() : null;
   if (!project || String(project.id || "") !== String(projectId || "")) {
     return { docMaps: [], scraps: [], drafts: [], terms: [] };
   }
   const docMaps = (typeof getDocumentTabs === "function" ? getDocumentTabs("docMap", project) : [])
-    .map((tab) => {
+    .map((/** @type {any} */ tab) => {
       const map = tab?.state?.map || tab?.map || null;
       const markdown = map && typeof formatDocMapMarkdown === "function"
         ? formatDocMapMarkdown(map)
@@ -48,7 +67,7 @@ function writingAgentProjectToolContext(projectId) {
       };
     });
   const projectScraps = typeof getProjectScraps === "function" ? getProjectScraps() : [];
-  const scrapSnapshot = projectScraps.map((scrap) => ({
+  const scrapSnapshot = projectScraps.map((/** @type {any} */ scrap) => ({
     projectId,
     scrapId: String(scrap?.id || ""),
     title: String(scrap?.title || ""),
@@ -57,18 +76,18 @@ function writingAgentProjectToolContext(projectId) {
     sourceTitle: String(scrap?.sourceTitle || ""),
     tags: Array.isArray(scrap?.tags) ? scrap.tags.slice(0, 12).map(String) : [],
   }));
-  const drafts = (Array.isArray(project.drafts) ? project.drafts : []).map((draft, index) => ({
+  const drafts = (Array.isArray(project.drafts) ? project.drafts : []).map((/** @type {any} */ draft, /** @type {any} */ index) => ({
     projectId,
     draftId: String(draft?.id || `draft-${index + 1}`),
     title: String(draft?.title || draft?.sectionTitle || ""),
     headings: String(draft?.body || "")
       .split("\n")
-      .map((line) => line.match(/^#{1,6}\s+(.+)/)?.[1]?.trim() || "")
+      .map((/** @type {any} */ line) => line.match(/^#{1,6}\s+(.+)/)?.[1]?.trim() || "")
       .filter(Boolean)
       .slice(0, 24),
     bodyChars: String(draft?.body || "").length,
   }));
-  const terms = (Array.isArray(project.dictionaryTerms) ? project.dictionaryTerms : []).map((term) => ({
+  const terms = (Array.isArray(project.dictionaryTerms) ? project.dictionaryTerms : []).map((/** @type {any} */ term) => ({
     projectId,
     term: String(term?.term || ""),
     definition: writingAgentClip(term?.definition || term?.chineseExplanation || "", 1200),
@@ -77,6 +96,11 @@ function writingAgentProjectToolContext(projectId) {
   return { docMaps, scraps: scrapSnapshot, drafts, terms };
 }
 
+/**
+ * @param {any} [item]
+ * @param {any} [query]
+ * @returns {any}
+ */
 function writingAgentTextMatches(item, query) {
   const needle = String(query || "").trim().toLocaleLowerCase();
   if (!needle) return true;
@@ -118,14 +142,15 @@ function registerWritingAgentTools() {
     effect: "read",
     timeoutMs: 8000,
     maxResults: 12,
+    /** @param {any} context @param {any} input */
     run(context, input) {
       const runtime = window.AISystem6RetrievalRuntime;
       const words = runtime.getQueryWords(input.query);
       const count = input.count ?? 6;
       const data = (context.evidence || [])
-        .map((item) => ({ ...item, score: Math.max(Number(item.score || 0), runtime.keywordScore(item.text, words)) }))
-        .filter((item) => item.score > 0)
-        .sort((left, right) => right.score - left.score)
+        .map((/** @type {any} */ item) => ({ ...item, score: Math.max(Number(item.score || 0), runtime.keywordScore(item.text, words)) }))
+        .filter((/** @type {any} */ item) => item.score > 0)
+        .sort((/** @type {any} */ left, /** @type {any} */ right) => right.score - left.score)
         .slice(0, count);
       return { data, provenance: data, truncated: data.length >= count };
     },
@@ -147,10 +172,11 @@ function registerWritingAgentTools() {
     effect: "read",
     timeoutMs: 2000,
     maxResults: 6,
+    /** @param {any} context @param {any} input */
     run(context, input) {
       const data = (context.projectTools?.docMaps || [])
-        .filter((item) => !input.docMapId || item.docMapId === input.docMapId)
-        .filter((item) => writingAgentTextMatches(item, input.query))
+        .filter((/** @type {any} */ item) => !input.docMapId || item.docMapId === input.docMapId)
+        .filter((/** @type {any} */ item) => writingAgentTextMatches(item, input.query))
         .slice(0, 6);
       return { data, provenance: [], truncated: data.length >= 6 };
     },
@@ -173,11 +199,12 @@ function registerWritingAgentTools() {
     effect: "read",
     timeoutMs: 2000,
     maxResults: 12,
+    /** @param {any} context @param {any} input */
     run(context, input) {
       const count = input.count ?? 6;
       const data = (context.projectTools?.scraps || [])
-        .filter((item) => !input.scrapId || item.scrapId === input.scrapId)
-        .filter((item) => writingAgentTextMatches(item, input.query))
+        .filter((/** @type {any} */ item) => !input.scrapId || item.scrapId === input.scrapId)
+        .filter((/** @type {any} */ item) => writingAgentTextMatches(item, input.query))
         .slice(0, count);
       return { data, provenance: [], truncated: data.length >= count };
     },
@@ -196,9 +223,10 @@ function registerWritingAgentTools() {
     effect: "read",
     timeoutMs: 2000,
     maxResults: 24,
+    /** @param {any} context @param {any} input */
     run(context, input) {
       const data = (context.projectTools?.drafts || [])
-        .filter((item) => !input.draftId || item.draftId === input.draftId)
+        .filter((/** @type {any} */ item) => !input.draftId || item.draftId === input.draftId)
         .slice(0, 24);
       return { data, provenance: [], truncated: data.length >= 24 };
     },
@@ -227,8 +255,9 @@ function registerWritingAgentTools() {
     effect: "read",
     timeoutMs: 2000,
     maxResults: 12,
+    /** @param {any} context @param {any} input */
     run(context, input) {
-      const matches = (context.evidence || []).filter((item) =>
+      const matches = (context.evidence || []).filter((/** @type {any} */ item) =>
         item.citation === input.citationId || item.citationId === input.citationId
       );
       return {
@@ -255,10 +284,11 @@ function registerWritingAgentTools() {
     effect: "read",
     timeoutMs: 2000,
     maxResults: 24,
+    /** @param {any} context @param {any} input */
     run(context, input) {
       const count = input.count ?? 12;
       const data = (context.projectTools?.terms || [])
-        .filter((item) => writingAgentTextMatches(item, input.query))
+        .filter((/** @type {any} */ item) => writingAgentTextMatches(item, input.query))
         .slice(0, count);
       return { data, provenance: [], truncated: data.length >= count };
     },
@@ -278,8 +308,9 @@ function registerWritingAgentTools() {
     effect: "read",
     timeoutMs: 2000,
     maxResults: 12,
+    /** @param {any} context @param {any} input */
     run(context, input) {
-      const data = (context.evidence || []).filter((item) => item.citation === input.citationId);
+      const data = (context.evidence || []).filter((/** @type {any} */ item) => item.citation === input.citationId);
       return { data, provenance: data, truncated: false };
     },
   });
@@ -307,6 +338,7 @@ function registerWritingAgentTools() {
     },
     outputSchema: { type: "object", additionalProperties: true },
     scope: ["project", "source"], effect: "proposal", timeoutMs: 2000, maxResults: 12,
+    /** @param {any} context @param {any} input */
     run(context, input) {
       return window.AISystem6WritingAgentRuntime.proposeResearchNote(context, input.claims);
     },
@@ -341,6 +373,7 @@ function registerWritingAgentTools() {
     effect: "proposal",
     timeoutMs: 2000,
     maxResults: 1,
+    /** @param {any} context @param {any} input */
     run(context, input) {
       return {
         data: { kind: "manuscript-patch", status: "proposal", ...input },
@@ -354,6 +387,7 @@ function registerWritingAgentTools() {
 registerWritingAgentTools();
 
 const browserWritingAgentCoordinator = window.AISystem6WritingAgentRuntime.createWritingAgentCoordinator({
+  /** @param {any} input */
   preflight(input) {
     const effect = "proposal";
     const projectId = String(input.projectId || "");
@@ -364,6 +398,7 @@ const browserWritingAgentCoordinator = window.AISystem6WritingAgentRuntime.creat
       skipRetrieval: input.options?.skipContext === true || input.options?.temporaryChat === true,
     };
   },
+  /** @param {any} input */
   async retrieve(input) {
     const { userText, signal, options = {} } = input;
     const sideAskChat = sideAskEnabled && !isMultiFinderMode();
@@ -371,15 +406,21 @@ const browserWritingAgentCoordinator = window.AISystem6WritingAgentRuntime.creat
       && (rememberInput.checked || attachedClipIds.size > 0 || hasMountedFileDiskContext());
     if (shouldRank) await rankChunksForQuery(userText, signal);
     assertClioTaskInvocationActive(options.invocation, signal, true);
-    const payload = options.payload || buildPayload(userText, { ...options, taskKind: input.taskKind });
+    // buildPayload is async (compaction preparation runs before assembly). It
+    // was awaited nowhere, so `prepared.payload` was a Promise: spreading it
+    // in generate() produced an empty messages array and the tool loop asked
+    // the model with only its own instructions — every ClioTalk send ended in
+    // "The AI request failed" while the real payload resolved unseen.
+    const payload = options.payload || await buildPayload(userText, { ...options, taskKind: input.taskKind });
     return {
       payload,
       evidence: writingAgentEvidenceSnapshot(input.projectId, input.sourceScope),
       projectTools: writingAgentProjectToolContext(input.projectId),
     };
   },
+  /** @param {any} input @param {any} run @param {any} prepared */
   async generate(input, run, prepared) {
-    const payload = prepared.payload || buildPayload(input.userText, {
+    const payload = prepared.payload || await buildPayload(input.userText, {
       ...input.options,
       taskKind: input.taskKind,
     });
@@ -406,10 +447,11 @@ const browserWritingAgentCoordinator = window.AISystem6WritingAgentRuntime.creat
     );
     const { tools: _ignoredTools, tool_choice: _ignoredToolChoice, ...payloadWithoutTools } = payload;
     const messages = Array.isArray(payloadWithoutTools.messages)
-      ? payloadWithoutTools.messages.map((message) => ({ ...message }))
+      ? payloadWithoutTools.messages.map((/** @type {any} */ message) => ({ ...message }))
       : [];
     messages.push({ role: "system", content: "Use project tools to resolve an important evidence gap, not to reach a call count. Search for counterevidence as well as support. An existing citation verifies presence only, not whether a claim follows. For research, use proposeResearchNote to link major claims to the passages you actually read; it is a temporary working note, not an extra final deliverable. Revise the claim when evidence changes. For edits, examine claim/evidence, then structure, then sentences; do not request more tools when the current evidence suffices." });
     let appendedToolResults = 0;
+    /** @type {any} */
     let lastResult = null;
     let activeResponseId = "";
     let activeResponseApi = "";
@@ -419,7 +461,7 @@ const browserWritingAgentCoordinator = window.AISystem6WritingAgentRuntime.creat
     // the last fragment instead of everything the writer had already read.
     let streamedPrefix = "";
     const listener = typeof input.options?.onToken === "function" ? input.options.onToken : null;
-    const onToken = listener ? (snapshot) => listener(streamedPrefix + String(snapshot || "")) : undefined;
+    const onToken = listener ? (/** @type {any} */ snapshot) => listener(streamedPrefix + String(snapshot || "")) : undefined;
     const loopResult = await writingAgentToolRegistry.runToolLoop({
       maxRounds: 3,
       signal: input.signal,
@@ -431,8 +473,8 @@ const browserWritingAgentCoordinator = window.AISystem6WritingAgentRuntime.creat
         projectTools: prepared.projectTools || {},
         allowedEffects: prepared.allowedEffects || ["read", "proposal"],
       },
-      async next({ toolResults, toolsDisabled = false, stopReason = "" }) {
-        toolResults.slice(appendedToolResults).forEach((entry) => {
+      async next({ toolResults = [], toolsDisabled = false, stopReason = "" } = /** @type {any} */ ({})) {
+        toolResults.slice(appendedToolResults).forEach((/** @type {any} */ entry) => {
           messages.push({
             role: "tool",
             tool_call_id: entry.id,
@@ -468,7 +510,7 @@ const browserWritingAgentCoordinator = window.AISystem6WritingAgentRuntime.creat
             // Stop button useless: there was nothing yet to keep.
             streamPreference: onToken ? "stream" : "json",
           });
-        } catch (error) {
+        } catch (/** @type {any} */ error) {
           // A stopped or broken round reports only its own partial text. The
           // writer already read the earlier rounds, so the kept reply has to
           // start where they started, not at the last round's first word.
@@ -505,6 +547,7 @@ const browserWritingAgentCoordinator = window.AISystem6WritingAgentRuntime.creat
       toolLoopStopReason: loopResult.stopReason || "complete",
     };
   },
+  /** @param {any} run @param {any} state @param {any} input */
   onTransition(run, state, input) {
     window.lastWritingAgentRun = run;
     // The pure run record has no abort handle; the real cancel path is the
@@ -518,6 +561,10 @@ const browserWritingAgentCoordinator = window.AISystem6WritingAgentRuntime.creat
   },
 });
 
+/**
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function runWritingTask(options = {}) {
   const invocation = options.invocation || createClioTaskInvocation(options);
   invocation.callBudget = invocation.callBudget || options.callBudget || window.AISystem6WritingAgentRuntime.createWritingCallBudget();
@@ -529,7 +576,7 @@ async function runWritingTask(options = {}) {
     const result = await browserWritingAgentCoordinator.run({
       projectId,
       taskKind,
-      policyVersion: window.AISystem6PromptFilesRuntime?.resolvePromptFile("system.model-boundaries", null, currentLanguage)?.hash || "",
+      policyVersion: /** @type {any} */ (window.AISystem6PromptFilesRuntime)?.resolvePromptFile?.("system.model-boundaries", null, currentLanguage)?.hash || "",
       sourceScope: writingAgentSourceScope(options),
       retryOf: options.retryOf || options.continueFromMessageId || "",
       userText: String(options.userInput || options.userText || ""),
@@ -552,10 +599,10 @@ async function runWritingTask(options = {}) {
     return result.output;
   } catch (error) {
     window.AISystem6WritingAgentRuntime.stopWritingCallBudget(invocation.callBudget, error);
-    if (error?.agentRun) {
-      window.lastWritingAgentRun = error.agentRun;
+    if (/** @type {any} */ (error)?.agentRun) {
+      window.lastWritingAgentRun = /** @type {any} */ (error).agentRun;
       updateClioTaskInvocation(invocation, {
-        agentRun: window.AISystem6WritingAgentRuntime.snapshotAgentRun(error.agentRun),
+        agentRun: window.AISystem6WritingAgentRuntime.snapshotAgentRun(/** @type {any} */ (error).agentRun),
         callBudget: window.AISystem6WritingAgentRuntime.snapshotWritingCallBudget(invocation.callBudget),
       });
     }

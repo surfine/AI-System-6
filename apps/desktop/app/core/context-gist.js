@@ -1,3 +1,4 @@
+// @ts-check
 // Core runtime module: context-gist.
 //
 // Application-level HD-Gist: compress retrieved context into coarse cards,
@@ -89,6 +90,7 @@ function contextGistParagraphs(text = "") {
     .filter((item) => item.length > 40);
 }
 
+/** @param {any} [item] */
 function contextGistSourceTitle(item) {
   return String(
     item?.title ||
@@ -105,6 +107,7 @@ function contextGistBaseCitation(citationId = "") {
   return match ? match[1] : String(citationId || "").replace(/[[\]]/g, "");
 }
 
+/** @param {any} [item] @param {any} [citationId] @param {any} [index] */
 function contextGistSourceKey(item, citationId = "", index = 0) {
   if (typeof getContextSourceKey === "function") {
     const key = getContextSourceKey(item);
@@ -113,6 +116,7 @@ function contextGistSourceKey(item, citationId = "", index = 0) {
   return `${contextGistBaseCitation(citationId) || "gist"}:${index}`;
 }
 
+/** @param {any} [card] @param {any} [paragraph] @param {any} [index] */
 function contextGistMakeChild(card, paragraph, index) {
   const detail = contextGistClip(paragraph, contextGistMaxDetailChars);
   return {
@@ -129,6 +133,7 @@ function contextGistMakeChild(card, paragraph, index) {
   };
 }
 
+/** @param {any} [entry] @param {any} [index] */
 function contextGistMakeCard(entry, index = 0) {
   const item = entry.item || entry;
   const raw = contextGistNormalizeText(entry.rawText || entry.text || item.content || item.body || item.selectedText || "");
@@ -142,6 +147,7 @@ function contextGistMakeCard(entry, index = 0) {
     paragraphs[0] || raw,
   ].filter(Boolean).join("\n");
   const detailSeed = paragraphs.slice(0, 3).join("\n\n") || raw;
+  /** @type {any} */
   const card = {
     id: `${sourceId}:${index + 1}`,
     sourceId,
@@ -164,6 +170,7 @@ function contextGistMakeCard(entry, index = 0) {
   return card;
 }
 
+/** @param {any} [card] @param {any} [queryWords] */
 function contextGistScore(card, queryWords) {
   const haystack = contextGistPlainText([
     card.title,
@@ -172,7 +179,7 @@ function contextGistScore(card, queryWords) {
     card.anchors.join(" "),
   ].join("\n"));
   let score = Math.max(0, Number(card.score || 0));
-  queryWords.forEach((word) => {
+  queryWords.forEach((/** @type {any} */ word) => {
     if (haystack.toLowerCase().includes(word)) score += word.length >= 4 ? 2 : 1;
   });
   return score;
@@ -183,15 +190,16 @@ function contextGistIsHighRisk(userText = "", taskKind = "") {
     .test(`${userText}\n${taskKind}`);
 }
 
+/** @param {any} [cards] @param {any} [userText] @param {any} [options] */
 function contextGistProtectedAtoms(cards, userText = "", options = {}) {
   const atoms = new Set();
   const queryWords = new Set(contextGistWords(userText).filter((word) => word.length >= 4 || /[\u3400-\u9fff]/.test(word)));
   const highRisk = contextGistIsHighRisk(userText, options.taskKind || "");
-  cards.forEach((card) => {
+  cards.forEach((/** @type {any} */ card) => {
     const raw = card.rawText || "";
-    (raw.match(/\b\d{1,4}(?:[.,:/-]\d{1,4})*\b/g) || []).slice(0, highRisk ? 24 : 8).forEach((atom) => atoms.add(atom));
-    (raw.match(/\[[A-Z]?\d+(?::\d+)?\]/g) || []).forEach((atom) => atoms.add(atom));
-    (raw.match(/\b[A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,}){0,3}\b/g) || []).slice(0, 16).forEach((atom) => atoms.add(atom));
+    (raw.match(/\b\d{1,4}(?:[.,:/-]\d{1,4})*\b/g) || []).slice(0, highRisk ? 24 : 8).forEach((/** @type {any} */ atom) => atoms.add(atom));
+    (raw.match(/\[[A-Z]?\d+(?::\d+)?\]/g) || []).forEach((/** @type {any} */ atom) => atoms.add(atom));
+    (raw.match(/\b[A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,}){0,3}\b/g) || []).slice(0, 16).forEach((/** @type {any} */ atom) => atoms.add(atom));
     queryWords.forEach((word) => {
       if (contextGistPlainText(raw).toLowerCase().includes(word)) atoms.add(word);
     });
@@ -199,26 +207,30 @@ function contextGistProtectedAtoms(cards, userText = "", options = {}) {
   return [...atoms].filter((atom) => String(atom).length > 1).slice(0, highRisk ? 48 : 20);
 }
 
+/** @param {any} [packetText] @param {any} [atoms] */
 function contextGistMissingAtoms(packetText, atoms) {
   const haystack = contextGistPlainText(packetText).toLowerCase();
-  return atoms.filter((atom) => !haystack.includes(String(atom).toLowerCase()));
+  return atoms.filter((/** @type {any} */ atom) => !haystack.includes(String(atom).toLowerCase()));
 }
 
+/** @param {any} [card] @param {any} [revealed] @param {any} [rawCards] */
 function contextGistRoleForCard(card, revealed, rawCards) {
   if (rawCards.has(card.id)) return "raw";
   if (revealed.has(card.id)) return "revealed";
   return "coarse";
 }
 
+/** @param {any} [card] */
 function contextGistFormatCard(card) {
   const anchors = card.anchors.length ? `\nAnchors: ${card.anchors.join(", ")}` : "";
   return `${card.citationId} ${card.title}\nGist: ${card.coarse}${anchors}`;
 }
 
+/** @param {any} [card] */
 function contextGistFormatDetail(card) {
   const children = card.children
     .slice(0, 2)
-    .map((child) => `- ${child.citationId} ${child.coarse}`)
+    .map((/** @type {any} */ child) => `- ${child.citationId} ${child.coarse}`)
     .join("\n");
   return [
     `${card.citationId} ${card.title}`,
@@ -227,14 +239,16 @@ function contextGistFormatDetail(card) {
   ].filter(Boolean).join("\n");
 }
 
+/** @param {any} [card] */
 function contextGistFormatRaw(card) {
   return `${card.citationId} ${card.title}\nRaw excerpt for reconstruction guard:\n${contextGistClip(card.rawText, contextGistMaxRawChars)}`;
 }
 
+/** @param {any} [userText] @param {any} [entries] @param {any} [options] */
 function buildContextGistPacket(userText, entries = [], options = {}) {
   const cards = entries
-    .map((entry, index) => contextGistMakeCard(entry, index))
-    .filter((card) => card.rawText);
+    .map((/** @type {any} */ entry, /** @type {any} */ index) => contextGistMakeCard(entry, index))
+    .filter((/** @type {any} */ card) => card.rawText);
   if (!cards.length) return null;
 
   // The upstream raw packet has already passed ranking, exclusions and budget.
@@ -246,7 +260,7 @@ function buildContextGistPacket(userText, entries = [], options = {}) {
     return {
       text, cards, revealedCards: [], rawCards: cards,
       usedFallback: true, fallbackReason: "preserve evidence qualifications",
-      rolesByCitation: Object.fromEntries(cards.map((card) => [card.citationId, "raw"])),
+      rolesByCitation: Object.fromEntries(cards.map((/** @type {any} */ card) => [card.citationId, "raw"])),
       stats: contextGistStats(cards, [], cards, text, true),
     };
   }
@@ -255,12 +269,12 @@ function buildContextGistPacket(userText, entries = [], options = {}) {
   const highRisk = contextGistIsHighRisk(userText, options.taskKind || "");
   const revealLimit = highRisk ? 5 : 3;
   const scored = cards
-    .map((card) => ({ card, score: contextGistScore(card, queryWords) }))
-    .sort((a, b) => b.score - a.score);
+    .map((/** @type {any} */ card) => ({ card, score: contextGistScore(card, queryWords) }))
+    .sort((/** @type {any} */ a, /** @type {any} */ b) => b.score - a.score);
   const revealedCards = scored
-    .filter((entry, index) => entry.score > 0 || index === 0)
+    .filter((/** @type {any} */ entry, /** @type {any} */ index) => entry.score > 0 || index === 0)
     .slice(0, Math.min(revealLimit, cards.length))
-    .map((entry) => entry.card);
+    .map((/** @type {any} */ entry) => entry.card);
 
   const coarseText = [
     "Hierarchical context gist. Read coarse cards first; use revealed details only when they match the user's request. Cite bracket IDs when useful.",
@@ -279,8 +293,8 @@ function buildContextGistPacket(userText, entries = [], options = {}) {
     const protectedAtoms = contextGistProtectedAtoms(cards, userText, options);
     let missing = contextGistMissingAtoms(packetText, protectedAtoms);
     if (missing.length) {
-      scored.slice(0, Math.min(3, cards.length)).forEach(({ card }) => rawCards.add(card.id));
-      const rawText = cards.filter((card) => rawCards.has(card.id)).map(contextGistFormatRaw).join("\n\n");
+      scored.slice(0, Math.min(3, cards.length)).forEach((/** @type {any} */ { card }) => rawCards.add(card.id));
+      const rawText = cards.filter((/** @type {any} */ card) => rawCards.has(card.id)).map(contextGistFormatRaw).join("\n\n");
       packetText = [coarseText, revealedText, rawText ? `Necessary raw excerpts:\n\n${rawText}` : ""].filter(Boolean).join("\n\n");
       missing = contextGistMissingAtoms(packetText, protectedAtoms);
       if (missing.length) {
@@ -291,16 +305,16 @@ function buildContextGistPacket(userText, entries = [], options = {}) {
           rawCards: cards,
           usedFallback: true,
           fallbackReason: `missing ${missing.slice(0, 5).join(", ")}`,
-          rolesByCitation: Object.fromEntries(cards.map((card) => [card.citationId, "raw"])),
+          rolesByCitation: Object.fromEntries(cards.map((/** @type {any} */ card) => [card.citationId, "raw"])),
           stats: contextGistStats(cards, revealedCards, cards, options.rawContextText || packetText, true),
         };
       }
     }
   }
 
-  const revealed = new Set(revealedCards.map((card) => card.id));
-  const rawCardList = cards.filter((card) => rawCards.has(card.id));
-  const rolesByCitation = Object.fromEntries(cards.map((card) => [
+  const revealed = new Set(revealedCards.map((/** @type {any} */ card) => card.id));
+  const rawCardList = cards.filter((/** @type {any} */ card) => rawCards.has(card.id));
+  const rolesByCitation = Object.fromEntries(cards.map((/** @type {any} */ card) => [
     card.citationId,
     contextGistRoleForCard(card, revealed, rawCards),
   ]));
@@ -317,8 +331,9 @@ function buildContextGistPacket(userText, entries = [], options = {}) {
   };
 }
 
+/** @param {any} [cards] @param {any} [revealedCards] @param {any} [rawCards] @param {any} [packetText] @param {any} [usedFallback] */
 function contextGistStats(cards, revealedCards, rawCards, packetText, usedFallback) {
-  const rawChars = cards.reduce((sum, card) => sum + (card.rawText || "").length, 0);
+  const rawChars = cards.reduce((/** @type {any} */ sum, /** @type {any} */ card) => sum + (card.rawText || "").length, 0);
   const packetChars = String(packetText || "").length || 1;
   return {
     coarseCards: cards.length,

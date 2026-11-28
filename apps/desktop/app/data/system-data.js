@@ -1,3 +1,4 @@
+// @ts-check
 // Data-only payload for AI System 6. Keep runtime behavior in app.js.
 window.AISystem6Data = (() => {
   const translations = {

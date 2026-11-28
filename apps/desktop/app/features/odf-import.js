@@ -1,3 +1,4 @@
+// @ts-check
 /* ODF import (odt / ods / odp → editable Office copy). Owner decision
  * 2026-10-24 「ODF 导入成副本」: GenOffice imports an OpenDocument file as an
  * editable OOXML copy; the original file stays on the File Floppy untouched.
@@ -29,10 +30,15 @@
     ods: { script: 'app/vendor/clioworks-v3/ledger-adapter.js', global: 'ClioWorksLedgerAdapter' },
     odp: { script: 'app/vendor/clioworks-v3/lectern-adapter.js', global: 'ClioWorksLecternAdapter' },
   };
+  /** @type {Record<string, any>} */
   const codecPromises = {};
 
+  /**
+   * @param {any} [src]
+   * @returns {any}
+   */
   function loadScript(src) {
-    return new Promise((resolve, reject) => {
+    return new Promise((/** @type {any} */ resolve, /** @type {any} */ reject) => {
       const el = document.createElement('script');
       el.src = src;
       el.onload = () => resolve();
@@ -42,8 +48,12 @@
   }
 
   /** Load one codec family through its adapter. Rejects leave no partial retry state. */
+  /**
+   * @param {any} [kind]
+   * @returns {any}
+   */
   function ensureCodec(kind) {
-    const def = CODEC_ADAPTERS[kind];
+    const def = /** @type {Record<string, any>} */ (CODEC_ADAPTERS)[kind];
     if (!def) return Promise.reject(new Error('odf-import: unknown ODF kind ' + kind));
     if (codecPromises[kind]) return codecPromises[kind];
     codecPromises[kind] = (async () => {
@@ -51,7 +61,7 @@
       const adapter = root[def.global];
       if (!adapter || typeof adapter.loadCodec !== 'function') throw new Error('odf-import: ' + def.global + ' did not install');
       return adapter.loadCodec();
-    })().catch((error) => {
+    })().catch((/** @type {any} */ error) => {
       codecPromises[kind] = null;
       throw error;
     });
@@ -60,8 +70,13 @@
 
   /* ------------------------------------------------------- ODF package read */
 
+  /**
+   * @param {any} [bytes]
+   * @param {any} [kind]
+   * @returns {Promise<any>}
+   */
   async function readPackage(bytes, kind) {
-    const L = root.L;
+    const L = /** @type {any} */ (root).L;
     const files = await L.zip.read(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
     const entry = files.get('content.xml');
     if (!entry) throw new Error('this file has no content.xml, so it is not an OpenDocument package');
@@ -83,6 +98,11 @@
   }
 
   /** A package picture's bytes as a Blob, or null when the path is absent. */
+  /**
+   * @param {any} [pkg]
+   * @param {any} [href]
+   * @returns {Promise<any>}
+   */
   async function pictureBlob(pkg, href) {
     const clean = String(href || '').replace(/^\.\//, '').replace(/^(\.\/)?Pictures\//, 'Pictures/');
     if (!pkg.media.has(clean)) return null;
@@ -96,6 +116,11 @@
   /* --------------------------------------------------------- XML utilities */
 
   /** Attribute by local name, whatever prefix the file spells it with. */
+  /**
+   * @param {any} [el]
+   * @param {any} [local]
+   * @returns {any}
+   */
   function attr(el, local) {
     if (!el || !el.attrs) return null;
     for (const key of Object.keys(el.attrs)) {
@@ -106,12 +131,22 @@
   }
 
   /** Element children with a local name, in document order. */
+  /**
+   * @param {any} [el]
+   * @param {any} [local]
+   * @returns {any}
+   */
   function kids(el, local) {
     if (!el || !el.children) return [];
-    return el.children.filter((child) => child.localName === local);
+    return el.children.filter((/** @type {any} */ child) => child.localName === local);
   }
 
   /** The single descendant container named office:<local> (body, text, …). */
+  /**
+   * @param {any} [tree]
+   * @param {any} [local]
+   * @returns {any}
+   */
   function officePart(tree, local) {
     if (!tree) return null;
     for (const el of tree.children) {
@@ -123,10 +158,15 @@
   }
 
   /** cm / mm / in / pt / pc / px length → points. */
+  /**
+   * @param {any} [text]
+   * @param {any} [fallback]
+   * @returns {any}
+   */
   function lengthPt(text, fallback) {
     const m = /^\s*(-?[\d.]+)\s*(cm|mm|in|pt|pc|px)?\s*$/.exec(String(text || ''));
     if (!m) return fallback;
-    const n = parseFloat(m[1]);
+    const n = parseFloat(String(m[1] || ""));
     if (!Number.isFinite(n)) return fallback;
     switch (m[2]) {
       case 'cm': return (n / 2.54) * 72;
@@ -139,9 +179,13 @@
   }
 
   /** text style families resolved from both automatic (content.xml) and named (styles.xml) styles. */
+  /**
+   * @param {any} [pkg]
+   * @returns {any}
+   */
   function textStyleIndex(pkg) {
     const index = new Map();
-    const read = (tree) => {
+    const read = (/** @type {any} */ tree) => {
       if (!tree) return;
       for (const el of tree.getElementsByTagName('style:style')) {
         if (attr(el, 'family') !== 'text') continue;
@@ -160,12 +204,16 @@
   }
 
   /** text:list-style name → 'number' | 'bullet', from either styles part. */
+  /**
+   * @param {any} [pkg]
+   * @returns {any}
+   */
   function listStyleIndex(pkg) {
     const index = new Map();
-    const read = (tree) => {
+    const read = (/** @type {any} */ tree) => {
       if (!tree) return;
       for (const el of tree.getElementsByTagName('text:list-style')) {
-        const first = el.children.find((child) => /list-level-style/.test(child.nodeName));
+        const first = el.children.find((/** @type {any} */ child) => /list-level-style/.test(child.nodeName));
         index.set(attr(el, 'name'), first && first.localName === 'list-level-style-number' ? 'number' : 'bullet');
       }
     };
@@ -174,6 +222,10 @@
     return index;
   }
 
+  /**
+   * @param {any} [pkg]
+   * @returns {any}
+   */
   function metaProps(pkg) {
     const meta = officePart(pkg.meta, 'meta');
     if (!meta) return { title: '', creator: '' };
@@ -184,6 +236,10 @@
 
   /* ------------------------------------------------------------- odt → docx */
 
+  /**
+   * @param {any} [pkg]
+   * @returns {any}
+   */
   function convertTextPackage(pkg) {
     const L = pkg.L;
     const D = L.D;
@@ -193,8 +249,8 @@
     const listStyles = listStyleIndex(pkg);
     const docText = officePart(pkg.content, 'text');
 
-    const mergeStyle = (a, b) => ({ b: a.b || b.b, i: a.i || b.i, u: a.u || b.u });
-    const rPrOf = (style) => {
+    const mergeStyle = (/** @type {any} */ a, /** @type {any} */ b) => ({ b: a.b || b.b, i: a.i || b.i, u: a.u || b.u });
+    const rPrOf = (/** @type {any} */ style) => {
       const out = {};
       if (style.b) out.b = true;
       if (style.i) out.i = true;
@@ -203,9 +259,10 @@
     };
 
     /** Inline content of one ODF text container → quire runs. */
-    const runsOf = (el, style) => {
+    const runsOf = (/** @type {any} */ el, /** @type {any} */ style) => {
+      /** @type {any[]} */
       const runs = [];
-      const push = (item) => { if (item) runs.push(item); };
+      const push = (/** @type {any} */ item) => { if (item) runs.push(item); };
       for (const node of el.childNodes || []) {
         if (node.nodeType === 3) {
           if (node.data) push(D.text(node.data, rPrOf(style)));
@@ -247,7 +304,7 @@
     };
 
     /** A draw:frame → an image run; a text box folds its paragraphs in, objects are listed. */
-    const frameRun = (frame) => {
+    const frameRun = (/** @type {any} */ frame) => {
       const image = kids(frame, 'image')[0];
       if (image) {
         const href = attr(image, 'href');
@@ -255,9 +312,10 @@
       }
       const textBox = kids(frame, 'text-box')[0];
       if (textBox) {
+        /** @type {any[]} */
         const runs = [];
         for (const p of textBox.children) {
-          if (p.localName === 'p' || p.localName === 'h') runsOf(p, {}).forEach((run) => runs.push(run));
+          if (p.localName === 'p' || p.localName === 'h') runsOf(p, {}).forEach((/** @type {any} */ run) => runs.push(run));
         }
         return runs.length ? { folded: true, runs } : null;
       }
@@ -267,13 +325,13 @@
 
     // Pictures must be in the media store before the runs that point at them.
     const pendingPictures = new Map();
-    const collectFrames = (el, into) => {
+    const collectFrames = (/** @type {any} */ el, /** @type {any} */ into) => {
       for (const frame of (el.getElementsByTagName ? el.getElementsByTagName('draw:frame') : [])) into.push(frame);
     };
 
-    const paraOf = (el, pPr, style) => D.para(runsOf(el, style || {}), pPr || {});
+    const paraOf = (/** @type {any} */ el, /** @type {any} */ pPr, /** @type {any} */ style = null) => D.para(runsOf(el, style || {}), pPr || {});
 
-    const listParas = (listEl, lvl) => {
+    const listParas = (/** @type {any} */ listEl, /** @type {any} */ lvl) => {
       const kind = listStyles.get(attr(listEl, 'style-name')) || 'bullet';
       const numId = kind === 'number' ? '2' : '1';
       for (const item of kids(listEl, 'list-item')) {
@@ -285,12 +343,12 @@
       }
     };
 
-    const headingStyle = (h) => {
+    const headingStyle = (/** @type {any} */ h) => {
       const level = Math.min(9, Math.max(1, parseInt(attr(h, 'outline-level') || '1', 10) || 1));
       return 'Heading' + level;
     };
 
-    const cellOf = (cellEl) => {
+    const cellOf = (/** @type {any} */ cellEl) => {
       const blocks = [];
       for (const child of cellEl.children) {
         if (child.localName === 'p') blocks.push(paraOf(child, {}));
@@ -303,12 +361,12 @@
       return D.cell(blocks.length ? blocks : [D.para()]);
     };
 
-    const tableOf = (tableEl) => {
+    const tableOf = (/** @type {any} */ tableEl) => {
       const grid = [];
       for (const columnEl of tableEl.children) {
         if (columnEl.localName !== 'table-column') continue;
         const repeat = Math.max(1, parseInt(attr(columnEl, 'number-columns-repeated') || '1', 10) || 1);
-        const styleEl = pkg.content.getElementsByTagName('style:style').find((s) => attr(s, 'name') === attr(columnEl, 'style-name'));
+        const styleEl = pkg.content.getElementsByTagName('style:style').find((/** @type {any} */ s) => attr(s, 'name') === attr(columnEl, 'style-name'));
         const width = styleEl ? lengthPt(attr(kids(styleEl, 'table-column-properties')[0], 'column-width'), null) : null;
         for (let i = 0; i < Math.min(repeat, 256); i += 1) grid.push(width || 90);
       }
@@ -329,7 +387,7 @@
       return D.table(rows, grid, { style: 'TableGrid', w: { type: 'auto', v: 0 } });
     };
 
-    const walk = (container) => {
+    const walk = (/** @type {any} */ container) => {
       for (const el of container.children) {
         switch (el.localName) {
           case 'h': {
@@ -349,6 +407,7 @@
 
     // Register every referenced picture first; a frame without a readable
     // picture keeps its place as text only (already listed via media skip).
+    /** @type {any[]} */
     const frames = [];
     if (docText) collectFrames(docText, frames);
     return {
@@ -376,6 +435,10 @@
   /* ------------------------------------------------------------- ods → xlsx */
 
   /** ODF formula → { text, functions } in Excel spelling, or null when it does not translate 1:1. */
+  /**
+   * @param {any} [src]
+   * @returns {any}
+   */
   function translateFormula(src) {
     const s = String(src || '').trim().replace(/^[\n\r\t ]+/, '');
     const head = /^(?:of:|oooc:|mso:)?=/.exec(s);
@@ -383,6 +446,7 @@
     const body = s.slice(head[0].length);
     let out = '';
     let i = 0;
+    /** @type {any[]} */
     const functions = [];
     while (i < body.length) {
       const c = body[i];
@@ -414,8 +478,8 @@
       }
       if (c === ';') { out += ','; i += 1; continue; } // ODF argument separator
       if (c === '|' || c === '[' || c === ']') return null;
-      if (/[A-Za-z_]/.test(c)) { // namespaced ODF functions (ORG.*, COM.*) have no Excel spelling
-        const word = /^[A-Za-z_][A-Za-z0-9_.]*/.exec(body.slice(i))[0];
+      if (/[A-Za-z_]/.test(String(c || ""))) { // namespaced ODF functions (ORG.*, COM.*) have no Excel spelling
+        const word = String((/^[A-Za-z_][A-Za-z0-9_.]*/.exec(body.slice(i)) || [""])[0] || "");
         if (word.indexOf('.') >= 0) return null;
         if (/^\s*\(/.test(body.slice(i + word.length))) functions.push(word.toUpperCase());
         out += word;
@@ -429,12 +493,16 @@
   }
 
   /** The cell/range tail of an ODF reference, with its optional sheet part. */
+  /**
+   * @param {any} [ref]
+   * @returns {any}
+   */
   function translateRef(ref) {
     // Each endpoint may carry its own leading dot (.A1:.B2); the tail regex
     // takes the longest run of endpoints so the sheet part is what is left.
     const tail = /(?:\.?\$?[A-Za-z]{1,3}\$?\d{1,7})(?::\.?\$?[A-Za-z]{1,3}\$?\d{1,7})*$/.exec(ref);
     if (!tail) return null;
-    const cells = tail[0].split(':').map((endpoint) => endpoint.replace(/^\./, '')).join(':');
+    const cells = tail[0].split(':').map((/** @type {any} */ endpoint) => endpoint.replace(/^\./, '')).join(':');
     let before = ref.slice(0, ref.length - tail[0].length);
     if (!before) return cells; // [.A1:.B2] — this sheet
     if (before.endsWith('.')) before = before.slice(0, -1);
@@ -446,14 +514,19 @@
     return (needsQuotes ? `'${sheet.replace(/'/g, "''")}'` : sheet) + '!' + cells;
   }
 
+  /**
+   * @param {any} [pkg]
+   * @returns {any}
+   */
   function convertSheetPackage(pkg) {
     const L = pkg.L;
     const wb = new L.model.Workbook({});
+    /** @type {any} */
     let calc = null;
     const sheetsEl = officePart(pkg.content, 'spreadsheet') || { children: [] };
     const usedNames = new Set();
 
-    const sheetName = (wanted, index) => {
+    const sheetName = (/** @type {any} */ wanted, /** @type {any} */ index) => {
       let name = String(wanted || '').replace(/[\\/?*[\]:]/g, '_').slice(0, 31).trim();
       if (!name) name = 'Sheet' + (index + 1);
       let unique = name;
@@ -464,7 +537,7 @@
     };
 
     /** One row's cells expanded onto the sheet; covered cells keep their master's merge. */
-    const writeRow = (sheet, rowIndex, rowEl) => {
+    const writeRow = (/** @type {any} */ sheet, /** @type {any} */ rowIndex, /** @type {any} */ rowEl) => {
       let col = 0;
       for (const cellEl of rowEl.children) {
         if (cellEl.localName !== 'table-cell' && cellEl.localName !== 'covered-table-cell') continue;
@@ -485,10 +558,10 @@
       }
     };
 
-    const cellValue = (cellEl) => {
+    const cellValue = (/** @type {any} */ cellEl) => {
       const type = attr(cellEl, 'value-type');
       const formula = attr(cellEl, 'formula');
-      const text = kids(cellEl, 'p').map((p) => p.textContent).join('\n');
+      const text = kids(cellEl, 'p').map((/** @type {any} */ p) => p.textContent).join('\n');
       let value = null;
       switch (type) {
         case 'float': case 'percentage': case 'currency': {
@@ -509,7 +582,7 @@
         const translated = translateFormula(formula);
         // 1:1 means the formula's functions all exist in the vendored Excel
         // evaluator (loaded through the adapter's lazy second point).
-        const known = translated && calc && translated.functions.every((name) => calc.FN[name]);
+        const known = translated && calc && translated.functions.every((/** @type {any} */ name) => calc.FN[name]);
         if (!known) {
           pkg.notCarried.add('odf_skip_formulas');
           return value != null ? { v: value } : null;
@@ -523,12 +596,12 @@
       prepare: async () => {
         // The formula evaluator decides which formulas are 1:1: every function
         // in a formula must exist in the vendored Excel evaluator.
-        const adapter = root.ClioWorksLedgerAdapter;
+        const adapter = /** @type {any} */ (root).ClioWorksLedgerAdapter;
         if (adapter && typeof adapter.loadCalc === 'function') await adapter.loadCalc();
         calc = L.calc || null;
       },
       build: () => {
-        sheetsEl.children.forEach((tableEl, index) => {
+        sheetsEl.children.forEach((/** @type {any} */ tableEl, /** @type {any} */ index) => {
           if (tableEl.localName !== 'table') return;
           // Sheet-level drawings (images, charts) have no copy here.
           if (kids(tableEl, 'frame').length) pkg.notCarried.add('odf_skip_objects');
@@ -555,6 +628,10 @@
 
   /* ------------------------------------------------------------- odp → pptx */
 
+  /**
+   * @param {any} [pkg]
+   * @returns {any}
+   */
   function convertSlidesPackage(pkg) {
     const L = pkg.L;
     const M = L.model;
@@ -565,8 +642,9 @@
     // The ODP master pages and slide styling never carry over; say so.
     pkg.notCarried.add('odf_skip_slide_style');
 
-    const mergeStyle = (a, b) => ({ b: a.b || b.b, i: a.i || b.i, u: a.u || b.u });
-    const lecternRuns = (el, style) => {
+    const mergeStyle = (/** @type {any} */ a, /** @type {any} */ b) => ({ b: a.b || b.b, i: a.i || b.i, u: a.u || b.u });
+    const lecternRuns = (/** @type {any} */ el, /** @type {any} */ style) => {
+      /** @type {any[]} */
       const runs = [];
       for (const node of el.childNodes || []) {
         if (node.nodeType === 3) {
@@ -587,9 +665,9 @@
       return runs;
     };
 
-    const paragraphsOf = (textBox) => {
+    const paragraphsOf = (/** @type {any} */ textBox) => {
       const paras = [];
-      const walkList = (listEl, lvl) => {
+      const walkList = (/** @type {any} */ listEl, /** @type {any} */ lvl) => {
         for (const item of kids(listEl, 'list-item')) for (const p of kids(item, 'p')) paras.push({ lvl, pp: {}, rs: lecternRuns(p, {}) });
       };
       for (const el of textBox.children) {
@@ -615,8 +693,8 @@
           if (pageEl.localName !== 'page') continue;
           if (kids(pageEl, 'notes').length) pkg.notCarried.add('odf_skip_notes');
           const slide = M.newSlide(pres, 'text', designId);
-          const titleShape = slide.shapes.find((sh) => sh.ph && sh.ph.type === 'title') || null;
-          const bodyShape = slide.shapes.find((sh) => sh.ph && sh.ph.type === 'body') || null;
+          const titleShape = slide.shapes.find((/** @type {any} */ sh) => sh.ph && sh.ph.type === 'title') || null;
+          const bodyShape = slide.shapes.find((/** @type {any} */ sh) => sh.ph && sh.ph.type === 'body') || null;
           let titleUsed = false;
           let bodyUsed = false;
           for (const frameEl of pageEl.children) {
@@ -672,10 +750,15 @@
   const KIND_BY_EXT = { odt: 'odt', ods: 'ods', odp: 'odp' };
   const FORMAT_BY_KIND = { odt: 'docx', ods: 'xlsx', odp: 'pptx' };
 
+  /**
+   * @param {any} [bytes]
+   * @param {any} [fileName]
+   * @returns {Promise<any>}
+   */
   async function convert(bytes, fileName) {
     const name = String(fileName || 'document.odt');
     const ext = (/\.([^.]+)$/.exec(name)?.[1] || '').toLowerCase();
-    const kind = KIND_BY_EXT[ext];
+    const kind = /** @type {Record<string, string>} */ (KIND_BY_EXT)[ext];
     if (!kind) throw new Error('odf-import: not an OpenDocument file name: ' + name);
     const L = await ensureCodec(kind);
     const pkg = await readPackage(bytes, kind);
@@ -698,8 +781,8 @@
     }
     const stem = name.replace(/\.[^.]+$/, '');
     return {
-      format: FORMAT_BY_KIND[kind],
-      fileName: `${stem}.${FORMAT_BY_KIND[kind]}`,
+      format: /** @type {Record<string, string>} */ (FORMAT_BY_KIND)[kind],
+      fileName: `${stem}.${/** @type {Record<string, string>} */ (FORMAT_BY_KIND)[kind]}`,
       bytes: out,
       notCarried: [...pkg.notCarried],
     };
@@ -710,25 +793,32 @@
    * copy then mounts through the same loop as any dropped Office file — text
    * projection first, native registration after — while the .odt/… original
    * keeps its place as an ordinary imported file. */
+  /**
+   * @param {any} [file]
+   * @param {any} [files]
+   * @param {any} [failures]
+   * @returns {Promise<any>}
+   */
   async function copy(file, files, failures) {
     // t() is the desk's translation function (a bundle global, like the
     // chart comments read it); outside the desk the key shows as itself.
-    const tr = (key, ...args) => (typeof root.t === "function" ? root.t(key, ...args) : key);
+    /** @param {string} key @param {...any} args @returns {string} */
+  const tr = (key, ...args) => (typeof root.tr === "function" ? root.tr(key, ...args) : key);
     let converted;
     try {
       converted = await convert(new Uint8Array(await file.arrayBuffer()), file.name);
     } catch (error) {
       // A copy that cannot be made must not cost the writer the original:
       // the .odt/… still imports as an ordinary file after this returns.
-      if (Array.isArray(failures)) failures.push({ name: file.name, message: tr("odf_import_convert_failed", String(error?.message || error)) });
+      if (Array.isArray(failures)) failures.push({ name: file.name, message: tr("odf_import_convert_failed", String(/** @type {any} */ (error)?.message || error)) });
       return null;
     }
     if (Array.isArray(failures) && converted.notCarried.length) {
-      failures.push({ name: converted.fileName, message: tr("odf_import_not_carried", converted.notCarried.map((key) => tr(key))) });
+      failures.push({ name: converted.fileName, message: tr("odf_import_not_carried", converted.notCarried.map((/** @type {any} */ key) => tr(key))) });
     }
     if (Array.isArray(files)) files.push(new File([converted.bytes], converted.fileName));
     return converted;
   }
 
-  root.AISystem6OdfImport = Object.freeze({ convert, copy });
-})(typeof window !== 'undefined' ? window : globalThis);
+  /** @type {any} */ (root).AISystem6OdfImport = Object.freeze({ convert, copy });
+})(/** @type {any} */ (typeof window !== 'undefined' ? window : globalThis));

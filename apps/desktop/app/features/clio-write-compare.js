@@ -1,3 +1,4 @@
+// @ts-check
 /* ClioWorks 比较→修订 (GenOffice compare): ClioWrite's 「与另一份比较…」.
  *
  * The GenOffice suite's compare-to-revisions, answered on the desk's own
@@ -28,7 +29,7 @@
  * The engine half (unitsOf / compareDocuments / applyCandidates) holds no
  * DOM and runs headless in the contract's VM; the windoid half rides the
  * same lazy loader as the N13a review side path (config.js
- * ensureClioWriteReviewModule, with the shared word-diff core ahead of it)
+ * window.AISystem6LazyLoader.ensureClioWriteReviewModule, with the shared word-diff core ahead of it)
  * and reuses the review windoid's own bones — 1-bit, no reviewer colours:
  * inserted words underlined, deleted words struck through, the same marks
  * the document itself draws. The author on every stamp is the revision
@@ -38,16 +39,21 @@
   'use strict';
   if (root.AISystem6ClioWriteCompare) return;
 
-  const tr = (key, ...args) => (typeof root.t === 'function' ? root.t(key, ...args) : key);
+  /** @param {string} key @param {...any} args @returns {string} */
+  const tr = (key, ...args) => (typeof root.tr === 'function' ? root.tr(key, ...args) : key);
 
   /* ------------------------------------------------- the model, as compare reads it */
 
   const IMAGE_TYPES = new Set(['img', 'shape', 'group', 'chart']);
-  const isDeleted = (run) => !!(run && run.rPr && run.rPr.del);
-  const isInserted = (run) => !!(run && run.rPr && run.rPr.ins);
+  const isDeleted = (/** @type {any} */ run) => !!(run && run.rPr && run.rPr.del);
+  const isInserted = (/** @type {any} */ run) => !!(run && run.rPr && run.rPr.ins);
 
   /** One paragraph's final words (struck-through runs are not prose yet) and
    * whether it draws a picture. Empty text means nothing to compare. */
+  /**
+   * @param {any} [p]
+   * @returns {any}
+   */
   function readParagraph(p) {
     let text = '';
     let hasImage = false;
@@ -58,13 +64,18 @@
     return { text, hasImage };
   }
 
-  const cellKey = (cell) => cell.text + (cell.hasImage ? '\u0003' : '');
+  const cellKey = (/** @type {any} */ cell) => cell.text + (cell.hasImage ? '\u0003' : '');
 
   /** The comparable units of one adapter's main story, in reading order: every
    * non-empty paragraph, and every table as its per-cell text grid. */
+  /**
+   * @param {any} [adapter]
+   * @returns {any}
+   */
   function unitsOf(adapter) {
-    const doc = adapter && typeof adapter.document === 'function' ? adapter.document() : null;
+    const doc = adapter && typeof adapter.document === 'function' ? /** @type {any} */ (adapter).document() : null;
     const blocks = doc && doc.main && Array.isArray(doc.main.blocks) ? doc.main.blocks : [];
+    /** @type {any[]} */
     const units = [];
     for (const block of blocks) {
       if (!block) continue;
@@ -73,14 +84,14 @@
         if (!reading.text) continue;   // an empty paragraph carries no words to compare
         units.push({ type: 'para', id: String(block.id), text: reading.text, hasImage: reading.hasImage });
       } else if (block.t === 'tbl') {
-        const rows = (Array.isArray(block.rows) ? block.rows : []).map((row) =>
-          (Array.isArray(row.cells) ? row.cells : []).map((cell) => {
-            const paras = Array.isArray(cell.blocks) ? cell.blocks.filter((b) => b && b.t === 'p') : [];
+        const rows = (Array.isArray(block.rows) ? block.rows : []).map((/** @type {any} */ row) =>
+          (Array.isArray(row.cells) ? row.cells : []).map((/** @type {any} */ cell) => {
+            const paras = Array.isArray(cell.blocks) ? cell.blocks.filter((/** @type {any} */ b) => b && b.t === 'p') : [];
             const readings = paras.map(readParagraph);
             return {
-              text: readings.map((r) => r.text).join('\n'),
-              hasImage: readings.some((r) => r.hasImage),
-              paragraphIds: paras.map((p) => String(p.id)),
+              text: readings.map((/** @type {any} */ r) => r.text).join('\n'),
+              hasImage: readings.some((/** @type {any} */ r) => r.hasImage),
+              paragraphIds: paras.map((/** @type {any} */ p) => String(p.id)),
               paragraphs: paras.length,
             };
           }));
@@ -93,6 +104,11 @@
   /** Longest common subsequence of equal units (manuscript-roundtrip's own
    * walk): index pairs in reading order, or null past the cell cap. */
   const ALIGN_CELL_CAP = 250_000;
+  /**
+   * @param {any} [aKeys]
+   * @param {any} [bKeys]
+   * @returns {any}
+   */
   function textMatches(aKeys, bKeys) {
     const n = aKeys.length;
     const m = bKeys.length;
@@ -101,29 +117,35 @@
     const table = new Uint32Array((n + 1) * width);
     for (let i = n - 1; i >= 0; i -= 1) {
       for (let j = m - 1; j >= 0; j -= 1) {
-        table[i * width + j] = aKeys[i] === bKeys[j]
-          ? table[(i + 1) * width + j + 1] + 1
-          : Math.max(table[(i + 1) * width + j], table[i * width + j + 1]);
+        /** @type {any} */ (table)[i * width + j] = aKeys[i] === bKeys[j]
+          ? /** @type {any} */ (table)[(i + 1) * width + j + 1] + 1
+          : Math.max(/** @type {any} */ (table)[(i + 1) * width + j], /** @type {any} */ (table)[i * width + j + 1]);
       }
     }
+    /** @type {any[]} */
     const pairs = [];
     let i = 0;
     let j = 0;
     while (i < n && j < m) {
       if (aKeys[i] === bKeys[j]) { pairs.push([i, j]); i += 1; j += 1; }
-      else if (table[(i + 1) * width + j] >= table[i * width + j + 1]) i += 1;
+      else if (/** @type {any} */ (table)[(i + 1) * width + j] >= /** @type {any} */ (table)[i * width + j + 1]) i += 1;
       else j += 1;
     }
     return pairs;
   }
 
-  const unitKey = (unit) => unit.type === 'table'
-    ? unit.rows.map((row) => row.map(cellKey).join('\u0002')).join('\u0001')
+  const unitKey = (/** @type {any} */ unit) => unit.type === 'table'
+    ? unit.rows.map((/** @type {any} */ row) => row.map(cellKey).join('\u0002')).join('\u0001')
     : unit.text + (unit.hasImage ? '\u0003' : '');
 
   /** Whole-paragraph fallback when the word-diff core is not on this root. */
-  const wholeHunk = (before, after) => [{ kind: 'replace', before: { start: 0, end: before.length }, after: { start: 0, end: after.length } }];
+  const wholeHunk = (/** @type {any} */ before, /** @type {any} */ after) => [{ kind: 'replace', before: { start: 0, end: before.length }, after: { start: 0, end: after.length } }];
 
+  /**
+   * @param {any} [before]
+   * @param {any} [after]
+   * @returns {any}
+   */
   function wordHunks(before, after) {
     const api = root.AISystem6WordDiff;
     if (!api || typeof api.wordDiff !== 'function') return wholeHunk(before, after);
@@ -145,17 +167,19 @@
     const aKeys = a.map(unitKey);
     const bKeys = b.map(unitKey);
     const pairs = textMatches(aKeys, bKeys)
-      || aKeys.map((key, index) => [index, bKeys.indexOf(key, index)]).filter(([, j]) => j >= 0);   // positional fallback under-reports, never invents
+      || aKeys.map((/** @type {any} */ key, /** @type {any} */ index) => [index, bKeys.indexOf(key, index)]).filter((/** @type {any} */ pair) => pair[1] >= 0);   // positional fallback under-reports, never invents
 
+    /** @type {any[]} */
     const candidates = [];
+    /** @type {any} */
     let anchor = null;   // the last A-side unit an inserted paragraph can follow
-    const push = (candidate) => candidates.push(Object.assign({ index: candidates.length + 1 }, candidate));
+    const push = (/** @type {any} */ candidate) => candidates.push(Object.assign({ index: candidates.length + 1 }, candidate));
 
-    const unitText = (unit) => unit.type === 'table'
-      ? unit.rows.map((row) => row.map((cell) => cell.text).join('\t')).join('\n')
+    const unitText = (/** @type {any} */ unit) => unit.type === 'table'
+      ? unit.rows.map((/** @type {any} */ row) => row.map((/** @type {any} */ cell) => cell.text).join('\t')).join('\n')
       : unit.text;
 
-    const pushPair = (unitA, unitB) => {
+    const pushPair = (/** @type {any} */ unitA, /** @type {any} */ unitB) => {
       anchor = unitA;
       if (unitA.type === 'table' && unitB.type === 'table') {
         const rows = Math.max(unitA.rows.length, unitB.rows.length);
@@ -191,14 +215,14 @@
       });
     };
 
-    const pushRemoved = (unitA) => {
+    const pushRemoved = (/** @type {any} */ unitA) => {
       anchor = unitA;
       if (unitA.type === 'table') { push({ kind: 'structure', adoptable: false, before: unitText(unitA), after: '' }); return; }
       // 删除段内的图片随整段一起划删（trackDelete 的同一路）；新增段的图片带不过去，才不可采用。
       push({ kind: 'removed', adoptable: true, paragraphId: unitA.id, before: unitA.text, after: '' });
     };
 
-    const pushAdded = (unitB) => {
+    const pushAdded = (/** @type {any} */ unitB) => {
       if (unitB.type === 'table') { push({ kind: 'structure', adoptable: false, before: '', after: unitText(unitB) }); return; }
       push({
         kind: 'added', adoptable: !unitB.hasImage, imageNote: unitB.hasImage,
@@ -210,7 +234,7 @@
 
     let cursorA = 0;
     let cursorB = 0;
-    const gap = (untilA, untilB) => {
+    const gap = (/** @type {any} */ untilA, /** @type {any} */ untilB) => {
       const left = [];
       const right = [];
       while (cursorA < untilA) left.push(a[cursorA++]);
@@ -228,7 +252,7 @@
     }
     gap(a.length, b.length);
 
-    const count = (kind) => candidates.filter((c) => c.kind === kind).length;
+    const count = (/** @type {any} */ kind) => candidates.filter((/** @type {any} */ c) => c.kind === kind).length;
     return {
       candidates,
       summary: {
@@ -245,7 +269,7 @@
 
   /* ------------------------------------------------- adoption: marks into the model */
 
-  const stampOf = (D, author) => ({
+  const stampOf = (/** @type {any} */ D, /** @type {any} */ author) => ({
     author: String(author || ''),
     date: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
     id: D.nid(),
@@ -253,7 +277,13 @@
 
   /** Kept-text spans of one paragraph: where each final-text offset sits in the
    * model, whose own offsets also count struck-through words and pictures. */
+  /**
+   * @param {any} [D]
+   * @param {any} [p]
+   * @returns {any}
+   */
   function finalSpans(D, p) {
+    /** @type {any[]} */
     const spans = [];
     let model = 0;
     let text = 0;
@@ -269,6 +299,12 @@
   }
 
   /** Final-text offset → model offset (monotone; excluded material maps past itself). */
+  /**
+   * @param {any} [spans]
+   * @param {any} [at]
+   * @param {any} [fallback]
+   * @returns {any}
+   */
   function mapOffset(spans, at, fallback) {
     for (const span of spans) {
       if (at < span.textStart) return span.modelStart;
@@ -278,6 +314,12 @@
   }
 
   /** The formatting fresh inserted words should carry: the run before them. */
+  /**
+   * @param {any} [D]
+   * @param {any} [p]
+   * @param {any} [atIndex]
+   * @returns {any}
+   */
   function inheritProps(D, p, atIndex) {
     const source = atIndex > 0 ? p.runs[atIndex - 1] : null;
     if (!source || source.t !== 'text' || !source.rPr) return {};
@@ -290,6 +332,16 @@
 
   /** One word-level hunk: the words that went are struck (del stamp), the
    * words that came stand in their place underlined (ins stamp). */
+  /**
+   * @param {any} [L]
+   * @param {any} [D]
+   * @param {any} [p]
+   * @param {any} [candidate]
+   * @param {any} [hunk]
+   * @param {any} [spans]
+   * @param {any} [stamp]
+   * @returns {any}
+   */
   function applyHunk(L, D, p, candidate, hunk, spans, stamp) {
     const len = D.plen(p);
     const from = mapOffset(spans, hunk.before.start, len);
@@ -297,8 +349,10 @@
     const words = String(candidate.after || '').slice(hunk.after.start, hunk.after.end);
     const i0 = D.splitAt(p, from);
     const i1 = D.splitAt(p, to);
+    /** @type {any[]} */
     const fresh = [];
     if (words) fresh.push(D.text(words, Object.assign(inheritProps(D, p, i0), { ins: stamp })));
+    /** @type {any[]} */
     const kept = [];
     for (let i = i0; i < i1; i += 1) {
       const it = p.runs[i];
@@ -309,13 +363,22 @@
     p.runs.splice(i0, i1 - i0, ...fresh, ...kept);
   }
 
+  /**
+   * @param {any} [L]
+   * @param {any} [D]
+   * @param {any} [doc]
+   * @param {any} [candidate]
+   * @param {any} [nextStamp]
+   * @param {any} [lastInserted]
+   * @returns {any}
+   */
   function applyOne(L, D, doc, candidate, nextStamp, lastInserted) {
     if (candidate.kind === 'changed' || candidate.kind === 'cell') {
       const p = D.byId(doc, Number(candidate.paragraphId));
       if (!p || p.t !== 'p') return false;
       D.touch(p);
       const spans = finalSpans(D, p);   // computed on the pristine paragraph; later hunks apply first
-      const hunks = (candidate.hunks || []).slice().sort((x, y) => y.before.start - x.before.start);
+      const hunks = (candidate.hunks || []).slice().sort((/** @type {any} */ x, /** @type {any} */ y) => y.before.start - x.before.start);
       for (const hunk of hunks) applyHunk(L, D, p, candidate, hunk, spans, nextStamp());
       D.normalize(p);
       return true;
@@ -370,15 +433,15 @@
    * @param {string} label the undo step's name (「比较：采用第 N 条」 / 「比较：采用全部」)
    */
   function applyCandidates(adapter, candidates, author, label) {
-    const list = (Array.isArray(candidates) ? candidates : []).filter((c) => c && c.adoptable);
-    if (!list.length || typeof adapter.modelCommand !== 'function') return 0;
+    const list = (Array.isArray(candidates) ? candidates : []).filter((/** @type {any} */ c) => c && c.adoptable);
+    if (!list.length || typeof /** @type {any} */ (adapter).modelCommand !== 'function') return 0;
     const L = root.L;
     const D = L && L.D;
     if (!D) return 0;
-    adapter.canUndo();   // bind this document's history slice first
-    const doc = adapter.document();
+    /** @type {any} */ (adapter).canUndo();   // bind this document's history slice first
+    const doc = /** @type {any} */ (adapter).document();
     let taken = 0;
-    adapter.modelCommand(String(label || '比较：采用'), () => {
+    /** @type {any} */ (adapter).modelCommand(String(label || '比较：采用'), () => {
       const lastInserted = new Map();
       for (const candidate of list) {
         try { if (applyOne(L, D, doc, candidate, () => stampOf(D, author), lastInserted)) taken += 1; } catch (error) { /* one moved-on row never sinks the step */ }
@@ -390,6 +453,13 @@
 
   /* ------------------------------------------------- the windoid (the N13a bones) */
 
+  /**
+   * @param {any} [doc]
+   * @param {any} [tag]
+   * @param {any} [props]
+   * @param {any} [children]
+   * @returns {any}
+   */
   function h(doc, tag, props = {}, children = []) {
     const node = doc.createElement(tag);
     for (const [key, value] of Object.entries(props)) {
@@ -399,10 +469,11 @@
       else if (key === 'dataset') Object.assign(node.dataset, value);
       else node.setAttribute(key, value === true ? '' : String(value));
     }
-    for (const child of [].concat(children)) if (child != null) node.append(child.nodeType ? child : doc.createTextNode(String(child)));
+    for (const child of /** @type {any[]} */ ([]).concat(children)) if (child != null) node.append(child.nodeType ? child : doc.createTextNode(String(child)));
     return node;
   }
 
+  /** @type {any} */
   let open = null;   // { handle, entry, doc, pane, fileName, other, author, rows, failure, busy }
 
   const KIND_KEYS = Object.freeze({
@@ -414,12 +485,17 @@
     structure: 'clio_write_compare_kind_structure',
   });
 
-  const kindWord = (row) => row.kind === 'cell' || (row.row && row.column)
+  const kindWord = (/** @type {any} */ row) => row.kind === 'cell' || (row.row && row.column)
     ? tr('clio_write_compare_kind_cell', row.row || 1, row.column || 1)
-    : tr(KIND_KEYS[row.kind] || 'clio_write_compare_kind_changed');
+    : tr(/** @type {Record<string, string>} */ (KIND_KEYS)[row.kind] || 'clio_write_compare_kind_changed');
 
   /** The row's own words as one reading: the words that went struck through,
    * the words that came underlined — the document's own 1-bit marks. */
+  /**
+   * @param {any} [doc]
+   * @param {any} [row]
+   * @returns {any}
+   */
   function diffLine(doc, row) {
     const line = h(doc, 'div', { class: 'windoid-comment cw-compare-text' });
     if (row.kind === 'added') { line.append(h(doc, 'ins', { class: 'cw-rev-text', text: row.after })); return line; }
@@ -463,7 +539,7 @@
     commands.append(choose, picker);
     if (open.fileName) commands.append(h(doc, 'span', { class: 'windoid-note', text: tr('clio_write_compare_picked', open.fileName) }));
     if (open.author) commands.append(h(doc, 'span', { class: 'windoid-author', text: tr('clio_write_compare_author_line', open.author) }));
-    if (rows.some((row) => row.decision === 'undecided' && row.adoptable)) {
+    if (rows.some((/** @type {any} */ row) => row.decision === 'undecided' && row.adoptable)) {
       const all = h(doc, 'button', { type: 'button', class: 'btn', text: tr('clio_write_compare_adopt_all'), disabled: open.busy });
       all.addEventListener('click', () => adopt(rows));
       commands.append(all);
@@ -513,10 +589,14 @@
 
   /** 逐条或全部「采用为修订」: one named model command, then the document and
    * the N13a list repaint — the marks are ordinary revisions from here on. */
+  /**
+   * @param {any} [rows]
+   * @returns {any}
+   */
   function adopt(rows) {
     if (!open || open.busy) return;
     const entry = open.entry;
-    const chosen = (Array.isArray(rows) ? rows : []).filter((row) => row && row.decision === 'undecided' && row.adoptable);
+    const chosen = (Array.isArray(rows) ? rows : []).filter((/** @type {any} */ row) => row && row.decision === 'undecided' && row.adoptable);
     if (!chosen.length) return;
     const label = chosen.length > 1 ? '比较：采用全部' : `比较：采用第 ${chosen[0].index} 条`;
     const taken = applyCandidates(entry.session.adapter, chosen, open.author, label);
@@ -532,6 +612,10 @@
   }
 
   /** 选取第二份 → 读取 → 对齐 → 候选。署名先取已记之名，无名则问一次（N13b 的机制）。 */
+  /**
+   * @param {any} [file]
+   * @returns {Promise<any>}
+   */
   async function readFile(file) {
     if (!open || open.busy) return;
     open.busy = true;
@@ -553,12 +637,12 @@
       open.other = other;
       open.fileName = String(file.name || '');
       open.author = String(author);
-      open.rows = compareDocuments(open.entry.session.adapter, other).candidates.map((candidate) => ({ ...candidate, decision: 'undecided' }));
+      open.rows = compareDocuments(open.entry.session.adapter, other).candidates.map((/** @type {any} */ candidate) => ({ ...candidate, decision: 'undecided' }));
     } catch (error) {
       open.other = null;
       open.fileName = '';
       open.rows = [];
-      open.failure = tr('clio_write_compare_read_failed', String(error && error.message || error));
+      open.failure = tr('clio_write_compare_read_failed', String(error && /** @type {any} */ (error).message || error));
     } finally {
       open.busy = false;
       draw();
@@ -569,14 +653,18 @@
    * live model, keeping the decisions the rows' own signatures still match. */
   function refresh() {
     if (!open || !open.other || open.busy) return;
-    const signature = (row) => [row.kind, row.paragraphId || '', row.anchorParaId || '', row.before, row.after].join('\u0000');
-    const remembered = new Map(open.rows.map((row) => [signature(row), row.decision]));
-    open.rows = compareDocuments(open.entry.session.adapter, open.other).candidates.map((candidate) => ({ ...candidate, decision: remembered.get(signature(candidate)) || 'undecided' }));
+    const signature = (/** @type {any} */ row) => [row.kind, row.paragraphId || '', row.anchorParaId || '', row.before, row.after].join('\u0000');
+    const remembered = new Map(open.rows.map((/** @type {any} */ row) => [signature(row), row.decision]));
+    open.rows = compareDocuments(open.entry.session.adapter, open.other).candidates.map((/** @type {any} */ candidate) => ({ ...candidate, decision: remembered.get(signature(candidate)) || 'undecided' }));
     draw();
   }
 
   // D2: drawn into the window's 旁注栏 (ctx.panel) when it hands one over; the
   // floating windoid is the fallback.
+  /**
+   * @param {any} [ctx]
+   * @returns {any}
+   */
   function openWindoid(ctx) {
     const createWindoid = root.AISystem6ClioWrite && root.AISystem6ClioWrite.createWindoid;
     if (typeof ctx.panel !== 'function' && typeof createWindoid !== 'function') return;
@@ -608,4 +696,4 @@
     compare: compareDocuments,
     apply: applyCandidates,
   });
-})(typeof window !== 'undefined' ? window : globalThis);
+})(/** @type {any} */ (typeof window !== 'undefined' ? window : globalThis));

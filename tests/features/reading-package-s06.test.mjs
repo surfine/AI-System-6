@@ -7,6 +7,7 @@
 // pointing at — never replacing — the sender's layer. And the package makes
 // no Office-fidelity promise. Drives the REAL lazy module.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("reading-package-s06");
@@ -23,7 +24,8 @@ context.clioRunHash = (text) => {
   }
   return hash.toString(36);
 };
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 vm.runInContext(source, context, { filename: "reading-package.vm.js" });
 const api = context.window.AISystem6ReadingPackage;
 test.assert(!!api && typeof api.buildManifest === "function" && typeof api.validateImport === "function",

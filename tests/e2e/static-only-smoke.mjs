@@ -51,7 +51,15 @@ function startStaticServer() {
     }
     fs.promises.readFile(target)
       .then((data) => {
-        res.writeHead(200, { "Content-Type": contentTypeFor(target) });
+        // The embed runtime is fetched from a worker; on a maintainer machine
+        // the ONNX wasm sits beside the bundle and is requested with CORS, so
+        // a bare 200 fails the page-error check. Production hosts answer the
+        // same request from the same origin with the server's own headers.
+        res.writeHead(200, {
+          "Content-Type": contentTypeFor(target),
+          "Access-Control-Allow-Origin": "*",
+          "Cross-Origin-Resource-Policy": "cross-origin",
+        });
         res.end(data);
       })
       .catch(() => {

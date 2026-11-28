@@ -81,7 +81,7 @@ test.assertIncludes(windowManager, "function resetDesktopScrollOffset()", "deskt
 test.assertIncludes(windowManager, "function installDesktopScrollLock()", "desktop installs one shared scroll lock instead of relying on individual windows");
 test.assertIncludes(windowManager, 'desktop.addEventListener("scroll", resetDesktopScrollOffset, { passive: true })', "all desktop scroll drift is corrected at the container boundary");
 test.assertIncludes(wireup, "installDesktopScrollLock()", "desktop scroll locking starts before session restore and startup windows open");
-test.assertMatches(windowManager, /function focusWindow[\s\S]*reveal && isPortraitDocumentFlow\(\)[\s\S]*revealWindowTitleInPortraitFlow\(win\)[\s\S]*resetDesktopScrollOffset\(\)/, "window reveal scrolls only the portrait document flow and keeps desktop gaps fixed");
+test.assertMatches(windowManager, /function windowManagerFocusWindow[\s\S]*reveal && isPortraitDocumentFlow\(\)[\s\S]*revealWindowTitleInPortraitFlow\(win\)[\s\S]*resetDesktopScrollOffset\(\)/, "window reveal scrolls only the portrait document flow and keeps desktop gaps fixed");
 test.assertNotIncludes(windowManager, "win.scrollIntoView();scrollBy(0,-36)", "desktop window focus no longer scrolls the hidden desktop container");
 test.assertIncludes(foundation, "body.has-system-modal .menu-bar", "system modal state disables menu interactions without redefining window z-index");
 test.assertIncludes(modal, 'if (typeof closeMenus === "function") closeMenus()', "system modals close any open menu popovers before appearing");

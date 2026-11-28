@@ -8,12 +8,19 @@
  * lifecycle lanes) actually asks. */
 (function () {
   'use strict';
+  // The desk's lazy loader resolves on this script's `load` event, but the API
+  // below only appears when the dynamic import settles. Mark the script itself,
+  // so config.js can wait on ensure() instead of failing the post-load check.
+  window.AISystem6UnifiedSpecContractsScriptLoaded = true;
   if (window.ClioWorksUnifiedContracts) return;
 
   let promise = null;
 
   function install(api) {
-    window.ClioWorksUnifiedContracts = Object.freeze(api);
+    // A module namespace is already read-only, and Object.freeze() on it throws
+    // ("Cannot redefine property"), which left this API uninstalled. Copy the
+    // exports onto a plain object first, then freeze that.
+    window.ClioWorksUnifiedContracts = Object.freeze({ ...api });
     window.ClioWorksUnifiedContractsLoaded = true;
     return window.ClioWorksUnifiedContracts;
   }

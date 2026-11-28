@@ -1,9 +1,27 @@
+// @ts-check
+(() => {
+  // Names other files still read as bare globals (see types/seam-exports.d.ts).
+  Object.defineProperty(window, "menuItem", { get: () => menuItem, configurable: true });
+  Object.defineProperty(window, "menuSeparator", { get: () => menuSeparator, configurable: true });
+  Object.defineProperty(window, "submenu", { get: () => submenu, configurable: true });
+  Object.defineProperty(window, "editBasics", { get: () => editBasics, configurable: true });
+  Object.defineProperty(window, "selectionTools", { get: () => selectionTools, configurable: true });
+  Object.defineProperty(window, "writingTools", { get: () => writingTools, configurable: true });
+  Object.defineProperty(window, "editWithSelection", { get: () => editWithSelection, configurable: true });
+  Object.defineProperty(window, "systemSpecialItems", { get: () => systemSpecialItems, configurable: true });
+  Object.defineProperty(window, "menu", { get: () => menu, configurable: true });
+  Object.defineProperty(window, "windowMenu", { get: () => windowMenu, configurable: true });
+  Object.defineProperty(window, "finderMenus", { get: () => finderMenus, configurable: true });
+  Object.defineProperty(window, "clioStageMenus", { get: () => clioStageMenus, configurable: true });
+  Object.defineProperty(window, "applicationMenuSets", { get: () => applicationMenuSets, configurable: true });
+  Object.defineProperty(window, "lazyApplicationMenuSets", { get: () => lazyApplicationMenuSets, configurable: true });
 // Per-application menu declarations and renderer.
 //
 // The Apple menu and right-side status controls stay in index.html because
 // they belong to the system. This file owns only the foreground application's
 // menus, including the app-specific rows in Special.
 
+/** @param {string} action @param {string} labelKey @param {string} [shortcutId] @param {Record<string, unknown>} [extra] */
 const menuItem = (action, labelKey, shortcutId = "", extra = {}) => ({
   type: "item",
   action,
@@ -14,7 +32,9 @@ const menuItem = (action, labelKey, shortcutId = "", extra = {}) => ({
 });
 const menuSeparator = Object.freeze({ type: "separator" });
 const TABS_GATE = { menuCondition: "window-tabs" };
+/** @param {string} labelKey @param {any[]} items @param {Record<string, unknown>} [extra] */
 const submenu = (labelKey, items, extra = {}) => ({ type: "submenu", labelKey, items, ...extra });
+/** @param {string} labelKey @param {string} [menuCondition] */
 const menuSectionLabel = (labelKey, menuCondition = "") => ({ type: "section-label", labelKey, menuCondition });
 
 const editBasics = [
@@ -102,6 +122,7 @@ const systemSpecialItems = [
   menuItem("shut-down-system", "shut_down"),
 ];
 
+/** @param {string} id @param {string} labelKey @param {any[]} items @param {Record<string, unknown>} [extra] */
 const menu = (id, labelKey, items, extra = {}) => ({ id, labelKey, items, ...extra });
 // Special carries the desk-wide window verbs only (the overview, the per-window
 // arrangement popover, Tile). Peek acts on one rolled-up window and already
@@ -111,6 +132,7 @@ const menu = (id, labelKey, items, extra = {}) => ({ id, labelKey, items, ...ext
 // took the macOS shape (owner, 2026-10-13), so Special is now their one home in
 // every era that has one -- except NeXTSTEP, which carries both in its own
 // Windows submenu and would otherwise show each twice.
+/** @param {any[]} [appItems] */
 const specialMenu = (appItems = []) => menu("special", "menu_special", [
   menuItem("window-browse", "window_browse", "", { menuCondition: "window-browse-special" }),
   menuItem("windowshade-arrange-menu", "window_arrange_menu", "", { menuCondition: "window-arrange-special" }),
@@ -314,7 +336,7 @@ const teachTextMenus = [
       "table", "rule", "code-block",
     ].map((row) => {
       if (!row) return menuSeparator;
-      const [command, label = command] = row.split(":");
+      const [command = "", label = command] = row.split(":");
       return menuItem(`format-${command}`, `format_${label.replace(/-/g, "_")}`, command === "rule" ? "" : `format-${command}`);
     }),
     // N15a: 打开链接 —— 跟随光标处的 Markdown 链接（⌘/Ctrl+点击链接同义）。
@@ -422,15 +444,18 @@ const teachTextMenus = [
 // belong to it now, and so does Develop; what writes the draft stays with the
 // desk that writes it.
 const lightroomLayerKinds = ["clean", "mingming", "luoluo", "hkrr", "density"];
+/** @param {string} kind @returns {string} */
 const lightroomLayerLabelKey = (kind) => (kind === "density" || kind === "clean"
   ? `quick_draft_adjustment_${kind}`
   : `quick_draft_chip_${kind}`);
+/** @param {string} kind @returns {string[]} */
 const lightroomStrengthKeys = (kind) => (kind === "density"
   ? ["quick_draft_adjustment_density_light", "quick_draft_adjustment_density_standard", "quick_draft_adjustment_density_heavy"]
   : ["quick_draft_adjustment_light", "quick_draft_adjustment_standard", "quick_draft_adjustment_heavy"]);
 
 // One layer, one submenu: the same four controls the inspector shows, in the
 // same order, so the menu is not a second vocabulary for the same object.
+/** @param {string} kind */
 const lightroomLayerSubmenu = (kind) => submenu(lightroomLayerLabelKey(kind), [
   menuItem(`lightroom-layer-toggle:${kind}`, "quick_draft_layer_enabled", "", {
     dataset: { lightroomLayer: kind, lightroomLayerRow: "enabled" },
@@ -667,31 +692,6 @@ const clioTalkMenus = [
     menuItem("start-temporary-clio-chat", "temporary_conversation"),
     menuSeparator,
     menuItem("remember-chat-as-project-memory", "remember_project_memory"),
-  ]),
-  windowMenu(),
-  specialMenu(),
-];
-
-const aaronBlogMenus = [
-  menu("file", "menu_file", [
-    menuItem("blog-sync", "refresh", "blog-sync"),
-    menuItem("close-active-window", "close", "close-window"),
-  ]),
-  menu("edit", "menu_edit", [
-    menuItem("copy", "copy", "copy"),
-    menuItem("select-all", "select_all", "select-all"),
-    menuSeparator,
-    menuItem("blog-search", "aaron_blog_search", "blog-search"),
-  ]),
-  menu("view", "menu_view", [
-    menuItem("blog-section-best", "aaron_blog_best"),
-    menuItem("blog-section-all", "aaron_blog_all"),
-    menuItem("blog-section-notes", "aaron_blog_notes"),
-    menuItem("blog-section-tags", "aaron_blog_tags"),
-    menuItem("blog-section-archive", "aaron_blog_archive"),
-    menuItem("blog-section-threads", "aaron_blog_threads"),
-    menuSeparator,
-    menuItem("blog-back", "aaron_blog_back"),
   ]),
   windowMenu(),
   specialMenu(),
@@ -939,29 +939,6 @@ const liquidCoverMenus = [
   specialMenu(),
 ];
 
-const cmfStudioMenus = [
-  menu("file", "menu_file", [
-    menuItem("cmf-save-recipe", "save"),
-    menuItem("cmf-export-usdz", "cmf_export_usdz"),
-    menuItem("close-active-window", "close", "close-window"),
-  ]),
-  menu("recipe", "menu_recipe", [
-    menuItem("cmf-shuffle", "cmf_shuffle"),
-    menuItem("cmf-reset", "reset"),
-    menuItem("cmf-reset-view", "cmf_reset_view"),
-  ]),
-  // Three alternatives, one camera. Only the thumbnail strip inside the
-  // window said which view the model is at; the rows carried no mark, so a
-  // view chosen from the menu moved the camera and marked nothing.
-  menu("view", "menu_view", [
-    menuItem("cmf-view-front", "cmf_view_front", "", { dataset: { cmfViewChoice: "01-front" } }),
-    menuItem("cmf-view-back", "cmf_view_back", "", { dataset: { cmfViewChoice: "02-back" } }),
-    menuItem("cmf-view-side", "cmf_view_side", "", { dataset: { cmfViewChoice: "05-buttons-side" } }),
-  ]),
-  windowMenu(),
-  specialMenu(),
-];
-
 const soundscapeMenus = [
   menu("file", "menu_file", [
     menuItem("soundscape-choose-local", "soundscape_choose_local"),
@@ -993,35 +970,6 @@ const soundscapeMenus = [
   specialMenu(),
 ];
 
-const endfieldMenus = [
-  menu("file", "menu_file", [menuItem("close-active-window", "close", "close-window")]),
-  menu("edit", "menu_edit", editBasics),
-  menu("session", "menu_session", [
-    menuItem("endfield-new-session", "new_session"),
-    menuItem("endfield-run-query", "search"),
-    menuItem("endfield-menu-progress", "endfield_menu_progress"),
-    menuItem("endfield-menu-clip", "endfield_menu_clip"),
-    menuItem("endfield-sideask", "endfield_sideask"),
-  ]),
-  windowMenu(),
-  specialMenu(),
-];
-
-const bureaucracyMemeMenus = [
-  menu("file", "menu_file", [
-    menuItem("meme-upload", "bureaucracy_meme_upload"),
-    menuItem("meme-download", "bureaucracy_meme_download"),
-    menuItem("close-active-window", "close", "close-window"),
-  ]),
-  menu("edit", "menu_edit", editBasics),
-  menu("meme", "menu_meme", [
-    menuItem("meme-focus-topic", "bureaucracy_meme_topic"),
-    menuItem("meme-generate", "bureaucracy_meme_generate"),
-  ]),
-  windowMenu(),
-  specialMenu(),
-];
-
 const minimalMenus = [specialMenu()];
 
 const applicationMenuSets = Object.freeze({
@@ -1031,24 +979,24 @@ const applicationMenuSets = Object.freeze({
   teachText: teachTextMenus,
   clioTalk: clioTalkMenus,
   reader: readerMenus,
-  aaronBlog: aaronBlogMenus,
   timeMachine: timeMachineMenus,
   docMap: docMapMenus,
   scrapbook: scrapbookMenus,
   searcher: searcherMenus,
   clioStage: clioStageMenus,
   liquidCover: liquidCoverMenus,
-  cmfStudio: cmfStudioMenus,
   soundscape: soundscapeMenus,
-  endfield: endfieldMenus,
-  bureaucracyMeme: bureaucracyMemeMenus,
 });
 
 // Lazy applications compose the same Window menu the built-in sets use, so a
 // module never re-declares core rows (and never drifts from them).
-window.AISystem6MenuInternals = Object.freeze({ menu, menuItem, menuSeparator, submenu, windowMenu });
+window.AISystem6MenuInternals = Object.freeze({ menu, menuItem, menuSeparator, submenu, windowMenu, menuSetForApp, renderApplicationMenuItem, renderAppMenuBar });
 
 const lazyApplicationMenuSets = new Map();
+/**
+ * @param {string} appId
+ * @param {any[]} [definitions]
+ */
 globalThis.AISystem6RegisterApplicationMenuSet = (appId, definitions = []) => {
   lazyApplicationMenuSets.set(appId, [...definitions, specialMenu()]);
   if ((menuOwnerAppId || activeAppId) === appId) renderAppMenuBar(appId, { force: true });
@@ -1059,36 +1007,41 @@ function menuSetIdForApp(appId = "finder") {
   // A classic era's Finder menus load once, on the first menu bar it draws.
   if (appId === "finder" && typeof isClassicFinderEra === "function" && isClassicFinderEra()) {
     if (lazyApplicationMenuSets.has("finderClassic")) return "finderClassic";
-    if (typeof ensureFinderMenusModule === "function") menuSetIdForApp.asked ||= ensureFinderMenusModule().then(() => updateMenuState(), () => {});
+    if (typeof ensureFinderMenusModule === "function") {
+      const holder = /** @type {typeof menuSetIdForApp & { asked?: Promise<unknown> }} */ (menuSetIdForApp);
+      holder.asked ||= ensureFinderMenusModule().then(() => updateMenuState(), () => {});
+    }
   }
-  return applicationMenuSets[appId] || lazyApplicationMenuSets.has(appId) ? appId : "system";
+  return /** @type {Record<string, any>} */ (applicationMenuSets)[appId] || lazyApplicationMenuSets.has(appId) ? appId : "system";
 }
 
+/** @param {string} [appId] */
 function menuSetForApp(appId = "finder") {
   const setId = menuSetIdForApp(appId);
-  return applicationMenuSets[setId] || lazyApplicationMenuSets.get(setId) || minimalMenus;
+  return /** @type {Record<string, any>} */ (applicationMenuSets)[setId] || lazyApplicationMenuSets.get(setId) || minimalMenus;
 }
 
+/** @param {any} item */
 function renderApplicationMenuItem(item) {
   if (item.type === "separator") return document.createElement("hr");
   if (item.type === "section-label") {
     const label = document.createElement("div");
     label.className = "menu-section-label";
     label.dataset.i18n = item.labelKey;
-    label.textContent = typeof t === "function" ? t(item.labelKey) : item.labelKey;
+    label.textContent = typeof tr === "function" ? tr(item.labelKey) : item.labelKey;
     return label;
   }
   if (item.type === "recent-chats") {
     const fragment = document.createDocumentFragment();
-    const recent = typeof getRecentChatFiles === "function" ? getRecentChatFiles(6) : [];
+    const recent = typeof window.AISystem6DocumentsChat?.getRecentChatFiles === "function" ? window.AISystem6DocumentsChat.getRecentChatFiles(6) : [];
     if (!recent.length) {
       const empty = document.createElement("div");
       empty.className = "menu-section-label";
-      empty.textContent = typeof t === "function" ? t("no_recent_conversations") : "No recent conversations";
+      empty.textContent = typeof tr === "function" ? tr("no_recent_conversations") : "No recent conversations";
       fragment.append(empty);
       return fragment;
     }
-    recent.forEach((file) => {
+    recent.forEach((/** @type {any} */ file) => {
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.action = `open-chat-file:${file.id}`;
@@ -1102,7 +1055,7 @@ function renderApplicationMenuItem(item) {
       if (typeof activeChatFileId !== "undefined" && activeChatFileId && String(activeChatFileId) === String(file.id)) {
         button.setAttribute("aria-pressed", "true");
       }
-      button.textContent = file.name;
+      button.textContent = String(file.name || "");
       // The list is drawn from the store, and the store can move under it (the
       // file deleted from another window, the project switched). A row nobody
       // can act on says so here rather than failing when it is clicked.
@@ -1110,7 +1063,7 @@ function renderApplicationMenuItem(item) {
         ? window.AISystem6ApplicationRegistry.applicationObjectAvailability(file.id, "open")
         : { available: true };
       button.disabled = availability.available !== true;
-      if (availability.available !== true) button.title = t("open_recent_unavailable");
+      if (availability.available !== true) button.title = String(tr("open_recent_unavailable") || "");
       fragment.append(button);
     });
     return fragment;
@@ -1125,11 +1078,11 @@ function renderApplicationMenuItem(item) {
     if (!rows.length) {
       const empty = document.createElement("div");
       empty.className = "menu-section-label";
-      empty.textContent = typeof t === "function" ? t("lightroom_rows_empty") : "None";
+      empty.textContent = typeof tr === "function" ? tr("lightroom_rows_empty") : "None";
       fragment.append(empty);
       return fragment;
     }
-    rows.forEach((row) => {
+    rows.forEach((/** @type {{ action: string, label: string, checked?: boolean }} */ row) => {
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.action = row.action;
@@ -1175,10 +1128,10 @@ function renderApplicationMenuItem(item) {
     trigger.type = "button";
     trigger.className = "menu-submenu-trigger";
     trigger.dataset.i18n = item.labelKey;
-    trigger.textContent = typeof t === "function" ? t(item.labelKey) : item.labelKey;
+    trigger.textContent = typeof tr === "function" ? tr(item.labelKey) : item.labelKey;
     const popover = document.createElement("div");
     popover.className = "menu-submenu-popover menu-sub-popover";
-    item.items.forEach((child) => popover.append(renderApplicationMenuItem(child)));
+    item.items.forEach((/** @type {any} */ child) => popover.append(renderApplicationMenuItem(child)));
     wrapper.append(trigger, popover);
     return wrapper;
   }
@@ -1195,7 +1148,7 @@ function renderApplicationMenuItem(item) {
   if (item.shuffleMode) button.dataset.shuffleMode = item.shuffleMode;
   if (item.shuffleKind) button.dataset.shuffleKind = item.shuffleKind;
   // Generic dataset passthrough: app menu sets can carry their own state
-  // hooks (e.g. Bonsai's data-bonsai-display for checked view toggles).
+  // hooks (extracted apps push check marks through menu.state / data-app-check).
   if (item.dataset) {
     Object.entries(item.dataset).forEach(([key, value]) => { button.dataset[key] = value; });
   }
@@ -1210,7 +1163,7 @@ function renderApplicationMenuItem(item) {
   } else if (item.balloonHelp) {
     button.dataset.balloonHelp = item.balloonHelp;
   }
-  button.textContent = typeof t === "function" ? t(item.labelKey) : item.labelKey;
+  button.textContent = typeof tr === "function" ? tr(item.labelKey) : item.labelKey;
   return button;
 }
 
@@ -1236,13 +1189,13 @@ function syncCurrentApplicationMenu(appId = "finder") {
   // whichever application the bold name said (seen 2026-10-08 under Quick
   // Draft), so the name follows the owner here and the workspace profile only
   // dresses the Apple menu's copy.
-  const aboutRow = currentAppMenu?.querySelector('[data-action="open-about"]');
-  if (aboutRow && typeof t === "function") {
+  const aboutRow = /** @type {HTMLElement | null} */ (currentAppMenu?.querySelector('[data-action="open-about"]') || null);
+  if (aboutRow && typeof tr === "function") {
     // The label takes a name, so it is painted here rather than by the
     // data-i18n sweep (which only knows string keys); a language switch
     // reaches it through updateMenuState → renderAppMenuBar.
     delete aboutRow.dataset.i18n;
-    aboutRow.textContent = t("about_app", label.textContent);
+    aboutRow.textContent = tr("about_app", label.textContent);
   }
 
   const section = document.querySelector("#current-app-menu-section");
@@ -1279,7 +1232,7 @@ function renderAppMenuBar(appId = activeAppId || "finder", { force = false } = {
   if (!force && renderedApplicationMenuSetId === setId) return;
 
   const fragment = document.createDocumentFragment();
-  menuSetForApp(appId).forEach((definition) => {
+  menuSetForApp(appId).forEach((/** @type {any} */ definition) => {
     const menuElement = document.createElement("div");
     menuElement.className = "menu";
     menuElement.dataset.menuId = definition.id;
@@ -1289,11 +1242,11 @@ function renderAppMenuBar(appId = activeAppId || "finder", { force = false } = {
     const trigger = document.createElement("button");
     trigger.type = "button";
     trigger.dataset.i18n = definition.labelKey;
-    trigger.textContent = typeof t === "function" ? t(definition.labelKey) : definition.labelKey;
+    trigger.textContent = typeof tr === "function" ? tr(definition.labelKey) : definition.labelKey;
 
     const popover = document.createElement("div");
     popover.className = "menu-popover";
-    definition.items.forEach((item) => popover.append(renderApplicationMenuItem(item)));
+    definition.items.forEach((/** @type {any} */ item) => popover.append(renderApplicationMenuItem(item)));
     menuElement.append(trigger, popover);
     fragment.append(menuElement);
   });
@@ -1307,7 +1260,9 @@ function renderAppMenuBar(appId = activeAppId || "finder", { force = false } = {
     try {
       const state = getActionAvailability();
       fragment.querySelectorAll("[data-menu-condition]").forEach((element) => {
-        element.classList.toggle("is-hidden", !state[element.dataset.menuCondition]);
+        const typed = /** @type {HTMLElement} */ (element);
+        const condition = typed.dataset.menuCondition;
+        if (condition) typed.classList.toggle("is-hidden", !state[condition]);
       });
     } catch {}
   }
@@ -1317,3 +1272,4 @@ function renderAppMenuBar(appId = activeAppId || "finder", { force = false } = {
   if (typeof syncKeyboardShortcutLabels === "function") syncKeyboardShortcutLabels();
   if (typeof invalidateMenuActionCache === "function") invalidateMenuActionCache();
 }
+})();

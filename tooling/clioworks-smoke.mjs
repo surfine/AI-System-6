@@ -197,7 +197,7 @@ async function placeFile(page, step, origin) {
  * never awaited: race it (the plan's MODAL_RACE_MS) and read what appeared. */
 async function runCommand(page, step) {
   await page.evaluate(async ({ id, raceMs }) => {
-    const pending = handleAction(id);
+    const pending = window.AISystem6Actions.handleAction(id);
     await Promise.race([pending, new Promise((done) => setTimeout(done, raceMs))]);
     return "ok";
   }, { id: step.command, raceMs: MODAL_RACE_MS });
@@ -271,7 +271,7 @@ const SCENE_EVALS = {
    * right end. Opened through the menu command (raced, it holds focus). */
   findDrawer: async (page) => {
     await page.evaluate(async (raceMs) => {
-      await Promise.race([handleAction("clio-write-find"), new Promise((done) => setTimeout(done, raceMs))]);
+      await Promise.race([window.AISystem6Actions.handleAction("clio-write-find"), new Promise((done) => setTimeout(done, raceMs))]);
     }, MODAL_RACE_MS);
     return page.evaluate(() => {
       const drawer = document.querySelector(".clioworks-find-windoid");
@@ -375,10 +375,10 @@ const SCENE_EVALS = {
     const now = new Date().toISOString();
     const file = { id: crypto.randomUUID(), projectId: activeProjectId, folderId: null, type: "text", name: "访谈安排", body, createdAt: now, updatedAt: now };
     chatFiles.unshift(file);
-    if (typeof saveDeskState === "function") saveDeskState();
+    if (typeof window.AISystem6DeskState?.saveDeskState === "function") window.AISystem6DeskState.saveDeskState();
     if (typeof renderDocuments === "function") renderDocuments();
     if (typeof openTeachTextManuscriptWindow === "function") openTeachTextManuscriptWindow();
-    else openWindow("teachText");
+    else window.AISystem6WindowManager.openWindow("teachText");
     if (typeof teachTextBodyInput !== "undefined" && teachTextBodyInput) {
       teachTextBodyInput.value = body;
       teachTextBodyInput.dispatchEvent(new Event("input", { bubbles: true }));
@@ -389,7 +389,7 @@ const SCENE_EVALS = {
   /** Agent: ClioTalk, then the 代理 mode button. */
   agentMode: async (page) => {
     await page.evaluate(async () => {
-      openWindow("assistant");
+      window.AISystem6WindowManager.openWindow("assistant");
       await new Promise((done) => setTimeout(done, 800));
       const button = document.getElementById("clio-agent-mode");
       if (!button) throw new Error("ClioTalk 里没有代理模式按钮");

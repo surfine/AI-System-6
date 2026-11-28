@@ -1,17 +1,21 @@
+// @ts-check
 // ClioWorks unified spec (C08): the run-details surfaces — usage accounting,
 // receipt shaping, and the context panel's folded run details. Lazy: the eager
 // bundle keeps only thin delegates, so the boot budget pays nothing for this
 // until a run actually reports usage or a compaction boundary exists.
 // Pure policy over the vendored contracts/cache-policy modules; nothing here
 // is sent to any model.
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
   if (root.AISystem6ChatRunDetails) return;
 
   /** What the provider accounted for this response, in the vendored normal
    * form, plus the cache verdict from the vendored policy. When the transport
    * brought no native usage the numbers are the desk's own estimate and say
-   * so; an unverified cache stays "unknown" rather than being guessed. */
+   * so; an unverified cache stays "unknown" rather than being guessed.
+   * @param {any} [rawUsage]
+   * @param {any} [fallbackTokens]
+    */
   function usageSummary(rawUsage, fallbackTokens) {
     const usage = rawUsage && typeof rawUsage === "object" ? rawUsage : {};
     const cloudActive = typeof root.cloudConfig !== "undefined" && root.cloudConfig && root.cloudConfig.active;
@@ -38,7 +42,9 @@
 
   /** Keep only the receipt's own usage fields; anything else the caller
    * attached (transport internals, provider payloads) does not become
-   * evidence. */
+   * evidence.
+   * @param {any} [input]
+    */
   function usageFromInput(input) {
     if (!input || typeof input !== "object") return null;
     return {
@@ -56,7 +62,9 @@
 
   /** The receipt's one-line usage verdict — an estimate is named as one, an
    * unverified cache says so, and cost appears only when the provider
-   * actually reported it. */
+   * actually reported it.
+   * @param {any} [usage]
+    */
   function usageLine(usage) {
     if (!usage) return "—";
     const parts = [
@@ -73,7 +81,11 @@
   /** The run-details block the context panel folds by default — how far the
    * compaction reaches, what stayed verbatim, and whether the cache verdict
    * comes from the provider or is simply unverified. Pure data; the caller
-   * draws it. */
+   * draws it.
+   * @param {any} [compaction]
+   * @param {any} [usage]
+   * @param {any} [language]
+    */
   function contextRunDetails(compaction, usage, language) {
     const zh = language === "zh";
     const rows = [];
@@ -125,7 +137,12 @@
     contextRunDetails,
     /** Draw the folded run details into the context panel's list. Only called
      * when a compaction boundary or accounted usage exists — the spec's
-     * 只有需要时. Closed by default. */
+     * 只有需要时. Closed by default.
+     * @param {any} [listEl]
+     * @param {any} [compaction]
+     * @param {any} [usage]
+     * @param {any} [language]
+      */
     renderInto(listEl, compaction, usage, language) {
       if (!listEl || typeof document === "undefined") return;
       const details = contextRunDetails(compaction, usage, language);

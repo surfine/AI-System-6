@@ -7,7 +7,7 @@ import Foundation
 //   {"id":"r1","op":"chat","request":{...chat request, as for `chat`...}}
 //   {"id":"r2","op":"cancel","target":"r1"}         stop r1 (it ends with an error line, code "cancelled")
 //   {"id":"r3","op":"status"}                        FoundationModels + MLX + runtime state
-//   {"id":"r4","op":"prewarm","model":"qwen3.5-4b-4bit"}
+//   {"id":"r4","op":"prewarm","model":"bonsai-2-4b-ternary"}
 //   {"id":"r5","op":"unload"}
 // stdout, one JSON object per line, every line carries the request id:
 //   {"type":"ready","pid":..}                        once, at start (no id)

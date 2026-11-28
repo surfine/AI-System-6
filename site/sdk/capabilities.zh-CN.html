@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>能力与方法 · AI System 6 App SDK</title>
+<link rel="canonical" href="https://aisystem6.aaronlau.me/sdk/capabilities.zh-CN">
+<link rel="alternate" type="text/markdown" href="capabilities.zh-CN.md">
+<link rel="alternate" hreflang="en" href="capabilities.html">
+<link rel="icon" href="../img/app-icon-192.png">
+<link rel="stylesheet" href="sdk.css">
+</head>
+<body>
+<header class="sdk-bar"><a class="sdk-home" href="zh-CN.html">AI System 6 App SDK</a><span class="sdk-links"><a href="capabilities.zh-CN.md">Markdown 原文</a> · <a href="llms.txt">llms.txt</a> · <a href="capabilities.html">English</a></span></header>
+<div class="sdk-layout">
+<nav class="sdk-nav" aria-label="SDK 页面"><ul><li><a href="zh-CN.html">总览</a></li><li><a href="getting-started.zh-CN.html">入门</a></li><li><a href="manifest.zh-CN.html">Manifest</a></li><li><a href="bridge.zh-CN.html">桥接</a></li><li><a href="capabilities.zh-CN.html" aria-current="page">能力与方法</a></li><li><a href="services.zh-CN.html">服务与上下文</a></li><li><a href="state-and-files.zh-CN.html">状态与文件</a></li><li><a href="styling.zh-CN.html">外观与样式</a></li><li><a href="publishing.zh-CN.html">发布与检查</a></li></ul></nav>
+<main class="sdk-page">
+<blockquote><p>英文版为准；本说明仅供人类参考。</p></blockquote>
+<h1 id="能力与方法">能力与方法</h1>
+<p>窗口只能调用 manifest 列出的能力所对应的方法，否则回 <code>not-permitted</code>；未知方法回 <code>unknown-method</code>。</p>
+<p>安装进来的 app 跑在沙箱里，来源不透明：它没有自己的存储、cookie、父页面，也没有桌面的 <code>/api</code>。下面每个方法都是通往桌面的路；没有第二道门。</p>
+<div class="table"><table><thead><tr><th>能力</th><th>方法与事件</th><th>页面</th></tr></thead><tbody><tr><td><code>state</code></td><td><code>state.get</code>、<code>state.set</code>、<code>state.remove</code>、<code>state.keys</code>；事件 <code>state.changed</code></td><td><a href="state-and-files.zh-CN.html">状态与文件</a></td></tr><tr><td><code>files</code></td><td><code>files.pick</code>、<code>files.read</code>、<code>files.create</code>、<code>files.save</code>、<code>files.export</code></td><td><a href="state-and-files.zh-CN.html">状态与文件</a></td></tr><tr><td><code>intents</code></td><td><code>intent.dispatch</code>、<code>intent.available</code>；桌面发来的请求 <code>intent.deliver</code></td><td>见下</td></tr><tr><td><code>receipts</code></td><td><code>receipts.begin</code>、<code>.update</code>、<code>.finish</code>、<code>.recordModelAnswer</code>、<code>.recordUserAction</code></td><td>见下</td></tr><tr><td><code>windows</code></td><td><code>window.open</code></td><td>见下</td></tr><tr><td><code>appearance</code></td><td><code>appearance.visit</code>；事件 <code>appearance.changed</code>、<code>language.changed</code></td><td><a href="styling.zh-CN.html">样式</a></td></tr><tr><td><code>snapshot</code></td><td>事件 <code>window.snapshot</code>；请求 <code>window.snapshotRequest</code></td><td><a href="styling.zh-CN.html">样式</a></td></tr><tr><td><code>services</code></td><td><code>service.request</code>、<code>service.cancel</code></td><td><a href="services.zh-CN.html">服务</a></td></tr><tr><td><code>context</code></td><td><code>context.publish</code></td><td><a href="services.zh-CN.html">服务</a></td></tr><tr><td><code>access</code></td><td><code>access.session</code>、<code>access.verify</code></td><td>见下</td></tr><tr><td><code>wake</code></td><td>无方法：窗口在前景时桌面保持屏幕常亮</td><td>见下</td></tr><tr><td><code>model</code></td><td><code>model.request</code>、<code>model.cancel</code>（保留，目前回 <code>unavailable</code>）</td><td><a href="services.zh-CN.html">服务</a></td></tr></tbody></table></div>
+<h2 id="窗口">窗口</h2>
+<p><code>window.open { window, launch? } → { opened: true }</code> 开启<strong>同一个 app</strong> 的另一个窗口（其他窗口回 <code>not-permitted</code>）。<code>launch</code> 必须是纯 JSON 数据（可含字节），最多 8 MB；其中的 <code>items</code> 与 <code>intent</code> 会被丢弃，因为它们会授予项目文件的访问权。被开启的窗口在 <code>welcome.launch</code> 收到它；若已开启，则以 <code>launch.changed</code> 收到。</p>
+<h2 id="意图">意图</h2>
+<ul><li><strong>递送给 app</strong>：manifest 的 <code>intents</code> 每一项，桌面都会开窗、等 <code>app.ready</code>，再发 <code>intent.deliver { intent, items, receiptId, options }</code>；app 回 <code>{ ok, reason?, publicErrorReason?, outputObjectIds?, affectedObjectIds?, destination? }</code>，桌面在外围记录运行回执。</li><li><strong>由 app 发出</strong>：<code>intent.dispatch { intent, itemIds, appId?, options? }</code> → <code>{ ok, reason, appId, receiptId }</code>；<code>intent.available { intent, itemId, appId? }</code> 说明意图会不会被接受。</li><li><strong>剪到文件软盘</strong>：<code>intent.dispatch { intent: &quot;clip&quot;, appId: &quot;fileFloppy&quot;, items }</code>，每项 <code>{ kind: &quot;image&quot; | &quot;text&quot;, name, type, blob, alt?, meta? }</code>，最多 4 项、8 MB。图片成为当前项目的附件，文字成为文件软盘卡片；没有当前项目时回 <code>{ ok: false, reason: &quot;no-project&quot; }</code>。这是 app 把东西放进作者项目的唯一途径，且只在作者亲手操作时。</li></ul>
+<h2 id="回执">回执</h2>
+<p>为作者执行工作的 app 可以记录它。桌面会盖上项目与 app 的印记，app 从不自己指名，也只能碰自己开始的回执；框消失时，未完成的回执标为 <code>interrupted</code>。各方法参数见英文版表格。回执只记可核实的事实，绝不含密钥、供应商机密或推理过程。</p>
+<h2 id="访问">访问</h2>
+<p>在公开的网页版桌面上，有些服务器路由需要已验证的会话。<code>access.session</code> → <code>{ profile, verified }</code> 说明桌面运行在哪里（<code>local</code>、<code>public</code> 等）以及访客是否已验证；<code>access.verify</code> → <code>{ verified }</code> 请桌面执行它的检查。安装进来的 app 不能直接调用桌面的 <code>/api</code>（沙箱框的请求会被当作跨站拒绝）；用它们知道自己在哪里，需要桌面做事时用能力或服务。</p>
+<h2 id="常亮">常亮</h2>
+<p>列出 <code>wake</code> 的窗口在作者面前时保持屏幕常亮（游戏、阅读器）。由桌面持有与释放，app 不需调用任何方法。</p>
+</main>
+</div>
+</body>
+</html>

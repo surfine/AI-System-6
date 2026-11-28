@@ -1,79 +1,35 @@
+// @ts-check
+(() => {
+  // Names other files still read as bare globals (see types/seam-exports.d.ts).
+  /** @type {any} */ (window).projectCdPaperMetrics = projectCdPaperMetrics;
+  /** @type {any} */ (window).buildProjectCdPrintHtml = buildProjectCdPrintHtml;
+  /** @type {any} */ (window).printSelectedProjectCdPdf = printSelectedProjectCdPdf;
 // Lazy feature module: project-cd-print.
 
 // finishingReceipt's markup lived in index.html, downloaded by every boot for a
 // window this module already loads on demand. Built here at module eval,
-// before anything below queries its own elements. openWindow() installs
+// before anything below queries its own elements. window.AISystem6WindowManager.openWindow() installs
 // the grow box.
-function installFinishingReceiptWindow() {
-  if (typeof document === "undefined") return;
-  if (document.querySelector('[data-window="finishingReceipt"]')) return;
-  window.AISystem6ApplicationShell.createWindow({
-    windowName: "finishingReceipt",
-    windowClass: "info-window finishing-receipt-window",
-    labelledBy: "finishing-receipt-title",
-    titleKey: "finishing_receipt",
-    title: "Finishing Receipt",
-    paneClass: "info-pane",
-    paneHtml: `
-          <div class="info-header">
-            <span class="large-mini-icon sys-icon" data-system-icon="projectDisc" aria-hidden="true"></span>
-            <div class="info-main">
-              <h3 id="finishing-receipt-name" data-i18n="finishing_receipt_empty">No receipt yet</h3>
-              <p class="hint" id="finishing-receipt-kind" data-i18n="finishing_receipt_empty_detail">Burn a Project CD to see words, drafts, and what was kept.</p>
-            </div>
-          </div>
-          <hr />
-          <dl class="info-stats" id="finishing-receipt-stats"></dl>
-          <div class="receipt-kept" id="finishing-receipt-kept" hidden></div>`,
-  });
+// The Finishing Receipt window is TypeScript:
+// packages/desk-islands/src/windows/finishing-receipt/window.ts, in the lazy
+// islands bundle. This module is lazy too, so the window installs here, when
+// the module loads (template §2); its loader brings the islands bundle and the
+// application shell in first.
+if (window.AISystem6DeskIslands?.installFinishingReceiptWindow) {
+  window.AISystem6DeskIslands.installFinishingReceiptWindow();
 }
-
-installFinishingReceiptWindow();
 // Loaded during boot as a classic script; shares the AI System 6 global scope.
 
-
-
-const defaultPageSetupSettings = Object.freeze({
-  paper: "a4",
-  orientation: "portrait",
-  density: "manuscript",
-});
-
-function normalizePageSetupState(state = {}) {
-  return {
-    paper: ["a4", "letter"].includes(state.paper) ? state.paper : defaultPageSetupSettings.paper,
-    orientation: ["portrait", "landscape"].includes(state.orientation) ? state.orientation : defaultPageSetupSettings.orientation,
-    density: ["manuscript", "compact"].includes(state.density) ? state.density : defaultPageSetupSettings.density,
-  };
+// The Page Setup window (the three choosers, their restore and their save) is
+// TypeScript: packages/desk-islands/src/windows/page-setup/window.ts, in the
+// lazy islands bundle. This module is lazy too, so the window installs here,
+// when the module loads (template §2). pageSetupSettings itself stays in app.js
+// for the print pipeline and word-export.js, and persistence-status.js saves it.
+if (window.AISystem6DeskIslands?.installPageSetupWindow) {
+  window.AISystem6DeskIslands.installPageSetupWindow();
 }
 
-function syncPageSetupControls() {
-  pageSetupSettings = normalizePageSetupState(pageSetupSettings);
-  pageSetupInputs.forEach((input) => {
-    input.checked = pageSetupSettings[input.dataset.pageSetupKey] === input.value;
-  });
-}
 
-function restorePageSetupState(state = {}) {
-  pageSetupSettings = normalizePageSetupState(state);
-  syncPageSetupControls();
-}
-
-function updatePageSetupFromControls() {
-  const next = { ...pageSetupSettings };
-  pageSetupInputs.forEach((input) => {
-    if (input.checked) next[input.dataset.pageSetupKey] = input.value;
-  });
-  pageSetupSettings = normalizePageSetupState(next);
-  syncPageSetupControls();
-  saveDeskState();
-  setStatus(t("page_setup_saved"));
-}
-
-function openPageSetup() {
-  syncPageSetupControls();
-  openWindow("pageSetup");
-}
 
 function pageSetupPaperCss() {
   return pageSetupSettings.paper === "letter" ? "Letter" : "A4";
@@ -138,9 +94,10 @@ function projectCdPaperMetrics() {
  * writes must come from the same token stream, and the only way to be sure of
  * that is to parse once and pass the result.
  */
+/** @param {any} item @param {{ wordExport?: boolean, documentModel?: any }} [options] @returns {any} */
 function buildProjectCdPrintHtml(item, { wordExport = false, documentModel = null } = {}) {
   documentModel = documentModel || parseMarkdownDocument(item.body || "");
-  const title = item.title?.replace(/\.md$/i, "") || t("project_cd");
+  const title = item.title?.replace(/\.md$/i, "") || tr("project_cd");
   const metrics = projectCdPaperMetrics();
   const orientation = metrics.orientation;
   const densityClass = metrics.densityClass;
@@ -194,7 +151,7 @@ function buildProjectCdPrintHtml(item, { wordExport = false, documentModel = nul
   </main>
 ${wordExport ? `  <div class="word-export-foot">
     <p class="word-export-refusal" data-word-export-refusal hidden></p>
-    <button class="word-export-save" type="button" data-word-export-save>${escapeHtml(t("save_as_word"))}</button>
+    <button class="word-export-save" type="button" data-word-export-save>${escapeHtml(tr("save_as_word"))}</button>
   </div>
 ` : ""}</body>
 </html>`;
@@ -206,20 +163,20 @@ function printSelectedProjectCdPdf() {
 
   const printWindow = window.open("", "_blank", "width=960,height=720");
   if (!printWindow) {
-    setStatus(t("project_cd_pdf_blocked"));
+    setStatus(tr("project_cd_pdf_blocked"));
     return false;
   }
 
   printWindow.document.open();
   printWindow.document.write(buildProjectCdPrintHtml(item));
   printWindow.document.close();
-  setStatus(t("project_cd_pdf_printing", item.title));
+  setStatus(tr("project_cd_pdf_printing", item.title));
   setTimeout(() => {
     try {
       printWindow.focus();
       printWindow.print();
     } catch {
-      setStatus(t("project_cd_pdf_blocked"));
+      setStatus(tr("project_cd_pdf_blocked"));
     }
   }, 120);
   return true;
@@ -229,23 +186,23 @@ function printCurrentTeachTextDocument() {
   const body = String(teachTextBodyInput?.value || "");
   if (!body.trim()) return;
   const title = getTeachTextDocumentName({
-    fallback: teachTextNameInput?.value?.trim() || t("untitled"),
+    fallback: teachTextNameInput?.value?.trim() || tr("untitled"),
   });
   const printWindow = window.open("", "_blank", "width=960,height=720");
   if (!printWindow) {
-    setStatus(t("project_cd_pdf_blocked"));
+    setStatus(tr("project_cd_pdf_blocked"));
     return;
   }
   printWindow.document.open();
   printWindow.document.write(buildProjectCdPrintHtml({ title, body }));
   printWindow.document.close();
-  setStatus(t("project_cd_pdf_printing", title));
+  setStatus(tr("project_cd_pdf_printing", title));
   setTimeout(() => {
     try {
       printWindow.focus();
       printWindow.print();
     } catch {
-      setStatus(t("project_cd_pdf_blocked"));
+      setStatus(tr("project_cd_pdf_blocked"));
     }
   }, 120);
 }
@@ -278,8 +235,12 @@ const wordExportCommentSkipKeys = Object.freeze({
 // The detail is a fact read from the document: the two heading levels, the
 // row and its cell counts, the address of the picture. It is not translated,
 // because it is the writer's own material.
+/**
+ * @param {any} [problem]
+ * @returns {any}
+ */
 function wordExportProblemLine(problem) {
-  const label = t(wordExportProblemKeys[problem.code] || "word_export_problem_empty_body");
+  const label = tr(String(/** @type {Record<string, string>} */ (wordExportProblemKeys)[problem.code] || "word_export_problem_empty_body"));
   return problem.detail ? `${label} — ${problem.detail}` : label;
 }
 
@@ -296,23 +257,24 @@ function wordExportProblemLine(problem) {
 function wordExportReviewFindings() {
   const host = typeof claimResultsEl !== "undefined" ? claimResultsEl : null;
   if (!host || host.classList.contains("is-hidden")) return [];
-  const author = t("review_desk");
+  const author = tr("review_desk");
+  /** @type {any[]} */
   const findings = [];
 
   // The review reports are tables whose first column is the sentence the
   // finding is about.
-  host.querySelectorAll("table").forEach((table) => {
-    const rows = [...table.querySelectorAll("tr")].map((row) =>
-      [...row.querySelectorAll("th, td")].map((cell) => cell.textContent || "")
+  host.querySelectorAll("table").forEach((/** @type {any} */ table) => {
+    const rows = [...table.querySelectorAll("tr")].map((/** @type {any} */ row) =>
+      [...row.querySelectorAll("th, td")].map((/** @type {any} */ cell) => cell.textContent || "")
     );
-    findings.push(...window.AISystem6WordExport.reviewFindingsFromRows(rows, { author }));
+    findings.push(.../** @type {any} */ (window.AISystem6WordExport).reviewFindingsFromRows(rows, { author }));
   });
 
   // An online claim check answers in cards instead: the claim in bold, the
   // verdict and the answer under it.
-  host.querySelectorAll(".context-item").forEach((card) => {
+  host.querySelectorAll(".context-item").forEach((/** @type {any} */ card) => {
     const anchor = String(card.querySelector("strong")?.textContent || "").trim();
-    const note = [...card.querySelectorAll("p")].map((line) => String(line.textContent || "").trim()).filter(Boolean).join("\n");
+    const note = [...card.querySelectorAll("p")].map((/** @type {any} */ line) => String(line.textContent || "").trim()).filter(Boolean).join("\n");
     if (anchor && note) findings.push({ anchor, note, author });
   });
 
@@ -328,11 +290,11 @@ function wordExportReviewFindings() {
  */
 function wordExportCommentLines(report) {
   if (!report || !report.requested) return "";
-  const lines = [t("word_export_comments_planned", report.placed, report.requested)];
+  const lines = [tr("word_export_comments_planned", report.placed, report.requested)];
   if (report.skipped.length) {
-    lines.push(t("word_export_comments_unanchored", report.skipped.length));
+    lines.push(tr("word_export_comments_unanchored", report.skipped.length));
     for (const skipped of report.skipped) {
-      const reason = t(wordExportCommentSkipKeys[skipped.reason] || "word_export_comment_skip_anchor_not_found");
+      const reason = tr(String(/** @type {Record<string, string>} */ (wordExportCommentSkipKeys)[skipped.reason] || "word_export_comment_skip_anchor_not_found"));
       const quoted = skipped.anchor ? `“${skipped.anchor}” — ` : "";
       lines.push(`${quoted}${reason}${skipped.detail ? ` (${skipped.detail})` : ""}`);
     }
@@ -348,6 +310,7 @@ function wordExportCommentLines(report) {
  * document. The preview window only shows pages, and says what the export
  * refused: a structural problem, or a review note that could not be anchored.
  */
+/** @param {any} previewWindow @param {{ documentModel?: any, metrics?: any, title?: any, findings?: any }} args @returns {any} */
 function wireWordExportPreview(previewWindow, { documentModel, metrics, title, findings }) {
   const saveButton = previewWindow.document.querySelector("[data-word-export-save]");
   const noticeEl = previewWindow.document.querySelector("[data-word-export-refusal]");
@@ -356,43 +319,43 @@ function wireWordExportPreview(previewWindow, { documentModel, metrics, title, f
   // What the review notes will do, said before the writer chooses Save. The
   // same resolver runs again inside the export, so the line below is a plan,
   // and the line after the save is what the file actually carries.
-  const showNotice = (text) => {
+  const showNotice = (/** @type {any} */ text) => {
     if (!noticeEl) return;
     noticeEl.textContent = text;
     noticeEl.hidden = !text;
   };
   showNotice(wordExportCommentLines(
-    window.AISystem6WordExport.planWordComments(documentModel.tokens, findings, { commentAuthor: t("review_desk") })
+    /** @type {any} */ (window.AISystem6WordExport).planWordComments(documentModel.tokens, findings, { commentAuthor: tr("review_desk") })
   ));
 
   saveButton.addEventListener("click", async () => {
     saveButton.disabled = true;
     try {
-      const result = await window.AISystem6WordExport.exportDocumentAsWord({
+      const result = await /** @type {any} */ (window.AISystem6WordExport).exportDocumentAsWord({
         tokens: documentModel.tokens,
         pageSetup: metrics,
         title,
         fileName: title,
         language: metrics.language,
         savedAt: new Date().toISOString(),
-        commentAuthor: t("review_desk"),
+        commentAuthor: tr("review_desk"),
         findings,
       });
 
       if (result.problems.length) {
         // The refusal is shown on the paper the writer is looking at. A status
         // message would land in the application window behind this one.
-        showNotice([t("word_export_refused"), ...result.problems.map(wordExportProblemLine)].join("\n"));
-        setStatus(t("word_export_refused"));
+        showNotice([tr("word_export_refused"), ...result.problems.map(wordExportProblemLine)].join("\n"));
+        setStatus(tr("word_export_refused"));
         return;
       }
 
       showNotice(wordExportCommentLines(result.comments));
       // saveArtifact() confirming the download is the only reason to say the
       // file was written.
-      setStatus(result.saved ? t("word_export_saved", title) : t("word_export_failed"));
+      setStatus(result.saved ? tr("word_export_saved", title) : tr("word_export_failed"));
     } catch {
-      setStatus(t("word_export_failed"));
+      setStatus(tr("word_export_failed"));
     } finally {
       saveButton.disabled = false;
     }
@@ -407,13 +370,13 @@ function wireWordExportPreview(previewWindow, { documentModel, metrics, title, f
  */
 async function openWordExportPreview(source) {
   const body = String(source?.body || "");
-  const title = String(source?.title || "").replace(/\.md$/i, "") || t("untitled");
+  const title = String(source?.title || "").replace(/\.md$/i, "") || tr("untitled");
   if (!body.trim()) {
-    setStatus(t("no_document_export"));
+    setStatus(tr("no_document_export"));
     return false;
   }
 
-  await ensureWordExportModule();
+  await window.AISystem6LazyLoader.ensureWordExportModule();
   // Parse once. The pages below and the .docx the button writes are two views
   // of this one token stream, and the same Page Setup measures both.
   const documentModel = parseMarkdownDocument(body);
@@ -421,14 +384,14 @@ async function openWordExportPreview(source) {
 
   const previewWindow = window.open("", "_blank", "width=960,height=760");
   if (!previewWindow) {
-    setStatus(t("project_cd_pdf_blocked"));
+    setStatus(tr("project_cd_pdf_blocked"));
     return false;
   }
   previewWindow.document.open();
   previewWindow.document.write(buildProjectCdPrintHtml({ title, body }, { wordExport: true, documentModel }));
   previewWindow.document.close();
   wireWordExportPreview(previewWindow, { documentModel, metrics, title, findings: wordExportReviewFindings() });
-  setStatus(t("word_export_preview_opened", title));
+  setStatus(tr("word_export_preview_opened", title));
   return true;
 }
 
@@ -450,7 +413,7 @@ function wordExportSourceDocument() {
 async function exportActiveDocumentAsWord() {
   const source = wordExportSourceDocument();
   if (!source || !String(source.body || "").trim()) {
-    setStatus(t("no_document_export"));
+    setStatus(tr("no_document_export"));
     return false;
   }
   return openWordExportPreview(source);
@@ -459,315 +422,22 @@ async function exportActiveDocumentAsWord() {
 async function exportSelectedProjectCdItemAsWord() {
   const item = getSelectedProjectCdItem();
   if (!item) {
-    setStatus(t("no_document_export"));
+    setStatus(tr("no_document_export"));
     return false;
   }
   return openWordExportPreview(item);
 }
 
-// --- Finishing Receipt -------------------------------------------------------
-//
-// Burning the Project CD is where the writing route ends, so this is where the
-// work is receipted. Every line is read back from what was actually stored --
-// the burned item and the document revisions behind it. A field whose source
-// is missing is dropped from the receipt; it is never estimated, rounded up,
-// or filled with a compliment. The receipt states facts and stops; it does not
-// grade the writing, score it, or encourage the writer to keep going.
+// The Finishing Receipt half (the receipt's arithmetic, window, restore path
+// and entry points) is TypeScript now:
+// packages/desk-islands/src/windows/finishing-receipt/window.ts, in the same
+// lazy islands bundle. This module keeps Project CD printing and Word export.
 
-const receiptQuoteMaxChars = 140;
-
-// Markdown scaffolding (headings, list markers, rules, tables, fences) is not
-// a sentence, so it cannot stand as "the line you wrote in the first draft".
-// A title surviving to the final draft is a different, weaker fact.
-const receiptStructuralLine = /^(?:#{1,6}\s|>|[-*+]\s|\d+[.)]\s|```|~~~|-{3,}|={3,}|\||!\[|\[)/;
-
-function receiptContentLines(body) {
-  return String(body || "")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-}
-
-function isReceiptQuotableLine(line) {
-  const text = String(line || "").trim();
-  if (!text) return false;
-  return !receiptStructuralLine.test(text);
-}
-
-// "The opening" is the first line a reader actually reads, which is the first
-// prose line, not the title.
-function receiptOpeningLine(body) {
-  return receiptContentLines(body).find(isReceiptQuotableLine) || "";
-}
-
-/**
- * Lines present in both the first draft and the burned text, in order.
- *
- * This is the machine behind "you wrote this in the first draft and it is
- * still here": a longest-common-subsequence over content lines, which is the
- * only comparison that survives repeated lines and moved paragraphs. Blank
- * lines are removed first so that a survivor means surviving text.
- *
- * lcsLineDiff builds an O(m*n) table, so above the cap the shipped guarded
- * comparison runs instead. Its fallback reports fewer survivors than really
- * exist, never more -- the receipt may under-claim, it may not over-claim.
- */
-function receiptKeptLines(firstBody, finalBody) {
-  const older = receiptContentLines(firstBody);
-  const newer = receiptContentLines(finalBody);
-  if (!older.length || !newer.length) return [];
-  if (older.length * newer.length <= 250_000) {
-    return lcsLineDiff(older, newer).unchangedLines;
-  }
-  return compareDocumentRevisions(
-    { body: older.join("\n") },
-    { body: newer.join("\n") }
-  ).unchangedLines.filter(Boolean);
-}
-
-function receiptWholeDaysBetween(fromIso, toIso) {
-  const from = Date.parse(String(fromIso || ""));
-  const to = Date.parse(String(toIso || ""));
-  if (!Number.isFinite(from) || !Number.isFinite(to) || to < from) return 0;
-  return Math.floor((to - from) / 86400000);
-}
-
-/**
- * Assemble the receipt from stored facts only. Pure: it reads the burned item
- * and the revision list it is handed, and touches no DOM and no clock.
- */
-function buildFinishingReceipt(item, revisions = []) {
-  if (!item) return null;
-  const body = String(item.body || "");
-  const burnedAt = String(item.burnedAt || item.updatedAt || "");
-  const ordered = revisions
-    .filter((revision) => revision && typeof revision.body === "string")
-    .slice()
-    .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
-  const first = ordered[0] || null;
-  // Compare drafts by their text, not by their bytes. The burn re-serializes
-  // the manuscript, so a blank line or a trailing newline can differ without
-  // anything having been written.
-  const draftKeys = ordered.map((revision) => receiptContentLines(revision.body).join("\n"));
-
-  const storedWordCount = Number(item.metadata?.wordCount);
-  const receipt = {
-    title: String(item.title || "").replace(/\.md$/i, ""),
-    burnedAt,
-    words: Number.isFinite(storedWordCount) && storedWordCount > 0
-      ? storedWordCount
-      : countMarkdownWords(body),
-    // Distinct stored versions, not stored revisions. The burn writes its own
-    // revision of text the writer already saved, and counting that as another
-    // draft would inflate the work.
-    drafts: draftKeys.reduce((count, key, index) => (
-      index === 0 || key !== draftKeys[index - 1] ? count + 1 : count
-    ), 0),
-    startedAt: first ? String(first.createdAt || "") : "",
-    elapsedDays: 0,
-    openingRewrites: 0,
-    keptLines: 0,
-    totalLines: receiptContentLines(body).length,
-    keptQuote: "",
-    keptQuoteTruncated: false,
-  };
-
-  if (!first) return receipt;
-
-  receipt.elapsedDays = receiptWholeDaysBetween(receipt.startedAt, burnedAt);
-
-  // How many times the opening was replaced, counted over the stored chain.
-  // The burn writes its own revision, so the final text is already the last
-  // link and adding it again would count nothing twice.
-  let opening = receiptOpeningLine(first.body);
-  ordered.slice(1).forEach((revision) => {
-    const next = receiptOpeningLine(revision.body);
-    if (next && next !== opening) {
-      receipt.openingRewrites += 1;
-      opening = next;
-    }
-  });
-
-  const kept = receiptKeptLines(first.body, body);
-  receipt.keptLines = kept.length;
-  const quotable = kept.find(isReceiptQuotableLine) || "";
-  if (quotable.length > receiptQuoteMaxChars) {
-    receipt.keptQuote = `${quotable.slice(0, receiptQuoteMaxChars)}…`;
-    receipt.keptQuoteTruncated = true;
-  } else {
-    receipt.keptQuote = quotable;
-  }
-  return receipt;
-}
-
-function receiptLocaleTag() {
-  return currentLanguage === "zh" ? "zh-CN" : "en-US";
-}
-
-function receiptDateText(iso) {
-  const parsed = Date.parse(String(iso || ""));
-  if (!Number.isFinite(parsed)) return "";
-  return new Date(parsed).toLocaleDateString(receiptLocaleTag());
-}
-
-function appendReceiptRow(listEl, labelKey, value) {
-  if (!value) return;
-  const term = document.createElement("dt");
-  term.textContent = t(labelKey);
-  const detail = document.createElement("dd");
-  detail.textContent = value;
-  listEl.append(term, detail);
-}
-
-function renderFinishingReceipt(receipt) {
-  const nameEl = document.querySelector("#finishing-receipt-name");
-  const kindEl = document.querySelector("#finishing-receipt-kind");
-  const statsEl = document.querySelector("#finishing-receipt-stats");
-  const keptEl = document.querySelector("#finishing-receipt-kept");
-  if (!nameEl || !kindEl || !statsEl || !keptEl) return false;
-
-  nameEl.textContent = receipt.title || t("project_cd");
-  const burnedOn = receiptDateText(receipt.burnedAt);
-  kindEl.textContent = burnedOn ? t("receipt_burned_on", burnedOn) : t("project_cd");
-
-  statsEl.replaceChildren();
-  appendReceiptRow(statsEl, "receipt_words", t("receipt_words_value", receipt.words));
-  if (receipt.drafts > 0) {
-    appendReceiptRow(statsEl, "receipt_drafts", t("receipt_drafts_value", receipt.drafts));
-  }
-  appendReceiptRow(statsEl, "receipt_started", receiptDateText(receipt.startedAt));
-  if (receipt.elapsedDays > 0) {
-    appendReceiptRow(statsEl, "receipt_elapsed", t("receipt_elapsed_value", receipt.elapsedDays));
-  }
-  if (receipt.openingRewrites > 0) {
-    appendReceiptRow(statsEl, "receipt_opening", t("receipt_opening_value", receipt.openingRewrites));
-  }
-  if (receipt.drafts > 0) {
-    appendReceiptRow(
-      statsEl,
-      "receipt_kept",
-      t("receipt_kept_value", receipt.keptLines, receipt.totalLines)
-    );
-  }
-
-  keptEl.replaceChildren();
-  keptEl.hidden = !receipt.keptQuote;
-  if (receipt.keptQuote) {
-    const lede = document.createElement("b");
-    lede.textContent = t("receipt_kept_lede");
-    const quote = document.createElement("p");
-    quote.className = "receipt-kept-quote";
-    quote.textContent = t("receipt_kept_quote", receipt.keptQuote);
-    keptEl.append(lede, quote);
-    const writtenOn = receiptDateText(receipt.startedAt);
-    if (writtenOn) {
-      const when = document.createElement("p");
-      when.className = "hint";
-      when.textContent = t("receipt_kept_written_on", writtenOn);
-      keptEl.append(when);
-    }
-  }
-
-  // The restore path fills this window AFTER the window manager has placed it:
-  // attachFinishingReceipt reads the revision chain asynchronously, so an empty
-  // receipt is positioned and clamped, and only then grows to its real height.
-  // On a phone in landscape that left the lower rows below the fold. Re-assert
-  // the clamp now that the height is the real one. The burn path renders before
-  // the window opens, where the clamp correctly does nothing.
-  //
-  // Below 860px the stylesheet owns the frame and centres the window with a
-  // transform, so an absolute left written here would shift it half its own
-  // width off the screen. That is the same boundary applyWindowSessionFrame
-  // keeps, and below it the CSS layout already holds the receipt on screen.
-  const win = document.querySelector('[data-window="finishingReceipt"]');
-  if (win
-      && !win.classList.contains("is-hidden")
-      && !isNarrowViewport()
-      && typeof clampWindowToViewport === "function") {
-    clampWindowToViewport(win);
-  }
-  return true;
-}
-
-function clearFinishingReceipt() {
-  const win = document.querySelector('[data-window="finishingReceipt"]');
-  if (!win) return;
-  delete win.dataset.receiptItemId;
-  const nameEl = win.querySelector("#finishing-receipt-name");
-  const kindEl = win.querySelector("#finishing-receipt-kind");
-  if (nameEl) nameEl.textContent = t("finishing_receipt_empty");
-  if (kindEl) kindEl.textContent = t("finishing_receipt_empty_detail");
-  win.querySelector("#finishing-receipt-stats")?.replaceChildren();
-  const keptEl = win.querySelector("#finishing-receipt-kept");
-  if (keptEl) {
-    keptEl.replaceChildren();
-    keptEl.hidden = true;
-  }
-}
-
-async function renderFinishingReceiptForItem(item) {
-  if (!item) return false;
-  let revisions = [];
-  const documentId = String(item.sourceDocumentId || "");
-  if (documentId && typeof listDocumentRevisions === "function") {
-    try {
-      revisions = await listDocumentRevisions(documentId, item.projectId) || [];
-    } catch (error) {
-      // Version history could not be read. The receipt then states only what
-      // the burned disc itself proves, rather than guessing at the history.
-      console.warn("Could not read revisions for the finishing receipt.", error);
-      revisions = [];
-    }
-  }
-  const receipt = buildFinishingReceipt(item, revisions);
-  if (!receipt || !renderFinishingReceipt(receipt)) return false;
-  const win = document.querySelector('[data-window="finishingReceipt"]');
-  if (win) win.dataset.receiptItemId = String(item.id || "");
-  return true;
-}
-
-// Session restore reopens last session's windows directly, so the window must
-// be able to fill itself in. A restored receipt re-reads the selected disc; if
-// there is no disc to describe, it comes back empty rather than leaving last
-// session's numbers standing next to nothing.
-function attachFinishingReceipt() {
-  const win = document.querySelector('[data-window="finishingReceipt"]');
-  if (!win) return;
-  const item = typeof getSelectedProjectCdItem === "function" ? getSelectedProjectCdItem() : null;
-  if (!item) {
-    clearFinishingReceipt();
-    return;
-  }
-  if (win.dataset.receiptItemId === String(item.id || "")) return;
-  renderFinishingReceiptForItem(item).catch((error) => {
-    console.warn("Could not restore the finishing receipt.", error);
-    clearFinishingReceipt();
-  });
-}
-
-async function openFinishingReceipt(item) {
-  if (!item) return false;
-  if (!await renderFinishingReceiptForItem(item)) return false;
-  await openWindow("finishingReceipt");
-  return true;
-}
-
-function openFinishingReceiptForSelection() {
-  const item = typeof getSelectedProjectCdItem === "function" ? getSelectedProjectCdItem() : null;
-  if (!item) {
-    setStatus(t("select_find_path_first"));
-    return false;
-  }
-  openFinishingReceipt(item);
-  return true;
-}
-
-// Called by the burn itself. A receipt that cannot be assembled stays silent:
-// the burn already reported its own result, and an empty ceremony would be a
-// claim that something was measured when nothing was.
-function showFinishingReceiptForBurn(item) {
-  return openFinishingReceipt(item).catch((error) => {
-    console.warn("Could not open the finishing receipt.", error);
-    return false;
-  });
-}
+// Project CD print's coordination surface (P4 pre-B/B6). The module is lazy and
+// config keeps a proxy over its installed stubs until it loads.
+window.AISystem6CdPrint = Object.freeze({
+  printCurrentTeachTextDocument,
+  exportActiveDocumentAsWord,
+  exportSelectedProjectCdItemAsWord,
+});
+})();

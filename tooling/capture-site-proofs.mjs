@@ -72,20 +72,24 @@ the future of tidal energy remains bright.`;
  */
 async function setupOneMoreTuneProof(page, theme) {
   await page.evaluate(() => {
-    handleAction("open-one-more-tune");
+    window.AISystem6Actions.handleAction("open-one-more-tune");
   });
-  await page.waitForSelector('[data-window="oneMoreTune"]:not(.is-hidden)', { timeout: 20000 });
+  await page.waitForSelector('[data-window="oneMoreTune"]:not(.is-hidden) iframe', { timeout: 20000 });
+  // One More is an extracted app: the deck is drawn in its own frame.
+  await page.waitForTimeout(2500);
+  const deck = page.frameLocator('[data-window="oneMoreTune"] iframe');
+  const frame = page.frames().find((candidate) => candidate.url().includes("/apps/one-more-thing/tune/"));
   // Each proof plays its own round: the previous shot left one open, and the
   // face only offers "Start a round" when no round is in the air.
-  await page.evaluate(() => {
+  await frame?.evaluate(() => {
     if (typeof endOneMoreTuneRound === "function") endOneMoreTuneRound();
   });
   await page.waitForTimeout(500);
-  await page.click('[data-one-more-tune-view="challenge"]');
+  await deck.locator('[data-one-more-tune-view="challenge"]').click();
   await page.waitForTimeout(400);
-  await page.click('[data-one-more-tune-command="one-more-tune-start-round"]');
+  await deck.locator('[data-one-more-tune-command="one-more-tune-start-round"]').first().click();
   await page.waitForTimeout(3000);
-  await page.click("[data-one-more-tune-submit]");
+  await deck.locator("[data-one-more-tune-submit]").first().click();
   await page.waitForTimeout(2200);
   await page.evaluate((wanted) => {
     if (window.AISystem6Theme.getCurrentTheme() !== wanted) {
@@ -117,9 +121,9 @@ const PROOFS = [
     caption: "A Marp deck, opened and presented on the desktop.",
     async setup(page) {
       await page.evaluate(async (md) => {
-        if (typeof ensureClioStageModule === "function") await ensureClioStageModule();
+        if (typeof window.AISystem6LazyLoader?.ensureClioStageModule === "function") await window.AISystem6LazyLoader.ensureClioStageModule();
         await window.AISystem6ClioStage?.load?.({ title: "slides.md", markdown: md });
-        openWindow("clioStage");
+        window.AISystem6WindowManager.openWindow("clioStage");
       }, SLIDE_MARKDOWN);
       await page.waitForTimeout(2200);
     },
@@ -134,12 +138,12 @@ const PROOFS = [
       // The product's own handoff: a table in TeachText, then ClioChart's
       // openFromTeachText, which reads the table under the caret.
       await page.evaluate(async (md) => {
-        openWindow("teachText");
+        window.AISystem6WindowManager.openWindow("teachText");
         if (typeof teachTextBodyInput !== "undefined" && teachTextBodyInput) {
           teachTextBodyInput.value = md;
           teachTextBodyInput.dispatchEvent(new Event("input", { bubbles: true }));
         }
-        if (typeof ensureClioChartModule === "function") await ensureClioChartModule();
+        if (typeof window.AISystem6LazyLoader?.ensureClioChartModule === "function") await window.AISystem6LazyLoader.ensureClioChartModule();
         await window.AISystem6ClioChart?.openFromTeachText?.();
       }, CHART_MARKDOWN);
       await page.waitForTimeout(2400);
@@ -163,7 +167,7 @@ const PROOFS = [
     label: "Design in 3D",
     caption: "A 3D colorway on a 1988 desktop, exportable as USDZ for AR.",
     async setup(page) {
-      await page.evaluate(() => openWindow("cmfStudio"));
+      await page.evaluate(() => window.AISystem6WindowManager.openWindow("cmfStudio"));
       await page.waitForTimeout(4500);
     },
   },
@@ -179,7 +183,7 @@ const PROOFS = [
     async setup(page) {
       await page.evaluate(async () => {
         if (typeof openMicropolisApp === "function") await openMicropolisApp();
-        else openWindow("micropolis");
+        else window.AISystem6WindowManager.openWindow("micropolis");
       });
       // Terrain generation plus the first simulation ticks.
       await page.waitForTimeout(7000);
@@ -197,7 +201,7 @@ const PROOFS = [
       // the shot (the teardown below runs before the next proof).
       await page.evaluate(async () => {
         if (typeof currentLanguage !== "undefined" && currentLanguage === "en") await switchLanguage();
-        openWindow("openttd");
+        window.AISystem6WindowManager.openWindow("openttd");
       });
       await page.waitForFunction(() => {
         const s = document.querySelector("[data-openttd-status]");
@@ -242,7 +246,7 @@ const PROOFS = [
     label: "Survive",
     caption: "DOOM: engine compiled and idling, waiting for your own WAD.",
     async setup(page) {
-      await page.evaluate(() => openWindow("doom"));
+      await page.evaluate(() => window.AISystem6WindowManager.openWindow("doom"));
       await page.waitForFunction(() => {
         const s = document.querySelector("[data-doom-status]");
         return /WAD/i.test(s?.textContent || "");
@@ -259,7 +263,7 @@ const PROOFS = [
     async setup(page) {
       await page.evaluate(async () => {
         if (typeof openLiquidCover === "function") await openLiquidCover();
-        else openWindow("liquidCover");
+        else window.AISystem6WindowManager.openWindow("liquidCover");
       });
       await page.waitForTimeout(4500);
     },
@@ -272,7 +276,7 @@ const PROOFS = [
     caption: "Image Prompt Studio turns an idea into two ready-to-paste prompts.",
     async setup(page) {
       await page.evaluate(async () => {
-        await openWindow("imagePromptStudio");
+        await window.AISystem6WindowManager.openWindow("imagePromptStudio");
         const idea = document.getElementById("ips-idea");
         if (idea) {
           idea.value = "a calm, cinematic tech-blue cover with generous negative space";
@@ -305,7 +309,7 @@ const PROOFS = [
     caption: "Adds up, in a beveled window.",
     async setup(page) {
       await page.evaluate(() => {
-        openWindow("calculator");
+        window.AISystem6WindowManager.openWindow("calculator");
         pressCalculatorKey("clear");
         ["1", "9", "8", "8", "+", "3", "8"].forEach((key) => pressCalculatorKey(key));
         pressCalculatorKey("=");
@@ -320,7 +324,7 @@ const PROOFS = [
     label: "Puzzle",
     caption: "The sliding-tile puzzle, mid-move.",
     async setup(page) {
-      await page.evaluate(() => openWindow("puzzle"));
+      await page.evaluate(() => window.AISystem6WindowManager.openWindow("puzzle"));
       await page.waitForTimeout(800);
     },
   },
@@ -331,7 +335,7 @@ const PROOFS = [
     label: "Writing Bell",
     caption: "A Pomodoro timer that rings like 1988.",
     async setup(page) {
-      await page.evaluate(() => openWindow("writingBell"));
+      await page.evaluate(() => window.AISystem6WindowManager.openWindow("writingBell"));
       await page.waitForTimeout(500);
     },
   },
@@ -342,7 +346,7 @@ const PROOFS = [
     label: "Alarm Clock",
     caption: "Winds up, goes off, looks the part.",
     async setup(page) {
-      await page.evaluate(() => openWindow("alarmClock"));
+      await page.evaluate(() => window.AISystem6WindowManager.openWindow("alarmClock"));
       await page.waitForTimeout(500);
     },
   },
@@ -354,7 +358,7 @@ const PROOFS = [
     caption: "Speak into the field you are already in.",
     async setup(page) {
       await page.evaluate(() => {
-        openWindow("dictation");
+        window.AISystem6WindowManager.openWindow("dictation");
         const raw = document.getElementById("dictation-raw");
         if (raw) {
           raw.value = "we need the 240 gigawatt figure split by source, and the real objection is cost, not engineering";
@@ -371,7 +375,7 @@ const PROOFS = [
     label: "Memory Cards",
     caption: "Flip two, find the pair.",
     async setup(page) {
-      await page.evaluate(() => openWindow("memoryCards"));
+      await page.evaluate(() => window.AISystem6WindowManager.openWindow("memoryCards"));
       await page.waitForTimeout(800);
     },
   },

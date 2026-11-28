@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>发布与检查 · AI System 6 App SDK</title>
+<link rel="canonical" href="https://aisystem6.aaronlau.me/sdk/publishing.zh-CN">
+<link rel="alternate" type="text/markdown" href="publishing.zh-CN.md">
+<link rel="alternate" hreflang="en" href="publishing.html">
+<link rel="icon" href="../img/app-icon-192.png">
+<link rel="stylesheet" href="sdk.css">
+</head>
+<body>
+<header class="sdk-bar"><a class="sdk-home" href="zh-CN.html">AI System 6 App SDK</a><span class="sdk-links"><a href="publishing.zh-CN.md">Markdown 原文</a> · <a href="llms.txt">llms.txt</a> · <a href="publishing.html">English</a></span></header>
+<div class="sdk-layout">
+<nav class="sdk-nav" aria-label="SDK 页面"><ul><li><a href="zh-CN.html">总览</a></li><li><a href="getting-started.zh-CN.html">入门</a></li><li><a href="manifest.zh-CN.html">Manifest</a></li><li><a href="bridge.zh-CN.html">桥接</a></li><li><a href="capabilities.zh-CN.html">能力与方法</a></li><li><a href="services.zh-CN.html">服务与上下文</a></li><li><a href="state-and-files.zh-CN.html">状态与文件</a></li><li><a href="styling.zh-CN.html">外观与样式</a></li><li><a href="publishing.zh-CN.html" aria-current="page">发布与检查</a></li></ul></nav>
+<main class="sdk-page">
+<blockquote><p>英文版为准；本说明仅供人类参考。</p></blockquote>
+<h1 id="发布与检查">发布与检查</h1>
+<p>已发布的 app 是一个带 tag 的公开仓库。桌面托管该 tag 的构建，并按提交与构建树的 SHA-256 钉版，因此运行的内容任何人都能重建出来。</p>
+<h2 id="仓库">仓库</h2>
+<div class="table"><table><thead><tr><th>文件</th><th>内容</th></tr></thead><tbody><tr><td><code>README.md</code>、<code>README.zh-CN.md</code></td><td>app 是什么、如何运行它的页面、宿主需要什么、在桌面里运行的截图、许可证说明</td></tr><tr><td><code>LICENSE</code></td><td>代码的许可证</td></tr><tr><td><code>LICENSES.md</code></td><td>每个附带素材或第三方文件一行：来源、许可证、证据。经授权使用的素材如实标注，<code>LICENSE</code> 注明不涵盖它们</td></tr><tr><td><code>package.json</code></td><td><code>build</code> 写出 <code>dist/</code>；<code>start</code> 提供页面；<code>check</code> 运行类型检查、lint、测试与构建</td></tr><tr><td><code>screenshots/</code></td><td>README 用的图片；永远不进 <code>dist/</code></td></tr></tbody></table></div>
+<h2 id="打-tag-之前">打 tag 之前</h2>
+<ol><li><strong>扫描快照。</strong> 仓库按路径清单取出，并扫描本机路径、凭证、个人信息与私有字符串；清单外的东西不会发布。</li><li><strong>从干净的 clone 构建。</strong> 把 tag clone 到空文件夹，在那里安装、测试、构建。只能在更大的仓库里运行的套件（依赖由上层提供）还没准备好。</li><li>**<code>dist/</code> 等于树。** 仓库的构建必须逐档重现桌面要托管的内容。</li><li><strong>版本。</strong> manifest 的 <code>version</code>、客户端的 <code>connect({ version })</code> 与 tag <code>v&lt;version&gt;</code> 必须一致。</li></ol>
+<h2 id="打-tag-之后">打 tag 之后</h2>
+<p>桌面从 tag 钉版：安装、构建，把 <code>dist/</code> 复制进 <code>apps/&lt;id&gt;/</code>，并记录提交与树的哈希。之后桌面自己的检查会对每个已钉版的 app 确认：manifest 的 id、协议与 kit 范围；框权限在封闭列表内；app 里没有任何文件指名桌面全局；托管的字节与钉版相符。</p>
+<p>只改 README 或截图的变更，直接推到仓库的 main 分支，不打新 tag；桌面的钉版不变。</p>
+<h2 id="自己检查-app">自己检查 app</h2>
+<p><code>ais6-app</code> 会对你的文件夹运行桌面自己的那组检查：<code>npx ais6-app check</code> 检查当前的 app 文件夹，<code>npx ais6-app check --build</code> 先构建再检查 <code>dist/</code>。</p>
+<p>每项检查打印一行（<code>OK</code>；<code>NO</code> 表示桌面会拒绝；<code>--</code> 是警告），只有没有任何项目被拒时退出码才是 0：</p>
+<div class="table"><table><thead><tr><th>检查</th><th>看什么</th></tr></thead><tbody><tr><td>manifest</td><td>id、版本、协议、kit 范围、每个窗口、封闭集合内的能力、服务、菜单、框权限、两种语言的字符串</td></tr><tr><td>kit</td><td>manifest 旁的桥接客户端</td></tr><tr><td>只经桥接</td><td>代码里没有父页面、桌面全局或桌面存储；安装后的沙箱框本来也会强制这一点</td></tr><tr><td>版本</td><td>manifest、<code>package.json</code> 与代码连接时声明的版本一致；不一致时桌面会拒绝连接，app 在框里退回独立模式</td></tr><tr><td>仓库</td><td>两份 README、许可证、构建脚本</td></tr><tr><td>可以发布</td><td>没有密钥、令牌、本机路径或私密文件</td></tr></tbody></table></div>
+<p>桌面自己的钉版、边界与发布检查导入的是同一套规则，所以在这里通过的 app，在桌面那里也会通过。每次打 tag 前都跑一次。</p>
+<h2 id="发布之前先进桌面试">发布之前先进桌面试</h2>
+<p>构建好的 app 不需要仓库或 tag 就能到达本机桌面：</p>
+<pre><code>npx ais6-app install . --desk http://127.0.0.1:4173</code></pre>
+<p>有 <code>package.json</code> 时先构建，跑上面这套检查，把构建好的文件夹打包并暂存到运行中的本机桌面。它永远不安装。在那台桌面上打开 Applications →「取得更多」，读它要求的能力与服务，在那里批准。「取得更多」的 Choose 按钮也收 <code>dist/</code> 的 zip 或整个文件夹，安装方式相同；在发布并钉版之前，这个 app 标为「未发布」。</p>
+<p>安装之后，app 跑在沙箱框里，来源不透明：状态走桥接，自己的文件以 CORS 载入，碰不到桌面的存储、cookie、父页面或 <code>/api</code>。装好之后要试笔记、导出与两种外观，不只在 app 自己的页面上试。</p>
+</main>
+</div>
+</body>
+</html>

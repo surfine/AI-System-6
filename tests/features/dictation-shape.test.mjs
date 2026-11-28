@@ -11,6 +11,7 @@
 // swapped for a word-changing one to prove the gate actually stops it.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("dictation-shape");
@@ -46,7 +47,7 @@ test.assertIncludes(
 // it, so it costs no boot bytes either.
 test.assertIncludes(config, '"app/core/dictation-session.js",', "the session travels with the pad that owns it");
 test.assertIncludes(config, '"app/features/dictation-pad.js",', "and the pad itself is the third file in that loader");
-test.assertIncludes(wireup, "withDictationPad(() => shapeDictationTranscript())", "a boot-time control resolves the lazy command at click time");
+test.assertMatches(wireup, /withDictationPad\(\(\) => (?:window\.AISystem6DictationPad\?\.)?shapeDictationTranscript\(\)\)/, "a boot-time control resolves the lazy command at click time");
 test.assertNotMatches(wireup, /addEventListener\("click", shapeDictationTranscript\)/, "no bare reference to the lazy command survives at boot");
 test.assertIncludes(handles, 'const dictationShapeButton = document.querySelector("#dictation-shape");', "the Shape control has a DOM handle");
 test.assertIncludes(handles, "    dictationShapeButton,", "the handle leaves dom-handles");
@@ -56,7 +57,7 @@ test.assertIncludes(html, 'id="dictation-shape" data-i18n="dictation_shape"', "t
 // The command is explicit and undoable, never automatic.
 test.assertIncludes(pad, "function shapeDictationTranscript", "shaping is a command the writer presses");
 test.assertIncludes(pad, "mdeApply(dictationRawInput", "shaping goes through execCommand, so Cmd+Z puts the run-on back");
-test.assertIncludes(pad, 't("dictation_shape_refused")', "a refused shaping is visible, not silent");
+test.assertIncludes(pad, 'tr("dictation_shape_refused")', "a refused shaping is visible, not silent");
 test.assertNotMatches(pad, /onresult[\s\S]{0,400}shapeDictationTranscript/, "recording never shapes behind the writer's back");
 
 test.assertIncludes(en, "Not one word changed", "the English pad says what it did and did not do");
@@ -66,7 +67,8 @@ test.assertIncludes(zh, "dictation_shape_refused:", "Chinese carries the refusal
 
 // ---- The shaper itself, run for real ---------------------------------------
 
-const context = vm.createContext({});
+const context = vm.createContext({})
+installTrBridge(context);;
 vm.runInContext(source, context);
 
 // A genuinely messy transcript: filler words, self-interruption, "第一…第二…

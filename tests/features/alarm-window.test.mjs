@@ -15,6 +15,7 @@
 //                  back.
 
 import fs from "node:fs";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import path from "node:path";
 import vm from "node:vm";
 
@@ -44,7 +45,8 @@ const context = vm.createContext({
       },
     },
   },
-});
+})
+installTrBridge(context);;
 vm.runInContext(fs.readFileSync(path.join(root, "apps/desktop/app/features/alarm-clock-agent.js"), "utf8"), context, { filename: "alarm-clock-agent.js" });
 const agent = context.window.AISystem6AlarmClockAgent;
 const { model } = agent;
@@ -95,5 +97,25 @@ const named = [{ id: "a", title: "整理访谈" }];
 const notices = model.finishedNotices(runs, named, new Set());
 test.assert(notices.length === 1 && notices[0].text === "alarm_agent_done:整理访谈|8", "a finished run is announced with its title and proposal count; a working one is not");
 test.assert(model.finishedNotices(runs, named, new Set(["r1"])).length === 0, "and only once");
+
+// A page the server gave no agent token asks nothing: every call would be
+// 401 agent_token_required. The panel shows the agent as unreachable.
+{
+  const tokenless = [];
+  const bare = vm.createContext({
+    console, setTimeout, clearTimeout,
+    t: (key) => key,
+    localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    location: { hash: "", pathname: "/", search: "" },
+    history: { replaceState: () => {} },
+    document: { querySelector: () => null, querySelectorAll: () => [] },
+    window: { AISystem6Capabilities: { async requestService(_name, input) { tokenless.push(input.path); return { ok: false, status: 401, json: async () => ({}) }; } } },
+  })
+installTrBridge(bare);;
+  vm.runInContext(fs.readFileSync(path.join(root, "apps/desktop/app/features/alarm-clock-agent.js"), "utf8"), bare, { filename: "alarm-clock-agent.js" });
+  const reachable = await bare.window.AISystem6AlarmClockAgent.refresh();
+  test.assert(reachable === false && tokenless.length === 0, "without an agent token the Alarm Clock asks the agent nothing and calls it unreachable");
+}
 
 test.finish();

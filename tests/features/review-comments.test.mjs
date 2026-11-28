@@ -3,6 +3,7 @@
 // Every module runs as written, in a bare context (no DOM).
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("review-comments");
@@ -11,7 +12,8 @@ const eq = (actual, expected, message) => test.assert(
   `${message} (got ${JSON.stringify(actual)})`,
 );
 
-const context = vm.createContext({ window: {}, console });
+const context = vm.createContext({ window: {}, console })
+installTrBridge(context);;
 context.globalThis = context.window;
 vm.runInContext(read("app/core/text-quote.js"), context);
 vm.runInContext(read("app/core/review-comments.js"), context);
@@ -156,7 +158,8 @@ eq(Comments.sanitize("not a list"), [], "and a list that is not a list is empty"
   const clipContext = vm.createContext({
     readerContentEl: { querySelector: () => body },
     currentReaderPage: { text: page },
-  });
+  })
+installTrBridge(clipContext);;
   vm.runInContext(`${source.slice(start, end)}\nglobalThis.__context = getReaderSelectionContext;`, clipContext);
   const selection = { rangeCount: 1, getRangeAt: () => ({ commonAncestorContainer: { parentElement: body } }) };
   const result = clipContext.__context(selection, "mouthpiece  sounds like\nno one");

@@ -1,3 +1,4 @@
+// @ts-check
 // Application Registry — one place that decides which app handles which
 // object/intent.
 //
@@ -25,6 +26,10 @@
 const applicationIntents = Object.freeze(["open", "read", "edit", "review", "develop", "map", "chart", "present", "attach", "export", "publish"]);
 const applicationsById = new Map();
 
+/**
+ * @param {any} [intent]
+ * @returns {any}
+ */
 function normalizeApplicationIntent(intent) {
   const value = String(intent || "").toLowerCase();
   return applicationIntents.includes(value) ? value : "";
@@ -32,6 +37,10 @@ function normalizeApplicationIntent(intent) {
 
 // The item kind is the routing key. A saved DocMap file is a "docmap" object,
 // not a plain TeachText document, so open routing never misplaces it.
+/**
+ * @param {any} [item]
+ * @returns {any}
+ */
 function applicationItemKind(item) {
   if (!item) return "";
   if (item.type === "chat") return "chat";
@@ -57,6 +66,10 @@ function applicationItemKind(item) {
   return String(item.type || item.artifactKind || "");
 }
 
+/**
+ * @param {any} [descriptor]
+ * @returns {any}
+ */
 function registerApplication(descriptor) {
   if (!descriptor || typeof descriptor.id !== "string" || !descriptor.id.trim()) {
     throw new TypeError("Application id is required.");
@@ -85,28 +98,42 @@ function registerApplication(descriptor) {
   return record;
 }
 
+/**
+ * @param {any} [appId]
+ * @returns {any}
+ */
 function getApplication(appId) {
   return applicationsById.get(String(appId || "")) || null;
 }
 
 
+/**
+ * @param {any} [item]
+ * @param {any} [intent]
+ * @returns {any}
+ */
 function resolveApplicationForItem(item, intent = "open") {
   const normalized = normalizeApplicationIntent(intent);
   if (!normalized) return { ok: false, reason: "unknown-intent", appId: "" };
   const kind = applicationItemKind(item);
   if (!kind) return { ok: false, reason: "unknown-kind", appId: "" };
-  const candidates = [...applicationsById.values()].filter((app) =>
+  const candidates = [...applicationsById.values()].filter((/** @type {any} */ app) =>
     app.acceptedItemKinds.includes(kind) && app.acceptedIntents.includes(normalized)
   );
   if (!candidates.length) return { ok: false, reason: "no-handler", appId: "" };
   const opener = normalized === "open" || normalized === "read"
-    ? candidates.find((app) => app.defaultOpener)
+    ? candidates.find((/** @type {any} */ app) => app.defaultOpener)
     : null;
   const chosen = opener || candidates[0];
   return { ok: true, appId: chosen.id, app: chosen, reason: "" };
 }
 
+/**
+ * @param {any} [items]
+ * @returns {Promise<any>}
+ */
 async function resolveDispatchItems(items = []) {
+  /** @type {any[]} */
   const files = [];
   const seenTargetIds = new Set();
   if (typeof ensureFinderObjectsModule === "function") await ensureFinderObjectsModule();
@@ -136,6 +163,7 @@ async function resolveDispatchItems(items = []) {
   return { blocked: false, files };
 }
 
+/** @param {any} appId @param {any} receiptId @param {any} activityHandle @param {{ status?: any, publicErrorReason?: any, reason?: any, result?: any, error?: any }} details @returns {Promise<any>} */
 async function recordDispatchFailure(appId, receiptId, activityHandle, { status, publicErrorReason, reason, result = null, error = null }) {
   if (receiptId && typeof window.AISystem6RunReceipts?.finishReceipt === "function") {
     try {
@@ -159,14 +187,18 @@ async function recordDispatchFailure(appId, receiptId, activityHandle, { status,
   return { ok: false, appId, receiptId, reason, result, error };
 }
 
+/**
+ * @param {any} [reason]
+ * @returns {any}
+ */
 function applicationDispatchStatus(reason) {
-  if (reason === "broken-alias") return t("alias_broken", "—");
-  if (reason === "non-file-alias") return t("application_dispatch_non_file");
-  if (reason === "cross-project") return t("application_dispatch_cross_project");
-  if (reason === "no-handler") return t("application_dispatch_no_handler");
-  if (reason === "unsupported-intent") return t("application_dispatch_unsupported_intent");
-  if (reason === "unsupported-kind") return t("application_dispatch_unsupported_kind");
-  if (reason === "no-items") return t("select_finder_item_first");
+  if (reason === "broken-alias") return tr("alias_broken", "—");
+  if (reason === "non-file-alias") return tr("application_dispatch_non_file");
+  if (reason === "cross-project") return tr("application_dispatch_cross_project");
+  if (reason === "no-handler") return tr("application_dispatch_no_handler");
+  if (reason === "unsupported-intent") return tr("application_dispatch_unsupported_intent");
+  if (reason === "unsupported-kind") return tr("application_dispatch_unsupported_kind");
+  if (reason === "no-items") return tr("select_finder_item_first");
   return "";
 }
 
@@ -175,6 +207,7 @@ function applicationDispatchStatus(reason) {
 // normal business failure (empty input, failed attach, ...), not an
 // exception; it must produce an unsuccessful terminal path so receipts are
 // never marked completed and Assistant Activity never enters ready.
+/** @param {any} appId @param {{ intent?: any, items?: any[], sourceAppId?: string, projectId?: string, options?: any }} [request] @returns {Promise<any>} */
 async function dispatchApplicationIntent(appId, { intent, items = [], sourceAppId = "", projectId = "", options = {} } = {}) {
   const normalized = normalizeApplicationIntent(intent);
   if (!normalized) {
@@ -198,7 +231,7 @@ async function dispatchApplicationIntent(appId, { intent, items = [], sourceAppI
     || activeProjectId
     || ""
   );
-  const foreign = resolved.files.find((file) =>
+  const foreign = resolved.files.find((/** @type {any} */ file) =>
     targetProjectId && String(file.projectId || "") && String(file.projectId) !== targetProjectId
   );
   if (foreign) {
@@ -222,7 +255,7 @@ async function dispatchApplicationIntent(appId, { intent, items = [], sourceAppI
     if (typeof setStatus === "function") setStatus(applicationDispatchStatus("unsupported-intent"));
     return { ok: false, reason: "unsupported-intent", appId: app.id };
   }
-  const unsupportedKind = resolved.files.find((file) => !app.acceptedItemKinds.includes(applicationItemKind(file)));
+  const unsupportedKind = resolved.files.find((/** @type {any} */ file) => !app.acceptedItemKinds.includes(applicationItemKind(file)));
   if (unsupportedKind) {
     if (typeof setStatus === "function") setStatus(applicationDispatchStatus("unsupported-kind"));
     return { ok: false, reason: "unsupported-kind", appId: app.id };
@@ -236,7 +269,7 @@ async function dispatchApplicationIntent(appId, { intent, items = [], sourceAppI
         projectId: targetProjectId,
         sourceAppId: sourceAppId || app.id,
         intent: normalized,
-        inputObjectIds: resolved.files.map((file) => file.id),
+        inputObjectIds: resolved.files.map((/** @type {any} */ file) => file.id),
         sourceScope: options.sourceScope || null,
         provider: options.provider || "",
         model: options.model || "",
@@ -244,7 +277,7 @@ async function dispatchApplicationIntent(appId, { intent, items = [], sourceAppI
         replayContract: {
           appId: app.id,
           intent: normalized,
-          inputObjectIds: resolved.files.map((file) => file.id),
+          inputObjectIds: resolved.files.map((/** @type {any} */ file) => file.id),
         },
       });
       if (created?.ok) receiptId = created.receiptId;
@@ -253,6 +286,7 @@ async function dispatchApplicationIntent(appId, { intent, items = [], sourceAppI
     }
   }
 
+  /** @type {any} */
   let activityHandle = null;
   if (shouldRecord && typeof window.AISystem6AssistantActivity?.beginOperation === "function") {
     try {
@@ -311,10 +345,10 @@ async function dispatchApplicationIntent(appId, { intent, items = [], sourceAppI
       }
     }
     return { ok: true, appId: app.id, receiptId, result };
-  } catch (error) {
+  } catch (/** @type {any} */ error) {
     const cancelled = error?.name === "AbortError" || options?.signal?.aborted === true;
     if (typeof setStatus === "function") {
-      setStatus(cancelled ? t("stopped") : friendlyErrorDetail(error));
+      setStatus(cancelled ? tr("stopped") : friendlyErrorDetail(error));
     }
     return recordDispatchFailure(app.id, receiptId, activityHandle, {
       status: cancelled ? "cancelled" : "failed",
@@ -334,6 +368,10 @@ async function dispatchApplicationIntent(appId, { intent, items = [], sourceAppI
  * the open through one resolver is what keeps every entry - menu, toolbar,
  * shortcut, double-click - answering the same way about the same id.
  */
+/**
+ * @param {any} [itemOrId]
+ * @returns {any}
+ */
 function resolveProjectObject(itemOrId) {
   if (itemOrId && typeof itemOrId === "object") return { ok: true, item: itemOrId, reason: "" };
   const id = String(itemOrId || "");
@@ -341,7 +379,7 @@ function resolveProjectObject(itemOrId) {
   if (typeof chatFiles === "undefined" || typeof isInActiveProject !== "function") {
     return { ok: false, item: null, reason: "missing" };
   }
-  const item = chatFiles.find((file) => file.id === id && isInActiveProject(file)) || null;
+  const item = chatFiles.find((/** @type {any} */ file) => file.id === id && isInActiveProject(file)) || null;
   return item ? { ok: true, item, reason: "" } : { ok: false, item: null, reason: "missing" };
 }
 
@@ -352,6 +390,12 @@ function resolveProjectObject(itemOrId) {
  * object and the application the way the dispatch would, and answers with the
  * same reason the execution would report. Nothing is loaded and no model call
  * is made - drawing a menu may not start work.
+ */
+/**
+ * @param {any} [itemOrId]
+ * @param {any} [intent]
+ * @param {any} [appId]
+ * @returns {any}
  */
 function applicationObjectAvailability(itemOrId, intent = "open", appId = "") {
   const resolved = resolveProjectObject(itemOrId);
@@ -369,10 +413,15 @@ function applicationObjectAvailability(itemOrId, intent = "open", appId = "") {
   return { available: true, reason: "", appId: target.id };
 }
 
+/**
+ * @param {any} [itemOrId]
+ * @param {any} [intent]
+ * @returns {Promise<any>}
+ */
 async function openProjectObject(itemOrId, intent = "open") {
   const resolved = resolveProjectObject(itemOrId);
   if (!resolved.ok) {
-    if (typeof setStatus === "function") setStatus(t("select_finder_item_first"));
+    if (typeof setStatus === "function") setStatus(tr("select_finder_item_first"));
     return { ok: false, reason: resolved.reason };
   }
   return dispatchApplicationIntent("", { intent, items: [resolved.item], sourceAppId: "finder" });
@@ -392,7 +441,7 @@ registerApplication({
   acceptedIntents: ["open", "read", "edit", "export"],
   defaultOpener: true,
   recordsRuns: ["export"],
-  handler: async (items, context) => {
+  handler: async (/** @type {any} */ items, /** @type {any} */ context) => {
     const file = items[0];
     if (!file) return { ok: false, reason: "missing" };
     if (context.intent === "export") {
@@ -416,12 +465,12 @@ registerApplication({
   acceptedIntents: ["open", "map"],
   defaultOpener: true,
   recordsRuns: ["map"],
-  handler: async (items, context) => {
+  handler: async (/** @type {any} */ items, /** @type {any} */ context) => {
     const file = items[0];
     if (!file) return { ok: false, reason: "missing" };
     if (context.intent === "map") {
       if (!String(file.body || "").trim()) {
-        return { ok: false, reason: "empty", publicErrorReason: t("docmap_no_text") };
+        return { ok: false, reason: "empty", publicErrorReason: tr("docmap_no_text") };
       }
       if (typeof ensureDocMapModule === "function") await ensureDocMapModule();
       if (typeof makeDocMapFromCurrentSource !== "function") {
@@ -445,7 +494,7 @@ registerApplication({
     if (!window.AISystem6DocMapLoaded && typeof ensureDocMapModule === "function") {
       await ensureDocMapModule();
     }
-    if (typeof openSavedDocMapFile === "function" && openSavedDocMapFile(file)) {
+    if (typeof window.AISystem6DocMap?.openSavedDocMapFile === "function" && window.AISystem6DocMap?.openSavedDocMapFile(file)) {
       return { ok: true };
     }
     return { ok: false, reason: "not-docmap" };
@@ -459,7 +508,7 @@ registerApplication({
   acceptedItemKinds: ["cover"],
   acceptedIntents: ["open"],
   defaultOpener: true,
-  handler: async (items) => {
+  handler: async (/** @type {any} */ items) => {
     const file = items[0];
     if (!file || !file.cover) return { ok: false, reason: "missing" };
     if (typeof ensureCoverGlassModule === "function") await ensureCoverGlassModule();
@@ -481,7 +530,7 @@ registerApplication({
   acceptedIntents: ["open", "read", "edit", "export"],
   defaultOpener: true,
   recordsRuns: ["edit", "export"],
-  handler: async (items, context) => {
+  handler: async (/** @type {any} */ items, /** @type {any} */ context) => {
     const file = items[0];
     if (!file) return { ok: false, reason: "missing" };
     if (typeof ensureNativeBinariesModule !== "function" || typeof ensureClioWorksLedgerModule !== "function") {
@@ -510,7 +559,7 @@ for (const [appId, labelKey, kind, windowName] of [
     acceptedItemKinds: [kind],
     acceptedIntents: ["open", "read", "edit", "export"],
     recordsRuns: ["edit", "export"],
-    handler: async (items, context) => {
+    handler: async (/** @type {any} */ items, /** @type {any} */ context) => {
       const file = items[0];
       if (!file) return { ok: false, reason: "missing" };
       if (typeof ensureNativeBinariesModule !== "function" || typeof ensureClioWorksLedgerModule !== "function") {
@@ -531,7 +580,7 @@ registerApplication({
   acceptedItemKinds: ["text"],
   acceptedIntents: ["open", "review"],
   recordsRuns: ["review"],
-  handler: async (items, context) => {
+  handler: async (/** @type {any} */ items, /** @type {any} */ context) => {
     const file = items[0];
     if (!file) return { ok: false, reason: "missing" };
     if (context.intent === "open") {
@@ -543,15 +592,15 @@ registerApplication({
         return { ok: opened !== false };
       }
       if (typeof openTextFile === "function") openTextFile(file.id);
-      if (typeof openWindow === "function") openWindow("reviewDesk");
+      if (typeof window.AISystem6WindowManager.openWindow === "function") window.AISystem6WindowManager.openWindow("reviewDesk");
       return { ok: true };
     }
     if (typeof openTextFile === "function") openTextFile(file.id);
-    if (typeof openWindow === "function") openWindow("teachText");
-    if (typeof runClaimCheck !== "function") return { ok: false, reason: "no-handler" };
+    if (typeof window.AISystem6WindowManager.openWindow === "function") window.AISystem6WindowManager.openWindow("teachText");
+    if (typeof window.AISystem6OutlineClaim?.runClaimCheck !== "function") return { ok: false, reason: "no-handler" };
     // Whether a report was produced is the checker's answer, not this
     // function's hope — the same correction the map intent needed.
-    const checked = await runClaimCheck();
+    const checked = await window.AISystem6OutlineClaim?.runClaimCheck?.();
     if (!checked) return { ok: false, reason: "not-checked" };
     // Review Desk shows its results in the window; the manuscript is
     // inspected (affected) but not produced by this run.
@@ -566,10 +615,10 @@ registerApplication({
   acceptedItemKinds: ["text", "clio-diagram", "chart-table"],
   acceptedIntents: ["chart", "open"],
   recordsRuns: ["chart"],
-  handler: async (items, context) => {
+  handler: async (/** @type {any} */ items, /** @type {any} */ context) => {
     const file = items[0];
     if (!file || !String(file.body || "").trim()) return { ok: false, reason: "empty" };
-    if (typeof ensureClioChartModule === "function") await ensureClioChartModule();
+    if (typeof window.AISystem6LazyLoader.ensureClioChartModule === "function") await window.AISystem6LazyLoader.ensureClioChartModule();
     if (applicationItemKind(file) === "chart-table") return { ok: !!window.AISystem6ClioChart?.openSavedTable?.(file) };
     if (context?.intent === "open" || file.clioDiagram) {
       return { ok: !!window.AISystem6ClioChart?.openSavedDiagram?.(file) };
@@ -595,21 +644,22 @@ registerApplication({
   acceptedItemKinds: ["text", "docmap", "slides"],
   acceptedIntents: ["present", "open"],
   recordsRuns: ["present"],
-  handler: async (items) => {
+  handler: async (/** @type {any} */ items) => {
     const file = items[0];
     if (!file || !String(file.body || "").trim()) return { ok: false, reason: "empty" };
     // A saved deck opens as itself; only other text is drafted into a deck.
     if (applicationItemKind(file) === "slides") {
-      if (typeof ensureClioStageModule === "function") await ensureClioStageModule();
+      if (typeof window.AISystem6LazyLoader.ensureClioStageModule === "function") await window.AISystem6LazyLoader.ensureClioStageModule();
       return { ok: !!(await window.AISystem6ClioStage?.openFile?.(file)) };
     }
-    if (typeof ensureSlidesExportModule === "function") await ensureSlidesExportModule();
+    if (typeof window.AISystem6LazyLoader.ensureSlidesExportModule === "function") await window.AISystem6LazyLoader.ensureSlidesExportModule();
+    /** @type {any} */
     let deck = null;
-    if (typeof generateMarpMarkdownAndOpenClioStage === "function") {
-      deck = await generateMarpMarkdownAndOpenClioStage({
+    if (typeof window.AISystem6SlidesExport?.generateMarpMarkdownAndOpenClioStage === "function") {
+      deck = await window.AISystem6SlidesExport?.generateMarpMarkdownAndOpenClioStage?.({
         markdown: file.body,
         title: file.name,
-        folder: typeof preferredFolderName === "function" ? preferredFolderName() : "",
+        folder: typeof window.AISystem6ProjectDisk.preferredFolderName === "function" ? window.AISystem6ProjectDisk.preferredFolderName() : "",
       });
     }
     if (!deck) return { ok: false, reason: "present-failed" };
@@ -629,7 +679,7 @@ registerApplication({
   // shows what earlier passes did to it. Develop, the action that writes, keeps
   // its own receipt where it happens.
   recordsRuns: [],
-  handler: async (items) => {
+  handler: async (/** @type {any} */ items) => {
     const file = items[0];
     if (!file) return { ok: false, reason: "missing" };
     const runtime = window.AISystem6QuickDraft;
@@ -647,7 +697,7 @@ registerApplication({
   acceptedItemKinds: ["text"],
   acceptedIntents: ["attach"],
   recordsRuns: ["attach"],
-  handler: async (items) => {
+  handler: async (/** @type {any} */ items) => {
     const file = items[0];
     if (!file || !String(file.body || "").trim()) return { ok: false, reason: "empty" };
     if (typeof addProjectCdItem === "function") {
@@ -656,7 +706,7 @@ registerApplication({
         sourceKind: "markdown",
       });
       if (!item) return { ok: false, reason: "attach-failed" };
-      if (typeof openWindow === "function") openWindow("projectCd");
+      if (typeof window.AISystem6WindowManager.openWindow === "function") window.AISystem6WindowManager.openWindow("projectCd");
       return { ok: true, outputObjectIds: [item.id], destination: "projectCd" };
     }
     return { ok: false, reason: "no-handler" };
@@ -671,7 +721,7 @@ registerApplication({
   acceptedIntents: ["open", "read", "edit", "attach"],
   defaultOpener: true,
   recordsRuns: [],
-  handler: async (items) => {
+  handler: async (/** @type {any} */ items) => {
     const file = items[0];
     if (!file) return { ok: false, reason: "missing" };
     if (typeof openChatFileWindow === "function") openChatFileWindow(file.id);
@@ -691,7 +741,7 @@ registerApplication({
   acceptedItemKinds: ["text"],
   acceptedIntents: ["open", "edit", "publish"],
   recordsRuns: ["publish"],
-  handler: async (items, context) => {
+  handler: async (/** @type {any} */ items, /** @type {any} */ context) => {
     const file = items[0];
     if (!file) return { ok: false, reason: "missing" };
     const studio = window.AISystem6WensiQuanyong;
@@ -722,6 +772,11 @@ registerApplication({
 
 const applicationLifecycles = new Map();
 
+/**
+ * @param {any} [appId]
+ * @param {any} [handlers]
+ * @returns {any}
+ */
 function registerApplicationLifecycle(appId, handlers = {}) {
   const id = String(appId || "").trim();
   if (!id) throw new TypeError("Application lifecycle requires an app id.");
@@ -733,15 +788,15 @@ function registerApplicationLifecycle(appId, handlers = {}) {
       .then(() => upgradeLifecycleLanes())
       .catch(() => {});
   }
-  const hook = (name) => (typeof handlers[name] === "function" ? handlers[name] : null);
+  const hook = (/** @type {any} */ name) => (typeof handlers[name] === "function" ? handlers[name] : null);
   // ClioWorks unified spec (W05): each application instance carries its own
   // lifecycle lane (the vendored reference contract createLifecycleLane).
   // One lane per app means a slow suspend never blocks another application's
   // transitions, and a fast suspend→resume flip during one hook's await
   // converges: after the hook settles, the lane re-reads the LATEST desired
   // state and continues toward it, instead of the stale transition winning.
-  const lane = window.ClioWorksUnifiedContracts?.createLifecycleLane
-    ? window.ClioWorksUnifiedContracts.createLifecycleLane({
+  const lane = /** @type {any} */ (window.ClioWorksUnifiedContracts)?.createLifecycleLane
+    ? /** @type {any} */ (window.ClioWorksUnifiedContracts).createLifecycleLane({
         suspend: async () => { await hook("onSuspend")?.({ appId: id, reason: pendingReasons.get(id) || "" }); },
         resume: async () => { await hook("onResume")?.({ appId: id, reason: pendingReasons.get(id) || "" }); },
         dispose: async () => { await hook("onDispose")?.({ appId: id, reason: pendingReasons.get(id) || "" }); },
@@ -785,6 +840,12 @@ function upgradeLifecycleLanes() {
 
 /** Drive one app's lane toward the desired state. Returns the lane's promise
  * when the vendored contract is available, so failures stay per-app. */
+/**
+ * @param {any} [record]
+ * @param {any} [nextState]
+ * @param {any} [reason]
+ * @returns {Promise<any>}
+ */
 async function driveLifecycleLane(record, nextState, reason) {
   pendingReasons.set(record.id, String(reason || ""));
   if (record.lane) {
@@ -806,12 +867,23 @@ async function driveLifecycleLane(record, nextState, reason) {
   return runApplicationLifecycleHook(record, nextState === "suspended" ? "onSuspend" : nextState === "active" ? "onResume" : "onDispose", nextState, reason);
 }
 
+/**
+ * @param {any} [appId]
+ * @returns {any}
+ */
 function getApplicationLifecycleState(appId) {
   return applicationLifecycles.get(String(appId || ""))?.state || "";
 }
 
 // A throwing hook must not wedge the app: the state still advances, so an app
 // whose suspend half-failed can still be resumed instead of staying dark.
+/**
+ * @param {any} [record]
+ * @param {any} [hookName]
+ * @param {any} [nextState]
+ * @param {any} [reason]
+ * @returns {Promise<any>}
+ */
 async function runApplicationLifecycleHook(record, hookName, nextState, reason) {
   const handler = record[hookName];
   record.state = nextState;
@@ -825,6 +897,11 @@ async function runApplicationLifecycleHook(record, hookName, nextState, reason) 
   }
 }
 
+/**
+ * @param {any} [appId]
+ * @param {any} [reason]
+ * @returns {Promise<any>}
+ */
 async function suspendApplication(appId, reason = "") {
   const record = applicationLifecycles.get(String(appId || ""));
   if (!record || record.state === "disposed") return false;
@@ -835,6 +912,11 @@ async function suspendApplication(appId, reason = "") {
   return driveLifecycleLane(record, "suspended", reason);
 }
 
+/**
+ * @param {any} [appId]
+ * @param {any} [reason]
+ * @returns {Promise<any>}
+ */
 async function resumeApplication(appId, reason = "") {
   const record = applicationLifecycles.get(String(appId || ""));
   if (!record || record.state === "disposed") return false;
@@ -844,14 +926,21 @@ async function resumeApplication(appId, reason = "") {
 
 // Total release. Nothing resumes a disposed app; its next attach registers the
 // lifecycle again, and that is what makes it active.
+/**
+ * @param {any} [appId]
+ * @param {any} [reason]
+ * @returns {Promise<any>}
+ */
 async function disposeApplication(appId, reason = "") {
   const record = applicationLifecycles.get(String(appId || ""));
   if (!record || record.state === "disposed") return false;
   return driveLifecycleLane(record, "disposed", reason);
 }
 
+/** @param {{ foregroundAppIds?: any[], documentHidden?: boolean, reason?: string }} [state] @returns {Promise<any>} */
 async function syncApplicationLifecycle({ foregroundAppIds = [], documentHidden = false, reason = "" } = {}) {
   const foreground = foregroundAppIds instanceof Set ? foregroundAppIds : new Set(foregroundAppIds);
+  /** @type {any[]} */
   const pending = [];
   for (const record of applicationLifecycles.values()) {
     if (record.state === "disposed") continue;
@@ -879,7 +968,7 @@ window.AISystem6ApplicationRegistry = Object.freeze({
   applicationObjectAvailability,
   openProjectObject,
   itemKind: applicationItemKind,
-  applicationsForItemKind: (kind) => [...applicationsById.values()].filter((a) => a.acceptedItemKinds.includes(kind) && a.acceptedIntents.includes("open")),
+  applicationsForItemKind: (/** @type {any} */ kind) => [...applicationsById.values()].filter((/** @type {any} */ a) => a.acceptedItemKinds.includes(kind) && a.acceptedIntents.includes("open")),
   registerApplicationLifecycle,
   upgradeLifecycleLanes,
   getApplicationLifecycleState,

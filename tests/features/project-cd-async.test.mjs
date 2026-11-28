@@ -9,6 +9,9 @@
 // gated on that return value, not fired unconditionally after the call.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
+import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
+import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
 import { webcrypto } from "node:crypto";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
@@ -78,7 +81,8 @@ function makeHarness({ revisionFails = false, commitFails = false, saveArtifactF
     t: (key, ...args) => `${key}:${args.join(",")}`,
     sanitizeFilename: (name) => name,
     countMarkdownWords: (text) => String(text || "").length,
-  });
+  })
+installTrBridge(context);;
   // The module reads storage/state facades through window, not as bare globals.
   context.window.AISystem6StateStores = {
     projects: {
@@ -92,7 +96,10 @@ function makeHarness({ revisionFails = false, commitFails = false, saveArtifactF
       },
     },
   };
-  vm.runInContext(source, context);
+  installDeskStateBridge(context);
+  // export-import.js keeps its names private behind a wrapper; this world
+  // reaches the burn path's internals, so it evaluates the module unwrapped.
+  vm.runInContext(unwrapSeamModule(source), context);
   return { context, state };
 }
 
@@ -140,12 +147,12 @@ function makeHarness({ revisionFails = false, commitFails = false, saveArtifactF
   // Combined download+burn: the burn runs first and must succeed before the
   // download happens or the combined success status is shown.
   const failHarness = makeHarness({ revisionFails: true });
-  const failed = await failHarness.context.downloadMarkdownAndBurnToProjectCd("# H", "Doc");
+  const failed = await failHarness.context.window.AISystem6ExportImport.downloadMarkdownAndBurnToProjectCd("# H", "Doc");
   test.assert(failed === false, "a failed burn in the combined path returns false");
   test.assert(failHarness.state.linkClicked === false, "a failed burn never downloads the file");
 
   const okHarness = makeHarness();
-  const succeeded = await okHarness.context.downloadMarkdownAndBurnToProjectCd("# H", "Doc");
+  const succeeded = await okHarness.context.window.AISystem6ExportImport.downloadMarkdownAndBurnToProjectCd("# H", "Doc");
   test.assert(succeeded === true, "a successful combined path returns true");
   test.assert(okHarness.state.linkClicked === true, "a successful combined path downloads the file");
   test.assert(okHarness.state.status.startsWith("downloaded_markdown_exported"), "a successful combined path claims both");
@@ -166,7 +173,7 @@ function makeHarness({ revisionFails = false, commitFails = false, saveArtifactF
   // while the download step fails. The status must distinguish that from a
   // full success, and the return value must reflect the download outcome.
   const { context, state } = makeHarness({ saveArtifactFails: true });
-  const result = await context.downloadMarkdownAndBurnToProjectCd("# H", "Doc");
+  const result = await context.window.AISystem6ExportImport.downloadMarkdownAndBurnToProjectCd("# H", "Doc");
   test.assert(context.projectCdItems.length === 1, "the burn itself still lands even when the download fails");
   test.assert(result === false, "a failed download in the combined path returns false");
   test.assert(

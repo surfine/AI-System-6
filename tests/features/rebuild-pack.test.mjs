@@ -22,11 +22,13 @@
 // Every fixture is synthetic. No real person, place or shop appears here.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("rebuild-pack");
 const context = { window: {} };
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 vm.runInContext(read("apps/desktop/app/core/rebuild-pack.js"), context, { filename: "rebuild-pack.js" });
 const R = context.window.AISystem6RebuildPack;
 test.assert(R && typeof R.validateRebuildPack === "function", "the module installs its API without a DOM");

@@ -31,6 +31,7 @@ import vm from "node:vm";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
 
 const test = createFeatureTest("writing-editor");
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -77,7 +78,7 @@ test.assertIncludes(windowManager, '"writing-format-menu": !!MDE_FORMAT_SURFACES
 const menuWindow = {};
 vm.runInNewContext(read("app/core/theme-registry.js"), { window: menuWindow });
 const menuContext = { document: {}, activeAppId: "teachText", window: menuWindow };
-vm.runInNewContext(`${menus}\nglobalThis.__menuSets = applicationMenuSets;`, menuContext);
+vm.runInNewContext(`${unwrapSeamModule(menus)}\nglobalThis.__menuSets = applicationMenuSets;`, menuContext);
 const formatMenu = menuContext.__menuSets.teachText.find((definition) => definition.id === "format");
 test.assert(formatMenu?.menuCondition === "writing-format-menu", "the writing windows' bar carries Format, contextually");
 const menuCommands = (formatMenu?.items || [])

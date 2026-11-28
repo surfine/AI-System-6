@@ -1,9 +1,14 @@
+// DOOM is an extracted app: the pinned tree apps/desktop/apps/doom/ (served at
+// /apps/doom/, with /assets/doom/ kept as an alias) is drawn into a window by
+// the generic extracted-app host from its app.manifest.json, and the page talks
+// to the desk through the vendored ais6-bridge.js.
 // DOOM phase two is a playable, local-only Chocolate Doom WebAssembly slice.
 // The engine remains lazy and zero-WAD by default; a selected IWAD is
 // validated, digested, and durably committed to iframe-owned IDBFS before an
 // explicit Play gesture may start the browser main loop and audio.
 
 import { createHash, webcrypto } from "node:crypto";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import vm from "node:vm";
@@ -11,17 +16,20 @@ import { admissionRows, admittedApplicationGroup, createFeatureTest, desktopRoot
 
 const test = createFeatureTest("doom");
 const index = read("index.html");
-const appJs = read("app.js");
-const host = read("app/features/doom.js");
-const shellHtml = read("assets/doom/index.html");
-const shell = read("assets/doom/shell.js");
-const wadPicker = read("assets/doom/wad-picker.js");
-const touchControls = read("assets/doom/touch-controls.js");
-const touchCss = read("assets/doom/touch-controls.css");
+const appManifest = JSON.parse(read("apps/desktop/apps/doom/app.manifest.json"));
+const doomWindow = appManifest.windows[0];
+const lock = JSON.parse(read("apps/desktop/apps.lock.json"));
+const lockRow = lock.apps.find((row) => row.id === "doom");
+const extractedHost = read("app/features/extracted-apps.js");
+const bridgeVendored = read("apps/desktop/apps/doom/ais6-bridge.js");
+const admissions = read("app/core/app-admissions.js");
+const shellHtml = read("apps/desktop/apps/doom/index.html");
+const shell = read("apps/desktop/apps/doom/shell.js");
+const wadPicker = read("apps/desktop/apps/doom/wad-picker.js");
+const touchControls = read("apps/desktop/apps/doom/touch-controls.js");
+const touchCss = read("apps/desktop/apps/doom/touch-controls.css");
 const config = read("app/core/config.js");
 const windowManager = read("app/core/window-manager.js");
-const multiFinder = read("app/core/multi-finder.js");
-const actions = read("app/core/actions.js");
 const menus = read("app/data/menus.js");
 const en = read("app/data/translations-en.js");
 const zh = read("app/data/translations-zh.js");
@@ -41,10 +49,10 @@ const releaseBuilder = exists("tooling/build-web-release.mjs")
   : "";
 const releaseAssets = read("tooling/check-release-assets.mjs");
 const packageJson = read("package.json");
-const buildDoc = read("tooling/games/doom/build.md");
-const buildScript = read("tooling/games/doom/build-doom.sh");
-const runtimePatch = read("tooling/games/doom/patches/emscripten-runtime.patch");
-const sourceReceipt = read("assets/doom/SOURCE.txt");
+const buildDoc = read("apps/desktop/apps/doom/build/build.md");
+const buildScript = read("apps/desktop/apps/doom/build/build-doom.sh");
+const runtimePatch = read("apps/desktop/apps/doom/build/patches/emscripten-runtime.patch");
+const sourceReceipt = read("apps/desktop/apps/doom/SOURCE.txt");
 const addedRuntimeSource = runtimePatch
   .split("\n")
   .filter((line) => line.startsWith("+") && !line.startsWith("+++"))
@@ -59,48 +67,54 @@ const app = readAppSurface([
 // --- application registration and one shared entry path --------------------
 
 test.assertNotIncludes(index, 'data-window="doom"', "the DOOM window frame stays off the startup disk");
-test.assertIncludes(host, 'windowName: "doom"', "the lazy module declares its managed window identity");
-test.assertIncludes(host, "AISystem6ApplicationShell.createWindow", "the lazy module installs its frame through the shared six-appearance shell");
+test.assert(doomWindow.window === "doom" && doomWindow.app === "doom" && doomWindow.entry === "index.html", "the manifest declares the doom window, app id and entry page (its managed window identity)");
+test.assertIncludes(extractedHost, "AISystem6ApplicationShell.createWindow", "the generic host installs the frame through the shared six-appearance shell");
 test.assertNotIncludes(index, 'data-action="open-doom"', "the dynamic Games folder avoids a duplicate boot-time launcher");
 test.assert(admittedApplicationGroup("open-doom") === "games", "the dynamic Games folder includes DOOM");
-test.assertIncludes(read("app/features/doom.js"), '"open-doom":{handler:()=>openWindow("doom")', "every launcher enters through openWindow");
-test.assertIncludes(read("app/core/app-admissions.js"), 'multiFinder: "DOOM"', "MultiFinder labels the app from the admission table");
+test.assert(admissionRows().doom?.command === "open-doom" && admissionRows().doom?.extracted === "doom", "every launcher enters through the admission row's command, answered by the extracted host");
+test.assertIncludes(admissions, 'multiFinder: "DOOM"', "MultiFinder labels the app from the admission table");
 test.assert(windowApp("doom") === "doom", "the window declares its own app id");
-test.assertIncludes(host, 'AISystem6RegisterApplicationMenuSet?.("doom"', "the lazy module registers its menu set");
+test.assertIncludes(extractedHost, "AISystem6RegisterApplicationMenuSet", "the generic host registers the manifest's menu set");
+test.assert(doomWindow.menus.some((menu) => menu.id === "file" && menu.items.some((item) => item.action === "close-active-window")), "the manifest declares the File menu with Close");
 test.assertNotIncludes(menus, "const doomMenus", "DOOM menu declarations stay off the startup floppy");
 test.assertIncludes(interfaceContract, "doom: creativeLab()", "DOOM remains a summoned immersive creative lab");
-test.assert(admissionRows().doom?.load === "ensureDoomModule" && admissionRows().doom?.api === "AISystem6Doom",
-  "session restore and direct opens share the lazy loader: the window is declared whole by its admission row");
+test.assert(admissionRows().doom?.extracted === "doom" && admissionRows().doom?.load === undefined && admissionRows().doom?.api === undefined,
+  "session restore and direct opens share the extracted host: the window is declared whole by its admission row, with no desk loader or module API");
 test.assert(admissionRows().doom?.phone === 2,
   "phones give the game one foreground work area, landscape too");
+test.assert(doomWindow.phone === 2 && doomWindow.allow === "fullscreen; gamepad" && doomWindow.statusClass.includes("doom-details-bar"),
+  "the manifest declares the same phone role, the frame permissions (fullscreen, gamepad) and its details bar class");
+test.assert(lockRow && lockRow.repo === "surfine/chocolate-doom-web" && /^[0-9a-f]{64}$/.test(lockRow.treeSha256), "apps.lock.json pins the DOOM tree");
+test.assert(lockRow.ownStorage?.includes("idbfs") && lockRow.engineFiles?.includes("chocolate-doom.js"), "the lock records the engine's own IDBFS storage (the player's IWAD and saves) and its engine file (G1)");
 
 // --- lazy, versioned iframe boundary ----------------------------------------
 
-const eagerBlock = manifest.slice(0, manifest.indexOf("lazyRuntimePaths"));
-const lazyBlock = manifest.slice(manifest.indexOf("lazyRuntimePaths"));
-test.assertNotIncludes(eagerBlock, "app/features/doom.js", "the host stays out of the boot bundle");
-test.assertIncludes(lazyBlock, "app/features/doom.js", "the host is a lazy runtime module");
-test.assertIncludes(config, 'createLazyModuleLoader("AISystem6DoomLoaded"', "config owns the lazy host loader");
+test.assertNotIncludes(manifest, "app/features/doom.js", "the desk module is gone from the runtime manifest, eager and lazy");
+test.assertNotIncludes(config, "AISystem6DoomLoaded", "config no longer owns a lazy loader for DOOM");
+test.assertNotIncludes(config, "ensureDoomModule", "config has no DOOM module loader: the extracted host builds the window");
+test.assertNotIncludes(windowManager, "AISystem6Doom", "no desk global for DOOM remains");
 test.assertNotIncludes(index, "assets/doom", "desktop startup never preloads the engine payload");
-test.assertIncludes(host, 'DOOM_SHELL_PATH = "assets/doom/index.html"', "the host points at the isolated shell");
-test.assertIncludes(host, "frame.src = doomShellSrc()", "the iframe URL is assigned only on attach");
-test.assertNotIncludes(host, "Module.", "the desktop host never calls Emscripten Module APIs");
-test.assertNotIncludes(host, "FS.", "the desktop host never calls the GPL filesystem API");
+test.assertNotIncludes(index, "apps/doom", "desktop startup never preloads the extracted tree");
+test.assert(doomWindow.entry === "index.html" && extractedHost.includes("frame.src"), "the isolated shell is the manifest's entry page, and the iframe URL is assigned only when the host attaches");
+test.assertNotIncludes(extractedHost, "Module.", "the desktop host never calls Emscripten Module APIs");
+test.assertNotIncludes(extractedHost, "FS.", "the desktop host never calls the GPL filesystem API");
 
-test.assertIncludes(host, "DOOM_PROTOCOL_VERSION = 2", "the host uses protocol v2");
-test.assertIncludes(shell, "PROTOCOL_VERSION = 2", "the playable shell uses protocol v2");
-test.assertIncludes(host, "event.origin !== location.origin", "host messages validate origin");
-test.assertIncludes(host, "event.source !== frame.contentWindow", "host messages validate the exact iframe");
-test.assertIncludes(host, "data.protocolVersion !== DOOM_PROTOCOL_VERSION", "host messages validate the protocol");
-test.assertIncludes(shell, "event.source !== window.parent", "shell messages validate the exact parent");
-test.assertIncludes(shell, "data.protocolVersion !== PROTOCOL_VERSION", "shell messages validate the protocol");
+test.assert(appManifest.protocol === 1 && lockRow.protocol === 1, "the manifest and the lock speak bridge protocol 1");
+test.assertIncludes(shell, "AIS6Bridge.connect", "the page connects through the vendored bridge");
+test.assertIncludes(shell, 'appId: "doom"', "the page names its app id to the bridge");
+test.assertNotIncludes(shell, "window.parent.postMessage", "the page no longer posts raw messages to the desk");
+// The host's side of the same gate (origin, and the exact iframe it made) is
+// run in tests/features/app-bridge.test.mjs: a foreign origin's hello, a frame
+// the desk did not create, and a sandboxed stranger all get no welcome.
+test.assertIncludes(bridgeVendored, "event.source !== parent || event.origin !== root.location.origin", "the page's bridge validates the exact parent and origin");
+test.assertIncludes(bridgeVendored, "PROTOCOL", "the page's bridge validates the protocol");
 
 // --- real engine, local WAD import, and persistence -------------------------
 
 for (const asset of [
-  "assets/doom/wad-picker.js",
-  "assets/doom/touch-controls.js",
-  "assets/doom/touch-controls.css",
+  "apps/desktop/apps/doom/wad-picker.js",
+  "apps/desktop/apps/doom/touch-controls.js",
+  "apps/desktop/apps/doom/touch-controls.css",
 ]) test.assertFile(asset, `${asset} exists`);
 
 // The GPLv2 engine build ships wherever the binary ships — the web release and
@@ -108,18 +122,18 @@ for (const asset of [
 // binary and therefore carries no corresponding source. Assert the real
 // artifacts where they exist, and assert the deliberate exclusion where they
 // do not, so an accidental disappearance can never read as "snapshot mode".
-const enginePresent = exists("assets/doom/chocolate-doom.wasm");
+const enginePresent = exists("apps/desktop/apps/doom/chocolate-doom.wasm");
 if (enginePresent) {
   for (const asset of [
-    "assets/doom/chocolate-doom.js",
-    "assets/doom/chocolate-doom.wasm",
+    "apps/desktop/apps/doom/chocolate-doom.js",
+    "apps/desktop/apps/doom/chocolate-doom.wasm",
   ]) test.assertFile(asset, `${asset} exists`);
-  const wasmPath = join(desktopRoot, "assets/doom/chocolate-doom.wasm");
+  const wasmPath = join(desktopRoot, "apps/doom/chocolate-doom.wasm");
   const wasmHeader = readFileSync(wasmPath).subarray(0, 4).toString("hex");
   test.assert(wasmHeader === "0061736d", "the engine asset has the WebAssembly magic header");
   test.assert(statSync(wasmPath).size > 1_000_000, "the engine asset is a substantive build, not a placeholder");
 } else if (snapshotManifest) {
-  test.assertIncludes(snapshotManifest, "apps/desktop/assets/doom/chocolate-doom.wasm",
+  test.assertIncludes(snapshotManifest, "apps/desktop/apps/doom/chocolate-doom.wasm",
     "the engine is absent only because the public snapshot excludes it");
 }
 test.assertIncludes(shellHtml, '<script src="wad-picker.js"></script>', "WAD policy loads before the shell");
@@ -131,7 +145,7 @@ test.assertIncludes(shell, "Module.FS.filesystems.IDBFS", "the iframe owns IDBFS
 test.assertIncludes(shellHtml, 'id="wad-file" type="file"', "the local picker is a file input, not a network URL");
 test.assertIncludes(shellHtml, 'accept=".wad,application/octet-stream"', "the local picker is scoped to WAD data");
 test.assertIncludes(shellHtml, 'id="engine-play" type="button" disabled', "Play starts disabled without an IWAD");
-test.assertIncludes(shell, "AISystem6DoomWadPicker.create", "the shell uses the bounded WAD importer");
+test.assertIncludes(shell, "DoomWadPicker.create", "the shell uses the bounded WAD importer");
 
 test.assertIncludes(wadPicker, "DEFAULT_MAX_BYTES = 128 * 1024 * 1024", "the local WAD limit is exactly 128 MiB");
 test.assertIncludes(wadPicker, 'kind !== "IWAD" && kind !== "PWAD"', "the parser accepts only WAD header kinds");
@@ -174,9 +188,10 @@ const wadContext = vm.createContext({
   TextDecoder,
   TextEncoder,
   Uint8Array,
-});
+})
+installTrBridge(wadContext);;
 vm.runInContext(wadPicker, wadContext);
-const wadApi = wadContext.AISystem6DoomWadPicker;
+const wadApi = wadContext.DoomWadPicker;
 test.assert(wadApi.constants.defaultMaxBytes === 134_217_728, "the executable picker exports the 128 MiB cap");
 
 const parsed = wadApi.parseWadHeader(syntheticWad());
@@ -335,7 +350,7 @@ test.assertIncludes(shell, "selectedEnginePath = engineIwadPath(selected)", "Pla
 test.assertIncludes(shell, '"-iwad"', "Play passes the selected local IWAD path as argv data");
 test.assertIncludes(shell, '"-config"', "engine configuration stays below /doom/config");
 test.assertIncludes(shell, '"-savedir"', "savegames stay below /doom/saves");
-test.assertNotIncludes(host, "callMain", "desktop/session restore cannot start the engine main loop");
+test.assertNotIncludes(extractedHost, "callMain", "desktop/session restore cannot start the engine main loop");
 test.assertIncludes(runtimePatch, "emscripten_set_main_loop(D_RunFrame, 0, 1)", "the engine yields each frame to the browser loop");
 test.assertIncludes(buildScript, "-DENABLE_SDL2_MIXER=ON", "the browser build enables SDL2_mixer SFX");
 test.assertIncludes(runtimePatch, "USE_SDL_MIXER=2", "the Emscripten link uses SDL2_mixer");
@@ -470,9 +485,10 @@ test.assertNotIncludes(shell, "screen.orientation.lock", "portrait is never bloc
 test.assertNotIncludes(shellHtml, "rotate-hint", "rotation is never an entry gate");
 test.assertIncludes(shellHtml, "viewport-fit=cover", "the game shell opts into safe-area geometry");
 
-const touchContext = vm.createContext({ window: {} });
+const touchContext = vm.createContext({ window: {} })
+installTrBridge(touchContext);;
 vm.runInContext(touchControls, touchContext);
-const touchApi = touchContext.window.AISystem6DoomTouchControls;
+const touchApi = touchContext.window.DoomTouchControls;
 test.assert(
   Array.from(touchApi.frameFields).join(",") === inputFields.join(","),
   "the executable touch API exports the exact nine-field frame",
@@ -503,33 +519,32 @@ for (const resetSignal of ["pointercancel", "orientationchange", "visibilitychan
 for (const viewportField of ["cssWidth", "cssHeight", "dpr", "orientation"]) {
   test.assertIncludes(shell, `${viewportField}:`, `the atomic viewport declares ${viewportField}`);
 }
-test.assertIncludes(host, 'postToDoom("release-inputs"', "host zeroes controls before lifecycle changes");
-test.assertIncludes(host, "new MutationObserver(syncDoomWindowVisibility)", "window hide and collapse pause the engine");
-test.assertMatches(host, /document\.addEventListener\("visibilitychange", \(\) => \{[\s\S]*?syncDoomWindowVisibility\(\);[\s\S]*?\}\);/,
-  "parent tab visibility reuses the window-aware lifecycle predicate");
-const parentVisibilityListener = host.slice(
-  host.indexOf('document.addEventListener("visibilitychange"'),
-  host.indexOf("\n    });", host.indexOf('document.addEventListener("visibilitychange"')) + 8,
-);
-test.assertNotIncludes(parentVisibilityListener, 'postToDoom("resume")',
-  "returning to the tab never unconditionally resumes a hidden DOOM window");
-test.assertIncludes(host, 'postToDoom("sync")', "a hidden game flushes iframe-owned storage");
-test.assertIncludes(host, 'postToDoom("shutdown")', "Quit asks the iframe to shut down");
-test.assertIncludes(host, 'data.event === "shutdown-ack"', "Quit recognizes an explicit storage acknowledgement");
-test.assertIncludes(host, "DOOM_SHUTDOWN_TIMEOUT_MS", "Quit has a bounded fallback");
-test.assertIncludes(host, "renderDoomRetry", "load failure has a visible retry path");
-test.assertIncludes(host, "DOOM_ENGINE_READY_TIMEOUT_MS", "a hung iframe becomes a visible timeout");
-test.assertIncludes(read("app/core/config.js"), '"app/core/wasm-host-contract.js"', "DOOM loader pulls the shared host contract");
-test.assertIncludes(host, "AISystem6WasmHostContract", "the host applies the shared honesty contract");
-test.assertIncludes(host, "wasm: 1", "DOOM claims a real Wasm host");
-test.assertIncludes(host, 'syncHostContract(doomState.statusKey === "doom_status_crashed" ? "crash" : "fail")',
-  "crash/timeout Retry never advertise data-ready success");
+test.assertIncludes(shell, 'releaseInputs("shutdown")', "disposing the window zeroes controls before the engine is paused");
+test.assertIncludes(shell, 'next.handle("lifecycle.suspend"', "the desk's suspend (window hide, collapse, minimise) reaches the page through the bridge");
+test.assertIncludes(shell, 'pauseEngine("host-pause")', "a suspended window pauses the engine");
+test.assertIncludes(shell, 'requestStorageReceipt("synced")', "a hidden game flushes iframe-owned storage");
+test.assertIncludes(extractedHost, "MutationObserver", "window hide and collapse are observed by the generic host");
+test.assertIncludes(extractedHost, "void (nowHidden ? suspendFrame(record) : resumeFrame(record))", "hiding a window suspends its frame and showing it resumes");
+test.assertIncludes(extractedHost, '["is-hidden", "is-app-hidden", "is-collapsed", "is-minimized"]', "hidden, collapsed and minimised windows all count as away from the user");
+test.assertIncludes(shell, "if (bridge && !bridge.standalone && !hostPaused) resumeEngine();", "returning to the tab resumes only a window the desk still has open and has not suspended");
+test.assertIncludes(shell, 'pauseEngine("document-hidden")', "a hidden document pauses the engine");
+test.assertIncludes(shell, 'next.handle("lifecycle.dispose"', "Quit asks the iframe to shut down through the bridge");
+test.assertIncludes(shell, "requestShutdownReceipt().then(", "dispose resolves only after the explicit storage receipt");
+test.assertIncludes(extractedHost, "await session?.dispose()", "the host disposes the session when the window quits");
+// Quit's bounded fallback in the bridge host (the protocol's 3 s grace on a
+// dispose the page never answers) is run in tests/features/app-bridge.test.mjs.
+test.assertIncludes(shell, "retryEl.addEventListener(\"click\"", "load failure has a visible retry path on the page");
+// A hung iframe's visible timeout (the host's 30 s ready bound ending in a
+// timeout) is run in tests/features/app-bridge.test.mjs.
+test.assert(doomWindow.status.failed === "doom_status_timeout" && doomWindow.status.loading === "doom_status_loading", "the manifest names the loading and timeout status keys");
+test.assertIncludes(extractedHost, "AISystem6WasmHostContract", "the host applies the shared honesty contract");
+test.assertIncludes(extractedHost, "wasm: 0, binary: 0", "the extracted host declares a plain framed page; the engine's honesty comes from the page's own status reports");
+test.assertIncludes(extractedHost, 'state === "fail" || state === "crash"', "crash/timeout map to the failed status and never advertise data-ready success");
 // Harvest R18: missing binary / needs-data / Retry note / fail≠ready copy.
-test.assertIncludes(host, "probeDoomBinary", "DOOM probes chocolate-doom.wasm before attaching");
-test.assertIncludes(host, "doom_status_missing_binary", "missing binary has its own honest status key");
-test.assertIncludes(host, "doom-host-note", "Retry pane shows the fail/timeout/missing reason, not a bare button");
-test.assertIncludes(host, 'data.event === "needs-data"', "missing IWAD posts an honest needs-data receipt");
-test.assertIncludes(host, 'setDoomStatus("doom_status_needs_data")', "missing IWAD updates the status line instead of faking play-ready");
+test.assert(appManifest.strings.en.doom_status_missing_binary.includes("build/") && appManifest.strings.zh.doom_status_missing_binary, "missing-binary text lives in the manifest strings and names the rebuild recipe");
+test.assertIncludes(shell, '"doom_status_crashed"', "the page reports a failed engine start with its crash status key");
+test.assertIncludes(shell, 'event === "needs-data") return { host: "ready", key: "doom_status_needs_data" }', "missing IWAD reports the honest needs-data status through the bridge");
+test.assertIncludes(shell, "bridge.status(honesty)", "the page speaks its status through bridge.status instead of faking play-ready");
 test.assertIncludes(shell, 'setState("needs-data")', "the shell enters needs-data when no IWAD is catalogued");
 {
   const contractSource = read("app/core/wasm-host-contract.js");
@@ -538,7 +553,8 @@ test.assertIncludes(shell, 'setState("needs-data")', "the shell enters needs-dat
     setAttribute(name, value) { attrs.set(String(name), String(value)); },
     getAttribute(name) { return attrs.has(String(name)) ? attrs.get(String(name)) : null; },
   };
-  const contractContext = vm.createContext({ window: {} });
+  const contractContext = vm.createContext({ window: {} })
+installTrBridge(contractContext);;
   vm.runInContext(contractSource, contractContext);
   const contract = contractContext.window.AISystem6WasmHostContract;
   for (const failHost of ["fail", "crash"]) {
@@ -561,7 +577,8 @@ test.assertIncludes(shell, 'setState("needs-data")', "the shell enters needs-dat
     setAttribute(name, value) { attrs.set(String(name), String(value)); },
     getAttribute(name) { return attrs.has(String(name)) ? attrs.get(String(name)) : null; },
   };
-  const contractContext = vm.createContext({ window: {} });
+  const contractContext = vm.createContext({ window: {} })
+installTrBridge(contractContext);;
   vm.runInContext(contractSource, contractContext);
   const contract = contractContext.window.AISystem6WasmHostContract;
   test.assert(!!contract?.apply, "the shared Wasm host contract exports apply()");
@@ -589,8 +606,8 @@ test.assertIncludes(shell, 'setState("needs-data")', "the shell enters needs-dat
   }
 }
 
-test.assertIncludes(host, 'data.event === "needs-data"', "missing IWAD posts an honest needs-data receipt");
-test.assertIncludes(host, 'setDoomStatus("doom_status_needs_data")', "missing IWAD updates the status line instead of faking play-ready");
+test.assertIncludes(shell, 'post("needs-data"', "missing IWAD posts an honest needs-data receipt");
+test.assertIncludes(shell, "pendingHonesty = honesty", "a status reported before the bridge connects is held and delivered on connect");
 test.assertIncludes(shell, 'setState("needs-data")', "the shell enters needs-data when no IWAD is catalogued");
 test.assertIncludes(shell, 'cwrap("AI_DoomWebReleaseAll"', "zeroing reaches the native bridge");
 test.assertIncludes(shell, 'cwrap("AI_DoomWebPause"', "backgrounding reaches the native main-loop pause");
@@ -605,7 +622,8 @@ test.assertMatches(shell, /return syncFs\(false\)\.then\(function \(\) \{\s*post
   "ordinary storage receipts are posted only after IDBFS sync resolves");
 test.assertMatches(shell, /function requestShutdownReceipt\(\)[\s\S]*?return syncFs\(false\)\.then\(function \(\) \{\s*post\("shutdown-ack", \{ ok: true \}\)/,
   "the iframe acknowledges Quit only after IDBFS sync resolves");
-test.assertIncludes(shell, 'data.command === "start"', "session restore has an explicit non-playing command path");
+test.assertIncludes(shell, 'next.handle("menu.command"', "the desk's menu command has its own handler");
+test.assertIncludes(shell, "return { handled: false }", "a menu command never starts the game: Play stays on the page's own button (no user gesture, no main, no Web Audio)");
 test.assertIncludes(shell, "debugSnapshot", "the playable shell exposes read-only diagnostics for browser verification");
 
 // --- zero shipped game data, license, provenance, and packaging ------------
@@ -616,21 +634,21 @@ function allFiles(directory) {
     return entry.isDirectory() ? allFiles(path) : [path];
   });
 }
-const shippedGameData = allFiles(join(desktopRoot, "assets/doom"))
+const shippedGameData = allFiles(join(desktopRoot, "apps/doom"))
   .filter((path) => /\.(?:wad|pk3)$/i.test(path));
 test.assert(shippedGameData.length === 0, "the release tree contains no WAD or PK3 game data");
 test.assertNotMatches(buildScript, /(?:freedoom|\.wad\b)/i, "the reproducible engine build never fetches or copies game data");
 
 for (const asset of [
-  "assets/doom/ENGINE-COPYING.txt",
-  "assets/doom/SOURCE.txt",
-  "assets/doom/chocolate-doom-3.1.1-ai-system6.patch",
+  "apps/desktop/apps/doom/ENGINE-COPYING.txt",
+  "apps/desktop/apps/doom/SOURCE.txt",
+  "apps/desktop/apps/doom/chocolate-doom-3.1.1-ai-system6.patch",
 ]) test.assertFile(asset, `${asset} ships`);
 if (enginePresent) {
-  test.assertFile("assets/doom/chocolate-doom-3.1.1-source.tar.gz",
+  test.assertFile("apps/desktop/apps/doom/chocolate-doom-3.1.1-source.tar.gz",
     "the corresponding source ships beside the engine binary");
 } else if (snapshotManifest) {
-  test.assertIncludes(snapshotManifest, "apps/desktop/assets/doom/chocolate-doom-3.1.1-source.tar.gz",
+  test.assertIncludes(snapshotManifest, "apps/desktop/apps/doom/chocolate-doom-3.1.1-source.tar.gz",
     "the corresponding source is excluded exactly where the binary is");
 }
 test.assertIncludes(sourceReceipt, "wad-picker.js", "the source receipt covers the GPL WAD adapter");
@@ -641,22 +659,28 @@ test.assertIncludes(buildDoc, "Emscripten | 3.1.57", "build docs pin the toolcha
 test.assertIncludes(buildScript, 'git -C "$source_dir" archive', "the build emits corresponding upstream source");
 test.assertIncludes(runtimePatch, "INVOKE_RUN=0", "the patch preserves delayed main");
 test.assertIncludes(runtimePatch, "-lidbfs.js", "the patch links persistent storage");
-test.assertIncludes(serverStatic, 'relative.startsWith("assets/doom/")', "the server grants Wasm CSP only to the shell directory");
+test.assertIncludes(serverStatic, '["assets/doom/", "apps/doom/"]', "the old /assets/doom/ URL answers from the extracted tree (publicDirectoryAliases)");
+test.assertIncludes(serverStatic, "extractedAppFor(normalized, appsLockPath)", "the server serves /apps/doom/ only because the lock pins it, and frames it with its lock entry's policy");
 if (releaseManifest) {
-  test.assertIncludes(releaseManifest, '"assets/doom"', "the web release includes the complete engine directory");
+  test.assertIncludes(releaseManifest, '"apps"', "the web release includes the complete engine directory with the extracted trees");
 }
 if (packageJson.includes('"macPackagedAssets"')) {
-  test.assertIncludes(packageJson, '"apps/desktop/assets/doom/**/*"', "native packaging includes engine, adapters, and source");
+  test.assertIncludes(packageJson, '"apps/desktop/apps/**/*"', "native packaging includes engine, adapters, and source");
 }
 for (const requiredAsset of [
-  "assets/doom/chocolate-doom.wasm",
-  "assets/doom/wad-picker.js",
-  "assets/doom/touch-controls.js",
-  "assets/doom/touch-controls.css",
+  "apps/desktop/apps/doom/chocolate-doom.wasm",
+  "apps/desktop/apps/doom/wad-picker.js",
+  "apps/desktop/apps/doom/touch-controls.js",
+  "apps/desktop/apps/doom/touch-controls.css",
 ]) test.assertIncludes(releaseAssets, `"${requiredAsset}"`, `release verification requires ${requiredAsset}`);
 if (releaseBuilder) {
   test.assertIncludes(releaseBuilder, "/^styles(?:\\.[a-z0-9-]+)?\\.css$/i", "lazy game styles resolve from the desktop root");
 }
+for (const key of ["doom_label", "app_desc_doom"]) {
+  test.assertIncludes(en, `${key}:`, `English copy includes ${key}`);
+  test.assertIncludes(zh, `${key}:`, `Chinese copy includes ${key}`);
+}
+// The game's own chrome strings travel in the manifest, in both languages.
 for (const key of [
   "doom_label",
   "doom_title",
@@ -675,9 +699,11 @@ for (const key of [
   "doom_status_missing_binary",
   "doom_retry",
 ]) {
-  test.assertIncludes(en, `${key}:`, `English copy includes ${key}`);
-  test.assertIncludes(zh, `${key}:`, `Chinese copy includes ${key}`);
+  test.assert(typeof appManifest.strings.en[key] === "string" && appManifest.strings.en[key], `English copy includes ${key} (manifest strings)`);
+  test.assert(typeof appManifest.strings.zh[key] === "string" && appManifest.strings.zh[key], `Chinese copy includes ${key} (manifest strings)`);
 }
+test.assertNotIncludes(en, "doom_status_loading:", "the desk English table no longer carries the game's chrome strings");
+test.assertNotIncludes(zh, "doom_status_loading:", "the desk Chinese table no longer carries the game's chrome strings");
 
 // A visitor with no IWAD used to reach a file picker and a dead end: the copy
 // named Freedoom without saying where it lives. Name the path, and keep it a
@@ -702,5 +728,10 @@ test.assertNotMatches(
 test.assertIncludes(shellHtml, '<canvas id="canvas"', "the engine canvas keeps the id Emscripten's SDL resolves");
 test.assertNotMatches(shellHtml, /<canvas id="(?!canvas")/, "no engine canvas carries an id SDL cannot find");
 test.assertIncludes(shell, 'querySelector("canvas.game-canvas")', "the shell addresses its canvas by class, leaving the id to SDL");
+
+// The page tells the bridge which version it is, and the bridge refuses a
+// page that is not the pinned one (a stale cached copy). The literal is a
+// second place the version lives, so it is held to the manifest here.
+test.assert(new RegExp(`version: "${appManifest.version}"`).test(shell), "DOOM's page announces the version its manifest pins");
 
 test.finish();

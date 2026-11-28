@@ -17419,45 +17419,6 @@
   "correctionStage": "tooling/build-liquid-glass-golden-gate-icons.mjs",
   "correctionEvidence": "internal/evidence/drafts/liquid-glass-golden-gate/golden-gate-icon-mask-matrix.json",
   "runtimeDeliverableCount": 708,
-  "goldenGate": {
-    "target": "Golden Gate",
-    "officialSources": [
-      {
-        "title": "macOS 27 Golden Gate",
-        "url": "https://www.apple.com/os/macos/",
-        "role": "Golden Gate refraction, contrast, and interface icon direction"
-      },
-      {
-        "title": "Liquid Glass overview",
-        "url": "https://developer.apple.com/documentation/technologyoverviews/liquid-glass",
-        "role": "layered material and system effect boundary"
-      },
-      {
-        "title": "Adopting Liquid Glass",
-        "url": "https://developer.apple.com/documentation/TechnologyOverviews/adopting-liquid-glass",
-        "role": "simple bold layered icon construction and system masking"
-      },
-      {
-        "title": "Materials HIG",
-        "url": "https://developer.apple.com/design/human-interface-guidelines/materials",
-        "role": "material, contrast, and legibility constraints"
-      }
-    ],
-    "nativeSingleIconEvidence": "pending",
-    "provenanceRule": "Reference adaptation is recorded honestly; no pixel-level native Golden Gate replica is claimed.",
-    "maskRule": "application, utility, and accessory use the shared runtime rounded-rectangle mask; file, document, hardware, and trash objects remain free-form.",
-    "variants": [
-      "default",
-      "dark",
-      "clear"
-    ],
-    "sizes": [
-      128,
-      64,
-      32,
-      16
-    ]
-  },
   "runtimeFamily": [
     "startupDisk",
     "hardDisk",
@@ -17518,5 +17479,44 @@
     "clioPaint",
     "clioProject",
     "oneMoreTune"
-  ]
+  ],
+  "goldenGate": {
+    "target": "Golden Gate",
+    "officialSources": [
+      {
+        "title": "macOS 27 Golden Gate",
+        "url": "https://www.apple.com/os/macos/",
+        "role": "Golden Gate refraction, contrast, and interface icon direction"
+      },
+      {
+        "title": "Liquid Glass overview",
+        "url": "https://developer.apple.com/documentation/technologyoverviews/liquid-glass",
+        "role": "layered material and system effect boundary"
+      },
+      {
+        "title": "Adopting Liquid Glass",
+        "url": "https://developer.apple.com/documentation/TechnologyOverviews/adopting-liquid-glass",
+        "role": "simple bold layered icon construction and system masking"
+      },
+      {
+        "title": "Materials HIG",
+        "url": "https://developer.apple.com/design/human-interface-guidelines/materials",
+        "role": "material, contrast, and legibility constraints"
+      }
+    ],
+    "nativeSingleIconEvidence": "pending",
+    "provenanceRule": "Reference adaptation is recorded honestly; no pixel-level native Golden Gate replica is claimed.",
+    "maskRule": "application, utility, and accessory use the shared runtime rounded-rectangle mask; file, document, hardware, and trash objects remain free-form.",
+    "variants": [
+      "default",
+      "dark",
+      "clear"
+    ],
+    "sizes": [
+      128,
+      64,
+      32,
+      16
+    ]
+  }
 }

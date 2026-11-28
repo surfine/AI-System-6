@@ -203,7 +203,9 @@
     var quiet = at - lastProgressAt;
     var elapsed = at - startedAt;
     var where = lastStep ? " (last step: " + lastStep + ")" : " (no boot step reported)";
-    if (quiet >= STALL_MS) {
+    // Bundle still downloading: slow, not hung (O101).
+    var parsing = document.readyState === "loading";
+    if (quiet >= STALL_MS && !parsing) {
       handle(new Error("AI System 6 did not finish starting: no progress for " + Math.round(quiet / 1000) + " seconds" + where + "."));
       return;
     }
@@ -211,7 +213,16 @@
       handle(new Error("AI System 6 did not finish starting within " + Math.round(elapsed / 1000) + " seconds" + where + "."));
       return;
     }
-    window.setTimeout(check, Math.max(250, Math.min(STALL_MS - quiet, CEILING_MS - elapsed)));
+    window.setTimeout(check, Math.max(250, Math.min(parsing ? 1000 : STALL_MS - quiet, CEILING_MS - elapsed)));
   }
+  document.addEventListener("DOMContentLoaded", function () {
+    if (!settled()) lastProgressAt = now();
+  });
+  // A finished download is progress: one slow-link step can outlast STALL_MS (O101).
+  try {
+    new PerformanceObserver(function (list) {
+      if (!settled() && list.getEntries().length) lastProgressAt = now();
+    }).observe({ type: "resource" });
+  } catch (error) {}
   window.setTimeout(check, STALL_MS);
 })();

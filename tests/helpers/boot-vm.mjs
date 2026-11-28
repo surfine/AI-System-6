@@ -16,6 +16,8 @@
 
 import vm from "node:vm";
 import { read } from "./feature-test-harness.mjs";
+import { installDeskStateBridge } from "./desk-state-bridge.mjs";
+import { installTrBridge } from "./i18n-bridge.mjs";
 
 const bootSource = read("app/core/boot.js");
 
@@ -150,7 +152,6 @@ export function createBootContext(overrides = {}) {
     settleWorkingSessionRestore: syncNoop,
     openStartupItems: syncNoop,
     enterWriterMode: asyncNoop,
-    openWindow: syncNoop,
     setControlTab: syncNoop,
     updateMenuState: syncNoop,
     refreshSystemSelectControls: syncNoop,
@@ -163,7 +164,6 @@ export function createBootContext(overrides = {}) {
     scheduleDesktopMaintenance: syncNoop,
     applyControlStripState: syncNoop,
     ensureScriptingModule: asyncNoop,
-    getWindow: () => null,
     renderStaticFinderWindow: syncNoop,
     startLocalModelMonitor: syncNoop,
     // boot() starts the desk clock (one timer per displayed minute, see
@@ -178,6 +178,16 @@ export function createBootContext(overrides = {}) {
 
   const merged = { ...base, ...overrides };
   const context = vm.createContext(merged);
+  // boot() may call on-demand loaders; the product asks the lazy-loader
+  // namespace now, so the harness resolves every ensure* to the world's own
+  // stub (an override that throws must still throw).
+  {const __pd = context; const __w = __pd.window && typeof __pd.window === 'object' ? __pd.window : __pd; __w.AISystem6ProjectDisk = new Proxy({}, { get: (_, key) => (...args) => (typeof __pd[key] === 'function' ? __pd[key](...args) : undefined) });}
+
+  context.window.AISystem6LazyLoader = new Proxy({}, {
+    get: (_, key) => (typeof context[key] === "function" ? context[key] : asyncNoop),
+  });
+  installDeskStateBridge(context);
+  installTrBridge(context);
   vm.runInContext(bootSource, context);
 
   return { context, notifications, consoleErrors, consoleWarnings, bodyDataset };

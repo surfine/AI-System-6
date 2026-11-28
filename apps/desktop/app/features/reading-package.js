@@ -1,3 +1,4 @@
+// @ts-check
 // ClioWorks unified spec (S06): the annotated reading package. Built on the
 // desk's existing project-disk export — the manifest, sources and excerpts,
 // threads, reader notes, relations, reading order and an integrity hash
@@ -7,13 +8,15 @@
 // not: path traversal, oversize bundles, duplicate ids, dangerous URLs and
 // unknown schemas. A receiver's annotations land under fresh owner/layer
 // ids — the original author's layer is never overwritten. Lazy.
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
   if (root.AISystem6ReadingPackage) return;
 
   /** The distribution rule. 全文只有 own-work 或 authorized-full 旅行；
    * excerpt-only 与 unknown 走摘录 + 链接 — and the pack records which it
-   * did, per source. */
+   * did, per source.
+   * @param {any} [source]
+    */
   function distributionFor(source) {
     const mode = String(source?.distribution || "unknown");
     if (mode === "own-work" || mode === "authorized-full") {
@@ -30,7 +33,9 @@
   }
 
   /** Build the reading manifest over the desk's own records — mapping, not
-   * copying: the ids are the desk's ids. */
+   * copying: the ids are the desk's ids.
+   * @param {any} [arg0]
+    */
   function buildManifest({ project, sources, threads, notes, relations, readingOrder = [] } = {}) {
     const id = String(project?.id || "");
     if (!id) return null;
@@ -42,7 +47,7 @@
         origin: source.origin || null,
         distribution: distribution.recordedAs,
         includesFullText: distribution.includeFullText,
-        excerptIds: (Array.isArray(source.excerpts) ? source.excerpts : []).map((excerpt) => String(excerpt.id || "")),
+        excerptIds: (Array.isArray(source.excerpts) ? source.excerpts : []).map((/** @type {any} */ excerpt) => String(excerpt.id || "")),
       };
     });
     return {
@@ -59,7 +64,9 @@
   }
 
   /** The integrity hash over the manifest's own serialized shape — a receiver
-   * can verify the pack arrived as it left. clioRunHash is the desk's hash. */
+   * can verify the pack arrived as it left. clioRunHash is the desk's hash.
+   * @param {any} [manifest]
+    */
   function integrityHash(manifest) {
     const hash = root.clioRunHash;
     if (!hash) return "";
@@ -70,8 +77,11 @@
    * with each problem carrying its path; ok packs pass silently. */
   const MAX_PACK_BYTES = 512 * 1024 * 1024;
 
+  /** @param {any} [pack] */
   function validateImport(pack) {
+    /** @type {any} */
     const problems = [];
+    /** @param {any} [path] @param {any} [reason] */
     const fail = (path, reason) => problems.push({ path, reason });
     if (!pack || typeof pack !== "object") {
       return { ok: false, problems: [{ path: "pack", reason: "not-an-object" }] };
@@ -91,7 +101,9 @@
     }
 
     // Path traversal: no name or locator may escape its container.
+    /** @type {any} */
     const names = [];
+    /** @param {any} [node] @param {any} [path] */
     const collectNames = (node, path) => {
       if (!node || typeof node !== "object") return;
       if (typeof node.name === "string") names.push([path, node.name]);
@@ -101,7 +113,7 @@
       });
     };
     collectNames(pack, "pack");
-    names.forEach(([path, name]) => {
+    names.forEach((/** @type {any} */ [path, name]) => {
       if (name.includes("../") || name.includes("..\\") || /^[a-zA-Z]:/.test(name)) {
         fail(path, "path traversal");
       }
@@ -109,7 +121,9 @@
 
     // Dangerous URLs: only http(s) links travel; javascript:, data: and
     // file: URLs are refused at import, whatever the sender claimed.
+    /** @type {any} */
     const urls = [];
+    /** @param {any} [node] @param {any} [path] */
     const collectUrls = (node, path) => {
       if (!node || typeof node !== "object") return;
       if (typeof node.url === "string") urls.push([path, node.url]);
@@ -118,29 +132,33 @@
       });
     };
     collectUrls(pack, "pack");
-    urls.forEach(([path, url]) => {
+    urls.forEach((/** @type {any} */ [path, url]) => {
       if (!/^https?:\/\//i.test(url)) fail(path, "dangerous url");
     });
 
     // Duplicate ids across every named id space the manifest references.
     const seen = new Map();
+    /** @param {any} [path] @param {any} [id] */
     const checkId = (path, id) => {
       const key = String(id || "");
       if (!key) return;
       if (seen.has(key)) fail(path, `duplicate id ${key}`);
       else seen.set(key, path);
     };
-    (manifest.sources || []).forEach((source, index) => checkId(`manifest.sources[${index}]`, source.sourceId));
-    (manifest.threadIds || []).forEach((id, index) => checkId(`manifest.threadIds[${index}]`, id));
-    (manifest.noteIds || []).forEach((id, index) => checkId(`manifest.noteIds[${index}]`, id));
-    (manifest.relationIds || []).forEach((id, index) => checkId(`manifest.relationIds[${index}]`, id));
+    (manifest.sources || []).forEach((/** @type {any} */ source, /** @type {any} */ index) => checkId(`manifest.sources[${index}]`, source.sourceId));
+    (manifest.threadIds || []).forEach((/** @type {any} */ id, /** @type {any} */ index) => checkId(`manifest.threadIds[${index}]`, id));
+    (manifest.noteIds || []).forEach((/** @type {any} */ id, /** @type {any} */ index) => checkId(`manifest.noteIds[${index}]`, id));
+    (manifest.relationIds || []).forEach((/** @type {any} */ id, /** @type {any} */ index) => checkId(`manifest.relationIds[${index}]`, id));
 
     return { ok: problems.length === 0, problems };
   }
 
   /** Receiving: the receiver's annotations land under fresh owner/layer ids.
    * The sender's layer stays readable; nothing the receiver writes can
-   * overwrite it. */
+   * overwrite it.
+   * @param {any} [annotation]
+   * @param {any} [receiverId]
+    */
   function receiveAnnotation(annotation, receiverId) {
     if (!annotation || typeof annotation !== "object") return null;
     const owner = String(receiverId || "").trim();

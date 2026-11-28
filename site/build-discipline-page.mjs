@@ -18,7 +18,7 @@ const outDir = join(root, "discipline");
 const ORIGIN = "https://aisystem6.aaronlau.me";
 const LIVE = "https://system6.aaronlau.me";
 const REPO = "https://github.com/surfine/AI-System-6";
-const VERSION = "20261104a";
+const VERSION = "20261122a";
 
 // Every rule below names the part of the product that enforces it. If a file
 // path or a behavior changes, the rule's source link changes with this list.
@@ -186,6 +186,7 @@ ${copy.body.map((paragraph) => `        <p>${paragraph}</p>`).join("\n")}
 <link rel="stylesheet" href="../discipline.css?v=${VERSION}">
 </head>
 <body>
+<a class="skip-link" href="#top">${t("跳到正文", "Skip to content")}</a>
 
 <nav class="menu-bar" aria-label="Site">
   <a class="menu-home" href="${home}"><span class="menu-apple s6-mark" aria-hidden="true"></span><span class="menu-title">AI System 6</span></a>
@@ -195,7 +196,7 @@ ${copy.body.map((paragraph) => `        <p>${paragraph}</p>`).join("\n")}
   <a class="menu-link menu-link-live" href="${LIVE}">${t("运行中系统", "Live&nbsp;System")}</a>
 </nav>
 
-<main class="dp" id="top">
+<main class="dp" id="top" tabindex="-1">
   <header class="dp-header">
     <p class="dp-kicker">${kicker}</p>
     <h1>${t("这台桌上的 AI 不做什么", "What the AI here won't do")}</h1>

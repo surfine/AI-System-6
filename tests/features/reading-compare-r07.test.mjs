@@ -5,6 +5,7 @@
 // 怎样推翻" produce evidence paths, not verdicts. Drives the REAL lazy
 // module with the reading bridge's real anchored refs.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("reading-compare-r07");
@@ -14,7 +15,8 @@ const bridgeSource = read("app/features/reading-bridge.js");
 const context = { console, String, Number, JSON, Math, Array, Object, Set, Map, Error, Boolean, Promise, Date };
 context.globalThis = context; context.window = context;
 context.clioRunHash = (t) => "h";
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 vm.runInContext(bridgeSource, context, { filename: "reading-bridge.vm.js" });
 vm.runInContext(compareSource, context, { filename: "reading-compare.vm.js" });
 const bridge = context.window.AISystem6ReadingBridge;

@@ -1,3 +1,4 @@
+// @ts-check
 // Pure retrieval contracts. No DOM, browser storage, network, or project globals.
 
 (function exposeRetrievalRuntime(root, factory) {
@@ -7,6 +8,7 @@
 })(typeof globalThis !== "undefined" ? (/** @type {any} */ (globalThis)).window || null : null, () => {
   const chunkingVersion = "text-900-overlap-160-v2";
 
+  /** @param {string} [value] @returns {string} */
   function stableHash(value = "") {
     const text = String(value || "");
     let hash = 2166136261;
@@ -17,6 +19,7 @@
     return `fnv1a-${(hash >>> 0).toString(16).padStart(8, "0")}`;
   }
 
+  /** @param {unknown} value @returns {string} */
   function normalizeText(value) {
     return String(value || "")
       .replace(/\r\n?/g, "\n")
@@ -24,6 +27,7 @@
       .trim();
   }
 
+  /** @param {string} text @param {number} start @param {number} hardEnd @param {number} minSize @returns {number} */
   function preferredChunkEnd(text, start, hardEnd, minSize) {
     if (hardEnd >= text.length) return text.length;
     const slice = text.slice(start, hardEnd);
@@ -36,6 +40,7 @@
     return breakpoints.length ? start + Math.max(...breakpoints) : hardEnd;
   }
 
+  /** @param {string} text @param {any} source @param {any} [options] @returns {any[]} */
   function chunkText(text, source, options = {}) {
     const normalized = typeof options.normalize === "function"
       ? options.normalize(text)
@@ -64,9 +69,27 @@
       if (end >= normalized.length) break;
       start = Math.max(end - overlap, start + 1);
     }
+    // A text too short for any chunk to clear the 80-character floor (a short
+    // walk transcript, a one-line note) is kept whole as its only chunk, so it
+    // still mounts and can be found. Text that yields a normal chunk is
+    // untouched: same chunks, same order, same boundaries. Whitespace-only
+    // text still yields nothing.
+    const whole = normalized.trim();
+    if (!chunks.length && whole) {
+      chunks.push({
+        source,
+        content: whole,
+        chunkIndex: 1,
+        start: 0,
+        end: normalized.length,
+        chunkHash: stableHash(whole),
+        chunkingVersion: options.chunkingVersion || chunkingVersion,
+      });
+    }
     return chunks;
   }
 
+  /** @param {number[]} a @param {number[]} b @returns {number} */
   function cosineSimilarity(a, b) {
     if (!Array.isArray(a) || !Array.isArray(b) || !a.length || a.length !== b.length) return 0;
     let dot = 0;
@@ -85,10 +108,12 @@
     return Number.isFinite(score) ? score : 0;
   }
 
+  /** @param {unknown} value @returns {string} */
   function normalizeSearchText(value) {
     return String(value || "").normalize("NFKC").toLowerCase();
   }
 
+  /** @param {string} userText @returns {Set<string>} */
   function getQueryWords(userText) {
     const text = normalizeSearchText(userText);
     const terms = new Set();
@@ -114,6 +139,7 @@
     return terms;
   }
 
+  /** @param {string} text @param {Set<string>} queryWords @returns {number} */
   function keywordScore(text, queryWords) {
     const lower = normalizeSearchText(text);
     let score = 0;
@@ -123,6 +149,7 @@
     return score;
   }
 
+  /** @param {any} [chunk] @returns {string} */
   function chunkIdentity(chunk = {}) {
     return String(
       chunk.id
@@ -134,6 +161,7 @@
     );
   }
 
+  /** @param {any} [chunk] @returns {string} */
   function sourceContentHash(chunk = {}) {
     return String(
       chunk.sourceHash
@@ -143,11 +171,12 @@
     );
   }
 
+  /** @param {any} [options] @returns {string} */
   function buildRetrievalCacheVersion(options = {}) {
     const chunks = Array.isArray(options.chunks) ? options.chunks : [];
-    const dimension = Number(options.embeddingDimensions || chunks.find((chunk) => Array.isArray(chunk.embedding))?.embedding?.length || 0);
+    const dimension = Number(options.embeddingDimensions || chunks.find((/** @type {any} */ chunk) => Array.isArray(chunk.embedding))?.embedding?.length || 0);
     const records = chunks
-      .map((chunk) => [
+      .map((/** @type {any} */ chunk) => [
         chunkIdentity(chunk),
         sourceContentHash(chunk),
         chunk.chunkingVersion || options.chunkingVersion || chunkingVersion,
@@ -163,6 +192,7 @@
     ].join(";");
   }
 
+  /** @param {any} [item] @param {any} [defaults] @returns {any} */
   function normalizeEvidence(item = {}, defaults = {}) {
     const projectId = String(item.projectId || "");
     const sourceId = String(item.sourceId || item.referenceId || item.fileId || item.id || "");
@@ -186,6 +216,7 @@
     };
   }
 
+  /** @param {any} evidence @param {any} [options] @returns {boolean} */
   function evidenceBelongsToScope(evidence, options = {}) {
     if (!evidence || String(evidence.projectId || "") !== String(options.projectId || "")) return false;
     const sourceIds = (options.sourceIds || []).map(String);

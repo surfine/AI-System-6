@@ -1,3 +1,4 @@
+// @ts-check
 // External drag and drop: one router for material that arrives from outside
 // AI System 6. Loaded before app.js as a classic script; the routes call
 // functions the feature modules declare, so they resolve at drop time.
@@ -18,12 +19,14 @@
 // and must never be re-read as outside material.
 const internalDragDataType = "application/json";
 
+/** @param {any} [event] */
 function externalDropTypes(event) {
   return Array.from(event?.dataTransfer?.types || []);
 }
 
 // Safe during dragenter/dragover, where the browser hides the payload and
 // only the type list is readable.
+/** @param {any} [event] */
 function isExternalDrop(event) {
   const types = externalDropTypes(event);
   if (!types.length) return false;
@@ -31,12 +34,14 @@ function isExternalDrop(event) {
   return types.includes("Files") || types.includes("text/uri-list") || types.includes("text/plain");
 }
 
+/** @param {any} [event] */
 function externalDropHasFiles(event) {
   const types = externalDropTypes(event);
   if (types.includes(internalDragDataType)) return false;
   return types.includes("Files");
 }
 
+/** @param {any} [value] */
 function externalDropUrlsFromText(value) {
   return String(value || "")
     .split(/[\r\n\s]+/)
@@ -54,6 +59,7 @@ function externalDropUrlsFromText(value) {
 
 // Read the whole payload once, at drop time. Returns null for internal drags
 // and for drops that carry nothing this app can use.
+/** @param {any} [event] */
 function readExternalDropPayload(event) {
   const transfer = event?.dataTransfer;
   if (!transfer) return null;
@@ -83,6 +89,7 @@ function readExternalDropPayload(event) {
 // "text/uri-list" is a link drag and means "read this source". A bare URL
 // typed into some other app's text is the only genuinely ambiguous case, and
 // it is the only one that asks.
+/** @param {any} [payload] */
 function classifyExternalDrop(payload) {
   if (!payload) return "none";
   if (payload.files.length) return "fileFloppy";
@@ -94,31 +101,33 @@ function classifyExternalDrop(payload) {
 
 // ---- Routes ---------------------------------------------------------------
 
+/** @param {any} [payload] @param {any} [arg1] */
 async function fileExternalDropIntoFileFloppy(payload, { openAfter = "textDisk" } = {}) {
   const files = payload?.files || [];
   if (!files.length) return false;
-  setStatus(t("reading_files"));
+  setStatus(tr("reading_files"));
   const result = await insertFilesIntoFileFloppy(files, { source: "externalDrop", openAfter });
   const mounted = result?.mountedFileNames?.length || 0;
   if (!mounted) {
     // insertFilesIntoFileFloppy already wrote the real reason into the File
     // Floppy status line; the desktop must not invent a success on top of it.
-    setStatus(t("file_disk_mount_failed_all", files.length));
+    setStatus(tr("file_disk_mount_failed_all", files.length));
     return false;
   }
-  setStatus(t("external_drop_filed", mounted));
+  setStatus(tr("external_drop_filed", mounted));
   return true;
 }
 
 // Reader reads one source. It is not a browser: the URL goes through the
 // existing /api/reader extraction and lands as a reading tab, and a drop that
 // carried several links opens the first one and says so.
+/** @param {any} [payload] */
 async function readExternalDropInReader(payload) {
   const urls = payload?.urls || [];
   if (!urls.length) return false;
-  openWindow("reader");
+  window.AISystem6WindowManager.openWindow("reader");
   if (readerUrlInput) readerUrlInput.value = urls[0];
-  if (urls.length > 1) setStatus(t("reader_one_url_only"));
+  if (urls.length > 1) setStatus(tr("reader_one_url_only"));
   await fetchReaderPage(urls[0]);
   return true;
 }
@@ -126,24 +135,26 @@ async function readExternalDropInReader(payload) {
 // Text stops at the Clipboard on purpose. The user decides whether it becomes
 // a Note Pad slip, a Scrapbook entry, TeachText prose, or a ClioTalk prompt;
 // this router never writes into a document by itself.
+/** @param {any} [payload] */
 function keepExternalDropOnClipboard(payload) {
   const text = payload?.text || "";
   if (!text) return false;
-  setClipboard(text, t("external_drop_source"));
-  openWindow("clipboard");
-  setStatus(t("external_drop_kept_text", text.length));
+  setClipboard(text, tr("external_drop_source"));
+  window.AISystem6WindowManager.openWindow("clipboard");
+  setStatus(tr("external_drop_kept_text", text.length));
   return true;
 }
 
+/** @param {any} [payload] */
 async function chooseExternalDropRouteForUrl(payload) {
   const url = payload.urls[0];
-  const answer = await showSystemModal(t("external_drop_url_question", url), "confirm", {
+  const answer = await showSystemModal(tr("external_drop_url_question", url), "confirm", {
     confirmKey: "external_drop_read_source",
     altKey: "external_drop_keep_text",
   });
   if (answer === "yes") return readExternalDropInReader(payload);
   if (answer === "no") return keepExternalDropOnClipboard(payload);
-  setStatus(t("external_drop_canceled"));
+  setStatus(tr("external_drop_canceled"));
   return false;
 }
 
@@ -152,10 +163,11 @@ async function chooseExternalDropRouteForUrl(payload) {
 // The desktop is the only surface that runs the full type routing. Every other
 // surface states what it accepts, so a drop can never quietly do something the
 // target window does not do.
+/** @param {any} [event] */
 async function routeExternalDropToDesktop(event) {
   const payload = readExternalDropPayload(event);
   if (!payload) {
-    setStatus(t("external_drop_canceled"));
+    setStatus(tr("external_drop_canceled"));
     return false;
   }
   const route = classifyExternalDrop(payload);
@@ -163,12 +175,13 @@ async function routeExternalDropToDesktop(event) {
   if (route === "reader") return readExternalDropInReader(payload);
   if (route === "clipboard") return keepExternalDropOnClipboard(payload);
   if (route === "choose") return chooseExternalDropRouteForUrl(payload);
-  setStatus(t("external_drop_canceled"));
+  setStatus(tr("external_drop_canceled"));
   return false;
 }
 
 // Windows that host an editable surface keep the browser's own text insertion,
 // so only files are pulled out of the drop here.
+/** @param {any} [event] */
 async function routeExternalDropFilesOnly(event) {
   const payload = readExternalDropPayload(event);
   if (!payload?.files.length) return false;
@@ -176,7 +189,7 @@ async function routeExternalDropFilesOnly(event) {
 }
 
 function declineExternalDrop() {
-  setStatus(t("external_drop_use_desktop"));
+  setStatus(tr("external_drop_use_desktop"));
   return false;
 }
 
@@ -188,6 +201,7 @@ function declineExternalDrop() {
 // actually handles it. Every other drag — a Finder file, a folder, a Reader
 // clipping — keeps bubbling to the Finder router, so the internal object
 // routes are untouched.
+/** @param {any} element @param {{ onFiles?: any, onMountedFiles?: any, activeClass?: string, internalDropEffect?: any }} [options] @returns {boolean} */
 function registerExternalFileDropSurface(element, {
   onFiles,
   onMountedFiles = null,
@@ -198,26 +212,27 @@ function registerExternalFileDropSurface(element, {
   if (element.dataset.externalDropReady === "true") return false;
   element.dataset.externalDropReady = "true";
 
+  /** @param {any} [event] */
   const highlights = (event) => isExternalDrop(event) || dropHasFilesOrMountedFiles(event);
 
-  element.addEventListener("dragenter", (event) => {
+  element.addEventListener("dragenter", (/** @type {any} */ event) => {
     if (!highlights(event)) return;
     event.preventDefault();
     element.classList.add(activeClass);
   });
 
-  element.addEventListener("dragover", (event) => {
+  element.addEventListener("dragover", (/** @type {any} */ event) => {
     if (!highlights(event)) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = isExternalDrop(event) ? "copy" : internalDropEffect(event);
     element.classList.add(activeClass);
   });
 
-  element.addEventListener("dragleave", (event) => {
+  element.addEventListener("dragleave", (/** @type {any} */ event) => {
     if (!element.contains(event.relatedTarget)) element.classList.remove(activeClass);
   });
 
-  element.addEventListener("drop", (event) => {
+  element.addEventListener("drop", (/** @type {any} */ event) => {
     const mountedFileNames = typeof onMountedFiles === "function" ? mountedFileNamesFromDrop(event) : [];
     if (mountedFileNames.length) {
       event.preventDefault();
@@ -238,7 +253,7 @@ function registerExternalFileDropSurface(element, {
       onFiles(payload.files);
       return;
     }
-    setStatus(t("external_drop_needs_file"));
+    setStatus(tr("external_drop_needs_file"));
   });
   return true;
 }
@@ -257,7 +272,7 @@ function initExternalDropSafetyNet() {
   window.addEventListener("drop", (event) => {
     if (event.defaultPrevented || !externalDropHasFiles(event)) return;
     event.preventDefault();
-    setStatus(t("external_drop_use_desktop"));
+    setStatus(tr("external_drop_use_desktop"));
   });
 }
 

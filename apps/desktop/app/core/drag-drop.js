@@ -1,3 +1,4 @@
+// @ts-check
 // Desktop/document drag and drop.
 //
 // Loaded before app.js as a classic script; handlers run after app.js
@@ -6,9 +7,10 @@
 const finderDragSources = ".desktop-icon,.finder-item,.finder-list-row,.desktop-object";
 
 function initDragAndDrop() {
-  document.addEventListener("pointerdown", (event) => {
+  document.addEventListener("pointerdown", (/** @type {any} */ event) => {
     const target = event.button ? null : event.target.closest?.(finderDragSources);
     if (!target || event.target.closest("input,textarea,select,[contenteditable],.title-bar,.resize-handle,.grow-box")) return;
+    /** @type {any} */
     const pending = window.AISystem6FinderDragPending = {
       pointerId: event.pointerId, x: event.clientX, y: event.clientY, t: Date.now(), target,
       pointerType: event.pointerType, altKey: event.altKey, metaKey: event.metaKey, ctrlKey: event.ctrlKey, shiftKey: event.shiftKey,
@@ -20,19 +22,20 @@ function initDragAndDrop() {
     };
     document.addEventListener("pointerup", release, true);
     document.addEventListener("pointercancel", release, true);
-    ensureFinderDragModule().then(() => window.AISystem6FinderDrag.adopt(pending)).catch(() => {});
+    window.AISystem6LazyLoader.ensureFinderDragModule().then(() => window.AISystem6FinderDrag.adopt(pending)).catch(() => {});
   }, true);
-  const prefetchFinderDrag = (event) => {
+  const prefetchFinderDrag = (/** @type {any} */ event) => {
     if (!event.target.closest?.(finderDragSources)) return;
     document.removeEventListener("pointerover", prefetchFinderDrag);
-    ensureFinderDragModule().catch(() => {});
+    window.AISystem6LazyLoader.ensureFinderDragModule().catch(() => {});
   };
   document.addEventListener("pointerover", prefetchFinderDrag);
 
-  document.addEventListener("dragstart", (event) => {
+  document.addEventListener("dragstart", (/** @type {any} */ event) => {
     const target = event.target.closest("[data-drag-type]");
     if (!target) return;
 
+    /** @type {any} */
     const dragData = {
       type: target.dataset.dragType,
       id: target.dataset.id,
@@ -50,7 +53,7 @@ function initDragAndDrop() {
         selectedProjectCdItemIds.add(target.dataset.id);
         renderProjectCd();
       }
-      dragData.ids = getSelectedProjectCdItems().map((item) => item.id);
+      dragData.ids = window.AISystem6ExportImport.getSelectedProjectCdItems().map((/** @type {any} */ item) => item.id);
     }
 
     if (target.dataset.dragType === "scrap" && target.dataset.id) {
@@ -60,7 +63,7 @@ function initDragAndDrop() {
         selectedScrapId = target.dataset.id;
         renderScraps();
       }
-      dragData.ids = getSelectedScraps().map((scrap) => scrap.id);
+      dragData.ids = getSelectedScraps().map((/** @type {any} */ scrap) => scrap.id);
     }
     window.AISystem6FinderDrag?.prepareHtml5Drag?.(target, dragData);
 
@@ -80,7 +83,7 @@ function initDragAndDrop() {
     setTimeout(() => target.classList.add("is-dragging"), 0);
   });
 
-  document.addEventListener("dragend", (event) => {
+  document.addEventListener("dragend", (/** @type {any} */ event) => {
     const target = event.target.closest("[data-drag-type]");
     if (target) target.classList.remove("is-dragging");
     clearAllDropHitFeedback();
@@ -91,14 +94,14 @@ function initDragAndDrop() {
   // browsers only repeat dragover while the pointer keeps moving, so arming
   // the spring timer here (and again on dragover) makes a stationary hover
   // open the folder after the delay.
-  document.addEventListener("dragenter", (event) => {
+  document.addEventListener("dragenter", (/** @type {any} */ event) => {
     const dropTarget = event.target.closest("[data-drop-target]");
     if (dropTarget && dropTarget.dataset.dropTarget === "document-folder") {
       window.AISystem6FinderDrag?.springHover(dropTarget);
     }
   });
 
-  document.addEventListener("dragover", (event) => {
+  document.addEventListener("dragover", (/** @type {any} */ event) => {
     const dropTarget = event.target.closest("[data-drop-target]");
     if (dropTarget) {
       // A drop inside a window belongs to that window, not the desktop behind it.
@@ -126,7 +129,7 @@ function initDragAndDrop() {
           .then(() => {
             window.AISystem6FinderObjects?.handleEditorInsertDragOver?.(dropTarget, event);
           })
-          .catch((error) => console.warn("Finder Objects failed to load.", error));
+          .catch((/** @type {any} */ error) => console.warn("Finder Objects failed to load.", error));
         return;
       }
       if (dropTarget.dataset.dropTarget === "document-folder") {
@@ -145,7 +148,7 @@ function initDragAndDrop() {
     }
   });
 
-  document.addEventListener("dragleave", (event) => {
+  document.addEventListener("dragleave", (/** @type {any} */ event) => {
     const dropTarget = event.target.closest("[data-drop-target]");
     if (dropTarget) {
       const rect = dropTarget.getBoundingClientRect();
@@ -157,7 +160,7 @@ function initDragAndDrop() {
     }
   });
 
-  document.addEventListener("drop", async (event) => {
+  document.addEventListener("drop", async (/** @type {any} */ event) => {
     const dropTarget = event.target.closest("[data-drop-target]");
     if (dropTarget) {
       if (dropTarget.dataset.dropTarget === "desktop" && event.target.closest(".window")) return;
@@ -183,7 +186,7 @@ function initDragAndDrop() {
         // target just did nothing. friendlyErrorDetail keeps this honest
         // instead of showing whatever internal message the handler threw.
         console.error("Drop failed", e);
-        setStatus(t("drop_failed", friendlyErrorDetail(e)));
+        setStatus(tr("drop_failed", friendlyErrorDetail(e)));
       }
     }
   });
@@ -191,6 +194,12 @@ function initDragAndDrop() {
   initExternalDropSafetyNet();
 }
 
+/**
+ * @param {any} [dropTarget]
+ * @param {any} [dragData]
+ * @param {any} [event]
+ * @returns {any}
+ */
 function dispatchInternalDrop(dropTarget, dragData, event) {
   const dropTargetType = dropTarget.dataset.dropTarget;
   const springTargetFolderId = (dropTargetType === "document-folder" || dropTargetType === "document-current-folder")
@@ -204,31 +213,31 @@ function dispatchInternalDrop(dropTarget, dragData, event) {
       ? handleDropToTrash(dragData)
       : handleDropToProject(dragData, dropTarget.id === "active-project-drop-target" ? activeProjectId : dropTarget.dataset.projectId, dropTarget.dataset.ejected === "true");
     if (window.AISystem6FinderDragLoaded) drop();
-    else ensureFinderDragModule().then(drop, (error) => setStatus(t("drop_failed", friendlyErrorDetail(error))));
+    else window.AISystem6LazyLoader.ensureFinderDragModule().then(drop, (/** @type {any} */ error) => setStatus(tr("drop_failed", friendlyErrorDetail(error))));
   } else if (dropTargetType === "scrap") {
     // Scrapbook is for outside pictures; an internal Finder object has its
     // own home and must not vanish into a silent refuse.
-    setStatus(t("external_drop_scrap_needs_picture"));
+    setStatus(tr("external_drop_scrap_needs_picture"));
   } else if (dropTargetType === "file-floppy") {
-    setStatus(t("external_drop_floppy_needs_file"));
+    setStatus(tr("external_drop_floppy_needs_file"));
   } else if (dropTargetType === "droplet") {
     withScripting(() => runDropletDrop(dropTarget.dataset.dropletAction || "", dragData));
   } else if (dropTargetType === "desktop") {
     if (dragData.type === "control-strip-module") return;
-    withFinderObjects(() => createClippingFile({ ...dragData, folderId: null }));
+    withFinderObjects(() => window.AISystem6FinderObjects?.createClippingFile({ ...dragData, folderId: null }));
   } else if (dropTargetType === "control-strip") {
     if (dragData.type === "control-strip-module" && typeof window.AISystem6ControlStrip?.handleModuleDrop === "function") {
       window.AISystem6ControlStrip.handleModuleDrop(dragData, event);
     }
   } else if (dropTargetType === "editor-insert") {
-    withFinderObjects(() => insertClippingIntoEditor(dropTarget, dragData, event));
+    withFinderObjects(() => window.AISystem6FinderObjects?.insertClippingIntoEditor(dropTarget, dragData, event));
   } else if (dropTargetType === "document-folder" || dropTargetType === "document-current-folder") {
     handleDropToDocumentFolder(dragData, springTargetFolderId);
   } else if (dropTargetType === "clio-attachment") {
-    if (dragData.type === "clipping-selection") withFinderObjects(() => { const clipping = createClippingFile({ ...dragData, folderId: null }); if (clipping) attachProjectFileToNextClioTalkRun(clipping.id); });
+    if (dragData.type === "clipping-selection") withFinderObjects(() => { const clipping = window.AISystem6FinderObjects?.createClippingFile({ ...dragData, folderId: null }); if (clipping) window.AISystem6DocumentsChat.attachProjectFileToNextClioTalkRun(clipping.id); });
     else {
-      const fileIds = Array.isArray(dragData.items) ? dragData.items.filter((item) => item.type === "file").map((item) => item.id) : (dragData.type === "file" && dragData.id ? [dragData.id] : []);
-      fileIds.slice(0, 6).forEach((fileId) => attachProjectFileToNextClioTalkRun(fileId));
+      const fileIds = Array.isArray(dragData.items) ? dragData.items.filter((/** @type {any} */ item) => item.type === "file").map((/** @type {any} */ item) => item.id) : (dragData.type === "file" && dragData.id ? [dragData.id] : []);
+      fileIds.slice(0, 6).forEach((/** @type {any} */ fileId) => window.AISystem6DocumentsChat.attachProjectFileToNextClioTalkRun(fileId));
     }
   }
 }
@@ -241,6 +250,10 @@ const externalDropTargets = new Set(["desktop", "editor-insert", "clio-attachmen
 // window, so a hit on the tray means the handler exists.
 externalDropTargets.add("wensi-photos");
 
+/**
+ * @param {any} [dropTargetType]
+ * @returns {any}
+ */
 function externalDropTargetAccepts(dropTargetType) {
   return externalDropTargets.has(dropTargetType);
 }
@@ -249,6 +262,11 @@ function externalDropTargetAccepts(dropTargetType) {
 // Scrap and File Floppy accept only real files; text/link drags refuse in place
 // with a visible reject hit. Editable surfaces accept files; bare text keeps the
 // browser caret and is not a dashed accept frame here.
+/**
+ * @param {any} [dropTargetType]
+ * @param {any} [event]
+ * @returns {any}
+ */
 function externalDropHitKind(dropTargetType, event) {
   if (!externalDropTargetAccepts(dropTargetType)) return "reject";
   if (dropTargetType === "desktop") return "accept";
@@ -261,17 +279,25 @@ function externalDropHitKind(dropTargetType, event) {
   return "reject";
 }
 
+/**
+ * @param {any} [el]
+ * @returns {any}
+ */
 function clearDropHitFeedback(el) {
   if (!el?.classList) return;
   el.classList.remove("is-drag-over", "is-drop-reject");
 }
 
 function clearAllDropHitFeedback() {
-  document.querySelectorAll(".is-drag-over, .is-drop-reject").forEach((el) => {
+  document.querySelectorAll(".is-drag-over, .is-drop-reject").forEach((/** @type {any} */ el) => {
     el.classList.remove("is-drag-over", "is-drop-reject");
   });
 }
 
+/**
+ * @param {any} [el]
+ * @returns {any}
+ */
 function markDropHitAccept(el) {
   if (!el?.classList) return;
   el.classList.remove("is-drop-reject");
@@ -281,6 +307,10 @@ function markDropHitAccept(el) {
 let lastDropRejectStatusKey = "";
 let lastDropRejectStatusAt = 0;
 
+/**
+ * @param {any} [el]
+ * @returns {any}
+ */
 function markDropHitReject(el) {
   if (!el?.classList) return;
   el.classList.remove("is-drag-over");
@@ -293,14 +323,19 @@ function markDropHitReject(el) {
     : kind === "file-floppy"
       ? "external_drop_floppy_needs_file"
       : "";
-  if (!reasonKey || typeof t !== "function" || typeof setStatus !== "function") return;
+  if (!reasonKey || typeof tr !== "function" || typeof setStatus !== "function") return;
   const now = Date.now();
   if (reasonKey === lastDropRejectStatusKey && now - lastDropRejectStatusAt < 1600) return;
   lastDropRejectStatusKey = reasonKey;
   lastDropRejectStatusAt = now;
-  setStatus(t(reasonKey));
+  setStatus(tr(reasonKey));
 }
 
+/**
+ * @param {any} [event]
+ * @param {any} [dropTargetType]
+ * @returns {Promise<any>}
+ */
 async function handleExternalDropOnTarget(event, dropTargetType) {
   if (dropTargetType === "desktop") {
     event.preventDefault();
@@ -312,7 +347,7 @@ async function handleExternalDropOnTarget(event, dropTargetType) {
     // and links still belong on the desktop router, not this volume.
     if (!externalDropHasFiles(event)) {
       event.preventDefault();
-      setStatus(t("external_drop_floppy_needs_file"));
+      setStatus(tr("external_drop_floppy_needs_file"));
       return false;
     }
     event.preventDefault();
@@ -327,7 +362,7 @@ async function handleExternalDropOnTarget(event, dropTargetType) {
     if (pictures.length && typeof clipPictureToScrapbook === "function") {
       return clipPictureToScrapbook(pictures);
     }
-    setStatus(t("external_drop_scrap_needs_picture"));
+    setStatus(tr("external_drop_scrap_needs_picture"));
     return false;
   }
 
@@ -374,7 +409,8 @@ async function handleExternalDropOnTarget(event, dropTargetType) {
 // A drag that ended while the engine was loading must not begin its session late.
 let springAsk = 0;
 window.AISystem6DragDrop = {
-  beginSpringFolderSession: (dragData, ask = ++springAsk) => ensureFinderDragModule().then(() => ask === springAsk && window.AISystem6FinderDrag.beginSpringFolderSession(dragData)).catch(() => false),
+  // @ts-expect-error the on-demand begin hook is pinned by the spring-loaded-folders contract
+  beginSpringFolderSession: (dragData, ask = ++springAsk) => window.AISystem6LazyLoader.ensureFinderDragModule().then(() => ask === springAsk && window.AISystem6FinderDrag.beginSpringFolderSession(dragData)).catch(() => false),
   endSpringFolderSession: () => ++springAsk && window.AISystem6FinderDrag?.endSpringFolderSession() || false,
   getSpringFolderState: () => window.AISystem6FinderDrag?.getSpringFolderState() || null,
 };

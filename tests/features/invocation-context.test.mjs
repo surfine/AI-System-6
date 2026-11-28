@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
 import { randomUUID } from "node:crypto";
 import { createFeatureTest, parseJsSource, read } from "../helpers/feature-test-harness.mjs";
@@ -80,7 +81,8 @@ const sandbox = vm.createContext({
   clioTalkReadingTrace: () => [], clioTalkProposedManuscriptPatch: () => null,
   clioProductHelpActions: () => [], cloneClioRunManifest: (manifest) => JSON.parse(JSON.stringify(manifest)),
   getClioTalkPromptFileDescriptors: () => [],
-});
+})
+installTrBridge(sandbox);;
 vm.runInContext(functions(chat, [
   "clioTaskSnapshot", "createClioTaskInvocation", "assertClioTaskInvocationActive", "updateClioTaskInvocation",
   "recordContextLoadout", "buildPayload", "fetchModelPayload", "requestModelResponse", "sendLocalModelTask",

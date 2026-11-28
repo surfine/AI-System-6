@@ -1,10 +1,12 @@
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 // The edit kernel: the shared history every editor on the desk records into,
 // run as written in a bare context.
 const test = createFeatureTest("edit-kernel");
-const context = vm.createContext({ window: {}, TextEncoder, TextDecoder, atob, btoa });
+const context = vm.createContext({ window: {}, TextEncoder, TextDecoder, atob, btoa })
+installTrBridge(context);;
 vm.runInContext(read("app/core/edit-history.js"), context);
 const { createEditHistory } = context.window.AISystem6EditHistory;
 const eq = (actual, expected, message) => test.assert(JSON.stringify(actual) === JSON.stringify(expected), `${message} (got ${JSON.stringify(actual)})`);
@@ -216,20 +218,108 @@ const editRouting = read("app/features/documents-chat.js");
 test.assertIncludes(windowManager, "function registerEditHistory(windowName, history)", "windows register their history by name");
 test.assertIncludes(windowManager, '"undo": hasEditableFocus || isTeachText || isAssistant || !!editHistoryFor(winName)?.canUndo()', "Undo is live while the window's history has a step");
 test.assertIncludes(editRouting, "editHistoryFor()", "Edit > Undo / Redo reach the registered history when no field is the target");
-test.assertIncludes(windowManager, "t(`${command}_step`, t(step, ...args))", "the menu names the step it would take back");
-for (const file of ["app/features/clio-stage.js", "app/features/clio-chart.js"]) {
+test.assertIncludes(windowManager, "tr(`${command}_step`, tr(step, ...args))", "the menu names the step it would take back");
+for (const file of ["packages/desk-islands/src/windows/clio-stage/window.ts", "packages/desk-islands/src/windows/clio-chart/window.ts"]) {
   test.assertIncludes(read(file), "registerEditHistory(", `${file} registers its history`);
 }
 // Every embed kind has an editor on ClioStage, and every original an embed can
-// link back to has a reader for Sync.
-const stageSource = read("app/features/clio-stage.js");
-const editors = stageSource.slice(stageSource.indexOf("const CLIO_STAGE_EMBED_EDITORS"), stageSource.indexOf("// Which embed a double-clicked picture is"));
-for (const kind of ["diagram", "chart", "cover", "sketch"]) test.assertMatches(editors, new RegExp(`\\n  ${kind}: async`), `ClioStage opens a ${kind} embed in its editor`);
-const sources = stageSource.slice(stageSource.indexOf("const CLIO_STAGE_EMBED_SOURCES"), stageSource.indexOf("async function clioStageCheckEmbedSources"));
-for (const app of ["clioChart", "docMap", "clioProject", "clioPaint", "liquidCover"]) test.assertMatches(sources, new RegExp(`\\n  ${app}: async`), `a copy from ${app} can be checked against its original`);
-test.assertIncludes(read("app/features/liquid-cover.js"), 'embeds.embedMarkdown({ kind: "cover"', "Cover Glass sends a cover as an editable copy");
-test.assertIncludes(read("app/features/liquid-cover.js"), "if (!(await saveCover())) return false;", "and saves it first, so the pictures the copy points at are kept");
-test.assertIncludes(read("app/features/clio-paint.js"), 'embeds.embedMarkdown({ kind: "sketch"', "ClioPaint sends a sketch as an editable copy");
+// link back to has a reader for Sync. Run on the booted desk (tests/helpers/clio-stage-desk.mjs).
+{
+  const { bootClioStageDesk } = await import("../helpers/clio-stage-desk.mjs");
+  const desk = await bootClioStageDesk();
+  const { w: dw, doc: ddoc, vm: dvm } = desk;
+  const kit = dw.AISystem6EditEmbeds;
+  const stageDeck = (block) => `---\nmarp: true\n---\n\n# T\n\n${block}\n\n---\n\n# U\n`;
+  const windowOpen = (name) => !ddoc.querySelector(`[data-window="${name}"]`).classList.contains("is-hidden");
+  const undoLabel = () => dvm.run("AISystem6ClioStage.auditContext().state.history.undoLabel()");
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
+  const flow = (label) => ({ kind: "flow", nodes: [{ id: "n1", label, x: 10, y: 10 }], edges: [], groups: [] });
+  await dw.AISystem6LazyLoader.ensureClioChartModule();
+
+  // editors: a double-click on a picture opens its embed in the app that drew it, and an edit there redraws the picture.
+  await desk.openDeck(stageDeck(kit.embedMarkdown({ kind: "diagram", alt: "d", svg: "<svg>one</svg>", data: flow("A") })));
+  const diagramDeck = desk.state().source.markdown;
+  test.assert(!windowOpen("clioChart"), "(setup) the chart window starts closed");
+  eq(await dw.AISystem6ClioStage.editPageDrawing(0), true, "ClioStage opens a diagram embed in its editor");
+  test.assert(windowOpen("clioChart") && dw.AISystem6ClioDiagram.current().nodes[0].label === "A", "the diagram is open in ClioChart with the copy's own data");
+  dw.AISystem6ClioDiagram.replace(flow("B"));
+  const redrawn = kit.parseEmbeds(desk.state().source.markdown);
+  test.assert(redrawn.length === 1 && redrawn[0].data.nodes[0].label === "B" && desk.state().source.markdown.includes("# U") && desk.state().source.markdown !== diagramDeck,
+    "editing the drawing on the canvas redraws the picture on that page and leaves the other page alone");
+  eq(undoLabel(), "edit_step_drawing", "as one named deck step");
+  dw.AISystem6ClioStage.undo();
+  eq(desk.state().source.markdown, diagramDeck, "that one Undo puts the page back exactly");
+  await desk.openDeck(stageDeck(kit.embedMarkdown({ kind: "chart", alt: "c", svg: "<svg>chart</svg>", data: { markdown: "| Year | Sales |\n|---|---|\n| 2021 | 10 |\n| 2022 | 14 |\n| 2023 | 19 |" } })));
+  ddoc.querySelector('[data-window="clioChart"]').classList.add("is-hidden");
+  eq(await dw.AISystem6ClioStage.editPageDrawing(0), true, "ClioStage opens a chart embed in its editor");
+  await settle();
+  test.assert(windowOpen("clioChart"), "and the chart window is up with it");
+  await desk.openDeck(stageDeck("![plain picture](data:image/png;base64,AAAA)"));
+  eq(await dw.AISystem6ClioStage.editPageDrawing(0), false, "a picture that is not an embed opens no editor");
+
+  // sources: a copy whose original moved on says so under the page, naming the app, and Sync takes the original.
+  const original = flow("OLD");
+  dvm.run(`chatFiles.push({ id: "dia-1", name: "d.md", type: "text", clioDiagram: ${JSON.stringify(flow("NEW"))} })`);
+  const copyOf = (app, fileId, data) => stageDeck(kit.embedMarkdown({ kind: "diagram", alt: "d", svg: "<svg>copy</svg>", data, source: { app, fileId, rev: kit.contentRev(data) } }));
+  const syncBar = () => desk.viewport().querySelector(".clio-stage-embed-sync");
+  await desk.openDeck(copyOf("clioChart", "dia-1", original));
+  await settle();
+  test.assert(syncBar() && syncBar().textContent.includes(dvm.run('tr("clio_stage_embed_app_clioChart")')) && syncBar().querySelectorAll("button").length === 2, "a copy from ClioChart whose original changed offers Sync and Keep");
+  [...syncBar().querySelectorAll("button")].find((button) => button.textContent === dvm.run('tr("clio_stage_embed_sync")')).dispatchEvent(new dw.Event("click"));
+  eq(kit.parseEmbeds(desk.state().source.markdown)[0].data.nodes[0].label, "NEW", "Sync takes the original's drawing");
+  eq(undoLabel(), "edit_step_sync", "as one named step");
+  await desk.openDeck(copyOf("clioChart", "dia-1", flow("NEW")));
+  await settle();
+  eq(syncBar(), null, "a copy that still matches its original says nothing");
+  dvm.run(`chatFiles.push({ id: "cover-1", name: "c", type: "text", artifactKind: "cover", cover: { v: 2 } })`);
+  await desk.openDeck(stageDeck(kit.embedMarkdown({ kind: "cover", alt: "c", png: "data:image/png;base64,AAAA", data: { doc: { v: 1 } }, source: { app: "liquidCover", fileId: "cover-1", rev: kit.contentRev({ v: 1 }) } })));
+  await settle();
+  test.assert(syncBar() && syncBar().textContent.includes(dvm.run('tr("clio_stage_embed_app_liquidCover")')), "a copy from Cover Glass whose original changed says so");
+  for (const app of ["clioChart", "docMap", "liquidCover", "clioPaint", "clioProject"]) {
+    await desk.openDeck(copyOf(app, "no-such-original", flow("X")));
+    await settle();
+    test.assert(syncBar() && syncBar().textContent.includes(dvm.run(`tr("clio_stage_embed_app_${app}")`)) && syncBar().querySelectorAll("button").length === 0,
+      `a copy from ${app} whose original is gone says the original is missing (it can be checked against ${app}'s original)`);
+  }
+}
+// The Cover Glass and ClioPaint editors need a WebGL renderer and a canvas decoder the Node-hosted desk does not
+// have, so their dispatch entries are exercised in a real browser instead:
+// tests/e2e/clio-stage-embed-editors.spec.mjs double-clicks an embedded cover
+// and an embedded sketch and holds the editors to their own windows (P060).
+// Cover Glass sending a cover as an editable copy (and saving it first) is measured in a real Chromium by
+// tests/e2e/lane1-tail-stickies-cover.spec.mjs: the cover needs a WebGL renderer to make its picture.
+{
+  // ClioPaint sends a sketch to ClioStage as an editable copy: the booted window, the real ClioStage.
+  const { bootClioPaintDesk } = await import("../helpers/clio-paint-desk.mjs");
+  const paint = await bootClioPaintDesk();
+  // ClioStage mounts its printed page in a shadow root and asks elements for client rects: the page
+  // world has neither (the same stand-ins tests/helpers/clio-stage-desk.mjs documents).
+  const isShimNode = (value) => !!value && typeof value === "object" && (typeof value.tagName === "string" || typeof value.nodeType === "number");
+  Object.defineProperty(paint.w.Node, Symbol.hasInstance, { value: isShimNode });
+  const createElement = paint.doc.createElement;
+  paint.doc.createElement = (tag) => {
+    const el = createElement(tag);
+    if (typeof el.getClientRects !== "function") el.getClientRects = () => [];
+    return el;
+  };
+  const proto = Object.getPrototypeOf(paint.doc.createElement("div"));
+  if (!proto.attachShadow) proto.attachShadow = function attachShadow() { const root = paint.doc.createElement("div"); this.shadowRoot = root; return root; };
+  const embedsOf = () => paint.w.AISystem6EditEmbeds.parseEmbeds(paint.w.AISystem6ClioStage.auditContext().state.source.markdown);
+  await paint.drag([10, 10], [30, 10]);
+  test.assert(await paint.w.sendClioPaintToStage() === true, "an unsaved sketch can be sent to ClioStage");
+  const unsaved = embedsOf();
+  test.assert(unsaved.length === 1 && unsaved[0].kind === "sketch" && unsaved[0].source === null && /^data:image\/png/.test(unsaved[0].data.png), "ClioPaint sends a sketch as an editable copy: one sketch embed carrying its picture, with no original while it is unsaved");
+  test.assert(await paint.api().save() === true, "the sketch saves");
+  // ClioStage holds the first copy as an unsaved draft: a second send asks before replacing it.
+  const sendAgain = paint.w.sendClioPaintToStage();
+  await paint.settle(20);
+  test.assert(paint.question().open, "sending a second copy asks before discarding the first");
+  await paint.question().answer("yes");
+  test.assert(await sendAgain === true, "a saved sketch can be sent too");
+  const saved = embedsOf();
+  const record = paint.attachments()[0];
+  test.assert(saved.length === 1 && saved[0].source?.app === "clioPaint" && saved[0].source.fileId === record.id, "and its copy points back at the saved picture as its original");
+}
 test.assertNotIncludes(read("app/features/clio-diagram.js"), 'event.key.toLowerCase() === "z"', "the canvas no longer answers ⌘Z itself; the Edit menu's one route does");
 
 test.finish();

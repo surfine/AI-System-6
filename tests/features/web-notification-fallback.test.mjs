@@ -39,10 +39,11 @@ const outcome = await vmw.run(`
 
     // A reader who clicks the notification lands where it points.
     const opened = [];
-    const realOpenWindow = openWindow;
-    openWindow = function (name) { opened.push(name); return realOpenWindow.apply(this, arguments); };
+    const realManager = window.AISystem6WindowManager;
+    const realOpenWindow = realManager.openWindow;
+    window.AISystem6WindowManager = { ...realManager, openWindow: function (name) { opened.push(name); return realOpenWindow.apply(this, arguments); } };
     if (Notification.last?.onclick) Notification.last.onclick();
-    openWindow = realOpenWindow;
+    window.AISystem6WindowManager = realManager;
     return { hiddenShown, visibleShown, asked: asked.length, shown, opened };
   })()
 `);

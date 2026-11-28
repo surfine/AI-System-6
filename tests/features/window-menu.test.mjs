@@ -10,9 +10,14 @@
 import vm from "node:vm";
 import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
 
 const test = createFeatureTest("window-menu");
 const menus = read("app/data/menus.js");
+// menus.js keeps its names private now; the contracts below read the menu sets
+// and menuSetForApp themselves, so the module body runs at the top level of the
+// raw VM (unwrapSeamModule), the way a browser ran it before it was wrapped.
+const menusBody = unwrapSeamModule(menus);
 const entry = read("app/core/windowshade-entry.js");
 const windows = read("app/core/window-manager.js");
 const enText = read("app/data/translations-en.js");
@@ -24,7 +29,7 @@ const registryWindow = {};
 vm.runInNewContext(read("app/core/theme-registry.js"), { window: registryWindow });
 const menuContext = { document: {}, activeAppId: "finder", window: registryWindow };
 vm.runInNewContext(
-  `${menus}\nglobalThis.__menuSets = applicationMenuSets; globalThis.__menuSetForApp = menuSetForApp;`,
+  `${menusBody}\nglobalThis.__menuSets = applicationMenuSets; globalThis.__menuSetForApp = menuSetForApp;`,
   menuContext,
 );
 const menuSets = menuContext.__menuSets;
@@ -223,7 +228,7 @@ narrow = false;
 if (!h.context.AISystem6NextstepMenus) h.run(read("app/core/nextstep-menus.js"));
 h.context.AISystem6NextstepMenus.sync();
 await Promise.resolve();
-const nextstepWindows = [...h.document.querySelectorAll(".nextstep-menu-palette button")].find((button) => button.getAttribute("aria-label") === h.context.t("nextstep_windows"));
+const nextstepWindows = [...h.document.querySelectorAll(".nextstep-menu-palette button")].find((button) => button.getAttribute("aria-label") === h.context.tr("nextstep_windows"));
 test.assert(Boolean(nextstepWindows), "NeXTSTEP wide view renders its own Windows submenu");
 nextstepWindows?.dispatchEvent({ type: "click", stopPropagation() {} });
 const nextstepBrowse = h.document.querySelector('[data-nextstep-action="window-browse"]');
@@ -293,8 +298,8 @@ test.assertIncludes(
 // availability window-manager already answers for, so they are checked there.
 // A submenu trigger and the window list are not commands at all: the trigger
 // opens rows, and the list's rows carry their own window-list-row action.
-const applicationHandlers = typeof h.context.getApplicationActionHandlers === "function"
-  ? h.context.getApplicationActionHandlers()
+const applicationHandlers = typeof h.context.AISystem6Actions.getApplicationActionHandlers === "function"
+  ? h.context.AISystem6Actions.getApplicationActionHandlers()
   : {};
 for (const [action] of expectedItems) {
   if (action.startsWith("submenu:") || action === "window-list") continue;

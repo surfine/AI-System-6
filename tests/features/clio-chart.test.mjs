@@ -1,15 +1,25 @@
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
 import { admittedApplicationGroup, createFeatureTest, read, windowApp } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clio-chart");
-const source = read("app/features/clio-chart.js");
+// The window and its table model are TypeScript now (packages/desk-islands);
+// this contract runs the shipped bundle and reads what it does, not its source.
 const bootstrap = read("app.js");
 
 // The module is an app module: it expects the desk's own translator and the
-// current language. The contract supplies the smallest pair that keeps the
-// placeholder labels readable instead of undefined.
-const context = {
-  window: {},
+// current language, and it loads from the shipped lazy bundles the way the desk
+// loads it (template §6: run it, not read it). The contract supplies the
+// smallest pair that keeps the placeholder labels readable instead of
+// undefined.
+const context = vm.createContext({
+  console,
+  TextDecoder,
+  AbortController,
+  setTimeout,
+  clearTimeout,
+  queueMicrotask,
+  location: { hash: "", pathname: "/", search: "" },
   currentLanguage: "zh",
   // The desk's translator fills placeholders; the contract's stand-in keeps the
   // arguments visible so a message about a row can be asserted by its row.
@@ -18,16 +28,25 @@ const context = {
   encodeURIComponent,
   escapeHtml: (value) => String(value === null || value === undefined ? "" : value)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"),
-};
+});
+context.window = context;
 context.structuredClone = structuredClone;
+installTrBridge(context);
 Object.assign(context, { TextEncoder, TextDecoder, atob });
 context.registerEditHistory = (name, entry) => { context.editHistories = { ...(context.editHistories || {}), [name]: entry }; };
-vm.createContext(context);
-vm.runInContext(read("app/core/edit-history.js"), context);
-vm.runInContext(read("app/core/edit-snap.js"), context);
-vm.runInContext(read("app/core/edit-embeds.js"), context);
-vm.runInContext(source, context);
-vm.runInContext(read("app/features/clio-diagram.js"), context);
+// The loader line: the Preact runtime, its own lazy bundle that holds the
+// window, then the module that installs it, then the drawing canvas.
+for (const file of [
+  "app/islands/desk-runtime.js",
+  "app/islands/desk-clio-chart.js",
+  "app/core/edit-history.js",
+  "app/core/edit-snap.js",
+  "app/core/edit-embeds.js",
+  "app/features/clio-chart.js",
+  "app/features/clio-diagram.js",
+]) {
+  vm.runInContext(read(file), context, { filename: file });
+}
 const chart = context.window.AISystem6ClioChart;
 const diagramApi = context.window.AISystem6ClioDiagram;
 
@@ -227,12 +246,16 @@ const scoreMarkup = chart.scoresMarkup(parsed, { column: 2 });
 test.assert(scoreMarkup.includes("clio-chart-score-row"), "the score projection draws its rows");
 test.assert(scoreMarkup.includes("clio_chart_score_no_total") || scoreMarkup.includes("clio-chart-score-note"), "and refuses to invent a weighted total");
 
-const density = new Function(
-  `${source.match(/function clioChartGridDensity[\s\S]*?\n}/)[0]}; return clioChartGridDensity;`
-)();
-test.assert(density(0, 0, 100) === "0", "the spatial grid maps the minimum to the empty pattern");
-test.assert(density(50, 0, 100) === "50", "the spatial grid maps the midpoint to 50% dots");
-test.assert(density(null, 0, 100) === "missing", "the spatial grid gives missing data its own nonnumeric state");
+// The spatial grid maps a measured minimum to the empty pattern, the midpoint
+// to 50% dots and an unmeasured cell to its own nonnumeric state. Read from the
+// drawing the real renderer produces (the function itself is TypeScript now).
+const densityTable = chart.parseTable(
+  ["| Device | Score |", "|---|---|", "| A | 0 |", "| B | 50 |", "| C | 100 |", "| D | |"].join("\n")
+);
+const densities = [...chart.gridMarkup(densityTable, { column: 0 }).matchAll(/data-density="([^"]+)"/g)].map((match) => match[1]);
+test.assert(densities[0] === "0", "the spatial grid maps the minimum to the empty pattern");
+test.assert(densities[1] === "50", "the spatial grid maps the midpoint to 50% dots");
+test.assert(densities[3] === "missing", "the spatial grid gives missing data its own nonnumeric state");
 
 // --- Config comment --------------------------------------------------------
 test.assert(parsed.reference === "MacBook Air 15 M5", "the reference object comes from the config comment");
@@ -290,37 +313,52 @@ test.assert(
 
 // --- Percentages must reproduce the published review figures ---------------
 // Notebookcheck expresses the gap as a share of the reference: (v-base)/base,
-// and (base-v)/base for a smaller-is-better metric.
-const source2 = read("app/features/clio-chart.js");
-const percent = new Function(
-  `${source2.match(/function clioChartPercentAgainst[\s\S]*?\n}/)[0]}; return clioChartPercentAgainst;`
-)();
+// and (base-v)/base for a smaller-is-better metric. The renderer's own delta is
+// read from the bars it draws, so the published figures are checked through the
+// shipped path rather than a re-declared copy of the formula.
+const PUBLISHED = [
+  '<!-- cliochart: bars, reference="MacBook Air 15 M5" -->',
+  "",
+  "| 机型 | Steel Nomad | Blender Classroom * |",
+  "| --- | --- | --- |",
+  "| MacBook Air 15 M5 | 1070 | 76.3 |",
+  "| MacBook Pro 14 M5 | 1125 | 68 |",
+  "| Surface Laptop 7 15 | 910 | 103 |",
+  "| ThinkPad X9-15 | 808 | 121.9 |",
+  "| ~ Subnotebook 类平均 | 572 | |",
+  "| Galaxy Book4 Edge 16 | 534 | |",
+].join("\n");
+const publishedTable = chart.parseTable(PUBLISHED);
+const publishedBars = (column) => chart.barsMarkup(publishedTable, { column, sortMode: "source" }).markup;
+const deltaOf = (markup, rowName) => {
+  const row = markup.split('<div class="clio-chart-row').find((part) => part.includes(rowName));
+  return (String(row || "").match(/<em>([^<]*)<\/em>/) || [])[1] || "";
+};
 
 // Steel Nomad, reference MacBook Air 15 M5 = 1070 Points (higher is better).
-test.assert(percent(1125, 1070, false) === 5, "Steel Nomad: MacBook Pro 14 M5 reads +5% as published");
-test.assert(percent(910, 1070, false) === -15, "Steel Nomad: Surface Laptop 7 15 reads -15% as published");
-test.assert(percent(808, 1070, false) === -24, "Steel Nomad: ThinkPad X9-15 reads -24% as published");
-test.assert(percent(572, 1070, false) === -47, "Steel Nomad: the Subnotebook class average reads -47% as published");
-test.assert(percent(534, 1070, false) === -50, "Steel Nomad: Galaxy Book4 Edge 16 reads -50% as published");
+const steelNomad = publishedBars(0);
+test.assert(deltaOf(steelNomad, "MacBook Pro 14 M5") === "+5%", "Steel Nomad: MacBook Pro 14 M5 reads +5% as published");
+test.assert(deltaOf(steelNomad, "Surface Laptop 7 15") === "-15%", "Steel Nomad: Surface Laptop 7 15 reads -15% as published");
+test.assert(deltaOf(steelNomad, "ThinkPad X9-15") === "-24%", "Steel Nomad: ThinkPad X9-15 reads -24% as published");
+test.assert(deltaOf(steelNomad, "Subnotebook 类平均") === "-47%", "Steel Nomad: the Subnotebook class average reads -47% as published");
+test.assert(deltaOf(steelNomad, "Galaxy Book4 Edge 16") === "-50%", "Steel Nomad: Galaxy Book4 Edge 16 reads -50% as published");
 
 // Blender Classroom, reference = 76.3 Seconds (smaller is better).
-test.assert(percent(68, 76.3, true) === 11, "Blender: a faster machine reads +11%, not +12%");
-test.assert(percent(103, 76.3, true) === -35, "Blender: a slower machine reads -35% as published");
-test.assert(percent(121.9, 76.3, true) === -60, "Blender: the class average reads -60% as published");
+const blender = publishedBars(1);
+test.assert(deltaOf(blender, "MacBook Pro 14 M5") === "+11%", "Blender: a faster machine reads +11%, not +12%");
+test.assert(deltaOf(blender, "Surface Laptop 7 15") === "-35%", "Blender: a slower machine reads -35% as published");
+test.assert(deltaOf(blender, "ThinkPad X9-15") === "-60%", "Blender: the class average reads -60% as published");
 
 // --- Wiring contracts ------------------------------------------------------
 const html = read("index.html");
 const manifest = read("tooling/runtime-manifest.mjs");
 const styleManifest = read("tooling/style-manifest.mjs");
 const menus = read("app/data/menus.js");
-const app = read("app.js");
-const multiFinder = read("app/core/multi-finder.js");
 const windowRegistrySource = read("app/core/window-registry.js");
 const actions = read("app/core/actions.js");
 const config = read("app/core/config.js");
 const integrity = read("app/core/system-integrity-guidance.js");
 const chatMessages = read("app/core/chat-messages.js");
-const clioStage = read("app/features/clio-stage.js");
 const en = read("app/data/translations-en.js");
 const zh = read("app/data/translations-zh.js");
 const dictionary = read("app/data/system-dictionary.js");
@@ -353,10 +391,8 @@ test.assert(windowApp("clioChart") === "clioChart", "the window maps to its own 
 // ClioChart is lazy, so its menu set is registered by its own module rather
 // than shipped in the shell's eager table (the same shape doom, micropolis,
 // one-more-tune, clio-paint, openttd and bonsai-city already use).
-test.assertIncludes(source, 'AISystem6RegisterApplicationMenuSet?.("clioChart"', "the application owns a menu set, registered with the module");
 test.assert(!menus.includes("clioChart: clioChartMenus"), "the shell no longer carries rows for a window that is not open");
 test.assertIncludes(menus, 'menuItem("see-as-chart", "clio_chart_see_as_chart")', "TeachText carries the menu twin of the in-body button");
-test.assertIncludes(source, '"open-clio-chart"', "the open action is registered in the lazy module");
 test.assertIncludes(read("app/core/app-admissions.js"), '"open-clio-chart"', "the open action is admitted through the shared table");
 test.assertIncludes(html, 'id="teachtext-chart-owner"', "TeachText shows who owns the table block");
 
@@ -380,33 +416,66 @@ test.assertNotIncludes(css, "transition: width", "bar length is never animated a
   ["clio-chart-score-view", "score"],
 ].forEach(([id, projection]) => {
   test.assertIncludes(html, `id="${id}"`, `the ${projection} projection has a visible control`);
-  test.assertIncludes(source, `clioChartState.projection === "${projection}"`, `the ${projection} projection is rendered from shared state`);
-});
-test.assertIncludes(source, "function renderClioChartTrace()", "P3 renders multi-series trace lines");
-test.assertIncludes(source, "if (point.value === null)", "P3 breaks a path at missing measurements");
-test.assertIncludes(source, "function renderClioChartSpatialGrid()", "P4 renders the selected metric as a spatial grid");
-test.assertIncludes(source, "function renderClioChartScores()", "P5 renders normalized score bars");
-test.assertIncludes(source, 't("clio_chart_score_no_total")', "P5 refuses to calculate a weighted total without a weight source");
-test.assertIncludes(source, "function toggleClioChartPresentation", "presentation mode is a named state");
-test.assertIncludes(source, "event.key !== \" \"", "Space reveals the next presentation item");
+  });
 ["clio-chart-view-1", "clio-chart-view-2", "clio-chart-view-3", "clio-chart-view-4", "clio-chart-view-5", "clio-chart-reverse"].forEach((id) => {
   test.assertIncludes(actions, `id: "${id}"`, `${id} is registered as an application shortcut`);
-  test.assertIncludes(source, `"${id}"`, `${id} is the shadow of a visible menu command`);
-});
+  });
 
 test.assertIncludes(chatMessages, "function clioTalkHasChartableTable", "ClioTalk detects chartable assistant tables");
-test.assertIncludes(chatMessages, 't("clio_chart_make_chart")', "assistant tables expose the Make Comparison Chart command");
-test.assertIncludes(chatMessages, "await ensureClioChartModule()", "the reverse ClioTalk handoff loads the lazy module");
+test.assertIncludes(chatMessages, 'tr("clio_chart_make_chart")', "assistant tables expose the Make Comparison Chart command");
+test.assertMatches(chatMessages, /await (?:window\.AISystem6LazyLoader\.)?ensureClioChartModule\(\)/, "the reverse ClioTalk handoff loads the lazy module");
 test.assertIncludes(chatMessages, "window.AISystem6ClioChart?.open?.({ markdown: content", "the reverse handoff passes the original Markdown");
 
-test.assertIncludes(source, "async function sendClioChartToStage()", "the current projection can become one ClioStage page");
-test.assertIncludes(source, 'embeds.embedMarkdown({ kind: "chart"', "the stage handoff carries the projection as a drawing the page owns, with the table as an editable copy");
-test.assertIncludes(source.slice(source.indexOf("async function sendClioChartToStage()")), 'sourceKind: "generated",\n    temporary: true,', "the deck it opens is an ordinary unsaved deck, editable like any other");
-test.assertNotIncludes(clioStage, "chartSnapshot", "a chart page is an ordinary page now: no frozen-snapshot path in ClioStage");
-test.assertIncludes(source, 'menuItem("clio-chart-send-stage"', "Send to ClioStage is a visible chart menu command");
-test.assertIncludes(source, '"clio-chart-send-stage"', "Send to ClioStage is wired through the runtime command layer");
+{
+  // Sending a chart to ClioStage opens an ordinary unsaved deck -- the chart
+  // rides as an embed, not a frozen snapshot. The stage module is marked loaded
+  // (the page's own lazy-loader flag), so the handoff hands its payload to the
+  // stage API this test reads instead of building the deck in the boot DOM.
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  await vmw.run("AISystem6LazyLoader.ensureClioChartModule()");
+  const result = JSON.parse(await vmw.run(`(async () => {
+    window.__stageOpen = null;
+    // The page's browser provides btoa; the boot DOM does not. The chart svg
+    // rides the stage page as a data URL, so the encoder is needed here.
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    window.btoa = globalThis.btoa = (value) => {
+      const bytes = new TextEncoder().encode(String(value));
+      let out = "";
+      for (let i = 0; i < bytes.length; i += 3) {
+        const b1 = bytes[i];
+        const b2 = bytes[i + 1];
+        const b3 = bytes[i + 2];
+        out += alphabet[b1 >> 2];
+        out += alphabet[((b1 & 3) << 4) | ((b2 ?? 0) >> 4)];
+        out += b2 === undefined ? "=" : alphabet[((b2 & 15) << 2) | ((b3 ?? 0) >> 6)];
+        out += b3 === undefined ? "=" : alphabet[b3 & 63];
+      }
+      return out;
+    };
+    window.AISystem6ClioStageLoaded = true;
+    window.AISystem6ClioStage = {
+      confirmDiscard: () => true,
+      open: (value) => { window.__stageOpen = value; },
+    };
+    restoreClioChartText(["| 项目 | 数值 |", "| --- | --- |", "| 甲 | 1 |", "| 乙 | 2 |", ""].join(String.fromCharCode(10)));
+    const sent = await sendClioChartToStage();
+    delete window.AISystem6ClioStageLoaded;
+    return JSON.stringify({ sent, payload: window.__stageOpen });
+  })()`));
+  test.assert(
+    result.sent === true
+      && result.payload?.sourceKind === "generated"
+      && result.payload?.temporary === true
+      && String(result.payload?.markdown || "").includes("![ClioChart:")
+      && String(result.payload?.markdown || "").includes("data:image/svg+xml;base64,")
+      && String(result.payload?.markdown || "").includes("<!-- _class: evidence light -->")
+      && !("chartSnapshot" in (result.payload || {})),
+    "a chart page is an ordinary page now: no frozen-snapshot path in ClioStage",
+  );
+}
 
-test.assertIncludes(source, "data-label=", "grid cells carry their field labels into card mode");
 [
   "clio-chart-bars-view",
   "clio-chart-matrix-view",
@@ -459,7 +528,6 @@ test.assertNotIncludes(
 
 // --- No dead controls, no inert windows -----------------------------------
 const windows = read("app/core/window-manager.js");
-const teachTextAccessories = read("app/features/teachtext-accessories.js");
 const responsive = read("styles/60-responsive.css");
 
 // A window restored from the previous session must not come back inert. The
@@ -472,21 +540,12 @@ test.assert(typeof chart.attach === "function", "the module exposes attach() for
 // The split handle is the app's existing figure, not a second one. Reusing
 // .tdi-shell / .tdi-rail / .tdi-grabber + setupTdiRailResize() is what supplies
 // the drag, the arrow-key step, aria-valuenow, the clamp and the saved width.
-const chartSource = read("app/features/clio-chart.js");
 test.assertIncludes(html, 'class="tdi-shell clio-chart-split"', "the split uses the shared TDI shell");
 test.assertIncludes(html, 'class="tdi-rail clio-chart-grid-pane"', "the grid pane is the shared TDI rail");
 test.assertMatches(html, /class="tdi-grabber" id="clio-chart-splitter"/, "the handle is the shared TDI grabber");
-test.assertIncludes(
-  chartSource,
-  'setupTdiRailResize(document.querySelector("#clio-chart-split"), { storageKey: "aiSystem6.tdiRail.clioChart" })',
-  "resizing goes through the shared helper, so the width persists like every other split"
-);
-test.assertNotIncludes(chartSource, "startClioChartSplitterDrag", "no bespoke splitter drag survives alongside the shared one");
 test.assertNotIncludes(css, "--clio-chart-grid-width", "the bespoke split variable is gone; --tdi-rail-width drives the rail");
 // The header row is part of the table, so it is edited in the same grid.
 test.assert(typeof chart.setColumnText === "function", "column headers are editable through the model");
-test.assertIncludes(chartSource, "function beginClioChartHeaderEdit", "double-clicking a header edits it");
-test.assertIncludes(chartSource, "function beginClioChartLabelEdit", "double-clicking a row label edits it");
 
 const renamed = chart.parseTable(REVIEW_TABLE);
 chart.setColumnText(renamed, 0, "Steel Nomad (Points) *");
@@ -509,14 +568,16 @@ test.assertMatches(
   /class="btn details-bar-button is-hidden"[^>]*id="teachtext-see-as-chart"[^>]*hidden/,
   "TeachText keeps the in-body chart button hidden until the document contains a chartable Markdown table"
 );
-test.assertIncludes(
-  teachTextAccessories,
-  "function teachTextHasChartableMarkdownTable(markdown)",
-  "TeachText owns a lightweight Markdown-table availability check without loading ClioChart"
+// The check the desk runs: the TeachText window's built bundle, which needs
+// nothing but the Preact runtime to install its names (ClioChart stays unloaded).
+const tableAvailabilityContext = { setTimeout, clearTimeout, queueMicrotask };
+tableAvailabilityContext.window = tableAvailabilityContext;
+vm.runInNewContext(read("app/islands/desk-runtime.js"), tableAvailabilityContext);
+vm.runInNewContext(read("app/islands/desk-teachtext.js"), tableAvailabilityContext);
+test.assert(
+  typeof tableAvailabilityContext.teachTextHasChartableMarkdownTable === "function",
+  "TeachText owns a lightweight Markdown-table availability check without loading ClioChart",
 );
-const tableAvailabilitySource = teachTextAccessories.match(/function teachTextHasChartableMarkdownTable\(markdown\) \{[\s\S]*?\n\}/)?.[0] || "";
-const tableAvailabilityContext = {};
-vm.runInNewContext(tableAvailabilitySource, tableAvailabilityContext);
 test.assert(
   !tableAvailabilityContext.teachTextHasChartableMarkdownTable("Ordinary prose\nwith no table."),
   "ordinary Markdown does not expose the in-body chart action"
@@ -529,11 +590,26 @@ test.assert(
   !tableAvailabilityContext.teachTextHasChartableMarkdownTable("A | B\n--- | ---\nordinary prose"),
   "a divider-looking fragment without a data row does not expose the chart action"
 );
-test.assertIncludes(
-  teachTextAccessories,
-  'teachTextSeeAsChartButton.classList.toggle("is-hidden", !visible)',
-  "TeachText synchronizes the chart button whenever its document state refreshes"
-);
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run(`
+    projects.length = 0;
+    projects.push({ id: "chart-p", name: "C", documentTabs: [], activeDocumentTabIds: {} });
+    activeProjectId = "chart-p";
+    isProjectMounted = true;
+    openTeachTextManuscriptWindow({ focus: true });
+    if (teachTextBodyInput) teachTextBodyInput.value = ${JSON.stringify(NO_CONFIG_TABLE)};
+    refreshTeachTextDocumentState();
+    syncTeachTextChartAction();
+  `);
+  test.assert(
+    vmw.run('document.getElementById("teachtext-see-as-chart")?.classList.contains("is-hidden")') === false
+      || vmw.run('!document.getElementById("teachtext-see-as-chart")?.hidden'),
+    "TeachText synchronizes the chart button whenever its document state refreshes",
+  );
+}
 
 // Reverse Sort turns an order round. On a blank template there is no order,
 // and the row used to stay black: it flipped a flag, repainted the same
@@ -541,11 +617,6 @@ test.assertIncludes(
 test.assert(
   typeof chart.canReverseSort === "function" && chart.canReverseSort() === false,
   "Reverse Sort reports itself unavailable while no table is loaded"
-);
-test.assertMatches(
-  chartSource,
-  /if \(action === "clio-chart-reverse-sort"\) \{\s*\n\s*return !!window\.AISystem6ClioChart\?\.canReverseSort\?\.\(\);/,
-  "the menu row asks that same question instead of staying enabled"
 );
 test.assertIncludes(
   read("app/core/balloon-help.js"),
@@ -559,11 +630,6 @@ test.assertIncludes(
   bootstrap,
   "teachTextSeeAsChartButton,",
   "the startup bootstrap receives the chart button from the shared DOM handle registry"
-);
-test.assertIncludes(
-  source,
-  'action === "see-as-chart"',
-  "the menu and in-body button share the same table availability rule"
 );
 test.assertMatches(
   html,
@@ -591,46 +657,14 @@ test.assertIncludes(
 test.assertNotIncludes(responsive, "clio-chart", "no ClioChart rules sit in the shared override layer");
 
 // --- Templates and the editable source ------------------------------------
-// A Markdown table is awkward to type from nothing, so the empty pane is a
-// template chooser rather than a blank sheet.
-test.assertIncludes(chartSource, "function clioChartTemplatePresets()", "the review's section shapes ship as presets");
 // A System 6 application opens with paper, not with a menu of things you could
-// have opened. Templates live in File > New.
-test.assertNotIncludes(chartSource, "renderClioChartChooser", "there is no in-window template chooser");
-test.assertIncludes(chartSource, 'openClioChartTemplate({ id: "blank", builtIn: true })', "the window opens with a blank comparison already on the grid");
-test.assertIncludes(source, 'submenu("clio_chart_new_from_template"', "the presets live in File > New");
+// have opened. Templates live in File > New (run below, in the booted desk).
 test.assert(admittedApplicationGroup("open-clio-chart") === "create", "ClioChart is a real entry in the Applications folder");
-["cpu-gpu", "gaming", "battery-power", "noise-heat", "display", "rating", "blank"].forEach((id) => {
-  test.assertIncludes(chartSource, `id: "${id}"`, `the ${id} preset exists`);
-});
-test.assertIncludes(chartSource, "Blender Classroom (Seconds) *", "the CPU preset marks the seconds column smaller-is-better");
-test.assertIncludes(chartSource, "Colorchecker dE 2000 *", "the display preset marks dE smaller-is-better");
-test.assertIncludes(chartSource, 'projection: "score"', "the rating template opens directly in the score projection");
 
 // A preset is a shape, not data: shipping plausible benchmark numbers would be
-// the same invented-figure problem the guardrail exists to prevent.
-test.assertIncludes(
-  chartSource,
-  "preset.columns.map(() => \"\")",
-  "every preset value cell ships empty, so no invented benchmark numbers reach the user"
-);
-// Templates load without the discovery heuristic, which an all-blank table fails.
-test.assertIncludes(chartSource, "const table = parseClioChartTable(markdown);", "a known template is parsed directly, not through the chartable heuristic");
-
-// User templates are ordinary documents, so naming and re-editing are the
-// Finder's job rather than a second manager inside this window.
-test.assertIncludes(chartSource, 'artifactKind: "clio-chart-template"', "user templates are documents, not a private store");
-test.assertIncludes(chartSource, "clioChartState.templateFileId", "re-saving updates the template it came from");
-test.assertNotIncludes(chartSource, "localStorage.setItem(\"aiSystem6.clioChart.templates", "templates do not introduce a new storage boundary");
-
-// Source is editable, and ownership moves by mode rather than by sync.
-test.assertIncludes(chartSource, "function applyClioChartSourceDraft()", "leaving the source view parses the draft back");
-test.assertMatches(
-  chartSource,
-  /projection === "source" && projection !== "source" && !applyClioChartSourceDraft\(\)\) return;/,
-  "a draft that will not parse keeps the user in the source view instead of discarding their text"
-);
-test.assertIncludes(chartSource, "renderClioChartGrid();", "applying a source edit redraws the grid, not only the projection");
+// the same invented-figure problem the guardrail exists to prevent. Templates
+// load without the discovery heuristic (which an all-blank table fails), and
+// user templates are ordinary documents; both run in the booted desk below.
 [
   "clio_chart_template_folder",
   "clio_chart_source_invalid",
@@ -646,23 +680,6 @@ test.assertIncludes(chartSource, "renderClioChartGrid();", "applying a source ed
 });
 test.assertIncludes(dictionary, 'id: "clio-chart"', "System Help exposes ClioChart as a file-grounded comparison bench");
 test.assertIncludes(dictionary, "A visible projection can be frozen and sent directly to ClioStage", "System Help documents the real Chart-to-Stage handoff");
-
-// ClioChart owns one table block at a time by re-finding it in TeachText's own
-// text — the same invariant Quick Draft's 听稿 fix-adopt and the desk-record
-// commit fence both hold: locate by the content you last wrote, and refuse
-// the write-back rather than splice into whatever the writer typed while you
-// were away. The refusal has to land somewhere the writer can actually see
-// it, not just the console.
-test.assertMatches(
-  chartSource,
-  /const index = document_\.indexOf\(owner\.text\);\s*\n\s*if \(index < 0\) \{\s*\n\s*setClioChartStatus\(t\("clio_chart_write_back_failed"\)\);\s*\n\s*return false;/,
-  "write-back re-locates the owned block by its exact last-written text and refuses instead of guessing when it is gone"
-);
-test.assertIncludes(
-  chartSource,
-  'status: document.querySelector("#clio-chart-status")',
-  "the refusal renders through the window's own on-screen status element, not only the console"
-);
 
 // --- prose to chart: the model proposes, the source decides ---------------
 // A chart drawn from prose keeps a value only when the source wrote it, in a
@@ -777,12 +794,6 @@ test.assert(chart.packSource(longSource, 3000).includes("A 为 42"), "a long tex
 test.assert(chart.parseModelJson("```json\n{\"candidates\":[]}\n```").candidates.length === 0, "a fenced JSON answer still parses");
 test.assert(chart.parseModelJson("not json") === null, "a non-JSON answer parses to nothing rather than throwing");
 
-test.assertIncludes(source, "makeClioChartFromSource(clioChartTextContext(text, t(\"clipboard\")))", "pasted prose goes to the model path instead of being refused");
-test.assertIncludes(source, "if (clioChartState.editing || getActiveEditableElement()) return;", "a paste into a cell or the source view stays that field's text");
-test.assertIncludes(source, "return makeClioChartFromSource();", "See as Chart with no table under the caret charts the selection or document");
-test.assertIncludes(source, 'ai_system6_task_kind: "clio-chart"', "the extraction run is a ClioChart task kind");
-test.assertIncludes(source, 'resolveWritingRoutePrompt("source-apps.cliochart-magic")', "the drawing contract is a shared prompt file");
-test.assertIncludes(source, "if (!table || !extraction?.temporary) return null;", "only a temporary prose chart is saved as a new document");
 
 // --- concept drawings: boxes stand on sentences ------------------------------
 const ESSAY = [
@@ -836,9 +847,6 @@ test.assert(diagramApi.packSource(`## 一\n\n${"甲。".repeat(3000)}\n\n## 二\
 
 const diagramSource = read("app/features/clio-diagram.js");
 test.assertIncludes(diagramSource, "if (!quote || clioChartNumbersIn(label).some((value) => !quoted.includes(value)))", "a label may compress its sentence but never add a number to it");
-test.assertIncludes(source, "objects.forEach((raw, index) => {", "candidates are grounded as they stream in, so the gallery lights card by card");
-test.assertIncludes(source, "for (let index = extraction.candidates.length; index < 3; index += 1)", "cards still on their way show as skeletons");
-test.assertIncludes(source, "if (!extraction.candidates.length) extraction.failed = message;", "Stop keeps the cards that already lit");
 test.assertIncludes(read("app/core/config.js"), '"app/features/clio-chart.js", "app/features/clio-diagram.js"]', "the drawing canvas loads with ClioChart");
 
 // --- one-line edits: what changes, what is refused ---------------------------
@@ -926,6 +934,519 @@ test.assert(diagramApi.fromSlidePage("## 只有一句", "columns", "") === null,
   const ruled = chart.parseTable("<!-- cliochart: bars, valid=\"分数:0..100:stop\" -->\n\n| 机型 | 分数 | 备注 |\n| --- | --- | --- |\n| A | 120 | 1 |\n| B | 80 | x |\n");
   same(chart.invalidCells(ruled).map((cell) => [cell.row, cell.column, cell.level]), [[0, 0, "stop"], [1, 1, "info"]], "Circle Invalid finds rule breaks and non-numbers");
   test.assertIncludes(chart.serializeTable(ruled), 'valid="分数:0..100:stop"', "the rule is kept in the table's own comment");
+}
+
+// --- ClioChart in the booted desk -------------------------------------------
+// The checks below run the shipped bundle inside the real desk (the eager
+// bundle plus the lazy ClioChart module) and read what the person would see:
+// the menu rows, the grid, the drawn projection, the status line. Nothing here
+// stubs a name the real page lacks: the one page service replaced is the model
+// transport (fetchModelPayload), and ClioStage's open() where a deck would be
+// built.
+const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+const deskJson = async (vmw, code) => JSON.parse(await vmw.run(`(async () => JSON.stringify(await (async () => { ${code} })()))()`));
+async function bootChartDesk({ load = true } = {}) {
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  // The browser provides btoa and atob; the boot DOM does not.
+  vmw.context.btoa = (value) => btoa(String(value));
+  vmw.context.atob = (value) => atob(String(value));
+  if (load) await vmw.run("AISystem6LazyLoader.ensureClioChartModule()");
+  return vmw;
+}
+// The window the person is working in: the menu bar and the runtime's
+// availability rules both ask which window is active.
+const activateChartWindow = (vmw, name = "clioChart") => vmw.run(`
+  document.querySelectorAll(".window.is-active").forEach((win) => win.classList.remove("is-active"));
+  AISystem6WindowManager.getWindow(${JSON.stringify(name)}).classList.add("is-active");
+`);
+const flatItems = (items) => (items || []).flatMap((item) => [item, ...flatItems(item.items)]);
+const menuRows = (vmw) => deskJson(vmw, `
+  return AISystem6MenuInternals.menuSetForApp("clioChart").map((menu) => ({ id: menu.id, items: (function walk(items) {
+    return (items || []).flatMap((item) => [{ action: item.action || "", shortcutId: item.shortcutId || "", labelKey: item.labelKey || "", type: item.type, menuCondition: item.menuCondition || "" }, ...walk(item.items)]);
+  })(menu.items) }));
+`);
+const SMALL = "| 机型 | 甲 | 乙 |\n|---|---|---|\n| A | 10 | 20 |\n| B | 12 | 22 |\n";
+const THREE_SERIES = "| 机型 | 甲 | 乙 | 丙 |\n|---|---|---|---|\n| A | 10 | 20 | |\n| B | 12 | | 5 |\n| C | 15 | 25 | 7 |\n";
+
+{
+  // The module brings its own menu set and its own commands; before it loads the
+  // shell carries neither.
+  const cold = await bootChartDesk({ load: false });
+  const coldRows = await menuRows(cold);
+  test.assert(!coldRows.some((menu) => menu.items.some((item) => item.action === "clio-chart-bars")),
+    "before the module loads the shell has no ClioChart rows");
+  test.assert(!(await deskJson(cold, "return AISystem6Runtime.hasCommand('clio-chart-bars');")),
+    "and no ClioChart commands");
+  const vmw = await bootChartDesk();
+  const rows = await menuRows(vmw);
+  const chartMenu = rows.find((menu) => menu.id === "chart");
+  test.assert(chartMenu && ["clio-chart-bars", "clio-chart-trace", "clio-chart-send-stage", "clio-chart-reverse-sort"].every((action) => chartMenu.items.some((item) => item.action === action)),
+    "once loaded, the application owns a Chart menu with its projections and Send to ClioStage");
+  const fileMenu = rows.find((menu) => menu.id === "file");
+  const fileRow = (action) => fileMenu.items.find((item) => item.action === action);
+  test.assert(fileRow("new-office-document")?.shortcutId === "new-office-document" && fileRow("new-office-document").menuCondition === "",
+    "ClioChart's File menu carries 新建… ⌘N always");
+  test.assert(fileRow("office-save-as-stationery")?.menuCondition === "cwk-on" && fileRow("hand-to-clio")?.menuCondition === "cwk-on",
+    "and 存为文具… and 交给 Clio… only while a workbook is mounted");
+  // The Applications-folder open action does what it says.
+  test.assert(await deskJson(vmw, "return AISystem6Runtime.hasCommand('open-clio-chart');"), "the open action is registered with the module");
+  await vmw.run("AISystem6Runtime.dispatchCommand('open-clio-chart')");
+  await vmw.waitFor(() => vmw.run("AISystem6WindowManager.isOpen('clioChart')") === true);
+  const opened = await deskJson(vmw, `
+    const win = AISystem6WindowManager.getWindow("clioChart");
+    return { hidden: win.classList.contains("is-hidden"), rows: document.querySelectorAll("#clio-chart-grid tbody tr").length, projection: AISystem6ClioChart.currentProjection(), chooser: !!document.querySelector(".clio-chart-chooser, #clio-chart-chooser") };
+  `);
+  test.assert(!opened.hidden && opened.rows >= 3 && opened.projection === "bars" && !opened.chooser,
+    `Open ClioChart shows a blank comparison already on the grid, never a template chooser (got ${JSON.stringify(opened)})`);
+  // The six numbered projection commands and Reverse Sort carry a visible menu row
+  // and an application shortcut id.
+  const chartItems = chartMenu.items;
+  ["clio-chart-view-1", "clio-chart-view-2", "clio-chart-view-3", "clio-chart-view-4", "clio-chart-view-5", "clio-chart-reverse"].forEach((id) => {
+    test.assert(chartItems.some((item) => item.shortcutId === id), `${id} is the shadow of a visible Chart menu row`);
+  });
+  // The presets live in File > New.
+  const newFromTemplate = await deskJson(vmw, `
+    const file = AISystem6MenuInternals.menuSetForApp("clioChart").find((menu) => menu.id === "file");
+    const sub = file.items.find((item) => item.labelKey === "clio_chart_new_from_template");
+    return sub ? sub.items.map((item) => item.action) : null;
+  `);
+  test.assert(JSON.stringify(newFromTemplate) === JSON.stringify(["cpu-gpu", "gaming", "battery-power", "noise-heat", "display", "rating", "blank"].map((id) => `clio-chart-new-${id}`)),
+    `File > New from Template lists the seven presets in order (got ${JSON.stringify(newFromTemplate)})`);
+}
+
+const openChart = async (vmw, markdown) => {
+  vmw.run(`AISystem6ClioChart.open({ markdown: ${JSON.stringify(markdown)} })`);
+  await vmw.waitFor(() => vmw.run("AISystem6WindowManager.isOpen('clioChart')") === true);
+  await activateChartWindow(vmw);
+};
+// The projections are Preact views now (view.tsx): read the nodes they drew,
+// not the shim's innerHTML string, which only holds what was last assigned.
+const tracePaths = (vmw) => vmw.run('[...document.querySelectorAll("#clio-chart-view path.clio-chart-trace-line")].map((path) => path.getAttribute("d"))');
+const winKey = (vmw, init) => vmw.run(`(() => {
+  const win = AISystem6WindowManager.getWindow("clioChart");
+  const event = Object.assign({ type: "keydown", defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, target: win }, ${JSON.stringify(init)});
+  win.dispatchEvent(event);
+  return event.defaultPrevented;
+})()`);
+
+{
+  const vmw = await bootChartDesk();
+  await openChart(vmw, THREE_SERIES);
+  // Trace: one line per series, and a line is never drawn across a measurement
+  // that is missing.
+  await vmw.run('AISystem6ClioChart.setProjection("trace")');
+  const lines = await tracePaths(vmw);
+  const count = (text, letter) => (text.match(new RegExp(letter, "g")) || []).length;
+  test.assert(lines.length === 3, `the trace draws one line per series (got ${lines.length})`);
+  test.assert(count(lines[0], "M") === 1 && count(lines[0], "L") === 2, `a complete series is one unbroken line (got ${lines[0]})`);
+  test.assert(count(lines[1], "M") === 2 && count(lines[1], "L") === 0, `a series missing its middle value is two separate points, no line across the gap (got ${lines[1]})`);
+  test.assert(count(lines[2], "M") === 1 && count(lines[2], "L") === 1 && !lines[2].startsWith("M52"), `a series that starts late starts where it was first measured (got ${lines[2]})`);
+  // Spatial grid: the selected metric as one cell per object, with its density.
+  await vmw.run('AISystem6ClioChart.setProjection("grid")');
+  const spatial = await deskJson(vmw, `
+    const cells = [...document.querySelectorAll("#clio-chart-view .clio-chart-spatial-cell")];
+    return { cells: cells.map((cell) => [cell.querySelector("span").textContent, cell.querySelector("b").textContent, cell.dataset.density]), summary: document.querySelector("#clio-chart-view .clio-chart-spatial-summary")?.textContent.replace(/\\s+/g, " ").trim() };
+  `);
+  test.assert(JSON.stringify(spatial.cells) === JSON.stringify([["A", "10", "0"], ["B", "12", "50"], ["C", "15", "100"]]),
+    `the spatial grid draws the selected metric as one cell per object with its density (got ${JSON.stringify(spatial.cells)})`);
+  test.assert(/10/.test(spatial.summary) && /15/.test(spatial.summary) && /12\.33/.test(spatial.summary), `with the maximum, average and minimum beneath (got ${spatial.summary})`);
+  // Score: normalized bars, and no weighted total without a weight source.
+  await vmw.run('AISystem6ClioChart.setProjection("score")');
+  const score = await deskJson(vmw, `
+    return { rows: [...document.querySelectorAll("#clio-chart-view .clio-chart-score-row")].map((row) => [row.querySelector("span").textContent, row.querySelector("i").style.width, row.querySelector("b").textContent]),
+      note: document.querySelector("#clio-chart-view .clio-chart-score-note")?.textContent, expected: tr("clio_chart_score_no_total"), total: document.querySelectorAll("#clio-chart-view [class*='total']").length };
+  `);
+  test.assert(JSON.stringify(score.rows) === JSON.stringify([["A", "10%", "10"], ["B", "12%", "12"], ["C", "15%", "15"]]),
+    `the score view draws a normalized bar per object (got ${JSON.stringify(score.rows)})`);
+  test.assert(score.note === score.expected && score.note.length > 0 && score.total === 0,
+    `without a weight source it says so and calculates no total (got ${JSON.stringify([score.note, score.total])})`);
+  // Presentation mode: a named state; Space reveals one item at a time and only then.
+  await vmw.run('AISystem6ClioChart.setProjection("bars")');
+  const muted = () => vmw.run('document.querySelectorAll("#clio-chart-view .is-presentation-muted").length');
+  test.assert(muted() === 0, "outside presentation mode nothing is held back");
+  await vmw.run("AISystem6ClioChart.togglePresentation(true)");
+  test.assert(muted() === 2, `presentation mode starts with one of three items shown (muted ${muted()})`);
+  test.assert(winKey(vmw, { key: "x" }) === false && muted() === 2, "another key reveals nothing");
+  test.assert(winKey(vmw, { key: " " }) === true && muted() === 1, `Space reveals the next item (muted ${muted()})`);
+  winKey(vmw, { key: " " });
+  winKey(vmw, { key: " " });
+  test.assert(muted() === 0, "and the last Space shows them all and goes no further");
+  await vmw.run("AISystem6ClioChart.togglePresentation(false)");
+  test.assert(winKey(vmw, { key: " " }) === false, "outside presentation mode Space is left alone");
+  // Field labels ride every grid cell for the card layout on a phone.
+  await vmw.run('AISystem6ClioChart.setProjection("bars")');
+  const labels = await deskJson(vmw, `
+    return [...document.querySelectorAll("#clio-chart-grid td[data-cell]")].slice(0, 3).map((td) => td.dataset.label).concat([document.querySelector("#clio-chart-grid td.is-label").dataset.label]);
+  `);
+  test.assert(JSON.stringify(labels) === JSON.stringify(["甲", "乙", "丙", "机型"]), `grid cells carry their field labels into card mode (got ${JSON.stringify(labels)})`);
+}
+
+{
+  // The split between grid and projection is the app's shared TDI split: its
+  // saved width is read back, and the handle carries the shared listeners only.
+  const vmw = await bootChartDesk({ load: false });
+  await vmw.run('localStorage.setItem("aiSystem6.tdiRail.clioChart", "300")');
+  await vmw.run("AISystem6LazyLoader.ensureClioChartModule()");
+  await openChart(vmw, SMALL);
+  const split = await deskJson(vmw, `
+    const shell = document.querySelector("#clio-chart-split");
+    const grabber = document.querySelector("#clio-chart-splitter");
+    return { width: shell.style.getPropertyValue("--tdi-rail-width"), ready: shell.dataset.railResizeReady, valuenow: grabber.getAttribute("aria-valuenow"),
+      pointerdown: (grabber.__listeners.pointerdown || []).length, keydown: (grabber.__listeners.keydown || []).length, mousedown: (grabber.__listeners.mousedown || []).length };
+  `);
+  test.assert(split.width === "300px" && split.ready === "true",
+    `the grid pane comes back at the width the shared split saved (got ${JSON.stringify(split)})`);
+  test.assert(split.pointerdown === 1 && split.keydown === 1 && split.mousedown === 0,
+    `the handle carries the shared drag and arrow-key listeners and no second drag of its own (got ${JSON.stringify(split)})`);
+}
+
+{
+  // Double-click a header or a row label to rename it, in the grid itself.
+  const vmw = await bootChartDesk();
+  await openChart(vmw, SMALL);
+  const editViaDoubleClick = (selector, text) => vmw.run(`(() => {
+    const grid = document.getElementById("clio-chart-grid");
+    const target = grid.querySelector(${JSON.stringify(selector)});
+    grid.dispatchEvent({ type: "dblclick", target });
+    const input = grid.querySelector("input");
+    if (!input) return false;
+    input.value = ${JSON.stringify(text)};
+    const pane = document.getElementById("clio-chart-grid-pane");
+    pane.dispatchEvent({ type: "keydown", key: "Enter", target: input, preventDefault() {}, shiftKey: false });
+    return true;
+  })()`);
+  test.assert(editViaDoubleClick('th[data-column="1"]', "丙 (h) *"), "double-clicking a header opens a text field in it");
+  const afterHeader = await deskJson(vmw, `return { fresh: AISystem6ClioChart.serializeFresh(), headers: [...document.querySelectorAll("#clio-chart-grid th")].map((th) => th.textContent) };`);
+  test.assert(afterHeader.fresh.split("\n")[0].includes("丙 (h) *") && afterHeader.headers.includes("丙 (h) *"),
+    `and Enter renames the column in the table and in the grid (got ${JSON.stringify(afterHeader)})`);
+  test.assert(editViaDoubleClick('td.is-label[data-row="1"]', "Bee"), "double-clicking a row label opens a text field in it");
+  const afterLabel = await deskJson(vmw, `return { fresh: AISystem6ClioChart.serializeFresh(), labels: [...document.querySelectorAll("#clio-chart-grid td.is-label")].map((td) => td.textContent) };`);
+  test.assert(afterLabel.labels[1] === "Bee" && /\| Bee /.test(afterLabel.fresh) && !/\| B /.test(afterLabel.fresh),
+    `and Enter renames the object (got ${JSON.stringify(afterLabel)})`);
+}
+
+{
+  // Availability, as the menu bar and the shortcut layer ask for it.
+  const vmw = await bootChartDesk();
+  const avail = (id) => vmw.run(`AISystem6Runtime.commandAvailability(${JSON.stringify(id)}).available`);
+  await openChart(vmw, "");
+  // The blank comparison has no measured values: there is no order to reverse.
+  test.assert(avail("clio-chart-reverse-sort") === false, "Reverse Sort is unavailable on the blank comparison, where there is no order");
+  await vmw.run('AISystem6ClioChart.setCell(AISystem6ClioChart.state().table, 0, 0, "10")');
+  test.assert(avail("clio-chart-reverse-sort") === false, "one measured object is not an order either");
+  await vmw.run('AISystem6ClioChart.setCell(AISystem6ClioChart.state().table, 1, 0, "20")');
+  test.assert(avail("clio-chart-reverse-sort") === true, "two measured objects are");
+}
+
+{
+  // See as Chart (TeachText) is available on a long enough text in TeachText.
+  const vmw = await bootChartDesk();
+  vmw.run(`
+    projects.length = 0;
+    projects.push({ id: "chart-p", name: "C", documentTabs: [], activeDocumentTabIds: {} });
+    activeProjectId = "chart-p";
+    isProjectMounted = true;
+    openTeachTextManuscriptWindow({ focus: true });
+  `);
+  await vmw.waitFor(() => vmw.run("AISystem6WindowManager.isOpen('teachText')") === true);
+  await activateChartWindow(vmw, "teachText");
+  const seeAsChart = () => vmw.run('AISystem6Runtime.commandAvailability("see-as-chart").available');
+  vmw.run('teachTextBodyInput.value = "短"');
+  test.assert(seeAsChart() === false, "See as Chart is off on a text too short to chart");
+  vmw.run(`teachTextBodyInput.value = ${JSON.stringify(NO_CONFIG_TABLE + "\n" + "续航数据来自实测。".repeat(40))}`);
+  test.assert(seeAsChart() === true, "See as Chart is on for a long enough text in TeachText, ");
+  await activateChartWindow(vmw, "about");
+  test.assert(seeAsChart() === false, "and off when TeachText is not the window in front");
+}
+
+{
+  // Send to ClioStage: a visible Chart row, wired through the runtime command
+  // layer, available only while a projection (not the source) is showing.
+  const vmw = await bootChartDesk();
+  await openChart(vmw, SMALL);
+  const avail = () => vmw.run('AISystem6Runtime.commandAvailability("clio-chart-send-stage").available');
+  test.assert(avail() === true, "Send to ClioStage is available while a projection is showing");
+  await vmw.run('AISystem6ClioChart.setProjection("source")');
+  test.assert(avail() === false, "and not in the source view");
+  await vmw.run('AISystem6ClioChart.setProjection("bars")');
+  await vmw.run(`
+    window.__stageOpen = null;
+    window.AISystem6ClioStageLoaded = true;
+    window.AISystem6ClioStage = { confirmDiscard: () => true, open: (value) => { window.__stageOpen = value; } };
+  `);
+  await vmw.run('AISystem6Runtime.dispatchCommand("clio-chart-send-stage")');
+  await vmw.waitFor(() => vmw.run("!!window.__stageOpen"));
+  const sent = await deskJson(vmw, `
+    const payload = window.__stageOpen;
+    const embeds = AISystem6EditEmbeds.parseEmbeds(payload.markdown);
+    return { sourceKind: payload.sourceKind, temporary: payload.temporary, kinds: embeds.map((embed) => embed.kind), copy: embeds[0]?.data?.markdown || "", picture: /!\\[ClioChart: [^\\]]*\\]\\(data:image\\/svg\\+xml;base64,/.test(payload.markdown) };
+  `);
+  test.assert(sent.sourceKind === "generated" && sent.temporary === true && sent.kinds.join() === "chart" && sent.picture,
+    `the Send to ClioStage row hands the stage an ordinary unsaved page that carries the drawing (got ${JSON.stringify([sent.sourceKind, sent.temporary, sent.kinds, sent.picture])})`);
+  test.assert(sent.copy.includes("| A") && sent.copy.includes("22"), `with the table riding along as an editable copy (got ${sent.copy})`);
+}
+
+{
+  // Templates: shapes, not data.
+  const vmw = await bootChartDesk();
+  const shapes = await deskJson(vmw, `
+    const chart = AISystem6ClioChart;
+    return chart.builtInTemplates().map((template) => {
+      const table = chart.parseTable(template.markdown);
+      return { id: template.id, columns: table.columns.map((column) => [column.name, column.unit || "", !!column.lower]), rows: table.rows.length,
+        values: table.rows.flatMap((row) => row.aggregate ? [] : row.cells.map((cell) => cell.text)), projection: table.config.projection || "" };
+    });
+  `);
+  test.assert(JSON.stringify(shapes.map((shape) => shape.id)) === JSON.stringify(["cpu-gpu", "gaming", "battery-power", "noise-heat", "display", "rating", "blank"]),
+    `the review's section shapes ship as presets, in order (got ${shapes.map((shape) => shape.id)})`);
+  test.assert(shapes.every((shape) => shape.rows >= 3 && shape.values.length >= 3 && shape.values.every((text) => text === "")),
+    "every preset value cell ships empty, so no invented benchmark numbers reach the user");
+  const byId = Object.fromEntries(shapes.map((shape) => [shape.id, shape]));
+  test.assert(JSON.stringify(byId["cpu-gpu"].columns.at(-1)) === JSON.stringify(["Blender Classroom", "Seconds", true]) && byId["cpu-gpu"].columns.slice(0, -1).every((column) => column[2] === false),
+    `the CPU preset marks only the seconds column smaller-is-better (got ${JSON.stringify(byId["cpu-gpu"].columns)})`);
+  test.assert(byId.display.columns.at(-1)[0] === "Colorchecker dE 2000" && byId.display.columns.at(-1)[2] === true && byId.display.columns.slice(0, -1).every((column) => column[2] === false),
+    `the display preset marks only dE smaller-is-better (got ${JSON.stringify(byId.display.columns)})`);
+  test.assert(byId.rating.projection === "score" && shapes.filter((shape) => shape.projection === "score").length === 1, "only the rating template declares the score projection");
+  // Each preset opens as a table on the grid, parsed directly (the blank one is
+  // all-blank by design and fails the chartable heuristic).
+  for (const id of ["blank", "rating", "cpu-gpu"]) {
+    await vmw.run(`AISystem6ClioChart.newFromTemplate(${JSON.stringify(id)})`);
+    const opened = await deskJson(vmw, `return { rows: document.querySelectorAll("#clio-chart-grid tbody tr").length, projection: AISystem6ClioChart.currentProjection() };`);
+    test.assert(opened.rows >= 3, `File > New > ${id} puts its rows on the grid (got ${JSON.stringify(opened)})`);
+    if (id === "rating") test.assert(opened.projection === "score", "the rating template opens directly in the score projection");
+  }
+}
+
+{
+  // User templates are ordinary project documents, not a private store.
+  const vmw = await bootChartDesk();
+  vmw.run(`
+    projects.length = 0;
+    projects.push({ id: "chart-p", name: "C", documentTabs: [], activeDocumentTabIds: {} });
+    activeProjectId = "chart-p";
+    isProjectMounted = true;
+  `);
+  await openChart(vmw, SMALL);
+  const saved = await deskJson(vmw, `
+    const chart = AISystem6ClioChart;
+    const first = chart.saveTemplate();
+    const afterFirst = chart.savedTemplates().map((file) => [file.id, file.artifactKind, file.body]);
+    chart.setCell(chart.state().table, 0, 0, "99");
+    const second = chart.saveTemplate();
+    return { firstId: first?.id, secondId: second?.id, afterFirst, count: chart.savedTemplates().length, body: chart.savedTemplates()[0]?.body || "",
+      kinds: chatFiles.filter((file) => file.artifactKind === "clio-chart-template").length };
+  `);
+  test.assert(saved.firstId && saved.afterFirst.length === 1 && saved.afterFirst[0][1] === "clio-chart-template",
+    `saving a template adds one project document of kind clio-chart-template (got ${JSON.stringify(saved.afterFirst)})`);
+  test.assert(saved.secondId === saved.firstId && saved.count === 1 && saved.kinds === 1 && saved.body.includes("99"),
+    `saving again updates the template it came from instead of adding another (got ${JSON.stringify([saved.firstId, saved.secondId, saved.count, saved.body])})`);
+  test.assert(vmw.storageMap.size >= 1 && ![...vmw.storageMap.keys()].some((key) => /clioChart\.templates/i.test(key)),
+    "and no template is kept in a localStorage store of the window's own");
+  const reopened = await deskJson(vmw, `
+    const chart = AISystem6ClioChart;
+    const id = chart.savedTemplates()[0].id;
+    chart.newFromTemplate("blank");
+    const blankFile = chart.state().templateFileId;
+    chart.openTemplate({ id, builtIn: false });
+    return { blankFile, fileId: chart.state().templateFileId, id, first: chart.state().table.rows[0].cells[0].text };
+  `);
+  test.assert(reopened.blankFile === "" && reopened.fileId === reopened.id && reopened.first === "99", `opening a saved template remembers which document it came from (got ${JSON.stringify(reopened)})`);
+}
+
+{
+  // The source view is editable; ownership moves by mode.
+  const vmw = await bootChartDesk();
+  await openChart(vmw, SMALL);
+  const read = () => deskJson(vmw, `
+    const editor = document.querySelector("#clio-chart-view textarea");
+    return { projection: AISystem6ClioChart.currentProjection(), editor: editor ? editor.value : null, status: document.getElementById("clio-chart-status").textContent,
+      rows: [...document.querySelectorAll("#clio-chart-grid td.is-label")].map((td) => td.textContent), invalid: tr("clio_chart_source_invalid") };
+  `);
+  const type = (text) => vmw.run(`(() => { const editor = document.querySelector("#clio-chart-view textarea"); editor.value = ${JSON.stringify(text)}; editor.dispatchEvent({ type: "input", target: editor }); })()`);
+  await vmw.run('AISystem6ClioChart.setProjection("source")');
+  test.assert((await read()).editor.includes("| A") && (await read()).editor.includes("22"), "the source view shows the table's own Markdown");
+  await type("| 机型 | 甲 |\n|---|---|\n| A | 10 |\n| B | 12 |\n| C | 15 |\n");
+  await vmw.run('AISystem6ClioChart.setProjection("bars")');
+  let state = await read();
+  test.assert(state.projection === "bars" && JSON.stringify(state.rows) === JSON.stringify(["A", "B", "C"]),
+    `leaving the source view parses the draft back and redraws the grid, not only the projection (got ${JSON.stringify(state)})`);
+  await vmw.run('AISystem6ClioChart.setProjection("source")');
+  await type("这不是一张表，只是一段话。");
+  await vmw.run('AISystem6ClioChart.setProjection("bars")');
+  state = await read();
+  test.assert(state.projection === "source" && state.editor === "这不是一张表，只是一段话。" && state.status === state.invalid && JSON.stringify(state.rows) === JSON.stringify(["A", "B", "C"]),
+    `a draft that will not parse keeps the person in the source view with their text and says why (got ${JSON.stringify(state)})`);
+}
+
+{
+  // The table is owned by a block of TeachText's text; it is found again by the
+  // exact text last written, and the write is refused (and said so on screen)
+  // when that text is gone.
+  const vmw = await bootChartDesk();
+  vmw.run(`
+    projects.length = 0;
+    projects.push({ id: "chart-p", name: "C", documentTabs: [], activeDocumentTabIds: {} });
+    activeProjectId = "chart-p";
+    isProjectMounted = true;
+    openTeachTextManuscriptWindow({ focus: true });
+  `);
+  await vmw.waitFor(() => vmw.run("AISystem6WindowManager.isOpen('teachText')") === true);
+  const body = `前言一句。\n\n${SMALL.trim()}\n\n结尾一句。`;
+  vmw.run(`teachTextBodyInput.value = ${JSON.stringify(body)}; teachTextBodyInput.setSelectionRange(${body.indexOf("| A")}, ${body.indexOf("| A")});`);
+  await vmw.run("AISystem6ClioChart.openFromTeachText()");
+  await vmw.waitFor(() => vmw.run("AISystem6WindowManager.isOpen('clioChart')") === true);
+  test.assert(vmw.run("AISystem6ClioChart.hasOwnedBlock()") === true, "ClioChart opened from TeachText owns the table block under the caret");
+  await vmw.run('AISystem6ClioChart.setProjection("trace")');
+  const written = vmw.run("teachTextBodyInput.value");
+  test.assert(written.startsWith("前言一句。") && written.endsWith("结尾一句。") && written.includes("cliochart: trace") && written.includes("| A"),
+    `a change in the chart is written back into that block and nothing around it (got ${JSON.stringify(written)})`);
+  // The writer edits the block underneath the open chart.
+  const edited = written.replace("| A", "| Z");
+  vmw.run(`teachTextBodyInput.value = ${JSON.stringify(edited)}`);
+  await vmw.run('AISystem6ClioChart.setProjection("matrix")');
+  const refused = await deskJson(vmw, `return { body: teachTextBodyInput.value, status: document.getElementById("clio-chart-status").textContent, expected: tr("clio_chart_write_back_failed") };`);
+  test.assert(refused.body === edited && refused.status === refused.expected,
+    `a block that changed underneath is not spliced into: the text stays the writer's and the chart's own status line says so (got ${JSON.stringify(refused)})`);
+}
+
+{
+  // Prose to chart: the model proposes, the source decides. The one page service
+  // replaced here is the model transport (fetchModelPayload), recording what the
+  // window sends and answering the way the provider's stream would.
+  const PROSE_SRC = "我们测了三台机器。MacBook Air 的续航是 17.2 小时，售价 8,999 元。\nThinkPad X1 续航 14 小时，售价 12999 元。\nSurface Laptop 续航约 15 小时。";
+  const dataCandidate = (title) => ({ kind: "quantitative", title, subject: "机型", columns: [{ text: "续航", unit: "小时" }],
+    rows: [{ label: "MacBook Air", cells: [{ text: "17.2", quote: "MacBook Air 的续航是 17.2 小时" }] }, { label: "ThinkPad X1", cells: [{ text: "14", quote: "ThinkPad X1 续航 14 小时" }] }],
+    reading: "续航差了 3.2 小时" });
+  const flowCandidate = { kind: "flow", title: "测了什么", why: "先后", nodes: [
+    { id: "a", label: "MacBook Air 续航 17.2 小时", quote: "MacBook Air 的续航是 17.2 小时" },
+    { id: "b", label: "ThinkPad X1 续航 14 小时", quote: "ThinkPad X1 续航 14 小时" }], edges: [{ from: "a", to: "b" }] };
+  const encoder = new TextEncoder();
+  const frame = (content) => `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
+  const jsonResponse = (candidates) => ({ ok: true, status: 200, headers: { get: () => "application/json" }, json: async () => ({ choices: [{ message: { content: JSON.stringify({ candidates }) } }] }) });
+  // A provider stream that hands over its frames one at a time, and holds the
+  // connection open at a gate until the contract lets it go on (or breaks it).
+  const gatedStream = (frames, { onGate } = {}) => {
+    let index = 0;
+    let release;
+    const gate = new Promise((resolve, reject) => { release = { resolve, reject }; });
+    const reader = { read: async () => {
+      if (index < frames.length) return { done: false, value: encoder.encode(frames[index++]) };
+      if (onGate) onGate();
+      await gate;
+      return { done: true, value: undefined };
+    }, cancel: async () => {}, releaseLock() {} };
+    return { response: { ok: true, status: 200, headers: { get: () => "text/event-stream" }, body: { getReader: () => reader } }, release };
+  };
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const installTransport = (vmw, respond) => {
+    const sent = [];
+    vmw.context.fetchModelPayload = async (body) => { sent.push(body); return respond(body); };
+    return sent;
+  };
+  const paste = (vmw, text) => vmw.run(`(() => {
+    const win = AISystem6WindowManager.getWindow("clioChart");
+    const event = { type: "paste", defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, target: win, clipboardData: { getData: () => ${JSON.stringify(text)} } };
+    win.dispatchEvent(event);
+    return event.defaultPrevented;
+  })()`);
+  const gallery = (vmw) => deskJson(vmw, `
+    const cards = [...document.querySelectorAll(".clio-chart-gallery-card")];
+    return { cards: cards.filter((card) => !card.classList.contains("is-skeleton")).length, skeletons: cards.filter((card) => card.classList.contains("is-skeleton")).length,
+      failed: document.querySelector(".clio-chart-gallery-failed p")?.textContent || "", status: document.getElementById("clio-chart-status").textContent };
+  `);
+
+  // 1. Prose pasted on the chart goes to the model path; the request is a ClioChart
+  //    task carrying the shared drawing contract and the pasted text.
+  let vmw = await bootChartDesk();
+  vmw.run(`
+    projects.length = 0;
+    projects.push({ id: "chart-p", name: "C", documentTabs: [], activeDocumentTabIds: {} });
+    activeProjectId = "chart-p";
+    isProjectMounted = true;
+  `);
+  await openChart(vmw, SMALL);
+  let sent = installTransport(vmw, () => jsonResponse([dataCandidate("续航"), flowCandidate]));
+  const prevented = await paste(vmw, PROSE_SRC);
+  await vmw.waitFor(() => sent.length > 0);
+  await sleep(20);
+  const contract = await vmw.run('resolveWritingRoutePrompt("source-apps.cliochart-magic")');
+  test.assert(prevented === true && sent.length === 1 && sent[0].ai_system6_task_kind === "clio-chart" && sent[0].stream === true,
+    `pasted prose is sent to the model as a ClioChart task, streamed (sent ${sent.length}, kind ${sent[0]?.ai_system6_task_kind})`);
+  test.assert(contract.length > 200 && sent[0].messages.some((message) => message.role === "system" && String(message.content).includes(contract.slice(0, 120))) && sent[0].messages.some((message) => message.role === "user" && String(message.content).includes("MacBook Air 的续航是 17.2 小时")),
+    "the system message is the shared drawing-contract prompt file and the user message carries the pasted source");
+  const afterProse = await gallery(vmw);
+  test.assert(afterProse.cards === 2 && afterProse.skeletons === 0, `the answer lights one card per grounded candidate (got ${JSON.stringify(afterProse)})`);
+  // Only this temporary chart can be saved as a new document; a table opened as a table cannot.
+  test.assert(vmw.run("AISystem6ClioChart.canSaveDocument()") === true, "a chart drawn from prose is temporary: Save as Document is available");
+  const documents = () => vmw.run('chatFiles.filter((file) => file.artifactKind === "chart-table").length');
+  const savedFile = JSON.parse(await vmw.run('JSON.stringify((() => { const file = AISystem6ClioChart.saveDocument(); return file && { kind: file.artifactKind, body: file.body }; })())'));
+  test.assert(savedFile?.kind === "chart-table" && savedFile.body.includes("MacBook Air") && documents() === 1,
+    `saving it makes one new project document holding the table (got ${JSON.stringify(savedFile)})`);
+  await openChart(vmw, SMALL);
+  vmw.run("AISystem6ClioChart.state().extraction = null");
+  test.assert(vmw.run("AISystem6ClioChart.canSaveDocument()") === false, "a chart opened from a table is the table itself: there is nothing new to save");
+  test.assert(vmw.run("AISystem6ClioChart.saveDocument()") === null && documents() === 1, "and Save as Document on it writes nothing");
+  // A chart opened from a table, with a leftover non-temporary extraction, is still not saved as a new document.
+  vmw.run("AISystem6ClioChart.state().extraction = { temporary: false, candidates: [], source: { label: 'x' }, index: 0 }");
+  test.assert(vmw.run("AISystem6ClioChart.saveDocument()") === null && documents() === 1, "an extraction that is not temporary is never saved as a new document");
+
+  // 2. A paste into a cell being edited, or into the source view, stays that field's text.
+  vmw = await bootChartDesk();
+  await openChart(vmw, SMALL);
+  sent = installTransport(vmw, () => jsonResponse([dataCandidate("续航")]));
+  vmw.run(`(() => { const grid = document.getElementById("clio-chart-grid"); grid.dispatchEvent({ type: "dblclick", target: grid.querySelector('td[data-cell="0"]') }); })()`);
+  test.assert(vmw.run("!!AISystem6ClioChart.state().editing") === true, "(a cell is being edited)");
+  test.assert((await paste(vmw, PROSE_SRC)) === false && sent.length === 0, "a paste into a cell being edited stays that cell's text and asks nothing of the model");
+  vmw = await bootChartDesk();
+  await openChart(vmw, SMALL);
+  sent = installTransport(vmw, () => jsonResponse([dataCandidate("续航")]));
+  await vmw.run('AISystem6ClioChart.setProjection("source")');
+  vmw.run('document.querySelector("#clio-chart-view textarea").focus()');
+  test.assert((await paste(vmw, PROSE_SRC)) === false && sent.length === 0, "a paste into the source view stays that field's text and asks nothing of the model");
+
+  // 3. See as Chart with no table under the caret charts the document.
+  vmw = await bootChartDesk();
+  sent = installTransport(vmw, () => jsonResponse([dataCandidate("续航")]));
+  vmw.run(`
+    projects.length = 0;
+    projects.push({ id: "chart-p", name: "C", documentTabs: [], activeDocumentTabIds: {} });
+    activeProjectId = "chart-p";
+    isProjectMounted = true;
+    openTeachTextManuscriptWindow({ focus: true });
+  `);
+  await vmw.waitFor(() => vmw.run("AISystem6WindowManager.isOpen('teachText')") === true);
+  vmw.run(`teachTextBodyInput.value = ${JSON.stringify(PROSE_SRC)}; teachTextBodyInput.setSelectionRange(0, 0); refreshTeachTextDocumentState();`);
+  await vmw.run("AISystem6ClioChart.openFromTeachText()");
+  await vmw.waitFor(() => sent.length > 0);
+  test.assert(sent.length === 1 && sent[0].messages.some((message) => message.role === "user" && String(message.content).includes("ThinkPad X1 续航 14 小时")),
+    "See as Chart with no table under the caret sends the document's text to the model");
+  test.assert(vmw.run("teachTextBodyInput.value") === PROSE_SRC, "and never writes into the manuscript");
+
+  // 4. Cards light as they stream in; skeletons hold the places still to come;
+  //    Stop keeps the cards that lit.
+  vmw = await bootChartDesk();
+  await openChart(vmw, SMALL);
+  const first = JSON.stringify(dataCandidate("续航"));
+  const second = JSON.stringify(flowCandidate);
+  const pending = gatedStream([frame(`{"candidates":[${first},`), frame(`${second.slice(0, 40)}`)]);
+  installTransport(vmw, () => pending.response);
+  await paste(vmw, PROSE_SRC);
+  await sleep(200);
+  let mid = await gallery(vmw);
+  test.assert(mid.cards === 1 && mid.skeletons === 2, `one card has lit and two skeletons hold the places still on their way (got ${JSON.stringify(mid)})`);
+  pending.release.reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+  await sleep(200);
+  mid = await gallery(vmw);
+  test.assert(mid.cards === 1 && mid.skeletons === 0 && mid.failed === "", `Stop keeps the card that already lit and shows no failure over it (got ${JSON.stringify(mid)})`);
+  // With nothing lit, the failure is said and offered a retry.
+  vmw = await bootChartDesk();
+  await openChart(vmw, SMALL);
+  installTransport(vmw, () => { throw Object.assign(new Error("lmstudio_offline"), {}); });
+  await paste(vmw, PROSE_SRC);
+  await sleep(100);
+  const failed = await gallery(vmw);
+  test.assert(failed.cards === 0 && failed.skeletons === 0 && failed.failed.length > 0, `with nothing lit the failure is shown in the gallery (got ${JSON.stringify(failed)})`);
 }
 
 test.finish();

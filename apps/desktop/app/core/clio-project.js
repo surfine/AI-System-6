@@ -59,16 +59,23 @@ const CLIO_PROJECT_HANDOFF_ID = "projectCd";
 /** Where a task goes when the section it hung from is deleted. */
 const CLIO_PROJECT_ORPHAN_PARENT = "sectionDrafts";
 
-/** A section task's node id, namespaced so it can never collide with a stop. */
+/**
+ * A section task's node id, namespaced so it can never collide with a stop.
+ * @param {unknown} sectionId
+ */
 function clioProjectSectionNodeId(sectionId) {
   return `section:${String(sectionId || "")}`;
 }
 
-/** A section the Outline has not stamped yet: drawn, never stored. */
+/**
+ * A section the Outline has not stamped yet: drawn, never stored.
+ * @param {unknown} index
+ */
 function clioProjectPendingSectionNodeId(index) {
   return `section-pending:${Number(index) || 0}`;
 }
 
+/** @returns {ClioProjectRecord} */
 function blankClioProjectRecord() {
   return {
     schemaVersion: CLIO_PROJECT_SCHEMA_VERSION,
@@ -84,10 +91,12 @@ function blankClioProjectRecord() {
  * verbatim: the product has no scheduling. Reading an unambiguous date back
  * out of it is the desk's job (projectHandDateDay), never a rewrite of what
  * the writer wrote.
- * @param {Record<string, any>} source
+ * @param {unknown} [source] a stored task, possibly from an older or damaged record
+ * @returns {ClioProjectTask}
  */
 function normalizeClioProjectTask(source = {}) {
-  const value = source && typeof source === "object" ? source : {};
+  /** @type {Record<string, unknown>} */
+  const value = source && typeof source === "object" ? /** @type {Record<string, unknown>} */ (source) : {};
   return {
     done: value.done === true,
     doneAt: String(value.doneAt || ""),
@@ -100,10 +109,12 @@ function normalizeClioProjectTask(source = {}) {
  * A task the writer hung off a section or a stop. `parentTitle` is the name
  * of what it hung from when it was made, so a task whose section is deleted
  * can still say where it came from after it re-hangs on Section Drafts.
- * @param {Record<string, any>} source
+ * @param {unknown} [source]
+ * @returns {ClioProjectOwnTask}
  */
 function normalizeClioProjectOwnTask(source = {}) {
-  const value = source && typeof source === "object" ? source : {};
+  /** @type {Record<string, unknown>} */
+  const value = source && typeof source === "object" ? /** @type {Record<string, unknown>} */ (source) : {};
   return {
     id: String(value.id || ""),
     title: String(value.title || ""),
@@ -114,10 +125,16 @@ function normalizeClioProjectOwnTask(source = {}) {
   };
 }
 
-/** @param {Record<string, any>} source */
+/**
+ * @param {unknown} [source] the stored record, possibly from an older or damaged desk
+ * @returns {ClioProjectRecord}
+ */
 function normalizeClioProjectRecord(source = {}) {
-  const value = source && typeof source === "object" ? source : {};
-  const tasks = value.tasks && typeof value.tasks === "object" ? value.tasks : {};
+  /** @type {Record<string, unknown>} */
+  const value = source && typeof source === "object" ? /** @type {Record<string, unknown>} */ (source) : {};
+  /** @type {Record<string, unknown>} */
+  const tasks = value.tasks && typeof value.tasks === "object" ? /** @type {Record<string, unknown>} */ (value.tasks) : {};
+  /** @type {Record<string, ClioProjectTask>} */
   const normalized = {};
   Object.keys(tasks).forEach((key) => {
     const id = String(key || "");
@@ -139,7 +156,10 @@ function normalizeClioProjectRecord(source = {}) {
   };
 }
 
-/** True when the writer has never decided anything here — the one moment evidence may propose ticks. */
+/**
+ * True when the writer has never decided anything here — the one moment evidence may propose ticks.
+ * @param {unknown} [record]
+ */
 function clioProjectRecordIsUntouched(record = {}) {
   const stored = normalizeClioProjectRecord(record);
   return !stored.firstLookAnswered && !Object.keys(stored.tasks).length && !stored.ownTasks.length;
@@ -153,14 +173,17 @@ function clioProjectRecordIsUntouched(record = {}) {
  * — one draft per `##`, all of them standing between the outline and the
  * manuscript. The writer's own tasks hang under whatever they were hung from.
  *
- * @param {Record<string, any>} record the stored half
- * @param {{ sections?: any[] }} outline the derived outline tree
+ * @param {unknown} [record] the stored half
+ * @param {{ sections?: readonly (Partial<OutlineNode> | null | undefined)[] } | null} [outline] the derived outline tree
+ * @returns {ClioProjectPlan}
  */
 function clioProjectPlan(record = {}, outline = {}) {
   const stored = normalizeClioProjectRecord(record);
   const sections = Array.isArray(outline?.sections) ? outline.sections : [];
+  /** @param {string} id */
   const taskFor = (id) => stored.tasks[id] || normalizeClioProjectTask({});
 
+  /** @type {ClioProjectNode[]} */
   const nodes = CLIO_PROJECT_ROUTE_STOPS.map((stop) => ({
     id: stop.id,
     kind: "stop",
@@ -229,11 +252,13 @@ function clioProjectPlan(record = {}, outline = {}) {
     });
   });
 
+  /** @type {ClioProjectPlan["edges"]} */
   const edges = [];
   for (let index = 1; index < CLIO_PROJECT_ROUTE_STOPS.length; index += 1) {
     edges.push({
-      from: CLIO_PROJECT_ROUTE_STOPS[index - 1].id,
-      to: CLIO_PROJECT_ROUTE_STOPS[index].id,
+      // 1 <= index < length, so both stops exist.
+      from: /** @type {{ id: string }} */ (CLIO_PROJECT_ROUTE_STOPS[index - 1]).id,
+      to: /** @type {{ id: string }} */ (CLIO_PROJECT_ROUTE_STOPS[index]).id,
       kind: "route",
     });
   }
@@ -250,13 +275,13 @@ function clioProjectPlan(record = {}, outline = {}) {
   return { nodes, edges };
 }
 
-/** @param {{nodes: any[]}} plan @param {string} id */
+/** @param {ClioProjectPlan | null | undefined} plan @param {string} id */
 function clioProjectNode(plan, id) {
   const key = String(id || "");
   return (plan?.nodes || []).find((node) => node.id === key) || null;
 }
 
-/** @param {{nodes: any[]}} plan @param {string} parentId */
+/** @param {ClioProjectPlan | null | undefined} plan @param {string} parentId */
 function clioProjectOwnTasksOf(plan, parentId) {
   return (plan?.nodes || []).filter((node) => node.kind === "own" && node.parent === parentId);
 }
@@ -275,17 +300,20 @@ function clioProjectOwnTasksOf(plan, parentId) {
  * Empty means nothing is blocking the handoff, which is a real answer and the
  * one worth showing plainly.
  *
- * @param {{nodes: any[]}} plan
+ * @param {ClioProjectPlan | null | undefined} plan
  * @returns {string[]} node ids, in route order
  */
 function clioProjectBlockingChain(plan) {
   const nodes = plan?.nodes || [];
-  const stops = CLIO_PROJECT_ROUTE_STOPS.map(({ id }) => clioProjectNode(plan, id)).filter(Boolean);
+  // filter(Boolean) drops the stops a plan lacks.
+  const stops = /** @type {ClioProjectNode[]} */ (CLIO_PROJECT_ROUTE_STOPS.map(({ id }) => clioProjectNode(plan, id)).filter(Boolean));
   const firstUnfinished = stops.findIndex((node) => !node.done);
   if (firstUnfinished < 0) return [];
 
   const handoffIndex = CLIO_PROJECT_ROUTE_STOPS.findIndex((stop) => stop.id === CLIO_PROJECT_HANDOFF_ID);
+  /** @type {string[]} */
   const chain = [];
+  /** @param {ClioProjectNode} node */
   const pushWithOwn = (node) => {
     chain.push(node.id);
     clioProjectOwnTasksOf(plan, node.id).filter((task) => !task.done).forEach((task) => chain.push(task.id));
@@ -306,21 +334,22 @@ function clioProjectBlockingChain(plan) {
  * Finished work, for the done pile. It leaves the diagram rather than
  * disappearing: a plan that hides what was finished stops being a record of
  * the project.
- * @param {{nodes: any[]}} plan
+ * @param {ClioProjectPlan | null | undefined} plan
  */
 function clioProjectDoneNodes(plan) {
   return (plan?.nodes || []).filter((node) => node.done);
 }
 
+/** @param {unknown} record @param {string} nodeId */
 function isClioProjectOwnTaskId(record, nodeId) {
   return normalizeClioProjectRecord(record).ownTasks.some((task) => task.id === nodeId);
 }
 
 /**
  * Change one own task. Returns a new record; the caller persists it.
- * @param {Record<string, any>} record
+ * @param {unknown} record
  * @param {string} taskId
- * @param {Record<string, any>} patch
+ * @param {Partial<ClioProjectOwnTask>} patch
  * @param {string} now
  */
 function updateClioProjectOwnTask(record, taskId, patch = {}, now = "") {
@@ -342,7 +371,7 @@ function updateClioProjectOwnTask(record, taskId, patch = {}, now = "") {
  * Tick or untick one task. Returns a new record; the caller persists it.
  * A node that is not addressable (an unstamped section) is refused: there is
  * nothing durable to keep the tick against.
- * @param {Record<string, any>} record
+ * @param {unknown} record
  * @param {string} nodeId
  * @param {boolean} done
  * @param {string} now ISO timestamp, supplied so this stays pure
@@ -364,7 +393,7 @@ function setClioProjectTaskDone(record, nodeId, done, now = "") {
 
 /**
  * Tick several nodes in one decision — the answer to the first-open question.
- * @param {Record<string, any>} record
+ * @param {unknown} record
  * @param {string[]} nodeIds
  * @param {string} now
  */
@@ -376,7 +405,7 @@ function setClioProjectTasksDone(record, nodeIds, now = "") {
 /**
  * The writer's answer to the first-open question: tick exactly what they kept
  * checked (possibly nothing) and remember that they answered.
- * @param {Record<string, any>} record
+ * @param {unknown} record
  * @param {string[]} nodeIds
  * @param {string} now
  */
@@ -389,7 +418,7 @@ function answerClioProjectFirstLook(record, nodeIds, now = "") {
 
 /**
  * A hand-typed date. Free text on purpose — see normalizeClioProjectTask.
- * @param {Record<string, any>} record
+ * @param {unknown} record
  * @param {string} nodeId
  * @param {string} date
  * @param {string} now
@@ -408,7 +437,7 @@ function setClioProjectTaskDate(record, nodeId, date, now = "") {
 
 /**
  * The writer's note on a node, kept as typed.
- * @param {Record<string, any>} record
+ * @param {unknown} record
  * @param {string} nodeId
  * @param {string} note
  * @param {string} now
@@ -430,7 +459,7 @@ function setClioProjectTaskNote(record, nodeId, note, now = "") {
  * (crypto.randomUUID in the window) so this stays pure. Tasks hang from a
  * section or a stop, never from another task: the plan has two levels, the
  * way the memo drew it.
- * @param {Record<string, any>} record
+ * @param {unknown} record
  * @param {{ id: string, title: string, parent: string, parentTitle?: string }} task
  * @param {string} now
  */
@@ -449,7 +478,7 @@ function addClioProjectOwnTask(record, task, now = "") {
 /**
  * Take a task back off the plan. Only the writer's own tasks can be removed;
  * a route stop or a section is the project, not a decision.
- * @param {Record<string, any>} record
+ * @param {unknown} record
  * @param {string} taskId
  * @param {string} now
  */
@@ -466,8 +495,8 @@ function removeClioProjectOwnTask(record, taskId, now = "") {
  * the writer deleted — and re-hang own tasks whose parent went with it. A
  * task is the writer's words, so it is never dropped by a structural change:
  * it moves to Section Drafts and remembers where it came from.
- * @param {Record<string, any>} record
- * @param {{nodes: any[]}} plan
+ * @param {unknown} record
+ * @param {ClioProjectPlan | null | undefined} plan
  */
 function pruneClioProjectRecord(record, plan) {
   const next = normalizeClioProjectRecord(record);
@@ -488,10 +517,16 @@ function pruneClioProjectRecord(record, plan) {
 // returned as data ({ key, count, total, at }) and worded by the window, so the
 // model never carries a language.
 
+/** @param {unknown} text */
 function clioProjectChars(text) {
   return String(text || "").replace(/\s+/g, "").length;
 }
 
+/**
+ * @param {readonly (DraftRecord | null | undefined)[]} drafts
+ * @param {Partial<OutlineNode> | null | undefined} section
+ * @param {number} index
+ */
 function clioProjectDraftForSection(drafts, section, index) {
   const sectionId = String(section?.id || "");
   const title = String(section?.title || section?.heading || "").trim();
@@ -503,17 +538,20 @@ function clioProjectDraftForSection(drafts, section, index) {
 
 /**
  * What the record already knows about every node, keyed by node id.
- * @param {{ project?: any, outline?: { sections?: any[] }, files?: any[], cdItems?: any[] }} input
- * @returns {Record<string, { key: string, count?: number, total?: number, at?: string }[]>}
+ * @param {{ project?: ProjectRecord | null, outline?: { sections?: readonly (Partial<OutlineNode> | null | undefined)[] } | null, files?: readonly unknown[], cdItems?: readonly (DeskRecord | null | undefined)[] }} [input]
+ * @returns {ClioProjectEvidence}
  */
 function clioProjectEvidence(input = {}) {
+  /** @type {Partial<ProjectRecord>} */
   const project = input.project || {};
   const sections = Array.isArray(input.outline?.sections) ? input.outline.sections : [];
   const drafts = Array.isArray(project.drafts) ? project.drafts : [];
   const files = Array.isArray(input.files) ? input.files : [];
   const burns = (Array.isArray(input.cdItems) ? input.cdItems : [])
     .filter((item) => item && item.projectId === project.id);
+  /** @type {ClioProjectEvidence} */
   const facts = {};
+  /** @param {string} id @param {ClioProjectFact} fact */
   const add = (id, fact) => { (facts[id] ||= []).push(fact); };
 
   if (files.length) add("disk", { key: "files", count: files.length });
@@ -566,14 +604,17 @@ function clioProjectEvidence(input = {}) {
  * The first-open question's content: which route stops and sections the
  * record already shows work at. A proposal only — nothing is ticked until the
  * writer says yes, and it is never asked again once they have decided anything.
- * @param {{nodes: any[]}} plan
- * @param {Record<string, any[]>} evidence
+ * @param {ClioProjectPlan | null | undefined} plan
+ * @param {ClioProjectEvidence} [evidence]
  * @returns {string[]} node ids, in plan order
  */
 function clioProjectEvidencedDone(plan, evidence = {}) {
+  /** @param {string} id @param {string} key */
   const has = (id, key) => (evidence[id] || []).some((fact) => fact.key === key);
+  /** @param {string} id @param {string} key */
   const fact = (id, key) => (evidence[id] || []).find((item) => item.key === key);
   const sections = (plan?.nodes || []).filter((node) => node.kind === "section" && node.addressable);
+  /** @param {ClioProjectNode} node */
   const sectionDone = (node) => has(node.id, "chars") && has(node.id, "in_manuscript");
   const drafted = fact("sectionDrafts", "drafts_written");
   const insertedAll = fact("teachText", "sections_inserted");
@@ -582,11 +623,13 @@ function clioProjectEvidencedDone(plan, evidence = {}) {
     rag: has("rag", "clips_cited"),
     questionSheet: has("questionSheet", "chars"),
     outline: has("outline", "sections"),
-    sectionDrafts: !!drafted && drafted.total > 0 && drafted.count === drafted.total,
-    teachText: !!insertedAll && insertedAll.total > 0 && insertedAll.count === insertedAll.total,
+    // An absent total compares false, which is the answer: nothing to count.
+    sectionDrafts: !!drafted && /** @type {number} */ (drafted.total) > 0 && drafted.count === drafted.total,
+    teachText: !!insertedAll && /** @type {number} */ (insertedAll.total) > 0 && insertedAll.count === insertedAll.total,
     reviewDesk: has("reviewDesk", "reviewed"),
     projectCd: has("projectCd", "burned"),
   };
+  /** @type {string[]} */
   const ids = [];
   CLIO_PROJECT_ROUTE_STOPS.forEach((stop) => {
     if (proof[stop.id]) ids.push(stop.id);
@@ -605,12 +648,14 @@ function clioProjectEvidencedDone(plan, evidence = {}) {
  * steps anyone finishes, so they are not asked about.
  *
  * Returned as data ({ key, count, titles }) and worded by the caller.
- * @param {{nodes: any[]}} plan
- * @param {Record<string, any[]>} evidence
+ * @param {ClioProjectPlan | null | undefined} plan
+ * @param {ClioProjectEvidence} [evidence]
  */
 function clioProjectNextStep(plan, evidence = {}) {
   const nodes = plan?.nodes || [];
+  /** @param {string} id @param {string} key */
   const has = (id, key) => (evidence[id] || []).some((fact) => fact.key === key);
+  /** @param {string} id */
   const ticked = (id) => nodes.some((node) => node.id === id && node.done === true);
   const sections = nodes.filter((node) => node.kind === "section");
 

@@ -1,3 +1,4 @@
+// @ts-check
 // 字符分镜图 / ASCII storyboard (internal/plans/STORYBOARD-SPEC.zh-CN.md,
 // "增补（2026-09-27）"). One spoken paragraph becomes one run of 1-6 shots; a
 // model writes each shot as a vocabulary line, a one-line visual and a 20 x 64
@@ -45,33 +46,56 @@
 
   const shotsData = () => window.AISystem6StoryboardShots;
   const beatsApi = () => window.AISystem6ListenBeats;
-  const tr = (key, ...args) => (typeof t === "function" ? t(key, ...args) : key);
+  /** @param {string} key @param {...any} args @returns {string} */
+  const tr = (key, ...args) => (typeof (/** @type {any} */ (globalThis)).t === "function" ? (/** @type {any} */ (globalThis)).t(key, ...args) : (window.AISystem6I18n?.t?.(key, ...args) ?? key));
 
   // --- vocabulary and markup ------------------------------------------------
 
+  /**
+   * @param {any} language
+   * @returns {any}
+   */
   function markupFor(language = "zh") {
     const markup = shotsData().markup;
     return String(language).toLowerCase().startsWith("zh") ? markup.zh : markup.en;
   }
 
+  /**
+   * @param {any} dimension
+   * @param {any} word
+   * @returns {any}
+   */
   function vocabularyEntry(dimension, word) {
     const value = String(word || "").trim().toLowerCase();
     if (!value) return null;
-    return (shotsData()[dimension] || []).find((entry) => [entry.id, entry.zh, entry.en]
-      .some((candidate) => String(candidate).toLowerCase() === value)) || null;
+    return (shotsData()[dimension] || []).find((/** @type {any} */ entry) => [entry.id, entry.zh, entry.en]
+      .some((/** @type {any} */ candidate) => String(candidate).toLowerCase() === value)) || null;
   }
 
+  /**
+   * @param {any} entry
+   * @param {any} language
+   * @returns {any}
+   */
   function vocabularyWord(entry, language = "zh") {
     return String(language).toLowerCase().startsWith("zh") ? entry.zh : entry.en;
   }
 
   // Both languages' markup words are accepted when reading, whatever the
   // interface language is today.
+  /**
+   * @param {any} key
+   * @returns {any}
+   */
   function markupAlternatives(key) {
     const markup = shotsData().markup;
     return [markup.zh[key], markup.en[key]].map(escapeRegExp).join("|");
   }
 
+  /**
+   * @param {any} value
+   * @returns {any}
+   */
   function escapeRegExp(value) {
     return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
@@ -82,10 +106,18 @@
 
   const WIDE_PATTERN = /[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\u9FFF\uA000-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]|[\u{1F300}-\u{1F64F}\u{1F900}-\u{1F9FF}\u{20000}-\u{3FFFD}]/u;
 
+  /**
+   * @param {any} char
+   * @returns {any}
+   */
   function charWidth(char) {
     return WIDE_PATTERN.test(char) ? 2 : 1;
   }
 
+  /**
+   * @param {any} text
+   * @returns {any}
+   */
   function displayWidth(text = "") {
     let width = 0;
     for (const char of String(text)) width += charWidth(char);
@@ -93,6 +125,11 @@
   }
 
   // Cut to `columns` without splitting a wide character, then pad with spaces.
+  /**
+   * @param {any} text
+   * @param {any} columns
+   * @returns {any}
+   */
   function fitToColumns(text = "", columns = ART_COLS) {
     let width = 0;
     let out = "";
@@ -108,25 +145,33 @@
   // Layout only: control characters out (a tab would be a different width in
   // every viewer), then exactly ART_ROWS rows of ART_COLS columns. A run of
   // three backticks would close the Markdown fence early, so it is broken up.
+  /**
+   * @param {any} text
+   * @returns {any}
+   */
   function normalizeArt(text = "") {
     const lines = String(text || "")
       .replace(/\r\n?/g, "\n")
       .split("\n")
-      .map((line) => line.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028\u2029\uFEFF]/g, "").replace(/`{3,}/g, (run) => "'".repeat(run.length)));
+      .map((/** @type {any} */ line) => line.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028\u2029\uFEFF]/g, "").replace(/`{3,}/g, (/** @type {any} */ run) => "'".repeat(run.length)));
     while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
     const rows = lines.slice(0, ART_ROWS);
     while (rows.length < ART_ROWS) rows.push("");
-    return rows.map((row) => fitToColumns(row, ART_COLS));
+    return rows.map((/** @type {any} */ row) => fitToColumns(row, ART_COLS));
   }
 
   // --- hashes -----------------------------------------------------------------
   // FNV-1a, six hex digits: short enough to sit in a heading comment, and only
   // ever compared with itself. It is a change detector, not a signature.
 
+  /**
+   * @param {any} text
+   * @returns {any}
+   */
   function shortHash(text = "") {
     let hash = 0x811c9dc5;
     for (const char of String(text)) {
-      hash ^= char.codePointAt(0);
+      hash ^= String(char).codePointAt(0) || 0;
       hash = Math.imul(hash, 0x01000193) >>> 0;
     }
     return (hash >>> 0).toString(16).padStart(8, "0").slice(0, 6);
@@ -135,15 +180,20 @@
   // What the model wrote for one shot: its line (without the number, which
   // moves when shots are renumbered), its visual and its frame. Trailing
   // spaces do not count, so an editor that trims them is not a hand edit.
+  /** @param {any} [shot] @returns {string} */
   function shotHash(shot = {}) {
     const line = [
-      ...DIMENSIONS.map((dimension) => vocabularyEntry(dimension, shot[dimension])?.id || String(shot[dimension] || "").trim()),
+      ...DIMENSIONS.map((/** @type {any} */ dimension) => vocabularyEntry(dimension, shot[dimension])?.id || String(shot[dimension] || "").trim()),
       String(shot.seconds ?? ""),
     ].join("|");
-    const art = normalizeArt(shot.art).map((row) => row.trimEnd()).join("\n");
+    const art = normalizeArt(shot.art).map((/** @type {any} */ row) => row.trimEnd()).join("\n");
     return shortHash(`${line}\n${String(shot.visual || "").trim()}\n${art}`);
   }
 
+  /**
+   * @param {any} text
+   * @returns {any}
+   */
   function paragraphHash(text = "") {
     return shortHash(String(text || "").replace(/\s+/g, " ").trim());
   }
@@ -156,15 +206,23 @@
     return new RegExp(`^###\\s*(?:${markupAlternatives("shot")})\\s*(\\d+(?:\\.\\d+)?)?${SEPARATOR}(.+?)${SEPARATOR}(.+?)${SEPARATOR}(.+?)${SEPARATOR}(\\d+(?:\\.\\d+)?)\\s*(?:s|秒|sec)?\\s*(?:<!--\\s*ai:([0-9a-f]+)\\s*-->)?\\s*$`, "i");
   }
 
+  /**
+   * @param {any} key
+   * @returns {any}
+   */
   function fieldPattern(key) {
     return new RegExp(`^(?:${markupAlternatives(key)})\\s*[：:]\\s*(.*)$`, "i");
   }
 
   // Split Markdown into lines, marking the ones inside a fenced block so a
   // frame that happens to draw "### " is never read as a heading.
+  /**
+   * @param {any} markdown
+   * @returns {any}
+   */
   function fencedLines(markdown = "") {
     let inFence = false;
-    return String(markdown || "").replace(/\r\n?/g, "\n").split("\n").map((text) => {
+    return String(markdown || "").replace(/\r\n?/g, "\n").split("\n").map((/** @type {any} */ text) => {
       const fence = /^\s*```/.test(text);
       const line = { text, fenced: inFence || fence };
       if (fence) inFence = !inFence;
@@ -174,6 +232,10 @@
 
   // One shot from its lines. `raw` keeps exactly what was there, so a shot the
   // writer changed can be carried forward untouched.
+  /**
+   * @param {any} lines
+   * @returns {any}
+   */
   function readShot(lines) {
     const heading = lines[0].text.match(shotHeadingPattern());
     const shot = {
@@ -189,12 +251,13 @@
       image: "",
       art: "",
       hasArt: false,
-      raw: lines.map((line) => line.text),
+      raw: lines.map((/** @type {any} */ line) => line.text),
       headingMatched: Boolean(heading),
     };
     const visual = fieldPattern("visual");
     const footage = fieldPattern("footage");
     const image = fieldPattern("image");
+    /** @type {any} */
     let art = null;
     for (const line of lines.slice(1)) {
       if (line.fenced) {
@@ -220,9 +283,14 @@
   }
 
   // Every `### ` block in a stretch of Markdown, in order.
+  /**
+   * @param {any} markdown
+   * @returns {any}
+   */
   function parseShotBlocks(markdown = "") {
     const lines = fencedLines(markdown);
     const shots = [];
+    /** @type {any} */
     let current = null;
     for (const line of lines) {
       if (!line.fenced && /^###\s/.test(line.text)) {
@@ -248,29 +316,35 @@
   // character (oo, XX, 88) is drawing, not naming.
   function nameTokens(text = "", { cjk = true } = {}) {
     const tokens = String(text || "").normalize("NFKC").match(/[A-Za-z0-9]+(?:[.+\-'][A-Za-z0-9]+)*/g) || [];
-    return tokens.filter((token) => {
+    return tokens.filter((/** @type {any} */ token) => {
       if (token.length < 2 || /^(.)\1+$/i.test(token)) return false;
       if (cjk) return true;
       return /\d/.test(token) || /^.+[A-Z]/.test(token) || /^[A-Z]{2,}$/.test(token);
     });
   }
 
+  /**
+   * @param {any} text
+   * @returns {any}
+   */
   function comparable(text = "") {
     return String(text || "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
   }
 
+  /** @param {any} [shot] @param {any[]} [sources] @returns {string[]} */
   function unsupportedNames(shot = {}, sources = []) {
     const haystack = comparable(sources.join("\n"));
     const cjk = /[㐀-鿿]/.test(sources[0] || "");
     const names = [...nameTokens(shot.visual, { cjk }), ...nameTokens(shot.art, { cjk })];
-    return [...new Set(names)].filter((name) => !haystack.includes(comparable(name)));
+    return [...new Set(names)].filter((/** @type {any} */ name) => !haystack.includes(comparable(name)));
   }
 
   // One proposed shot, checked against the vocabulary and the paragraph.
   // Returns { shot } with the frame laid out, or { reason } when it is dropped.
+  /** @param {any} [shot] @param {{ paragraph?: string, captions?: any[] }} [options] @returns {any} */
   function validateShot(shot = {}, { paragraph = "", captions = [] } = {}) {
-    const entries = DIMENSIONS.map((dimension) => vocabularyEntry(dimension, shot[dimension]));
-    if (!shot.headingMatched || entries.some((entry) => !entry)) return { reason: "vocabulary" };
+    const entries = DIMENSIONS.map((/** @type {any} */ dimension) => vocabularyEntry(dimension, shot[dimension]));
+    if (!shot.headingMatched || entries.some((/** @type {any} */ entry) => !entry)) return { reason: "vocabulary" };
     const seconds = Number(shot.secondsText ?? shot.seconds);
     if (!Number.isInteger(seconds) || seconds < SECONDS_MIN || seconds > SECONDS_MAX) return { reason: "seconds" };
     if (!String(shot.visual || "").trim()) return { reason: "visual" };
@@ -303,12 +377,22 @@
 
   // --- writing the Markdown ---------------------------------------------------
 
+  /**
+   * @param {any} value
+   * @returns {any}
+   */
   function sanitizeCommentValue(value = "") {
     return String(value || "").replace(/-->/g, "").replace(/--/g, "-").replace(/\s*\n\s*/g, " ").trim();
   }
 
+  /**
+   * @param {any} shot
+   * @param {any} number
+   * @param {any} language
+   * @returns {any}
+   */
   function shotLine(shot, number, language) {
-    const words = DIMENSIONS.map((dimension) => {
+    const words = DIMENSIONS.map((/** @type {any} */ dimension) => {
       const entry = vocabularyEntry(dimension, shot[dimension]);
       return entry ? vocabularyWord(entry, language) : String(shot[dimension] || "");
     });
@@ -317,6 +401,12 @@
     return `### ${markup.shot} ${number} · ${words.join(" · ")} · ${shot.seconds}s${ai}`;
   }
 
+  /**
+   * @param {any} shot
+   * @param {any} number
+   * @param {any} language
+   * @returns {any}
+   */
   function shotMarkdown(shot, number, language) {
     const markup = markupFor(language);
     const lines = [shotLine(shot, number, language), `${markup.visual}：${shot.visual}`];
@@ -327,22 +417,32 @@
   }
 
   // A shot carried forward as the writer left it; only its number moves.
+  /**
+   * @param {any} shot
+   * @param {any} number
+   * @returns {any}
+   */
   function renumberedRawShot(shot, number) {
     const raw = [...shot.raw];
-    raw[0] = raw[0].replace(new RegExp(`^(###\\s*(?:${markupAlternatives("shot")})\\s*)(\\d+(?:\\.\\d+)?)?(\\s*)`, "i"), (_all, head, _old, space) => `${head}${number}${space || " "}`);
+    raw[0] = raw[0].replace(new RegExp(`^(###\\s*(?:${markupAlternatives("shot")})\\s*)(\\d+(?:\\.\\d+)?)?(\\s*)`, "i"), (/** @type {any} */ _all, /** @type {any} */ head, /** @type {any} */ _old, /** @type {any} */ space) => `${head}${number}${space || " "}`);
     while (raw.length && !raw[raw.length - 1].trim()) raw.pop();
     return raw.join("\n");
   }
 
   // A block carried forward whole: its shots keep every line and only follow
   // the paragraph's new number.
+  /**
+   * @param {any} rawBody
+   * @param {any} paragraphNumber
+   * @returns {any}
+   */
   function renumberRawBody(rawBody = "", paragraphNumber = 1) {
     const heading = new RegExp(`^(###\\s*(?:${markupAlternatives("shot")})\\s*)(\\d+(?:\\.\\d+)?)?(\\s*)`, "i");
     let shot = 0;
-    return fencedLines(rawBody).map((line) => {
+    return fencedLines(rawBody).map((/** @type {any} */ line) => {
       if (line.fenced || !heading.test(line.text)) return line.text;
       shot += 1;
-      return line.text.replace(heading, (_all, head, _old, space) => `${head}${paragraphNumber}.${shot}${space || " "}`);
+      return line.text.replace(heading, (/** @type {any} */ _all, /** @type {any} */ head, /** @type {any} */ _old, /** @type {any} */ space) => `${head}${paragraphNumber}.${shot}${space || " "}`);
     }).join("\n");
   }
 
@@ -350,10 +450,17 @@
   // lines are written by the writer alone (the model never fills them), so a
   // shot carrying one is the writer's too, even though the hash does not
   // cover those lines.
+  /** @param {any} [shot] @returns {boolean} */
   function isUntouchedModelShot(shot = {}) {
     return Boolean(shot.aiHash) && shot.headingMatched && !shot.footage && !shot.image && shotHash(shot) === shot.aiHash;
   }
 
+  /**
+   * @param {any} block
+   * @param {any} number
+   * @param {any} language
+   * @returns {any}
+   */
   function paragraphHeading(block, number, language) {
     const markup = markupFor(language);
     const format = beatsApi().formatStoryboardDuration;
@@ -369,9 +476,10 @@
   }
 
   // blocks: [{ number, seconds, anchor, textHash, changed, failed, shots, rawBody }]
+  /** @param {{ title?: string, source?: string, language?: string, blocks?: any[], checks?: any[] }} [options] @returns {string} */
   function storyboardMarkdown({ title = "", source = "", language = "zh", blocks = [], checks = [] } = {}) {
     const parts = [storyboardHeader({ title, source, language })];
-    blocks.forEach((block) => {
+    blocks.forEach((/** @type {any} */ block) => {
       const number = block.number;
       const lines = [paragraphHeading(block, number, language)];
       if (typeof block.rawBody === "string") {
@@ -379,7 +487,7 @@
       } else {
         if (block.preamble) lines.push("", block.preamble);
         if (block.failed) lines.push("", tr("storyboard_paragraph_failed"));
-        block.shots.forEach((shot, index) => {
+        block.shots.forEach((/** @type {any} */ shot, /** @type {any} */ index) => {
           const shotNumber = `${number}.${index + 1}`;
           lines.push("", shot.raw ? renumberedRawShot(shot, shotNumber) : shotMarkdown(shot, shotNumber, language));
         });
@@ -387,47 +495,61 @@
       parts.push(lines.join("\n"));
     });
     if (checks.length) {
-      parts.push([`## ${markupFor(language).checks}`, "", ...checks.map((line) => `- ${line}`)].join("\n"));
+      parts.push([`## ${markupFor(language).checks}`, "", ...checks.map((/** @type {any} */ line) => `- ${line}`)].join("\n"));
     }
     return `${parts.join("\n\n")}\n`;
   }
 
   // --- reading a whole storyboard ---------------------------------------------
 
+  /**
+   * @param {any} markdown
+   * @returns {any}
+   */
   function storyboardHeaderInfo(markdown = "") {
     const match = String(markdown || "").match(/<!--\s*storyboard:(\d+)\s+source:(.*?)\s*-->/);
-    return match ? { version: Number(match[1]), source: match[2].trim() } : null;
+    return match ? { version: Number(match[1] || 0), source: String(match[2] || "").trim() } : null;
   }
 
+  /**
+   * @param {any} markdown
+   * @returns {any}
+   */
   function isStoryboardMarkdown(markdown = "") {
     return Boolean(storyboardHeaderInfo(markdown));
   }
 
+  /**
+   * @param {any} markdown
+   * @returns {any}
+   */
   function parseStoryboard(markdown = "") {
     const lines = fencedLines(markdown);
     const header = storyboardHeaderInfo(markdown);
-    const title = (lines.find((line) => !line.fenced && /^#\s/.test(line.text))?.text || "").replace(/^#\s+/, "").trim();
+    const title = (lines.find((/** @type {any} */ line) => !line.fenced && /^#\s/.test(line.text))?.text || "").replace(/^#\s+/, "").trim();
     const paragraphPattern = new RegExp(`^##\\s*(?:${markupAlternatives("paragraph")})\\s*(\\d+)(.*)$`, "i");
     const changedPattern = new RegExp(`·\\s*(?:${markupAlternatives("changed")})`, "i");
+    /** @type {any[]} */
     const paragraphs = [];
+    /** @type {any} */
     let current = null;
     const close = () => {
       if (!current) return;
       const bodyLines = current.lines;
       while (bodyLines.length && !bodyLines[bodyLines.length - 1].text.trim()) bodyLines.pop();
-      current.rawBody = bodyLines.map((line) => line.text).join("\n");
+      current.rawBody = bodyLines.map((/** @type {any} */ line) => line.text).join("\n");
       current.shots = parseShotBlocks(current.rawBody);
-      const firstShot = bodyLines.findIndex((line) => !line.fenced && /^###\s/.test(line.text));
+      const firstShot = bodyLines.findIndex((/** @type {any} */ line) => !line.fenced && /^###\s/.test(line.text));
       current.preamble = (firstShot < 0 ? bodyLines : bodyLines.slice(0, firstShot))
-        .map((line) => line.text)
-        .filter((text) => text.trim() && text.trim() !== tr("storyboard_paragraph_failed"))
+        .map((/** @type {any} */ line) => line.text)
+        .filter((/** @type {any} */ text) => text.trim() && text.trim() !== tr("storyboard_paragraph_failed"))
         .join("\n");
       // The writer's own lines for the paragraph: 口播可删 and 口播注意.
       const cuttable = fieldPattern("cuttable");
       const voiceNote = fieldPattern("voiceNote");
-      const preambleLines = current.preamble.split("\n").map((text) => text.trim());
-      current.cutValue = preambleLines.map((text) => text.match(cuttable)?.[1]).find((value) => value !== undefined)?.trim() || "";
-      current.notes = preambleLines.map((text) => text.match(voiceNote)?.[1]?.trim()).filter(Boolean);
+      const preambleLines = current.preamble.split("\n").map((/** @type {any} */ text) => text.trim());
+      current.cutValue = preambleLines.map((/** @type {any} */ text) => text.match(cuttable)?.[1]).find((/** @type {any} */ value) => value !== undefined)?.trim() || "";
+      current.notes = preambleLines.map((/** @type {any} */ text) => text.match(voiceNote)?.[1]?.trim()).filter(Boolean);
       delete current.lines;
       paragraphs.push(current);
       current = null;
@@ -464,12 +586,13 @@
   // What the model is handed for one paragraph, besides the prompt file: the
   // vocabulary (from the one data table), the reading estimate, the format,
   // the picture captions, and the neighbours' openings for context only.
+  /** @param {{ paragraph?: string, previous?: string, next?: string, seconds?: number, captions?: any[], cues?: any[], language?: string }} [options] @returns {string} */
   function shotRequestText({ paragraph = "", previous = "", next = "", seconds = 0, captions = [], cues = [], language = "zh" } = {}) {
     const zh = String(language).toLowerCase().startsWith("zh");
     const data = shotsData();
     const markup = markupFor(language);
-    const words = (dimension) => data[dimension].map((entry) => vocabularyWord(entry, language)).join(" / ");
-    const opening = (text) => String(text || "").replace(/\s+/g, " ").trim().slice(0, CONTEXT_OPENING_CHARS);
+    const words = (/** @type {any} */ dimension) => data[dimension].map((/** @type {any} */ entry) => vocabularyWord(entry, language)).join(" / ");
+    const opening = (/** @type {any} */ text) => String(text || "").replace(/\s+/g, " ").trim().slice(0, CONTEXT_OPENING_CHARS);
     const example = [
       `### ${markup.shot} · ${vocabularyWord(data.size[4], language)} · ${vocabularyWord(data.angle[1], language)} · ${vocabularyWord(data.move[1], language)} · 5s`,
       `${markup.visual}：…`,
@@ -489,11 +612,11 @@
       example,
       "",
       "PICTURE CAPTIONS (data)",
-      captions.length ? captions.map((caption) => `- ${caption}`).join("\n") : "- (none)",
+      captions.length ? captions.map((/** @type {any} */ caption) => `- ${caption}`).join("\n") : "- (none)",
       "",
       // Quick Draft's own 「加画面提示」 notes: the writer asked for a picture at
       // these sentences, so the shots should answer them.
-      ...(cues.length ? ["WRITER'S VISUAL NOTES FOR THIS PARAGRAPH (data)", ...cues.map((cue) => `- ${String(cue).trim()}`), ""] : []),
+      ...(cues.length ? ["WRITER'S VISUAL NOTES FOR THIS PARAGRAPH (data)", ...cues.map((/** @type {any} */ cue) => `- ${String(cue).trim()}`), ""] : []),
       "PREVIOUS PARAGRAPH OPENS WITH (context only; do not split it)",
       opening(previous) || "(none)",
       "",
@@ -510,11 +633,16 @@
   // H7: the model decides how many shots and how long; a paragraph whose shots
   // add up to less than half or more than one and a half times its reading
   // estimate is listed at the end, never corrected.
+  /**
+   * @param {any} blocks
+   * @param {any} language
+   * @returns {any}
+   */
   function durationChecks(blocks = [], language = "zh") {
     const format = beatsApi().formatStoryboardDuration;
-    return blocks.flatMap((block) => {
+    return blocks.flatMap((/** @type {any} */ block) => {
       if (block.changed || !block.shots?.length) return [];
-      const total = block.shots.reduce((sum, shot) => sum + (Number(shot.seconds) || 0), 0);
+      const total = block.shots.reduce((/** @type {any} */ sum, /** @type {any} */ shot) => sum + (Number(shot.seconds) || 0), 0);
       if (Math.abs(total - block.seconds) <= block.seconds / 2) return [];
       return [tr("storyboard_check_duration", block.number, total, format(block.seconds))];
     });
@@ -522,6 +650,7 @@
 
   // Run `worker` over `items`, at most `limit` at a time, stopping new starts
   // once the signal aborts. Results that finished are kept.
+  /** @param {any[]} items @param {number} limit @param {any} worker @param {any} signal @returns {Promise<any>} */
   async function runPool(items, limit, worker, signal) {
     let cursor = 0;
     const lanes = Array.from({ length: Math.min(limit, items.length) }, async () => {
@@ -534,6 +663,11 @@
     await Promise.all(lanes);
   }
 
+  /**
+   * @param {any} error
+   * @param {any} signal
+   * @returns {any}
+   */
   function isAbort(error, signal) {
     return error?.name === "AbortError" || signal?.aborted === true;
   }
@@ -541,14 +675,20 @@
   // Which earlier block answers to which paragraph now: by its q: anchor, the
   // way findListenQuoteRange locates everything else. An anchor that no longer
   // resolves is not guessed onto a paragraph; its block is carried as changed.
+  /**
+   * @param {any} text
+   * @param {any} rows
+   * @param {any} priorParagraphs
+   * @returns {any}
+   */
   function matchPriorBlocks(text, rows, priorParagraphs) {
     const byRow = new Map();
     const matched = new Set();
-    priorParagraphs.forEach((paragraph, index) => {
+    priorParagraphs.forEach((/** @type {any} */ paragraph, /** @type {any} */ index) => {
       if (!paragraph.anchor) return;
       const range = beatsApi().findListenQuoteRange(text, paragraph.anchor);
       if (!range) return;
-      const rowIndex = rows.findIndex((row) => range.start >= row.start && range.start < row.end);
+      const rowIndex = rows.findIndex((/** @type {any} */ row) => range.start >= row.start && range.start < row.end);
       if (rowIndex < 0 || byRow.has(rowIndex)) return;
       byRow.set(rowIndex, paragraph);
       matched.add(index);
@@ -560,6 +700,7 @@
   // earlier for the same source). `requestShots(job)` returns the model's raw
   // reply for one paragraph; the contract passes a fixture. Nothing here
   // touches the desk.
+  /** @param {{ body?: string, title?: string, source?: string, existing?: string, language?: string, rate?: number, captions?: any[], cues?: any[], requestShots?: any, onProgress?: any, signal?: any }} [options] @returns {Promise<any>} */
   async function buildStoryboard({
     body = "",
     title = "",
@@ -580,15 +721,16 @@
     const { byRow, matched } = matchPriorBlocks(text, rows, priorParagraphs);
     const stats = { paragraphs: rows.length, modelCalls: 0, failed: 0, dropped: 0, kept: 0, updated: 0, added: 0, orphaned: 0, aborted: false, errors: [] };
 
-    const blocks = rows.map((row, index) => {
+    const blocks = rows.map((/** @type {any} */ row, /** @type {any} */ index) => {
       const earlier = byRow.get(index) || null;
+      /** @type {any} */
       const block = {
         number: index + 1,
         seconds: row.seconds,
         anchor: row.anchor,
         textHash: paragraphHash(row.text),
         text: row.text,
-        cues: (row.cues || []).map((cue) => cue.quote).filter(Boolean),
+        cues: (row.cues || []).map((/** @type {any} */ cue) => cue.quote).filter(Boolean),
         shots: [],
         preamble: earlier?.preamble || "",
         earlier,
@@ -605,13 +747,13 @@
       return block;
     });
 
-    const jobs = blocks.map((block, index) => ({
+    const jobs = blocks.map((/** @type {any} */ block, /** @type {any} */ index) => ({
       block,
       paragraph: block.text,
       previous: rows[index - 1]?.text || "",
       next: rows[index + 1]?.text || "",
-    })).filter((job) => job.block.needsModel);
-    await runPool(jobs, MODEL_CONCURRENCY, async (job) => {
+    })).filter((/** @type {any} */ job) => job.block.needsModel);
+    await runPool(jobs, MODEL_CONCURRENCY, async (/** @type {any} */ job) => {
       onProgress?.(job.block.number, blocks.length);
       stats.modelCalls += 1;
       try {
@@ -631,13 +773,13 @@
         job.block.done = true;
       } catch (error) {
         if (isAbort(error, signal)) return;
-        stats.errors.push(error);
+        /** @type {any} */ (stats.errors).push(error);
         job.block.done = true;
       }
     }, signal);
     stats.aborted = signal?.aborted === true;
 
-    blocks.forEach((block) => {
+    blocks.forEach((/** @type {any} */ block) => {
       if (!block.needsModel) return;
       const earlier = block.earlier;
       const fresh = block.fresh || [];
@@ -645,7 +787,7 @@
         // Changed: the writer's shots stay; the model's own are replaced by
         // the new split. With nothing new (a failed or stopped request) the
         // earlier shots are all kept rather than lost.
-        const hand = earlier.shots.filter((shot) => !isUntouchedModelShot(shot));
+        const hand = earlier.shots.filter((/** @type {any} */ shot) => !isUntouchedModelShot(shot));
         block.shots = fresh.length ? [...hand, ...fresh] : earlier.shots;
         stats.updated += 1;
       } else {
@@ -661,7 +803,7 @@
     // after the block that preceded them before.
     const output = [];
     const orphansAfter = new Map();
-    priorParagraphs.forEach((paragraph, index) => {
+    priorParagraphs.forEach((/** @type {any} */ paragraph, /** @type {any} */ index) => {
       if (matched.has(index)) return;
       let anchorRow = -1;
       for (let k = index - 1; k >= 0 && anchorRow < 0; k -= 1) {
@@ -680,7 +822,7 @@
       stats.orphaned += 1;
     });
     output.push(...(orphansAfter.get(-1) || []));
-    blocks.forEach((block, index) => {
+    blocks.forEach((/** @type {any} */ block, /** @type {any} */ index) => {
       output.push(block);
       output.push(...(orphansAfter.get(index) || []));
     });
@@ -694,7 +836,7 @@
       markdown: storyboardMarkdown({ ...heading, checks }),
       blocks: output,
       checks,
-      stats: { ...stats, shots: blocks.reduce((sum, block) => sum + block.shots.length, 0) },
+      stats: { ...stats, shots: blocks.reduce((/** @type {any} */ sum, /** @type {any} */ block) => sum + block.shots.length, 0) },
     };
   }
 
@@ -723,6 +865,11 @@
   const FRAME_WIDTH = SHEET.cellWidth * ART_COLS;
   const FRAME_HEIGHT = SHEET.cellHeight * ART_ROWS;
 
+  /**
+   * @param {any} text
+   * @param {any} units
+   * @returns {any}
+   */
   function wrapByWidth(text = "", units = SHEET_TEXT_UNITS) {
     const lines = [];
     let line = "";
@@ -741,16 +888,25 @@
     return lines.length ? lines : [""];
   }
 
+  /**
+   * @param {any} footage
+   * @returns {any}
+   */
   function footageNeedsWork(footage = "") {
     const markup = shotsData().markup;
     const value = String(footage || "").trim().toLowerCase();
     return [markup.zh.footageValues[1], markup.zh.footageValues[2], markup.en.footageValues[1], markup.en.footageValues[2]]
-      .some((word) => value.startsWith(word.toLowerCase()));
+      .some((/** @type {any} */ word) => value.startsWith(word.toLowerCase()));
   }
 
+  /**
+   * @param {any} shot
+   * @param {any} language
+   * @returns {any}
+   */
   function shotHeadingText(shot, language) {
     const markup = markupFor(language);
-    const words = DIMENSIONS.map((dimension) => {
+    const words = DIMENSIONS.map((/** @type {any} */ dimension) => {
       const entry = vocabularyEntry(dimension, shot[dimension]);
       return entry ? vocabularyWord(entry, language) : String(shot[dimension] || "");
     });
@@ -759,12 +915,13 @@
 
   // parsed: parseStoryboard(). hasImage(title) says whether a project picture
   // answers to a shot's 图： line; that shot is drawn with the picture.
+  /** @param {any} parsed @param {{ language?: string, hasImage?: (name: string) => boolean }} [options] @returns {any} */
   function sheetLayout(parsed, { language = "zh", hasImage = () => false } = {}) {
     const markup = markupFor(language);
-    const format = (seconds) => `${Math.floor(Math.round(seconds) / 60)}:${String(Math.round(seconds) % 60).padStart(2, "0")}`;
+    const format = (/** @type {any} */ seconds) => `${Math.floor(Math.round(seconds) / 60)}:${String(Math.round(seconds) % 60).padStart(2, "0")}`;
     const paragraphs = parsed.paragraphs || [];
-    const shotCount = paragraphs.reduce((sum, paragraph) => sum + paragraph.shots.length, 0);
-    const total = paragraphs.filter((paragraph) => !paragraph.changed).reduce((sum, paragraph) => sum + (paragraph.seconds || 0), 0);
+    const shotCount = paragraphs.reduce((/** @type {any} */ sum, /** @type {any} */ paragraph) => sum + paragraph.shots.length, 0);
+    const total = paragraphs.filter((/** @type {any} */ paragraph) => !paragraph.changed).reduce((/** @type {any} */ sum, /** @type {any} */ paragraph) => sum + (paragraph.seconds || 0), 0);
     const titleLines = wrapByWidth(parsed.title, Math.floor((SHEET_CONTENT - SHEET.pad * 2) / (SHEET.titleSize / 2)));
     const summary = {
       kind: "summary",
@@ -772,7 +929,7 @@
       stats: tr("storyboard_sheet_summary", paragraphs.length, shotCount, format(total)),
       height: SHEET.pad * 2 + titleLines.length * SHEET.titleLine + SHEET.textLine + 8,
     };
-    const units = paragraphs.map((paragraph) => {
+    const units = paragraphs.map((/** @type {any} */ paragraph) => {
       const opening = [...String(paragraph.anchor || "")].slice(0, SHEET_OPENING_CHARS).join("");
       const head = {
         kind: "paragraph",
@@ -780,7 +937,7 @@
         opening,
         height: SHEET.pad + SHEET.headSize + 12 + (opening ? SHEET.textLine : 0) + SHEET.pad / 2,
       };
-      const shots = paragraph.shots.map((shot) => {
+      const shots = paragraph.shots.map((/** @type {any} */ shot) => {
         const visual = wrapByWidth(shot.visual ? `${markup.visual}：${shot.visual}` : "");
         const named = shot.image || footageImage(shot.footage);
         const image = named && hasImage(named) ? named : "";
@@ -802,8 +959,8 @@
     const pages = [];
     let page = { items: [summary], height: SHEET.margin + summary.height + SHEET.gap };
     for (const unit of units) {
-      const unitHeight = unit.reduce((sum, item) => sum + item.height + SHEET.gap, 0);
-      if (page.items.some((item) => item.kind === "paragraph") && page.height + unitHeight + SHEET.margin > SHEET_PAGE_MAX) {
+      const unitHeight = unit.reduce((/** @type {any} */ sum, /** @type {any} */ item) => sum + item.height + SHEET.gap, 0);
+      if (page.items.some((/** @type {any} */ item) => item.kind === "paragraph") && page.height + unitHeight + SHEET.margin > SHEET_PAGE_MAX) {
         pages.push(page);
         page = { items: [], height: SHEET.margin };
       }
@@ -811,10 +968,10 @@
       page.height += unitHeight;
     }
     pages.push(page);
-    pages.forEach((entry) => {
+    pages.forEach((/** @type {any} */ entry) => {
       entry.height += SHEET.margin - SHEET.gap;
       let y = SHEET.margin;
-      entry.items.forEach((item) => {
+      entry.items.forEach((/** @type {any} */ item) => {
         item.y = y;
         y += item.height + SHEET.gap;
       });
@@ -822,10 +979,16 @@
     return { width: SHEET_WIDTH, pages };
   }
 
+  /**
+   * @param {any} title
+   * @param {any} pageCount
+   * @param {any} language
+   * @returns {any}
+   */
   function sheetFileNames(title = "", pageCount = 1, language = "zh") {
     const markup = markupFor(language);
     const base = String(title || "").replace(new RegExp(`\\s*·\\s*(?:${markupAlternatives("title")})\\s*$`), "").trim() || tr("untitled");
-    return Array.from({ length: pageCount }, (_item, index) => `${base} · ${markup.sheet}${pageCount > 1 ? ` ${index + 1}` : ""}.png`);
+    return Array.from({ length: pageCount }, (/** @type {any} */ _item, /** @type {any} */ index) => `${base} · ${markup.sheet}${pageCount > 1 ? ` ${index + 1}` : ""}.png`);
   }
 
   const SHEET_TEXT_FONT = '"PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "Microsoft YaHei", sans-serif';
@@ -834,6 +997,7 @@
   // Draw one page. Black on white, rules two pixels wide: the sheet is read
   // on a phone next to a camera, not admired. `images` maps a 图： title to a
   // loaded image element.
+  /** @param {any} canvas @param {any} page @param {{ images?: Map<string, any> }} [options] */
   function drawSheetPage(canvas, page, { images = new Map() } = {}) {
     canvas.width = SHEET_WIDTH;
     canvas.height = Math.ceil(page.height);
@@ -842,7 +1006,7 @@
     g.fillRect(0, 0, canvas.width, canvas.height);
     g.textBaseline = "top";
     const left = SHEET.margin;
-    const box = (y, height) => {
+    const box = (/** @type {any} */ y, /** @type {any} */ height) => {
       g.lineWidth = 2;
       g.strokeStyle = "#000";
       g.strokeRect(left + 1, y + 1, SHEET_CONTENT - 2, height - 2);
@@ -910,7 +1074,7 @@
         } else {
           // Column by column, so a wide character takes exactly two cells
           // whatever the fonts measure.
-          item.art.forEach((row, rowIndex) => {
+          item.art.forEach((/** @type {any} */ row, /** @type {any} */ rowIndex) => {
             let column = 0;
             for (const char of row) {
               const width = charWidth(char);
@@ -940,6 +1104,10 @@
   // named: a candidate term is trimmed of them at both ends.
   const TERM_EDGE = /^[的了是在和与也就都我你他她它这那个把被给而且又还很最一二两三几之其对从向到上下里中着过啊呢吧吗嘛]+|[的了是在和与也就都我你他她它这那个把被给而且又还很最一二两三几之其对从向到上下里中着过啊呢吧吗嘛]+$/g;
 
+  /**
+   * @param {any} text
+   * @returns {any}
+   */
   function sentencesOf(text = "") {
     const out = [];
     let current = "";
@@ -954,34 +1122,44 @@
     return out;
   }
 
+  /**
+   * @param {any} key
+   * @param {any} value
+   * @returns {any}
+   */
   function markupWord(key, value) {
     const markup = shotsData().markup;
     const lower = String(value || "").trim().toLowerCase();
-    return [markup.zh[key], markup.en[key]].some((word) => lower === String(word).toLowerCase());
+    return [markup.zh[key], markup.en[key]].some((/** @type {any} */ word) => lower === String(word).toLowerCase());
   }
 
   // What a 口播可删 value (or a mark in the voiceover) says about a paragraph:
   // { kind: none | whole | part | compress, label, cutText, keepText, hook }.
+  /**
+   * @param {any} text
+   * @param {any} value
+   * @returns {any}
+   */
   function cutPlan(text = "", value = "") {
     const source = String(text || "");
     const raw = String(value || "").trim();
     const plan = { kind: "none", label: "", cutText: "", keepText: source, hook: false };
     if (raw) {
       const markup = shotsData().markup;
-      plan.hook = [markup.zh.hook, markup.en.hook].some((word) => raw.toLowerCase().includes(word.toLowerCase()));
-      const main = raw.split(/[，,；;]/)[0].trim();
+      plan.hook = [markup.zh.hook, markup.en.hook].some((/** @type {any} */ word) => raw.toLowerCase().includes(word.toLowerCase()));
+      const main = String(raw.split(/[，,；;]/)[0] || "").trim();
       if (!main || markupWord("cutNo", main)) return plan;
       if (markupWord("cutWhole", main)) return { ...plan, kind: "whole", cutText: source, keepText: "" };
       if (markupWord("cutCompress", main)) return { ...plan, kind: "compress", label: main };
       const part = main.match(/^(.+?)\s*(?:可删|cuttable)$/i);
       if (!part) return plan;
-      return { ...partPlan(source, part[1].trim()), hook: plan.hook };
+      return { ...partPlan(source, String(part[1] || "").trim()), hook: plan.hook };
     }
     const mark = source.match(CUT_MARK);
     if (!mark) return plan;
     if (mark[1] === "可压成一句") return { ...plan, kind: "compress", label: mark[1] };
-    const after = source.slice(mark.index + mark[0].length);
-    const lineRest = after.split("\n")[0];
+    const after = source.slice((mark.index || 0) + mark[0].length);
+    const lineRest = String(after.split("\n")[0] || "");
     const cutText = (lineRest.trim() ? sentencesOf(lineRest)[0] || "" : after.trim()).replace(CUT_MARK, "").trim();
     if (!cutText) return plan;
     const keepText = source.replace(cutText, "");
@@ -991,24 +1169,29 @@
 
   // 「电路图那句可删」: the sentences that carry the named thing. A stem that
   // is not in the text verbatim is shortened from its end until it is.
+  /**
+   * @param {any} text
+   * @param {any} label
+   * @returns {any}
+   */
   function partPlan(text, label) {
-    const stems = label.replace(/(那句|这句|一句|那段|这段|部分|画面|那张|这张|那页)$/, "").split(/[、，,/和及]|\s+(?:and|&)\s+/).map((stem) => stem.trim()).filter(Boolean);
+    const stems = label.replace(/(那句|这句|一句|那段|这段|部分|画面|那张|这张|那页)$/, "").split(/[、，,/和及]|\s+(?:and|&)\s+/).map((/** @type {any} */ stem) => stem.trim()).filter(Boolean);
     const sentences = sentencesOf(text);
     const picked = new Set();
     for (const stem of stems) {
       for (let length = stem.length; length >= 2; length -= 1) {
         const probe = stem.slice(0, length);
-        const hits = sentences.filter((sentence) => sentence.includes(probe));
+        const hits = sentences.filter((/** @type {any} */ sentence) => sentence.includes(probe));
         if (hits.length) {
-          hits.forEach((hit) => picked.add(hit));
+          hits.forEach((/** @type {any} */ hit) => picked.add(hit));
           break;
         }
       }
     }
-    const cutSentences = sentences.filter((sentence) => picked.has(sentence));
+    const cutSentences = sentences.filter((/** @type {any} */ sentence) => picked.has(sentence));
     if (!cutSentences.length) return { kind: "part", label, cutText: "", keepText: text };
     let keepText = text;
-    cutSentences.forEach((sentence) => { keepText = keepText.replace(sentence, ""); });
+    cutSentences.forEach((/** @type {any} */ sentence) => { keepText = keepText.replace(sentence, ""); });
     return { kind: "part", label, cutText: cutSentences.join(""), keepText };
   }
 
@@ -1018,8 +1201,12 @@
   // sample and buried the one finding that mattered, so a Chinese term needs
   // three characters (电路图). Coarse on purpose; the spec accepts false
   // alarms here.
+  /**
+   * @param {any} text
+   * @returns {any}
+   */
   function candidateTerms(text = "") {
-    const terms = new Set(nameTokens(text, { cjk: true }).filter((token) => /[A-Za-z]/.test(token)));
+    const terms = new Set(nameTokens(text, { cjk: true }).filter((/** @type {any} */ token) => /[A-Za-z]/.test(token)));
     for (const run of String(text || "").match(/[㐀-鿿]+/g) || []) {
       for (let length = 3; length <= 5; length += 1) {
         for (let start = 0; start + length <= run.length; start += 1) {
@@ -1034,16 +1221,23 @@
   // Terms that a cut paragraph introduces (said there first, and nowhere in
   // what the paragraph keeps) and that a later paragraph which stays still
   // uses. Shorter terms inside a longer hit are folded into it.
+  /**
+   * @param {any} rows
+   * @param {any} plans
+   * @param {any} index
+   * @param {any} stays
+   * @returns {any}
+   */
   function danglingTerms(rows, plans, index, stays) {
     const plan = plans[index];
-    const earlier = rows.slice(0, index).map((row) => row.text).join("\n");
-    const introduced = [...candidateTerms(plan.cutText)].filter((term) => !earlier.includes(term) && !plan.keepText.includes(term));
+    const earlier = rows.slice(0, index).map((/** @type {any} */ row) => row.text).join("\n");
+    const introduced = [...candidateTerms(plan.cutText)].filter((/** @type {any} */ term) => !earlier.includes(term) && !plan.keepText.includes(term));
     const findings = [];
     for (let later = index + 1; later < rows.length; later += 1) {
       const kept = stays(later);
       if (kept === null) continue;
-      const hits = introduced.filter((term) => kept.includes(term));
-      const maximal = hits.filter((term) => !hits.some((other) => other !== term && other.includes(term)));
+      const hits = introduced.filter((/** @type {any} */ term) => kept.includes(term));
+      const maximal = hits.filter((/** @type {any} */ term) => !hits.some((/** @type {any} */ other) => other !== term && other.includes(term)));
       if (maximal.length) findings.push({ paragraph: later + 1, terms: maximal.slice(0, 3) });
     }
     return findings;
@@ -1058,68 +1252,76 @@
   // Whose price or capacity is it? The nearest name before each amount, in
   // its own sentence first; names that are part of a longer name said earlier
   // (Neo in MacBook Neo) count as that name.
+  /**
+   * @param {any} text
+   * @returns {any}
+   */
   function amountSubjects(text = "") {
     const source = String(text || "");
     const subjects = new Set();
     const names = [...source.matchAll(SUBJECT_PATTERN)]
-      .map((match) => ({ at: match.index + (match[1] === match[0] ? 0 : 1), name: match[1].trim() }))
-      .filter((entry) => !/^(MB|GB|TB|KB|USD|dollars?)$/i.test(entry.name));
-    const canonical = (name) => {
+      .map((/** @type {any} */ match) => ({ at: match.index + (match[1] === match[0] ? 0 : 1), name: match[1].trim() }))
+      .filter((/** @type {any} */ entry) => !/^(MB|GB|TB|KB|USD|dollars?)$/i.test(entry.name));
+    const canonical = (/** @type {any} */ name) => {
       const head = name.split(/\s+/)[0];
-      const longer = names.find((entry) => entry.name !== name && entry.name.split(/\s+/).includes(head));
+      const longer = names.find((/** @type {any} */ entry) => entry.name !== name && entry.name.split(/\s+/).includes(head));
       return (longer ? longer.name : name).split(/\s+/)[0];
     };
     for (const amount of source.matchAll(AMOUNT_PATTERN)) {
-      const before = names.filter((entry) => entry.at < amount.index);
-      if (before.length) subjects.add(canonical(before[before.length - 1].name));
+      const before = names.filter((/** @type {any} */ entry) => entry.at < (amount.index || 0));
+      if (before.length) subjects.add(canonical(String(before[before.length - 1]?.name || "")));
     }
     return [...subjects];
   }
 
+  /**
+   * @param {any} text
+   * @returns {any}
+   */
   function latinNames(text = "") {
     // Things, not quantities: 512MB is a number with a unit, iPad is a thing.
-    return new Set(nameTokens(text, { cjk: true }).filter((token) => /^[A-Za-z]/.test(token) && /[A-Za-z]{2,}/.test(token)));
+    return new Set(nameTokens(text, { cjk: true }).filter((/** @type {any} */ token) => /^[A-Za-z]/.test(token) && /[A-Za-z]{2,}/.test(token)));
   }
 
   function storyboardChecks({ body = "", markdown = "", rate = 1 } = {}) {
     const text = String(body || "");
     const rows = beatsApi().buildStoryboardRows(text, { rate });
     const parsed = parseStoryboard(markdown);
-    const live = parsed.paragraphs.filter((paragraph) => !paragraph.changed);
+    const live = parsed.paragraphs.filter((/** @type {any} */ paragraph) => !paragraph.changed);
     const findings = [];
-    const opening = (row) => [...String(row.anchor || row.text).replace(/\s+/g, " ").trim()].slice(0, 16).join("");
+    const opening = (/** @type {any} */ row) => [...String(row.anchor || row.text).replace(/\s+/g, " ").trim()].slice(0, 16).join("");
 
     // 覆盖 and 锚点: one block per paragraph, every anchor found again.
     const blocksByRow = rows.map(() => []);
     for (const paragraph of live) {
       const range = paragraph.anchor ? beatsApi().findListenQuoteRange(text, paragraph.anchor) : null;
-      const rowIndex = range ? rows.findIndex((row) => range.start >= row.start && range.start < row.end) : -1;
+      const rowIndex = range ? rows.findIndex((/** @type {any} */ row) => range.start >= row.start && range.start < row.end) : -1;
       if (rowIndex < 0) findings.push(tr("storyboard_check_anchor", paragraph.number));
       else blocksByRow[rowIndex].push(paragraph);
     }
-    blocksByRow.forEach((blocks, index) => {
+    blocksByRow.forEach((/** @type {any} */ blocks, /** @type {any} */ index) => {
       if (!blocks.length) findings.push(tr("storyboard_check_missing", index + 1, opening(rows[index])));
-      if (blocks.length > 1) findings.push(tr("storyboard_check_extra", index + 1, blocks.map((block) => block.number).join("、")));
+      if (blocks.length > 1) findings.push(tr("storyboard_check_extra", index + 1, blocks.map((/** @type {any} */ block) => block.number).join("、")));
     });
 
     // 回跳: a name in the pictures of A and C but not of the B between them.
-    const visuals = blocksByRow.map((blocks) => blocks.flatMap((block) => block.shots.map((shot) => shot.visual)).join("\n"));
-    const pictured = visuals.map((visual) => latinNames(visual));
+    const visuals = blocksByRow.map((/** @type {any} */ blocks) => blocks.flatMap((/** @type {any} */ block) => block.shots.map((/** @type {any} */ shot) => shot.visual)).join("\n"));
+    const pictured = visuals.map((/** @type {any} */ visual) => latinNames(visual));
     for (let index = 0; index + 2 < rows.length; index += 1) {
       if (!visuals[index + 1].trim()) continue;
-      const back = [...pictured[index]].find((name) => pictured[index + 2].has(name) && !pictured[index + 1].has(name));
+      const back = [...pictured[index]].find((/** @type {any} */ name) => pictured[index + 2].has(name) && !pictured[index + 1].has(name));
       if (back) findings.push(tr("storyboard_check_jump", index + 1, index + 2, index + 3, back));
     }
 
     // 悬空伏笔: what a cuttable paragraph introduces, used later by one that stays.
-    const plans = rows.map((row, index) => cutPlan(row.text, blocksByRow[index][0]?.cutValue || ""));
-    plans.forEach((plan, index) => {
+    const plans = rows.map((/** @type {any} */ row, /** @type {any} */ index) => cutPlan(row.text, blocksByRow[index][0]?.cutValue || ""));
+    plans.forEach((/** @type {any} */ plan, /** @type {any} */ index) => {
       if (plan.kind !== "whole" && plan.kind !== "part") return;
-      const stays = (later) => (plans[later].kind === "whole" ? null : plans[later].keepText);
+      const stays = (/** @type {any} */ later) => (plans[later].kind === "whole" ? null : plans[later].keepText);
       const dangling = danglingTerms(rows, plans, index, stays);
       if (!dangling.length) return;
       const where = plan.kind === "whole" ? tr("storyboard_check_cut_whole") : tr("storyboard_check_cut_part", plan.label);
-      const list = dangling.slice(0, 3).map((item) => tr("storyboard_check_dangling_item", item.paragraph, item.terms.join("」「"))).join(tr("storyboard_check_list_separator"));
+      const list = dangling.slice(0, 3).map((/** @type {any} */ item) => tr("storyboard_check_dangling_item", item.paragraph, item.terms.join("」「"))).join(tr("storyboard_check_list_separator"));
       findings.push(tr("storyboard_check_dangling", index + 1, where, list));
     });
 
@@ -1132,9 +1334,9 @@
     }
 
     // 注意覆盖: prices or capacities of two subjects in one paragraph, no note.
-    rows.forEach((row, index) => {
+    rows.forEach((/** @type {any} */ row, /** @type {any} */ index) => {
       const subjects = amountSubjects(row.text);
-      const noted = blocksByRow[index].some((block) => block.notes.length);
+      const noted = blocksByRow[index].some((/** @type {any} */ block) => block.notes.length);
       if (subjects.length >= 2 && !noted) findings.push(tr("storyboard_check_subjects", index + 1, subjects.join("、")));
     });
     return findings;
@@ -1147,25 +1349,26 @@
 
   function trimPlan({ body = "", markdown = "", targetSeconds = 0, rate = 1 } = {}) {
     const text = String(body || "");
-    const estimate = (value) => (String(value || "").trim() ? beatsApi().estimateListenBeatSeconds(value, rate) : 0);
+    const estimate = (/** @type {any} */ value) => (String(value || "").trim() ? beatsApi().estimateListenBeatSeconds(value, rate) : 0);
     const rows = beatsApi().buildStoryboardRows(text, { rate });
     const parsed = parseStoryboard(markdown);
     const valueFor = rows.map(() => "");
-    for (const paragraph of parsed.paragraphs.filter((item) => !item.changed)) {
+    for (const paragraph of parsed.paragraphs.filter((/** @type {any} */ item) => !item.changed)) {
       const range = paragraph.anchor ? beatsApi().findListenQuoteRange(text, paragraph.anchor) : null;
-      const rowIndex = range ? rows.findIndex((row) => range.start >= row.start && range.start < row.end) : -1;
+      const rowIndex = range ? rows.findIndex((/** @type {any} */ row) => range.start >= row.start && range.start < row.end) : -1;
       if (rowIndex >= 0 && !valueFor[rowIndex]) valueFor[rowIndex] = paragraph.cutValue;
     }
-    const plans = rows.map((row, index) => cutPlan(row.text, valueFor[index]));
-    const total = rows.reduce((sum, row) => sum + row.seconds, 0);
-    const candidates = plans.map((plan, index) => {
+    const plans = rows.map((/** @type {any} */ row, /** @type {any} */ index) => cutPlan(row.text, valueFor[index]));
+    const total = rows.reduce((/** @type {any} */ sum, /** @type {any} */ row) => sum + row.seconds, 0);
+    const candidates = plans.map((/** @type {any} */ plan, /** @type {any} */ index) => {
       const row = rows[index];
       if (plan.kind === "whole") return { index, plan, saves: row.seconds };
       if (plan.kind === "part" && plan.cutText) return { index, plan, saves: Math.min(row.seconds, estimate(plan.cutText)) };
       if (plan.kind === "compress") return { index, plan, saves: Math.max(0, row.seconds - estimate(sentencesOf(row.text.replace(/〔[^〕]*〕/g, ""))[0] || "")) };
       return null;
-    }).filter((item) => item && item.saves > 0).sort((a, b) => b.saves - a.saves || a.index - b.index);
+    }).filter((/** @type {any} */ item) => item && item.saves > 0).sort((/** @type {any} */ a, /** @type {any} */ b) => b.saves - a.saves || a.index - b.index);
 
+    /** @type {any[]} */
     const chosen = [];
     let after = total;
     for (const candidate of candidates) {
@@ -1173,15 +1376,15 @@
       chosen.push(candidate);
       after -= candidate.saves;
     }
-    const cutWhole = new Set(chosen.filter((item) => item.plan.kind === "whole").map((item) => item.index));
-    const keptText = (index) => {
-      const pick = chosen.find((item) => item.index === index);
+    const cutWhole = new Set(chosen.filter((/** @type {any} */ item) => item.plan.kind === "whole").map((/** @type {any} */ item) => item.index));
+    const keptText = (/** @type {any} */ index) => {
+      const pick = chosen.find((/** @type {any} */ item) => item.index === index);
       if (!pick) return rows[index].text;
       return pick.plan.kind === "whole" ? null : pick.plan.kind === "part" ? pick.plan.keepText : rows[index].text;
     };
-    const lastSentence = (value) => sentencesOf(String(value || "").replace(/〔[^〕]*〕/g, "")).filter((item) => !CUT_MARK.test(item) || item.replace(CUT_MARK, "").trim()).pop() || "";
-    const firstSentence = (value) => sentencesOf(String(value || "").replace(/〔[^〕]*〕/g, "").replace(CUT_MARK, ""))[0] || "";
-    const cuts = chosen.sort((a, b) => a.index - b.index).map(({ index, plan, saves }) => {
+    const lastSentence = (/** @type {any} */ value) => sentencesOf(String(value || "").replace(/〔[^〕]*〕/g, "")).filter((/** @type {any} */ item) => !CUT_MARK.test(item) || item.replace(CUT_MARK, "").trim()).pop() || "";
+    const firstSentence = (/** @type {any} */ value) => sentencesOf(String(value || "").replace(/〔[^〕]*〕/g, "").replace(CUT_MARK, ""))[0] || "";
+    const cuts = chosen.sort((/** @type {any} */ a, /** @type {any} */ b) => a.index - b.index).map(({ index, plan, saves }) => {
       const row = rows[index];
       let before = "";
       let next = "";
@@ -1198,20 +1401,21 @@
       } else {
         next = firstSentence(row.text);
       }
-      const stays = (later) => keptText(later);
-      const dangling = plan.kind === "compress" ? [] : danglingTerms(rows, plans.map((item, k) => (k === index ? plan : item)), index, stays);
+      const stays = (/** @type {any} */ later) => keptText(later);
+      const dangling = plan.kind === "compress" ? [] : danglingTerms(rows, plans.map((/** @type {any} */ item, /** @type {any} */ k) => (k === index ? plan : item)), index, stays);
       return { number: index + 1, kind: plan.kind, label: plan.label, cutText: plan.cutText, saves, before, next, dangling, opening: [...String(row.anchor || row.text)].slice(0, 16).join("") };
     });
     return { total, target: targetSeconds, after, reached: after <= targetSeconds, cuts };
   }
 
+  /** @param {any} plan @param {{ title?: string, language?: string }} [options] @returns {string} */
   function trimMarkdown(plan, { title = "", language = "zh" } = {}) {
     const markup = markupFor(language);
-    const format = (seconds) => beatsApi().formatStoryboardDuration(seconds);
+    const format = (/** @type {any} */ seconds) => beatsApi().formatStoryboardDuration(seconds);
     const lines = [`# ${title} · ${markup.trim}`, "", tr("storyboard_trim_intro", format(plan.target), format(plan.total), format(plan.after))];
     if (!plan.reached) lines.push("", tr("storyboard_trim_short", format(plan.after - plan.target)));
     if (!plan.cuts.length) lines.push("", tr("storyboard_trim_nothing"));
-    plan.cuts.forEach((cut, position) => {
+    plan.cuts.forEach((/** @type {any} */ cut, /** @type {any} */ position) => {
       const heading = cut.kind === "whole"
         ? tr("storyboard_trim_whole", cut.number, cut.opening, format(cut.saves))
         : cut.kind === "part"
@@ -1227,28 +1431,39 @@
         if (cut.before && cut.next) lines.push(">");
         if (cut.next) lines.push(`> ${cut.next}`);
       }
-      cut.dangling.forEach((item) => lines.push("", `- ${tr("storyboard_trim_dangling", item.paragraph, item.terms.join("」「"))}`));
+      cut.dangling.forEach((/** @type {any} */ item) => lines.push("", `- ${tr("storyboard_trim_dangling", item.paragraph, item.terms.join("」「"))}`));
     });
     return `${lines.join("\n")}\n`;
   }
 
   // The 检查 list is the software's own section at the end of the file: it is
   // replaced whole, and everything the writer wrote above it stays as it is.
+  /**
+   * @param {any} markdown
+   * @param {any} checks
+   * @param {any} language
+   * @returns {any}
+   */
   function withChecks(markdown = "", checks = [], language = "zh") {
     const lines = fencedLines(markdown);
     const heading = new RegExp(`^##\\s*(?:${markupAlternatives("checks")})\\s*$`, "i");
-    const start = lines.findIndex((line) => !line.fenced && heading.test(line.text.trim()));
-    let body = (start < 0 ? lines : lines.slice(0, start)).map((line) => line.text).join("\n").replace(/\s+$/, "");
-    if (checks.length) body += `\n\n## ${markupFor(language).checks}\n\n${checks.map((line) => `- ${line}`).join("\n")}`;
+    const start = lines.findIndex((/** @type {any} */ line) => !line.fenced && heading.test(line.text.trim()));
+    let body = (start < 0 ? lines : lines.slice(0, start)).map((/** @type {any} */ line) => line.text).join("\n").replace(/\s+$/, "");
+    if (checks.length) body += `\n\n## ${markupFor(language).checks}\n\n${checks.map((/** @type {any} */ line) => `- ${line}`).join("\n")}`;
     return `${body}\n`;
   }
 
+  /**
+   * @param {any} parsed
+   * @param {any} language
+   * @returns {any}
+   */
   function parsedDurationChecks(parsed, language = "zh") {
-    return durationChecks(parsed.paragraphs.map((paragraph) => ({
+    return durationChecks(parsed.paragraphs.map((/** @type {any} */ paragraph) => ({
       number: paragraph.number,
       seconds: paragraph.seconds,
       changed: paragraph.changed,
-      shots: paragraph.shots.map((shot) => ({ seconds: Number(shot.seconds) || 0 })),
+      shots: paragraph.shots.map((/** @type {any} */ shot) => ({ seconds: Number(shot.seconds) || 0 })),
     })), language);
   }
 
@@ -1263,15 +1478,16 @@
   // samples: [{ time, change }] in time order, change in 0..1 against the
   // previous sample. The first frame always counts; after it the biggest
   // changes win, never two within `minGap` seconds, at most `max`.
+  /** @param {any[]} [samples] @param {{ max?: number, minGap?: number, threshold?: number }} [options] @returns {number[]} */
   function selectKeyframes(samples = [], { max = KEYFRAMES_MAX, minGap = KEYFRAME_MIN_GAP, threshold = 0.08 } = {}) {
     if (!samples.length || max <= 0) return [];
     const picked = [samples[0].time];
-    const ranked = samples.slice(1).filter((sample) => sample.change >= threshold).sort((a, b) => b.change - a.change || a.time - b.time);
+    const ranked = samples.slice(1).filter((/** @type {any} */ sample) => sample.change >= threshold).sort((/** @type {any} */ a, /** @type {any} */ b) => b.change - a.change || a.time - b.time);
     for (const sample of ranked) {
       if (picked.length >= max) break;
-      if (picked.every((time) => Math.abs(time - sample.time) >= minGap)) picked.push(sample.time);
+      if (picked.every((/** @type {any} */ time) => Math.abs(time - sample.time) >= minGap)) picked.push(sample.time);
     }
-    return picked.sort((a, b) => a - b);
+    return picked.sort((/** @type {any} */ a, /** @type {any} */ b) => a - b);
   }
 
   // Sample times: one every `step` seconds, no more than `limit` of them.
@@ -1284,6 +1500,11 @@
     return times;
   }
 
+  /**
+   * @param {any} fileName
+   * @param {any} seconds
+   * @returns {any}
+   */
   function keyframeTitle(fileName = "", seconds = 0) {
     const base = String(fileName || "").replace(/\.[^.]+$/, "").trim() || "video";
     const whole = Math.floor(Math.max(0, seconds));
@@ -1291,15 +1512,23 @@
   }
 
   // 「素材：已有（图：<标题>）」 names the picture that proves the footage exists.
+  /**
+   * @param {any} footage
+   * @returns {any}
+   */
   function footageImage(footage = "") {
     const match = String(footage || "").match(new RegExp(`[（(]\\s*(?:${markupAlternatives("image")})\\s*[：:]\\s*(.+?)\\s*[)）]`));
-    return match ? match[1].trim() : "";
+    return match ? String(match[1] || "").trim() : "";
   }
 
   // Whole minutes shorter than the current estimate, for the 按时长删减 menu.
+  /**
+   * @param {any} totalSeconds
+   * @returns {any}
+   */
   function trimTargets(totalSeconds = 0) {
     const top = Math.ceil(Math.max(0, totalSeconds) / 60) - 1;
-    return Array.from({ length: Math.max(0, Math.min(top, 10)) }, (_item, index) => top - index).filter((minutes) => minutes >= 1);
+    return Array.from({ length: Math.max(0, Math.min(top, 10)) }, (/** @type {any} */ _item, /** @type {any} */ index) => top - index).filter((/** @type {any} */ minutes) => minutes >= 1);
   }
 
   // --- refining one shot (H9) -------------------------------------------------
@@ -1309,6 +1538,11 @@
   // contract; the desk glue only moves the results around.
 
   // The shot the caret stands in: from its ### line to the next heading.
+  /**
+   * @param {any} markdown
+   * @param {any} offset
+   * @returns {any}
+   */
   function shotAtOffset(markdown = "", offset = 0) {
     const text = String(markdown || "");
     if (!isStoryboardMarkdown(text)) return null;
@@ -1334,22 +1568,23 @@
     }
     if (shotStart < 0 || paragraphStart < 0) return null;
     const parsed = parseStoryboard(text);
-    const paragraph = parsed.paragraphs.find((item) => text.indexOf(item.heading) === paragraphStart) || null;
+    const paragraph = parsed.paragraphs.find((/** @type {any} */ item) => text.indexOf(item.heading) === paragraphStart) || null;
     const shotLine = text.slice(shotStart, text.indexOf("\n", shotStart) < 0 ? text.length : text.indexOf("\n", shotStart));
-    const shot = paragraph?.shots.find((item) => item.raw[0] === shotLine) || null;
+    const shot = paragraph?.shots.find((/** @type {any} */ item) => item.raw[0] === shotLine) || null;
     return shot && shot.headingMatched ? { paragraph, shot, source: parsed.source, title: parsed.title } : null;
   }
 
   // What the studio is prefilled with: size, angle and movement, the visual,
   // the paragraph's first 60 characters, and the frame as a composition
   // reference (plain text - no vision model needed), at 16:9.
+  /** @param {{ shot?: any, opening?: string, language?: string }} [options] @returns {{ idea: string, aspect: string, sourceLabel: string }} */
   function refinePrefill({ shot = {}, opening = "", language = "zh" } = {}) {
     const markup = markupFor(language);
-    const words = DIMENSIONS.map((dimension) => {
+    const words = DIMENSIONS.map((/** @type {any} */ dimension) => {
       const entry = vocabularyEntry(dimension, shot[dimension]);
       return entry ? vocabularyWord(entry, language) : String(shot[dimension] || "");
     });
-    const frame = normalizeArt(shot.art).map((row) => row.trimEnd());
+    const frame = normalizeArt(shot.art).map((/** @type {any} */ row) => row.trimEnd());
     while (frame.length && !frame[frame.length - 1]) frame.pop();
     const idea = [
       words.join(" · "),
@@ -1365,11 +1600,18 @@
 
   // The paragraph's own opening, read from the source when it is at hand;
   // otherwise the block's q: anchor, which is that opening's first clause.
+  /** @param {any} [paragraph] @param {string} [sourceBody] @returns {string} */
   function paragraphOpening(paragraph = {}, sourceBody = "") {
     const range = sourceBody && paragraph.anchor ? beatsApi()?.findListenQuoteRange?.(sourceBody, paragraph.anchor) : null;
     return range ? sourceBody.slice(range.start, range.start + REFINE_OPENING_CHARS * 2) : String(paragraph.anchor || "");
   }
 
+  /**
+   * @param {any} shotNumber
+   * @param {any} visual
+   * @param {any} language
+   * @returns {any}
+   */
   function putBackTitle(shotNumber = "", visual = "", language = "zh") {
     const head = [...String(visual || "").replace(/\s+/g, " ").trim()].slice(0, PUT_BACK_VISUAL_CHARS).join("")
       .replace(/[\s，、；：。！？,;:.!?]+$/, "");
@@ -1378,13 +1620,20 @@
 
   // Give shot `shotNumber` one 图： line naming `title`: an existing 图 line
   // is replaced, otherwise the line goes after the visual and footage lines.
+  /**
+   * @param {any} markdown
+   * @param {any} shotNumber
+   * @param {any} title
+   * @param {any} language
+   * @returns {any}
+   */
   function withShotImage(markdown = "", shotNumber = "", title = "", language = "zh") {
     const lines = fencedLines(markdown);
     const heading = shotHeadingPattern();
     const imageLine = fieldPattern("image");
     const visualLine = fieldPattern("visual");
     const footageLine = fieldPattern("footage");
-    const start = lines.findIndex((line) => !line.fenced && (line.text.match(heading)?.[1] || "") === String(shotNumber));
+    const start = lines.findIndex((/** @type {any} */ line) => !line.fenced && (line.text.match(heading)?.[1] || "") === String(shotNumber));
     if (start < 0) return null;
     let end = lines.length;
     for (let index = start + 1; index < lines.length; index += 1) {
@@ -1393,7 +1642,7 @@
         break;
       }
     }
-    const text = lines.map((line) => line.text);
+    const text = lines.map((/** @type {any} */ line) => line.text);
     const entry = `${markupFor(language).image}：${title}`;
     for (let index = start + 1; index < end; index += 1) {
       if (!lines[index].fenced && imageLine.test(lines[index].text.trim())) {
@@ -1435,7 +1684,7 @@
 
   function projectCaptions() {
     if (typeof imageAttachmentsForProject !== "function" || typeof activeProjectId === "undefined") return [];
-    return imageAttachmentsForProject(activeProjectId).map((image) => {
+    return imageAttachmentsForProject(String(activeProjectId || "")).map((/** @type {any} */ image) => {
       const name = String(image.name || "").trim();
       const alt = String(image.alt || "").trim();
       return alt && alt !== name.replace(/\.[^.]+$/, "") ? `${name}: ${alt}` : name;
@@ -1454,12 +1703,13 @@
 
   // One paragraph, one request, streamed; an empty stream gets one plain
   // retry, as the writing-route packs do.
+  /** @param {any} job @param {any} signal @returns {Promise<any>} */
   async function requestShotsFromModel(job, signal) {
     const messages = withMarkdownModelMessages([
       { role: "system", content: resolveWritingRoutePrompt(PROMPT_ID, job.language) },
       { role: "user", content: shotRequestText(job) },
     ]);
-    const payload = (stream) => ({
+    const payload = (/** @type {any} */ stream) => ({
       model: getLocalModelRequestName(),
       messages,
       temperature: 0.3,
@@ -1483,6 +1733,10 @@
     return String(reply || "");
   }
 
+  /**
+   * @param {any} name
+   * @returns {any}
+   */
   function storyboardTitleFor(name = "") {
     return String(name || tr("untitled")).replace(/\.md$/i, "").trim() || tr("untitled");
   }
@@ -1494,25 +1748,36 @@
   // The storyboard already written for this source, if any: an open tab first
   // (it holds the latest hand edits), then a file on the Project Hard Disk.
   // `keys` are the names the source has gone by - its file id and its title.
+  /**
+   * @param {any} keys
+   * @returns {any}
+   */
   function findExistingStoryboard(keys = []) {
     const wanted = new Set(keys.filter(Boolean).map(String));
-    const answers = (body) => {
+    const answers = (/** @type {any} */ body) => {
       const info = storyboardHeaderInfo(body);
       return Boolean(info && wanted.has(info.source));
     };
     const activeTab = typeof getActiveTeachTextDocumentTab === "function" ? getActiveTeachTextDocumentTab() : null;
-    const tabBody = (tab) => (tab.id === activeTab?.id ? teachTextBodyInput?.value || "" : String(tab.state?.body || ""));
+    const tabBody = (/** @type {any} */ tab) => (tab.id === activeTab?.id ? teachTextBodyInput?.value || "" : String(tab.state?.body || ""));
     const tabs = typeof getDocumentTabs === "function" ? getDocumentTabs("teachText") : [];
-    const tab = tabs.find((item) => answers(tabBody(item)));
+    const tab = tabs.find((/** @type {any} */ item) => answers(tabBody(item)));
     if (tab) return { tab, markdown: tabBody(tab) };
     const file = (typeof chatFiles !== "undefined" ? chatFiles : [])
-      .find((item) => item.type === "text" && isInActiveProject(item) && answers(item.body || ""));
+      .find((/** @type {any} */ item) => item.type === "text" && isInActiveProject(item) && answers(item.body || ""));
     return file ? { file, markdown: file.body || "" } : null;
   }
 
   // The model's storyboard lands in a tab and stays unsaved (or modified)
   // until the writer saves it: a new one in a new tab, an update in the tab
   // or file it came from.
+  /**
+   * @param {any} markdown
+   * @param {any} title
+   * @param {any} language
+   * @param {any} target
+   * @returns {any}
+   */
   function showStoryboard(markdown, title, language, target = null) {
     if (target?.tab) {
       const tab = target.tab;
@@ -1521,13 +1786,13 @@
         teachTextBodyInput.value = markdown;
         setTeachTextStatus(statusKey);
         scheduleTeachTextTabSave();
-        openWindow("teachText");
+        window.AISystem6WindowManager.openWindow("teachText");
         return tab;
       }
       captureActiveTeachTextTabState();
       // Every read of the tab list rebuilds its records, so the one found
       // earlier is stale: write into the record the list holds now.
-      const current = getDocumentTabs("teachText").find((item) => item.id === tab.id);
+      const current = getDocumentTabs("teachText").find((/** @type {any} */ item) => item.id === tab.id);
       if (!current) return null;
       current.state = { ...(current.state || {}), body: markdown, statusKey };
       openTeachTextDocumentTab(current.id);
@@ -1535,14 +1800,14 @@
     }
     if (target?.file) {
       const file = target.file;
-      const folder = getProjectFolders().find((item) => item.id === file.folderId);
+      const folder = getProjectFolders().find((/** @type {any} */ item) => item.id === file.folderId);
       return openTeachTextStateInTab({
         title: file.name,
-        backing: { type: "projectText", id: file.id },
+        backing: /** @type {any} */ ({ type: "projectText", id: file.id }),
         state: {
           activeTextFileId: file.id,
           name: file.name,
-          folder: folder ? displayFolderName(folder.name) : preferredFolderName(),
+          folder: folder ? window.AISystem6ProjectDisk.displayFolderName(folder.name) : window.AISystem6ProjectDisk.preferredFolderName(),
           body: markdown,
           statusKey: "modified",
         },
@@ -1557,13 +1822,21 @@
     });
   }
 
+  /**
+   * @param {any} title
+   * @returns {any}
+   */
   function projectImageByTitle(title) {
     if (typeof imageAttachmentsForProject !== "function" || typeof activeProjectId === "undefined") return null;
-    return imageAttachmentsForProject(activeProjectId, { limit: 500 }).find((image) => image.name === title) || null;
+    return imageAttachmentsForProject(String(activeProjectId || ""), { limit: 500 }).find((/** @type {any} */ image) => image.name === title) || null;
   }
 
+  /**
+   * @param {any} dataUrl
+   * @returns {any}
+   */
   function loadImageElement(dataUrl) {
-    return new Promise((resolve) => {
+    return new Promise((/** @type {any} */ resolve) => {
       const image = new Image();
       image.onload = () => resolve(image);
       image.onerror = () => resolve(null);
@@ -1573,9 +1846,10 @@
 
   // Draw every page of a storyboard and hand each PNG to saveArtifact, the
   // same path the subtitles take. Returns how many pages were saved.
+  /** @param {string} markdown @param {{ language?: string, imageFor?: any }} [options] @returns {Promise<any>} */
   async function saveStoryboardSheet(markdown, { language = interfaceLanguage(), imageFor = projectImageByTitle } = {}) {
     const parsed = parseStoryboard(markdown);
-    const layout = sheetLayout(parsed, { language, hasImage: (title) => Boolean(imageFor(title)) });
+    const layout = sheetLayout(parsed, { language, hasImage: (/** @type {any} */ title) => Boolean(imageFor(title)) });
     const images = new Map();
     for (const page of layout.pages) {
       for (const item of page.items) {
@@ -1590,12 +1864,17 @@
     let saved = 0;
     for (const [index, page] of layout.pages.entries()) {
       const canvas = drawSheetPage(document.createElement("canvas"), page, { images });
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      const blob = await new Promise((/** @type {any} */ resolve) => canvas.toBlob(resolve, "image/png"));
       if (blob && window.AISystem6WebPlatform.saveArtifact({ blob, fileName: names[index], mimeType: "image/png" })) saved += 1;
     }
     return { pages: layout.pages.length, saved };
   }
 
+  /**
+   * @param {any} result
+   * @param {any} updating
+   * @returns {any}
+   */
   function summaryStatus(result, updating) {
     const { stats } = result;
     if (stats.aborted) return tr("storyboard_status_stopped", stats.shots);
@@ -1604,6 +1883,10 @@
     return tr("storyboard_status_done", stats.paragraphs, stats.shots);
   }
 
+  /**
+   * @param {any} sheet
+   * @returns {any}
+   */
   function sheetStatus(sheet) {
     return sheet.saved === sheet.pages ? tr("storyboard_sheet_saved", sheet.saved) : tr("storyboard_sheet_failed");
   }
@@ -1611,6 +1894,7 @@
   // Both entries end here: the TeachText command and Quick Draft's Deliver
   // row. `keys` are the names an existing storyboard for this source may
   // carry; `report` is the surface's own status line.
+  /** @param {{ body?: string, title?: string, source?: string, keys?: any[], rate?: number, cues?: any[], report?: any }} [options] @returns {Promise<any>} */
   async function generateStoryboard({ body = "", title = "", source = "", keys = [], rate = 1, cues = [], report = setStatus } = {}) {
     const language = interfaceLanguage();
     if (!String(body).trim()) {
@@ -1636,8 +1920,8 @@
         cues,
         captions: projectCaptions(),
         signal,
-        requestShots: (job) => requestShotsFromModel(job, signal),
-        onProgress: (number, total) => {
+        requestShots: (/** @type {any} */ job) => requestShotsFromModel(job, signal),
+        onProgress: (/** @type {any} */ number, /** @type {any} */ total) => {
           const message = tr("storyboard_status_progress", number, total);
           setStatus(message, { notify: false });
           if (report !== setStatus) report(message);
@@ -1661,7 +1945,7 @@
       return result;
     } catch (error) {
       if (!isAbort(error, signal)) {
-        const detail = typeof friendlyErrorDetail === "function" ? friendlyErrorDetail(error) : String(error?.message || error);
+        const detail = typeof friendlyErrorDetail === "function" ? friendlyErrorDetail(error) : String(/** @type {any} */ (error)?.message || error);
         const message = [tr("storyboard_status_failed"), detail].filter(Boolean).join(" ");
         markActiveLongTaskFailed(message);
         report(message);
@@ -1684,9 +1968,10 @@
 
   // A storyboard in hand is drawn as it stands - hand-drawn frames exactly as
   // the writer left them - without asking any model.
+  /** @param {string} markdown @returns {Promise<any>} */
   async function drawStoryboardInHand(markdown) {
     const parsed = parseStoryboard(markdown);
-    if (!parsed.paragraphs.some((paragraph) => paragraph.shots.length)) {
+    if (!parsed.paragraphs.some((/** @type {any} */ paragraph) => paragraph.shots.length)) {
       setStatus(tr("storyboard_sheet_empty"));
       return null;
     }
@@ -1720,16 +2005,20 @@
 
   // The source a storyboard's header names: a file by id, or a file or open
   // tab by the title it had when the storyboard was made.
+  /**
+   * @param {any} sourceKey
+   * @returns {any}
+   */
   function storyboardSourceBody(sourceKey = "") {
     if (!sourceKey) return "";
-    const titleOf = (body) => (typeof markdownDocumentTitle === "function" ? String(markdownDocumentTitle(body) || "").trim() : "");
-    const answers = (names) => names.some((name) => name && storyboardTitleFor(name) === sourceKey);
-    const files = (typeof chatFiles !== "undefined" ? chatFiles : []).filter((item) => item.type === "text" && isInActiveProject(item));
-    const file = files.find((item) => item.id === sourceKey) || files.find((item) => answers([item.name, titleOf(item.body || "")]));
+    const titleOf = (/** @type {any} */ body) => (typeof markdownDocumentTitle === "function" ? String(markdownDocumentTitle(body) || "").trim() : "");
+    const answers = (/** @type {any} */ names) => names.some((/** @type {any} */ name) => name && storyboardTitleFor(name) === sourceKey);
+    const files = (typeof chatFiles !== "undefined" ? chatFiles : []).filter((/** @type {any} */ item) => item.type === "text" && isInActiveProject(item));
+    const file = files.find((/** @type {any} */ item) => item.id === sourceKey) || files.find((/** @type {any} */ item) => answers([item.name, titleOf(item.body || "")]));
     if (file) return String(file.body || "");
     const activeTab = getActiveTeachTextDocumentTab();
     const tabs = typeof getDocumentTabs === "function" ? getDocumentTabs("teachText") : [];
-    const tab = tabs.find((item) => {
+    const tab = tabs.find((/** @type {any} */ item) => {
       const body = item.id === activeTab?.id ? teachTextBodyInput?.value || "" : String(item.state?.body || "");
       return !isStoryboardMarkdown(body) && answers([item.title, item.state?.name, titleOf(body)]);
     });
@@ -1738,15 +2027,20 @@
 
   // Where the storyboard lives now. It may have been saved since the studio
   // opened, so this is asked again at every click.
+  /**
+   * @param {any} context
+   * @returns {any}
+   */
   function storyboardFileFor(context) {
-    const tab = (typeof getDocumentTabs === "function" ? getDocumentTabs("teachText") : []).find((item) => item.id === context.tabId);
+    const tab = (typeof getDocumentTabs === "function" ? getDocumentTabs("teachText") : []).find((/** @type {any} */ item) => item.id === context.tabId);
     const fileId = (getActiveTeachTextDocumentTab()?.id === context.tabId ? activeTextFileId : tab?.state?.activeTextFileId) || context.fileId || "";
     const file = fileId && typeof chatFiles !== "undefined"
-      ? chatFiles.find((item) => item.id === fileId && item.type === "text" && isInActiveProject(item))
+      ? chatFiles.find((/** @type {any} */ item) => item.id === fileId && item.type === "text" && isInActiveProject(item))
       : null;
     return { tab, file };
   }
 
+  /** @param {any} context @param {any} files @returns {Promise<any>} */
   async function putBackShotImage(context, files) {
     const language = interfaceLanguage();
     const { tab, file } = storyboardFileFor(context);
@@ -1755,6 +2049,7 @@
       return false;
     }
     const project = getActiveProject();
+    if (!project) return false;
     const title = putBackTitle(context.shotNumber, context.visual, language);
     const [record] = await buildImageAttachments(files, { projectId: project.id, surface: "teachtext", limit: 1 });
     if (!record) {
@@ -1772,7 +2067,7 @@
     const current = editorShowsIt ? teachTextBodyInput.value : String(tab?.state?.body ?? file.body ?? "");
     const next = withShotImage(current, context.shotNumber, title, language);
     if (next === null) {
-      saveDeskState();
+      window.AISystem6DeskState.saveDeskState();
       window.AISystem6ImagePromptStudio?.setStatusText?.(tr("storyboard_put_back_shot_missing", context.shotNumber, title));
       return false;
     }
@@ -1785,7 +2080,7 @@
     }
     if (typeof renderTeachTextImageAttachments === "function") renderTeachTextImageAttachments();
     if (typeof renderProjectDisks === "function") renderProjectDisks();
-    saveDeskState();
+    window.AISystem6DeskState.saveDeskState();
     window.AISystem6ImagePromptStudio?.setStatusText?.(tr("storyboard_put_back_done", context.shotNumber, title));
     return true;
   }
@@ -1806,12 +2101,12 @@
       shotNumber: found.shot.number,
       visual: found.shot.visual,
     };
-    await handleAction("open-image-prompt-studio");
+    await window.AISystem6Actions.handleAction("open-image-prompt-studio");
     window.AISystem6ImagePromptStudio?.prefill?.({
       ...prefill,
       putBack: {
         state: () => putBackState({ saved: Boolean(storyboardFileFor(context).file) }),
-        choose: (files) => putBackShotImage(context, files),
+        choose: (/** @type {any} */ files) => putBackShotImage(context, files),
       },
     });
     return prefill;
@@ -1819,10 +2114,16 @@
 
   // --- 按时长删减 ------------------------------------------------------------------
 
+  /**
+   * @param {any} title
+   * @param {any} language
+   * @returns {any}
+   */
   function storyboardBaseTitle(title = "", language = "zh") {
     return String(title || "").replace(new RegExp(`\\s*·\\s*(?:${markupAlternatives("title")})\\s*$`), "").trim() || tr("untitled");
   }
 
+  /** @param {any} minutes @returns {Promise<any>} */
   async function trimFromTeachText(minutes) {
     const markdown = teachTextBodyInput?.value || "";
     const parsed = parseStoryboard(markdown);
@@ -1846,13 +2147,18 @@
     return plan;
   }
 
+  /**
+   * @param {any} submenu
+   * @param {any} body
+   * @returns {any}
+   */
   function syncTrimSubmenu(submenu, body) {
     const parsed = parseStoryboard(body);
     const list = submenu.querySelector(".teachtext-command-subpopover");
-    const total = parsed.paragraphs.filter((paragraph) => !paragraph.changed).reduce((sum, paragraph) => sum + (paragraph.seconds || 0), 0);
+    const total = parsed.paragraphs.filter((/** @type {any} */ paragraph) => !paragraph.changed).reduce((/** @type {any} */ sum, /** @type {any} */ paragraph) => sum + (paragraph.seconds || 0), 0);
     const hasSource = Boolean(storyboardSourceBody(parsed.source));
     const targets = hasSource ? trimTargets(total) : [];
-    list.replaceChildren(...(targets.length ? targets.map((minutes) => {
+    list.replaceChildren(...(targets.length ? targets.map((/** @type {any} */ minutes) => {
       const button = document.createElement("button");
       button.className = "btn";
       button.type = "button";
@@ -1874,8 +2180,14 @@
   const FRAMES_TASK = "storyboard-frames";
   const FRAME_LONG_EDGE = 1280;
 
+  /**
+   * @param {any} video
+   * @param {any} time
+   * @param {any} signal
+   * @returns {any}
+   */
   function seekVideo(video, time, signal) {
-    return new Promise((resolve, reject) => {
+    return new Promise((/** @type {any} */ resolve, /** @type {any} */ reject) => {
       if (signal?.aborted) return reject(new DOMException("Aborted", "AbortError"));
       const done = () => {
         video.removeEventListener("seeked", done);
@@ -1893,14 +2205,18 @@
     });
   }
 
+  /**
+   * @param {any} file
+   * @returns {any}
+   */
   function loadVideo(file) {
-    return new Promise((resolve) => {
+    return new Promise((/** @type {any} */ resolve) => {
       const video = document.createElement("video");
       video.muted = true;
       video.preload = "auto";
       video.playsInline = true;
       const url = URL.createObjectURL(file);
-      const settle = (ok) => resolve(ok && video.videoWidth > 0 && Number.isFinite(video.duration) ? { video, url } : { video: null, url });
+      const settle = (/** @type {any} */ ok) => resolve(ok && video.videoWidth > 0 && Number.isFinite(video.duration) ? { video, url } : { video: null, url });
       video.addEventListener("loadeddata", () => {
         if (Number.isFinite(video.duration)) return settle(true);
         // A recorded WebM often carries no duration; seeking far past the end
@@ -1918,6 +2234,11 @@
   }
 
   // Grey 64 x 36 thumbnails, compared by mean absolute difference.
+  /**
+   * @param {any} context
+   * @param {any} previous
+   * @returns {any}
+   */
   function frameChange(context, previous) {
     const { data } = context.getImageData(0, 0, 64, 36);
     const grey = new Float32Array(64 * 36);
@@ -1926,12 +2247,13 @@
     }
     if (!previous) return { grey, change: 1 };
     let sum = 0;
-    for (let index = 0; index < grey.length; index += 1) sum += Math.abs(grey[index] - previous[index]);
+    for (let index = 0; index < grey.length; index += 1) sum += Math.abs(Number(grey[index] || 0) - Number(previous[index] || 0));
     return { grey, change: sum / grey.length };
   }
 
+  /** @param {any} files @returns {Promise<any>} */
   async function importKeyframes(files) {
-    const file = [...(files || [])].find((item) => /^video\//.test(item.type) || /\.(mp4|m4v|mov|webm|mkv)$/i.test(item.name));
+    const file = [...(files || [])].find((/** @type {any} */ item) => /^video\//.test(item.type) || /\.(mp4|m4v|mov|webm|mkv)$/i.test(item.name));
     const project = typeof getActiveProject === "function" ? getActiveProject() : null;
     if (!project) {
       setStatus(tr("no_project_mounted"));
@@ -1965,7 +2287,7 @@
       let previous = null;
       for (const [index, time] of times.entries()) {
         await seekVideo(video, time, signal);
-        thumbContext.drawImage(video, 0, 0, 64, 36);
+        /** @type {CanvasRenderingContext2D} */ (thumbContext).drawImage(video, 0, 0, 64, 36);
         const scored = frameChange(thumbContext, previous);
         previous = scored.grey;
         samples.push({ time, change: scored.change });
@@ -1977,11 +2299,12 @@
       frame.width = Math.round(video.videoWidth * scale);
       frame.height = Math.round(video.videoHeight * scale);
       const frameContext = frame.getContext("2d");
+      if (!thumbContext || !frameContext) return false;
       const saved = [];
       for (const time of picked) {
         await seekVideo(video, time, signal);
-        frameContext.drawImage(video, 0, 0, frame.width, frame.height);
-        const blob = await new Promise((resolve) => frame.toBlob(resolve, "image/jpeg", 0.86));
+        /** @type {CanvasRenderingContext2D} */ (frameContext).drawImage(video, 0, 0, frame.width, frame.height);
+        const blob = await new Promise((/** @type {any} */ resolve) => frame.toBlob(resolve, "image/jpeg", 0.86));
         if (!blob) continue;
         const title = keyframeTitle(file.name, time);
         const [record] = await buildImageAttachments([new File([blob], `${title}.jpg`, { type: "image/jpeg" })], { projectId: project.id, surface: "teachtext", limit: 1 });
@@ -1997,7 +2320,7 @@
       project.updatedAt = new Date().toISOString();
       if (typeof renderTeachTextImageAttachments === "function") renderTeachTextImageAttachments();
       if (typeof renderProjectDisks === "function") renderProjectDisks();
-      saveDeskState();
+      window.AISystem6DeskState.saveDeskState();
       setStatus(saved.length ? tr("storyboard_frames_done", saved.length, saved[0].name) : tr("storyboard_frames_none"));
       return saved;
     } catch (error) {
@@ -2017,7 +2340,7 @@
   function chooseKeyframeVideo() {
     openTransientFilePicker({
       accept: "video/*,.mp4,.m4v,.mov,.webm",
-      onSelect: (files) => importKeyframes(files),
+      onSelect: (/** @type {any} */ files) => importKeyframes(files),
     });
   }
 
@@ -2030,6 +2353,11 @@
   const REFINE_ACTION = "storyboard-refine-shot";
   const FRAMES_ACTION = "storyboard-import-frames";
 
+  /**
+   * @param {any} action
+   * @param {any} labelKey
+   * @returns {any}
+   */
   function commandButton(action, labelKey) {
     const button = document.createElement("button");
     button.className = "btn";
@@ -2041,6 +2369,11 @@
     return button;
   }
 
+  /**
+   * @param {any} button
+   * @param {any} state
+   * @returns {any}
+   */
   function setRowAvailability(button, state) {
     button.disabled = state.disabled;
     button.classList.toggle("is-disabled", state.disabled);
@@ -2053,6 +2386,10 @@
     }
   }
 
+  /**
+   * @param {any} details
+   * @returns {any}
+   */
   function syncTeachTextCommandRows(details) {
     const popover = details?.querySelector?.(":scope > .teachtext-command-popover");
     if (!popover || !details.closest('[data-window="teachText"]')) return;
@@ -2085,7 +2422,7 @@
       summary.textContent = tr("storyboard_trim_by_length");
       const list = document.createElement("div");
       list.className = "teachtext-command-subpopover";
-      list.addEventListener("click", (event) => {
+      list.addEventListener("click", (/** @type {any} */ event) => {
         const pick = event.target.closest("[data-storyboard-trim]");
         if (pick) trimFromTeachText(Number(pick.dataset.storyboardTrim));
       });

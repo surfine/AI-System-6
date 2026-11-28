@@ -4,6 +4,8 @@
 import vm from "node:vm";
 import { webcrypto } from "node:crypto";
 import { read } from "./feature-test-harness.mjs";
+import { installDeskStateBridge } from "./desk-state-bridge.mjs";
+import { installTrBridge } from "./i18n-bridge.mjs";
 
 const leaseSource = read("app/core/write-lease.js");
 
@@ -14,6 +16,9 @@ export function createWriteLeaseInstance(storage, options = {}) {
       (windowStub.listeners[name] ||= []).push(listener);
     },
   };
+  // The Quick Draft coordination surface is lazy (P4 pre-B); resolve it to the
+  // world's own stubs at call time.
+  windowStub.AISystem6DraftDesk = new Proxy({}, { get: (_, key) => (...args) => (typeof context[key] === "function" ? context[key](...args) : undefined) });
   const channels = [];
   const context = vm.createContext({
     console,
@@ -54,6 +59,8 @@ export function createWriteLeaseInstance(storage, options = {}) {
     },
     playSystemSound: () => {},
   });
+  installDeskStateBridge(context);
+  installTrBridge(context);
   vm.runInContext(leaseSource, context);
   return {
     context,

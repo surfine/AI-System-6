@@ -10,7 +10,7 @@
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("searcher-era-table");
-const findPath = read("app/features/findpath.js");
+// The Searcher window moved to TypeScript (stack plan P3).
 const foundation = read("styles/00-foundation.css");
 // The base recipe moved with the lazy Searcher sheet (owner decision D5).
 const windowsCss = read("styles/24-searcher.css");
@@ -19,10 +19,34 @@ const aquaCss = read("styles/67-aqua-appearance.css");
 const en = read("app/data/translations-en.js");
 const zh = read("app/data/translations-zh.js");
 
-test.assertIncludes(findPath, 'resultsHeader.className = "find-path-results-header"', "Searcher renders one shared column-header row");
-test.assertIncludes(findPath, 'resultsHeader.setAttribute("aria-hidden", "true")', "the era header stays decorative for screen readers");
-test.assertIncludes(findPath, 'setProperty("--find-path-relevance"', "relevance is a rank-mapped custom property, not per-era markup");
-test.assertIncludes(findPath, '<span class="find-path-result-relevance" aria-hidden="true">', "each result carries the shared relevance element");
+// The era table, run through the desk: one shared header row, and relevance
+// as a rank-mapped custom property with the shared element.
+{
+  const { createFindPathVm, seedResults } = await import("../helpers/find-path-vm.mjs");
+  const vmw = await createFindPathVm();
+  seedResults(vmw, [
+    { title: "One", url: "https://one.test/1", site: "one.test", snippet: "first" },
+    { title: "Two", url: "https://two.test/2", site: "two.test", snippet: "second" },
+  ]);
+  test.assert(
+    vmw.run('document.querySelectorAll(".find-path-results-header").length === 1')
+      && vmw.run('Array.from(document.querySelector(".find-path-results-header").children).map((child) => child.textContent).join("|")')
+        === [vmw.run('tr("searcher_column_name")'), vmw.run('tr("searcher_column_relevance")'), vmw.run('tr("searcher_column_site")')].join("|"),
+    "Searcher renders one shared column-header row",
+  );
+  test.assert(
+    vmw.run('document.querySelector(".find-path-results-header").getAttribute("aria-hidden")') === "true",
+    "the era header stays decorative for screen readers",
+  );
+  test.assert(
+    vmw.run('Array.from(document.querySelectorAll(".find-path-result")).map((row) => row.style.getPropertyValue("--find-path-relevance")).join(",")') === "96%,89%",
+    "relevance is a rank-mapped custom property, not per-era markup",
+  );
+  test.assert(
+    vmw.run('Array.from(document.querySelectorAll(".find-path-result")).every((row) => row.querySelector(".find-path-result-relevance")?.getAttribute("aria-hidden") === "true")'),
+    "each result carries the shared relevance element",
+  );
+}
 
 test.assertIncludes(foundation, "--find-path-header-display: none;", "Classic hides the header through the default token");
 test.assertIncludes(foundation, "--find-path-relevance-display: none;", "Classic hides the relevance bar through the default token");

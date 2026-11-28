@@ -1,10 +1,11 @@
+// @ts-check
 // ClioWorks unified spec (S03): questions without answers are notes too.
 // An open-question scrap carries the original quote it came from, the user's
 // own gap ("what I don't get"), and a status only the user's acceptance
 // changes — the model may propose, never decide. The scrap record keeps its
 // identity; this is one more value of an existing field, not a parallel store.
 // Lazy: nothing on the boot path pays for it until an open question exists.
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
   if (root.AISystem6OpenQuestions) return;
 
@@ -18,12 +19,15 @@
     en: { open: "Open", "partly-answered": "Partly answered", resolved: "Resolved", withdrawn: "Withdrawn" },
   };
 
+  /** @param {any} [status] */
   function isKnownStatus(status) {
     return STATUSES.includes(String(status || ""));
   }
 
   /** The open-question fields for a scrap. The quote is the source's own
-   * words; the gap is the reader's own question. Neither is model-authored. */
+   * words; the gap is the reader's own question. Neither is model-authored.
+   * @param {any} [arg0]
+    */
   function buildOpenQuestion({ quote, gap, sourceId, sourceTitle, projectId } = {}) {
     const text = String(quote || "").trim();
     const ask = String(gap || "").trim();
@@ -46,7 +50,10 @@
 
   /** A model (or any tool) may propose; it lands as a candidate and nothing
    * else. `proposedBy` names the surface so a stray generation cannot pose
-   * as a decision. */
+   * as a decision.
+   * @param {any} [question]
+   * @param {any} [candidate]
+    */
   function proposeCandidate(question, candidate = {}) {
     if (!question || question.noteKind !== "open-question") return question || null;
     const text = String(candidate.text || "").trim();
@@ -66,7 +73,11 @@
 
   /** Status changes only through user acceptance. A candidate id may ride
    * along (its acceptedAt is stamped); a bare status change is also the
-   * user's own act. Withdrawn is kept, never erased. */
+   * user's own act. Withdrawn is kept, never erased.
+   * @param {any} [question]
+   * @param {any} [status]
+   * @param {any} [arg2]
+    */
   function acceptStatus(question, status, { candidateIndex = null } = {}) {
     if (!question || question.noteKind !== "open-question") return question || null;
     if (!isKnownStatus(status)) return question;
@@ -74,7 +85,7 @@
     const next = {
       ...question,
       status,
-      candidates: (question.candidates || []).map((candidate, index) => (
+      candidates: (question.candidates || []).map((/** @type {any} */ candidate, /** @type {any} */ index) => (
         index === candidateIndex ? { ...candidate, acceptedAt: now } : candidate
       )),
       statusHistory: [...(question.statusHistory || []), { status, at: now, by: "user" }],
@@ -85,10 +96,15 @@
   /** The similarity sweep — bounded and opt-in by design: S03 forbids
    * restoring a global suggestion hub, so the caller passes an explicit
    * allowlist of project ids and a bound. Normalized bigram overlap only;
-   * a suggestion is a local, dismissible hint. */
+   * a suggestion is a local, dismissible hint.
+   * @param {any} [question]
+   * @param {any} [pool]
+   * @param {any} [arg2]
+    */
   function similarOpenQuestions(question, pool, { limit = 3, minScore = 0.34 } = {}) {
     const text = `${question?.gap || ""} ${question?.quote || ""}`;
     if (!text.trim() || !Array.isArray(pool)) return [];
+    /** @param {any} [s] */
     const grams = (s) => {
       const flat = String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
       const out = new Set();
@@ -117,17 +133,22 @@
       .slice(0, Math.max(1, limit));
   }
 
-  /** The one-line status a list or drawer shows — never a fake probability. */
+  /** The one-line status a list or drawer shows — never a fake probability.  @param {any} [status] @param {any} [language] */
   function statusLabel(status, language = "zh") {
+    /** @type {any} */
     const table = LABELS[language === "en" ? "en" : "zh"] || LABELS.zh;
     return table[status] || table.open;
   }
 
   /** The eager side's one call: mark an existing scrap as an open question.
    * The quote is the scrap's own saved words; the gap starts as the writer's
-   * prompt. Returns true when the scrap gained the fields. */
+   * prompt. Returns true when the scrap gained the fields.
+   * @param {any} [scrap]
+   * @param {any} [arg1]
+    */
   function markScrap(scrap, { gapPrompt = "" } = {}) {
     if (!scrap || typeof scrap !== "object") return false;
+    /** @type {any} */
     const body = String(scrap.body || "").trim();
     const quote = body.split(/\n+/)[0].slice(0, 400);
     const built = buildOpenQuestion({
@@ -155,3 +176,4 @@
     statusLabel,
   });
 })(typeof window !== "undefined" ? window : globalThis);
+/** @type {any} */ (window).AISystem6OpenQuestionsLoaded = true;

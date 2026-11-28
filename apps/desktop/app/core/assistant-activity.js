@@ -1,3 +1,4 @@
+// @ts-check
 // Assistant Activity — a single source of truth for "what the AI is doing
 // right now", derived only from real runtime events (model readiness, writing
 // agent run transitions, long tasks, checkpoints, completion, failure,
@@ -11,6 +12,7 @@ const assistantActivityStaleCheckMs = 30 * 1000;
 const assistantActivityReadyClearMs = 4000;
 
 const activityListeners = new Set();
+/** @type {any} */
 let activityState = {
   state: "idle",
   labelKey: "",
@@ -23,17 +25,27 @@ let activityState = {
   bringToFrontTarget: "",
   lastTransitionAt: 0,
 };
+/** @type {any} */
 let modelReadyOverride = null;
+/** @type {any} */
 let modelReadySource = null;
+/** @type {any} */
 let activeOperation = null;
 // The real cancel path for run-transition reporting. It is set only when a
 // genuine cancel function exists (an explicit capability from the reporting
 // runtime, or the live activeAbortController that owns the run's signal), so
 // cancellable === true never advertises a Stop that cannot stop anything.
+/** @type {any} */
 let activeRunCapability = null;
+/** @type {any} */
 let staleCheckTimer = null;
+/** @type {any} */
 let readyClearTimer = null;
 
+/**
+ * @param {any} [state]
+ * @returns {any}
+ */
 function activityLabelKey(state) {
   return `activity_${state}`;
 }
@@ -44,12 +56,16 @@ function activityModelReady() {
   return false;
 }
 
+/**
+ * @param {any} [state]
+ * @returns {any}
+ */
 function cloneActivityState(state) {
   return { ...state };
 }
 
 function emitActivity() {
-  activityListeners.forEach((listener) => {
+  activityListeners.forEach((/** @type {any} */ listener) => {
     try {
       listener(cloneActivityState(activityState));
     } catch (error) {
@@ -72,6 +88,11 @@ function clearReadyTimer() {
   }
 }
 
+/**
+ * @param {any} [nextState]
+ * @param {any} [meta]
+ * @returns {any}
+ */
 function transitionActivity(nextState, meta = {}) {
   const now = Date.now();
   activityState = {
@@ -97,6 +118,10 @@ function transitionActivity(nextState, meta = {}) {
   return cloneActivityState(activityState);
 }
 
+/**
+ * @param {any} [run]
+ * @returns {any}
+ */
 function ownerForRun(run = {}) {
   const taskKind = String(run.taskKind || "").toLowerCase();
   if (taskKind === "reader") return { ownerAppId: "reader", windowName: "reader" };
@@ -115,6 +140,10 @@ function getAssistantActivity() {
   return cloneActivityState(derived);
 }
 
+/**
+ * @param {any} [ready]
+ * @returns {any}
+ */
 function reportModelReady(ready) {
   modelReadyOverride = ready === true;
   if (!activityState.runId && !activeOperation) {
@@ -125,6 +154,10 @@ function reportModelReady(ready) {
   return getAssistantActivity();
 }
 
+/**
+ * @param {any} [source]
+ * @returns {any}
+ */
 function setModelReadySource(source) {
   modelReadySource = typeof source === "function" ? source : null;
   if (!activityState.runId && !activeOperation) {
@@ -143,6 +176,10 @@ const runTransitionActivityMap = Object.freeze({
   failed: "error",
 });
 
+/**
+ * @param {any} [capability]
+ * @returns {any}
+ */
 function runCancelFunction(capability) {
   if (capability && typeof capability.cancel === "function") return capability.cancel;
   if (typeof activeAbortController?.abort !== "function") return null;
@@ -150,9 +187,15 @@ function runCancelFunction(capability) {
   return () => controller.abort();
 }
 
+/**
+ * @param {any} [run]
+ * @param {any} [transition]
+ * @param {any} [capability]
+ * @returns {any}
+ */
 function reportRunTransition(run = {}, transition = "", capability = null) {
   const stateName = String(transition || run.state || "");
-  const nextState = runTransitionActivityMap[stateName] || "working";
+  const nextState = /** @type {Record<string, string>} */ (runTransitionActivityMap)[stateName] || "working";
   const owner = ownerForRun(run);
   const runId = String(run.id || "");
   // awaitingCommit means generation is done (user acts via Accept/Edit/
@@ -172,6 +215,10 @@ function reportRunTransition(run = {}, transition = "", capability = null) {
   });
 }
 
+/**
+ * @param {any} [meta]
+ * @returns {any}
+ */
 function beginOperation(meta = {}) {
   const cancel = typeof meta.cancel === "function" ? meta.cancel : null;
   const operation = {
@@ -201,13 +248,14 @@ function beginOperation(meta = {}) {
   return cloneActivityState(operation);
 }
 
+/** @param {any} handle @param {{ ok?: boolean, error?: any }} [options] @returns {any} */
 function endOperation(handle, { ok = true, error = null } = {}) {
   if (!activeOperation) return getAssistantActivity();
   if (handle && String(handle.runId || "") !== String(activeOperation.runId || "")) {
     return getAssistantActivity();
   }
   activeRunCapability = null;
-  const cancelled = error?.name === "AbortError";
+  const cancelled = /** @type {any} */ (error)?.name === "AbortError";
   const finishedOperation = activeOperation;
   activeOperation = null;
   if (cancelled) {
@@ -249,8 +297,8 @@ function cancelActiveRun() {
 
 function bringActivityToFront() {
   const target = activityState.bringToFrontTarget || "";
-  if (target && typeof openWindow === "function") {
-    openWindow(target);
+  if (target && typeof window.AISystem6WindowManager.openWindow === "function") {
+    window.AISystem6WindowManager.openWindow(target);
     return { ok: true, target };
   }
   const owner = activityState.ownerAppId || activeOperation?.ownerAppId || "";
@@ -261,6 +309,10 @@ function bringActivityToFront() {
   return { ok: false, reason: "no-target" };
 }
 
+/**
+ * @param {any} [now]
+ * @returns {any}
+ */
 function checkStaleActivity(now = Date.now()) {
   if (!["working", "reading", "waiting"].includes(activityState.state)) return false;
   if (!activityState.lastTransitionAt) return false;
@@ -275,6 +327,10 @@ function checkStaleActivity(now = Date.now()) {
   return true;
 }
 
+/**
+ * @param {any} [reason]
+ * @returns {any}
+ */
 function clearActivity(reason = "") {
   activeOperation = null;
   activeRunCapability = null;
@@ -290,6 +346,10 @@ function clearActivity(reason = "") {
   });
 }
 
+/**
+ * @param {any} [projectId]
+ * @returns {any}
+ */
 function resetForProject(projectId) {
   activeOperation = null;
   activeRunCapability = null;
@@ -304,17 +364,29 @@ function resetForProject(projectId) {
   });
 }
 
+/**
+ * @param {any} [listener]
+ * @returns {any}
+ */
 function subscribeAssistantActivity(listener) {
   if (typeof listener !== "function") return () => {};
   activityListeners.add(listener);
   return () => activityListeners.delete(listener);
 }
 
+/**
+ * @param {any} [prefix]
+ * @returns {any}
+ */
 function runReceiptUuidLike(prefix) {
   if (typeof crypto?.randomUUID === "function") return crypto.randomUUID();
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
+/**
+ * @param {any} [el]
+ * @returns {any}
+ */
 function attachActivitySurface(el) {
   if (!el) return () => {};
   const apply = () => {
@@ -324,8 +396,8 @@ function attachActivitySurface(el) {
     el.dataset.activity = state.labelKey || state.state;
     if (state.runId) el.dataset.activityRunId = state.runId;
     else delete el.dataset.activityRunId;
-    if (typeof t === "function" && state.labelKey) {
-      el.setAttribute("aria-label", t(state.labelKey));
+    if (typeof tr === "function" && state.labelKey) {
+      el.setAttribute("aria-label", tr(state.labelKey));
     } else {
       el.setAttribute("aria-label", state.state);
     }

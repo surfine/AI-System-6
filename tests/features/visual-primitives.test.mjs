@@ -7,8 +7,13 @@ import { root } from "../helpers/feature-test-harness.mjs";
 
 const output = mkdtempSync(join(tmpdir(), "ais6-control-proof-"));
 try {
+  // A stuck step is caught inside the self-test: --primitives sets a 5 s
+  // default on every page action (stylesheets 15 s, browser launch 180 s), so
+  // a hang fails the child on its own. This outer limit is only a last-resort
+  // backstop, not a speed budget: a total wall-clock cap failed healthy runs
+  // (105 s wall, 8 s CPU) on a loaded machine (owner ruling 2026-11-20).
   const result = spawnSync(process.execPath, ["tooling/verify-liquid-shapes.mjs", "--primitives", "--self-test", "--output", output], {
-    cwd: root, encoding: "utf8", timeout: 60000,
+    cwd: root, encoding: "utf8", timeout: 600000,
   });
   assert.equal(result.status, 0, result.error?.message || result.stderr || result.stdout);
   const report = JSON.parse(readFileSync(join(output, readdirSync(output)[0], "report.json"), "utf8"));

@@ -1,3 +1,4 @@
+// @ts-check
 // Local model connection and selection.
 //
 // Owns: which local provider endpoint the desk is pointed at, whether it can be
@@ -20,15 +21,19 @@
 // Behaviour is covered by the boot, Control Panel and model-state contracts.
 
 function modelStateCurrentStep() {
-  if (localModelState.running) return t("model_step_running");
-  if (localModelState.ready) return t("model_step_ready");
-  if (localModelState.loaded) return t("model_step_loaded");
-  if (localModelState.selected) return t("model_step_selected");
-  if (localModelState.models) return t("model_step_models");
-  if (localModelState.server) return t("model_step_server");
-  return t("model_step_waiting");
+  if (localModelState.running) return tr("model_step_running");
+  if (localModelState.ready) return tr("model_step_ready");
+  if (localModelState.loaded) return tr("model_step_loaded");
+  if (localModelState.selected) return tr("model_step_selected");
+  if (localModelState.models) return tr("model_step_models");
+  if (localModelState.server) return tr("model_step_server");
+  return tr("model_step_waiting");
 }
 
+/**
+ * @param {any} [state]
+ * @returns {any}
+ */
 function modelStateNextKey(state = localModelState) {
   if (state.running) return "model_next_running";
   if (!state.server) return "model_next_start_lm";
@@ -38,6 +43,11 @@ function modelStateNextKey(state = localModelState) {
   return "model_next_ready";
 }
 
+/** @param {Record<string, unknown>} [patch] */
+/**
+ * @param {any} [patch]
+ * @returns {any}
+ */
 function updateLocalModelState(patch = {}) {
   localModelState = {
     ...localModelState,
@@ -56,15 +66,27 @@ function updateLocalModelState(patch = {}) {
 const contextMinLength = 4096;
 const contextDefaultLength = 8192;
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function parsePositiveInteger(value) {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? Math.floor(number) : 0;
 }
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function modelContextKey(value = modelInput?.value) {
   return String(value || "").trim().toLowerCase();
 }
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function contextMaxRecordForModel(value = modelInput?.value) {
   const key = modelContextKey(value);
   if (!key) return null;
@@ -82,21 +104,29 @@ function contextMaxRecordForModel(value = modelInput?.value) {
   return null;
 }
 
+/**
+ * @param {any} [source]
+ * @returns {any}
+ */
 function describeContextMaxSource(source) {
-  if (source === "known") return t("context_ram_source_known");
-  return t("context_ram_source_detected");
+  if (source === "known") return tr("context_ram_source_known");
+  return tr("context_ram_source_detected");
 }
 
+/**
+ * @param {any} [record]
+ * @returns {any}
+ */
 function setContextMaxStatus(record) {
   if (!contextRamStatusEl) return;
   if (!record?.max) {
-    contextRamStatusEl.textContent = t("context_ram_unknown");
+    contextRamStatusEl.textContent = tr("context_ram_unknown");
     contextRamStatusEl.dataset.state = "unavailable";
     return;
   }
-  const base = t("context_ram_status", record.max, describeContextMaxSource(record.source));
+  const base = tr("context_ram_status", record.max, describeContextMaxSource(record.source));
   contextRamStatusEl.textContent = record.max < 131072
-    ? `${base} ${t("context_ram_below_ideal")}`
+    ? `${base} ${tr("context_ram_below_ideal")}`
     : base;
   contextRamStatusEl.dataset.state = "ready";
 }
@@ -115,9 +145,14 @@ function updateContextMaxForCurrentModel() {
   return record;
 }
 
+/**
+ * @param {any} [max]
+ * @returns {any}
+ */
 function contextLengthOptionsForMax(max) {
   const limit = parsePositiveInteger(max);
   if (limit < contextMinLength) return [];
+  /** @type {any[]} */
   const values = [];
   for (let value = contextMinLength; value <= limit; value *= 2) {
     values.push(value);
@@ -126,6 +161,10 @@ function contextLengthOptionsForMax(max) {
   return values;
 }
 
+/**
+ * @param {any} [userOverride]
+ * @returns {any}
+ */
 function rememberContextLengthForCurrentModel(userOverride = false) {
   const key = modelContextKey();
   const value = parsePositiveInteger(contextLengthInput?.value);
@@ -138,11 +177,20 @@ function rememberContextLengthForCurrentModel(userOverride = false) {
 // loaded with; a request that names another length is not addressed to that
 // instance. So the loaded length outranks the model's maximum, and only a
 // length the writer chose for the next Load outranks it.
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function loadedContextLengthForModel(value = modelInput?.value) {
   const loaded = findMatchingModel(modelCatalog, value);
   return loaded?.loaded ? parsePositiveInteger(loaded.loaded_context_length) : 0;
 }
 
+/**
+ * @param {any} [record]
+ * @param {any} [loadedLength]
+ * @returns {any}
+ */
 function setContextLengthOptions(record, loadedLength = 0) {
   if (!contextLengthInput) return 0;
   const previous = parsePositiveInteger(contextLengthInput.value);
@@ -158,13 +206,17 @@ function setContextLengthOptions(record, loadedLength = 0) {
   const remembered = hasUserOverride ? contextLengthByModel[key] : 0;
   const preferred = [remembered, hasUserOverride && previous && previous <= record.max ? previous : 0, loadedLength, record.max]
     .map(parsePositiveInteger)
-    .find((value) => value && value <= record.max);
+    .find((/** @type {any} */ value) => value && value <= record.max);
   contextLengthInput.value = String(preferred || options[options.length - 1] || "");
   rememberContextLengthForCurrentModel();
   renderContextLengthPresets();
   return parsePositiveInteger(contextLengthInput.value);
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function normalizeContextLengthInput(options = {}) {
   if (!contextLengthInput) return contextDefaultLength;
   const record = contextMaxRecordForModel();
@@ -182,7 +234,7 @@ function normalizeContextLengthInput(options = {}) {
     value = record.max;
     contextLengthInput.value = String(value);
     if (!options.silent && loadModelStatusEl) {
-      loadModelStatusEl.textContent = t("context_length_clamped", record.max);
+      loadModelStatusEl.textContent = tr("context_length_clamped", record.max);
     }
   }
   contextLengthInput.value = String(value);
@@ -197,7 +249,7 @@ function getContextLoadConfig() {
   const userContextLength = parsePositiveInteger(contextLengthInput?.value);
   if (!record?.max) {
     if (!userContextLength) {
-      loadModelStatusEl.textContent = t("context_ram_required");
+      loadModelStatusEl.textContent = tr("context_ram_required");
       return null;
     }
     rememberContextLengthForCurrentModel(true);
@@ -210,7 +262,7 @@ function getContextLoadConfig() {
 
   const contextLength = normalizeContextLengthInput();
   if (!contextLength) {
-    loadModelStatusEl.textContent = t("context_ram_required");
+    loadModelStatusEl.textContent = tr("context_ram_required");
     return null;
   }
   return {
@@ -240,82 +292,99 @@ function currentContextRouteConfig() {
 function renderLocalModelState() {
   const steps = ["server", "models", "selected", "loaded", "ready"];
   if (modelStatePanelEl) {
-    steps.forEach((step) => {
+    steps.forEach((/** @type {any} */ step) => {
       const row = modelStatePanelEl.querySelector(`[data-model-step="${step}"]`);
       if (!row) return;
-      const isDone = !!localModelState[step];
+      const isDone = !!/** @type {any} */ (localModelState)[step];
       row.classList.toggle("is-done", isDone);
-      row.classList.toggle("is-current", !isDone && step === steps.find((candidate) => !localModelState[candidate]));
+      row.classList.toggle("is-current", !isDone && step === steps.find((/** @type {any} */ candidate) => !/** @type {any} */ (localModelState)[candidate]));
       const status = row.querySelector("small");
-      if (status) status.textContent = isDone ? t("model_step_done") : t("model_step_waiting");
+      if (status) status.textContent = isDone ? tr("model_step_done") : tr("model_step_waiting");
     });
     modelStatePanelEl.classList.toggle("is-running", localModelState.running);
   }
   if (modelStateNextEl) {
     modelStateNextEl.textContent = localModelState.next === "model_next_running"
-      ? t("model_next_running", localModelState.task || t("working_locally"))
-      : t(localModelState.next);
+      ? tr("model_next_running", localModelState.task || tr("working_locally"))
+      : tr(localModelState.next);
   }
   if (localModelState.ready && !localModelState.running) {
     const displayModel = getLocalModelDisplayName();
     if (loadModelButton) {
       loadModelButton.hidden = true;
       loadModelButton.disabled = false;
-      loadModelButton.textContent = t("load_model");
+      loadModelButton.textContent = tr("load_model");
     }
     if (modelPickerStatusEl) {
       modelPickerStatusEl.hidden = true;
       modelPickerStatusEl.textContent = "";
     }
-    if (loadModelStatusEl) loadModelStatusEl.textContent = t("load_model_done", displayModel, contextLengthInput.value || 8192);
+    if (loadModelStatusEl) loadModelStatusEl.textContent = tr("load_model_done", displayModel, contextLengthInput.value || 8192);
   } else {
     if (modelPickerStatusEl) modelPickerStatusEl.hidden = false;
     if (loadModelButton) {
       loadModelButton.hidden = false;
-      loadModelButton.textContent = t("load_model");
+      loadModelButton.textContent = tr("load_model");
     }
   }
   if (statusModelStateEl) statusModelStateEl.textContent = modelStateCurrentStep();
   if (statusCurrentTaskEl) statusCurrentTaskEl.textContent = localModelState.running
-    ? (localModelState.task || t("working_locally"))
-    : t("no_current_task");
+    ? (localModelState.task || tr("working_locally"))
+    : tr("no_current_task");
   if (typeof refreshCloudUsageDisplay === "function") refreshCloudUsageDisplay();
 }
 
 const contextLengthPresetValues = [8192, 32768, 65536, 131072, 262144];
 
+/** @returns {any} */
 function localModelSelectEl() {
   return document.getElementById("model-select");
 }
 
+/** @returns {any} */
 function localEmbeddingModelSelectEl() {
   return document.getElementById("embedding-model-select");
 }
 
+/** @returns {any} */
 function localManualModelInputEl() {
   return document.getElementById("manual-model-fields");
 }
 
+/** @returns {any} */
 function contextLengthPresetEl() {
   return document.getElementById("context-length-preset");
 }
 
+/**
+ * @param {any} [error]
+ * @returns {any}
+ */
 function localConnectionErrorKey(error) {
   const message = String(error?.message || error || "");
   if (/ollama_api_incompatible/.test(message)) return "local_connection_ollama_incompatible";
-  if (/ollama_cors_or_offline|ollama_bad_response/.test(message)) return "local_connection_ollama_unavailable";
+  if (/ollama_cors_or_offline|ollama_bad_response|ollama_unreachable/.test(message)) return "local_connection_ollama_unavailable";
   if (/ollama_model_missing/.test(message)) return "local_connection_ollama_no_models";
   if (/lmstudio_auth_failed/.test(message)) return "local_connection_auth_failed";
   if (/lmstudio_safari_unsupported/.test(message)) return "local_connection_safari_unsupported";
   if (/lmstudio_browser_permission_denied/.test(message)) return "local_connection_browser_permission_denied";
+  // The desk's own server could not open the connection. CORS is irrelevant
+  // on that path, so the message must not send the writer to LM Studio's CORS
+  // switch.
+  if (/lmstudio_unreachable/.test(message)) return "local_connection_lmstudio_down";
   if (/lmstudio_v1_required/.test(message)) return "local_connection_v1_required";
-  if (/lmstudio_loopback_required|lmstudio_endpoint_invalid/.test(message)) return "local_connection_loopback_required";
+  if (/lmstudio_loopback_required|lmstudio_endpoint_invalid|local_model_path_not_allowed/.test(message)) return "local_connection_loopback_required";
   return "local_connection_cors_failed";
 }
 
+/**
+ * @param {any} [element]
+ * @param {any} [key]
+ * @returns {any}
+ */
 function setLocalConnectionDetailStatus(element, key) {
   if (!element || !key) return;
-  element.textContent = t(key);
+  element.textContent = tr(key);
   element.dataset.state = /failed|denied/.test(key) ? "unavailable" : /verified|granted/.test(key) ? "ready" : "";
   // These diagnostics sit inside a collapsed disclosure so a healthy connection
   // reads as one line. A real failure has to stay visible, though, so anything
@@ -326,9 +395,10 @@ function setLocalConnectionDetailStatus(element, key) {
 }
 
 function configurePublicLmStudioControls() {
+  if (!window.AISystem6LocalLMStudio) return;
   if (!window.AISystem6LocalLMStudio?.isPublicWebMode?.()) return;
   if (localProviderEl) {
-    [...localProviderEl.options].forEach((option) => {
+    [...localProviderEl.options].forEach((/** @type {any} */ option) => {
       const unavailable = option.value === "custom";
       option.hidden = unavailable;
       option.disabled = unavailable;
@@ -344,9 +414,9 @@ function isOllamaLocalProvider() {
 
 function syncLocalProviderUi() {
   const ollama = isOllamaLocalProvider();
-  const tokenField = document.getElementById("local-api-token")?.closest(".control-field");
+  const tokenField = /** @type {any} */ (document.getElementById("local-api-token"))?.closest(".control-field");
   if (tokenField) tokenField.hidden = ollama;
-  if (localAuthStatusEl) localAuthStatusEl.textContent = t(ollama ? "local_auth_status_ollama" : "local_auth_status_optional");
+  if (localAuthStatusEl) localAuthStatusEl.textContent = tr(ollama ? "local_auth_status_ollama" : "local_auth_status_optional");
 }
 
 function openLocalModelApp() {
@@ -376,11 +446,20 @@ function connectOrLaunchLocalModel() {
 //
 // The connect fields are *moved* between the two places rather than duplicated,
 // so ids stay unique and their existing listeners keep working.
+let localPhaseComposing = false;
+/** @type {any} */
+let localPhaseHeld;
+globalThis.document?.addEventListener?.("compositionstart", () => { localPhaseComposing = true; }, true);
+globalThis.document?.addEventListener?.("compositionend", () => { localPhaseComposing = false; }, true);
+/**
+ * @param {any} [connected]
+ * @returns {any}
+ */
 function syncLocalModelPhase(connected) {
   const section = document.querySelector('[data-control-panel="local"]');
   if (!section) return;
   const connectFields = section.querySelector(".local-connect-fields");
-  const modelFields = section.querySelector(".local-model-fields");
+  const modelFields = /** @type {any} */ (section.querySelector(".local-model-fields"));
   const advanced = section.querySelector("#local-advanced-details");
   const connectButton = section.querySelector("#connect-local-model");
   const detectButton = section.querySelector("#detect-local-models");
@@ -388,7 +467,17 @@ function syncLocalModelPhase(connected) {
   if (!connectFields || !modelFields || !advanced || !connectButton) return;
 
   modelFields.hidden = !connected;
-  if (connected) {
+  // Moving the fields drops focus and the composition in them (template §4):
+  // while one composes, the move waits until it loses focus.
+  const active = document.activeElement;
+  if (localPhaseComposing && active && connectFields.contains(active)) {
+    if (localPhaseHeld === undefined) active.addEventListener("focusout", () => {
+      const next = localPhaseHeld;
+      localPhaseHeld = undefined;
+      syncLocalModelPhase(next);
+    }, { once: true });
+    localPhaseHeld = connected;
+  } else if (connected) {
     if (!advanced.contains(connectFields)) advanced.prepend(connectFields);
   } else if (advanced.contains(connectFields)) {
     connectButton.before(connectFields);
@@ -400,13 +489,17 @@ function syncLocalModelPhase(connected) {
   if (typeof refreshSystemSelectControls === "function") refreshSystemSelectControls();
 }
 
+/**
+ * @param {string} state
+ * @param {Record<string, unknown> | null} [data]
+ */
 function renderLocalConnectionStatus(state, data = null) {
   const status = typeof localConnectionStatusEl !== "undefined"
     ? localConnectionStatusEl
     : document.getElementById("local-connection-status");
-  const button = typeof connectLocalModelButton !== "undefined"
+  const button = /** @type {any} */ (typeof connectLocalModelButton !== "undefined"
     ? connectLocalModelButton
-    : document.getElementById("connect-local-model");
+    : document.getElementById("connect-local-model"));
   if (!status || !button) return;
   syncLocalProviderUi();
   const ollama = isOllamaLocalProvider();
@@ -419,8 +512,12 @@ function renderLocalConnectionStatus(state, data = null) {
   status.dataset.state = state === "ready" ? "ready" : state.startsWith("local_connection_") && !idleState ? "unavailable" : "";
   syncLocalModelPhase(state === "ready");
   const hasToken = !!(typeof localApiTokenInput !== "undefined" && localApiTokenInput?.value?.trim());
+  // The desk's own server reached LM Studio on this Mac: CORS and the
+  // browser's local-network permission never entered the request, so the
+  // detail lines say so instead of naming a switch the writer does not need.
+  const viaDeskServer = data?.transport === "server";
   if (state === "connecting") {
-    status.textContent = t(ollama ? "local_connection_ollama_connecting" : "local_connection_connecting");
+    status.textContent = tr(ollama ? "local_connection_ollama_connecting" : "local_connection_connecting");
     setLocalConnectionDetailStatus(localAuthStatusEl, ollama ? "local_auth_status_ollama" : hasToken ? "local_auth_status_token" : "local_auth_status_optional");
     setLocalConnectionDetailStatus(localCorsStatusEl, "local_cors_status_waiting");
     setLocalConnectionDetailStatus(localBrowserPermissionStatusEl, "local_browser_permission_waiting");
@@ -429,41 +526,71 @@ function renderLocalConnectionStatus(state, data = null) {
   }
   button.disabled = safariUnsupported;
   if (state === "ready") {
-    status.textContent = t(
+    status.textContent = tr(
       ollama ? "local_connection_ollama_ready" : hasToken ? "local_connection_ready" : "local_connection_ready_no_token",
-      data?.chatModels?.length || 0,
-      data?.embeddingModels?.length || 0
+      /** @type {any} */ (data)?.chatModels?.length || 0,
+      /** @type {any} */ (data)?.embeddingModels?.length || 0
     );
     setLocalConnectionDetailStatus(localAuthStatusEl, ollama ? "local_auth_status_ollama" : hasToken ? "local_auth_status_verified" : "local_auth_status_optional");
-    setLocalConnectionDetailStatus(localCorsStatusEl, "local_cors_status_verified");
-    const permission = ["granted", "prompt", "denied"].includes(data?.browserPermission)
-      ? data.browserPermission
-      : "unsupported";
+    setLocalConnectionDetailStatus(localCorsStatusEl, viaDeskServer ? "local_cors_status_not_required" : "local_cors_status_verified");
+    const permission = viaDeskServer
+      ? "server"
+      : ["granted", "prompt", "denied"].includes(/** @type {any} */ (data)?.browserPermission)
+        ? /** @type {any} */ (data).browserPermission
+        : "unsupported";
     setLocalConnectionDetailStatus(localBrowserPermissionStatusEl, `local_browser_permission_${permission}`);
-    button.textContent = t(ollama ? "disconnect_ollama" : "disconnect_local_model");
+    button.textContent = tr(ollama ? "disconnect_ollama" : "disconnect_local_model");
     return;
   }
-  button.textContent = t(ollama ? "connect_ollama" : "open_and_connect_lm_studio");
-  status.textContent = t(state === "disconnected"
+  if (state === "local_connection_no_models") {
+    // The server answered; there is simply nothing installed to ask yet. The
+    // connection stays on (embedding work may still use it) and the button
+    // stays the disconnect toggle it was a moment ago.
+    status.textContent = tr(ollama ? "local_connection_ollama_no_models" : "local_connection_no_models");
+    button.textContent = tr(ollama ? "disconnect_ollama" : "disconnect_local_model");
+    setLocalConnectionDetailStatus(localAuthStatusEl, ollama ? "local_auth_status_ollama" : hasToken ? "local_auth_status_verified" : "local_auth_status_optional");
+    setLocalConnectionDetailStatus(localCorsStatusEl, viaDeskServer ? "local_cors_status_not_required" : "local_cors_status_verified");
+    const permission = viaDeskServer
+      ? "server"
+      : ["granted", "prompt", "denied"].includes(/** @type {any} */ (data)?.browserPermission)
+        ? /** @type {any} */ (data).browserPermission
+        : "unsupported";
+    setLocalConnectionDetailStatus(localBrowserPermissionStatusEl, `local_browser_permission_${permission}`);
+    return;
+  }
+  button.textContent = tr(ollama ? "connect_ollama" : "open_and_connect_lm_studio");
+  status.textContent = tr(state === "disconnected"
     ? (ollama ? "local_connection_ollama_disconnected" : "local_connection_disconnected")
     : state);
   setLocalConnectionDetailStatus(localAuthStatusEl, state === "local_connection_auth_failed"
     ? "local_auth_status_failed"
     : hasToken ? "local_auth_status_token" : "local_auth_status_optional");
-  setLocalConnectionDetailStatus(localCorsStatusEl, ["local_connection_auth_failed", "local_connection_v1_required"].includes(state)
+  // A server-side connection that failed to open still proves the path: CORS
+  // and browser access are not the cause, so neither line blames them.
+  const deskServerAuthProblem = ["local_connection_auth_failed", "local_connection_v1_required"].includes(state);
+  setLocalConnectionDetailStatus(localCorsStatusEl, deskServerAuthProblem
     ? "local_cors_status_verified"
-    : state === "disconnected" || idleState || safariUnsupported
-      ? "local_cors_status_waiting"
-      : "local_cors_status_failed");
+    : state === "local_connection_lmstudio_down"
+      ? "local_cors_status_not_required"
+      : state === "disconnected" || idleState || safariUnsupported
+        ? "local_cors_status_waiting"
+        : "local_cors_status_failed");
   setLocalConnectionDetailStatus(localBrowserPermissionStatusEl, "local_browser_permission_waiting");
-  if (state === "local_connection_browser_permission_denied") {
+  if (state === "local_connection_lmstudio_down") {
+    setLocalConnectionDetailStatus(localBrowserPermissionStatusEl, "local_browser_permission_server");
+  } else if (state === "local_connection_browser_permission_denied") {
     setLocalConnectionDetailStatus(localBrowserPermissionStatusEl, "local_browser_permission_denied");
   } else if (safariUnsupported) {
     setLocalConnectionDetailStatus(localBrowserPermissionStatusEl, "local_browser_safari_unsupported");
   }
 }
 
+/**
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function connectLocalLmStudio(options = {}) {
+  if (!window.AISystem6LocalLMStudio) await window.AISystem6LazyLoader.ensureLocalLmStudioModule();
   if (window.AISystem6LocalLMStudio?.isSafariPublicWebUnsupported?.()) {
     renderLocalConnectionStatus("local_connection_safari_unsupported");
     return null;
@@ -504,7 +631,7 @@ async function connectLocalLmStudio(options = {}) {
     }
     const ready = !!(selectedModel && (data.autoLoad || loadedModel?.id === selectedModel.id));
     if (modelPickerStatusEl) {
-      modelPickerStatusEl.textContent = t("models_found_split", chatModels.length, embeddingModels.length);
+      modelPickerStatusEl.textContent = tr("models_found_split", chatModels.length, embeddingModels.length);
     }
     updateLocalModelState({
       server: true,
@@ -516,14 +643,17 @@ async function connectLocalLmStudio(options = {}) {
       task: "",
     });
     localLmStudioConnectionEnabled = true;
-    renderLocalConnectionStatus("ready", data);
+    // Reaching the server is not the same as having a chat model to ask.
+    // "Connected · 0 chat" read as a success while every composer stayed
+    // disabled; say the one thing the writer has to do.
+    renderLocalConnectionStatus(chatModels.length ? "ready" : "local_connection_no_models", data);
     scheduleSettingsSave();
     return data;
   } catch (error) {
     localLmStudioConnectionEnabled = false;
     renderLocalConnectionStatus(localConnectionErrorKey(error));
     updateLocalModelState({ server: false, models: false, loaded: false, ready: false, running: false, task: "" });
-    if (!options.silent) setStatus(t(localConnectionErrorKey(error)), { notify: false });
+    if (!options.silent) setStatus(tr(localConnectionErrorKey(error)), { notify: false });
     return null;
   }
 }
@@ -532,21 +662,31 @@ function isManualLocalModelMode() {
   return !!localManualModelInputEl()?.checked;
 }
 
+/**
+ * @param {any} [model]
+ * @returns {any}
+ */
 function optionTextForModel(model) {
   return model?.name && model.name !== model.id ? `${model.name} (${model.id})` : model?.id || "";
 }
 
+/**
+ * @param {any} [select]
+ * @param {any} [models]
+ * @param {any} [value]
+ * @returns {any}
+ */
 function setSelectOptions(select, models, value) {
   if (!select) return;
   const currentValue = String(value || "").trim();
   select.replaceChildren();
-  models.forEach((model) => {
+  models.forEach((/** @type {any} */ model) => {
     const option = document.createElement("option");
     option.value = model.id;
     option.textContent = optionTextForModel(model);
     select.append(option);
   });
-  if (currentValue && ![...select.options].some((option) => option.value === currentValue)) {
+  if (currentValue && ![...select.options].some((/** @type {any} */ option) => option.value === currentValue)) {
     const option = document.createElement("option");
     option.value = currentValue;
     option.textContent = currentValue;
@@ -584,16 +724,16 @@ function renderContextLengthPresets() {
   if (!select) return;
   const currentValue = String(contextLengthInput?.value || "").trim();
   const max = Number(typeof currentModelMaxContextTokens === "function" ? currentModelMaxContextTokens() : 0);
-  const values = contextLengthPresetValues.filter((value) => !max || value <= max);
+  const values = contextLengthPresetValues.filter((/** @type {any} */ value) => !max || value <= max);
   if (max && !values.includes(max)) values.push(max);
   if (currentValue && !values.includes(Number(currentValue))) values.push(Number(currentValue));
-  values.sort((a, b) => a - b);
+  values.sort((/** @type {any} */ a, /** @type {any} */ b) => a - b);
   select.replaceChildren();
   const placeholder = document.createElement("option");
   placeholder.value = "";
-  placeholder.textContent = typeof t === "function" ? t("context_length_preset") : "Preset";
+  placeholder.textContent = typeof tr === "function" ? tr("context_length_preset") : "Preset";
   select.append(placeholder);
-  values.filter((value) => Number.isFinite(value) && value > 0).forEach((value) => {
+  values.filter((/** @type {any} */ value) => Number.isFinite(value) && value > 0).forEach((/** @type {any} */ value) => {
     const option = document.createElement("option");
     option.value = String(value);
     option.textContent = String(value);
@@ -603,6 +743,11 @@ function renderContextLengthPresets() {
   if (typeof refreshSystemSelectControls === "function") refreshSystemSelectControls();
 }
 
+/**
+ * @param {any} [chatModels]
+ * @param {any} [embeddingModels]
+ * @returns {any}
+ */
 function setModelPickerOptions(chatModels, embeddingModels = []) {
   const previousChatModel = modelInput?.value || "";
   const previousEmbeddingModel = embeddingModelInput?.value || "";
@@ -634,13 +779,17 @@ function setModelPickerOptions(chatModels, embeddingModels = []) {
   renderContextLengthPresets();
 }
 
+/**
+ * @param {any} [message]
+ * @returns {any}
+ */
 function friendlyLocalModelError(message = "") {
   const text = String(message || "");
-  if (/ollama_cors_or_offline|ollama_bad_response/i.test(text)) return t("local_connection_ollama_unavailable");
-  if (/ollama_api_incompatible/i.test(text)) return t("local_connection_ollama_incompatible");
-  if (/ollama_model_missing/i.test(text)) return t("local_connection_ollama_no_models");
+  if (/ollama_cors_or_offline|ollama_bad_response/i.test(text)) return tr("local_connection_ollama_unavailable");
+  if (/ollama_api_incompatible/i.test(text)) return tr("local_connection_ollama_incompatible");
+  if (/ollama_model_missing/i.test(text)) return tr("local_connection_ollama_no_models");
   if (/ECONNREFUSED|Failed to fetch|fetch failed|NetworkError|ENOTFOUND|EHOSTUNREACH|ETIMEDOUT/i.test(text)) {
-    return t("lm_studio_unavailable_short");
+    return tr("lm_studio_unavailable_short");
   }
   // The commonest local failure by far, and the one that reached a reader raw:
   // the server is up and answering, but the model this desk has selected is not
@@ -648,19 +797,20 @@ function friendlyLocalModelError(message = "") {
   // kept; the upstream code is not a sentence and was never meant to be read.
   const missingModel = text.match(/(?:Failed to load LLM|not found in downloaded models)[^'"“]*['"“]([^'"”]+)['"”]/i)
     || text.match(/model_not_found[^'"“]*['"“]([^'"”]+)['"”]/i);
-  if (missingModel) return t("local_model_not_downloaded", missingModel[1]);
+  if (missingModel) return tr("local_model_not_downloaded", missingModel[1]);
   if (/model_not_found|not found in downloaded models|Failed to load LLM/i.test(text)) {
-    return t("local_model_not_downloaded", "");
+    return tr("local_model_not_downloaded", "");
   }
-  return text || t("lm_studio_unavailable_short");
+  return text || tr("lm_studio_unavailable_short");
 }
 
+/** @param {...any} values @returns {any} */
 function firstErrorText(...values) {
   for (const value of values) {
     if (!value) continue;
     if (typeof value === "string") return value;
     if (typeof value === "object") {
-      const nested = firstErrorText(value.message, value.detail, value.error, value.code, value.type);
+      const nested = firstErrorText(/** @type {any} */ (value).message, value.detail, value.error, value.code, value.type);
       if (nested) return nested;
       try {
         return JSON.stringify(value);
@@ -673,21 +823,36 @@ function firstErrorText(...values) {
   return "";
 }
 
+/**
+ * @param {any} [models]
+ * @param {any} [value]
+ * @returns {any}
+ */
 function findMatchingModel(models, value) {
   const modelName = String(value || "").trim();
   if (!modelName) return null;
-  return models.find((model) => model.id === modelName || model.name === modelName)
-    || models.find((model) => model.id.includes(modelName) || model.name.includes(modelName))
+  return models.find((/** @type {any} */ model) => model.id === modelName || model.name === modelName)
+    || models.find((/** @type {any} */ model) => model.id.includes(modelName) || model.name.includes(modelName))
     || null;
 }
 
+/**
+ * @param {any} [data]
+ * @param {any} [chatModels]
+ * @returns {any}
+ */
 function loadedChatModelFromResponse(data, chatModels) {
   if (!data?.loaded) return null;
   return findMatchingModel(chatModels, data.loaded_model || data.loadedModel || data.model || "")
-    || chatModels.find((model) => model.loaded)
+    || chatModels.find((/** @type {any} */ model) => model.loaded)
     || null;
 }
 
+/**
+ * @param {any} [data]
+ * @param {any} [chatModels]
+ * @returns {any}
+ */
 function syncLoadedLocalModel(data, chatModels) {
   const loadedModel = loadedChatModelFromResponse(data, chatModels);
   if (!loadedModel) return null;
@@ -703,31 +868,32 @@ function syncLoadedLocalModel(data, chatModels) {
 }
 
 async function detectLocalModelConnection() {
-  const provider = document.getElementById("local-provider");
+  const provider = /** @type {any} */ (document.getElementById("local-provider"));
   const status = document.getElementById("local-detection-status");
-  const button = document.getElementById("detect-local-models");
+  const button = /** @type {any} */ (document.getElementById("detect-local-models"));
   if (!provider) return false;
-  setControlLoading(button, true, t("local_detection_checking"));
+  setControlLoading(button, true, tr("local_detection_checking"));
   for (const candidate of ["lm-studio", "ollama"]) {
     provider.value = candidate;
     provider.dispatchEvent(new Event("change", { bubbles: true }));
     const data = await connectLocalLmStudio({ toggle: false, silent: true });
     if (data) {
-      if (status) status.textContent = t(candidate === "ollama" ? "local_detection_found_ollama" : "local_detection_found_lm_studio");
+      if (status) status.textContent = tr(candidate === "ollama" ? "local_detection_found_ollama" : "local_detection_found_lm_studio");
       setControlLoading(button, false);
       return true;
     }
   }
-  if (status) status.textContent = t("local_detection_none");
+  if (status) status.textContent = tr("local_detection_none");
   setControlLoading(button, false);
   return false;
 }
 
 async function resetAiConnection() {
+  if (!window.AISystem6LocalLMStudio) await window.AISystem6LazyLoader.ensureLocalLmStudioModule();
   window.AISystem6ClioImages?.invalidateCredentials?.("clio_image_connection_reset");
   window.AISystem6ClioProvider?.setPreference?.("auto", { persist: false });
   localLmStudioConnectionEnabled = false;
-  const provider = document.getElementById("local-provider");
+  const provider = /** @type {any} */ (document.getElementById("local-provider"));
   if (provider) provider.value = "lm-studio";
   endpointInput.value = window.AISystem6LocalLMStudio.defaultBaseUrl("lm-studio");
   modelInput.value = "";
@@ -738,15 +904,15 @@ async function resetAiConnection() {
   if (typeof cloudConfig !== "undefined") cloudConfig = null;
   if (typeof saveCloudConfig === "function") saveCloudConfig();
   if (typeof setCloudRuntimeApiKey === "function") setCloudRuntimeApiKey("");
-  const cloudProvider = document.getElementById("cloud-provider");
-  const cloudKey = document.getElementById("cloud-api-key");
-  const cloudModel = document.getElementById("cloud-model");
+  const cloudProvider = /** @type {any} */ (document.getElementById("cloud-provider"));
+  const cloudKey = /** @type {any} */ (document.getElementById("cloud-api-key"));
+  const cloudModel = /** @type {any} */ (document.getElementById("cloud-model"));
   if (cloudProvider) cloudProvider.value = "";
   if (cloudKey) cloudKey.value = "";
   if (cloudModel) cloudModel.value = "";
   document.getElementById("cloud-model-select")?.replaceChildren();
-  await saveDeskState();
-  setStatus(t("reset_ai_connection_done"), { notify: false });
+  await window.AISystem6DeskState.saveDeskState();
+  setStatus(tr("reset_ai_connection_done"), { notify: false });
   setControlTab("cloud");
   return true;
 }

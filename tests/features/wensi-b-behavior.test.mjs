@@ -8,218 +8,33 @@
 // product takes.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { FakeElement, FakeText, buildShell } from "../helpers/wensi-fake-dom.mjs";
 
 const test = createFeatureTest("wensi-b-behavior");
-const source = read("app/features/wensi-quanyong.js");
 
 // ---- A DOM stub just wide enough for the studio ---------------------------
 // dataset and data-* attributes interconvert (a Proxy on dataset), closest()
 // walks real parent links, and listeners are recorded so the contracts can
-// drive them. innerHTML stays a string property: rows are asserted as text,
-// never parsed.
-
-const kebab = (key) => key.replace(/[A-Z]/g, (ch) => `-${ch.toLowerCase()}`);
-const camel = (key) => key.replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
-
-class FakeElement {
-  constructor(tagName) {
-    this.tagName = tagName.toUpperCase();
-    this.children = [];
-    this.parentNode = null;
-    this.className = "";
-    this.id = "";
-    this.textContent = "";
-    this.innerHTML = "";
-    this.value = "";
-    this.type = "";
-    this.placeholder = "";
-    this.title = "";
-    this.hidden = false;
-    this.spellcheck = false;
-    this.rows = 0;
-    this.maxLength = -1;
-    this.attributes = new Map();
-    this.listeners = new Map();
-    const element = this;
-    this.dataset = new Proxy({}, {
-      set(target, prop, value) {
-        target[prop] = String(value);
-        element.attributes.set(`data-${kebab(String(prop))}`, String(value));
-        return true;
-      },
-      deleteProperty(target, prop) {
-        delete target[prop];
-        element.attributes.delete(`data-${kebab(String(prop))}`);
-        return true;
-      },
-    });
-  }
-
-  append(...nodes) {
-    for (const node of nodes) {
-      node.parentNode = this;
-      this.children.push(node);
-    }
-  }
-
-  replaceChildren(...nodes) {
-    this.children.forEach((child) => { child.parentNode = null; });
-    this.children = [...nodes];
-    for (const node of nodes) node.parentNode = this;
-  }
-
-  setAttribute(name, value) {
-    this.attributes.set(String(name), String(value));
-    if (String(name).startsWith("data-")) this.dataset[camel(String(name).slice(5))] = String(value);
-  }
-
-  getAttribute(name) {
-    return this.attributes.has(String(name)) ? this.attributes.get(String(name)) : null;
-  }
-
-  addEventListener(type, handler) {
-    if (!this.listeners.has(type)) this.listeners.set(type, []);
-    this.listeners.get(type).push(handler);
-  }
-
-  fire(type, event = {}) {
-    for (const handler of this.listeners.get(type) || []) handler({ target: this, ...event });
-  }
-
-  get classList() {
-    const element = this;
-    return {
-      add(...names) {
-        const set = new Set(element.className.split(/\s+/).filter(Boolean));
-        names.forEach((name) => set.add(name));
-        element.className = [...set].join(" ");
-      },
-      remove(...names) {
-        const set = new Set(element.className.split(/\s+/).filter(Boolean));
-        names.forEach((name) => set.delete(name));
-        element.className = [...set].join(" ");
-      },
-      toggle(name, force) {
-        const set = new Set(element.className.split(/\s+/).filter(Boolean));
-        const on = force === undefined ? !set.has(name) : Boolean(force);
-        if (on) set.add(name); else set.delete(name);
-        element.className = [...set].join(" ");
-        return on;
-      },
-      contains(name) {
-        return element.className.split(/\s+/).includes(name);
-      },
-    };
-  }
-
-  matchesPart(part) {
-    const tag = /^([a-z][a-z0-9-]*)/i.exec(part)?.[1]?.toUpperCase() || "";
-    if (tag && this.tagName !== tag) return false;
-    for (const className of part.matchAll(/\.([a-zA-Z0-9_-]+)/g)) {
-      if (!this.classList.contains(className[1])) return false;
-    }
-    for (const attr of part.matchAll(/\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]/g)) {
-      const value = this.getAttribute(attr[1]);
-      if (value === null || value === undefined) return false;
-      if (attr[2] !== undefined && value !== attr[2]) return false;
-    }
-    return true;
-  }
-
-  matches(selector) {
-    const parts = selector.trim().split(/\s+/);
-    if (!this.matchesPart(parts.at(-1))) return false;
-    let ancestor = this.parentNode;
-    for (let index = parts.length - 2; index >= 0; index -= 1) {
-      while (ancestor && !ancestor.matchesPart?.(parts[index])) ancestor = ancestor.parentNode;
-      if (!ancestor) return false;
-      ancestor = ancestor.parentNode;
-    }
-    return true;
-  }
-
-  descendants() {
-    const all = [];
-    const walk = (node) => {
-      for (const child of node.children) {
-        all.push(child);
-        walk(child);
-      }
-    };
-    walk(this);
-    return all;
-  }
-
-  querySelector(selector) {
-    return this.querySelectorAll(selector)[0] || null;
-  }
-
-  querySelectorAll(selector) {
-    const out = [];
-    const seen = new Set();
-    for (const part of String(selector).split(",")) {
-      const trimmed = part.trim();
-      if (!trimmed) continue;
-      for (const node of this.descendants()) {
-        if (!seen.has(node) && node.matches(trimmed)) {
-          seen.add(node);
-          out.push(node);
-        }
-      }
-    }
-    return out;
-  }
-
-  closest(selector) {
-    let node = this;
-    while (node) {
-      if (node.matches?.(selector)) return node;
-      node = node.parentNode;
-    }
-    return null;
-  }
-}
-
-function buildShell() {
-  const win = new FakeElement("section");
-  win.className = "window wensi-quanyong-window is-hidden";
-  win.setAttribute("data-window", "wensiQuanyong");
-  win.setAttribute("aria-labelledby", "wensi-quanyong-title");
-  const titleBar = new FakeElement("div");
-  titleBar.className = "title-bar";
-  const heading = new FakeElement("h2");
-  heading.id = "wensi-quanyong-title";
-  heading.textContent = "文思泉涌";
-  titleBar.append(heading);
-  const statusBar = new FakeElement("div");
-  statusBar.className = "details-bar compact-status-bar wensi-quanyong-status-bar";
-  const siteNode = new FakeElement("span");
-  siteNode.className = "status-bar-leading";
-  siteNode.setAttribute("data-wensi-site", "");
-  const contextNode = new FakeElement("span");
-  contextNode.className = "status-bar-context";
-  contextNode.setAttribute("data-wensi-context", "");
-  const saveNode = new FakeElement("span");
-  saveNode.className = "status-bar-trailing";
-  saveNode.setAttribute("data-wensi-save-state", "");
-  statusBar.append(siteNode, contextNode, saveNode);
-  const pane = new FakeElement("div");
-  pane.className = "window-pane wensi-quanyong-pane";
-  win.append(titleBar, statusBar, pane);
-  return { win, titleBar, statusBar, siteNode, contextNode, saveNode, pane };
-}
+// drive them. The element and text-node stubs live in
+// tests/helpers/wensi-fake-dom.mjs: innerHTML serializes a drawn tree, so
+// the list a component draws is asserted as markup.
 
 const shell = buildShell();
 const document = {
   documentElement: { lang: "zh" },
   createElement: (tagName) => new FakeElement(tagName),
+  createElementNS: (namespace, tagName) => new FakeElement(tagName, namespace),
+  createTextNode: (data) => new FakeText(data),
   querySelector: (selector) => (shell.win.matches(selector) ? shell.win : shell.win.querySelector(selector)),
 };
 
+// The studio is the shipped lazy bundle, run the way the page loads it: the
+// islands runtime, the window's bundle, then the lazy module that installs it.
+// `window` is the context's own global object, as in a browser.
 const context = vm.createContext({
-  window: {},
   document,
   console,
   // The studio's own demo client never touches the network; this refusal is
@@ -228,7 +43,10 @@ const context = vm.createContext({
   setTimeout,
   clearTimeout,
 });
-vm.runInContext(source, context, { timeout: 2000 });
+context.window = context;
+for (const file of ["app/islands/desk-runtime.js", "app/islands/desk-wensi-quanyong.js", "app/features/wensi-quanyong.js"]) {
+  vm.runInContext(read(`apps/desktop/${file}`), context, { filename: file, timeout: 5000 });
+}
 const api = context.window.AISystem6WensiQuanyong;
 
 function fire(selector, type, event) {
@@ -391,6 +209,8 @@ await api.flushSave();
 test.assert(api.state().saveState === "saved" && api.state().dirty === false, "the pause saves and settles");
 test.assert(api.state().savedAt !== "", "the save note carries the time");
 test.assert(win.querySelector("[data-wensi-list]").innerHTML.includes("改过的标题"), "the library row follows the saved title");
+test.assert([...win.querySelectorAll("[data-wensi-list] .wensi-row-title")].some((el) => el.textContent === "改过的标题"),
+  "the row's title wears the wensi-row-title class the styles key on (P076: the renamed-class mutation used to survive)");
 
 const saved = api.createDemoStore();
 const contested = saved.saveArticle({ type: "daily", path: "/demo/posts/2026-11-05-back-to-local-first-week.md", frontMatter: { ...saved.site.contentTypes.daily.fields.reduce((matter, field) => ({ ...matter, [field.key]: field.type === "readonly" ? "被篡改的声音" : "" }), {}), title: "x", date: "2026-11-05", slug: "back-to-local-first-week", tags: [], voice: "被篡改的声音" }, body: "x" });
@@ -429,8 +249,11 @@ const draftTitle = fieldControlOf("title");
 draftTitle.value = "借来的新稿";
 fireDelegated(".wensi-fields", "input", draftTitle);
 test.assert(!requiredHint.textContent.includes("title") || requiredHint.hidden, "filling a field clears it from the hint");
+const newMatter = api.state().draft.frontMatter;
+const ruleName = api.newArticleFilename(site, "daily", { date: newMatter.date, slug: newMatter.slug });
+test.assert(api.state().draft.isNew === true && /^\d{4}-\d{2}-\d{2}-.+\.md$/.test(ruleName), "before its first save the draft is new and the storage rule names a dated file");
 await api.flushSave();
-test.assert(api.state().draft.path === `/demo/posts/${new Date().toISOString().slice(0, 10)}-untitled.md` || api.state().draft.path.startsWith("/demo/posts/"), "the first save files the new draft under its storage rule");
+test.assert(api.state().draft.isNew === false && api.state().draft.path === `/demo/posts/${ruleName}`, "the first save files the new draft under its storage rule");
 test.assert(win.querySelector("[data-wensi-list]").innerHTML.includes("借来的新稿"), "the saved new draft joins the library");
 
 // ---- The publish door ------------------------------------------------------
@@ -444,3 +267,5 @@ await api.flushSave();
 test.assert(api.state().saveState === "saved", "the handover saves like any draft");
 
 test.finish();
+
+installTrBridge(context);

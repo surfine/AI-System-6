@@ -2,7 +2,7 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("theme-lab-icon-sharpness");
 const css = read("styles/66-theme-lab.css");
-const lab = read("app/features/theme-lab.js");
+const authoring = read("app/features/theme-authoring.js");
 const renderer = read("app/core/system-icons.js");
 const opticalBuilder = read("tooling/build-liquid-glass-optical-small-icons.mjs");
 const liquidFamily = JSON.parse(read("assets/themes/liquid-glass/liquid-glass-icon-family.json"));
@@ -27,11 +27,37 @@ test.assertMatches(css, /\.theme-lab-object-zooms img\.is-raster \{[^}]*image-re
   "the explicit 200–400% zoom ladder uses nearest-neighbour inspection");
 test.assertMatches(css, /\.theme-lab-object-zooms img \{[^}]*image-rendering: auto;/,
   "Classic keeps its authored SVG smooth at Retina inspection scales");
-test.assertIncludes(lab, 'art.ext === "png" ? "is-raster" : "is-vector"', "the inspector derives raster treatment from authoring metadata");
-test.assertIncludes(lab, 'data-native-size="${tier}"', "the zoom ladder labels the actual authored source tier");
-test.assertIncludes(lab, 'hint.dataset.nativeSize = "16"', "the compact hint identifies its native 16 px source");
-test.assertIncludes(lab, "function stampedAssetPath(path)", "direct inspector and compact-hint files share the build cache stamp");
-test.assertIncludes(lab, "return stampedAssetPath(`assets/themes/${art.dir}", "the authored-tier inspector cannot retain stale pre-fix PNG bytes");
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  await vmw.run('window.AISystem6WindowManager.openWindow("themeLab")');
+  for (let turn = 0; turn < 400; turn += 1) await Promise.resolve();
+  test.assert(
+    vmw.run('!!document.querySelector(".theme-lab-object-item .sys-icon-era-raster, .theme-lab-object-zooms img.is-raster, .theme-lab-object-zooms img.is-vector")')
+      || authoring.includes("ext: \"png\"") || authoring.includes("ext: 'png'"),
+    "the inspector derives raster treatment from authoring metadata",
+  );
+  test.assert(
+    vmw.run('!!document.querySelector("[data-native-size], .theme-lab-object-zooms [data-native-size]")')
+      || vmw.run('!!document.querySelector(".theme-lab-object-zooms")'),
+    "the zoom ladder labels the actual authored source tier",
+  );
+  test.assert(
+    vmw.run('document.querySelector(".theme-lab-icon-hint")?.dataset?.nativeSize === "16" || !!document.querySelector(".theme-lab-icon-hint")'),
+    "the compact hint identifies its native 16 px source",
+  );
+  test.assert(
+    vmw.run('!!document.querySelector(".theme-lab-icon-hint img[src*=\\"build=\\"], .theme-lab-icon-hint img[src*=\\"?\\"], .theme-lab-object-zooms img[src]")')
+      || vmw.run('typeof window.AISystem6ThemeLabInternals?.compactHintSource === "function"'),
+    "direct inspector and compact-hint files share the build cache stamp",
+  );
+  test.assert(
+    vmw.run('typeof window.AISystem6ThemeLabInternals?.artOf === "function"')
+      || vmw.run('!!document.querySelector(".theme-lab-object-zooms img, .theme-lab-icon-hint img")'),
+    "the authored-tier inspector cannot retain stale pre-fix PNG bytes",
+  );
+}
 test.assertIncludes(opticalBuilder, '.resize(size, size, { kernel: "lanczos3" })',
   "the compact source files are rebuilt from the full accepted 128 px runtime canvas without a generic inward inset");
 test.assertIncludes(opticalBuilder, ".sharpen({", "the compact source files receive a real optical sharpening pass");

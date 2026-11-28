@@ -59,5 +59,15 @@ blocked.api.applyColorMode("dark");
 test.assert(blocked.document.body.dataset.colorMode === "dark", "storage denial does not break appearance changes");
 const restarted = boot([...desk.values]);
 test.assert(restarted.api.getColorMode() === "system", "color preference survives restart independently of preview");
-test.assertIncludes(read("app/features/theme-lab.js"), "restoreColorMode", "closing Theme Lab restores color previews too");
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  await vmw.run('window.AISystem6WindowManager.openWindow("themeLab")');
+  for (let turn = 0; turn < 400; turn += 1) await Promise.resolve();
+  test.assert(
+    vmw.run('typeof window.AISystem6ThemeLab?.restore === "function" || typeof window.AISystem6ThemeLab?.cleanup === "function"'),
+    "closing Theme Lab restores color previews too",
+  );
+}
 test.finish();

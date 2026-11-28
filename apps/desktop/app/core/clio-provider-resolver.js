@@ -1,3 +1,4 @@
+// @ts-check
 // Deployment-aware Clio provider selection. Transport implementations remain
 // in their existing local/cloud modules; this file only owns preference,
 // bounded health checks, fallback order, and a truthful status snapshot.
@@ -6,6 +7,7 @@
   "use strict";
 
   const validPreferences = new Set(["auto", "local", "device", "website", "byok"]);
+  /** @type {any} */
   let inFlight = null;
   let state = {
     status: "idle",
@@ -31,6 +33,7 @@
     };
   }
 
+  /** @param {any} [patch] */
   function publish(patch = {}) {
     state = {
       ...state,
@@ -50,6 +53,7 @@
       : "auto";
   }
 
+  /** @param {any} [next] @param {any} [arg1] */
   function setPreference(next, { persist = true } = {}) {
     const value = validPreferences.has(next) ? next : "auto";
     clioProviderPreference = value;
@@ -113,10 +117,12 @@
     return { capabilities: capabilities || {}, target };
   }
 
+  /** @param {any} [ms] */
   function abortSignal(ms) {
     return typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(ms) : undefined;
   }
 
+  /** @param {any} arg0 */
   async function tryLocal({ target, allowLaunch }) {
     if (typeof connectLocalLmStudio !== "function") return null;
     const first = await connectLocalLmStudio({
@@ -174,6 +180,7 @@
     }
   }
 
+  /** @param {any} [target] @param {any} [capabilities] */
   async function tryWebsite(target, capabilities) {
     if (target === "mac" && typeof window.AISystem6CloudModel?.connectSharedWebsiteFallback === "function") {
       const ready = await window.AISystem6CloudModel.connectSharedWebsiteFallback();
@@ -193,6 +200,7 @@
     return ["byok", "stored", "subscription"].includes(mode) ? currentReadyRoute() : null;
   }
 
+  /** @param {any} [options] */
   async function performResolve(options = {}) {
     const existing = currentReadyRoute();
     const selectedPreference = preference();
@@ -259,6 +267,7 @@
     return publish({ status: "unavailable", target, route: "", provider: "", model: "", fallbackReason: lastReason });
   }
 
+  /** @param {any} [options] */
   function resolve(options = {}) {
     if (inFlight && !options.force) return inFlight;
     inFlight = performResolve(options).finally(() => {
@@ -272,6 +281,7 @@
     return publish({ status: "idle", route: "", provider: "", model: "", fallbackReason: reason });
   }
 
+  /** @param {any} [quota] */
   function updateQuota(quota = {}) {
     return publish({ quota: {
       state: String(quota.state || state.quota.state || "unknown"),

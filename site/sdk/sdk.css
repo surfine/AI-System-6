@@ -1,0 +1,115 @@
+/* The app SDK pages on the site (generated into site/sdk/sdk.css by
+   tooling/sdk/build-sdk-site.mjs). Plain reading pages: one column of text,
+   a page list beside it on wide screens, tables that scroll inside their own
+   box on a phone. */
+
+:root {
+  --ink: #111111;
+  --muted: #5c5c5c;
+  --paper: #ffffff;
+  --rule: #d9d9d9;
+  --code-bg: #f3f3f1;
+  --link: #0b57d0;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #ececec;
+    --muted: #a8a8a8;
+    --paper: #161616;
+    --rule: #333333;
+    --code-bg: #222222;
+    --link: #8ab4f8;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+}
+
+a { color: var(--link); }
+
+.sdk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.sdk-home { color: var(--ink); font-weight: 700; text-decoration: none; }
+.sdk-links { color: var(--muted); font-size: 14px; }
+
+.sdk-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+.sdk-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 12px 16px;
+  list-style: none;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+}
+
+.sdk-nav a { color: var(--muted); text-decoration: none; }
+.sdk-nav a[aria-current="page"] { color: var(--ink); font-weight: 700; }
+
+.sdk-page {
+  min-width: 0;
+  padding: 8px 16px 64px;
+}
+
+@media (min-width: 860px) {
+  .sdk-layout { grid-template-columns: 200px minmax(0, 1fr); }
+  .sdk-nav ul {
+    position: sticky;
+    top: 0;
+    flex-direction: column;
+    border-bottom: 0;
+    padding: 24px 16px;
+  }
+  .sdk-page { padding: 8px 32px 80px; max-width: 820px; }
+}
+
+h1 { font-size: 30px; line-height: 1.2; margin: 24px 0 12px; }
+h2 { font-size: 21px; margin: 36px 0 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
+h3 { font-size: 17px; margin: 24px 0 6px; }
+
+code {
+  font: 0.9em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--code-bg);
+  padding: 0.1em 0.3em;
+  border-radius: 3px;
+}
+
+pre {
+  overflow-x: auto;
+  background: var(--code-bg);
+  padding: 12px 14px;
+  border-radius: 6px;
+}
+
+pre code { background: none; padding: 0; }
+
+.table { overflow-x: auto; margin: 12px 0; }
+
+table { border-collapse: collapse; font-size: 14px; min-width: 100%; }
+th, td { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid var(--rule); }
+th { color: var(--muted); font-weight: 600; }
+
+blockquote { margin: 12px 0; padding: 4px 14px; border-left: 3px solid var(--rule); color: var(--muted); }

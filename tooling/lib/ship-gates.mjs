@@ -1,10 +1,11 @@
 // The gates a release must pass, declared once.
 //
-// Three, all deterministic, all unattended, together about five minutes:
+// Four, all deterministic, all unattended, together about six minutes:
 //
 //   static-smoke           one real Chromium boot of the desk
 //   cascade-ledger-desktop the winning CSS rule of every cell, desktop viewport
 //   cascade-ledger-phone   the same, phone viewport
+//   grain-cells            the Grain/FatBits cells, brush and citation readout
 //
 // They compare declared rules and computed values, never pixels, so a machine's
 // fonts, compositor and load cannot change a verdict. The pixel appearance
@@ -21,6 +22,7 @@ export const SHIP_REQUIRED_CHECKS = Object.freeze([
   "static-smoke",
   "cascade-ledger-desktop",
   "cascade-ledger-phone",
+  "grain-cells",
 ]);
 
 export const SHIP_GATES = Object.freeze([
@@ -40,6 +42,13 @@ export const SHIP_GATES = Object.freeze([
   {
     name: "cascade-ledger-phone",
     args: ["tooling/cascade-ledger.mjs", "--verify", "--viewport", "390x844", "--no-build"],
+  },
+  {
+    // The Grain/FatBits cell rules are only observable in a browser with
+    // persistence and a grain DOM; the feature VMs have neither. See
+    // tests/e2e/grain-cells.spec.mjs.
+    name: "grain-cells",
+    args: ["tests/e2e/grain-cells.spec.mjs"],
   },
 ]);
 

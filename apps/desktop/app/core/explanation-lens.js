@@ -1,3 +1,4 @@
+// @ts-check
 // Shared explanation lens normalization for ELI5 ("explain like a five-year-old").
 //
 // The lens is NOT a style: it describes how the audience will understand the
@@ -27,20 +28,22 @@ window.AISystem6ExplanationLens = (() => {
     };
   }
 
+  /** @param {any} [value] */
   function asString(value) {
     return typeof value === "string" ? value : "";
   }
 
   function normalizeExplanationLens(value = {}) {
+    /** @type {any} */
     const source = value && typeof value === "object" ? value : {};
     const blank = blankExplanationLens();
     const baselineKnowledge = BASELINE_KNOWLEDGE.includes(source.baselineKnowledge)
       ? source.baselineKnowledge
       : blank.baselineKnowledge;
     const mustKeepTerms = (Array.isArray(source.mustKeepTerms) ? source.mustKeepTerms : [])
-      .map((term) => asString(term).trim())
+      .map((/** @type {any} */ term) => asString(term).trim())
       .filter(Boolean)
-      .filter((term, index, all) => all.indexOf(term) === index);
+      .filter((/** @type {any} */ term, /** @type {any} */ index, /** @type {any} */ all) => all.indexOf(term) === index);
 
     return {
       ...blank,

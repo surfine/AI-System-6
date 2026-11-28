@@ -5,6 +5,7 @@
 // context panel folds run details closed by default, and failure copy says
 // the original context was not replaced.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import * as contracts from "../../apps/desktop/app/vendor/unified-spec/contracts.mjs";
 import * as cachePolicy from "../../apps/desktop/app/vendor/unified-spec/cache-policy.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
@@ -12,7 +13,6 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 const test = createFeatureTest("chat-run-details-c08");
 const chat = read("app/core/chat-messages.js");
 const receipts = read("app/core/run-receipts.js");
-const scrapbook = read("app/features/scrapbook.js");
 const compaction = read("app/core/chat-compaction.js");
 const runDetails = read("app/core/chat-run-details.js");
 
@@ -51,7 +51,8 @@ const slice = (source, name) => {
   return source.slice(start, bounds.length ? Math.min(...bounds) : source.length);
 };
 
-vm.createContext(host);
+vm.createContext(host)
+installTrBridge(host);;
 vm.runInContext(runDetails, host, { filename: "chat-run-details.vm.js" });
 const api = host.window.AISystem6ChatRunDetails;
 test.assert(!!api && typeof api.usageSummary === "function" && typeof api.renderInto === "function",
@@ -200,9 +201,27 @@ test.assert(receipts.includes("usageFromInput?.(input.usage)")
   "the eager receipt side forwards to the lazy module");
 test.assert(receipts.includes("usageLine?.(record.usage)"),
   "the receipt body renders the usage line from the record");
-test.assert(scrapbook.includes("renderInto?.(")
-  && scrapbook.includes("window.lastClioTalkUsage || null"),
-  "the context panel delegates the fold to the lazy module");
+{
+  const { createContextPanelVm, renderPanel } = await import("../helpers/context-panel-vm.mjs");
+  const vmw = await createContextPanelVm();
+  vmw.run(`
+    window.__renderInto = [];
+    lastContextBudget = { usedChars: 1, budgetChars: 200 };
+    window.lastClioTalkUsage = { promptTokens: 7, completionTokens: 2 };
+    window.AISystem6ChatRunDetails = { renderInto: (el, compaction, usage, language) => { window.__renderInto.push([el.id, language, usage, compaction]); } };
+    window.lastContextLoadout = { promptTokens: 120, contextTokens: 400, compaction: { folded: true } };
+  `);
+  await renderPanel(vmw);
+  test.assert(
+    JSON.stringify(vmw.run("window.__renderInto[0]")) === JSON.stringify([
+      "context-panel-list",
+      vmw.run("currentLanguage"),
+      { promptTokens: 7, completionTokens: 2 },
+      { folded: true },
+    ]),
+    "the folded run details still render into the Context Panel list, with the run's usage and the loadout's compaction",
+  );
+}
 test.assert(read("app/core/config.js").includes('"app/core/chat-run-details.js"'),
   "the lazy loader registers the module");
 test.assert(read("tooling/runtime-manifest.mjs").includes("app/core/chat-run-details.js"),

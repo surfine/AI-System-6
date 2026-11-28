@@ -204,6 +204,12 @@ func runMLXChat(
         if deltas { writeLine(["type": "delta", "text": d]) } else { writeLine(["type": "snapshot", "text": text]) }
       case .usage(let u): usage = u
       case .finished(let r): reason = r
+      case .prefill(let processed, let total, let promptTokens):
+        // One line per prefill chunk, so a long prompt is visibly working (serve mode only;
+        // the route ignores line types it does not know).
+        if deltas {
+          writeLine(["type": "prefill", "processed": processed, "total": total, "promptTokens": promptTokens])
+        }
       }
     }
     // A cancelled task ends the stream quietly instead of throwing; never report that as done.

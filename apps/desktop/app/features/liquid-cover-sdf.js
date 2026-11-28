@@ -1,3 +1,4 @@
+// @ts-check
 // Cover Glass distance fields: the text or shape mask becomes the signed
 // distance field the glass shader reads. Loaded twice: as a lazy page module
 // (window.AISystem6LiquidCoverSDF) and, from the same file, as the worker that
@@ -5,7 +6,7 @@
 // The page and the worker therefore run the same arithmetic, so a field built
 // in the worker is bitwise the field the page would have built.
 
-(function (root) {
+(function (/** @type {any} */ root) {
   "use strict";
 
   const INF = 1e20;
@@ -13,6 +14,7 @@
   // ------------------------------------------------------------------
   // Text -> exact signed distance field (Felzenszwalb EDT, tiny-sdf core)
   // ------------------------------------------------------------------
+  /** @param {any} [grid] @param {any} [offset] @param {any} [stride] @param {any} [length] @param {any} [f] @param {any} [v] @param {any} [z] */
   function edt1d(grid, offset, stride, length, f, v, z) {
     v[0] = 0; z[0] = -INF; z[1] = INF; f[0] = grid[offset];
     for (let q = 1, k = 0; q < length; q++) {
@@ -28,13 +30,17 @@
       grid[offset + q * stride] = f[r] + (q - r) * (q - r);
     }
   }
+  /** @param {any} [data] @param {any} [width] @param {any} [height] @param {any} [f] @param {any} [v] @param {any} [z] */
   function edt(data, width, height, f, v, z) {
     for (let x = 0; x < width; x++) edt1d(data, x, width, height, f, v, z);
     for (let y = 0; y < height; y++) edt1d(data, y * width, 1, width, f, v, z);
   }
+  /** @param {any} [alpha] @param {any} [width] @param {any} [height] @param {any} [flipY] */
   function alphaToSignedDistance(alpha, width, height, flipY) {
     const size = width * height;
+    /** @type {any} */
     const gridOuter = new Float64Array(size);
+    /** @type {any} */
     const gridInner = new Float64Array(size);
     for (let i = 0; i < size; i++) {
       const a = alpha[i] / 255;
@@ -48,6 +54,7 @@
     const z = new Float64Array(max + 1);
     edt(gridOuter, width, height, f, v, z);
     edt(gridInner, width, height, f, v, z);
+    /** @type {any} */
     const out = new Float32Array(size);
     let mostInterior = 0; // most-negative SDF value = -(stroke half-width), in px
     for (let y = 0; y < height; y++) {
@@ -71,9 +78,11 @@
   // gives the soft, rounded glass edge — radius scales with resolution so the
   // amount of rounding looks the same at preview and at a 6000px export.
   // `radiusHeight` is the full canvas height when `f` is a crop of it.
+  /** @param {any} [f] @param {any} [w] @param {any} [h] @param {any} [radiusHeight] */
   function smoothSDF(f, w, h, radiusHeight) {
     const r = Math.max(1, Math.round(1.5 * ((radiusHeight || h) / 1000)));
     const norm = 1 / (2 * r + 1);
+    /** @type {any} */
     const tmp = new Float32Array(f.length);
     for (let y = 0; y < h; y++) {
       const row = y * w;
@@ -99,6 +108,7 @@
   // inside the box. It is for drag previews only: shadow spread and merge
   // distance read the field further out than any fixed margin.
   const FAR = 1e4;
+  /** @param {any} [alpha] @param {any} [width] @param {any} [height] @param {any} [margin] */
   function maskBox(alpha, width, height, margin) {
     let x0 = width, y0 = height, x1 = -1, y1 = -1;
     for (let y = 0; y < height; y++) {
@@ -116,10 +126,12 @@
   // One rebuild: mask in, smoothed field (flipped for GL) and the thickest
   // stroke's half-width out. `unit` multiplies every distance, so a half-size
   // draft still reports distances in full-canvas pixels.
+  /** @param {any} [alpha] @param {any} [width] @param {any} [height] @param {any} [options] */
   function buildField(alpha, width, height, options) {
     const opts = options || {};
     const unit = opts.unit || 1;
     const box = opts.margin >= 0 ? maskBox(alpha, width, height, opts.margin) : { x: 0, y: 0, width, height };
+    /** @type {any} */
     let sdf;
     if (!box) {
       sdf = new Float32Array(width * height).fill(FAR);
@@ -150,7 +162,7 @@
   // As a worker (WorkerGlobalScope exists only there): one job per message,
   // the mask transferred in and the field transferred back.
   if (typeof root.WorkerGlobalScope !== "undefined") {
-    root.onmessage = (event) => {
+    root.onmessage = (/** @type {any} */ event) => {
       const job = event.data;
       const out = buildField(new Uint8Array(job.alpha), job.width, job.height, job);
       root.postMessage({ id: job.id, width: job.width, height: job.height, sdf: out.sdf, strokeHalfPx: out.strokeHalfPx }, [out.sdf.buffer]);

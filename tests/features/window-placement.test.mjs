@@ -126,6 +126,7 @@ const placementFunctions = [
   "controlStripPlacementReserve",
   "deskDockReserve",
   "deskBottomReserve",
+  "deskRoot",
   "placeNewWindowAvoidingVisibleWindows",
 ].map((name) => readFunction(windowManager, name)).join("\n");
 const desktopRect = { left: 0, top: 25, right: 800, bottom: 625, width: 800, height: 600 };
@@ -297,7 +298,7 @@ test.assertMatches(
 const dockReserveFunctions = [
   "clampWindowToViewport",
   "zoomWindow",
-  "maximizeWindow",
+  "windowManagerMaximizeWindow",
   "placeClioStageDefaultWindow",
   "fitFinderWindowToContents",
   "placeFinderCascadeWindow",

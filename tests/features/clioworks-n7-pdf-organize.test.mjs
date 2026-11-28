@@ -179,9 +179,9 @@ test.assert(blank.columns === 0 && blank.rows.length === 0, "whitespace alone is
 
 // --- the window wiring ---------------------------------------------------------------
 test.assert(pages.includes('["organize", "reader_pages_view_organize"]'), "the view switch carries 整理 beside 原页 and 文字");
-test.assert(/choice\.view === "organize"/.test(pages) && pages.includes("await ensureReaderOrganizeModule()"), "choosing 整理 loads the organize module through its loader");
+test.assert(/choice\.view === "organize"/.test(pages) && /await (?:window\.AISystem6LazyLoader\.)?ensureReaderOrganizeModule\(\)/.test(pages), "choosing 整理 loads the organize module through its loader");
 test.assert(pages.includes("window.AISystem6ReaderOrganize?.teardown()"), "leaving the view tears the organize session down");
-test.assert(pages.includes('t("reader_pages_table_extract")') && pages.includes("beginTableExtraction"), "the 原页 bar arms the rectangle through the organize module");
+test.assert(pages.includes('tr("reader_pages_table_extract")') && pages.includes("beginTableExtraction"), "the 原页 bar arms the rectangle through the organize module");
 test.assert(reader === read("app/features/reader.js") && !reader.includes("AISystem6ReaderPdfSource"), "Reader itself carries no organize cost; the lazy module reaches the session map in the shared scope");
 test.assert(organize.includes("readerPdfSources.set(`\${activeProjectId}::\${s.fileName}`, file)"), "存储 swaps the Reader session's File in place, still never stored");
 test.assert(read("app.js").includes("readerPdfSources.set(`${importProjectId}::${mountedName}`, file)"), "the N1 floppy-import line is untouched");
@@ -198,7 +198,7 @@ for (const [lang, file] of [["En", "app/data/translations-en.js"], ["Zh", "app/d
   vm.runInNewContext(read(file), box);
   tables[lang] = box.window[`AISystem6Translations${lang}`];
 }
-const used = [...`${modelSource === organize ? "" : ""}${organize}${pages}`.matchAll(/\bt\("(reader_[a-z_]+)"/g)].map((match) => match[1]);
+const used = [...`${modelSource === organize ? "" : ""}${organize}${pages}`.matchAll(/\b(?:t|tr)\("(reader_[a-z_]+)"/g)].map((match) => match[1]);
 test.assert(used.includes("reader_organize_summary") && used.includes("reader_organize_unrecognized"), "the summary and the 未识别 marker are real keys");
 test.assert(
   used.every((key) => key in tables.En && key in tables.Zh),

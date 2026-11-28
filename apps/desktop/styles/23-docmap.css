@@ -64,12 +64,13 @@
 }
 
 /* Goal #2: idle / pending DocMap keeps the empty note primary; demote the
-   grey layout＋handoff chrome that cannot act until a map exists. */
+   grey layout＋handoff chrome that cannot act until a map exists. The idle,
+   pending or failed state is the tree's data-docmap-state, not the note's. */
 .docmap-window[data-empty] .docmap-map-toolbar {
   opacity: 0.78;
 }
 
-.docmap-window[data-empty] .docmap-tree .empty-folder-note[data-docmap-state="idle"] {
+.docmap-window[data-empty] .docmap-tree[data-docmap-state="idle"] > .empty-folder-note {
   display: grid;
   justify-items: center;
   gap: 10px;
@@ -79,7 +80,7 @@
   line-height: 1.45;
 }
 
-.docmap-window[data-empty] .docmap-tree .empty-folder-note[data-docmap-state="idle"] > .btn {
+.docmap-window[data-empty] .docmap-tree[data-docmap-state="idle"] > .empty-folder-note > .btn {
   min-height: var(--touch-primary-min-height);
 }
 

@@ -3,6 +3,7 @@
 // old response id when the compaction's coverage advanced past the turn the
 // response was built against. Drives the REAL host accessor in a vm.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("chat-native-chain-c07");
@@ -17,7 +18,8 @@ context.compressedConversationMemory = null;
 context.currentClioTalkNativeResponseScope = () => ({
   provider: "lm-studio", endpoint: "http://127.0.0.1:1", model: "served-model",
 });
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 
 // Extract just the accessor (host function, no awaits).
 const start = chat.indexOf("function clioTalkPreviousNativeResponseId");

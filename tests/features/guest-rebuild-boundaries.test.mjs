@@ -1,9 +1,11 @@
 // Real ProjectStore and receipt lifecycle; only persistence/confirmation and
 // the independently durable revision store are controlled at their boundaries.
 import assert from "node:assert/strict";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { randomUUID } from "node:crypto";
 import vm from "node:vm";
 import { read } from "../helpers/feature-test-harness.mjs";
+import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
 
 const manuscript = "# 灯塔\n\n开头。\n\n## 一\n\n甲。\n\n## 二\n\n乙。\n\n## 三\n\n丙。\n\n## 四\n\n丁。\n\n## 五\n\n戊。\n\n## 六\n\n己。";
 const heads = ["一", "二", "三", "四", "五", "六"];
@@ -40,7 +42,10 @@ async function fixture() {
     AISystem6WriteLease: { assertCanWrite() {}, isReadOnly: () => false },
   };
   context.window = context;
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
+  installDeskStateBridge(context);
+  context.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof context[key] === "function" ? context[key] : async () => undefined) });
   for (const source of sources) vm.runInContext(read(`app/${source}.js`), context, { filename: `${source}.js` });
   const page = context.AISystem6GuestTools;
   const guest = { name: "Tester", privilege: "change", requestedPrivilege: "change" };

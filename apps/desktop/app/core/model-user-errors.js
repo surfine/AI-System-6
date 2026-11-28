@@ -1,3 +1,4 @@
+// @ts-check
 // Unified model failure → user-facing recovery mapping.
 //
 // Raw HTTP codes, fetch failures and stack traces belong in the console and
@@ -73,6 +74,7 @@ const modelRecoveryKinds = Object.freeze({
   }),
 });
 
+/** @param {any} [error] @param {any} [context] */
 function classifyModelFailure(error, context = {}) {
   const status = Number(
     context.status ?? error?.status ?? error?.statusCode ?? error?.response?.status ?? 0
@@ -106,6 +108,7 @@ function classifyModelFailure(error, context = {}) {
   return "unknown";
 }
 
+/** @param {any} [error] @param {any} [context] */
 function modelConnectionFailure(error, context = {}) {
   const kind = classifyModelFailure(error, context);
   const recovery = modelRecoveryKinds[kind];
@@ -113,6 +116,7 @@ function modelConnectionFailure(error, context = {}) {
   if (kind === "busy" || kind === "timeout") return recovery;
   // Settings recovery routes by the failing route: local model failures open
   // Local AI settings, cloud / Website AI failures open Cloud settings.
+  /** @type {any} */
   const routed = {
     ...recovery,
     actionId: context.kind === "local" ? "open-local-ai-settings" : "open-cloud-ai-settings",
@@ -127,9 +131,11 @@ function modelConnectionFailure(error, context = {}) {
 // failing AI action (Draft Desk request, adjustment apply, ClioTalk submit),
 // never a fixed window. Registration carries the owner project / conversation
 // so a stale context can never re-run an old prompt in a new project.
+/** @type {any} */
 let lastRetryableAiAction = null;
 let retryInFlight = false;
 
+/** @param {any} [arg0] */
 function registerRetryableAiAction({ owner = "", projectId = "", conversationId = "", callback } = {}) {
   lastRetryableAiAction = { owner, projectId, conversationId, callback };
 }
@@ -138,6 +144,7 @@ function clearRetryableAiAction(owner = "") {
   if (!owner || lastRetryableAiAction?.owner === owner) lastRetryableAiAction = null;
 }
 
+/** @param {any} [action] */
 function retryContextIsStillValid(action) {
   const activeProject = typeof getActiveProject === "function" ? getActiveProject() : null;
   if (action.projectId && action.projectId !== activeProject?.id) return false;
@@ -152,7 +159,7 @@ async function runRetryableAiAction() {
   const action = lastRetryableAiAction;
   if (!action || typeof action.callback !== "function") return false;
   if (!retryContextIsStillValid(action)) {
-    if (typeof setStatus === "function") setStatus(t("retry_context_stale"));
+    if (typeof setStatus === "function") setStatus(tr("retry_context_stale"));
     return false;
   }
   retryInFlight = true;
@@ -170,10 +177,11 @@ async function runRetryableAiAction() {
   }
 }
 
+/** @param {any} [error] @param {any} [context] */
 function pushModelRecoveryNotification(error, context = {}) {
   const recovery = modelConnectionFailure(error, context);
-  if (!recovery || typeof t !== "function") return "";
-  const text = `${t(recovery.messageKey)} ${t(recovery.actionKey)}`;
+  if (!recovery || typeof tr !== "function") return "";
+  const text = `${tr(recovery.messageKey)} ${tr(recovery.actionKey)}`;
   if (typeof pushSystemNotification !== "function") return "";
   return pushSystemNotification(text, {
     actionId: recovery.actionId,

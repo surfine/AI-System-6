@@ -27,13 +27,14 @@ const failures = [];
 const warnings = [];
 const files = [];
 const check = (condition, message) => { if (!condition) failures.push(message); };
-const bytes = (file) => readFile(join(desktop, file));
+const resolveAsset = (file) => String(file || "").replace(/^assets\/bonsai\//, "apps/bonsai-city/assets/");
+const bytes = (file) => readFile(join(desktop, resolveAsset(file)));
 async function json(file) { return JSON.parse(await bytes(file)); }
 async function asset(file, expectedSha256 = null) {
   const body = await bytes(file);
   const sha256 = hash(body);
-  const record = { file, bytes: body.length, sha256, expectedSha256, hashMatches: expectedSha256 ? sha256 === expectedSha256 : null };
-  check(!expectedSha256 || record.hashMatches, `${file}: manifest hash mismatch`);
+  const record = { file: resolveAsset(file), bytes: body.length, sha256, expectedSha256, hashMatches: expectedSha256 ? sha256 === expectedSha256 : null };
+  check(!expectedSha256 || record.hashMatches, `${record.file}: manifest hash mismatch`);
   files.push(record);
   return { body, record };
 }
@@ -72,16 +73,18 @@ function alphaBounds(pixels, width, height) {
   return { coveragePixels: coverage, trimBounds: coverage ? { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 } : null,
     touchesFrameEdge: coverage > 0 && (minX === 0 || minY === 0 || maxX === width - 1 || maxY === height - 1) };
 }
-const metadataFile = "assets/bonsai/atlas-metadata.json";
-const textureFile = "assets/bonsai/textures.json";
-const provenanceFile = "assets/bonsai/provenance.json";
+const assetRoot = "apps/bonsai-city/assets";
+const metadataFile = `${assetRoot}/atlas-metadata.json`;
+const textureFile = `${assetRoot}/textures.json`;
+const provenanceFile = `${assetRoot}/provenance.json`;
 const [metadata, textures, provenance] = await Promise.all([json(metadataFile), json(textureFile), json(provenanceFile)]);
 for (const file of [metadataFile, textureFile, provenanceFile]) await asset(file);
-for (const [file, global, data] of [["app/generated/bonsai-atlas.js", "AISystem6BonsaiAtlas", metadata], ["app/generated/bonsai-textures.js", "AISystem6BonsaiTextures", textures]]) {
+{
+  const file = "apps/bonsai-city/shared/bonsai-atlas.js";
   const runtime = await asset(file);
   const context = vm.createContext({ window: {} });
   vm.runInContext(runtime.body.toString("utf8"), context, { timeout: 5000 });
-  check(JSON.stringify(context.window[global]) === JSON.stringify(data), `${file}: runtime/JSON manifest disagreement`);
+  check(JSON.stringify(context.window.BonsaiAtlas) === JSON.stringify(metadata), `${file}: runtime/JSON manifest disagreement`);
 }
 const frames = Object.entries(metadata.frames).map(([id, frame]) => ({ id, category: frame.category, state: frame.state, stage: frame.stage,
   variant: frame.variant, animation: frame.animation, footprint: frame.footprint, atlasRect: { x: frame.x, y: frame.y, w: frame.w, h: frame.h }, anchor: frame.anchor, directions: {} }));

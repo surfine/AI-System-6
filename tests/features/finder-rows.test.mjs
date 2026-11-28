@@ -70,7 +70,7 @@ test.assert(hints.length === 1, "only the plain tap that selected gets the selec
 // And the vocabulary is really consumed: the manifest ships the module eager,
 // and both windows' builders call it instead of re-spelling the grammar.
 test.assert(read("tooling/runtime-manifest.mjs").includes('"app/shared/finder-rows.js"'), "the manifest ships finder-rows eager with its consumers");
-for (const [file, uses] of [["app/features/documents-chat.js", 4], ["app/features/project-disk.js", 2]]) {
+for (const [file, uses] of [["packages/desk-islands/src/windows/documents/window.ts", 4], ["packages/desk-islands/src/windows/project-disk/window.ts", 2]]) {
   test.assert(
     (read(file).match(/finderTapSelect\(/g) || []).length >= uses,
     `${file} routes its rows through the shared tap grammar`,
@@ -78,7 +78,57 @@ for (const [file, uses] of [["app/features/documents-chat.js", 4], ["app/feature
 }
 // The desk-wide pointer question has one home too: the live Finder-grammar
 // consumers route through the helpers instead of spelling matchMedia inline.
-for (const file of ["app/core/wireup.js", "app/core/finder-drag.js", "app/features/file-disk.js", "app/features/desk-find.js", "app/features/export-import.js", "app/features/findpath.js"]) {
+// The File Floppy asks the shared pointer question: a coarse second tap opens
+// the selected file, a fine pointer's click only selects.
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run(`
+    isProjectMounted = true;
+    mountedTextDisk.projectId = activeProjectId;
+    mountedTextDisk.files = ["Notes.txt"];
+    ragChunks.push({ projectId: activeProjectId, text: "chunk", source: "Notes.txt" });
+    window.__opened = [];
+    window.__realOpenMounted = openMountedTextFile;
+    openMountedTextFile = (name) => { window.__opened.push(name); };
+    renderMountedTextDisk();
+  `);
+  for (let turn = 0; turn < 100; turn += 1) await Promise.resolve();
+  const tap = 'textDiskGridEl.querySelectorAll(".finder-item")[0]';
+  vmw.run('window.matchMedia = (query) => ({ matches: false, addEventListener() {}, removeEventListener() {}, media: query });');
+  vmw.run(`(${tap}).dispatchEvent({ type: "click", target: ${tap}, detail: 1 })`);
+  for (let turn = 0; turn < 60; turn += 1) await Promise.resolve();
+  vmw.run(`(${tap}).dispatchEvent({ type: "click", target: ${tap}, detail: 1 })`);
+  for (let turn = 0; turn < 60; turn += 1) await Promise.resolve();
+  test.assert(JSON.stringify(vmw.run("window.__opened")) === JSON.stringify(["Notes.txt"]), "File Floppy: a coarse second tap opens the selected file");
+  vmw.run("openMountedTextFile = window.__realOpenMounted;");
+
+  // A fine pointer's second click only selects; it must not open the file.
+  const fine = await createAppBootVm();
+  await fine.settleBoot();
+  fine.run(`
+    isProjectMounted = true;
+    mountedTextDisk.projectId = activeProjectId;
+    mountedTextDisk.files = ["Notes.txt"];
+    ragChunks.push({ projectId: activeProjectId, text: "chunk", source: "Notes.txt" });
+    window.__opened = [];
+    openMountedTextFile = (name) => { window.__opened.push(name); };
+    renderMountedTextDisk();
+  `);
+  for (let turn = 0; turn < 100; turn += 1) await Promise.resolve();
+  const fineTap = 'textDiskGridEl.querySelectorAll(".finder-item")[0]';
+  fine.run('window.matchMedia = (query) => ({ matches: true, addEventListener() {}, removeEventListener() {}, media: query });');
+  fine.run(`(${fineTap}).dispatchEvent({ type: "click", target: ${fineTap}, detail: 1 })`);
+  for (let turn = 0; turn < 60; turn += 1) await Promise.resolve();
+  fine.run(`(${fineTap}).dispatchEvent({ type: "click", target: ${fineTap}, detail: 1 })`);
+  for (let turn = 0; turn < 60; turn += 1) await Promise.resolve();
+  test.assert(
+    JSON.stringify(fine.run("window.__opened")) === "[]" && fine.run("selectedMountedFile") === "Notes.txt",
+    "File Floppy: a fine pointer's second click does not open the file",
+  );
+}
+for (const file of ["app/core/wireup.js", "app/core/finder-drag.js", "app/features/export-import.js"]) {
   test.assert(
     /finder(Coarse|Precise)Pointer\(/.test(read(file)),
     `${file} asks the shared pointer helpers`,
@@ -86,6 +136,51 @@ for (const file of ["app/core/wireup.js", "app/core/finder-drag.js", "app/featur
   test.assert(
     !read(file).includes('(hover: hover) and (pointer: fine)'),
     `${file} no longer spells the media query inline`,
+  );
+}
+
+// The Searcher asks the shared pointer question: a coarse tap on the
+// already-selected result opens it, and a fine pointer's click only selects.
+{
+  const { createFindPathVm, seedResults } = await import("../helpers/find-path-vm.mjs");
+  const vmw = await createFindPathVm();
+  seedResults(vmw, [{ title: "R", url: "https://x.test/1", site: "x.test", snippet: "s" }], { selected: 0 });
+  const urlInput = 'document.getElementById("reader-url-input")';
+  vmw.run('window.matchMedia = (query) => ({ matches: false, addEventListener() {}, removeEventListener() {}, media: query });');
+  vmw.run('findPathResultsEl.dispatchEvent({ type: "click", target: document.querySelector(".find-path-result"), detail: 1 })');
+  await vmw.waitFor(() => vmw.run(`${urlInput}?.value === "https://x.test/1"`), { tries: 300 });
+  test.assert(vmw.run(`${urlInput}?.value`) === "https://x.test/1", "Searcher: a coarse tap on the selected result opens it");
+  vmw.run(`${urlInput}.value = ""; window.matchMedia = (query) => ({ matches: true, addEventListener() {}, removeEventListener() {}, media: query });`);
+  vmw.run('findPathResultsEl.dispatchEvent({ type: "click", target: document.querySelector(".find-path-result"), detail: 1 })');
+  for (let turn = 0; turn < 50; turn += 1) await Promise.resolve();
+  test.assert(vmw.run(`${urlInput}?.value`) === "", "Searcher: a fine pointer's click selects without opening");
+}
+
+// Find File asks the shared pointer question: a coarse second tap on the
+// selected hit opens it, and a fine pointer's click only selects.
+{
+  const { createFindFileVm, searchDesk, seedProject } = await import("../helpers/find-file-vm.mjs");
+  const vmw = await createFindFileVm();
+  seedProject(vmw, "Zebra Notes");
+  await searchDesk(vmw, "zebra");
+  vmw.run('window.matchMedia = (query) => ({ matches: false, addEventListener() {}, removeEventListener() {}, media: query });');
+  const tap = 'findFileResultsEl.querySelectorAll(".find-file-result")[0]';
+  vmw.run(`(${tap}).dispatchEvent({ type: "click", target: ${tap}, detail: 1 })`);
+  vmw.run(`(${tap}).dispatchEvent({ type: "click", target: ${tap}, detail: 1 })`);
+  await vmw.waitFor(() => vmw.run('document.querySelector(".window.is-active")?.dataset.window === "projects"'), { tries: 300 });
+  test.assert(vmw.run('document.querySelector(".window.is-active")?.dataset.window') === "projects", "Find File: a coarse second tap opens the selected hit");
+  // A fresh desk: the coarse case above opened Project Hard Disk, so this one
+  // needs a tree where nothing is open yet.
+  const fine = await createFindFileVm();
+  seedProject(fine, "Zebra Notes");
+  await searchDesk(fine, "zebra");
+  fine.run('window.matchMedia = (query) => ({ matches: true, addEventListener() {}, removeEventListener() {}, media: query });');
+  fine.run(`(${tap}).dispatchEvent({ type: "click", target: ${tap}, detail: 1 })`);
+  for (let turn = 0; turn < 200; turn += 1) await Promise.resolve();
+  test.assert(
+    fine.run('getSelectedFindFileResult()?.name') === "Zebra Notes"
+      && fine.run('!window.AISystem6WindowManager.getWindow("projects") || window.AISystem6WindowManager.getWindow("projects").classList.contains("is-hidden")'),
+    "Find File: a fine pointer's click selects without opening",
   );
 }
 

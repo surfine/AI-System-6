@@ -8,12 +8,19 @@
  * usage to account. */
 (function () {
   'use strict';
+  // The desk's lazy loader resolves on this script's `load` event, but the API
+  // below only appears when the dynamic import settles. Mark the script itself,
+  // so config.js can wait on ensure() instead of failing the post-load check.
+  window.AISystem6ChatCachePolicyScriptLoaded = true;
   if (window.AISystem6ChatCachePolicy) return;
 
   let promise = null;
 
   function install(api) {
-    window.AISystem6ChatCachePolicy = Object.freeze(api);
+    // A module namespace is already read-only, and Object.freeze() on it throws
+    // ("Cannot redefine property"), which left this API uninstalled. Copy the
+    // exports onto a plain object first, then freeze that.
+    window.AISystem6ChatCachePolicy = Object.freeze({ ...api });
     window.AISystem6ChatCachePolicyLoaded = true;
     return window.AISystem6ChatCachePolicy;
   }

@@ -15,6 +15,7 @@
 // The id functions are pure, so they are executed here rather than described.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("section-identity");
@@ -23,7 +24,8 @@ const markdown = read("app/core/markdown.js");
 const projectDisk = read("app/features/project-disk.js");
 const writingFlow = read("app/features/writing-flow.js");
 
-const context = vm.createContext({ window: {}, Math, globalThis: {} });
+const context = vm.createContext({ window: {}, Math, globalThis: {} })
+installTrBridge(context);;
 vm.runInContext(markdown, context);
 
 // --- Reading an id -------------------------------------------------------

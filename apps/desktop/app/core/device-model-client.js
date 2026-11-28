@@ -1,4 +1,5 @@
-// On-device models, page side: the built-in model (Qwen3.5 4B through the Mac
+// @ts-check
+// On-device models, page side: the built-in model (Bonsai 2 4B through the Mac
 // helper) when it is downloaded, else Apple's on-device model. Lazy: loaded by
 // ensureDeviceModelModule() when the provider resolver probes the Mac route or
 // a bounded door (the three-questions door, a side question, a title) asks for
@@ -9,6 +10,7 @@
   "use strict";
   if (root.AISystem6DeviceModel) return;
 
+  /** @type {any} */
   const reasonCopy = Object.freeze({
     helperMissing: "device_model_reason_helper_missing",
     deviceNotEligible: "device_model_reason_device_not_eligible",
@@ -18,6 +20,7 @@
     frameworkMissingAtBuild: "device_model_reason_framework_missing",
     other: "device_model_reason_other",
   });
+  /** @type {any} */
   const errorCopy = Object.freeze({
     device_guardrail_violation: "device_model_error_guardrail",
     device_refusal: "device_model_error_guardrail",
@@ -31,6 +34,7 @@
     device_memory_gate: "device_model_error_unavailable",
   });
 
+  /** @param {any} [reason] */
   function unavailable(reason) {
     return { available: false, reason: reasonCopy[reason] ? reason : "other", contextSize: null };
   }
@@ -39,6 +43,7 @@
   // faster than LM Studio on the same model), else Apple's model.
   let lastEngine = "apple";
 
+  /** @param {any} [options] */
   async function status(options = {}) {
     try {
       const response = await root.AISystem6Capabilities.requestService("device.status", { signal: options.signal });
@@ -64,11 +69,14 @@
   }
 
   // The translation key for a status or an error code. Callers pass it to t().
+  /** @param {any} [result] */
   function copyKeyForStatus(result) {
     return result?.available === true ? "device_model_ready" : reasonCopy[result?.reason] || reasonCopy.other;
   }
 
+  /** @param {any} [code] @param {any} [message] @param {any} [data] */
   function failure(code, message, data = {}) {
+    /** @type {any} */
     const error = new Error(message || "The on-device model stopped without an answer.");
     error.code = code || "device_failed";
     error.copyKey = errorCopy[error.code] || "device_model_error_failed";
@@ -80,8 +88,10 @@
   // task: "three-questions" | "side-question" | "title". Resolves to the full
   // text; onDelta(textSoFar) fires as it streams.
   // engine: "mlx" | "apple"; by default the one the last status() chose.
+  /** @param {any} [arg0] */
   async function chat({ task, messages, language, maxTokens, temperature, signal, onDelta, engine } = {}) {
     const useEngine = engine === "mlx" || engine === "apple" ? engine : lastEngine;
+    /** @type {any} */
     const response = await root.AISystem6Capabilities.requestService("device.chat", {
       init: {
         method: "POST",
@@ -141,17 +151,19 @@
   // Studio when the writer picks it). General chat and the writing tasks go to
   // the device route with engine "mlx", which assembles guardrails exactly as
   // /api/chat does; an image, a tool list or a JSON schema stays with LM Studio.
+  /** @param {any} [payload] */
   function builtInCanServe(payload = {}) {
     if (Array.isArray(payload.tools) && payload.tools.length) return false;
     const format = payload.response_format?.type;
     if (format && format !== "text") return false;
-    return (Array.isArray(payload.messages) ? payload.messages : []).every((message) => {
+    return (Array.isArray(payload.messages) ? payload.messages : []).every((/** @type {any} */ message) => {
       const content = message?.content;
       if (typeof content === "string" || content == null) return true;
       return Array.isArray(content) && content.every((part) => typeof part === "string" || part?.type === "text");
     });
   }
 
+  /** @param {any} [payload] @param {any} [arg1] */
   function builtInChat(payload = {}, { signal } = {}) {
     const local = root.AISystem6BuiltInLocal;
     return root.AISystem6Capabilities.requestService("device.chat", {
@@ -171,12 +183,13 @@
     });
   }
 
+  /** @param {any} [info] */
   function activateBuiltInLocal(info = {}) {
-    const model = String(info.model || "qwen3.5-4b-4bit");
+    const model = String(info.model || "bonsai-2-4b-ternary");
     root.AISystem6BuiltInLocal = Object.freeze({
       active: true,
       model,
-      label: model === "qwen3.5-4b-4bit" ? "Qwen3.5 4B" : model,
+      label: model === "bonsai-2-4b-ternary" ? "Bonsai 2 4B" : model,
       contextSize: Number(info.contextSize) || null,
       canServe: builtInCanServe,
       chat: builtInChat,

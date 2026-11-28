@@ -7,6 +7,7 @@
 // shows the reader's own questions and understanding log: no quiz, no score.
 // Drives the REAL lazy module with the REAL vendored contracts.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import * as contracts from "../../apps/desktop/app/vendor/unified-spec/contracts.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
@@ -17,7 +18,8 @@ const context = { console, String, Number, JSON, Math, Array, Object, Set, Map, 
 context.globalThis = context; context.window = context;
 context.ClioWorksUnifiedContracts = { ...contracts };
 context.clioRunHash = (t) => "h";
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 vm.runInContext(source, context, { filename: "reading-boundary.vm.js" });
 const api = context.window.AISystem6ReadingBoundary;
 test.assert(!!api && typeof api.readableBlocks === "function" && typeof api.requestWithinBoundary === "function",

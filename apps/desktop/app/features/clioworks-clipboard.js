@@ -1,3 +1,4 @@
+// @ts-check
 /* ClioWorks N11: the desk's own memory clipboard (features/clioworks-clipboard.js).
  *
  * One clipboard object for the three ClioWorks editors — ClioChart's workbook,
@@ -16,7 +17,7 @@
  * No DOM at load and no adapter imports: the builders and appliers take the
  * live surfaces as arguments, so the contract drives this module headless the
  * way the S11 surfaces' model halves are driven. The desk glue (config.js
- * ensureClioworksClipboardModule) loads it on the first ClioWorks window that
+ * window.AISystem6LazyLoader.ensureClioworksClipboardModule) loads it on the first ClioWorks window that
  * opens. */
 (function (root) {
   'use strict';
@@ -24,20 +25,30 @@
 
   const KINDS = Object.freeze(['chart-region', 'write-blocks', 'stage-text']);
   const APPS = Object.freeze(['clioChart', 'clioWrite', 'clioStage']);
+  /** @type {any} */
   let board = null;
 
-  const fn = (target, name) => !!target && typeof target[name] === 'function';
-  const tr = (key, ...args) => (typeof root.t === 'function' ? root.t(key, ...args) : key);
-  const esc = (text) => String(text == null ? '' : text)
+  const fn = (/** @type {any} */ target, /** @type {any} */ name) => !!target && typeof target[name] === 'function';
+  /** @param {string} key @param {...any} args @returns {string} */
+  const tr = (key, ...args) => (typeof root.tr === 'function' ? root.tr(key, ...args) : key);
+  const esc = (/** @type {any} */ text) => String(text == null ? '' : text)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
   /** A plain-data deep copy, so the snapshot shares nothing with the live model. */
+  /**
+   * @param {any} [value]
+   * @returns {any}
+   */
   function clone(value) {
     if (typeof structuredClone === 'function') { try { return structuredClone(value); } catch (error) { /* fall through */ } }
     return JSON.parse(JSON.stringify(value));
   }
   /** Freeze the copy in depth: after put(), nobody — source app included — can edit it. */
+  /**
+   * @param {any} [value]
+   * @returns {any}
+   */
   function deepFreeze(value) {
     if (!value || typeof value !== 'object') return value;
     Object.freeze(value);
@@ -50,6 +61,12 @@
    * shapes only); `source` is { appId, fileId, fileName, range, copiedAt }.
    * Both are cloned and frozen here — what the paste later reads cannot be
    * changed by whoever copied it.
+   */
+  /**
+   * @param {any} [kind]
+   * @param {any} [snapshot]
+   * @param {any} [source]
+   * @returns {any}
    */
   function put(kind, snapshot, source) {
     if (!KINDS.includes(kind) || !snapshot || typeof snapshot !== 'object') return null;
@@ -76,41 +93,57 @@
   // Only these two flavours ever leave the desk; the snapshot and its source
   // reference stay in the process.
 
+  /**
+   * @param {any} [entry]
+   * @returns {any}
+   */
   function plainOf(entry) {
     const e = entry || board;
     if (!e) return '';
     if (e.kind === 'chart-region') {
-      return (e.snapshot.rows || []).map((row) => row.map((cell) => cell && cell.text != null ? String(cell.text) : '').join('\t')).join('\n');
+      return (e.snapshot.rows || []).map((/** @type {any} */ row) => row.map((/** @type {any} */ cell) => cell && cell.text != null ? String(cell.text) : '').join('\t')).join('\n');
     }
     if (e.kind === 'write-blocks') return String(e.snapshot.plain || '');
     return (e.snapshot.lines || []).join('\n');
   }
 
+  /**
+   * @param {any} [block]
+   * @returns {any}
+   */
   function blockHtml(block) {
     if (!block || typeof block !== 'object') return '';
     if (block.t === 'tbl') {
-      const rows = (block.rows || []).map((row) => '<tr>' + (row.cells || []).map((cell) => {
-        const text = (cell.blocks || []).map((p) => (p.runs || []).map((run) => (run && run.t === 'text' ? run.text : '')).join('')).join('<br>');
+      const rows = (block.rows || []).map((/** @type {any} */ row) => '<tr>' + (row.cells || []).map((/** @type {any} */ cell) => {
+        const text = (cell.blocks || []).map((/** @type {any} */ p) => (p.runs || []).map((/** @type {any} */ run) => (run && run.t === 'text' ? run.text : '')).join('')).join('<br>');
         return '<td>' + esc(text) + '</td>';
       }).join('') + '</tr>').join('');
       return rows ? '<table>' + rows + '</table>' : '';
     }
-    const text = (block.runs || []).map((run) => (run && run.t === 'text' ? run.text : '')).join('');
+    const text = (block.runs || []).map((/** @type {any} */ run) => (run && run.t === 'text' ? run.text : '')).join('');
     return text ? '<p>' + esc(text) + '</p>' : '';
   }
+  /**
+   * @param {any} [entry]
+   * @returns {any}
+   */
   function htmlOf(entry) {
     const e = entry || board;
     if (!e) return '';
     if (e.kind === 'chart-region') {
-      const rows = (e.snapshot.rows || []).map((row) => '<tr>' + row.map((cell) => '<td>' + esc(cell && cell.text) + '</td>').join('') + '</tr>').join('');
+      const rows = (e.snapshot.rows || []).map((/** @type {any} */ row) => '<tr>' + row.map((/** @type {any} */ cell) => '<td>' + esc(cell && cell.text) + '</td>').join('') + '</tr>').join('');
       return rows ? '<table>' + rows + '</table>' : '';
     }
     if (e.kind === 'write-blocks') return (e.snapshot.blocks || []).map(blockHtml).join('');
-    return (e.snapshot.lines || []).map((line) => '<p>' + esc(line) + '</p>').join('');
+    return (e.snapshot.lines || []).map((/** @type {any} */ line) => '<p>' + esc(line) + '</p>').join('');
   }
 
   /* ------------------------------------------------------- the reference */
   /** 「来自《file》 range (time)」 — what a receipt or status line shows after a paste. */
+  /**
+   * @param {any} [entry]
+   * @returns {any}
+   */
   function sourceText(entry) {
     const e = entry || board;
     if (!e) return '';
@@ -122,12 +155,17 @@
    * copy made for the desk still pastes somewhere outside it. The desk board is
    * never part of this; a refusal is quiet (the desk side already holds its copy).
    */
+  /**
+   * @param {any} [plain]
+   * @param {any} [html]
+   * @returns {any}
+   */
   function writeSystem(plain, html) {
-    return new Promise((resolve) => {
+    return new Promise((/** @type {any} */ resolve) => {
       const doc = root.document;
       if (!doc || !fn(doc, 'createElement') || typeof root.document.execCommand !== 'function') { resolve(false); return; }
       let done = false;
-      const onCopy = (event) => {
+      const onCopy = (/** @type {any} */ event) => {
         if (done) return;
         done = true;
         try {
@@ -165,6 +203,11 @@
    * 表格快照 (公式计算值与格式、合并格、列宽). The session owns the reading
    * (clio-chart-workbook.js session.copyRegion); this side only freezes it.
    */
+  /**
+   * @param {any} [session]
+   * @param {any} [meta]
+   * @returns {any}
+   */
   function chartRegionFromSession(session, meta = {}) {
     if (!fn(session, 'copyRegion')) return null;
     const region = session.copyRegion();
@@ -178,6 +221,12 @@
   }
 
   /** ClioWrite's copy: the editor's own block copies (O.copyRange output) plus the plain text. */
+  /**
+   * @param {any} [blocks]
+   * @param {any} [plain]
+   * @param {any} [source]
+   * @returns {any}
+   */
   function writeBlocks(blocks, plain, source = {}) {
     if (!Array.isArray(blocks) || !blocks.length) return null;
     return put('write-blocks', { blocks, plain: String(plain || '') }, {
@@ -189,8 +238,13 @@
   }
 
   /** ClioStage's copy: one 文字条 (a text block's lines). */
+  /**
+   * @param {any} [lines]
+   * @param {any} [source]
+   * @returns {any}
+   */
   function stageText(lines, source = {}) {
-    const list = (Array.isArray(lines) ? lines : [lines]).map((line) => String(line == null ? '' : line)).filter((line) => line.trim() !== '');
+    const list = (Array.isArray(lines) ? lines : [lines]).map((/** @type {any} */ line) => String(line == null ? '' : line)).filter((/** @type {any} */ line) => line.trim() !== '');
     if (!list.length) return null;
     return put('stage-text', { lines: list }, {
       appId: 'clioStage',
@@ -204,13 +258,17 @@
    * The grid a write-blocks entry pastes into a workbook or a ClioChart region
    * holds: one tbl block becomes its cell texts. No table, no grid (null).
    */
+  /**
+   * @param {any} [entry]
+   * @returns {any}
+   */
   function tableGridOf(entry) {
     const e = entry || board;
     if (!e || e.kind !== 'write-blocks') return null;
-    const table = (e.snapshot.blocks || []).find((block) => block && block.t === 'tbl');
+    const table = (e.snapshot.blocks || []).find((/** @type {any} */ block) => block && block.t === 'tbl');
     if (!table) return null;
-    const rows = (table.rows || []).map((row) => (row.cells || []).map((cell) => ({
-      text: (cell.blocks || []).map((p) => (p.runs || []).map((run) => (run && run.t === 'text' ? run.text : '')).join('')).join('\n'),
+    const rows = (table.rows || []).map((/** @type {any} */ row) => (row.cells || []).map((/** @type {any} */ cell) => ({
+      text: (cell.blocks || []).map((/** @type {any} */ p) => (p.runs || []).map((/** @type {any} */ run) => (run && run.t === 'text' ? run.text : '')).join('')).join('\n'),
     })));
     return rows.length ? rows : null;
   }
@@ -230,4 +288,4 @@
     stageText,
     tableGridOf,
   });
-})(typeof window !== 'undefined' ? window : this);
+})(/** @type {any} */ (typeof window !== 'undefined' ? window : this));

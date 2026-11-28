@@ -1,6 +1,12 @@
+// @ts-check
+window.AISystem6LocalLMStudioLoaded = true;
 // Browser-side client for local LM Studio and Ollama servers.
-// Public Web builds must talk to the visitor's loopback server directly;
-// they must never fall back to the VPS-local proxy routes.
+//
+// Transport: a desk served by its own server on loopback (the local desk and
+// the Mac shell) asks that server to reach LM Studio, the way the desk always
+// has — server-to-server needs no CORS. A public Web build must talk to the
+// visitor's loopback server directly and never fall back to the VPS-local
+// proxy routes, because that host's loopback is not the visitor's.
 
 window.AISystem6LocalLMStudio = (() => {
   const DEFAULT_BASE_URL = "http://127.0.0.1:1234";
@@ -13,6 +19,7 @@ window.AISystem6LocalLMStudio = (() => {
   // release the desk instead of leaving Busy stuck forever.
   const INFERENCE_TIMEOUT_MS = 45000;
   let connected = false;
+  /** @type {any[]} */
   let lastModels = [];
   // In-flight LM Studio loads keyed by model id. POST /api/v1/models/load is
   // not idempotent (see loadModel): it always spawns a fresh instance
@@ -30,14 +37,22 @@ window.AISystem6LocalLMStudio = (() => {
   const noReasoning = new Set();
 
   function currentProvider() {
-    const value = document.getElementById("local-provider")?.value || "lm-studio";
+    const value = /** @type {any} */ (document.getElementById("local-provider"))?.value || "lm-studio";
     return value === "ollama" ? "ollama" : "lm-studio";
   }
 
+  /**
+   * @param {any} [provider]
+   * @returns {any}
+   */
   function defaultBaseUrl(provider = currentProvider()) {
     return provider === "ollama" ? DEFAULT_OLLAMA_BASE_URL : DEFAULT_BASE_URL;
   }
 
+  /**
+   * @param {any} [value]
+   * @returns {any}
+   */
   function normalizeBaseUrl(value = "") {
     const raw = String(value || DEFAULT_BASE_URL).trim().replace(/\/+$/, "");
     let parsed;
@@ -58,8 +73,8 @@ window.AISystem6LocalLMStudio = (() => {
 
   function currentConfig() {
     const provider = currentProvider();
-    const endpoint = document.getElementById("endpoint")?.value || defaultBaseUrl(provider);
-    const token = document.getElementById("local-api-token")?.value?.trim() || "";
+    const endpoint = /** @type {any} */ (document.getElementById("endpoint"))?.value || defaultBaseUrl(provider);
+    const token = /** @type {any} */ (document.getElementById("local-api-token"))?.value?.trim() || "";
     return {
       baseUrl: normalizeBaseUrl(endpoint),
       provider,
@@ -72,6 +87,28 @@ window.AISystem6LocalLMStudio = (() => {
     return ["http:", "https:"].includes(window.location?.protocol)
       && !["127.0.0.1", "localhost", "::1", "[::1]"].includes(hostname);
   }
+
+  // Where the desk itself is served from (set by the capabilities probe from
+  // the server's own deployment profile). "public" is the VPS/web deployment;
+  // "local" and "static" are this Mac.
+  function deploymentProfile() {
+    return String(document.documentElement?.dataset?.deploymentProfile || "");
+  }
+
+  // A desk served by its own loopback server can reach LM Studio from Node,
+  // where the browser's CORS and local-network rules do not apply. The public
+  // web build must not: its visitor's LM Studio is not this host's.
+  function canUseDeskModelServer() {
+    if (isPublicWebMode()) return false;
+    if (!["http:", "https:"].includes(window.location?.protocol)) return false;
+    return deploymentProfile() !== "public";
+  }
+
+  // Which transport answered the last request: "server" (the desk's own
+  // server) or "direct" (the page to the visitor's loopback). Control Panel
+  // reports the true cause from it — CORS and browser permission only apply
+  // to a direct request.
+  let lastTransport = "direct";
 
   function isSafariBrowser() {
     const userAgent = String(navigator.userAgent || "");
@@ -89,13 +126,17 @@ window.AISystem6LocalLMStudio = (() => {
   async function browserPermissionState() {
     if (!navigator.permissions?.query) return "unsupported";
     try {
-      const status = await navigator.permissions.query({ name: "local-network-access" });
+      const status = await navigator.permissions.query({ name: /** @type {PermissionName} */ ("local-network-access") });
       return status?.state || "unsupported";
     } catch {
       return "unsupported";
     }
   }
 
+  /**
+   * @param {any} [extra]
+   * @returns {any}
+   */
   function requestHeaders(extra = {}) {
     const { token } = currentConfig();
     const headers = new Headers(extra);
@@ -103,6 +144,11 @@ window.AISystem6LocalLMStudio = (() => {
     return headers;
   }
 
+  /**
+   * @param {any} [signal]
+   * @param {any} [timeoutMs]
+   * @returns {any}
+   */
   function requestSignal(signal, timeoutMs = REQUEST_TIMEOUT_MS) {
     const timeout = Number(timeoutMs);
     if (!Number.isFinite(timeout) || timeout <= 0) return signal;
@@ -123,6 +169,11 @@ window.AISystem6LocalLMStudio = (() => {
     return controller.signal;
   }
 
+  /**
+   * @param {any} [signal]
+   * @param {any} [timeoutMs]
+   * @returns {any}
+   */
   function responseTimeoutGuard(signal, timeoutMs = INFERENCE_TIMEOUT_MS) {
     const timeout = Number(timeoutMs);
     if (!Number.isFinite(timeout) || timeout <= 0) {
@@ -151,6 +202,11 @@ window.AISystem6LocalLMStudio = (() => {
     };
   }
 
+  /**
+   * @param {any} [error]
+   * @param {any} [signal]
+   * @returns {any}
+   */
   function networkError(error, signal) {
     if (error?.name === "TimeoutError" || /timed out|timeout/i.test(String(error?.message || ""))) {
       return new Error(`lmstudio_timeout: ${error?.message || error}`);
@@ -168,6 +224,11 @@ window.AISystem6LocalLMStudio = (() => {
     return new Error(`lmstudio_cors_or_offline: ${error?.message || error}`);
   }
 
+  /**
+   * @param {any} [response]
+   * @param {any} [timeoutMs]
+   * @returns {any}
+   */
   function responseWithIdleTimeout(response, timeoutMs = INFERENCE_TIMEOUT_MS) {
     const timeout = Number(timeoutMs);
     const reader = response?.body?.getReader?.();
@@ -178,7 +239,7 @@ window.AISystem6LocalLMStudio = (() => {
         try {
           const result = await Promise.race([
             reader.read(),
-            new Promise((_, reject) => {
+            new Promise((/** @type {any} */ _, /** @type {any} */ reject) => {
               timer = setTimeout(
                 () => reject(new Error("lmstudio_timeout: LM Studio stopped responding.")),
                 timeout
@@ -205,30 +266,105 @@ window.AISystem6LocalLMStudio = (() => {
     });
   }
 
+  /**
+   * @param {any} [data]
+   * @param {any} [fallback]
+   * @returns {any}
+   */
   function errorDetail(data, fallback = "") {
     if (!data) return fallback;
     if (typeof data === "string") return data || fallback;
     return data.detail || data.error?.message || data.error || data.message || fallback;
   }
 
+  const DESK_MODEL_ROUTE = "/api/local-model";
+  const DESK_MODEL_MARKER = "x-ai-system6-local-model";
+
+  /**
+   * @param {any} [path]
+   * @param {any} [config]
+   * @returns {any}
+   */
+  function deskModelUrl(path, config) {
+    const url = new URL(DESK_MODEL_ROUTE, window.location.origin);
+    url.searchParams.set("path", path);
+    url.searchParams.set("provider", config.provider);
+    url.searchParams.set("endpoint", config.baseUrl);
+    return url.toString();
+  }
+
+  // Ask the desk's own server for the same upstream path. Returns null when
+  // this page cannot use that server (public web, or a plain static server
+  // wrapping the build): the caller then sends the loopback request itself.
+  /**
+   * @param {any} [path]
+   * @param {any} [config]
+   * @param {any} [fetchOptions]
+   * @param {any} [signal]
+   * @returns {Promise<any>}
+   */
+  async function deskModelFetch(path, config, fetchOptions, signal) {
+    if (!canUseDeskModelServer()) return null;
+    const options = {
+      method: fetchOptions.method || "GET",
+      signal,
+      cache: fetchOptions.cache || "no-store",
+      credentials: "same-origin",
+      referrerPolicy: "same-origin",
+      headers: fetchOptions.headers,
+    };
+    if (fetchOptions.body !== undefined) /** @type {any} */ (options).body = fetchOptions.body;
+    let response;
+    try {
+      response = await window.AISystem6ApiOrigin.fetch(deskModelUrl(path, config), /** @type {RequestInit} */ (options));
+    } catch {
+      // The page's own server is no longer answering; a direct request is the
+      // only remaining transport (and reports its own failure if it fails).
+      return null;
+    }
+    if (response.status === 404 && !response.headers.get(DESK_MODEL_MARKER)) {
+      // A static file server has no /api/local-model route. That is not
+      // LM Studio answering 404: the proxy marks every answer it forwards.
+      return null;
+    }
+    return response;
+  }
+
+  /**
+   * @param {any} [path]
+   * @param {any} [options]
+   * @returns {Promise<any>}
+   */
   async function localModelFetch(path, options = {}) {
-    const { baseUrl } = currentConfig();
+    const config = currentConfig();
     const { responseTimeoutMs = 0, ...fetchOptions } = options;
     const guard = responseTimeoutGuard(fetchOptions.signal, responseTimeoutMs);
-    const requestOptions = {
-      ...fetchOptions,
-      signal: guard.signal,
-      mode: "cors",
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-      headers: requestHeaders(fetchOptions.headers),
-    };
-    // Chromium's Local Network Access flow needs this hint. WebKit rejects the
-    // non-standard option in affected Safari versions, including on the HTTP
-    // local entry where the request itself is otherwise allowed.
-    if (!isSafariBrowser()) requestOptions.targetAddressSpace = "loopback";
+    const headers = requestHeaders(fetchOptions.headers);
     try {
-      return await fetch(`${baseUrl}${path}`, requestOptions);
+      // The public web build goes straight to the loopback fetch below without
+      // yielding first: a caller that aborts between the two would otherwise
+      // register its listener on an already-aborted signal.
+      const proxied = canUseDeskModelServer()
+        ? await deskModelFetch(path, config, { ...fetchOptions, headers }, guard.signal)
+        : null;
+      if (proxied) {
+        lastTransport = "server";
+        return proxied;
+      }
+      lastTransport = "direct";
+      const requestOptions = {
+        ...fetchOptions,
+        signal: guard.signal,
+        mode: "cors",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        headers,
+      };
+      // Chromium's Local Network Access flow needs this hint. WebKit rejects
+      // the non-standard option in affected Safari versions, including on the
+      // HTTP local entry where the request itself is otherwise allowed.
+      if (!isSafariBrowser()) requestOptions.targetAddressSpace = "loopback";
+      return await fetch(`${config.baseUrl}${path}`, requestOptions);
     } catch (error) {
       if (guard.timedOut) throw networkError(error, guard.signal);
       throw error;
@@ -237,8 +373,14 @@ window.AISystem6LocalLMStudio = (() => {
     }
   }
 
+  /**
+   * @param {any} [response]
+   * @param {any} [provider]
+   * @returns {Promise<any>}
+   */
   async function readErrorResponse(response, provider = currentProvider()) {
     const text = await response.text().catch(() => "");
+    /** @type {any} */
     let data = null;
     try {
       data = text ? JSON.parse(text) : null;
@@ -260,12 +402,24 @@ window.AISystem6LocalLMStudio = (() => {
     if (provider === "lm-studio" && response.status === 404) {
       throw new Error(`lmstudio_v1_required: ${detail}`);
     }
-    const error = new Error(`${classifyError(detail, response.status, provider)}: ${detail}`);
-    error.status = response.status;
-    error.code = String(data?.code || (response.status === 402 ? "cloud_insufficient_balance" : ""));
+    // The desk's own server names the two causes only it can see: it could not
+    // open the upstream connection (LM Studio is not running), or the page
+    // asked for a path it will not forward. Those are facts about this Mac,
+    // not browser CORS, so they keep their own code.
+    const transportCode = String(data?.code || "");
+    const code = ["lmstudio_unreachable", "ollama_unreachable", "local_model_path_not_allowed"].includes(transportCode)
+      ? transportCode
+      : classifyError(detail, response.status, provider);
+    const error = new Error(`${code}: ${detail}`);
+    /** @type {any} */ (error).status = response.status;
+    /** @type {any} */ (error).code = String(data?.code || (response.status === 402 ? "cloud_insufficient_balance" : ""));
     throw error;
   }
 
+  /**
+   * @param {any} [modelInfo]
+   * @returns {any}
+   */
   function ollamaContextLength(modelInfo = {}) {
     return Object.entries(modelInfo).reduce((largest, [key, value]) => {
       if (!/\.context_length$/.test(key)) return largest;
@@ -274,6 +428,12 @@ window.AISystem6LocalLMStudio = (() => {
     }, 0);
   }
 
+  /**
+   * @param {any} [model]
+   * @param {any} [detail]
+   * @param {any} [running]
+   * @returns {any}
+   */
   function normalizedOllamaModel(model = {}, detail = {}, running = null) {
     const id = String(model.model || model.name || "");
     const capabilities = Array.isArray(detail.capabilities) ? detail.capabilities : [];
@@ -293,6 +453,11 @@ window.AISystem6LocalLMStudio = (() => {
     };
   }
 
+  /**
+   * @param {any} [path]
+   * @param {any} [options]
+   * @returns {Promise<any>}
+   */
   async function fetchOllamaJson(path, options = {}) {
     const response = await localModelFetch(path, options);
     if (!response.ok) await readErrorResponse(response, "ollama");
@@ -301,6 +466,10 @@ window.AISystem6LocalLMStudio = (() => {
     });
   }
 
+  /**
+   * @param {any} [options]
+   * @returns {Promise<any>}
+   */
   async function listOllamaModels(options = {}) {
     const signal = requestSignal(options.signal, options.timeoutMs);
     const tags = await fetchOllamaJson("/api/tags", {
@@ -317,34 +486,39 @@ window.AISystem6LocalLMStudio = (() => {
       headers: { Accept: "application/json" },
     }).catch(() => ({ models: [] }));
     const runningModels = Array.isArray(runningData.models) ? runningData.models : [];
-    const details = await Promise.all(tags.models.map((model) => fetchOllamaJson("/api/show", {
+    const details = await Promise.all(tags.models.map((/** @type {any} */ model) => fetchOllamaJson("/api/show", {
       method: "POST",
       signal,
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ model: model.model || model.name }),
     }).catch(() => ({}))));
-    lastModels = tags.models.map((model, index) => {
+    lastModels = tags.models.map((/** @type {any} */ model, /** @type {any} */ index) => {
       const id = String(model.model || model.name || "");
-      const running = runningModels.find((item) => String(item.model || item.name || "") === id) || null;
+      const running = runningModels.find((/** @type {any} */ item) => String(item.model || item.name || "") === id) || null;
       return normalizedOllamaModel(model, details[index], running);
-    }).filter((model) => model.id);
+    }).filter((/** @type {any} */ model) => model.id);
     connected = true;
-    const chatModels = lastModels.filter((model) => model.type === "llm");
-    const embeddingModels = lastModels.filter((model) => model.type === "embedding");
-    const loadedChat = chatModels.find((model) => model.loaded);
+    const chatModels = lastModels.filter((/** @type {any} */ model) => model.type === "llm");
+    const embeddingModels = lastModels.filter((/** @type {any} */ model) => model.type === "embedding");
+    const loadedChat = chatModels.find((/** @type {any} */ model) => model.loaded);
     return {
       provider: "ollama",
       autoLoad: true,
+      transport: lastTransport,
       models: lastModels,
       chatModels,
       embeddingModels,
       loaded: !!loadedChat,
       loaded_model: loadedChat?.id || "",
       loaded_context_length: loadedChat?.loaded_context_length || 0,
-      browserPermission: await browserPermissionState(),
+      browserPermission: lastTransport === "server" ? "server" : await browserPermissionState(),
     };
   }
 
+  /**
+   * @param {any} [model]
+   * @returns {any}
+   */
   function normalizedModel(model = {}) {
     const instances = Array.isArray(model.loaded_instances) ? model.loaded_instances : [];
     const loaded = instances.length > 0;
@@ -364,6 +538,10 @@ window.AISystem6LocalLMStudio = (() => {
     };
   }
 
+  /**
+   * @param {any} [options]
+   * @returns {Promise<any>}
+   */
   async function listModels(options = {}) {
     if (isSafariPublicWebUnsupported()) {
       connected = false;
@@ -383,11 +561,15 @@ window.AISystem6LocalLMStudio = (() => {
       });
     } catch (error) {
       connected = false;
-      if (await browserPermissionState() === "denied") {
+      // A request the desk's own server made never met the browser's local
+      // network permission; reporting it here would name a cause that did not
+      // occur (the observed "browser blocked loopback access" on a CORS-off
+      // server). Only a direct page request can be blocked that way.
+      if (lastTransport !== "server" && await browserPermissionState() === "denied") {
         throw new Error("lmstudio_browser_permission_denied");
       }
       if (provider === "ollama") {
-        throw new Error(`ollama_cors_or_offline: ${error?.message || error}`);
+        throw new Error(`ollama_cors_or_offline: ${/** @type {any} */ (error)?.message || error}`);
       }
       throw networkError(error, signal);
     }
@@ -403,20 +585,26 @@ window.AISystem6LocalLMStudio = (() => {
       throw new Error("lmstudio_v1_required: /api/v1/models response is incompatible");
     }
     connected = true;
-    lastModels = data.models.map(normalizedModel).filter((model) => model.id);
+    lastModels = data.models.map(normalizedModel).filter((/** @type {any} */ model) => model.id);
     return {
       provider: "lm-studio",
       autoLoad: false,
+      transport: lastTransport,
       models: lastModels,
-      chatModels: lastModels.filter((model) => model.type === "llm"),
-      embeddingModels: lastModels.filter((model) => model.type === "embedding"),
-      loaded: lastModels.some((model) => model.type === "llm" && model.loaded),
-      loaded_model: lastModels.find((model) => model.type === "llm" && model.loaded)?.id || "",
-      loaded_context_length: lastModels.find((model) => model.type === "llm" && model.loaded)?.loaded_context_length || 0,
-      browserPermission: await browserPermissionState(),
+      chatModels: lastModels.filter((/** @type {any} */ model) => model.type === "llm"),
+      embeddingModels: lastModels.filter((/** @type {any} */ model) => model.type === "embedding"),
+      loaded: lastModels.some((/** @type {any} */ model) => model.type === "llm" && model.loaded),
+      loaded_model: lastModels.find((/** @type {any} */ model) => model.type === "llm" && model.loaded)?.id || "",
+      loaded_context_length: lastModels.find((/** @type {any} */ model) => model.type === "llm" && model.loaded)?.loaded_context_length || 0,
+      browserPermission: lastTransport === "server" ? "server" : await browserPermissionState(),
     };
   }
 
+  /**
+   * @param {any} [instanceId]
+   * @param {any} [signal]
+   * @returns {Promise<any>}
+   */
   async function unloadInstance(instanceId, signal) {
     if (currentProvider() === "ollama") return null;
     const id = String(instanceId || "").trim();
@@ -467,12 +655,17 @@ window.AISystem6LocalLMStudio = (() => {
     }
   }
 
+  /**
+   * @param {any} [model]
+   * @param {any} [options]
+   * @returns {Promise<any>}
+   */
   async function loadModel(model, options = {}) {
     const modelId = String(model || "").trim();
     if (!modelId) throw new Error("lmstudio_model_missing");
     if (currentProvider() === "ollama") {
       const catalog = lastModels.length ? lastModels : (await listModels(options)).models;
-      if (!catalog.some((item) => item.id === modelId || item.name === modelId)) {
+      if (!catalog.some((/** @type {any} */ item) => item.id === modelId || item.name === modelId)) {
         throw new Error(`ollama_model_missing: ${modelId}`);
       }
       return { loaded: false, autoLoad: true, model: modelId, context_length: 0 };
@@ -489,7 +682,7 @@ window.AISystem6LocalLMStudio = (() => {
       await unloadModelFamily(modelId, options.signal);
       const payload = { model: modelId };
       const contextLength = Number(options.contextLength || 0);
-      if (Number.isFinite(contextLength) && contextLength > 0) payload.context_length = Math.round(contextLength);
+      if (Number.isFinite(contextLength) && contextLength > 0) /** @type {any} */ (payload).context_length = Math.round(contextLength);
       const response = await localModelFetch("/api/v1/models/load", {
         method: "POST",
         signal: requestSignal(options.signal, options.timeoutMs || 120000),
@@ -502,8 +695,8 @@ window.AISystem6LocalLMStudio = (() => {
       if (!response.ok) await readErrorResponse(response);
       const data = await response.json().catch(() => ({}));
       const refreshed = await listModels({ signal: options.signal });
-      const loaded = refreshed.models.find((item) => item.id === modelId && item.loaded)
-        || refreshed.models.find((item) => item.loaded && item.name === modelId)
+      const loaded = refreshed.models.find((/** @type {any} */ item) => item.id === modelId && item.loaded)
+        || refreshed.models.find((/** @type {any} */ item) => item.loaded && item.name === modelId)
         || null;
       return {
         loaded: true,
@@ -522,6 +715,40 @@ window.AISystem6LocalLMStudio = (() => {
     }
   }
 
+  // A message's content may be a plain string, or a list of parts: the desk
+  // builds captions, summaries and vision turns that way. The native v1
+  // endpoint takes text, so a text-only part list is flattened; String(parts)
+  // used to send "[object Object]" as the whole prompt. An image part cannot be
+  // flattened without changing what the writer attached, so that turn stays on
+  // the OpenAI-compatible endpoint, which takes the parts unchanged.
+  /**
+   * @param {any} [content]
+   * @returns {any}
+   */
+  function messageHasImageContent(content) {
+    return Array.isArray(content) && content.some((/** @type {any} */ part) => {
+      const type = String(part?.type || "");
+      return type === "image_url" || type === "image" || type === "input_image";
+    });
+  }
+
+  /**
+   * @param {any} [content]
+   * @returns {any}
+   */
+  function messageTextContent(content) {
+    if (typeof content === "string") return content;
+    if (!Array.isArray(content)) return "";
+    return content
+      .filter((/** @type {any} */ part) => part?.type === "text" && typeof part?.text === "string")
+      .map((/** @type {any} */ part) => part.text)
+      .join("\n");
+  }
+
+  /**
+   * @param {any} [payload]
+   * @returns {any}
+   */
   function stripClientOnlyFields(payload = {}) {
     const next = { ...payload };
     [
@@ -538,64 +765,79 @@ window.AISystem6LocalLMStudio = (() => {
       "ai_system6_enable_thinking",
       "ai_system6_max_repair_calls",
       "ai_system6_max_followup_calls",
-    ].forEach((key) => delete next[key]);
+    ].forEach((/** @type {any} */ key) => delete next[key]);
     return next;
   }
 
+  /**
+   * @param {any} [payload]
+   * @param {any} [options]
+   * @returns {any}
+   */
   function nativeV1ChatRequest(payload = {}, options = {}) {
     if (currentProvider() !== "lm-studio") return null;
     if (payload.tools || payload.tool_choice || payload.response_format) return null;
 
     const messages = Array.isArray(payload.messages) ? payload.messages : [];
+    // An attached image is a part the native text input cannot carry; the
+    // compatible endpoint receives the same parts unchanged.
+    if (messages.some((/** @type {any} */ message) => messageHasImageContent(message?.content))) return null;
     const previousResponseId = String(payload._lmstudio_previous_response_id || "").trim();
     const previousResponseApi = String(payload._lmstudio_previous_response_api || "").trim();
     if (previousResponseId && previousResponseApi && previousResponseApi !== "lmstudio-native-v1") return null;
-    const unsupportedHistory = messages.some((message) => !["system", "user"].includes(String(message?.role || "")));
+    const unsupportedHistory = messages.some((/** @type {any} */ message) => !["system", "user"].includes(String(message?.role || "")));
     if (unsupportedHistory && !previousResponseId) return null;
 
-    const userMessages = messages.filter((message) => message?.role === "user");
+    const userMessages = messages.filter((/** @type {any} */ message) => message?.role === "user");
     const inputMessages = previousResponseId ? userMessages.slice(-1) : userMessages;
     if (!inputMessages.length) return null;
 
     const request = {
       model: String(payload.model || "").trim(),
       input: inputMessages.length === 1
-        ? String(inputMessages[0].content || "")
-        : inputMessages.map((message) => ({ type: "message", content: String(message.content || "") })),
+        ? messageTextContent(inputMessages[0].content)
+        : inputMessages
+          .map((/** @type {any} */ message) => ({ type: "text", content: messageTextContent(message.content) }))
+          .filter((/** @type {any} */ item) => item.content.trim()),
       stream: payload.stream === true,
       store: true,
     };
+    if (Array.isArray(request.input) && !request.input.length) return null;
     if (!request.model || (typeof request.input === "string" && !request.input.trim())) return null;
 
     if (previousResponseId) {
-      request.previous_response_id = previousResponseId;
+      /** @type {any} */ (request).previous_response_id = previousResponseId;
     } else {
       const systemPrompt = messages
-        .filter((message) => message?.role === "system")
-        .map((message) => String(message.content || "").trim())
+        .filter((/** @type {any} */ message) => message?.role === "system")
+        .map((/** @type {any} */ message) => messageTextContent(message.content).trim())
         .filter(Boolean)
         .join("\n\n");
-      if (systemPrompt) request.system_prompt = systemPrompt;
+      if (systemPrompt) /** @type {any} */ (request).system_prompt = systemPrompt;
     }
 
     // An instance LM Studio already holds is addressed at its own loaded
     // length; any other length reads as a different instance ("Model does
     // not exist." or a second `model:2`). Changing it is the Load button's job.
-    const loadedInstance = lastModels.find((model) => model.loaded && model.id === request.model);
+    const loadedInstance = lastModels.find((/** @type {any} */ model) => model.loaded && model.id === request.model);
     const contextLength = Number(loadedInstance?.loaded_context_length || options.contextLength || payload.context_length || 0);
-    if (Number.isFinite(contextLength) && contextLength > 0) request.context_length = Math.round(contextLength);
-    ["temperature", "top_p", "top_k", "min_p", "repeat_penalty"].forEach((key) => {
+    if (Number.isFinite(contextLength) && contextLength > 0) /** @type {any} */ (request).context_length = Math.round(contextLength);
+    ["temperature", "top_p", "top_k", "min_p", "repeat_penalty"].forEach((/** @type {any} */ key) => {
       const value = Number(payload[key]);
-      if (Number.isFinite(value)) request[key] = value;
+      if (Number.isFinite(value)) /** @type {any} */ (request)[key] = value;
     });
     const maxOutputTokens = Number(payload.max_output_tokens || payload.max_tokens || 0);
     if (Number.isFinite(maxOutputTokens) && maxOutputTokens > 0) {
-      request.max_output_tokens = Math.round(maxOutputTokens);
+      /** @type {any} */ (request).max_output_tokens = Math.round(maxOutputTokens);
     }
-    if (payload.ai_system6_enable_thinking !== true && !noReasoning.has(request.model)) request.reasoning = "off";
+    if (payload.ai_system6_enable_thinking !== true && !noReasoning.has(request.model)) /** @type {any} */ (request).reasoning = "off";
     return request;
   }
 
+  /**
+   * @param {any} [stats]
+   * @returns {any}
+   */
   function nativeV1Usage(stats = {}) {
     const promptTokens = Number(stats.input_tokens || 0);
     const completionTokens = Number(stats.total_output_tokens || 0);
@@ -606,13 +848,22 @@ window.AISystem6LocalLMStudio = (() => {
     };
   }
 
+  /**
+   * @param {any} [data]
+   * @returns {any}
+   */
   function nativeV1MessageText(data = {}) {
     return (Array.isArray(data.output) ? data.output : [])
-      .filter((item) => item?.type === "message")
-      .map((item) => String(item.content || ""))
+      .filter((/** @type {any} */ item) => item?.type === "message")
+      .map((/** @type {any} */ item) => String(item.content || ""))
       .join("");
   }
 
+  /**
+   * @param {any} [data]
+   * @param {any} [content]
+   * @returns {any}
+   */
   function openAiChatEnvelope(data = {}, content = nativeV1MessageText(data)) {
     return {
       id: String(data.response_id || ""),
@@ -629,9 +880,14 @@ window.AISystem6LocalLMStudio = (() => {
     };
   }
 
+  /**
+   * @param {any} [messages]
+   * @returns {any}
+   */
   function responsesV1InputItems(messages = []) {
+    /** @type {any[]} */
     const items = [];
-    messages.forEach((message) => {
+    messages.forEach((/** @type {any} */ message) => {
       const role = String(message?.role || "");
       if (role === "tool") {
         items.push({
@@ -641,12 +897,12 @@ window.AISystem6LocalLMStudio = (() => {
         });
         return;
       }
-      const content = typeof message?.content === "string" ? message.content : "";
+      const content = messageTextContent(message?.content);
       if (content && ["system", "user", "assistant"].includes(role)) {
         items.push({ role, content });
       }
       if (role === "assistant" && Array.isArray(message.tool_calls)) {
-        message.tool_calls.forEach((call) => {
+        message.tool_calls.forEach((/** @type {any} */ call) => {
           items.push({
             type: "function_call",
             call_id: String(call?.id || ""),
@@ -656,11 +912,15 @@ window.AISystem6LocalLMStudio = (() => {
         });
       }
     });
-    return items.filter((item) => item.type !== "function_call_output" || item.call_id);
+    return items.filter((/** @type {any} */ item) => item.type !== "function_call_output" || item.call_id);
   }
 
+  /**
+   * @param {any} [tools]
+   * @returns {any}
+   */
   function responsesV1Tools(tools = []) {
-    return (Array.isArray(tools) ? tools : []).map((tool) => {
+    return (Array.isArray(tools) ? tools : []).map((/** @type {any} */ tool) => {
       if (tool?.type !== "function" || !tool.function?.name) return null;
       return {
         type: "function",
@@ -672,9 +932,18 @@ window.AISystem6LocalLMStudio = (() => {
     }).filter(Boolean);
   }
 
+  /**
+   * @param {any} [payload]
+   * @param {any} [options]
+   * @param {any} [forceFresh]
+   * @returns {any}
+   */
   function responsesV1Request(payload = {}, options = {}, forceFresh = false) {
     if (currentProvider() !== "lm-studio" || payload.response_format) return null;
     const messages = Array.isArray(payload.messages) ? payload.messages : [];
+    // An image part has no Responses-API shape here; the compatible endpoint
+    // receives the same parts unchanged.
+    if (messages.some((/** @type {any} */ message) => messageHasImageContent(message?.content))) return null;
     const model = String(payload.model || "").trim();
     if (!model || !messages.length) return null;
     const previousResponseId = forceFresh ? "" : String(payload._lmstudio_previous_response_id || "").trim();
@@ -684,42 +953,46 @@ window.AISystem6LocalLMStudio = (() => {
     // the preceding response. Only return outputs for the most recent tool
     // calls; replaying older outputs on round three can duplicate a call_id
     // that is already committed in the server-side response chain.
-    const latestAssistantIndex = messages.findLastIndex((message) => message?.role === "assistant");
+    const latestAssistantIndex = messages.findLastIndex((/** @type {any} */ message) => message?.role === "assistant");
     const toolOutputs = messages
       .slice(latestAssistantIndex + 1)
-      .filter((message) => message?.role === "tool");
-    const latestUser = [...messages].reverse().find((message) => message?.role === "user");
+      .filter((/** @type {any} */ message) => message?.role === "tool");
+    const latestUser = [...messages].reverse().find((/** @type {any} */ message) => message?.role === "user");
     const input = canContinue
       ? (toolOutputs.length ? responsesV1InputItems(toolOutputs) : latestUser ? [{ role: "user", content: String(latestUser.content || "") }] : [])
       : responsesV1InputItems(messages);
     if (!input.length) return null;
     const request = { model, input, stream: payload.stream === true, store: true };
-    if (canContinue) request.previous_response_id = previousResponseId;
+    if (canContinue) /** @type {any} */ (request).previous_response_id = previousResponseId;
     const tools = responsesV1Tools(payload.tools);
     if (tools.length) {
-      request.tools = tools;
-      if (payload.tool_choice) request.tool_choice = payload.tool_choice;
+      /** @type {any} */ (request).tools = tools;
+      if (payload.tool_choice) /** @type {any} */ (request).tool_choice = payload.tool_choice;
     }
-    ["temperature", "top_p"].forEach((key) => {
+    ["temperature", "top_p"].forEach((/** @type {any} */ key) => {
       const value = Number(payload[key]);
-      if (Number.isFinite(value)) request[key] = value;
+      if (Number.isFinite(value)) /** @type {any} */ (request)[key] = value;
     });
     const maxOutputTokens = Number(payload.max_output_tokens || payload.max_tokens || 0);
-    if (Number.isFinite(maxOutputTokens) && maxOutputTokens > 0) request.max_output_tokens = Math.round(maxOutputTokens);
+    if (Number.isFinite(maxOutputTokens) && maxOutputTokens > 0) /** @type {any} */ (request).max_output_tokens = Math.round(maxOutputTokens);
     return request;
   }
 
+  /**
+   * @param {any} [data]
+   * @returns {any}
+   */
   function responsesV1Message(data = {}) {
     const output = Array.isArray(data.output) ? data.output : [];
     const content = output
-      .filter((item) => item?.type === "message")
-      .flatMap((item) => Array.isArray(item.content) ? item.content : [])
-      .filter((item) => ["output_text", "text"].includes(String(item?.type || "")))
-      .map((item) => String(item.text || item.content || ""))
+      .filter((/** @type {any} */ item) => item?.type === "message")
+      .flatMap((/** @type {any} */ item) => Array.isArray(item.content) ? item.content : [])
+      .filter((/** @type {any} */ item) => ["output_text", "text"].includes(String(item?.type || "")))
+      .map((/** @type {any} */ item) => String(item.text || item.content || ""))
       .join("");
     const toolCalls = output
-      .filter((item) => item?.type === "function_call")
-      .map((item) => ({
+      .filter((/** @type {any} */ item) => item?.type === "function_call")
+      .map((/** @type {any} */ item) => ({
         id: String(item.call_id || item.id || ""),
         type: "function",
         function: {
@@ -730,6 +1003,10 @@ window.AISystem6LocalLMStudio = (() => {
     return { content, toolCalls };
   }
 
+  /**
+   * @param {any} [data]
+   * @returns {any}
+   */
   function openAiResponsesEnvelope(data = {}) {
     const { content, toolCalls } = responsesV1Message(data);
     const inputTokens = Number(data?.usage?.input_tokens || 0);
@@ -753,6 +1030,10 @@ window.AISystem6LocalLMStudio = (() => {
     };
   }
 
+  /**
+   * @param {any} [response]
+   * @returns {Promise<any>}
+   */
   async function adaptResponsesV1JsonResponse(response) {
     const data = await response.json().catch(() => null);
     if (!data || typeof data !== "object") throw new Error("lmstudio_bad_response: /v1/responses did not return JSON");
@@ -763,6 +1044,10 @@ window.AISystem6LocalLMStudio = (() => {
     });
   }
 
+  /**
+   * @param {any} [response]
+   * @returns {Promise<any>}
+   */
   async function adaptNativeV1JsonResponse(response) {
     const data = await response.json().catch(() => null);
     if (!data || typeof data !== "object") {
@@ -775,6 +1060,15 @@ window.AISystem6LocalLMStudio = (() => {
     });
   }
 
+  /**
+   * @param {any} [content]
+   * @param {any} [finishReason]
+   * @param {any} [usage]
+   * @param {any} [responseId]
+   * @param {any} [responseApi]
+   * @param {any} [toolCalls]
+   * @returns {any}
+   */
   function openAiStreamFrame(content = "", finishReason = null, usage = null, responseId = "", responseApi = "lmstudio-native-v1", toolCalls = []) {
     // Tool calls have to ride the stream too. This adapter used to emit only
     // text, so a streamed Responses turn could report finish_reason
@@ -783,7 +1077,7 @@ window.AISystem6LocalLMStudio = (() => {
     const calls = Array.isArray(toolCalls) ? toolCalls : [];
     const delta = {
       ...(content ? { content } : {}),
-      ...(calls.length ? { tool_calls: calls.map((call, index) => ({ index, ...call })) } : {}),
+      ...(calls.length ? { tool_calls: calls.map((/** @type {any} */ call, /** @type {any} */ index) => ({ index, ...call })) } : {}),
     };
     return `data: ${JSON.stringify({
       object: "chat.completion.chunk",
@@ -794,6 +1088,10 @@ window.AISystem6LocalLMStudio = (() => {
     })}\n\n`;
   }
 
+  /**
+   * @param {any} [response]
+   * @returns {any}
+   */
   function adaptNativeV1StreamResponse(response) {
     const reader = response.body?.getReader?.();
     if (!reader) return adaptNativeV1JsonResponse(response);
@@ -805,12 +1103,12 @@ window.AISystem6LocalLMStudio = (() => {
 
     const stream = new ReadableStream({
       async start(controller) {
-        const emitEvent = (eventText) => {
+        const emitEvent = (/** @type {any} */ eventText) => {
           const lines = String(eventText || "").split(/\r?\n/);
-          const eventName = String(lines.find((line) => line.startsWith("event:")) || "").slice(6).trim();
+          const eventName = String(lines.find((/** @type {any} */ line) => line.startsWith("event:")) || "").slice(6).trim();
           const raw = lines
-            .filter((line) => line.startsWith("data:"))
-            .map((line) => line.slice(5).trimStart())
+            .filter((/** @type {any} */ line) => line.startsWith("data:"))
+            .map((/** @type {any} */ line) => line.slice(5).trimStart())
             .join("\n");
           if (!raw) return;
           let data;
@@ -824,7 +1122,7 @@ window.AISystem6LocalLMStudio = (() => {
           }
           if (type === "error") {
             const error = new Error(String(data?.error?.message || "LM Studio native v1 stream failed."));
-            error.code = String(data?.error?.code || data?.error?.type || "");
+            /** @type {any} */ (error).code = String(data?.error?.code || data?.error?.type || "");
             controller.error(error);
             ended = true;
             return;
@@ -857,7 +1155,7 @@ window.AISystem6LocalLMStudio = (() => {
             buffer += decoder.decode(value, { stream: true });
             const events = buffer.split(/\n\n|\r\n\r\n/);
             buffer = events.pop() || "";
-            events.forEach((eventText) => {
+            events.forEach((/** @type {any} */ eventText) => {
               if (!ended) emitEvent(eventText);
             });
           }
@@ -879,6 +1177,10 @@ window.AISystem6LocalLMStudio = (() => {
     });
   }
 
+  /**
+   * @param {any} [response]
+   * @returns {any}
+   */
   function adaptResponsesV1StreamResponse(response) {
     const reader = response.body?.getReader?.();
     if (!reader) return adaptResponsesV1JsonResponse(response);
@@ -890,8 +1192,8 @@ window.AISystem6LocalLMStudio = (() => {
 
     const stream = new ReadableStream({
       async start(controller) {
-        const emitEvent = (eventText) => {
-          const raw = String(eventText || "").split(/\r?\n/).find((line) => line.startsWith("data:"));
+        const emitEvent = (/** @type {any} */ eventText) => {
+          const raw = String(eventText || "").split(/\r?\n/).find((/** @type {any} */ line) => line.startsWith("data:"));
           if (!raw) return;
           let data;
           try { data = JSON.parse(raw.slice(5).trim()); } catch { return; }
@@ -904,7 +1206,7 @@ window.AISystem6LocalLMStudio = (() => {
           }
           if (["error", "response.failed"].includes(type)) {
             const error = new Error(String(data?.error?.message || data?.response?.error?.message || "LM Studio Responses stream failed."));
-            error.code = String(data?.error?.code || data?.response?.error?.code || "");
+            /** @type {any} */ (error).code = String(data?.error?.code || data?.response?.error?.code || "");
             controller.error(error);
             ended = true;
             return;
@@ -940,7 +1242,7 @@ window.AISystem6LocalLMStudio = (() => {
             buffer += decoder.decode(value, { stream: true });
             const events = buffer.split(/\n\n|\r\n\r\n/);
             buffer = events.pop() || "";
-            events.forEach((eventText) => {
+            events.forEach((/** @type {any} */ eventText) => {
               if (!ended) emitEvent(eventText);
             });
           }
@@ -962,22 +1264,42 @@ window.AISystem6LocalLMStudio = (() => {
     });
   }
 
+  /**
+   * @param {any} [text]
+   * @param {any} [status]
+   * @returns {any}
+   */
   function invalidNativeResponseChain(text = "", status = 0) {
     return status === 404 || /previous_response_id|response[_ ]id|job not found|response.*not found/i.test(String(text || ""));
   }
 
+  /**
+   * @param {any} [text]
+   * @param {any} [status]
+   * @returns {any}
+   */
   function nativeChatEndpointUnavailable(text = "", status = 0) {
     if ([405, 501].includes(status)) return true;
     if (status !== 404) return false;
     return !/model|previous_response_id|response[_ ]id|job/i.test(String(text || ""));
   }
 
+  /**
+   * @param {any} [text]
+   * @param {any} [status]
+   * @returns {any}
+   */
   function needsModelLoad(text = "", status = 0) {
     const value = String(text || "");
     return /no models loaded|model .*not loaded|no model loaded|please load a model/i.test(value)
       || (status === 400 && /model/i.test(value) && /load/i.test(value));
   }
 
+  /**
+   * @param {any} [payload]
+   * @param {any} [options]
+   * @returns {Promise<any>}
+   */
   async function chat(payload, options = {}) {
     const nativeRequest = nativeV1ChatRequest(payload, options);
     let responsesRequest = nativeRequest ? null : responsesV1Request(payload, options);
@@ -1016,7 +1338,7 @@ window.AISystem6LocalLMStudio = (() => {
     }), inferenceTimeoutMs);
     let apiMode = nativeRequest ? "native" : responsesRequest ? "responses" : "compatible";
     const post = async () => {
-      const loaded = lastModels.find((entry) => entry.loaded && entry.id === String(payload.model || ""));
+      const loaded = lastModels.find((/** @type {any} */ entry) => entry.loaded && entry.id === String(payload.model || ""));
       window.AISystem6ModelTaskRuntime?.assertFinalChatPayloadBudget?.(payload, { contextLimit: loaded?.loaded_context_length || options.contextLength, reservedOutputTokens: nativeRequest?.max_output_tokens || responsesRequest?.max_output_tokens });
       options.beforeRequest?.({ api: apiMode });
       const response = await (apiMode === "native" ? postNative() : apiMode === "responses" ? postResponses() : postCompatible());
@@ -1027,8 +1349,8 @@ window.AISystem6LocalLMStudio = (() => {
     try {
       response = await post();
     } catch (error) {
-      if (error?.code === "context-budget-exceeded" || error?.code === "writing_call_budget_exhausted"
-          || [402, 429].includes(error?.status)) throw error;
+      if (/** @type {any} */ (error)?.code === "context-budget-exceeded" || /** @type {any} */ (error)?.code === "writing_call_budget_exhausted"
+          || [402, 429].includes(/** @type {any} */ (error)?.status)) throw error;
       connected = false;
       throw networkError(error, signal);
     }
@@ -1102,6 +1424,11 @@ window.AISystem6LocalLMStudio = (() => {
     return response;
   }
 
+  /**
+   * @param {any} [payload]
+   * @param {any} [options]
+   * @returns {Promise<any>}
+   */
   async function embed(payload, options = {}) {
     const requestPayload = stripClientOnlyFields(payload);
     const signal = options.signal;
@@ -1135,6 +1462,12 @@ window.AISystem6LocalLMStudio = (() => {
     return response;
   }
 
+  /**
+   * @param {any} [message]
+   * @param {any} [status]
+   * @param {any} [provider]
+   * @returns {any}
+   */
   function classifyError(message = "", status = 0, provider = currentProvider()) {
     const value = String(message || "").toLowerCase();
     if (status === 401 || status === 403 || /unauthorized|forbidden|api token|authentication/.test(value)) return "lmstudio_auth_failed";
@@ -1147,6 +1480,10 @@ window.AISystem6LocalLMStudio = (() => {
     return "lmstudio_request_failed";
   }
 
+  /**
+   * @param {any} [text]
+   * @returns {any}
+   */
   function parseJsonText(text = "") {
     if (window.AISystem6ModelTaskRuntime?.parseJsonText) {
       return window.AISystem6ModelTaskRuntime.parseJsonText(text);

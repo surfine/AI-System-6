@@ -1,3 +1,4 @@
+// @ts-check
 // Lazy half of persistence-status: the base a project import has to leave
 // behind.
 //
@@ -13,6 +14,7 @@
 // It lives here rather than in the boot payload because only a restore needs
 // it: the eager side keeps the call, this file keeps the body.
 
+/** @param {any} [arg0] */
 window.AISystem6AdoptImportedDeskBases = function adoptImportedDeskBases({ imported = {}, settings } = {}) {
   const collections = {
     projects: [imported.project],

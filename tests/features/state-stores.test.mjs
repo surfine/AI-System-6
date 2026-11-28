@@ -4,8 +4,10 @@
 // variables.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
 
 const test = createFeatureTest("state-stores");
 const stores = read("app/core/state-stores.js");
@@ -47,7 +49,9 @@ const context = vm.createContext({
   updateMenuState: () => {},
   runtimeEnvironment: "multifinder",
   workspaceProfile: "writing",
-});
+})
+installTrBridge(context);;
+installDeskStateBridge(context);
 vm.runInContext(stores, context);
 
 let notified = 0;
@@ -148,7 +152,7 @@ test.assert(
   const outcome = JSON.parse(vmw.run(`
     (() => {
       const captured = window.__handle;
-      setProjectOutlineMarkdown(captured, ${JSON.stringify(answer)});
+      AISystem6ProjectDisk.setProjectOutlineMarkdown(captured, ${JSON.stringify(answer)});
       const live = getActiveProject();
       return JSON.stringify({
         sameObject: live === captured,

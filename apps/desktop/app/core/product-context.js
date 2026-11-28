@@ -1,3 +1,4 @@
+// @ts-check
 // Small allowlisted runtime snapshot for Clio product-help answers. It names
 // visible state only; project bodies, credentials, endpoints, and lease owner
 // identifiers never cross this boundary.
@@ -6,6 +7,7 @@
   "use strict";
 
   function activeSurfaceSnapshot() {
+    /** @type {any} */
     const active = document.querySelector(".window.is-active:not(.is-hidden):not(.is-app-hidden)");
     const windowName = String(active?.dataset.window || "");
     let documentTitle = "";

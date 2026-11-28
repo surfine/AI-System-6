@@ -24,10 +24,11 @@
 <meta name="twitter:description" content="一张本地优先的写作桌，让 AI 帮忙，却不让它悄悄变成写作者。">
 <meta name="twitter:image" content="https://aisystem6.aaronlau.me/img/og-poster.png">
 <script>try{var t=localStorage.getItem("s6-site-theme"),p={"system-7":"classic",tiger:"aqua",lion:"snow-leopard","drawing-board":"platinum"}[t]||t;if(t)document.documentElement.setAttribute("data-era",t);if(p&&p!=="classic")document.documentElement.setAttribute("data-theme",p)}catch(e){}</script>
-<link rel="stylesheet" href="site.css?v=20261010b">
+<link rel="stylesheet" href="site.css?v=20261122a">
 <link rel="stylesheet" href="desk.css?v=20261010b">
 </head>
 <body>
+<a class="skip-link" href="#top">跳到正文</a>
 
 <div class="boot-screen" id="boot" hidden aria-hidden="true">
   <div class="happy-mac"><span class="happy-mac-face"></span></div>
@@ -95,7 +96,7 @@
       <li><a href="#" data-appearance="lion"><span><span class="menu-check" aria-hidden="true">&#10003;</span>Lion</span><kbd>2011</kbd></a></li>
       <li><a href="#" data-appearance="yosemite"><span><span class="menu-check" aria-hidden="true">&#10003;</span>Yosemite</span><kbd>2014</kbd></a></li>
       <li><a href="#" data-appearance="big-sur"><span><span class="menu-check" aria-hidden="true">&#10003;</span>Big Sur</span><kbd>2020</kbd></a></li>
-      <li><a href="#" data-appearance="liquid-glass"><span><span class="menu-check" aria-hidden="true">&#10003;</span>Liquid Glass</span><kbd>2026</kbd></a></li>
+      <li><a href="#" data-appearance="liquid-glass"><span><span class="menu-check" aria-hidden="true">&#10003;</span>白露</span><kbd>2026</kbd></a></li>
       <li class="menu-sep" aria-hidden="true"></li>
       <li><a href="#" data-appearance="nextstep"><span><span class="menu-check" aria-hidden="true">&#10003;</span>NeXTSTEP</span><kbd>1995</kbd></a></li>
       <li><a href="#" data-appearance="drawing-board"><span><span class="menu-check" aria-hidden="true">&#10003;</span>Drawing Board</span><kbd>1998</kbd></a></li>
@@ -120,11 +121,11 @@
   <a class="menu-link" href="https://github.com/surfine/AI-System-6">GitHub</a>
 </nav>
 
-<main class="desk" id="top">
+<main class="desk" id="top" tabindex="-1">
 
   <!-- ================= Hero ================= -->
   <header class="hero-scene" id="hero" aria-labelledby="hero-title">
-    <p class="hero-brand">AI SYSTEM 6</p>
+    <p class="hero-brand">AI System 6</p>
     <h1 class="hero-head" id="hero-title">写到最后，<br>仍然应该像你。</h1>
     <p class="hero-sub">AI System 6 是一张开在浏览器和 Mac 上的写作桌，沿用 1988 年 Macintosh 的规矩。来源、问题、草稿和成稿，各有一个看得见的位置。模型可以帮忙，却不能悄悄接过笔。</p>
     <p class="btn-row hero-btns">
@@ -134,7 +135,7 @@
     <p class="hero-facts">浏览器直接打开 &middot; Mac 测试版（Apple 芯片，macOS 15+） &middot; 免费，MIT 开源</p>
     <figure class="machine-figure dissolve-figure" id="hero-dissolve">
       <noscript>
-        <img src="img/frames/classic.webp?v=20261010a" width="2880" height="1800" style="width:100%;height:auto"
+        <img src="img/frames/classic.webp?v=20261010a" width="2880" height="1800" fetchpriority="high" style="width:100%;height:auto"
              alt="拍摄自真实应用的 AI System 6 桌面：Searcher、Clio、Scrapbook、TeachText 与审校台围绕同一份正文。">
       </noscript>
     </figure>
@@ -175,7 +176,6 @@
   <!-- ================= The desk tour ================= -->
   <section class="scene scene-tour" id="desk" aria-labelledby="desk-title">
     <p class="scene-kicker">一张桌子</p>
-    <p class="scene-note">表达修改保留你的条件、来源与判断。「只标问题」会把建议留在 Clio，不替换正文。明确要求台湾用语时才进行适配，仅要求繁体字不会自动选择地域语域。已取消请求或其他项目的迟到结果不能覆盖原稿。真实模型前后效果对照仍待完成。</p>
     <h2 class="scene-head" id="desk-title" data-desk-chapter="desk">一扇窗口，只做一件事。</h2>
     <p class="scene-note">往下滚，镜头会在一张真实的桌面截图上走一圈。</p>
     <div class="tour" id="tour">
@@ -211,7 +211,6 @@
       <li class="temp-card">
         <h3>来源保留自己的身份</h3>
         <p>Searcher 寻找来源入口，阅读器打开原文，Scrapbook 只留下你亲自挑选的段落。</p>
-        <p>钟点稿的「散步回来」接收粘贴的逐字稿，把口述标记保留为原话引用。确认后才加入文件软盘材料，正文保持原样。</p>
       </li>
       <li class="temp-card">
         <h3>桌面只报告真正发生过的事</h3>
@@ -233,7 +232,7 @@
       <div class="notes-copy">
         <p class="scene-kicker">往事</p>
         <h2 class="scene-head" id="story-title">这张桌子的第一句话，<br>来自<span class="title-phrase">《冰与火之歌》</span>的作者。</h2>
-        <p class="scene-note">乔治·R·R·马丁在一台不联网的 DOS 电脑上，用 WordStar 4.0 写《冰与火之歌》，因为它只做写作程序该做的事，别的一概不做。AI System 6 是 2026 年 5 月的一个通宵里做出来的，第一份设计文档就以他这段话开头；后来的每一个功能，也都有自己的来历。</p>
+        <p class="scene-note">乔治·R·R·马丁在一台不联网的 DOS 电脑上，用 WordStar 4.0 写《冰与火之歌》。它只做写作程序该做的事，别的一概不做。AI System 6 是 2026 年 5 月的一个通宵里做出来的。第一份设计文档就以他这段话开头，后来的每一个功能也都有自己的来历。</p>
         <p class="btn-row notes-btns"><a class="btn btn-default" href="history/zh-CN">翻开往事</a></p>
         <p class="notes-meta">七章 &middot; 可以开一台真正的 1988 年 Mac &middot; 每个年份都有出处</p>
       </div>
@@ -279,8 +278,6 @@
       <figcaption class="proof-cap"><span class="proof-label">NeXTSTEP</span><span class="proof-line">1995 年。同样的文件，放在现代 Mac 长出来的那张桌子上。</span></figcaption>
     </figure>
     <p class="scene-fine" data-desk-chapter="eras">AI System 6 把它当作一条岔路来穿，而不是时间线上的一站：同样的文件，同样的规矩，放在现代 Mac 长出来的那张桌子上。从 Special 菜单里选它。</p>
-    <p class="scene-fine">根线、兜风与明文现已补齐十二套外观中的图标。Image Prompt Studio、文字亮室与四款游戏也有了各自的 Big Sur 和 NeXTSTEP 图标，由 Image Gen 逐枚重绘并制作原生尺寸。这些图形都是面向各时代的原创适配。</p>
-    <p class="scene-fine">终末地终端更新了 v1.5 语料：332 个任务、32 位干员、349 条教程、548 条见闻与 76 份中枢档案，对白和无线电均可检索。保留的旧证据沿用原始日期。丹青渡预备工作已就绪，面向已公布的 10 月 15 日更新；前瞻不混入剧情回答。</p>
     <figure class="proof-card branch-card" id="branch-drawing-board">
       <img class="proof-shot" src="img/frames/drawing-board.webp?v=20261010a" width="1440" height="900" loading="lazy" decoding="async" alt="Drawing Board 外观下的同一张 AI System 6 桌面：制图纸上的铅笔线窗框，底下是 Platinum 控件，正文与磁盘仍在原处。">
       <figcaption class="proof-cap"><span class="proof-label">Drawing Board</span><span class="proof-line">1998 年。一套没有发布的 Mac OS 8.5 主题：制图纸上的铅笔线，底下还是同样的对象。</span></figcaption>
@@ -406,20 +403,19 @@
   <section class="scene" id="since-1057" aria-labelledby="since-1057-title">
     <p class="scene-kicker">近期进展</p>
     <h2 class="scene-head" id="since-1057-title">用自己的材料，<br>继续完成作品。</h2>
-    <p class="scene-note">2.0 里名字仍然是 ClioTalk，身边有管文档的 ClioWork、管代码文件夹的 ClioCode、三个引擎和一个支持 MCP 的 Chooser。每一个动笔之前都先问，产出的东西在你收下之前只是候选。</p>
+    <p class="scene-note">2.0 里主聊天窗口仍然是 ClioTalk，身边有管文档的 ClioWork、管代码文件夹的 ClioCode、三个编程引擎和一个工具选择器（MCP）。每一个动笔之前都会先问，产出的内容在你收下之前只是候选。</p>
     <ul class="temp-grid temp-grid-pairs">
-      <li class="temp-card"><h3>Clio、ClioWork 与 ClioCode</h3><p>ClioWork 是从 Clio 左栏进入的文档工作室：选最多三份项目文档，交给 Clio 一项工作，结果连同待处理的修订在旁边读。ClioCode 在你授权的代码文件夹里原地工作，权限模式和 Claude Code 一样。只读命令不问就跑，危险命令每次都问，每次调用都留下可以回退的检查点。</p></li>
-      <li class="temp-card"><h3>三个引擎，长任务</h3><p>Clio 可以用 DeepSeek Harness，也可以经 ACP 用 Codex 或 Claude Code，都在沙盒里运行，文件由桌面掌握，每一个权限问题也由桌面回答。任务有进度账本和卡住报告，重启后还在，可以从任何已结束的轮次分出新任务，运行时输入的追问会排队。</p></li>
-      <li class="temp-card"><h3>Clio 提议，你接受</h3><p>技能与记忆，按项目或整个桌面，由 Clio 提议，接受之后才生效。闹钟可以在后台跑只读、有上限的日程；找到的东西作为候选回来，错过的运行只问一次，不补跑。</p></li>
-      <li class="temp-card"><h3>为 MCP 重做的 Chooser</h3><p>System 6 驱动栏和一个开/关开关。每个访客可以逐个工具设「允许」「每次询问」或「关」，并有项目挂载；最近调用列出每个访客做过什么。Clio 可以经本地网关使用外部连接器，同样逐个工具选择。</p></li>
+      <li class="temp-card"><h3>Clio、ClioWork 与 ClioCode</h3><p>从 Clio 左栏打开 ClioWork，选中最多三份项目文档交给它处理，再并排查看修订。ClioCode 在你授权的代码文件夹里原地工作：只读命令直接运行，危险命令每次询问，每次调用都会留下可以回退的检查点。</p></li>
+      <li class="temp-card"><h3>三个引擎，长任务</h3><p>Clio 运行在 DeepSeek Harness、Codex 或 Claude Code 上，都在沙盒里工作，文件由桌面保管，每次权限请求也由桌面确认。长任务会记录进度，重启后还在，可以从任何已结束的轮次分出新分支，运行中输入的追问会自动排队。</p></li>
+      <li class="temp-card"><h3>Clio 提议，你接受</h3><p>Clio 可以按项目或为整个桌面提议技能与记忆，只有你接受后才会生效。闹钟可以在后台运行只读、有上限的定时任务，把发现的结果作为候选带回来；错过的任务只问一次，不会补跑。</p></li>
+      <li class="temp-card"><h3>重新设计的工具选择器</h3><p>每个外部工具（MCP）都有一个 System 6 开关和独立权限：允许、每次询问或关闭，并支持项目挂载和最近调用记录。Clio 也可以通过本地网关接入外部连接器，同样逐个工具控制权限。</p></li>
       <li class="temp-card"><h3>办公套件</h3><p>ClioWrite 能编辑表格单元格、页眉、页脚和页码，有修订追踪和送审。ClioChart 增加更多函数、页面设置、PDF 打印和邮件合并。ClioStage 增加动画窗格、转场和讲义。</p></li>
       <li class="temp-card"><h3>在桌面上读博客</h3><p>潮汐信笺 用原生的 AI System 6 窗口打开 aaronlau.me：整份博客，含笔记、标签、归档、线索与全文搜索，并在本地缓存，断网也能读。</p></li>
     </ul>
-    <p class="scene-fine">审校台把批注关联到正文文字。字符分镜需要连接模型；其中使用真实模型的验收步骤仍待完成。</p>
   </section>
   <section class="scene" id="windowshade" aria-labelledby="windowshade-title">
     <h2 class="scene-head" id="windowshade-title">回到你要找的窗口。</h2>
-    <p class="scene-note">窗口预览帮助你回到具体的工作。悬停 Dock 应用，或在「所有窗口」中选择一项，即可查看画面；旧画面会明确标注。把原窗口侧拉到任一边缘，收成带名称的标签；也可以用一条可调整的分隔条联动两扇可见窗口。置顶窗口可以一起暂时取消和恢复。这些操作适用于十二种外观；隐藏的工作保持隐藏，空间不足的排列不会改动原窗口。</p>
+    <p class="scene-note">把鼠标悬停在 Dock 应用上，或在「所有窗口」里选一项，就能在切换前预览窗口画面。把窗口拖到屏幕边缘可以收成标签，也可以用分隔条联动两扇窗口，或把窗口置顶。这些操作适用于十二种外观。</p>
   </section>
   <!-- ================= One More Tune ================= -->
   <section class="scene" id="one-more-tune" aria-labelledby="tune-title">
@@ -428,7 +424,7 @@
     <p class="scene-note">One More Tune 把苹果广告音乐放上一张白标唱片。听一段，选一个答案，沿十个曲目位置走完这一局。下次回来，十道题和上次的位置都还在。另外两种玩法跟着苹果发布会走：「接棒」讲台上一个接一个交棒的人，「下一幕」问一句名台词当时在做什么、接下来发生了什么。这是一位爱好者做的非官方问答。</p>
     <div class="games-wall games-wall-single">
       <figure class="proof-card" data-desk-chapter="afterHours" data-desk-open="open-one-more-tune">
-        <img class="proof-shot games-shot" src="img/proofs/one-more-tune-2026.webp?v=20260925a" alt="Liquid Glass 外观下的 One More Tune：一张唱片、十个曲目位置、揭晓的答案和下一首。" loading="lazy" decoding="async">
+        <img class="proof-shot games-shot" src="img/proofs/one-more-tune-2026.webp?v=20260925a" alt="白露外观下的 One More Tune：一张唱片、十个曲目位置、揭晓的答案和下一首。" loading="lazy" decoding="async">
         <figcaption class="proof-cap"><span class="proof-label">One More Tune</span><span class="proof-line">十个曲目位置，一张唱片，下一首。</span></figcaption>
       </figure>
     </div>
@@ -491,7 +487,7 @@
         </details>
         <details class="faq">
           <summary>Mac 版有什么不同？</summary>
-          <p>The same desk, packaged with Node and its local server for Apple silicon and macOS 15 or later. TinyJS checks for complete app updates; you choose Install and Restart after saving and finishing active tasks. Clipboard collection starts off. Quick Look, selected-text collection and screenshot OCR are in the Mac 应用程序 panel. The 2.0.0-beta.3 download and OTA are signed with a Developer ID and notarized; macOS may still ask you to confirm a first install opened from a browser. The built-in model is a separate download in Control Panel, shown with its size and license before you agree.</p>
+          <p>它为 Apple 芯片和 macOS 15 及以上打包了同一张桌面和本地服务器。Mac 客户端会自动检查更新，保存好工作后，由你点击「安装并重启」。剪贴板收集默认关闭；快速预览、选中文字收集和截屏取字位于「Mac 应用」面板。2.0.0-beta.4 安装包与更新均使用 Developer ID 签名并经过公证，不过从浏览器首次打开时，macOS 仍可能请你确认一次。内置模型是在「控制面板」里单独下载的，同意之前会先显示体积和许可证。</p>
         </details>
         <details class="faq">
           <summary>为什么它长得像 1988 年的 Mac？</summary>

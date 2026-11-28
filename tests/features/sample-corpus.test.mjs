@@ -3,6 +3,7 @@
 // measurements that would make the supposedly evergreen examples lie.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("sample-corpus");
@@ -10,7 +11,8 @@ const corpusSource = read("app/data/evergreen-demo-corpus.js");
 const conceptsSource = read("app/data/system-concepts.js");
 const rebuildSource = read("app/content/rebuild-samples.js");
 
-const corpusContext = vm.createContext({ module: { exports: {} } });
+const corpusContext = vm.createContext({ module: { exports: {} } })
+installTrBridge(corpusContext);;
 corpusContext.globalThis = corpusContext;
 vm.runInContext(corpusSource, corpusContext);
 const corpus = corpusContext.module.exports;
@@ -46,8 +48,10 @@ const conceptsContext = vm.createContext({
     const edges = Array.from({ length: 20 }, (_, index) => ({ from: "central", to: `n${index}` }));
     return { title: headings[0]?.replace(/^#\s+/, "") || "DocMap", central: { title: headings[0] || "DocMap" }, nodes, edges, sourceMeta: source.meta };
   },
-});
+})
+installTrBridge(conceptsContext);;
 conceptsContext.window = conceptsContext;
+conceptsContext.AISystem6DocMap = { parseDocMapMarkdown: conceptsContext.parseDocMapMarkdown, makeDocMapFromPicture: conceptsContext.makeDocMapFromPicture };
 vm.runInContext(conceptsSource, conceptsContext);
 const concepts = conceptsContext.AISystem6SystemConceptsData;
 const map = await concepts.buildDocMap("en");
@@ -57,7 +61,8 @@ test.assert(deck.generation.method === "editorial-static", "Help slides record a
 test.assertNotIncludes(conceptsSource, "fetchModelPayload", "Help concepts never call a model");
 test.assertNotIncludes(conceptsSource, "readChatJson", "Help concepts never parse a model response");
 
-const rebuildContext = vm.createContext({ window: { AISystem6EvergreenDemoCorpus: corpus } });
+const rebuildContext = vm.createContext({ window: { AISystem6EvergreenDemoCorpus: corpus } })
+installTrBridge(rebuildContext);;
 vm.runInContext(rebuildSource, rebuildContext);
 test.assert(rebuildContext.window.AISystem6Content.rebuildSampleArticles.zh === corpus.artifacts.article.zh, "Rebuild consumes the canonical Chinese article");
 test.assert(rebuildContext.window.AISystem6Content.rebuildSampleArticles.en === corpus.artifacts.article.en, "Rebuild consumes the canonical English article");

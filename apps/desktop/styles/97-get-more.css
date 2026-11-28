@@ -1,0 +1,232 @@
+/* Get More (app/features/get-more.js): Applications' installed/available
+   view. Lazy with its module (styles.get-more.css), so the boot pays nothing.
+   Every selector is scoped to .get-more*; list rows, the marks and the
+   approval sheet reuse the desk's own buttons, rules and tokens, so all
+   twelve appearances dress the same objects. */
+
+.get-more {
+  display: block;
+  width: 100%;
+  padding: 10px 12px 16px;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: start;
+  white-space: normal;
+}
+
+.get-more-section {
+  margin: 0 0 14px;
+}
+
+.get-more-heading {
+  margin: 0 0 6px;
+  padding: 0 0 3px;
+  border-bottom: 1px solid var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.get-more-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 38px;
+  padding: 5px 4px;
+  border-bottom: 1px dotted var(--details-bar-border, var(--ink));
+}
+
+.get-more-row.is-pending {
+  font-style: italic;
+}
+
+.get-more-icon {
+  display: inline-flex;
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+}
+
+.get-more-app-icon {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.get-more-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.get-more-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.get-more-meta,
+.get-more-summary,
+.get-more-hint {
+  opacity: 0.78;
+  overflow-wrap: anywhere;
+}
+
+.get-more-summary {
+  margin-top: 1px;
+}
+
+.get-more-mark {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--ink);
+  font-size: 10px;
+  font-weight: 400;
+  vertical-align: 1px;
+}
+
+.get-more-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+.get-more-note {
+  opacity: 0.78;
+  white-space: nowrap;
+}
+
+.get-more-empty {
+  margin: 4px 2px;
+  opacity: 0.7;
+}
+
+.get-more-status {
+  margin: 0 0 8px;
+  min-height: 1.2em;
+}
+
+.get-more-status.is-error,
+.get-more-sheet-error.is-error {
+  font-weight: 700;
+}
+
+.get-more-choose {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ink);
+}
+
+.get-more-pickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.get-more-problems {
+  margin: 4px 0 0 18px;
+  padding: 0;
+}
+
+/* The approval sheet is a finder-operation modal, like the other desk
+   confirmations; these rules only size and space its own content. */
+.get-more-sheet {
+  width: min(520px, calc(100vw - 32px));
+  max-height: min(640px, calc(100vh - 40px));
+  padding: 14px 16px;
+  font-size: 12px;
+}
+
+.get-more-sheet-title {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.get-more-sheet-body {
+  max-height: min(460px, calc(100vh - 180px));
+  overflow: auto;
+}
+
+.get-more-sheet-note {
+  margin: 0 0 8px;
+  font-weight: 700;
+}
+
+.get-more-consent-set {
+  margin: 0 0 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--details-bar-border, var(--ink));
+}
+
+.get-more-consent-set legend {
+  padding: 0 4px;
+  font-weight: 700;
+}
+
+.get-more-consent {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 3px 0;
+}
+
+.get-more-consent input {
+  margin-top: 2px;
+}
+
+.get-more-consent input:disabled + .get-more-consent-text {
+  opacity: 0.55;
+}
+
+.get-more-consent-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.get-more-consent-text code {
+  font-size: 10px;
+  opacity: 0.72;
+}
+
+.get-more-sheet-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* Applications rows draw an app's own icon when it names one inside its
+   tree; a user app without one keeps the generic glyph. */
+.finder-app-icon {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.get-more-loading,
+.get-more-alert {
+  margin: 12px;
+  padding: 0;
+}
+
+.get-more-alert {
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .get-more-row:not(.is-pending) {
+    transition: background-color 120ms ease;
+  }
+}
+
+.get-more-row:not(.is-pending):hover {
+  background-color: color-mix(in srgb, var(--ink) 6%, transparent);
+}

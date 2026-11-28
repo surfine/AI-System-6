@@ -1,3 +1,4 @@
+// @ts-check
 // Shared dynamic application shell.
 //
 // Static windows keep their inspectable markup in index.html. Applications
@@ -8,10 +9,12 @@
 (function installApplicationShell(global) {
   "use strict";
 
+  /** @param {...any} values */
   function classNames(...values) {
     return values.flatMap((value) => String(value || "").split(/\s+/)).filter(Boolean).join(" ");
   }
 
+  /** @param {any} [className] @param {any} [labelKey] @param {any} [fallback] */
   function button(className, labelKey, fallback) {
     const control = document.createElement("button");
     control.type = "button";
@@ -32,6 +35,7 @@
   // which is what the Lab's hand-drawn three-lamp title bar had already done.
   // Callers that are not opening a window pass no windowName, get no window
   // element, and are therefore invisible to the window manager.
+  /** @param {any} [options] */
   function createTitleBar(options = {}) {
     const labelledBy = String(options.labelledBy || "").trim();
     const titleBar = document.createElement("div");
@@ -49,6 +53,7 @@
     return titleBar;
   }
 
+  /** @param {any} [options] */
   function createWindow(options = {}) {
     const windowName = String(options.windowName || "").trim();
     const labelledBy = String(options.labelledBy || "").trim();
@@ -59,8 +64,9 @@
     // element is its own — a reader view must never be handed the reader
     // window that is already on the desk.
     const instanceId = String(options.instance || "main");
+    /** @type {any} */
     const existing = [...document.querySelectorAll("[data-window]")]
-      .find((candidate) => candidate.dataset.window === windowName
+      .find((/** @type {any} */ candidate) => candidate.dataset.window === windowName
         && (candidate.dataset.windowInstance || "main") === instanceId);
     if (existing) {
       if (!existing.applicationTitleBar) existing.applicationTitleBar = existing.querySelector?.(":scope > .title-bar") || null;

@@ -7,10 +7,12 @@
 // recognizer, a clock and a callback the test owns — no copy of the algorithm
 // lives here.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("dictation-session");
-const context = vm.createContext({ window: {}, TextEncoder, setTimeout, clearTimeout });
+const context = vm.createContext({ window: {}, TextEncoder, setTimeout, clearTimeout })
+installTrBridge(context);;
 vm.runInContext(read("app/core/dictation-session.js"), context);
 const Session = context.window.AISystem6DictationSession;
 

@@ -1,3 +1,4 @@
+// @ts-check
 // Listen beats are the spoken units of a Quick Draft body: blank-line
 // paragraphs, split again into sentence groups when one paragraph is too long
 // to speak in one breath. Every beat carries character offsets into the raw
@@ -11,6 +12,7 @@
   const LONG_BEAT_CHARS = 110;
   const MIN_CANDIDATE_CHARS = 9;
 
+  /** @param {any} [text] */
   function splitSentences(text) {
     const parts = [];
     let start = 0;
@@ -28,6 +30,7 @@
   }
 
   // Blank-line blocks: the one paragraph rule shared by beats and storyboard rows.
+  /** @param {any} [source] */
   function listenBlocks(source) {
     const blocks = [];
     const blockPattern = /[^\n]+(?:\n(?!\s*\n)[^\n]*)*/g;
@@ -40,7 +43,9 @@
 
   function segmentListenBeats(body = "") {
     const source = String(body || "");
+    /** @type {any} */
     const beats = [];
+    /** @param {any} [start] @param {any} [end] */
     const pushBeat = (start, end) => {
       const text = source.slice(start, end);
       if (!text.trim()) return;
@@ -73,6 +78,7 @@
     return beats;
   }
 
+  /** @param {any} [beats] @param {any} [offset] */
   function listenBeatForOffset(beats = [], offset = 0) {
     const at = Number(offset) || 0;
     let previous = null;
@@ -84,6 +90,7 @@
     return previous;
   }
 
+  /** @param {any} [text] */
   function normalizeQuoteSearchText(text) {
     return String(text || "")
       .replace(/[“”"'']/g, "")
@@ -93,6 +100,7 @@
 
   // A CJK character carries far more information than a Latin one, so a short
   // Chinese quote is still specific enough to anchor on.
+  /** @param {any} [candidate] */
   function quoteCandidateUsable(candidate) {
     if (!candidate) return false;
     const min = /[㐀-鿿]/.test(candidate) ? 4 : MIN_CANDIDATE_CHARS;
@@ -103,6 +111,7 @@
     const text = String(body || "");
     const normalized = normalizeQuoteSearchText(quote);
     if (!text.trim() || !normalized) return null;
+    /** @type {any[]} */
     const candidates = [
       String(quote || "").trim(),
       normalized,
@@ -146,9 +155,10 @@
     return `${hours}:${minutes}:${seconds},${String(milliseconds).padStart(3, "0")}`;
   }
 
+  /** @param {any} [beats] @param {any} [arg1] */
   function buildListenSrt(beats = [], { rate = 1 } = {}) {
     let clock = 0;
-    return beats.map((beat, index) => {
+    return beats.map((/** @type {any} */ beat, /** @type {any} */ index) => {
       const start = clock;
       clock += estimateListenBeatSeconds(beat.text, rate);
       const text = String(beat.text || "").replace(/\s*\n\s*/g, " ").trim();
@@ -172,8 +182,11 @@
 
   function segmentListenParagraphs(body = "") {
     const source = String(body || "");
+    /** @type {any} */
     const paragraphs = [];
+    /** @type {any} */
     let pendingStart = null;
+    /** @param {any} [start] @param {any} [end] */
     const push = (start, end) => {
       paragraphs.push({ index: paragraphs.length, start, end, text: source.slice(start, end) });
     };
@@ -196,6 +209,7 @@
     return paragraphs;
   }
 
+  /** @param {any} [block] */
   function isHeadingBlock(block) {
     const trimmed = block.text.trim();
     return /^#{1,6}\s/.test(trimmed) && !trimmed.includes("\n");
@@ -204,11 +218,13 @@
   // The shortest opening that ends at a clause mark, reads as words, and
   // resolves to this paragraph's own start. "" when none does: the row then
   // carries no anchor rather than one that points somewhere else.
+  /** @param {any} [body] @param {any} [paragraph] */
   function listenParagraphAnchor(body = "", paragraph = {}) {
     const source = String(body || "");
     const opening = String(paragraph.text || "").trimStart();
     const start = source.indexOf(opening, paragraph.start || 0);
     if (!opening || start < 0) return "";
+    /** @type {any} */
     const head = opening.slice(0, ANCHOR_MAX_CHARS).split(/\n|\||--/)[0];
     const cuts = [];
     for (let i = 0; i < head.length; i += 1) {
@@ -223,20 +239,21 @@
     return "";
   }
 
+  /** @param {any} [body] @param {any} [arg1] */
   function buildStoryboardRows(body = "", { rate = 1, cues = [] } = {}) {
     const source = String(body || "");
     const beats = segmentListenBeats(source);
-    const rows = segmentListenParagraphs(source).map((paragraph) => ({
+    const rows = segmentListenParagraphs(source).map((/** @type {any} */ paragraph) => ({
       ...paragraph,
       anchor: listenParagraphAnchor(source, paragraph),
       seconds: beats
-        .filter((beat) => beat.start >= paragraph.start && beat.start < paragraph.end)
-        .reduce((sum, beat) => sum + estimateListenBeatSeconds(beat.text, rate), 0),
+        .filter((/** @type {any} */ beat) => beat.start >= paragraph.start && beat.start < paragraph.end)
+        .reduce((/** @type {any} */ sum, /** @type {any} */ beat) => sum + estimateListenBeatSeconds(beat.text, rate), 0),
       cues: [],
     }));
     for (const cue of cues || []) {
       const range = findListenQuoteRange(source, cue?.quote);
-      const row = range && rows.find((item) => range.start >= item.start && range.start < item.end);
+      const row = range && rows.find((/** @type {any} */ item) => range.start >= item.start && range.start < item.end);
       if (row) row.cues.push(cue);
     }
     return rows;

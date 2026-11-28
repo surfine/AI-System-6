@@ -210,17 +210,37 @@ const run = async () => {
   {
     test.assert(api.stepKey("Typing") === "clio_write_step_typing" && api.stepKey("Join Paragraphs") === "clio_write_step_join" && api.stepKey("Something New") === "clio_write_step_change",
       "upstream undo labels map to the writer's words, with a plain fallback");
-    const source = read("app/features/clio-write.js");
-    const used = [...new Set([...source.matchAll(/'(clio_write_[a-z0-9_]+)'/g)].map((m) => m[1]))];
     for (const lang of ["en", "zh"]) {
       const lctx = { window: {} };
       vm.runInNewContext(read(`app/data/translations-${lang}.js`), lctx);
       const table = Object.values(lctx.window)[0];
-      const missing = used.filter((k) => table[k] == null);
-      test.assert(missing.length === 0, `${lang}: every ClioWrite string is translated (${used.length} keys)${missing.length ? ` — missing ${missing.join(", ")}` : ""}`);
-      const shown = used.map((k) => (typeof table[k] === "function" ? table[k]("x", "y") : table[k])).join("\n");
-      test.assert(!/ClioWorks/.test(shown), `${lang}: no 「ClioWorks」 on screen`);
       test.assert(table.undo_step(table.clio_write_step_typing) === (lang === "zh" ? "撤销键入" : "Undo Typing"), `${lang}: Edit › Undo reads 「${table.undo_step(table.clio_write_step_typing)}」`);
+    }
+  }
+
+  // 7b. Every string translated, on the booted desk: the writing surface mounted, the interface language switched
+  //     the way the page does it (zh, then en), and what the window and its menu rows show holds no raw key.
+  {
+    const { bootClioWriteDesk } = await import("../helpers/clio-write-desk.mjs");
+    const RAW_KEY = /\b[a-z][a-z0-9]*(?:_[a-z0-9]+){2,}\b/g; // tooling/probe-all-windows.mjs
+    const desk = await bootClioWriteDesk();
+    const visible = (node) => (node.hidden ? "" : node.children && node.children.length ? [...node.children].map(visible).join("\n") : String(node.textContent || ""));
+    const expected = {
+      zh: { menus: "文件,编辑,插入,查看,格式,表格,审阅,窗口,特别", rows: { "clio-write-mail-merge": "邮件合并…", "clio-write-word-count": "字数统计…", "clio-write-find": "查找 / 替换… ⌘F" } },
+      en: { menus: "File,Edit,Insert,View,Format,Table,Review,Window,Special", rows: { "clio-write-mail-merge": "Mail Merge…", "clio-write-word-count": "Word Count…", "clio-write-find": "Find / Replace… ⌘F" } },
+    };
+    for (const lang of ["zh", "en"]) {
+      await desk.setLanguage(lang);
+      const rowTexts = [...desk.doc.querySelectorAll("[data-app-menu] [data-action]")].map((row) => String(row.textContent).trim());
+      test.assert(rowTexts.length >= 60 && rowTexts.every((text) => text !== ""), `${lang}: the menus list ClioWrite's rows, each with text (${rowTexts.length})`);
+      const shown = `${rowTexts.join("\n")}\n${desk.menuText()}\n${visible(desk.win)}`;
+      const raw = [...new Set(shown.match(RAW_KEY) || [])];
+      test.assert(raw.length === 0, `${lang}: the window and its menu rows show no raw translation key${raw.length ? ` — ${raw.join(", ")}` : ""}`);
+      test.assert(desk.menuLabels().map((entry) => entry.text).join() === expected[lang].menus, `${lang}: the menu bar reads ${expected[lang].menus} (${desk.menuLabels().map((entry) => entry.text).join()})`);
+      for (const [action, text] of Object.entries(expected[lang].rows)) {
+        test.assert(desk.row(action)?.textContent.trim() === text, `${lang}: ${action} reads 「${text}」 (${desk.row(action)?.textContent.trim()})`);
+      }
+      test.assert(!/ClioWorks/.test(shown), `${lang}: no 「ClioWorks」 on screen`);
     }
   }
 

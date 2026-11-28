@@ -4,11 +4,13 @@
 // the 回稿 file explains itself before it opens; the agent tab does not carry
 // an earlier refusal at the top of ClioTalk.
 import fs from "node:fs";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import path from "node:path";
 import vm from "node:vm";
 
 import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
+import { bootClioTalkAgentDesk } from "../helpers/cliotalk-agent-desk.mjs";
 
 const test = createFeatureTest("refusal-grammar");
 
@@ -43,23 +45,23 @@ const test = createFeatureTest("refusal-grammar");
     "another route command is named by its own label");
   // The writing workspace, a command that needs the document in front, none in front.
   vmw.run(`workspaceProfile = workspaceProfileWriting; activeAppId = "finder"; systemNotifications.length = 0;`);
-  await vmw.run(`handleAction("send-manuscript-review")`);
+  await vmw.run(`AISystem6Actions.handleAction("send-manuscript-review")`);
   const documentNote = vmw.run("systemNotifications[0]?.message") || "";
   test.assert(documentNote.includes("先打开一份文件") && !documentNote.includes("当前窗口或所选项目"),
     `with no document in front the reason says so, got: ${documentNote}`);
   // The manuscript in front but empty: the reason is the empty body, not a missing document.
   vmw.run(`
-    getWindow("teachText").classList.remove("is-hidden");
+    window.AISystem6WindowManager.getWindow("teachText").classList.remove("is-hidden");
     document.querySelectorAll(".window.is-active").forEach((win) => win.classList.remove("is-active"));
-    getWindow("teachText").classList.add("is-active");
+    window.AISystem6WindowManager.getWindow("teachText").classList.add("is-active");
     activeAppId = "teachText"; teachTextBodyInput.value = ""; systemNotifications.length = 0;
   `);
-  await vmw.run(`handleAction("print-current")`);
+  await vmw.run(`AISystem6Actions.handleAction("print-current")`);
   const emptyNote = vmw.run("systemNotifications[0]?.message") || "";
   test.assert(emptyNote.includes("还是空的") && !emptyNote.includes("先打开一份文件"),
     `with an empty manuscript in front the reason is the empty body, got: ${emptyNote}`);
   // No Project Hard Disk mounted: burning a Project CD asks for one.
-  test.assert(vmw.run(`activeProjectId = null; activeProject = null; projects.length = 0; actionUnavailableReasonKey("export-teachtext-project-cd")`) === "balloon_disabled_menu_project",
+  test.assert(vmw.run(`activeProjectId = null; activeProject = null; projects.length = 0; window.AISystem6BalloonHelp.actionUnavailableReasonKey("export-teachtext-project-cd")`) === "balloon_disabled_menu_project",
     "Burn Project CD with no project mounted names the missing project");
 }
 
@@ -114,7 +116,8 @@ for (const file of ["translations-zh.js", "translations-en.js"]) {
     activateWorkspaceProfile: async (value) => { calls.push(["profile", value]); context.workspaceProfile = value; },
     openReviewComments: async (tab) => { calls.push(["review", tab]); },
     setStatus: (text) => calls.push(["status", text]),
-  });
+  })
+installTrBridge(context);;
   context.window = context;
   vm.runInContext(read("app/vendor/clioworks-v3/manuscript-roundtrip.js"), context);
   vm.runInContext(read("app/features/manuscript-roundtrip.js"), context);
@@ -161,22 +164,17 @@ test.assert(read("app/features/manuscript-roundtrip.js").includes("roundtrip_sen
   "the send dialog's footnote line counts manuscript footnotes as well as cited sources");
 
 // --- 5. the agent tab clears a stale notice ------------------------------------
+// The booted desk with the shipped agent module: a refusal sits on the status line before the tab
+// opens; opening 代理 (served by the Mac's engine host) does not carry it.
 {
-  const events = [];
-  const store = new Map();
-  const context = vm.createContext({
-    console, TextEncoder,
-    localStorage: { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)) },
-    document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] },
-    fetch: () => Promise.reject(new Error("offline")),
-    t: (key) => key,
-    clearStatus: () => events.push("clear"),
-    setStatus: (text) => events.push(`status:${text}`),
-    window: {},
-  });
-  vm.runInContext(fs.readFileSync(path.join(root, "apps/desktop/app/features/cliotalk-agent.js"), "utf8"), context, { filename: "cliotalk-agent.js" });
-  await context.window.AISystem6ClioTalkAgent.setMode(true).catch(() => {});
-  test.assert(events[0] === "clear", `opening the agent tab clears the earlier notice first, got ${JSON.stringify(events)}`);
+  const desk = await bootClioTalkAgentDesk({ start: false });
+  await desk.loadAgent();
+  desk.vm.run(`setStatus("Review Desk cannot open here")`);
+  test.assert(desk.status() === "Review Desk cannot open here", "the stale refusal is on the status line before the tab opens");
+  await desk.agent().setMode(true);
+  await desk.settle();
+  test.assert(desk.agent().isActive() === true, "代理 opened on the served engine");
+  test.assert(!desk.status().includes("Review Desk cannot open here"), `opening the agent tab clears the earlier notice, got ${JSON.stringify(desk.status())}`);
 }
 
 test.finish();

@@ -1,3 +1,4 @@
+// @ts-check
 // System modal bridge.
 //
 // Loaded before app.js as a classic script; function bodies reference
@@ -11,6 +12,7 @@
  * @param {Element | null} invoker
  */
 function restoreFocusAfterModal(invoker) {
+  /** @type {any} */
   const target = invoker && invoker.isConnected !== false ? invoker : null;
   if (target && target.disabled !== true && typeof target.focus === "function" && target.isConnected !== false) {
     try {
@@ -19,6 +21,7 @@ function restoreFocusAfterModal(invoker) {
     } catch {}
   }
   const win = document.querySelector(".window.is-active:not(.is-hidden)");
+  /** @type {any} */
   const fallback = win?.querySelector(
     "button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])"
   );
@@ -42,17 +45,19 @@ function modalInvoker() {
 // whatever awaited it waited forever. The open dialog is tracked here so a new
 // one settles the old one as a cancel, and every close path goes through one
 // settle() that runs once.
+/** @type {any} */
 let activeSystemModal = null;
-/** The input dialog that is currently waiting for an answer, if any. */
+/** The input dialog that is currently waiting for an answer, if any.  @type {any} */
 let activeInputDialog = null;
 
-/** The scrim is decorative; a missing one must never break a dialog. */
+/** The scrim is decorative; a missing one must never break a dialog.  @param {any} [hidden] */
 function setModalScrimHidden(hidden) {
   const scrim = typeof modalScrim !== "undefined" ? modalScrim : null;
   if (!scrim) return;
   scrim.classList.toggle("is-hidden", hidden === true);
 }
 
+/** @param {any} [message] @param {any} [type] @param {any} [options] */
 function showSystemModal(message, type = "confirm", options = {}) {
   return new Promise((resolve) => {
     const previousModal = activeSystemModal;
@@ -66,6 +71,7 @@ function showSystemModal(message, type = "confirm", options = {}) {
     }
     const invoker = modalInvoker();
     let settled = false;
+    /** @param {any} [value] */
     const settle = (value) => {
       if (settled) return;
       settled = true;
@@ -91,7 +97,7 @@ function showSystemModal(message, type = "confirm", options = {}) {
     // keydown handler), so one press meant two things at once.
     if (!systemModal.dataset.escapeWired) {
       systemModal.dataset.escapeWired = "true";
-      systemModal.addEventListener("keydown", (event) => {
+      systemModal.addEventListener("keydown", (/** @type {any} */ event) => {
         if (event.key !== "Escape") return;
         event.preventDefault();
         event.stopPropagation();
@@ -102,13 +108,13 @@ function showSystemModal(message, type = "confirm", options = {}) {
     if (type === "save") {
       systemModalCancel.hidden = false;
       systemModalNo.hidden = false;
-      systemModalCancel.textContent = t("cancel_close");
-      systemModalYes.textContent = t("save_document");
-      systemModalNo.textContent = t("dont_save_document");
+      systemModalCancel.textContent = tr("cancel_close");
+      systemModalYes.textContent = tr("save_document");
+      systemModalNo.textContent = tr("dont_save_document");
     } else if (type === "alert") {
       systemModalCancel.hidden = true;
       systemModalNo.hidden = true;
-      systemModalYes.textContent = t("ok");
+      systemModalYes.textContent = tr("ok");
     } else {
       // A confirm dialog can offer one named alternative besides Cancel, for
       // the rare question with two real answers ("read this source" versus
@@ -117,9 +123,9 @@ function showSystemModal(message, type = "confirm", options = {}) {
       // named: a third "Cancel" would duplicate one of them.
       systemModalCancel.hidden = options.hideCancel === true;
       systemModalNo.hidden = !options.altKey;
-      if (options.altKey) systemModalNo.textContent = t(options.altKey);
-      systemModalCancel.textContent = t("cancel");
-      systemModalYes.textContent = t(options.confirmKey || "ok");
+      if (options.altKey) systemModalNo.textContent = tr(options.altKey);
+      systemModalCancel.textContent = tr("cancel");
+      systemModalYes.textContent = tr(options.confirmKey || "ok");
     }
 
     setModalScrimHidden(false);
@@ -151,10 +157,15 @@ function showInputDialog({
 } = {}) {
   return new Promise((resolve) => {
     if (typeof closeMenus === "function") closeMenus();
+    /** @type {any} */
     const dialog = document.querySelector("#app-input-modal");
+    /** @type {any} */
     const field = document.querySelector("#app-input-field");
+    /** @type {any} */
     const textarea = document.querySelector("#app-input-textarea");
+    /** @type {any} */
     const titleEl = document.querySelector("#app-input-title");
+    /** @type {any} */
     const messageEl = document.querySelector("#app-input-message");
     const cancelButton = document.querySelector("#app-input-cancel");
     const okButton = document.querySelector("#app-input-confirm");
@@ -174,6 +185,7 @@ function showInputDialog({
     }
     const invoker = modalInvoker();
     let settled = false;
+    /** @param {any} [value] */
     const settle = (value) => {
       if (settled) return;
       settled = true;
@@ -185,6 +197,7 @@ function showInputDialog({
     };
     activeInputDialog = { dialog, settle };
 
+    /** @type {any} */
     const input = multiline ? textarea : field;
     field.hidden = multiline;
     textarea.hidden = !multiline;
@@ -194,13 +207,13 @@ function showInputDialog({
     messageEl.hidden = !message;
     input.value = defaultValue;
     input.placeholder = placeholder;
-    input.setAttribute("aria-label", title || message || t("ok"));
-    okButton.textContent = t("ok");
-    cancelButton.textContent = t("cancel");
+    input.setAttribute("aria-label", title || message || tr("ok"));
+    okButton.textContent = tr("ok");
+    cancelButton.textContent = tr("cancel");
 
     if (!dialog.dataset.inputWired) {
       dialog.dataset.inputWired = "true";
-      field.addEventListener("keydown", (event) => {
+      field.addEventListener("keydown", (/** @type {any} */ event) => {
         if (event.key === "Enter" && !eventIsTextComposition(event)) {
           event.preventDefault();
           dialog.close("ok");
@@ -236,11 +249,12 @@ function showInputDialog({
 // is re-read on every Enter, so it can point at a default that changes as
 // the writer picks a different option (see clio-use-result-modal, whose
 // default target changes with selection).
+/** @param {any} [dialog] @param {any} [getDefaultButton] */
 function wireDialogEnterDefault(dialog, getDefaultButton) {
   dialog.__enterDefaultGetter = getDefaultButton;
   if (dialog.dataset.enterDefaultWired) return;
   dialog.dataset.enterDefaultWired = "true";
-  dialog.addEventListener("keydown", (event) => {
+  dialog.addEventListener("keydown", (/** @type {any} */ event) => {
     if (event.key !== "Enter" || event.defaultPrevented || eventIsTextComposition(event)) return;
     const target = event.target;
     if (target?.tagName === "BUTTON" || target?.tagName === "TEXTAREA") return;

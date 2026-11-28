@@ -19,6 +19,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { applyChatTaskContract } = require("./chat.js");
+const { checkDeviceOutput } = require("./device-output.js");
 
 const repoRoot = path.resolve(__dirname, "..", "..", "..");
 const STATUS_TTL_MS = 10000;
@@ -39,9 +40,10 @@ const taskWhitelist = Object.freeze({
 });
 
 const helperName = "AISystem6Intelligence";
-// The built-in model when a request names none: Qwen3.5 4B (4-bit), the pack
-// the speed work was measured on (tooling/bench-device-model.mjs).
-const DEFAULT_MLX_MODEL = "qwen3.5-4b-4bit";
+// The built-in model when a request names none: Bonsai 2 4B ternary, the
+// product's one local pack (owner decision 2026-11-25; ClioModelKit's
+// ModelCatalog.bonsaiID).
+const DEFAULT_MLX_MODEL = "bonsai-2-4b-ternary";
 const MLX_CONTEXT_TOKENS = 4096;
 // General chat on the built-in model: the reply may be as long as a local
 // LM Studio answer, within the pack's window.
@@ -758,6 +760,28 @@ const GUARDRAIL_WAY_OUT = "Apple's on-device check declined this text. Nothing w
  *
  * @param {any} body
  */
+/**
+ * The structured-output check for one finished answer of the built-in model
+ * (device-output.js), or null when the plan's task has none. Apple's model
+ * runs only the ask-only tasks, which return prose.
+ *
+ * @param {{ engine: string, taskKind: string }} plan
+ * @param {string} text
+ */
+function deviceOutputCheck(plan, text) {
+  if (plan?.engine !== "mlx") return null;
+  return checkDeviceOutput(String(plan.taskKind || ""), String(text || ""));
+}
+
+/**
+ * What the page and the metrics learn about a checked answer (not its text).
+ *
+ * @param {any} verdict
+ */
+function validationMetrics(verdict) {
+  return { kind: verdict.kind, ok: verdict.ok, repaired: verdict.repaired, repairs: verdict.repairs, problems: verdict.problems };
+}
+
 function planDeviceChat(body) {
   const general = body?.engine === "mlx" && !isAskOnlyTaskKind(body?.ai_system6_task_kind);
   const built = general ? buildBuiltInChatRequest(body) : buildDeviceRequest(body);
@@ -849,6 +873,7 @@ module.exports = {
   combinedDeviceStatus,
   deviceChatRefusal,
   deviceModelHelperPath,
+  deviceOutputCheck,
   deviceModelStatus,
   estimateTokens,
   isAskOnlyTaskKind,
@@ -864,5 +889,6 @@ module.exports = {
   shutdownDeviceModelHelpers,
   spawnHelper,
   taskWhitelist,
+  validationMetrics,
   serveRestartCount: () => serveRestarts,
 };

@@ -1,5 +1,5 @@
 <!-- canonical-source: docs/design/system-dialogs.md -->
-<!-- source-sha256: d26fc71a3b610e2c654d8bd78360d5e2226384b16d2c7c76019aca4eff83660e -->
+<!-- source-sha256: d7cd70ad97fd911a6dc6e86cff829ab8ae5e4ba41735819769065b6418356439 -->
 <!-- 英文版为准，本文件仅供人类参考 -->
 
 # 系统弹窗 —— 桌面什么时候可以提问
@@ -56,7 +56,7 @@
 
 | 位置 | 为什么留下 |
 | --- | --- |
-| `apps/desktop/app/core/window-manager.js` — `closeWindow`、`quitApp`、`prepareFinderModeForApp`；`apps/desktop/app/features/teachtext-accessories.js` — `closeTeachTextDocumentTab`；`apps/desktop/app/core/workspace-profile.js` — `exitWritingStudio` | TeachText 有未保存修改：保存 / 不保存 / 取消是作者的选择，回车默认落在取消 |
+| `apps/desktop/app/core/window-manager.js` — `closeWindow`、`quitApp`、`prepareFinderModeForApp`；`packages/desk-islands/src/windows/teachtext/window.ts` — `closeTeachTextDocumentTab`；`apps/desktop/app/core/workspace-profile.js` — `exitWritingStudio` | TeachText 有未保存修改：保存 / 不保存 / 取消是作者的选择，回车默认落在取消 |
 | `apps/desktop/app/core/window-manager.js` — `restartSystem` 保存失败 | 桌面写不进状态，这时重载等于丢掉它 |
 | `apps/desktop/app/core/desktop-runtime.js` — 清空废纸篓、抹掉项目硬盘、重置系统 | 永久移除，没有撤销 |
 | `apps/desktop/app/features/micropolis.js` — 删除城市，以及三个新建城市命令 | “当前城市未保存的进度会丢失” |
@@ -77,7 +77,7 @@
 | --- | --- |
 | `apps/desktop/app/core/modal.js` — `showInputDialog` 与桌面的表单窗口（`startup-settings-modal`、`new-project-disk-modal`、`app-input-modal`、`public-verification-modal`、`erase-disk-modal` 预览） | 它们收集桌面编不出来的名字、路径、口令与设置 |
 | `apps/desktop/app/core/external-drop.js` | “读取这个网址的正文，还是保留它的文字？”——两种结果不同，其中一种会去取远程页面 |
-| `apps/desktop/app/features/clio-paint.js` 与 `apps/desktop/app/features/teachtext-accessories.js` — 云端读取确认 | 作者自己的材料要离开本机 |
+| `apps/desktop/app/features/clio-paint.js` 与 `packages/desk-islands/src/windows/teachtext/window.ts` — 云端读取确认 | 作者自己的材料要离开本机 |
 | `apps/desktop/app/core/desktop-runtime.js` — `setStartupEnvironmentPreference` | 要重启才能换启动环境 |
 | `apps/desktop/app/features/documents-chat.js` — `configureSkillAutoCall`、`confirmSuggestedProjectSkill` | 授予某个 Skill 对项目的常驻权限 |
 | `apps/desktop/app/features/guest-tools.js` — 换桌面名字、采用访客审阅、执行访客意图 | 换名字会让作者已发出的所有邀请失效；采用会写入审阅记录并把回执标记为已接受；执行等于作者自己发起 |

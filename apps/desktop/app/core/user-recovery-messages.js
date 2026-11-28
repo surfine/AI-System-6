@@ -1,6 +1,8 @@
+// @ts-check
 // Consumer-facing failures are a pair: what happened, then what to do next.
 // Diagnostics keep the original exception in the console, not in product UI.
 
+/** @type {any} */
 const userRecoveryMessageKeys = Object.freeze({
   cloudConnection: Object.freeze({
     message: "cloud_connection_failed_message",
@@ -16,9 +18,10 @@ const userRecoveryMessageKeys = Object.freeze({
   }),
 });
 
+/** @param {any} [kind] */
 function userRecoveryMessage(kind) {
   const entry = userRecoveryMessageKeys[kind];
-  return entry ? `${t(entry.message)} ${t(entry.action)}` : "";
+  return entry ? `${tr(entry.message)} ${tr(entry.action)}` : "";
 }
 
 window.AISystem6UserRecoveryMessages = Object.freeze({

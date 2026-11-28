@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>外观与样式 · AI System 6 App SDK</title>
+<link rel="canonical" href="https://aisystem6.aaronlau.me/sdk/styling.zh-CN">
+<link rel="alternate" type="text/markdown" href="styling.zh-CN.md">
+<link rel="alternate" hreflang="en" href="styling.html">
+<link rel="icon" href="../img/app-icon-192.png">
+<link rel="stylesheet" href="sdk.css">
+</head>
+<body>
+<header class="sdk-bar"><a class="sdk-home" href="zh-CN.html">AI System 6 App SDK</a><span class="sdk-links"><a href="styling.zh-CN.md">Markdown 原文</a> · <a href="llms.txt">llms.txt</a> · <a href="styling.html">English</a></span></header>
+<div class="sdk-layout">
+<nav class="sdk-nav" aria-label="SDK 页面"><ul><li><a href="zh-CN.html">总览</a></li><li><a href="getting-started.zh-CN.html">入门</a></li><li><a href="manifest.zh-CN.html">Manifest</a></li><li><a href="bridge.zh-CN.html">桥接</a></li><li><a href="capabilities.zh-CN.html">能力与方法</a></li><li><a href="services.zh-CN.html">服务与上下文</a></li><li><a href="state-and-files.zh-CN.html">状态与文件</a></li><li><a href="styling.zh-CN.html" aria-current="page">外观与样式</a></li><li><a href="publishing.zh-CN.html">发布与检查</a></li></ul></nav>
+<main class="sdk-page">
+<blockquote><p>英文版为准；本说明仅供人类参考。</p></blockquote>
+<h1 id="外观与样式">外观与样式</h1>
+<p>桌面有十二种外观，从 System 6 的单色 Classic 到 Liquid Glass，各有浅色与深色。app 应该在每一种里都看起来属于那里，而不需要知道自己身在哪一种。</p>
+<h2 id="kit-样式表">kit 样式表</h2>
+<p>在自己的样式之前载入 <code>kit.css</code>（从 kit 复制进 app）。它<strong>只用 token</strong>：约一百个 <code>--kit-*</code> 自定义属性（墨色、纸色、窗口背景、字体、控件尺寸、焦点框、按钮颜色等），以及几个使用它们的组件 class：<code>.kit-pane</code>、<code>.kit-button</code>、<code>.kit-link-button</code>、<code>.kit-field</code>、<code>.kit-select-wrap</code>、<code>.kit-list</code>、<code>.kit-list-row</code>、<code>.kit-tabs</code>、<code>.kit-tab</code>、<code>.kit-scroll</code>、<code>.kit-sheet</code>、<code>.kit-hint</code>、<code>.kit-status-bar</code>。</p>
+<p>在桌面里，客户端会在连接时与每次 <code>appearance.changed</code> 时，把桌面解析好的 token 值写到页面根元素上；<code>kit.css</code> 里的后备值就是页面单独运行时的样子。自己的部分也用同样的 token 来写（<code>color: var(--kit-ink)</code>），绝不要用外观选择器。安装进来的沙箱 app 也会按 URL 载入桌面的 kit 样式表与年代字体；桌面以不透明来源需要的 CORS 头送出这些，以及 app 自己的文件。</p>
+<p>客户端还会在 <code>&lt;html&gt;</code> 上设置：<code>data-appearance</code>（外观 id，仅供图片真的必须换的少数情况）、<code>data-color-mode</code>（<code>light</code> 或 <code>dark</code>）、<code>data-touch</code>（触屏时为 <code>true</code>，点击目标请维持 <code>--kit-hit-target</code>）、<code>data-reduced-motion</code>（为 <code>true</code> 时，不做非必要的动画）。</p>
+<p><code>welcome.appearance.oneBit</code> 在单色外观（Classic）中为 true：app 做得到的话，请不用灰阶与彩色来画。</p>
+<h2 id="窗口框归桌面">窗口框归桌面</h2>
+<p>标题栏、菜单栏、警示框、文件选择器与窗口详情栏都由桌面绘制，不在你的页面里。桌面会给每个 app 窗口加上 <code>extracted-app-window</code>、<code>extracted-app-pane</code>、<code>extracted-app-frame</code>，有 <code>statusClass</code> 时再加 <code>extracted-app-status</code>，并让框填满窗格。manifest 的 <code>windowClass</code> 与 <code>paneClass</code> 会加在它们旁边；不需要照抄别的 app 的 class 名。</p>
+<h2 id="造访外观">造访外观</h2>
+<p>预览外观的 app（如 Theme Lab）可以请桌面暂时显示某一种：<code>appearance.visit { theme }</code> → <code>{ theme }</code>；以 <code>appearance.visit { theme: null }</code> 结束造访。</p>
+<h2 id="快照">快照</h2>
+<p>窗口预览与最小化效果会显示每个窗口的画面。桌面看不到框内，所以由 app 交出一张：<code>client.enableSnapshots({ producer: &quot;canvas&quot;, target })</code>。<code>&quot;canvas&quot;</code> 合成 <code>target</code> 底下的 canvas（成本低，适合游戏与绘图）；<code>&quot;dom&quot;</code>（默认）把 DOM 栅格化，较慢，不要用在每帧都变的页面。客户端在首次绘制后、暂停时，以及可见变化后最多每秒一次送出画面，并回应桌面的 <code>window.snapshotRequest</code>。画面从不离开页面，窗口关闭时丢弃。沙箱不改变这件事：桌面看不到框内，但 app 自己的图片以 CORS 送出，画面仍然可以包含它们。</p>
+</main>
+</div>
+</body>
+</html>

@@ -1,3 +1,4 @@
+// @ts-check
 /* ClioWrite word count (N15b): 编辑 › 字数统计… opens the small System 6
  * windoid that says what the document — or the selection, when there is one —
  * counts: 中文字 · 英文词 · 字符（不含空格）· 段落.
@@ -14,18 +15,19 @@
  * System 6 controls, 1-bit. It holds no model code and changes nothing: a
  * read-only window, closed by its close box.
  */
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
   if (root.AISystem6ClioWriteWordCount) return;
 
-  const tr = (key, ...args) => (typeof root.t === 'function' ? root.t(key, ...args) : key);
+  /** @param {any} [key] @param {...any} args */
+  const tr = (key, ...args) => (typeof root.tr === 'function' ? root.tr(key, ...args) : key);
 
   // The caption's own ranges (features/clio-write.js wordCount): U+3400–U+9FFF
   // plus the compatibility ideographs.
   const CJK = /[㐀-鿿豈-﫿]/g;
   const LATIN = /[A-Za-z0-9]+(?:['’][A-Za-z]+)*/g;
 
-  /** One text's counts: each CJK character is one, a Latin word is one, characters are the non-whitespace ones. */
+  /** One text's counts: each CJK character is one, a Latin word is one, characters are the non-whitespace ones.  @param {any} [text] */
   function countText(text) {
     const value = String(text || '');
     return {
@@ -35,7 +37,7 @@
     };
   }
 
-  /** A set of paragraph texts' counts, with the paragraph number itself. */
+  /** A set of paragraph texts' counts, with the paragraph number itself.  @param {any} [texts] */
   function summarize(texts) {
     const list = Array.isArray(texts) ? texts : [];
     const total = { cjk: 0, latin: 0, chars: 0 };
@@ -50,8 +52,10 @@
 
   /* ------------------------------------------------ the paragraphs, minus 删除 */
 
+  /** @param {any} [run] */
   const isDeletedRun = (run) => !!(run && run.rPr && run.rPr.del);
 
+  /** @param {any} [adapter] */
   function modelParagraphs(adapter) {
     const doc = adapter && typeof adapter.document === 'function' ? adapter.document() : null;
     const byId = new Map();
@@ -63,12 +67,12 @@
     return byId;
   }
 
-  /** The prose of one model paragraph: text runs only, deleted revision text left out. */
+  /** The prose of one model paragraph: text runs only, deleted revision text left out.  @param {any} [paragraph] */
   function visibleText(paragraph) {
     if (!paragraph || !Array.isArray(paragraph.runs)) return '';
     return paragraph.runs
-      .filter((run) => run && run.t === 'text' && !isDeletedRun(run))
-      .map((run) => String(run.text || ''))
+      .filter((/** @type {any} */ run) => run && run.t === 'text' && !isDeletedRun(run))
+      .map((/** @type {any} */ run) => String(run.text || ''))
       .join('');
   }
 
@@ -79,6 +83,9 @@
    * text inside the range takes its columns but not its words), or the covered
    * paragraphs whole, the way the surface itself models a multi-paragraph
    * selection.
+   * @param {any} [paragraph]
+   * @param {any} [from]
+   * @param {any} [to]
    */
   function rangeText(paragraph, from, to) {
     let at = 0;
@@ -94,6 +101,7 @@
     return out;
   }
 
+  /** @param {any} [adapter] @param {any} [caret] */
   function countTexts(adapter, caret) {
     if (!adapter || typeof adapter.paragraphs !== 'function') return { texts: [], selected: false };
     const byId = modelParagraphs(adapter);
@@ -107,13 +115,13 @@
             selected: true,
           };
         }
-        return { texts: ids.map((id) => visibleText(byId.get(id))), selected: true };
+        return { texts: ids.map((/** @type {any} */ id) => visibleText(byId.get(id))), selected: true };
       }
     }
-    return { texts: adapter.paragraphs().map((view) => visibleText(byId.get(String(view.id)))), selected: false };
+    return { texts: adapter.paragraphs().map((/** @type {any} */ view) => visibleText(byId.get(String(view.id)))), selected: false };
   }
 
-  /** The whole answer at once: the counts, and whether they spoke about a selection. */
+  /** The whole answer at once: the counts, and whether they spoke about a selection.  @param {any} [adapter] @param {any} [caret] */
   function countsOf(adapter, caret) {
     const { texts, selected } = countTexts(adapter, caret);
     return { counts: summarize(texts), selected };
@@ -121,8 +129,10 @@
 
   /* ------------------------------------------------------------- the windoid */
 
+  /** @type {any} */
   let open = null; // { handle, ctx, doc, pane } while the windoid is up
 
+  /** @param {any} [n] */
   function fmt(n) {
     const lang = typeof root.currentLanguage === 'string' && root.currentLanguage === 'zh' ? 'zh-CN' : 'en-US';
     try {
@@ -132,6 +142,7 @@
     }
   }
 
+  /** @param {any} [doc] @param {any} [tag] @param {any} [props] @param {any} [children] */
   function h(doc, tag, props = {}, children = []) {
     const node = doc.createElement(tag);
     for (const [key, value] of Object.entries(props)) {
@@ -140,7 +151,7 @@
       else if (key === 'class') node.className = value;
       else node.setAttribute(key, value === true ? '' : String(value));
     }
-    for (const child of [].concat(children)) if (child != null) node.append(child.nodeType ? child : doc.createTextNode(String(child)));
+    for (const child of /** @type {any[]} */ ([]).concat(children)) if (child != null) node.append(child.nodeType ? child : doc.createTextNode(String(child)));
     return node;
   }
 
@@ -159,6 +170,7 @@
   /** ctx: { session, doc, pane, … } — the same handover ClioWrite gives the revisions windoid. */
   // D2: drawn into the window's 旁注栏 (ctx.panel) when it hands one over; the
   // floating windoid is the fallback.
+  /** @param {any} [ctx] */
   function openWindoid(ctx) {
     const write = root.AISystem6ClioWrite;
     const createWindoid = write && typeof write.createWindoid === 'function' ? write.createWindoid : null;
@@ -185,6 +197,7 @@
     open: openWindoid,
     // Without a handover the windoid redraws the context it holds; with one
     // (a document rebind) it re-reads the new document. Closed, both are no-ops.
+    /** @param {any} [ctx] */
     refresh(ctx) { if (ctx && open) open.ctx = ctx; draw(); },
     close,
     // The counting itself, held by contract: pure functions over text, and the

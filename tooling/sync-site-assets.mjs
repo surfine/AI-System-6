@@ -107,6 +107,23 @@ for (const file of ["app-icon-180.png", "app-icon-192.png"]) {
   }
 }
 
+// The Classic faces (Chicago, ChiKareGo2, Monaco): the app, the site and the
+// blog draw the same bytes, and the source is the vendor/system.css-reference
+// submodule at its pinned commit (owner ruling 6, 2026-11-22,
+// internal/plans/CLIO-UNIFY-WORKLINE-2026-11-22.md). Asap is Platinum's own
+// subset and stays outside this check.
+const classicFontDir = path.join(repoRoot, "vendor", "system.css-reference", "fonts");
+for (const file of ["ChicagoFLF.woff2", "ChiKareGo2.woff2", "monaco.woff2"]) {
+  const from = path.join(classicFontDir, file);
+  if (!existsSync(from)) { missing.push(`vendor/system.css-reference/fonts/${file} (git submodule update --init --recursive)`); continue; }
+  const to = path.join(repoRoot, "site", "fonts", file);
+  if (checkOnly) {
+    if (!filesMatch(from, to)) drift.push(path.relative(repoRoot, to));
+  } else {
+    copyFileSync(from, to);
+  }
+}
+
 if (missing.length) {
   console.error("sync-site-assets: missing sources:\n  " + missing.join("\n  "));
   process.exit(1);
@@ -129,6 +146,6 @@ for (const era of Object.keys(SITE_ICON_ERAS)) {
   }
 }
 console.log(
-  `sync-site-assets: ${checkOnly ? "verified" : "synced"} ${SITE_ICON_NAMES.length} icons × ${Object.keys(SITE_ICON_ERAS).length} eras` +
+  `sync-site-assets: ${checkOnly ? "verified" : "synced"} ${SITE_ICON_NAMES.length} icons × ${Object.keys(SITE_ICON_ERAS).length} eras, 3 Classic fonts` +
   (checkOnly ? "" : ` → ${total} files, ${(bytes / 1024).toFixed(0)} KB`)
 );

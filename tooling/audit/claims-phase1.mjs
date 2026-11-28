@@ -239,8 +239,8 @@ claim("CLAUDE:verify:floppy writes site/data/floppy-budget.json", () => {
   const src = read("tooling/verify-floppy-budget.mjs");
   return { ok: /floppy-budget\.json/.test(src) };
 });
-claim("CLAUDE:IndexedDB database name ai-system-6-db", () => {
-  const hits = grep("ai-system-6-db", ["apps/desktop/app", "apps/desktop/app.js"]);
+claim("CLAUDE:IndexedDB database name ai-system-6-store", () => {
+  const hits = grep("ai-system-6-store", ["apps/desktop/app", "apps/desktop/app.js"]);
   return { ok: hits.length > 0, detail: hits.slice(0, 3).join(", ") };
 });
 
@@ -292,7 +292,7 @@ for (const path of [
   "internal/agents/CLAUDE.full.md",
   "internal/agents/CROSS-CLIENT-HANDOFF.md",
   "internal/agents/J-SPACE-METHOD.md",
-  "internal/agents/GOLDEN-GATE-HANDOFF.md",
+  "internal/archive/agents/handoffs/GOLDEN-GATE-HANDOFF.md",
   "internal/agents/lessons.py",
   "internal/operations/REPO-RUNBOOK.md",
   "internal/operations/RELEASE.md",
@@ -471,8 +471,8 @@ claim("product:server has no database driver dependency", () => {
   const drivers = Object.keys(deps).filter((name) => /sqlite|postgres|mysql|mongo|prisma|knex/i.test(name));
   return { ok: drivers.length === 0, detail: drivers.join(", ") };
 });
-claim("product:IndexedDB name lives in app/core/config.js", () => ({
-  ok: read("apps/desktop/app/core/config.js").includes('indexedDbName: "ai-system-6-db"'),
+claim("product:IndexedDB name lives in the storage port", () => ({
+  ok: read("apps/desktop/app/core/storage-port.js").includes('"ai-system-6-store"'),
 }));
 claim("product:naming pairs present in translation files", () => ({
   ok: namingPairs.every(([en, zh]) => enSource.includes(en) && zhSource.includes(zh)),

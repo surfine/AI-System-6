@@ -31,7 +31,7 @@ const MAX_TOL = 70; // single-cell luminance diff allowed
 // (synchronous render → readable pixels), and downsamples to a 24x16 luma grid.
 const CAPTURE_EXPR = `(async () => {
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-  if (typeof ensureLiquidCoverModule === "function") await ensureLiquidCoverModule();
+  if (typeof window.AISystem6LazyLoader?.ensureLiquidCoverModule === "function") await window.AISystem6LazyLoader.ensureLiquidCoverModule();
   window.AISystem6LiquidCover.open(); await sleep(500);
   const set=(id,v)=>{const e=document.querySelector(id);if(e){e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));}};
   const a169=[...document.querySelectorAll('#liquid-cover-app .lc-aspect button')].find(b=>b.dataset.k==='16:9'); if(a169) a169.click();

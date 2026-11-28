@@ -9,6 +9,12 @@ const test = createFeatureTest("window-resource-growth");
 
 const vmw = createAppBootVm();
 const run = (code) => vmw.run(code);
+// Let the boot steps run before the cycles. They load lazy modules of their
+// own (the alarm clock's one-second check), and a resource that belongs to
+// boot landing between two cycles is not a resource an open/close added. On a
+// slower boot (the P3 eager bundles) it landed between the last two cycles and
+// read as growth (ticket 2, batch 5).
+await vmw.settleBoot();
 
 run(`
   // Count what is still LIVE, not what has ever been created: a one-shot timer
@@ -53,7 +59,7 @@ const cycles = await run(`
     // close box that hides it. Re-mounting an application directly asks for
     // the write lease again, which is not something a window does.
     for (let round = 0; round < 4; round += 1) {
-      await handleAction("open-calculator");
+      await AISystem6Actions.handleAction("open-calculator");
       await Promise.resolve();
       samples.push(window.__counts());
       document.querySelector('[data-window="calculator"] .close-box')

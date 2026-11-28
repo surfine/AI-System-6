@@ -1,3 +1,4 @@
+// @ts-check
 // Shared Wasm / immersive-host honesty contract (calm-desktop v223).
 //
 // Measurable attributes on a host window:
@@ -13,7 +14,7 @@
 // payloads only inside their own lazy iframe/shell.
 //
 // Goal #8 DOOM first-gate: Aaron may authorize brief §2 to run §7 against
-// existing assets/doom/* only — never download engines or raise floppyBudgetBytes.
+// existing apps/doom/* only — never download engines or raise floppyBudgetBytes.
 // See calm-desktop evidence/wasm-engine-auth-brief-v229-*.
 
 (function installWasmHostContract(global) {
@@ -21,15 +22,18 @@
 
   const HOSTS = Object.freeze(["idle", "loading", "ready", "fail", "crash"]);
 
+  /** @param {any} [value] */
   function normalizeHost(value) {
     const host = String(value || "idle");
     return HOSTS.includes(host) ? host : "idle";
   }
 
+  /** @param {any} [host] */
   function isSuccessHost(host) {
     return normalizeHost(host) === "ready";
   }
 
+  /** @param {any} [win] @param {any} [options] */
   function apply(win, options = {}) {
     if (!win || typeof win !== "object") return null;
     const host = normalizeHost(options.host);
@@ -61,6 +65,7 @@
     };
   }
 
+  /** @param {any} [win] @param {any} [phase] @param {any} [options] */
   function syncFromPhase(win, phase, options = {}) {
     const map = options.phaseMap || {
       idle: "idle",

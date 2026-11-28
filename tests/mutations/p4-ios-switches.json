@@ -1,0 +1,81 @@
+{
+ "about": "Owner/acceptance ruling 2026-11-28: iOS app switches in Control Panel > General. Each mutation must turn tests/features/ios-app-switches red.",
+ "mutations": [
+  {
+   "id": "gpl-row-enabled",
+   "file": "apps/desktop/app/features/ios-app-switches.js",
+   "from": "    input.disabled = disabled;\n",
+   "to": "    input.disabled = false;\n",
+   "test": "node tests/features/ios-app-switches.test.mjs",
+   "expect": "NO  ios-app-switches: a GPL app is listed"
+  },
+  {
+   "id": "gpl-reason-hidden",
+   "file": "apps/desktop/app/features/ios-app-switches.js",
+   "from": "      wrap.append(why);\n",
+   "to": "",
+   "test": "node tests/features/ios-app-switches.test.mjs",
+   "expect": "NO  ios-app-switches: a GPL app is listed"
+  },
+  {
+   "id": "gpl-rows-dropped",
+   "file": "apps/desktop/app/features/ios-app-switches.js",
+   "from": "      ...state.unavailable.map((/** @type {any} */ entry) => row(entry, false, true, reasonOf(entry))),\n",
+   "to": "",
+   "test": "node tests/features/ios-app-switches.test.mjs",
+   "expect": "NO  ios-app-switches: General holds one row per app"
+  },
+  {
+   "id": "switch-not-copied",
+   "file": "apps/desktop/app/features/ios-app-switches.js",
+   "from": "      writeCopy([...off]);\n      api.restart();",
+   "to": "      api.restart();",
+   "test": "node tests/features/ios-app-switches.test.mjs",
+   "expect": "NO  ios-app-switches: switching an app off"
+  },
+  {
+   "id": "failure-keeps-new-state",
+   "file": "apps/desktop/app/features/ios-app-switches.js",
+   "from": "      input.checked = !on;\n",
+   "to": "",
+   "test": "node tests/features/ios-app-switches.test.mjs",
+   "expect": "NO  ios-app-switches: a refused switch"
+  },
+  {
+   "id": "drift-not-resynced",
+   "file": "apps/desktop/app/features/ios-app-switches.js",
+   "from": "    if (JSON.stringify(off) !== JSON.stringify(readCopy())) {",
+   "to": "    if (false) {",
+   "test": "node tests/features/ios-app-switches.test.mjs",
+   "expect": "NO  ios-app-switches: a copy that drifted"
+  },
+  {
+   "id": "admissions-ignore-switches",
+   "file": "apps/desktop/app/core/app-admissions.js",
+   "from": "      ...iosSwitchedOff(),\n",
+   "to": "",
+   "test": "node tests/features/ios-app-switches.test.mjs",
+   "expect": "NO  ios-app-switches: on iOS an app switched off"
+  },
+  {
+   "id": "switches-apply-off-ios",
+   "file": "apps/desktop/app/core/app-admissions.js",
+   "from": "    if (window.AISystem6NativeShell?.platform !== \"ios\") return [];\n",
+   "to": "",
+   "test": "node tests/features/ios-app-switches.test.mjs",
+   "expect": "NO  ios-app-switches: on iOS an app switched off"
+  },
+  {
+   "id": "control-panel-hook-removed",
+   "file": "apps/desktop/app/core/persistence-status.js",
+   "from": "    window.AISystem6LazyLoader.ensureIosAppSwitchesModule().then(() => window.AISystem6IosAppSwitches?.show(), () => {});\n",
+   "to": "",
+   "before": [
+    "npm run build:pages-static",
+    "node tooling/build-ios-web-payload.mjs"
+   ],
+   "test": "tooling/ios-routes/test-sim.sh 'iPhone 18 Pro' -only-testing:AISystem6ShellTests/AppSwitchesTests",
+   "expect": "TEST FAILED"
+  }
+ ]
+}

@@ -64,7 +64,7 @@ try {
     let settled = "pending";
     void page.evaluate((name) => {
       window.__probeSettled = "pending";
-      void handleAction(name).then(
+      void window.AISystem6Actions.handleAction(name).then(
         () => { window.__probeSettled = "resolved"; },
         (error) => { window.__probeSettled = `rejected:${error?.message || error}`; }
       );
@@ -93,7 +93,7 @@ try {
     }
     // Leave the desk as it was for the next row: close what just opened.
     for (const name of appeared) {
-      await page.evaluate((windowName) => closeWindow(windowName, true), name).catch(() => {});
+      await page.evaluate((windowName) => window.AISystem6WindowManager.closeWindow(windowName, true), name).catch(() => {});
     }
     await page.waitForTimeout(120);
   }

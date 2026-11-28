@@ -1,3 +1,4 @@
+// @ts-check
 // Lazy feature module: video-transcript.
 
 (function initVideoTranscriptModule() {
@@ -8,10 +9,12 @@
     paragraphFields: Object.freeze(["id", "timeStart", "timeEnd", "blockIds", "text"]),
   });
 
+  /** @param {any} [value] */
   function asArray(value) {
     return Array.isArray(value) ? value : [];
   }
 
+  /** @param {any} [raw] @param {any} [fallbackSourceName] */
   function normalizeVideoTranscriptSource(raw, fallbackSourceName = "") {
     if (!raw || raw.type === "video_transcript") {
       const blocks = asArray(raw?.blocks)
@@ -42,12 +45,14 @@
     return null;
   }
 
+  /** @param {any} [value] */
   function srtTimeToSeconds(value) {
     const match = String(value || "").trim().match(/^(\d{2}):(\d{2}):(\d{2}),(\d{3})$/);
     if (!match) return 0;
     return (Number(match[1]) * 3600) + (Number(match[2]) * 60) + Number(match[3]) + (Number(match[4]) / 1000);
   }
 
+  /** @param {any} [value] */
   function compactSrtTime(value) {
     const match = String(value || "").trim().match(/^(?:(\d{2}):)?(\d{2}):(\d{2}),\d{3}$/);
     if (!match) return String(value || "");
@@ -58,10 +63,13 @@
     return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   }
 
+  /** @param {any} [rawText] */
   function parseSrtBlocks(rawText) {
     const normalized = String(rawText || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/^\uFEFF/, "");
+    /** @type {any} */
     const blocks = [];
     normalized.split(/\n{2,}/).forEach((chunk, chunkIndex) => {
+      /** @type {any} */
       const lines = chunk.trim().split("\n").map((line) => line.trimEnd()).filter((line) => line.trim());
       if (lines.length < 2) return;
       const number = /^\d+$/.test(lines[0].trim()) ? Number(lines.shift().trim()) : chunkIndex + 1;
@@ -80,8 +88,11 @@
     return blocks;
   }
 
+  /** @param {any} [blocks] */
   function buildTranscriptParagraphs(blocks) {
+    /** @type {any} */
     const paragraphs = [];
+    /** @type {any} */
     let current = null;
     const sentenceBreak = /[.!?。！？…」』”）)]$/u;
     const softBreak = /[,，;；:：]$/u;
@@ -97,7 +108,7 @@
       current = null;
     };
 
-    blocks.forEach((block) => {
+    blocks.forEach((/** @type {any} */ block) => {
       const text = String(block.text || "").replace(/\s+/g, " ").trim();
       if (!text) return;
       const startSeconds = srtTimeToSeconds(block.start);
@@ -128,12 +139,14 @@
     return paragraphs;
   }
 
+  /** @param {any} [paragraph] */
   function transcriptParagraphText(paragraph) {
     const start = compactSrtTime(paragraph.timeStart || paragraph.start || "");
     const end = compactSrtTime(paragraph.timeEnd || paragraph.end || "");
     return `[${start}-${end}] ${paragraph.text || ""}`.trim();
   }
 
+  /** @param {any} [rawSrt] @param {any} [sourceName] */
   function buildVideoTranscriptSource(rawSrt, sourceName = "") {
     const blocks = parseSrtBlocks(rawSrt);
     if (!blocks.length) return null;
@@ -148,6 +161,7 @@
     };
   }
 
+  /** @param {any} [selection] @param {any} [root] */
   function getParagraphForSelection(selection, root) {
     if (!selection?.rangeCount || !root) return null;
     const range = selection.getRangeAt(0);

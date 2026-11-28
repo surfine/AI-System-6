@@ -4,6 +4,7 @@
 // no credentials, endpoints, document bodies, or lease-owner identifiers.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clio-provider-resolver");
@@ -81,12 +82,12 @@ test.assertNotMatches(resolver, /localStorage|indexedDB/i, "the resolver persist
 
 test.assertMatches(
   chatMessages,
-  /if \(!clioTalkModelReady\(\)\) \{\s*\n\s*setStatus\(t\("clio_provider_resolving_status"\)\);\s*\n\s*await window\.AISystem6ClioProvider\?\.resolve\?\.\(\{ reason: "submit" \}\);/,
+  /if \(!clioTalkModelReady\(\)\) \{\s*\n\s*setStatus\(tr\("clio_provider_resolving_status"\)\);\s*\n\s*await window\.AISystem6ClioProvider\?\.resolve\?\.\(\{ reason: "submit" \}\);/,
   "sending waits for the resolver rather than demanding API setup first"
 );
 test.assertMatches(
   chatMessages,
-  /if \(!clioTalkModelReady\(\)\) \{\s*\n\s*setStatus\(t\("clio_model_required_status"\)\);\s*\n\s*syncClioTalkModelAvailability\(\);\s*\n\s*return;/,
+  /if \(!clioTalkModelReady\(\)\) \{\s*\n\s*setStatus\(tr\("clio_model_required_status"\)\);\s*\n\s*syncClioTalkModelAvailability\(\);\s*\n\s*return;/,
   "a failed resolution returns before the composer text is cleared"
 );
 test.assertIncludes(chatMessages, "const canResolve = window.AISystem6ClioProvider?.canAttempt?.() === true;", "Send stays available while a resolution is still possible");
@@ -187,7 +188,8 @@ async function walk({ preference, deviceAvailable, cloud }) {
     cloudConfig: cloud ? { active: true, provider: "p", model: "m" } : { active: false },
     cloudCredentialReady: () => Boolean(cloud),
     cloudCredentialMode: () => "byok",
-  });
+  })
+installTrBridge(context);;
   vm.runInContext(resolver, context);
   return window.AISystem6ClioProvider.resolve({ force: true });
 }

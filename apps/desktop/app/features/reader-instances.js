@@ -1,3 +1,4 @@
+// @ts-check
 // Reader's second window (P1): a READ-ONLY view of the same document.
 //
 // The ruling (§9C) is that Reader opens the first multi-instance kind because
@@ -21,7 +22,7 @@
 //    fresh view wears the same cloth.
 //
 // Lazily loaded by the identity layer (window-instances.js), which hands the
-// element to openWindow(kind, { instance }) afterwards — so placement, focus,
+// element to window.AISystem6WindowManager.openWindow(kind, { instance }) afterwards — so placement, focus,
 // chrome and the session record are the same path the main instance takes.
 
 (() => {
@@ -29,9 +30,10 @@
   window.AISystem6ReaderInstancesLoaded = true;
 
   function readOnlyNote() {
-    return typeof t === "function" ? t("reader_read_only_view") : "Read-only view";
+    return typeof tr === "function" ? tr("reader_read_only_view") : "Read-only view";
   }
 
+  /** @param {any} [page] */
   function documentHeader(page) {
     const header = document.createElement("header");
     header.className = "reader-document-header";
@@ -48,16 +50,18 @@
   // The page's body. `readerBodyMarkdown` is the Reader's own rule for
   // dropping a duplicated title line, and `markdownToSystemHtml` is the shared
   // renderer — the view shows exactly what the main instance shows.
+  /** @param {any} [page] */
   function documentBody(page) {
     const body = document.createElement("div");
     body.className = "reader-body-content";
-    const markdown = typeof readerBodyMarkdown === "function" ? readerBodyMarkdown(page) : String(page.text || "");
+    const markdown = typeof window.AISystem6Reader?.readerBodyMarkdown === "function" ? window.AISystem6Reader.readerBodyMarkdown(page) : String(page.text || "");
     body.innerHTML = markdownToSystemHtml(markdown);
     return body;
   }
 
   // build(kind, instanceId) -> the window element, hidden and unwired. The
-  // identity layer stamps data-window-instance; openWindow then reveals it.
+  // identity layer stamps data-window-instance; window.AISystem6WindowManager.openWindow then reveals it.
+  /** @param {any} [kind] @param {any} [instanceId] */
   function build(kind, instanceId) {
     const shell = window.AISystem6ApplicationShell?.createWindow;
     if (typeof shell !== "function") return null;
@@ -69,7 +73,7 @@
       instance: instanceId,
       windowClass: "reader-window",
       labelledBy: `reader-${instanceId}-title`,
-      title: typeof t === "function" ? t("reader") : "Reader",
+      title: typeof tr === "function" ? tr("reader") : "Reader",
       paneClass: "reader-pane",
     });
     if (!win) return null;
@@ -82,9 +86,16 @@
       content.append(documentHeader(page), documentBody(page));
     } else {
       const note = document.createElement("div");
-      note.className = "empty-folder-note";
-      note.textContent = typeof t === "function" ? t("reader_empty_hint") : "";
       content.append(note);
+      if (typeof paintDeskIsland === "function") {
+        paintDeskIsland("projectDiskEmpty", note, {
+          message: String(typeof tr === "function" ? tr("reader_empty_hint") : ""),
+          className: "empty-folder-note",
+        });
+      } else {
+        note.className = "empty-folder-note";
+        note.textContent = typeof tr === "function" ? tr("reader_empty_hint") : "";
+      }
     }
     pane.append(content);
     return win;

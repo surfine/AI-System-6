@@ -5,6 +5,7 @@
 // suggestions are bounded, local and dismissible (no global suggestion hub),
 // and labels never fake a probability. Drives the REAL lazy module.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("open-questions-s03");
@@ -12,7 +13,8 @@ const source = read("app/features/open-questions.js");
 
 const context = { console, String, Number, JSON, Math, Array, Object, Set, Error, Boolean, Promise, Date };
 context.globalThis = context; context.window = context;
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 vm.runInContext(source, context, { filename: "open-questions.vm.js" });
 const api = context.window.AISystem6OpenQuestions;
 test.assert(!!api && api.STATUSES.join(",") === "open,partly-answered,resolved,withdrawn",
@@ -90,13 +92,71 @@ test.assert(api.statusLabel("partly-answered", "zh") === "部分解答"
 // registered where dispatch looks, the editor menu offers it, the list
 // badge reads the lazy label, and the module is lazily registered.
 const actions = read("app/core/actions.js");
-test.assert(actions.includes('"scrapbook-mark-open-question": () => markSelectedScrapAsOpenQuestion()'),
+test.assert(actions.includes('"scrapbook-mark-open-question": () => window.AISystem6Scrapbook.markSelectedScrapAsOpenQuestion()'),
   "the mark action is registered in the application handler map");
-const scrapbook = read("app/features/scrapbook.js");
-test.assert(scrapbook.includes("markSelectedScrapAsOpenQuestion")
-  && scrapbook.includes("window.AISystem6OpenQuestions?.markScrap?.(")
-  && scrapbook.includes("window.AISystem6OpenQuestions?.statusLabel?.("),
-  "the scrapbook delegates marking to the lazy module and reads its label");
+{
+  // The scrapbook, booted: marking goes through the lazy module, and the list
+  // badge wears the module's own label.
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  // No preload: the first click of a session has to wait for the lazy module.
+  const marked = JSON.parse(await vmw.run(`(async () => {
+    const now = "2026-11-20T00:00:00.000Z";
+    scraps.push(
+      { id: "oq1", projectId: activeProjectId, title: "Plain clip", body: "报告把两期预算合并计算。", tags: [], createdAt: now, updatedAt: now, stack: "all" },
+      { id: "oq2", projectId: activeProjectId, title: "Parked", body: "pq", tags: [], createdAt: now, updatedAt: now, stack: "all", noteKind: "open-question", status: "partly-answered" },
+      { id: "oq3", projectId: activeProjectId, title: "Ordinary", body: "plain body", tags: [], createdAt: now, updatedAt: now, stack: "all" },
+    );
+    window.AISystem6WindowManager.openWindow("scrapbook");
+    selectedScrapStack = "all";
+    selectedScrapId = "oq1"; selectedScrapIds.clear(); selectedScrapIds.add("oq1");
+    await window.AISystem6Scrapbook.markSelectedScrapAsOpenQuestion();
+    const after = scraps.find((item) => item.id === "oq1");
+    const badges = Array.from(document.querySelectorAll("#scrap-list .scrap-question-badge")).map((el) => [el.dataset.questionStatus, el.textContent]);
+    const plainBadge = Array.from(document.querySelectorAll("#scrap-list button")).some((el) => el.textContent.includes("Ordinary") && el.querySelector(".scrap-question-badge"));
+    return JSON.stringify({ noteKind: after.noteKind, status: after.status, badges, plainBadge,
+      openLabel: window.AISystem6OpenQuestions.statusLabel("open", currentLanguage), partlyLabel: window.AISystem6OpenQuestions.statusLabel("partly-answered", currentLanguage) });
+  })()`));
+  test.assert(marked.noteKind === "open-question" && marked.status === "open",
+    "the scrapbook delegates marking to the lazy module");
+  test.assert(marked.badges.length === 2
+    && marked.badges.some(([status, text]) => status === "partly-answered" && text === marked.partlyLabel && text !== "")
+    && marked.badges.some(([status, text]) => status === "open" && text === marked.openLabel && text !== "")
+    && marked.plainBadge === false,
+  "the scrapbook list reads the module's label for each question and gives an ordinary scrap no badge");
+}
+{
+  // A module that never arrives must be said out loud: a 404 on the lazy
+  // module used to be swallowed and the click did nothing visible at all.
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  const failed = JSON.parse(await vmw.run(`(async () => {
+    const now = "2026-11-20T00:00:00.000Z";
+    scraps.push({ id: "oq9", projectId: activeProjectId, title: "Broken", body: "x", tags: [], createdAt: now, updatedAt: now, stack: "all" });
+    window.AISystem6WindowManager.openWindow("scrapbook");
+    selectedScrapStack = "all";
+    selectedScrapId = "oq9"; selectedScrapIds.clear(); selectedScrapIds.add("oq9");
+    const saved = window.ensureOpenQuestionsModule;
+    window.ensureOpenQuestionsModule = () => Promise.reject(new Error("404"));
+    const quiet = console.error;
+    let logged = "";
+    console.error = (...args) => { logged = args.map(String).join(" "); };
+    await window.AISystem6Scrapbook.markSelectedScrapAsOpenQuestion();
+    console.error = quiet;
+    window.ensureOpenQuestionsModule = saved;
+    const after = scraps.find((item) => item.id === "oq9");
+    return JSON.stringify({
+      status: document.querySelector("#status")?.textContent || "",
+      marked: after?.noteKind || "",
+      logged,
+    });
+  })()`));
+  test.assert(failed.marked === "", "a failed module load leaves the scrap unmarked");
+  test.assert(/did not load|没有载入/.test(failed.status), `the status bar says the module never loaded (${JSON.stringify(failed.status)})`);
+  test.assert(failed.logged.includes("open-questions"), "and the console keeps the underlying error");
+}
 const indexHtml = read("index.html");
 test.assert(indexHtml.includes('data-action="scrapbook-mark-open-question"'),
   "the editor menu offers the mark action");

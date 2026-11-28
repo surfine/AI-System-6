@@ -7,6 +7,7 @@
 // the real set, when it has been fetched, is checked against well-known ad
 // hosts, ordinary pages that must still load, and a time budget per request.
 import { execFileSync } from "node:child_process";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,7 +18,8 @@ const test = createFeatureTest("browse-filters");
 
 function loadMatcher() {
   const context = { self: {} };
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
   vm.runInContext(readFileSync(join(root, "apps/browse/filter-match.js"), "utf8"), context);
   return context.self.AIS6Filters;
 }
@@ -86,14 +88,15 @@ if (existsSync(join(realSource, "rulesets"))) {
   test.assert(!realBlocked("https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js", "script", "example.com"), "a library from a public CDN still loads");
   test.assert(!realBlocked("https://sspai.com/post/73145", "main_frame", ""), "a Chinese article page still opens");
   // Timed after a warm-up pass, as the worker runs it: the first pass pays for
-  // compiling the expressions. The budget leaves room for a busy machine
-  // running the whole suite in parallel; a regression to scanning every rule
-  // costs several milliseconds and still fails it.
+  // compiling the expressions. Measured as this thread's CPU time, not wall
+  // time, so a machine busy with other work cannot fail it; a regression to
+  // scanning every rule costs several milliseconds of CPU and still fails it.
   const urls = Array.from({ length: 2000 }, (_, i) => `https://host${i % 97}.example${i % 13}.com/path/${i}/file${i % 7}.js?x=${i}`);
   for (const url of urls) realBlocked(url, "script", "page.example");
-  const start = process.hrtime.bigint();
+  const start = process.threadCpuUsage();
   for (const url of urls) realBlocked(url, "script", "page.example");
-  const averageMs = Number(process.hrtime.bigint() - start) / 1e6 / urls.length;
+  const spent = process.threadCpuUsage(start);
+  const averageMs = (spent.user + spent.system) / 1e3 / urls.length;
   test.assert(averageMs < 1.5, `matching takes ${averageMs.toFixed(3)} ms a request on average (budget 1.5 ms)`);
 }
 

@@ -6,6 +6,7 @@
 // never be a second parser for the same shape.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("text-compose");
@@ -28,7 +29,8 @@ test.assertIncludes(source, "runModel", "the model call is injected, never built
 test.assertNotIncludes(source, "fetch(", "text-compose never performs a model call itself");
 test.assertNotIncludes(source, "restoreProtectedRanges(", "text-compose never restores protected text by line position");
 
-const context = vm.createContext({ window: {} });
+const context = vm.createContext({ window: {} })
+installTrBridge(context);;
 vm.runInContext(layersSource, context);
 vm.runInContext(protectedSource, context);
 vm.runInContext(source, context);

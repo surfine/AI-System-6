@@ -27,14 +27,14 @@ test.assertIncludes(windowManager, "clearSessionBootSeen()", "explicit Restart c
 // `await loadDeskState()` line.
 test.assertMatches(
   boot,
-  /await Promise\.race\(\[\s*loadDeskState\(\)/,
+  /await Promise\.race\(\[\s*window\.AISystem6DeskState\.loadDeskState\(\)/,
   "warm boot never skips desk-state load: the restore is raced and awaited"
 );
 test.assert(
   (() => {
     const calls = [];
     const visit = (node) => {
-      if (node.type === "CallExpression" && node.callee?.name === "loadDeskState") calls.push(node);
+      if (node.type === "CallExpression" && (node.callee?.name === "loadDeskState" || node.callee?.property?.name === "loadDeskState")) calls.push(node);
       forEachAstChild(node, visit);
     };
     visit(parseJsSource(boot));

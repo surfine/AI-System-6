@@ -19,6 +19,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("manuscript-sync-keeps-text");
@@ -59,9 +60,15 @@ test.assertNotIncludes(
   // app can see them, which is the condition this contract is about.
   // markdown-outline.js comes first, exactly as config.js's loader orders
   // them: writing-flow's outline rendering calls into the parse/serialise
-  // half that moved out of markdown.js for the floppy budget.
+  // half that moved out of markdown.js for the floppy budget. The Preact
+  // runtime and the TypeScript bundle follow, in the loader's order: the
+  // Outline window lives there, and writing-flow wires it as it loads.
   vmw.run(readFileSync(join(root, "apps/desktop/app/core/markdown-outline.js"), "utf8"));
-  vmw.run(readFileSync(join(root, "apps/desktop/app/features/writing-flow.js"), "utf8"));
+  vmw.run(readFileSync(join(root, "apps/desktop/app/islands/desk-runtime.js"), "utf8"));
+  vmw.run(readFileSync(join(root, "apps/desktop/app/islands/desk-islands.js"), "utf8"));
+  // writing-flow.js keeps its names private behind a wrapper now; the sync under
+  // test is one of them, so the module's own source is evaluated unwrapped.
+  vmw.run(unwrapSeamModule(readFileSync(join(root, "apps/desktop/app/features/writing-flow.js"), "utf8")));
   test.assert(
     typeof ctx.syncProjectOutlineToTeachText === "function",
     "the route module really loaded and the sync under test is reachable",

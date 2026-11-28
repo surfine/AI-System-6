@@ -1,3 +1,4 @@
+// @ts-check
 // Review Desk section layer.
 //
 // The writing-route AI commands (Question Sheet -> Outline, outline critique /
@@ -11,11 +12,9 @@
 //   - getTeachTextSectionBlocks() / getClaimCheckSectionBlocks() split the
 //     manuscript into review sections. updateMenuState() calls them on every
 //     menu open and needs the return value, not a promise.
-//   - renderClaimCheckSections() runs on every TeachText keystroke and on every
-//     Review Desk open. A lazy stub would drag the module in behind ordinary
-//     typing.
-//   - selectedClaimSectionIndex is written by actions.js and translation.js.
-//     A script-scope binding cannot be replaced by a window stub at all.
+//   - selectedClaimSectionIndex is written by the Review Desk window and by
+//     translation.js. A script-scope binding cannot be replaced by a window
+//     stub at all; the window's picker paints through its installed names.
 //   - stripRebuildMarkdownFence() / getRebuildParagraphs() / inferRebuildClaims()
 //     are pure helpers that actions.js and translation.js call inline, and that
 //     two *other* lazy modules (DocMap, Writing Flow) call bare — one lazy
@@ -32,6 +31,10 @@ let selectedClaimSectionIndex = 0;
 // online claim check.
 const onlineClaimPattern = /(\d{4}|\d+%|\d+\s*(?:个|项|种|users?|features?)|宣布|推出|支持|更新|将|首次|available|announced|supports?|will|new\s+features?)/i;
 
+/**
+ * @param {any} markdown
+ * @returns {any}
+ */
 function stripRebuildMarkdownFence(markdown) {
   return String(markdown || "")
     .replace(/^```(?:markdown|md)?\s*/i, "")
@@ -46,6 +49,10 @@ function stripRebuildMarkdownFence(markdown) {
 // so a parse error here stops the whole desk before boot() runs.
 const SENTENCE_END = "。！？.!?";
 
+/**
+ * @param {any} text
+ * @returns {any}
+ */
 function rebuildSentences(text) {
   const parts = [];
   let start = 0;
@@ -61,35 +68,52 @@ function rebuildSentences(text) {
   return parts;
 }
 
+/**
+ * @param {any} text
+ * @returns {any}
+ */
 function getRebuildParagraphs(text) {
   const blocks = String(text || "")
     .split(/\n\s*\n+/)
-    .map((item) => item.replace(/\s+/g, " ").trim())
-    .filter((item) => item.length > 30);
+    .map((/** @type {string} */ item) => item.replace(/\s+/g, " ").trim())
+    .filter((/** @type {string} */ item) => item.length > 30);
 
   if (blocks.length >= 3) return blocks;
 
   return rebuildSentences(String(text || ""))
-    .map((item) => item.replace(/\s+/g, " ").trim())
-    .filter((item) => item.length > 30);
+    .map((/** @type {string} */ item) => item.replace(/\s+/g, " ").trim())
+    .filter((/** @type {string} */ item) => item.length > 30);
 }
 
+/**
+ * @param {any} paragraphs
+ * @returns {any}
+ */
 function inferRebuildClaims(paragraphs) {
   return paragraphs
-    .filter((paragraph) => onlineClaimPattern.test(paragraph))
+    .filter((/** @type {string} */ paragraph) => onlineClaimPattern.test(paragraph))
     .slice(0, 6)
-    .map((paragraph) => shortClaimText(paragraph, currentLanguage === "zh" ? 96 : 140));
+    .map((/** @type {string} */ paragraph) => shortClaimText(paragraph, currentLanguage === "zh" ? 96 : 140));
 }
 
+/**
+ * @param {any} text
+ * @param {any} max
+ * @returns {any}
+ */
 function shortClaimText(text, max = 80) {
   const clean = String(text || "").replace(/\s+/g, " ").trim();
   if (clean.length <= max) return clean;
   return `${clean.slice(0, Math.max(0, max - 1)).trim()}...`;
 }
 
+/**
+ * @param {any} contextItem
+ * @returns {any}
+ */
 function openCitationContextItem(contextItem) {
   if (!contextItem) {
-    setStatus(t("citation_not_found"));
+    setStatus(tr("citation_not_found"));
     return;
   }
 
@@ -98,7 +122,7 @@ function openCitationContextItem(contextItem) {
     selectedScrapIds.clear();
     selectedScrapIds.add(contextItem.id);
     renderScraps();
-    openWindow("scrapbook");
+    window.AISystem6WindowManager.openWindow("scrapbook");
     setStatus(contextSourceLabel(contextItem));
     return;
   }
@@ -120,21 +144,25 @@ function openCitationContextItem(contextItem) {
   if (contextItem.source && contextItem.projectId === activeProjectId) {
     selectedMountedFile = contextItem.source;
     renderMountedTextDisk();
-    openWindow("textDisk");
+    window.AISystem6WindowManager.openWindow("textDisk");
     openMountedTextFile(contextItem.source);
     setStatus(contextSourceLabel(contextItem));
     return;
   }
 
-  setStatus(t("citation_not_found"));
+  setStatus(tr("citation_not_found"));
 }
 
 // Source Registry Open Source uses the same router as recent-context Open Source
 // (openCitationContextItem). Registry rows are not citation context items yet —
 // map them the same way ClioTalk citations do, then hand off.
+/**
+ * @param {any} source
+ * @returns {any}
+ */
 function openRegistrySource(source) {
   if (!source) {
-    setStatus(t("citation_not_found"));
+    setStatus(tr("citation_not_found"));
     return;
   }
   const projectId = activeProjectId;
@@ -161,6 +189,10 @@ function openRegistrySource(source) {
   openCitationContextItem(registryContextItem);
 }
 
+/**
+ * @param {any} ref
+ * @returns {any}
+ */
 function resolveCitationRef(ref) {
   const rawRef = String(ref || "");
   const exact = claimCitationContextItems.find((contextItem) =>
@@ -181,21 +213,26 @@ function resolveCitationRef(ref) {
 
   const match = rawRef.match(/\[([MR])(\d+)\]/i);
   if (!match) return null;
-  const prefix = match[1].toUpperCase();
-  const citationId = `[${prefix}${match[2]}]`;
+  const prefix = String(match[1] || "").toUpperCase();
+  const citationId = `[${prefix}${match[2] || ""}]`;
   const byCitationId = claimCitationContextItems.find((contextItem) =>
     contextItem.citationId === citationId
   );
   if (byCitationId) return byCitationId;
-  const index = parseInt(match[2], 10) - 1;
+  const index = parseInt(String(match[2] || "0"), 10) - 1;
   const contextItems = claimCitationContextItems.filter((contextItem) =>
     prefix === "M" ? contextItem.type === "curated" : contextItem.type === "ranked"
   );
   return contextItems[index] || null;
 }
 
+/**
+ * @param {any} block
+ * @param {any} index
+ * @returns {any}
+ */
 function normalizeReviewSectionBlock(block, index = 0) {
-  const title = String(block?.title || "").trim() || `${t("claim_check_section")} ${index + 1}`;
+  const title = String(block?.title || "").trim() || `${tr("claim_check_section")} ${index + 1}`;
   const source = String(block?.source || block?.sourceMarkdown || "").trim();
   const text = source || [`## ${title}`, block?.body || ""].filter(Boolean).join("\n\n");
   return {
@@ -207,6 +244,10 @@ function normalizeReviewSectionBlock(block, index = 0) {
   };
 }
 
+/**
+ * @param {any} raw
+ * @returns {any}
+ */
 function reviewMarkdownSectionBlocks(raw) {
   const levelTwoBlocks = markdownDocumentSectionBlocks(raw, 2);
   if (levelTwoBlocks.length) return levelTwoBlocks;
@@ -220,6 +261,12 @@ function reviewMarkdownSectionBlocks(raw) {
   return [];
 }
 
+/**
+ * @param {any} line
+ * @param {any} previousLine
+ * @param {any} nextLine
+ * @returns {any}
+ */
 function looksLikePlainReviewHeading(line, previousLine, nextLine) {
   const text = String(line || "").replace(/\s+/g, " ").trim();
   if (!text) return false;
@@ -235,8 +282,13 @@ function looksLikePlainReviewHeading(line, previousLine, nextLine) {
   return /^(?:第.{1,12}[章节]|[一二三四五六七八九十]+[、.]\s*.+|\d+[.)]\s*.+|[\p{L}\p{N}][\p{L}\p{N}\s&/＋+\-—：:·「」《》()（）]{0,31})$/u.test(text);
 }
 
+/**
+ * @param {any} raw
+ * @returns {any}
+ */
 function plainReviewSectionBlocks(raw) {
   const lines = normalizeMarkdownText(raw).split("\n");
+  /** @type {Array<{ index: number, title: string }>} */
   const starts = [];
 
   lines.forEach((line, index) => {
@@ -265,6 +317,10 @@ function plainReviewSectionBlocks(raw) {
   return blocks.length >= 2 ? blocks : [];
 }
 
+/**
+ * @param {any} body
+ * @returns {any}
+ */
 function getTeachTextSectionBlocks(body = teachTextBodyInput?.value || "") {
   const raw = String(body || "").trim();
   if (!raw) return [];
@@ -274,121 +330,30 @@ function getTeachTextSectionBlocks(body = teachTextBodyInput?.value || "") {
 
   if (blocks.length) {
     return blocks
-      .map((block, index) => normalizeReviewSectionBlock(block, index))
-      .filter((block) => block.text);
+      .map((/** @type {any} */ block, /** @type {number} */ index) => normalizeReviewSectionBlock(block, index))
+      .filter((/** @type {any} */ block) => block.text);
   }
 
   return [{
     index: 0,
-    title: markdownDocumentTitle(raw) || t("claim_scope_manuscript"),
+    title: markdownDocumentTitle(raw) || tr("claim_scope_manuscript"),
     body: raw,
     text: raw,
     offset: 0,
   }];
 }
 
+/**
+ * @param {any} body
+ * @returns {any}
+ */
 function getClaimCheckSectionBlocks(body = teachTextBodyInput?.value || "") {
   return getTeachTextSectionBlocks(body);
 }
 
-function revealReviewDeskSection(index = selectedStyleSectionIndex) {
-  if (!reviewDeskBodyInput || getWindow("reviewDesk")?.classList.contains("is-hidden")) return;
-  const source = teachTextBodyInput?.value || "";
-  const sections = getTeachTextSectionBlocks(source);
-  const section = sections[Math.max(0, Math.min(sections.length - 1, Number(index) || 0))];
-  if (!section) return;
-
-  syncReviewDeskFromTeachText({ force: true });
-  reviewDeskBodyInput.classList.remove("is-hidden");
-  reviewDeskPreviewEl?.classList.add("is-hidden");
-  reviewDeskBodyInput.focus({ preventScroll: true });
-  reviewDeskBodyInput.setSelectionRange(0, Math.min(reviewDeskBodyInput.value.length, Math.max(1, section.title.length)));
-  reviewDeskBodyInput.scrollTop = 0;
-  scrollTextareaToOffset(teachTextBodyInput, section.offset || 0);
-}
-
-function selectedClaimCheckSection() {
-  const sections = getClaimCheckSectionBlocks();
-  if (!sections.length) return null;
-  selectedClaimSectionIndex = Math.max(0, Math.min(sections.length - 1, selectedClaimSectionIndex));
-  return sections[selectedClaimSectionIndex];
-}
-
-function renderClaimCheckSections() {
-  if (!claimSectionSelectEl) return;
-  const sections = getClaimCheckSectionBlocks();
-  const previous = selectedClaimSectionIndex;
-  claimSectionSelectEl.replaceChildren();
-
-  if (!sections.length) {
-    selectedClaimSectionIndex = 0;
-    claimSectionSelectEl.disabled = true;
-    [claimSectionPreviousButton, claimSectionNextButton].forEach((button) => {
-      if (button) button.disabled = true;
-    });
-    if (claimSectionMetaEl) claimSectionMetaEl.textContent = t("claim_section_empty");
-    updateReviewDeskStatusTitle?.();
-    return;
-  }
-
-  selectedClaimSectionIndex = Math.max(0, Math.min(sections.length - 1, previous));
-  sections.forEach((section, index) => {
-    const option = document.createElement("option");
-    option.value = String(index);
-    option.textContent = `${index + 1}. ${section.title}`;
-    claimSectionSelectEl.append(option);
-  });
-  claimSectionSelectEl.disabled = false;
-  claimSectionSelectEl.value = String(selectedClaimSectionIndex);
-  [claimSectionPreviousButton, claimSectionNextButton].forEach((button) => {
-    if (button) button.disabled = sections.length < 2;
-  });
-
-  const active = sections[selectedClaimSectionIndex];
-  if (claimSectionMetaEl) {
-    claimSectionMetaEl.textContent = t("claim_section_meta", selectedClaimSectionIndex + 1, sections.length, active.title);
-  }
-  updateReviewDeskStatusTitle?.();
-}
-
-function selectClaimCheckSection(index) {
-  const sections = getClaimCheckSectionBlocks();
-  if (!sections.length) {
-    renderClaimCheckSections();
-    return;
-  }
-  selectedClaimSectionIndex = Math.max(0, Math.min(sections.length - 1, Number.isFinite(index) ? index : 0));
-  selectedStyleSectionIndex = selectedClaimSectionIndex;
-  renderStyleCheckSections();
-  renderClaimCheckSections();
-  revealReviewDeskSection(selectedClaimSectionIndex);
-}
-
-function showAdjacentClaimCheckSection(direction) {
-  const sections = getClaimCheckSectionBlocks();
-  if (!sections.length) {
-    renderClaimCheckSections();
-    return;
-  }
-  const next = selectedClaimSectionIndex + direction;
-  selectClaimCheckSection((next + sections.length) % sections.length);
-}
-
-function setClaimCheckWaiting(message) {
-  claimResultsEl.replaceChildren();
-  const waiting = document.createElement("div");
-  waiting.className = "empty-folder-note";
-  waiting.textContent = message;
-  claimResultsEl.append(waiting);
-  setStatus(message);
-}
-
-// Called from the claim-check stream snapshot and from HKRR review, both of
-// which repaint many times per run: it has to be a plain synchronous repaint.
-function renderClaimCheckDraft(markdown) {
-  if (!claimResultsEl) return;
-  const clean = stripRebuildMarkdownFence(markdown);
-  claimResultsEl.innerHTML = clean.trim()
-    ? markdownToSystemHtml(clean)
-    : `<div class="empty-folder-note">${escapeHtml(t("running_check"))}</div>`;
-}
+// The Review Desk's section picker (its options, its labels, selecting one and
+// revealing it in the body) and the panel the checks stream into moved whole
+// into the Review Desk window
+// (packages/desk-islands/src/windows/review-desk/). What stays here is the
+// synchronous section model above and the claim helpers every module calls;
+// the lazy claim module paints its reports through the installed names.

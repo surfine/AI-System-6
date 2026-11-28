@@ -10,6 +10,7 @@
 // and stopImmediatePropagation honoured); that ordering is the whole point of a gate that sits
 // ahead of the editor's own listeners.
 import vm from "node:vm";
+import { installTrBridge } from "./i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -136,6 +137,7 @@ export async function createQuireEditorVm({ docx, name = "写作.docx" }) {
     return el;
   };
   vm.createContext(context);
+  installTrBridge(context);
   const run = (code) => vm.runInContext(code, context);
   const flush = () => { while (timers.length) timers.shift()(); };
 
@@ -185,7 +187,10 @@ export async function createQuireEditorVm({ docx, name = "写作.docx" }) {
   };
   record.liveAdapter = await openAdapter();
   // D2: the 旁注栏 rides ClioWrite's loader ahead of it (config.js ensureClioWriteModule).
-  load(["app/features/clioworks-rail.js", "app/features/clio-write.js"]);
+  // The ClioWrite window is TypeScript now: its loader line brings its own
+  // bundle in before the installer, and the Preact runtime rides the boot
+  // bundle (stack plan P3).
+  load(["app/islands/desk-runtime.js", "app/islands/desk-clio-write.js", "app/features/clioworks-rail.js", "app/features/clio-write.js"]);
 
   /* -- events -- */
   const make = (type, props = {}) => ({ type, bubbles: true, cancelable: true, eventPhase: 0, defaultPrevented: false, isComposing: false, keyCode: 0, ...props });

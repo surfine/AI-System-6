@@ -3,6 +3,7 @@
 // menus reuse it, and ClioTalk stays summonable but is never the home surface.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("writing-studio-entry");
@@ -29,7 +30,8 @@ const context = vm.createContext({
   isProjectMounted: true,
   teachTextWorkflowState: "",
   getActiveProject: null,
-});
+})
+installTrBridge(context);;
 vm.runInContext(source, context);
 
 const states = {

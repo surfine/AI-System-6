@@ -13,12 +13,14 @@
 // and checks before it trusts them, and this holds the key's three shapes.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("embedding-route");
 const source = read("app/shared/embedding-route.js");
 
-const context = vm.createContext({ window: {} });
+const context = vm.createContext({ window: {} })
+installTrBridge(context);;
 vm.runInContext(source, context);
 const route = context.window.AISystem6EmbeddingRoute;
 test.assert(!!route && typeof route.key === "function", "the embedding route publishes one key decision");

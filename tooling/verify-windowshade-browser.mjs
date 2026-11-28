@@ -19,7 +19,7 @@ const moduleSource = await read("apps/desktop/app/core/windowshade.js");
 const entrySource = await read("apps/desktop/app/core/windowshade-entry.js");
 const cases = JSON.parse(await read("tests/fixtures/windowshade-cases.json"));
 const results = [];
-const prefix = `const api=window.AISystem6WindowShade; const win=getWindow('first');
+const prefix = `const api=window.AISystem6WindowShade; const win=window.AISystem6WindowManager.getWindow('first');
 const check=(condition,message)=>{if(!condition)throw new Error(message);};
 const rect=()=>{const b=win.getBoundingClientRect(),p=win.offsetParent,r=p.getBoundingClientRect();return {left:b.left-r.left-p.clientLeft+p.scrollLeft,top:b.top-r.top-p.clientTop+p.scrollTop,width:b.width,height:b.height}};
 const same=(a,b)=>['left','top','width','height'].every(k=>Math.abs(a[k]-b[k])<1);

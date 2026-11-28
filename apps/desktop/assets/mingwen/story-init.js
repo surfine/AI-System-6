@@ -1,1 +1,0 @@
-window.STORY = PlainRules.createStory();

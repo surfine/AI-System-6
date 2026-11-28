@@ -1,3 +1,4 @@
+// @ts-check
 // Shared Quick Draft workspace contract.
 //
 // The Draft Desk UI and any future migration surface read and write the same
@@ -10,6 +11,7 @@ const HANDS_ON_REVIEW_FORMAT = "hands-on-review";
 const BILI_DYNAMIC_FORMAT = "bili-dynamic";
 const targetFormats = new Set([FIRST_DAY_FORMAT, HANDS_ON_REVIEW_FORMAT, BILI_DYNAMIC_FORMAT]);
 const targetDurations = new Set(["7m", "12m", "140w", "280w", "500w"]);
+/** @type {any} */
 const durationByFormat = {
   [FIRST_DAY_FORMAT]: "7m",
   [HANDS_ON_REVIEW_FORMAT]: "12m",
@@ -44,15 +46,18 @@ const emptyStrategy = Object.freeze({
   adoptionTable: "",
 });
 
+/** @param {any} [object] @param {any} [key] */
 function hasOwnString(object, key) {
   return Object.prototype.hasOwnProperty.call(object || {}, key) && typeof object[key] === "string";
 }
 
+/** @param {any} [value] @param {any} [fallback] */
 function normalizeScenario(value, fallback = FIRST_DAY_FORMAT) {
   if (value === "bili-video" || value === "spoken-outline") return FIRST_DAY_FORMAT;
   return targetFormats.has(value) ? value : (targetFormats.has(fallback) ? fallback : FIRST_DAY_FORMAT);
 }
 
+/** @param {any} [value] @param {any} [format] */
 function normalizeDuration(value, format = FIRST_DAY_FORMAT) {
   const dynamic = normalizeScenario(format) === BILI_DYNAMIC_FORMAT;
   const allowed = dynamic ? ["140w", "280w", "500w"] : ["7m", "12m"];
@@ -66,7 +71,7 @@ function titleFromBody(body = "") {
   const text = String(body || "");
   const heading = text.split(/\r?\n/).find((line) => /^#{1,6}\s+\S/.test(line.trim()));
   const fallback = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)[0] || "";
-  const defaultTitle = typeof t === "function" ? t("quick_draft_title") : "Quick Draft";
+  const defaultTitle = typeof tr === "function" ? tr("quick_draft_title") : "Quick Draft";
   return String(heading || fallback || defaultTitle)
     .replace(/^#{1,6}\s+/, "")
     .replace(/\s+/g, " ")
@@ -165,6 +170,7 @@ function normalizeAnnotations(value = {}, legacy = {}) {
   };
 }
 
+/** @param {any} [entry] @param {any} [index] */
 function normalizeVentEntry(entry, index = 0) {
   if (typeof entry === "string") {
     return {
@@ -183,6 +189,7 @@ function normalizeVentEntry(entry, index = 0) {
   };
 }
 
+/** @param {any} [entry] @param {any} [index] */
 function normalizeQuickDraftVersion(entry, index = 0) {
   const source = entry && typeof entry === "object" ? entry : {};
   return {
@@ -197,6 +204,7 @@ function normalizeQuickDraftVersion(entry, index = 0) {
   };
 }
 
+/** @param {any} [entry] @param {any} [index] */
 function normalizeChatMaterial(entry, index = 0) {
   const source = entry && typeof entry === "object" ? entry : {};
   return {
@@ -231,7 +239,9 @@ function normalizeIntake(value = {}, legacy = {}) {
       .filter((entry) => entry.text.trim()),
     chatMaterials: (Array.isArray(source.chatMaterials) ? source.chatMaterials : legacyChatMaterials)
       .map(normalizeChatMaterial)
-      .filter((entry) => entry.text.trim()),
+      // A picture with no text in it is a material too (a product photo): it is
+      // kept by its handle, not discarded for having no words.
+      .filter((entry) => entry.text.trim() || entry.imageAttachmentId || entry.previewDataUrl),
     stanceCandidates: (Array.isArray(source.stanceCandidates) ? source.stanceCandidates : legacyStanceCandidates)
       .map((item) => String(item || "").trim())
       .filter(Boolean),
@@ -274,9 +284,9 @@ function normalizeQuickDraftWorkspace(value = {}, legacy = {}) {
   };
   const intake = normalizeIntake(source.intake, legacy);
   const migratedDumps = intake.ventLog
-    .filter((entry) => entry.sourceKind === "quick-draft-dump")
-    .map((entry, index) => normalizeQuickDraftVersion(entry, index));
-  intake.ventLog = intake.ventLog.filter((entry) => entry.sourceKind !== "quick-draft-dump");
+    .filter((/** @type {any} */ entry) => entry.sourceKind === "quick-draft-dump")
+    .map((/** @type {any} */ entry, /** @type {any} */ index) => normalizeQuickDraftVersion(entry, index));
+  intake.ventLog = intake.ventLog.filter((/** @type {any} */ entry) => entry.sourceKind !== "quick-draft-dump");
   const explicitVersions = (Array.isArray(source.versions) ? source.versions : []).map(normalizeQuickDraftVersion);
   const versionsById = new Map();
   [...explicitVersions, ...migratedDumps].forEach((version) => {
@@ -304,7 +314,7 @@ function normalizeQuickDraftWorkspace(value = {}, legacy = {}) {
     modelDelivered: String(compositionSource.modelDelivered || ""),
     modelDeliveredAt: String(compositionSource.modelDeliveredAt || ""),
   };
-  const defaultTitle = typeof t === "function" ? t("quick_draft_title") : "Quick Draft";
+  const defaultTitle = typeof tr === "function" ? tr("quick_draft_title") : "Quick Draft";
   const title = String(
     source.title
     || legacy.title
@@ -372,6 +382,7 @@ function normalizeQuickDraftWorkspace(value = {}, legacy = {}) {
 // guard. When the chain is not loaded there is no record to speak for, and the
 // answer is empty rather than a guess — the aliases are a compatibility shim
 // for the active draft's context, not a source of truth.
+/** @param {any} [workspace] */
 function darkroomForWorkspace(workspace = {}) {
   const documentId = String(workspace?.projectDocId || "");
   const projectId = typeof activeProjectId === "string" ? activeProjectId : "";
@@ -384,6 +395,7 @@ function darkroomForWorkspace(workspace = {}) {
     : blank;
 }
 
+/** @param {any} [workspace] */
 function quickDraftAliases(workspace) {
   const setup = workspace.intake?.setup || {};
   const annotations = workspace.intake?.annotations || emptyAnnotations;

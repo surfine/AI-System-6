@@ -1,3 +1,4 @@
+// @ts-check
 // ADHD / I-person journey gates — product landings for calm-desktop harvest O
 // (design map: journey-product-harvest-design.md · v228).
 //
@@ -17,7 +18,7 @@
 // Prefer hardening existing objects over new windows. Shell exclusivity closes
 // sibling journey accessories on summon; session restore may keep several.
 
-(function installJourneyGates(global) {
+(function installJourneyGates(/** @type {any} */ global) {
   "use strict";
 
   // Hold That Thought is the Held view of Stickies ("todo") since 2026-10-31.
@@ -37,23 +38,25 @@
     { gate: "desk", land: "writing-editor", attr: "data-desk-focus" },
   ]);
 
+  /** @param {any} [name] */
   function isJourneyShellWindow(name) {
     return JOURNEY_SHELL_WINDOWS.includes(String(name || ""));
   }
 
+  /** @param {any} [name] */
   function journeyWindowVisible(name) {
-    if (typeof getWindow !== "function") return false;
-    const win = getWindow(name);
+    if (typeof window.AISystem6WindowManager?.getWindow !== "function") return false;
+    const win = AISystem6WindowManager.getWindow(name);
     return !!(win && !win.classList.contains("is-hidden") && !win.classList.contains("is-app-hidden"));
   }
 
   function openJourneyShellName() {
     if (journeyWindowVisible("notificationCenter")) return "notify";
     if (journeyWindowVisible("writingBell") || journeyWindowVisible("todo")) return "da";
-    if (typeof getWindow === "function") {
+    if (typeof window.AISystem6WindowManager?.getWindow === "function") {
       const writing = ["teachText", "questionSheet", "outline", "sectionDrafts", "reviewDesk"]
         .find((name) => {
-          const win = getWindow(name);
+          const win = AISystem6WindowManager.getWindow(name);
           return win && win.classList.contains("is-active") && !win.classList.contains("is-hidden");
         });
       if (writing) return "resume";
@@ -61,16 +64,17 @@
     return "none";
   }
 
+  /** @param {any} [keepName] */
   async function closeSiblingJourneyAccessories(keepName) {
     const keep = String(keepName || "");
     for (const name of JOURNEY_SHELL_WINDOWS) {
       if (name === keep) continue;
       if (!journeyWindowVisible(name)) continue;
-      if (typeof closeWindow === "function") {
+      if (typeof window.AISystem6WindowManager?.closeWindow === "function") {
         try {
-          await closeWindow(name, true);
+          await window.AISystem6WindowManager.closeWindow(name, true);
         } catch {
-          const win = typeof getWindow === "function" ? getWindow(name) : null;
+          const win = typeof window.AISystem6WindowManager?.getWindow === "function" ? AISystem6WindowManager.getWindow(name) : null;
           win?.classList.add("is-hidden");
         }
       }
@@ -102,6 +106,7 @@
     };
   }
 
+  /** @param {any} [el] @param {any} [snapshot] */
   function applyProbe(el, snapshot = readProductGateSnapshot()) {
     if (!el || typeof el.setAttribute !== "function") return snapshot;
     el.setAttribute("data-journey-product", snapshot.product);
@@ -126,6 +131,7 @@
     return applyProbe(desk);
   }
 
+  /** @param {any} [win] @param {any} [name] */
   function markShellWindow(win, name) {
     if (!win || typeof win.setAttribute !== "function") return;
     win.setAttribute("data-journey-shell", "1");

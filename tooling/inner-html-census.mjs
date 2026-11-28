@@ -27,6 +27,8 @@
 
 import { parse } from "acorn";
 import { readFileSync, readdirSync, statSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
+import { transformSync } from "esbuild";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -37,7 +39,34 @@ function dirnameFile() {
 }
 
 const APP_ROOTS = ["apps/desktop/app", "apps/desktop/app.js"];
-const SKIP_DIRS = new Set(["vendor", "generated"]);
+// app/islands/ holds the generated, minified TypeScript bundles: their tagged
+// templates are compiled away, so every site reads as raw there. The windows
+// are counted at their sources instead (packages/desk-islands/src).
+const SKIP_DIRS = new Set(["vendor", "generated", "islands"]);
+const ISLAND_SOURCES = "packages/desk-islands/src";
+
+function collectIslandSources(base, acc = []) {
+  let entries;
+  try {
+    entries = readdirSync(base, { withFileTypes: true });
+  } catch {
+    return acc;
+  }
+  for (const entry of entries) {
+    const path = join(base, entry.name);
+    if (entry.isDirectory()) collectIslandSources(path, acc);
+    else if (entry.isFile() && /\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts")) acc.push(path);
+  }
+  return acc;
+}
+
+/** A .js file as it is; .ts with its types blanked in place; .tsx through esbuild. */
+function readSource(file) {
+  const source = readFileSync(file, "utf8");
+  if (file.endsWith(".tsx")) return transformSync(source, { loader: "tsx", jsx: "transform", jsxFactory: "h", jsxFragment: "Fragment", format: "esm" }).code;
+  if (file.endsWith(".ts")) return stripTypeScriptTypes(source, { mode: "strip" });
+  return source;
+}
 
 function collectFiles(base, acc = []) {
   const basePath = join(base);
@@ -83,13 +112,16 @@ function memberName(node) {
 
 export async function main() {
   const root = join(dirnameFile(), "..");
-  const files = APP_ROOTS.flatMap((base) => collectFiles(join(root, base)));
+  const files = [...APP_ROOTS.flatMap((base) => collectFiles(join(root, base))), ...collectIslandSources(join(root, ISLAND_SOURCES))];
   const byFile = {};
   const totals = { tagged: 0, static: 0, raw: 0, opaque: 0, sites: 0 };
   for (const file of files) {
     let ast;
     try {
-      ast = parse(readFileSync(file, "utf8"), { ecmaVersion: "latest", sourceType: "script" });
+      const source = readSource(file);
+      ast = /\.tsx?$/.test(file)
+        ? parse(source, { ecmaVersion: "latest", sourceType: "module" })
+        : parse(source, { ecmaVersion: "latest", sourceType: "script" });
     } catch {
       continue;
     }

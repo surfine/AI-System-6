@@ -1,3 +1,63 @@
+// @ts-check
+(() => {
+  // Names other files still read as bare globals (see types/seam-exports.d.ts).
+  Object.defineProperty(window, "refs", { get: () => refs, configurable: true });
+  Object.defineProperty(window, "bound", { get: () => bound, set: (value) => { bound = value; }, configurable: true });
+  Object.defineProperty(window, "saveTimer", { get: () => saveTimer, set: (value) => { saveTimer = value; }, configurable: true });
+  Object.defineProperty(window, "pendingQuickDraftCommit", { get: () => pendingQuickDraftCommit, set: (value) => { pendingQuickDraftCommit = value; }, configurable: true });
+  /** @type {any} */ (window).beginQuickDraftRequest = beginQuickDraftRequest;
+  /** @type {any} */ (window).settleQuickDraftRequest = settleQuickDraftRequest;
+  /** @type {any} */ (window).quickDraftRequestTimedOut = quickDraftRequestTimedOut;
+  Object.defineProperty(window, "quickDraftDisplayMode", { get: () => quickDraftDisplayMode, set: (value) => { quickDraftDisplayMode = value; }, configurable: true });
+  window.$ = $;
+  /** @type {any} */ (window).collectRefs = collectRefs;
+  /** @type {any} */ (window).projectQuickDraft = projectQuickDraft;
+  /** @type {any} */ (window).activeDraftDeskPreset = activeDraftDeskPreset;
+  /** @type {any} */ (window).currentAnnotations = currentAnnotations;
+  /** @type {any} */ (window).quickDraftSetupSnapshot = quickDraftSetupSnapshot;
+  /** @type {any} */ (window).refreshQuickDraftSelectControls = refreshQuickDraftSelectControls;
+  /** @type {any} */ (window).darkroomTargetDocumentId = darkroomTargetDocumentId;
+  /** @type {any} */ (window).darkroomLayersOf = darkroomLayersOf;
+  /** @type {any} */ (window).commitQuickDraftForProject = commitQuickDraftForProject;
+  /** @type {any} */ (window).saveQuickDraft = saveQuickDraft;
+  /** @type {any} */ (window).setQuickDraftStatus = setQuickDraftStatus;
+  /** @type {any} */ (window).quickDraftModelAvailable = quickDraftModelAvailable;
+  /** @type {any} */ (window).quickDraftConnectedModelName = quickDraftConnectedModelName;
+  /** @type {any} */ (window).quickDraftInteractionState = quickDraftInteractionState;
+  /** @type {any} */ (window).syncQuickDraftAiAvailability = syncQuickDraftAiAvailability;
+  Object.defineProperty(window, "lightroomSubject", { get: () => lightroomSubject, set: (value) => { lightroomSubject = value; }, configurable: true });
+  /** @type {any} */ (window).lightroomSubjectFile = lightroomSubjectFile;
+  /** @type {any} */ (window).lightroomSubjectIsOwnDraft = lightroomSubjectIsOwnDraft;
+  /** @type {any} */ (window).lightroomIsReadOnly = lightroomIsReadOnly;
+  /** @type {any} */ (window).lightroomForeignSubject = lightroomForeignSubject;
+  /** @type {any} */ (window).lightroomWriteNotice = lightroomWriteNotice;
+  /** @type {any} */ (window).developDocument = developDocument;
+  /** @type {any} */ (window).hasQuickDraftSelection = hasQuickDraftSelection;
+  /** @type {any} */ (window).lightroomMenuRows = lightroomMenuRows;
+  /** @type {any} */ (window).syncLightroomMenuState = syncLightroomMenuState;
+  /** @type {any} */ (window).clearLightroomSubject = clearLightroomSubject;
+  /** @type {any} */ (window).noteLightroomReceipt = noteLightroomReceipt;
+  /** @type {any} */ (window).openLightroomWindow = openLightroomWindow;
+  /** @type {any} */ (window).renderLightroomSubject = renderLightroomSubject;
+  /** @type {any} */ (window).closeLightroomWindow = closeLightroomWindow;
+  /** @type {any} */ (window).quickDraftQuery = quickDraftQuery;
+  /** @type {any} */ (window).quickDraftQueryAll = quickDraftQueryAll;
+  /** @type {any} */ (window).quickDraftPhase = quickDraftPhase;
+  /** @type {any} */ (window).applyQuickDraftPaperSurface = applyQuickDraftPaperSurface;
+  /** @type {any} */ (window).syncQuickDraftPrimaryAction = syncQuickDraftPrimaryAction;
+  /** @type {any} */ (window).updateQuickDraftShellState = updateQuickDraftShellState;
+  /** @type {any} */ (window).syncQuickDraftEli5Ui = syncQuickDraftEli5Ui;
+  /** @type {any} */ (window).updateQuickDraftEli5Lens = updateQuickDraftEli5Lens;
+  /** @type {any} */ (window).setBusy = setBusy;
+  /** @type {any} */ (window).closeQuickDraftDrawer = closeQuickDraftDrawer;
+  /** @type {any} */ (window).quickDraftUsesDrawerLayout = quickDraftUsesDrawerLayout;
+  /** @type {any} */ (window).quickDraftPanelActionable = quickDraftPanelActionable;
+  /** @type {any} */ (window).quickDraftPanelVisible = quickDraftPanelVisible;
+  /** @type {any} */ (window).toggleQuickDraftPanel = toggleQuickDraftPanel;
+  /** @type {any} */ (window).focusQuickDraftPaper = focusQuickDraftPaper;
+  Object.defineProperty(window, "lightroomPeekFrame", { get: () => lightroomPeekFrame, set: (value) => { lightroomPeekFrame = value; }, configurable: true });
+  /** @type {any} */ (window).bind = bind;
+  /** @type {any} */ (window).ensureDarkroomReady = ensureDarkroomReady;
 // Feature module: 钟点稿 / Draft Desk — clean-shell coordinator.
 //
 // This file owns only the new shell lifecycle: save-state semantics, paper
@@ -20,9 +80,15 @@
 /** @type {Record<string, any>} */
 const refs = {};
 let bound = false;
+// True while an input method composes in the form (template §4).
+let quickDraftComposing = false;
+/** @type {any} */
 let saveTimer = null;
+/** @type {{ projectId: string } | null} */
 let pendingQuickDraftCommit = null;
+/** @type {any} */
 let requestController = null;
+/** @type {any} */
 let quickDraftDrawerTrigger = null;
 
 // A cloud request rides only requestController.signal, with no deadline of
@@ -34,6 +100,10 @@ let quickDraftDrawerTrigger = null;
 // surfacing, not waiting out.
 const QUICK_DRAFT_REQUEST_TIMEOUT_MS = 4 * 60 * 1000;
 
+/**
+ * @param {any} [message]
+ * @returns {any}
+ */
 function quickDraftTimeoutError(message) {
   // The VM feature test constructs this file's scope without DOMException on
   // it (only the globals the harness lists survive vm.createContext), so a
@@ -73,6 +143,10 @@ function beginQuickDraftRequest() {
 // early-return commit failure racing a newer request the user already
 // started) must not null out the controller a later call is using, and must
 // never touch a later controller's own timer.
+/**
+ * @param {any} [controller]
+ * @returns {any}
+ */
 function settleQuickDraftRequest(controller) {
   if (controller?.quickDraftTimer) {
     clearTimeout(controller.quickDraftTimer);
@@ -87,6 +161,11 @@ function settleQuickDraftRequest(controller) {
 // signal does not: WebKit reports every aborted fetch as a plain AbortError
 // regardless of the reason passed to abort(), so the timeout must be told
 // apart by inspecting the controller's signal.reason, not just error.name.
+/**
+ * @param {any} [error]
+ * @param {any} [controller]
+ * @returns {any}
+ */
 function quickDraftRequestTimedOut(error, controller) {
   if (error?.name === "TimeoutError") return true;
   const reason = controller?.signal?.reason;
@@ -100,7 +179,7 @@ function quickDraftRequestTimedOut(error, controller) {
 // manual choice is never yanked back.
 let quickDraftDisplayMode = "body";
 
-/** @returns {any} */
+/** @param {any} id @returns {any} */
 function $(id) {
   return document.getElementById(id);
 }
@@ -154,7 +233,7 @@ function collectRefs() {
   refs.firstImpressionStatus = $("quick-draft-first-impression-status");
   refs.draft = $("quick-draft-draft");
   refs.preview = $("quick-draft-preview");
-  refs.lightroom = getWindow("lightroom");
+  refs.lightroom = AISystem6WindowManager.getWindow("lightroom");
   refs.toggleGrainButton = $("quick-draft-toggle-grain");
   refs.toggleCompositeButton = $("quick-draft-toggle-composite");
   refs.saveButton = $("quick-draft-save");
@@ -188,17 +267,25 @@ function projectQuickDraft(projectId = activeProjectId, { create = true } = {}) 
   const active = typeof getActiveProject === "function" ? getActiveProject() : null;
   const project = !projectId || active?.id === projectId
     ? active
-    : (typeof projects !== "undefined" ? projects.find((item) => item.id === projectId) : null);
+    : (typeof projects !== "undefined" ? projects.find((/** @type {any} */ item) => item.id === projectId) : null);
   if (!project) return null;
   const normalized = normalizeQuickDraftRecord(project.quickDraft);
   if (create || project.quickDraft) project.quickDraft = normalized;
   return { project, record: normalized };
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function activeProjectQuickDraft(options = {}) {
   return projectQuickDraft(activeProjectId, options);
 }
 
+/**
+ * @param {any} [scenario]
+ * @returns {any}
+ */
 function activeDraftDeskPreset(scenario = "") {
   const format = scenario || quickDraftSetupSnapshot().scenario;
   return window.AISystem6DraftDeskPresets?.forScenario?.(normalizeScenario(format)) || null;
@@ -212,8 +299,13 @@ function currentAnnotations() {
 // length, the writer's words, and material. Older records can still carry the
 // retired setup fields, so keep them in the durable record and model payload
 // without recreating hidden compatibility inputs in the UI.
+/**
+ * @param {any} [record]
+ * @returns {any}
+ */
 function quickDraftSetupSnapshot(record = activeProjectQuickDraft({ create: false })?.record) {
   const previous = normalizeQuickDraftRecord(record).workspace.intake.setup;
+  /** @param {any} field @param {string} [fallback] @returns {string} */
   const fieldValue = (field, fallback = "") => typeof field?.value === "string" ? field.value : fallback;
   return {
     ...previous,
@@ -227,6 +319,10 @@ function quickDraftSetupSnapshot(record = activeProjectQuickDraft({ create: fals
   };
 }
 
+/**
+ * @param {any} [record]
+ * @returns {any}
+ */
 function workspaceSnapshot(record = activeProjectQuickDraft({ create: false })?.record) {
   const previous = normalizeQuickDraftRecord(record);
   const body = refs.draft?.value || "";
@@ -234,7 +330,7 @@ function workspaceSnapshot(record = activeProjectQuickDraft({ create: false })?.
   const titleMode = previous.workspace.titleMode === "manual" && manualTitle ? "manual" : "auto";
   const bodyTitle = titleFromBody(body);
   const titleValue = titleMode === "manual" ? manualTitle : (bodyTitle || previous.workspace.title);
-  const subjectValue = titleValue && titleValue !== t("quick_draft_title")
+  const subjectValue = titleValue && titleValue !== tr("quick_draft_title")
     ? titleValue
     : (refs.firstDaySubject?.value || previous.workspace.intake.setup.firstDaySubject || "");
   const previousSetup = quickDraftSetupSnapshot(previous);
@@ -264,9 +360,13 @@ function formSnapshot() {
   return workspaceSnapshot();
 }
 
+/**
+ * @param {any} [state]
+ * @returns {any}
+ */
 function setSaveState(state = "saved") {
   if (!refs.saveState) return;
-  refs.saveState.textContent = t(
+  refs.saveState.textContent = tr(
     state === "new" ? "quick_draft_new_state"
       : state === "modified" ? "quick_draft_modified_state"
       : state === "saving" ? "quick_draft_saving_state"
@@ -274,6 +374,10 @@ function setSaveState(state = "saved") {
   );
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function draftUnitCount(text = "") {
   const cjk = String(text).match(/[\u3400-\u9fff]/g)?.length || 0;
   const latin = String(text).replace(/[\u3400-\u9fff]/g, " ").match(/[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)*/g)?.length || 0;
@@ -285,14 +389,14 @@ function updateDraftStats() {
   if (!refs.stats) return;
   const body = refs.draft?.value || "";
   if (!String(body).trim()) {
-    refs.stats.textContent = t("quick_draft_stats_empty");
+    refs.stats.textContent = tr("quick_draft_stats_empty");
     return;
   }
   // The length now lives on the dial in the sheet head, so the details bar
   // reports words only; saying the seconds twice made two answers to one
   // question.
   const units = typeof countTextWords === "function" ? countTextWords(String(body).trim()) : draftUnitCount(body);
-  refs.stats.textContent = units ? t("quick_draft_stats_units", units) : t("quick_draft_stats_empty");
+  refs.stats.textContent = units ? tr("quick_draft_stats_units", units) : tr("quick_draft_stats_empty");
 }
 
 function refreshQuickDraftSelectControls() {
@@ -303,6 +407,10 @@ function refreshQuickDraftSelectControls() {
 // Persistence has explicit completion semantics. The record is prepared as
 // Saved before saveDeskState snapshots it; a failed write rolls the in-memory
 // receipt back to Modified and never claims that the write landed.
+/**
+ * @param {any} [projectId]
+ * @returns {Promise<any>}
+ */
 async function persistQuickDraftWorkspace(projectId = activeProjectId) {
   const project = projectQuickDraft(projectId, { create: false })?.project;
   if (!project?.quickDraft?.workspace) return true;
@@ -310,7 +418,7 @@ async function persistQuickDraftWorkspace(projectId = activeProjectId) {
   project.quickDraft.savedStatus = "saved";
   let saved = true;
   try {
-    saved = typeof saveDeskState === "function" ? await saveDeskState() : true;
+    saved = typeof window.AISystem6DeskState?.saveDeskState === "function" ? await window.AISystem6DeskState.saveDeskState() : true;
   } catch {
     saved = false;
   }
@@ -321,7 +429,7 @@ async function persistQuickDraftWorkspace(projectId = activeProjectId) {
     }
     if (project.id === activeProjectId) {
       setSaveState("modified");
-      setQuickDraftStatus(t("quick_draft_save_failed"));
+      setQuickDraftStatus(tr("quick_draft_save_failed"));
     }
     return false;
   }
@@ -344,6 +452,10 @@ async function persistQuickDraftWorkspace(projectId = activeProjectId) {
 // record's `settings`, which is the only place they are stored.
 const DARKROOM_FIELDS = Object.freeze(["composition", "adjustmentLayers", "protectedRanges", "versions", "settings", "layerCache"]);
 
+/**
+ * @param {any} [record]
+ * @returns {any}
+ */
 function darkroomDocumentId(record) {
   return String(normalizeQuickDraftRecord(record).workspace.projectDocId || "");
 }
@@ -355,11 +467,21 @@ function darkroomDocumentId(record) {
 // and chain, and 试看 filed its composite under the draft's record: the
 // instruments read one text and reported on another. A cross-project commit
 // keeps the plain answer — a subject belongs to the active project only.
+/**
+ * @param {any} [record]
+ * @param {any} [projectId]
+ * @returns {any}
+ */
 function darkroomTargetDocumentId(record, projectId = activeProjectId) {
   if (projectId === activeProjectId && lightroomSubject) return lightroomSubject.documentId;
   return darkroomDocumentId(record);
 }
 
+/**
+ * @param {any} [record]
+ * @param {any} [projectId]
+ * @returns {any}
+ */
 function darkroomOf(record = activeProjectQuickDraft({ create: false })?.record, projectId = activeProjectId) {
   const blank = window.AISystem6DarkroomRecord?.blankDarkroomRecord?.()
     || { negative: "", negativeUpdatedAt: "", modelDelivered: "", modelDeliveredAt: "", composite: "", currentKey: "", generatedAt: "", settings: { layers: [], protected: [], disabled: false }, layerCache: [], versions: [] };
@@ -378,6 +500,11 @@ function darkroomOf(record = activeProjectQuickDraft({ create: false })?.record,
 // The stack as the layer code works on it ({ kind, enabled, strength, mask }),
 // derived from the record's settings. Reading goes through here so the stored
 // shape and the working shape never need to agree about a field name.
+/**
+ * @param {any} [record]
+ * @param {any} [projectId]
+ * @returns {any}
+ */
 function darkroomLayersOf(record = activeProjectQuickDraft({ create: false })?.record, projectId = activeProjectId) {
   return window.AISystem6DarkroomRecord?.darkroomLayersFromSettings?.(darkroomOf(record, projectId).settings) || [];
 }
@@ -400,6 +527,7 @@ function splitDarkroomPatch(projectId, record, patchWorkspace = {}) {
   // The two working-shape fields land in the settings; a patch may also carry
   // whole settings, which they then refine. Whatever the settings hold that the
   // patch does not mention (the bypass switch, a layer's other fields) stays.
+  /** @type {any} */
   let settings = null;
   const settingsNow = () => settings || (settings = { ...(darkroomOf(record, projectId).settings || recordTools?.blankDarkroomSettings?.() || {}) });
   for (const field of DARKROOM_FIELDS) {
@@ -437,18 +565,26 @@ function splitDarkroomPatch(projectId, record, patchWorkspace = {}) {
   return { workspacePatch, touchedDarkroom: touched };
 }
 
+/** @param {any} projectId @param {any} [patch] @param {{ announce?: boolean, captureForm?: boolean }} [options] @returns {any} */
 function updateQuickDraftForProject(projectId, patch = {}, { announce = false, captureForm = projectId === activeProjectId } = {}) {
   const slot = projectQuickDraft(projectId);
   if (!slot) {
-    if (projectId === activeProjectId) setQuickDraftStatus(t("quick_draft_no_project"));
+    if (projectId === activeProjectId) setQuickDraftStatus(tr("quick_draft_no_project"));
     return null;
   }
   const now = new Date().toISOString();
   const incoming = patch.workspace && typeof patch.workspace === "object" ? patch.workspace : {};
-  const { workspacePatch: patchWorkspace } = splitDarkroomPatch(projectId, slot.record, incoming);
+  const { workspacePatch: splitWorkspace } = splitDarkroomPatch(projectId, slot.record, incoming);
+  const formWorkspace = captureForm ? workspaceSnapshot(slot.record) : {};
+  // An intake patch owns the intake's lists, not its setup: a patch that names
+  // no setup keeps the sheet's (the form's when it is captured, else the
+  // record's), so no commit puts back the setup from before the writer's edit.
+  const patchWorkspace = splitWorkspace.intake && typeof splitWorkspace.intake === "object" && !splitWorkspace.intake.setup
+    ? { ...splitWorkspace, intake: { ...splitWorkspace.intake, setup: formWorkspace.intake?.setup || slot.record.workspace?.intake?.setup } }
+    : splitWorkspace;
   const workspace = normalizeQuickDraftWorkspace({
     ...slot.record.workspace,
-    ...(captureForm ? workspaceSnapshot(slot.record) : {}),
+    ...formWorkspace,
     ...patchWorkspace,
     updatedAt: now,
     savedStatus: "modified",
@@ -465,15 +601,26 @@ function updateQuickDraftForProject(projectId, patch = {}, { announce = false, c
     updateDraftStats();
     updateSourceCount();
     setSaveState(workspace.savedStatus);
-    if (announce) setQuickDraftStatus(t("quick_draft_saving"));
+    if (announce) setQuickDraftStatus(tr("quick_draft_saving"));
   }
   return nextRecord;
 }
 
+/**
+ * @param {any} [patch]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function updateQuickDraft(patch = {}, options = {}) {
   return updateQuickDraftForProject(activeProjectId, patch, options);
 }
 
+/**
+ * @param {any} [projectId]
+ * @param {any} [patch]
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function commitQuickDraftForProject(projectId, patch = {}, options = {}) {
   const slot = projectQuickDraft(projectId);
   if (!slot) return { ok: false, error: new Error("NO_ACTIVE_PROJECT") };
@@ -503,6 +650,11 @@ async function commitQuickDraftForProject(projectId, patch = {}, options = {}) {
   return { ok: true, record: slot.project.quickDraft || record };
 }
 
+/**
+ * @param {any} [patch]
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function commitQuickDraft(patch = {}, options = {}) {
   return commitQuickDraftForProject(activeProjectId, patch, options);
 }
@@ -524,12 +676,17 @@ function createQuickDraftAsyncTask({ create = true } = {}) {
     currentRecord() {
       return projectQuickDraft(projectId, { create: false })?.record || null;
     },
+    /** @param {any} patch @param {any} [options] @returns {Promise<any>} */
     async commit(patch, options = {}) {
       return commitQuickDraftForProject(projectId, patch, options);
     },
   };
 }
 
+/**
+ * @param {any} [projectId]
+ * @returns {any}
+ */
 function scheduleQuickDraftCommit(projectId) {
   clearTimeout(saveTimer);
   pendingQuickDraftCommit = { projectId };
@@ -558,16 +715,17 @@ function saveQuickDraft(patch = {}, { announce = false } = {}) {
   return record;
 }
 
+/** @param {any} message @param {{ live?: boolean }} [options] */
 function setQuickDraftStatus(message, { live = true } = {}) {
-  if (refs.status) refs.status.textContent = message || t("quick_draft_ready");
+  if (refs.status) refs.status.textContent = message || tr("quick_draft_ready");
   // The Quick Draft status bar is not on screen while the darkroom is the window
   // in use, so what its verbs say (a layer saved, a lock kept, a model not
   // connected) is also put on the darkroom's own line.
-  if (live && message && typeof lightroomIsMenuContext === "function" && lightroomIsMenuContext()) {
+  if (live && message && typeof window.AISystem6LightroomDevelop?.isMenuContext === "function" && window.AISystem6LightroomDevelop?.isMenuContext?.()) {
     const own = document.getElementById("lightroom-status");
     if (own) own.textContent = message;
   }
-  getWindow("quickDraft")?.classList.toggle("has-live-quick-draft-status", !!live);
+  AISystem6WindowManager.getWindow("quickDraft")?.classList.toggle("has-live-quick-draft-status", !!live);
 }
 
 // ---- Model availability --------------------------------------------------
@@ -606,6 +764,10 @@ function quickDraftConnectedModelName() {
 // One readiness snapshot feeds both the in-window controls and the menu bar.
 // Commands are unavailable before their real inputs exist, matching DocMap's
 // empty-state contract instead of allowing a click only to reject it later.
+/**
+ * @param {any} [record]
+ * @returns {any}
+ */
 function quickDraftInteractionState(record = activeProjectQuickDraft({ create: false })?.record) {
   const workspace = normalizeQuickDraftRecord(record).workspace;
   const intake = workspace.intake || {};
@@ -627,6 +789,12 @@ function quickDraftInteractionState(record = activeProjectQuickDraft({ create: f
   };
 }
 
+/**
+ * @param {any} [button]
+ * @param {any} [enabled]
+ * @param {any} [reasonKey]
+ * @returns {any}
+ */
 function setQuickDraftCommandAvailability(button, enabled, reasonKey = "") {
   if (!button) return;
   // A busy control stays disabled; the availability parks in wasDisabled so
@@ -636,7 +804,7 @@ function setQuickDraftCommandAvailability(button, enabled, reasonKey = "") {
   if (!enabled && reasonKey) {
     button.dataset.quickDraftDisabledReason = reasonKey;
     button.dataset.balloonHelpDisabled = reasonKey;
-    button.title = t(reasonKey);
+    button.title = tr(reasonKey);
     return;
   }
   if (!button.dataset.quickDraftDisabledReason) return;
@@ -648,14 +816,14 @@ function setQuickDraftCommandAvailability(button, enabled, reasonKey = "") {
 function syncQuickDraftAiAvailability() {
   const modelAvailable = quickDraftModelAvailable();
   const state = quickDraftInteractionState();
-  const message = modelAvailable ? "" : t("quick_draft_connect_ai");
-  document.querySelectorAll("[data-quick-draft-ai-action]").forEach((button) => {
+  const message = modelAvailable ? "" : tr("quick_draft_connect_ai");
+  document.querySelectorAll("[data-quick-draft-ai-action]").forEach((/** @type {any} */ button) => {
     setQuickDraftCommandAvailability(button, modelAvailable, "quick_draft_connect_ai");
   });
-  const actionButton = (action) => quickDraftQuery(`[data-quick-draft-chat-action="${action}"]`);
+  const actionButton = (/** @type {any} */ action) => quickDraftQuery(`[data-quick-draft-chat-action="${action}"]`);
   setQuickDraftCommandAvailability(actionButton("vent-on"), !state.ventActive, "quick_draft_vent_mode_on");
   setQuickDraftCommandAvailability(actionButton("vent-off"), state.ventActive, "quick_draft_vent_mode_off");
-  ["vent-summary", "organize"].forEach((action) => {
+  ["vent-summary", "organize"].forEach((/** @type {any} */ action) => {
     const reason = !modelAvailable ? "quick_draft_connect_ai" : "quick_draft_vent_missing";
     setQuickDraftCommandAvailability(actionButton(action), modelAvailable && state.hasOrganizableMaterial, reason);
   });
@@ -664,7 +832,7 @@ function syncQuickDraftAiAvailability() {
     modelAvailable && state.hasInput,
     modelAvailable ? "quick_draft_missing_first_day" : "quick_draft_connect_ai"
   );
-  ["mingming", "luoluo", "hkrr", "praise"].forEach((action) => {
+  ["mingming", "luoluo", "hkrr", "praise"].forEach((/** @type {any} */ action) => {
     const reason = !modelAvailable ? "quick_draft_connect_ai" : "quick_draft_needs_body";
     setQuickDraftCommandAvailability(actionButton(action), modelAvailable && state.hasBody, reason);
   });
@@ -689,7 +857,7 @@ function syncQuickDraftAiAvailability() {
     setQuickDraftCommandAvailability(refs.saveButton, enabled, reason);
   }
   if (refs.status && !String(refs.status.textContent || "").trim()) {
-    setQuickDraftStatus(message || t("quick_draft_ready"), { live: false });
+    setQuickDraftStatus(message || tr("quick_draft_ready"), { live: false });
   }
   if (typeof syncQuickDraftMobileAdjustmentActions === "function") {
     syncQuickDraftMobileAdjustmentActions(activeProjectQuickDraft({ create: false })?.record);
@@ -697,15 +865,15 @@ function syncQuickDraftAiAvailability() {
 }
 
 // ---- Which surface the paper carries -------------------------------------
-// The intake well and the body are two states of one sheet of paper, so the
-// well text (`quick-draft-say`) and the body are the same workspace field.
-// Leaving the well moves that text into the editor once, in one place.
+// The intake well (`quick-draft-say`) is the writer's own statement and is
+// stored as setup.thesis (owner ruling 2026-11-27); the body is its own field.
+// Leaving the well with an empty body seeds the editor with that text once, in
+// one place, and the well keeps it: it is still what the writer said.
 function promoteWellTextToBody() {
   const body = String(refs.draft?.value || activeProjectQuickDraft({ create: false })?.record.workspace.body || "").trim();
   const say = String(refs.say?.value || "").trim();
   if (body || !say || !refs.draft) return false;
   refs.draft.value = say;
-  refs.say.value = "";
   saveQuickDraft({ workspace: { body: say } });
   return true;
 }
@@ -739,6 +907,7 @@ function promoteWellTextToBody() {
 // can be developed; one another window holds is previewed, and the darkroom
 // says which window that is. Claiming an edit landed when it did not is the
 // one thing this surface must never do.
+/** @type {any} */
 let lightroomSubject = null;
 
 function lightroomSubjectDocumentId() {
@@ -749,7 +918,7 @@ function lightroomSubjectDocumentId() {
 function lightroomSubjectFile() {
   const id = lightroomSubject?.documentId;
   if (!id || typeof chatFiles === "undefined") return null;
-  return chatFiles.find((file) => file.id === id && file.type === "text") || null;
+  return chatFiles.find((/** @type {any} */ file) => file.id === id && file.type === "text") || null;
 }
 
 function lightroomBodyText() {
@@ -769,6 +938,11 @@ function lightroomSubjectIsOwnDraft() {
 // What the route says about a document that might be its manuscript. The
 // manuscript is the one document with a phase: Section Drafts hold the pen
 // while drafting, the manuscript once it owns the text.
+/**
+ * @param {any} [file]
+ * @param {any} [heldByTeachText]
+ * @returns {any}
+ */
 function lightroomRouteFacts(file, heldByTeachText) {
   if (!file) return { isManuscript: false, phase: "" };
   const project = typeof getActiveProject === "function" ? getActiveProject() : null;
@@ -779,14 +953,14 @@ function lightroomRouteFacts(file, heldByTeachText) {
     // projection and is free.)
     const projection = typeof isTeachTextManuscriptRole === "function" && isTeachTextManuscriptRole()
       && typeof shouldSyncProjectOutlineAsManuscript === "function" && shouldSyncProjectOutlineAsManuscript();
-    return projection && typeof manuscriptPhase === "function"
-      ? { isManuscript: true, phase: manuscriptPhase() }
+    return projection && typeof window.AISystem6WritingFlow?.manuscriptPhase === "function"
+      ? { isManuscript: true, phase: window.AISystem6WritingFlow?.manuscriptPhase?.() }
       : { isManuscript: false, phase: "" };
   }
   // Not on screen in TeachText, so the editor's own state cannot answer: a
   // manuscript tab that points at the file marks it as the route document, and
   // its phase is read from the project and the file's label.
-  const isManuscript = (project?.documentTabs || []).some((tab) => (
+  const isManuscript = (project?.documentTabs || []).some((/** @type {any} */ tab) => (
     tab?.app === "teachText"
     && tab.role === "manuscript"
     && (tab.state?.activeTextFileId === file.id || tab.backing?.id === file.id)
@@ -840,6 +1014,10 @@ function lightroomForeignSubject() {
 }
 
 // Why the darkroom cannot write, in the words of the window that can.
+/**
+ * @param {any} [decision]
+ * @returns {any}
+ */
 function lightroomWriteNotice(decision = lightroomWriteDecision()) {
   const keys = {
     handoff: "lightroom_write_handoff",
@@ -848,7 +1026,7 @@ function lightroomWriteNotice(decision = lightroomWriteDecision()) {
     "open-in-owner": "lightroom_write_open_in_owner",
     "route-unknown": "lightroom_write_route_unknown",
   };
-  return t(keys[decision.reason] || "lightroom_read_only");
+  return tr(/** @type {Record<string, string>} */ (keys)[decision.reason] || "lightroom_read_only");
 }
 
 // The read-only subject greys the window's own write controls through the one
@@ -876,7 +1054,7 @@ function lightroomRefreshWrite() {
   if (status && lightroomSubject) {
     const notice = lightroomWriteNotice(decision);
     if (!decision.canWrite) status.textContent = notice;
-    else if (status.textContent === t("lightroom_read_only") || status.dataset.writeNotice === "true") status.textContent = "";
+    else if (status.textContent === tr("lightroom_read_only") || status.dataset.writeNotice === "true") status.textContent = "";
     status.dataset.writeNotice = decision.canWrite ? "" : "true";
   }
   renderLightroomSubject({ force: false });
@@ -885,20 +1063,24 @@ function lightroomRefreshWrite() {
 }
 
 // Open the darkroom on a document that Quick Draft is not writing.
+/**
+ * @param {any} [documentId]
+ * @returns {Promise<any>}
+ */
 async function developDocument(documentId = "") {
   const id = String(documentId || "");
   if (!id || typeof chatFiles === "undefined") return false;
-  const file = chatFiles.find((item) => item.id === id && item.type === "text");
+  const file = chatFiles.find((/** @type {any} */ item) => item.id === id && item.type === "text");
   if (!file) return false;
   // Leaving the document that was on the bench keeps one automatic version of it.
-  if (typeof lightroomLeaveDocument === "function") lightroomLeaveDocument();
+  if (typeof window.AISystem6LightroomDevelop?.leaveDocument === "function") window.AISystem6LightroomDevelop?.leaveDocument?.();
   const draftDocument = darkroomDocumentId(activeProjectQuickDraft({ create: false })?.record);
   // Whether the route holds this text, and in which phase, is the writing flow's
   // to say; it loads on demand, and the decision needs it only for a document an
   // editor is holding.
-  if (id === (typeof activeTextFileId === "string" ? activeTextFileId : "") && typeof ensureWritingFlowModule === "function") {
+  if (id === (typeof activeTextFileId === "string" ? activeTextFileId : "") && typeof window.AISystem6LazyLoader?.ensureWritingFlowModule === "function") {
     try {
-      await ensureWritingFlowModule();
+      await window.AISystem6LazyLoader.ensureWritingFlowModule();
     } catch {
       // An editor that cannot say is treated as not holding the route's text,
       // which the write decision then answers conservatively.
@@ -914,8 +1096,8 @@ async function developDocument(documentId = "") {
       return false;
     }
   }
-  if (typeof lightroomSubjectChanged === "function") lightroomSubjectChanged();
-  await openWindow("lightroom", { skipQuickDraftEntrypoint: true });
+  if (typeof window.AISystem6LightroomDevelop?.subjectChanged === "function") window.AISystem6LightroomDevelop?.subjectChanged?.();
+  await window.AISystem6WindowManager.openWindow("lightroom", { skipQuickDraftEntrypoint: true });
   renderLightroomSubject({ force: true });
   lightroomRefreshWrite();
   setQuickDraftDisplayMode(lightroomSubject ? "grain" : "read");
@@ -933,8 +1115,8 @@ async function developDocument(documentId = "") {
 function hasQuickDraftSelection() {
   // In the darkroom the selection is the pane's; Quick Draft's textarea is only
   // asked while Quick Draft is the window in use.
-  if (typeof lightroomHasPaneSelection === "function" && typeof lightroomIsMenuContext === "function" && lightroomIsMenuContext()) {
-    return lightroomHasPaneSelection();
+  if (typeof window.AISystem6LightroomDevelop?.hasPaneSelection === "function" && typeof window.AISystem6LightroomDevelop?.isMenuContext === "function" && window.AISystem6LightroomDevelop?.isMenuContext?.()) {
+    return window.AISystem6LightroomDevelop?.hasPaneSelection?.();
   }
   const el = refs.draft;
   return Boolean(
@@ -948,16 +1130,16 @@ function hasQuickDraftSelection() {
 function lightroomVersionRows() {
   const record = activeProjectQuickDraft({ create: false })?.record;
   const darkroom = darkroomOf(record);
-  const stampOf = (value) => (value
+  const stampOf = (/** @type {any} */ value) => (value
     ? new Date(value).toLocaleTimeString(currentLanguage === "zh" ? "zh-CN" : "en-US", { hour: "2-digit", minute: "2-digit" })
     : "");
-  const rows = [...(darkroom.versions || [])].reverse().slice(0, 12).map((entry) => ({
-    label: [stampOf(entry.createdAt), textExcerpt(entry.body, 18) || t("quick_draft_versions")].filter(Boolean).join(" · "),
+  const rows = [...(darkroom.versions || [])].reverse().slice(0, 12).map((/** @type {any} */ entry) => ({
+    label: [stampOf(entry.createdAt), textExcerpt(entry.body, 18) || tr("quick_draft_versions")].filter(Boolean).join(" · "),
     action: `lightroom-restore-version:version:${entry.id}`,
   }));
   if (darkroom.negativeUpdatedAt) {
     rows.push({
-      label: [stampOf(darkroom.negativeUpdatedAt), t("quick_draft_negative")].filter(Boolean).join(" · "),
+      label: [stampOf(darkroom.negativeUpdatedAt), tr("quick_draft_negative")].filter(Boolean).join(" · "),
       action: "lightroom-restore-version:negative:negative",
     });
   }
@@ -970,10 +1152,10 @@ function lightroomDocumentRows() {
   // Receipts and prompt run records are files too, but they are the desk's own
   // paperwork, not something the writer develops.
   return getProjectFiles()
-    .filter((file) => file.type === "text" && !file.artifactKind && String(file.body || "").trim())
+    .filter((/** @type {any} */ file) => file.type === "text" && !file.artifactKind && String(file.body || "").trim())
     .slice(0, 20)
-    .map((file) => ({
-      label: String(file.name || t("quick_draft_versions")),
+    .map((/** @type {any} */ file) => ({
+      label: String(file.name || tr("quick_draft_versions")),
       action: `lightroom-develop-document:${file.id}`,
       checked: file.id === current,
     }));
@@ -984,17 +1166,17 @@ function lightroomDocumentRows() {
 // owns the object, and each action carries the object's id.
 function lightroomNameVersionRows() {
   const record = activeProjectQuickDraft({ create: false })?.record;
-  const stampOf = (value) => (value
+  const stampOf = (/** @type {any} */ value) => (value
     ? new Date(value).toLocaleTimeString(currentLanguage === "zh" ? "zh-CN" : "en-US", { hour: "2-digit", minute: "2-digit" })
     : "");
-  return [...(darkroomOf(record).versions || [])].reverse().slice(0, 12).map((entry) => ({
-    label: [stampOf(entry.createdAt), String(entry.name || "") || textExcerpt(entry.body, 18) || t("quick_draft_versions")].filter(Boolean).join(" · "),
+  return [...(darkroomOf(record).versions || [])].reverse().slice(0, 12).map((/** @type {any} */ entry) => ({
+    label: [stampOf(entry.createdAt), String(entry.name || "") || textExcerpt(entry.body, 18) || tr("quick_draft_versions")].filter(Boolean).join(" · "),
     action: `lightroom-name-version:${entry.id}`,
   }));
 }
 
 function lightroomPresetRows() {
-  return (window.AISystem6LightroomDevelop?.presets?.() || []).map((preset) => ({
+  return (/** @type {any} */ (window.AISystem6LightroomDevelop)?.presets?.() || []).map((/** @type {any} */ preset) => ({
     label: preset.name,
     action: `lightroom-preset-apply:${preset.id}`,
   }));
@@ -1004,22 +1186,26 @@ function lightroomCopyRows() {
   if (typeof getProjectFiles !== "function") return [];
   const current = lightroomSubjectDocumentId();
   return getProjectFiles()
-    .filter((file) => file.type === "text" && !file.artifactKind && file.id !== current)
+    .filter((/** @type {any} */ file) => file.type === "text" && !file.artifactKind && file.id !== current)
     .slice(0, 20)
-    .map((file) => ({ label: String(file.name || t("quick_draft_versions")), action: `lightroom-copy-settings:${file.id}` }));
+    .map((/** @type {any} */ file) => ({ label: String(file.name || tr("quick_draft_versions")), action: `lightroom-copy-settings:${file.id}` }));
 }
 
 function lightroomCompareRows() {
-  const api = window.AISystem6LightroomDevelop;
+  const api = /** @type {any} */ (window.AISystem6LightroomDevelop);
   const current = api?.compareSources?.() || [];
   const chosen = typeof lightroomCompare !== "undefined" && lightroomCompare.on ? lightroomCompare.sourceId : "";
-  return current.slice(0, 16).map((source) => ({
+  return current.slice(0, 16).map((/** @type {any} */ source) => ({
     label: source.label,
     action: `lightroom-compare-source:${source.id}`,
     checked: source.id === chosen,
   }));
 }
 
+/**
+ * @param {any} [kind]
+ * @returns {any}
+ */
 function lightroomMenuRows(kind = "") {
   if (kind === "versions") return lightroomVersionRows();
   if (kind === "documents") return lightroomDocumentRows();
@@ -1059,17 +1245,17 @@ function syncLightroomMenuState() {
   const lens = (typeof getActiveProject === "function" && getActiveProject()?.explanationLens) || {};
   const inspectorOpen = quickDraftPanelVisible("inspector");
 
-  /** @type {NodeListOf<HTMLElement>} */ (bar.querySelectorAll("[data-lightroom-zoom]")).forEach((button) => {
+  /** @type {NodeListOf<HTMLElement>} */ (bar.querySelectorAll("[data-lightroom-zoom]")).forEach((/** @type {any} */ button) => {
     button.classList.toggle("is-checked", button.dataset.lightroomZoom === zoom);
   });
   const inspectorRow = /** @type {HTMLElement | null} */ (bar.querySelector('[data-action="lightroom-toggle-inspector"]'));
   if (inspectorRow) {
     const labelKey = inspectorOpen ? "quick_draft_hide_adjustments" : "quick_draft_show_adjustments";
     inspectorRow.dataset.i18n = labelKey;
-    inspectorRow.textContent = t(labelKey);
+    inspectorRow.textContent = tr(labelKey);
     inspectorRow.classList.toggle("is-checked", inspectorOpen);
   }
-  /** @type {NodeListOf<HTMLElement>} */ (bar.querySelectorAll("[data-lightroom-layer]")).forEach((button) => {
+  /** @type {NodeListOf<HTMLElement>} */ (bar.querySelectorAll("[data-lightroom-layer]")).forEach((/** @type {any} */ button) => {
     const layer = adjustmentLayerState(button.dataset.lightroomLayer || "", record);
     const enabled = layer?.enabled === true;
     if (button.dataset.lightroomLayerStrength) {
@@ -1108,7 +1294,7 @@ function syncLightroomMenuState() {
   const compareOn = typeof lightroomCompare !== "undefined" && lightroomCompare.on;
   const compareRow = /** @type {HTMLElement | null} */ (bar.querySelector('[data-lightroom-compare-row="toggle"]'));
   if (compareRow) paintLightroomMenuRow(compareRow, { checked: compareOn, disabled: idle });
-  /** @type {NodeListOf<HTMLElement>} */ (bar.querySelectorAll("[data-lightroom-compare-mode-row]")).forEach((button) => {
+  /** @type {NodeListOf<HTMLElement>} */ (bar.querySelectorAll("[data-lightroom-compare-mode-row]")).forEach((/** @type {any} */ button) => {
     paintLightroomMenuRow(button, {
       checked: typeof lightroomCompare !== "undefined" && lightroomCompare.mode === button.dataset.lightroomCompareModeRow,
       disabled: idle,
@@ -1118,7 +1304,7 @@ function syncLightroomMenuState() {
   if (reshootRow) paintLightroomMenuRow(reshootRow, { disabled: idle || !darkroomOf(record).negativeUpdatedAt });
   const eli5Row = /** @type {HTMLElement | null} */ (bar.querySelector('[data-lightroom-eli5="enabled"]'));
   if (eli5Row) paintLightroomMenuRow(eli5Row, { checked: lens.enabled === true, disabled: readOnly });
-  /** @type {NodeListOf<HTMLElement>} */ (bar.querySelectorAll("[data-lightroom-eli5-baseline]")).forEach((button) => {
+  /** @type {NodeListOf<HTMLElement>} */ (bar.querySelectorAll("[data-lightroom-eli5-baseline]")).forEach((/** @type {any} */ button) => {
     paintLightroomMenuRow(button, {
       checked: (lens.baselineKnowledge || "secondary-school") === button.dataset.lightroomEli5Baseline,
       disabled: readOnly || lens.enabled !== true,
@@ -1129,39 +1315,39 @@ function syncLightroomMenuState() {
   if (playRow) {
     const labelKey = listen?.isPlaying?.() ? "quick_draft_listen_pause" : "quick_draft_listen_play";
     playRow.dataset.i18n = labelKey;
-    playRow.textContent = t(labelKey);
+    playRow.textContent = tr(labelKey);
   }
   const rehearseRow = /** @type {HTMLElement | null} */ (bar.querySelector('[data-action="lightroom-listen-rehearse"]'));
   if (rehearseRow) {
     const labelKey = listen?.isRehearsing?.() ? "quick_draft_listen_rehearse_stop" : "quick_draft_listen_rehearse";
     rehearseRow.dataset.i18n = labelKey;
-    rehearseRow.textContent = t(labelKey);
+    rehearseRow.textContent = tr(labelKey);
   }
   const partnerRow = /** @type {HTMLElement | null} */ (bar.querySelector('[data-action="lightroom-listen-partner"]'));
   if (partnerRow) {
     const labelKey = listen?.isPartnerListening?.() ? "quick_draft_listen_partner_stop" : "quick_draft_listen_partner";
     partnerRow.dataset.i18n = labelKey;
-    partnerRow.textContent = t(labelKey);
+    partnerRow.textContent = tr(labelKey);
   }
   // Rows that name an object are rebuilt, not restyled: the version chain, the
   // project's documents and this browser's voices all change while the window
   // is open, and a menu drawn once at boot would name yesterday's list.
-  /** @type {NodeListOf<HTMLElement>} */ (bar.querySelectorAll("[data-lightroom-rows]")).forEach((wrapper) => {
+  /** @type {NodeListOf<HTMLElement>} */ (bar.querySelectorAll("[data-lightroom-rows]")).forEach((/** @type {any} */ wrapper) => {
     const popover = /** @type {HTMLElement | null} */ (wrapper.querySelector(".menu-submenu-popover"));
     if (!popover) return;
     const rows = lightroomMenuRows(wrapper.dataset.lightroomRows || "");
-    const signature = rows.map((row) => `${row.action}|${row.label}|${row.checked ? 1 : 0}`).join("\n");
+    const signature = rows.map((/** @type {any} */ row) => `${row.action}|${row.label}|${row.checked ? 1 : 0}`).join("\n");
     if (popover.dataset.lightroomRowsSignature === signature) return;
     popover.dataset.lightroomRowsSignature = signature;
     popover.replaceChildren();
     if (!rows.length) {
       const empty = document.createElement("div");
       empty.className = "menu-section-label";
-      empty.textContent = t("lightroom_rows_empty");
+      empty.textContent = tr("lightroom_rows_empty");
       popover.append(empty);
       return;
     }
-    rows.forEach((row) => {
+    rows.forEach((/** @type {any} */ row) => {
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.action = row.action;
@@ -1181,7 +1367,7 @@ function clearLightroomSubject() {
   lightroomSubject = null;
   const status = document.getElementById("lightroom-status");
   if (status) status.textContent = "";
-  if (typeof lightroomSubjectChanged === "function") lightroomSubjectChanged();
+  if (typeof window.AISystem6LightroomDevelop?.subjectChanged === "function") window.AISystem6LightroomDevelop?.subjectChanged?.();
   renderLightroomSubject({ force: true });
   window.AISystem6WriteLease?.syncReadOnlySurface?.();
   if (typeof updateMenuState === "function") updateMenuState();
@@ -1190,6 +1376,7 @@ function clearLightroomSubject() {
 // The status line's right half is a receipt: it names only an operation that
 // actually completed, with the clock time and, when a model was involved, its
 // name — a checkable fact, never a promise. (不写没有发生的事。)
+/** @param {any} labelKey @param {{ model?: string }} [options] */
 function noteLightroomReceipt(labelKey, { model = "" } = {}) {
   const status = document.getElementById("lightroom-status");
   if (!status) return;
@@ -1197,7 +1384,7 @@ function noteLightroomReceipt(labelKey, { model = "" } = {}) {
     hour: "2-digit",
     minute: "2-digit",
   });
-  status.textContent = [t(labelKey), stamp, String(model || "").trim()].filter(Boolean).join(" · ");
+  status.textContent = [tr(labelKey), stamp, String(model || "").trim()].filter(Boolean).join(" · ");
 }
 
 // 文字亮室 opens beside the draft it develops, never instead of it, and it opens
@@ -1205,7 +1392,7 @@ function noteLightroomReceipt(labelKey, { model = "" } = {}) {
 // showed an empty stack while its record was still loading would be lying.
 // The lightroom's markup travels with the module that renders it. It was in
 // index.html, so every boot paid 13,677 bytes for a window most sessions never
-// open -- and openWindow already loads this module before it looks the window
+// open -- and window.AISystem6WindowManager.openWindow already loads this module before it looks the window
 // up, so nothing had to change on the entry path.
 function installLightroomWindow() {
   if (typeof document === "undefined") return;
@@ -1362,14 +1549,14 @@ installLightroomWindow();
 
 async function openLightroomWindow() {
   await ensureDarkroomReady();
-  refs.lightroom = getWindow("lightroom") || refs.lightroom;
-  await openWindow("lightroom", { skipQuickDraftEntrypoint: true });
+  refs.lightroom = AISystem6WindowManager.getWindow("lightroom") || refs.lightroom;
+  await window.AISystem6WindowManager.openWindow("lightroom", { skipQuickDraftEntrypoint: true });
   renderLightroomSubject({ force: true });
   renderQuickDraft(activeProjectQuickDraft({ create: false })?.record);
   if (typeof syncQuickDraftTrackToggle === "function") syncQuickDraftTrackToggle();
   // The pen can have moved while the darkroom was away.
   if (typeof lightroomRefreshWrite === "function") lightroomRefreshWrite();
-  if (typeof lightroomRefreshChrome === "function") lightroomRefreshChrome();
+  if (typeof window.AISystem6LightroomDevelop?.refreshChrome === "function") window.AISystem6LightroomDevelop?.refreshChrome?.();
 }
 
 /**
@@ -1384,13 +1571,17 @@ async function openLightroomWindow() {
  * table can answer, the answer is "not default", which is the safe direction:
  * a title we cannot prove we wrote is never overwritten.
  */
+/**
+ * @param {any} [title]
+ * @returns {any}
+ */
 function isDerivedQuickDraftTitle(title) {
   const value = String(title || "").trim();
   if (!value) return true;
   const tables = (typeof translations !== "undefined" && translations)
     || window.AISystem6Data?.translations
     || {};
-  return Object.keys(tables).some((language) => {
+  return Object.keys(tables).some((/** @type {any} */ language) => {
     const entry = tables[language]?.quick_draft_title;
     const resolved = typeof entry === "function" ? entry() : entry;
     return String(resolved || "").trim() === value;
@@ -1414,8 +1605,8 @@ function renderLightroomSubject({ force = false } = {}) {
     // The name, and the window the darkroom writes it through -- or, when it
     // may not write, the window that holds the pen.
     const decision = lightroomWriteDecision();
-    const owner = t(`lightroom_owner_${decision.owner}`);
-    const badge = decision.canWrite ? t("lightroom_writes_through", owner) : t("lightroom_held_by", owner);
+    const owner = tr(`lightroom_owner_${decision.owner}`);
+    const badge = decision.canWrite ? tr("lightroom_writes_through", owner) : tr("lightroom_held_by", owner);
     subject.textContent = [String(lightroomSubject.name || ""), badge].filter(Boolean).join(" · ");
     return;
   }
@@ -1438,14 +1629,18 @@ function renderLightroomSubject({ force = false } = {}) {
 }
 
 function closeLightroomWindow() {
-  if (typeof closeWindow === "function") closeWindow("lightroom");
-  else getWindow("lightroom")?.classList.add("is-hidden");
+  if (typeof window.AISystem6WindowManager?.closeWindow === "function") window.AISystem6WindowManager.closeWindow("lightroom");
+  else AISystem6WindowManager.getWindow("lightroom")?.classList.add("is-hidden");
 }
 
 function quickDraftScope() {
   return [refs.form, refs.lightroom].filter(Boolean);
 }
 
+/**
+ * @param {any} [selector]
+ * @returns {any}
+ */
 function quickDraftQuery(selector = "") {
   for (const root of quickDraftScope()) {
     const found = root.querySelector(selector);
@@ -1454,12 +1649,21 @@ function quickDraftQuery(selector = "") {
   return null;
 }
 
+/**
+ * @param {any} [selector]
+ * @returns {any}
+ */
 function quickDraftQueryAll(selector = "") {
+  /** @type {any[]} */
   const out = [];
   for (const root of quickDraftScope()) out.push(...root.querySelectorAll(selector));
   return out;
 }
 
+/**
+ * @param {any} [record]
+ * @returns {any}
+ */
 function quickDraftPhase(record = activeProjectQuickDraft({ create: false })?.record) {
   const workspace = normalizeQuickDraftRecord(record).workspace;
   const darkroom = darkroomOf(record);
@@ -1476,7 +1680,7 @@ function quickDraftPhase(record = activeProjectQuickDraft({ create: false })?.re
 function applyQuickDraftPaperSurface() {
   const next = quickDraftPhase();
   refs.form?.classList.toggle("is-empty-draft", next === "intake");
-  getWindow("quickDraft")?.classList.toggle("is-quick-draft-empty", next === "intake");
+  AISystem6WindowManager.getWindow("quickDraft")?.classList.toggle("is-quick-draft-empty", next === "intake");
   if (refs.intakeWell) refs.intakeWell.hidden = next !== "intake";
   if (refs.bodySurface) refs.bodySurface.hidden = next !== "editor";
   // The darkroom's adjustments are shown even when there is nothing to adjust.
@@ -1509,22 +1713,26 @@ function syncQuickDraftPaperFromState() {
 
 // Secondary controls are disabled, never removed: the position of a key is
 // part of the layout, and a disabled key can say why it is off in Balloon Help.
+/**
+ * @param {any} [hasBody]
+ * @returns {any}
+ */
 function syncQuickDraftControlAvailability(hasBody) {
   // 文字亮室 reads an existing draft, so the route into it is off until there
   // is one — disabled, never removed, so its place in the row stays put.
-  document.querySelectorAll('.draft-desk-actions [data-action="open-lightroom"]').forEach((element) => {
+  document.querySelectorAll('.draft-desk-actions [data-action="open-lightroom"]').forEach((/** @type {any} */ element) => {
     const button = /** @type {HTMLButtonElement} */ (element);
     button.disabled = !hasBody;
     if (!button.dataset.balloonHelpDisabled) button.dataset.balloonHelpDisabled = "quick_draft_needs_body";
   });
   // All three views are first-class in 文字亮室, never an advanced reveal:
   // always on the tab strip, disabled until there is a body to read.
-  document.querySelectorAll('[data-quick-draft-display="grain"], [data-quick-draft-display="read"], [data-quick-draft-display="listen"]').forEach((element) => {
+  document.querySelectorAll('[data-quick-draft-display="grain"], [data-quick-draft-display="read"], [data-quick-draft-display="listen"]').forEach((/** @type {any} */ element) => {
     const button = /** @type {HTMLButtonElement} */ (element);
     button.disabled = !hasBody;
     if (!button.dataset.balloonHelpDisabled) button.dataset.balloonHelpDisabled = "quick_draft_needs_body";
   });
-  document.querySelectorAll('[data-quick-draft-drawer="inspector"]').forEach((element) => {
+  document.querySelectorAll('[data-quick-draft-drawer="inspector"]').forEach((/** @type {any} */ element) => {
     const button = /** @type {HTMLButtonElement} */ (element);
     button.hidden = !hasBody;
     button.disabled = !hasBody;
@@ -1534,7 +1742,7 @@ function syncQuickDraftControlAvailability(hasBody) {
     refs.tools.classList.remove("is-disabled");
     refs.tools.querySelector("summary")?.setAttribute("aria-disabled", "false");
   }
-  [refs.deliverMenu].forEach((menu) => {
+  [refs.deliverMenu].forEach((/** @type {any} */ menu) => {
     if (!menu) return;
     menu.classList.toggle("is-disabled", !hasBody);
     const summary = menu.querySelector("summary");
@@ -1551,6 +1759,11 @@ function syncQuickDraftControlAvailability(hasBody) {
   if (displayGroup && typeof syncRovingTabStops === "function") syncRovingTabStops(displayGroup);
 }
 
+/**
+ * @param {any} [record]
+ * @param {any} [hasBody]
+ * @returns {any}
+ */
 function syncQuickDraftPrimaryAction(record = activeProjectQuickDraft({ create: false })?.record, hasBody = false) {
   if (!refs.saveButton) return "draft";
   const action = hasBody ? "continue" : "draft";
@@ -1559,28 +1772,36 @@ function syncQuickDraftPrimaryAction(record = activeProjectQuickDraft({ create: 
   refs.saveButton.dataset.i18n = key;
   // Through the idle-label helper: a render can land while the button is
   // busy, and a bare textContent write prints under the busy overlay.
-  if (typeof setControlIdleLabel === "function") setControlIdleLabel(refs.saveButton, t(key));
-  else refs.saveButton.textContent = t(key);
+  if (typeof setControlIdleLabel === "function") setControlIdleLabel(refs.saveButton, tr(key));
+  else refs.saveButton.textContent = tr(key);
   return action;
 }
 
 // The details bar reports and never sets: what is protected, and what the
 // adjustment stack still owes the body.
+/**
+ * @param {any} [record]
+ * @returns {any}
+ */
 function updateQuickDraftShellState(record = activeProjectQuickDraft({ create: false })?.record) {
   const workspace = normalizeQuickDraftRecord(record).workspace;
   if (refs.protectState) {
     const lines = (darkroomOf(record).settings?.protected || [])
-      .reduce((total, range) => total + Math.max(0, (range.end - range.start) + 1), 0);
-    refs.protectState.textContent = lines ? t("quick_draft_protect_state", lines) : "";
+      .reduce((/** @type {any} */ total, /** @type {any} */ range) => total + Math.max(0, (range.end - range.start) + 1), 0);
+    refs.protectState.textContent = lines ? tr("quick_draft_protect_state", lines) : "";
   }
   if (refs.stackState) {
     const enabled = typeof enabledAdjustmentLayers === "function"
       ? enabledAdjustmentLayers(record).length
-      : darkroomLayersOf(record).filter((layer) => layer.enabled).length;
-    refs.stackState.textContent = enabled ? t("quick_draft_stack_state", enabled) : "";
+      : darkroomLayersOf(record).filter((/** @type {any} */ layer) => layer.enabled).length;
+    refs.stackState.textContent = enabled ? tr("quick_draft_stack_state", enabled) : "";
   }
 }
 
+/**
+ * @param {any} [source]
+ * @returns {any}
+ */
 function syncQuickDraftEli5Ui(source = null) {
   const record = source || normalizeQuickDraftRecord(activeProjectQuickDraft({ create: false })?.record);
   const hasBody = Boolean(String(record.workspace?.body || "").trim());
@@ -1599,6 +1820,10 @@ function syncQuickDraftEli5Ui(source = null) {
   if (refs.eli5Candidate) refs.eli5Candidate.hidden = true;
 }
 
+/**
+ * @param {any} [nextLens]
+ * @returns {Promise<any>}
+ */
 async function updateQuickDraftEli5Lens(nextLens = {}) {
   const slot = activeProjectQuickDraft({ create: false });
   if (!slot) return false;
@@ -1613,13 +1838,17 @@ async function updateQuickDraftEli5Lens(nextLens = {}) {
   }, { captureForm: false });
   if (!committed.ok) {
     renderQuickDraft(previous);
-    setQuickDraftStatus(t("quick_draft_save_failed"));
+    setQuickDraftStatus(tr("quick_draft_save_failed"));
     return false;
   }
   syncQuickDraftEli5Ui(committed.record);
   return true;
 }
 
+/**
+ * @param {any} [isBusy]
+ * @returns {any}
+ */
 function setBusy(isBusy) {
   refs.form?.classList.toggle("is-busy", !!isBusy);
   refs.form?.setAttribute("aria-busy", String(!!isBusy));
@@ -1661,10 +1890,10 @@ function setBusy(isBusy) {
       "[data-quick-draft-delivery]",
     ].join(", ")) || []),
   ]);
-  controls.forEach((button) => {
+  controls.forEach((/** @type {any} */ button) => {
     if (!button) return;
     if (typeof setControlLoading === "function") {
-      setControlLoading(button, !!isBusy, t("quick_draft_working"));
+      setControlLoading(button, !!isBusy, tr("quick_draft_working"));
       return;
     }
     if (isBusy) {
@@ -1711,6 +1940,10 @@ function setQuickDraftDrawer(drawer = "", { restoreFocus = false } = {}) {
   return next;
 }
 
+/**
+ * @param {any} [options]
+ * @returns {any}
+ */
 function closeQuickDraftDrawer(options = {}) {
   document.querySelector(".lightroom-layout")?.classList.remove("is-stack-open");
   return setQuickDraftDrawer("", options);
@@ -1729,6 +1962,10 @@ function lightroomUsesStackDrawer() {
     && document.querySelector('[data-window="lightroom"]:not(.is-hidden)'));
 }
 
+/**
+ * @param {any} [force]
+ * @returns {any}
+ */
 function toggleLightroomStack(force) {
   const layout = document.querySelector(".lightroom-layout");
   if (!layout) return false;
@@ -1750,6 +1987,10 @@ function quickDraftUsesDrawerLayout() {
 // about a subject). lightroomCommandAvailable's isAvailable check and the
 // toggle below both read this SAME function, so "Show Adjustments" cannot
 // light up on one condition and refuse on another again.
+/**
+ * @param {any} [panel]
+ * @returns {any}
+ */
 function quickDraftPanelActionable(panel = "shelf") {
   // The darkroom's stack can always be shown or hidden: an empty darkroom shows
   // it greyed, so there is nothing to wait for.
@@ -1758,6 +1999,10 @@ function quickDraftPanelActionable(panel = "shelf") {
   return !refs.form.classList.contains("is-empty-draft");
 }
 
+/**
+ * @param {any} [panel]
+ * @returns {any}
+ */
 function quickDraftPanelVisible(panel = "shelf") {
   const target = panel === "inspector" ? "inspector" : "shelf";
   if (!quickDraftPanelActionable(target)) return false;
@@ -1776,6 +2021,10 @@ function quickDraftPanelVisible(panel = "shelf") {
   return !refs.form.classList.contains("is-shelf-hidden");
 }
 
+/**
+ * @param {any} [panel]
+ * @returns {any}
+ */
 function toggleQuickDraftPanel(panel = "shelf") {
   const target = panel === "inspector" ? "inspector" : "shelf";
   if (!quickDraftPanelActionable(target)) return false;
@@ -1812,6 +2061,10 @@ function focusQuickDraftPaper() {
 }
 
 // ---- Render orchestration -------------------------------------------------
+/**
+ * @param {any} [record]
+ * @returns {any}
+ */
 function renderQuickDraft(record = activeProjectQuickDraft({ create: false })?.record || blankQuickDraft()) {
   collectRefs();
   if (!refs.form) return;
@@ -1821,14 +2074,16 @@ function renderQuickDraft(record = activeProjectQuickDraft({ create: false })?.r
   if (refs.footer) refs.footer.hidden = !hasProject;
   if (!hasProject) {
     setSaveState("new");
-    setQuickDraftStatus(t("quick_draft_project_required"), { live: false });
+    setQuickDraftStatus(tr("quick_draft_project_required"), { live: false });
     return;
   }
   const source = normalizeQuickDraftRecord(record);
   if (refs.shareButton) refs.shareButton.hidden = typeof navigator.share !== "function";
   refs.titleInput.value = source.workspace.title || titleFromBody(source.workspace.body);
   if (refs.thesis) refs.thesis.value = source.thesis;
-  if (refs.say) refs.say.value = source.workspace.body || "";
+  // The well is setup.thesis (never the body); the well being composed in
+  // keeps its text (template §4).
+  if (refs.say && !(quickDraftComposing && document.activeElement === refs.say)) refs.say.value = source.thesis || "";
   if (refs.sources) refs.sources.value = source.pastedSources;
   refs.format.value = String(source.workspace.body || "").trim()
     ? source.targetFormat
@@ -1864,13 +2119,13 @@ function renderQuickDraft(record = activeProjectQuickDraft({ create: false })?.r
   // reports the last command instead of repeating it.
   const modelName = quickDraftConnectedModelName();
   setQuickDraftStatus(!hasBody && modelName
-    ? t("quick_draft_model_status", modelName)
-    : t("quick_draft_ready"), { live: false });
+    ? tr("quick_draft_model_status", modelName)
+    : tr("quick_draft_ready"), { live: false });
   refreshQuickDraftSelectControls();
   renderAdjustmentLayers(source);
   renderProtectedRangeControls(source);
   renderQuickDraftVersions(source);
-  if (typeof lightroomRefreshChrome === "function") lightroomRefreshChrome();
+  if (typeof window.AISystem6LightroomDevelop?.refreshChrome === "function") window.AISystem6LightroomDevelop?.refreshChrome?.();
   syncQuickDraftPaperFromState();
   updateQuickDraftShellState(source);
   syncQuickDraftControlAvailability(hasBody);
@@ -1899,6 +2154,10 @@ function closeQuickDraftMenus() {
   if (refs.deliverMenu) refs.deliverMenu.open = false;
 }
 
+/**
+ * @param {any} [target]
+ * @returns {any}
+ */
 function isAdjustmentLayerControl(target) {
   const node = target && typeof target.closest === "function" ? target : null;
   return Boolean(
@@ -1925,6 +2184,10 @@ function isAdjustmentLayerControl(target) {
 // ---------------------------------------------------------------------------
 const QUICK_DRAFT_DIAL_SVG_NS = "http://www.w3.org/2000/svg";
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function quickDraftDialSpokenSeconds(text = "") {
   const body = String(text || "");
   if (!body.trim()) return 0;
@@ -1935,6 +2198,10 @@ function quickDraftDialSpokenSeconds(text = "") {
 
 // "7m" is minutes of speech; "280w" is words, said at the same pace the
 // seconds above assume (240 CJK characters or 150 Latin words a minute).
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function quickDraftDialTargetSeconds(value = "") {
   const match = String(value || "").match(/^(\d+)([mw])$/);
   if (!match) return 0;
@@ -1943,6 +2210,10 @@ function quickDraftDialTargetSeconds(value = "") {
   return Math.ceil((amount / (currentLanguage === "zh" ? 240 : 150)) * 60);
 }
 
+/**
+ * @param {any} [seconds]
+ * @returns {any}
+ */
 function quickDraftDialClock(seconds = 0) {
   const whole = Math.max(0, Math.round(Number(seconds) || 0));
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
@@ -1957,12 +2228,12 @@ function installQuickDraftDial() {
   button.className = "draft-desk-dial";
   button.dataset.quickDraftDial = "";
   button.dataset.i18nAriaLabel = "quick_draft_dial_label";
-  button.setAttribute("aria-label", t("quick_draft_dial_label"));
+  button.setAttribute("aria-label", tr("quick_draft_dial_label"));
   const svg = document.createElementNS(QUICK_DRAFT_DIAL_SVG_NS, "svg");
   svg.setAttribute("viewBox", "0 0 36 36");
   svg.setAttribute("aria-hidden", "true");
   svg.classList.add("draft-desk-dial-face");
-  const ring = (className, r) => {
+  const ring = (/** @type {any} */ className, /** @type {any} */ r) => {
     const circle = document.createElementNS(QUICK_DRAFT_DIAL_SVG_NS, "circle");
     circle.setAttribute("cx", "18");
     circle.setAttribute("cy", "18");
@@ -1991,9 +2262,9 @@ function installQuickDraftDial() {
   readout.innerHTML = '<b data-quick-draft-dial-now>0:00</b><small data-quick-draft-dial-target></small>';
   button.append(svg, readout);
   button.addEventListener("click", () => {
-    const options = Array.from(select.options).filter((option) => !option.disabled && !option.hidden);
+    const options = Array.from(select.options).filter((/** @type {any} */ option) => !option.disabled && !option.hidden);
     if (options.length < 2) return;
-    const index = options.findIndex((option) => option.value === select.value);
+    const index = options.findIndex((/** @type {any} */ option) => option.value === select.value);
     select.value = options[(index + 1) % options.length].value;
     select.dispatchEvent(new Event("change", { bubbles: true }));
     renderQuickDraftDial();
@@ -2023,6 +2294,7 @@ function renderQuickDraftDial() {
   dial.title = optionLabel;
 }
 
+/** @type {any} */
 let quickDraftSayRecognition = null;
 let quickDraftSayHeard = "";
 
@@ -2033,6 +2305,11 @@ function quickDraftSayTarget() {
   return draft && bodySurface && !bodySurface.hidden ? draft : say;
 }
 
+/**
+ * @param {any} [target]
+ * @param {any} [text]
+ * @returns {any}
+ */
 function insertQuickDraftSpokenText(target, text = "") {
   const words = String(text || "").trim();
   if (!target || !words || target.readOnly || target.disabled) return false;
@@ -2048,8 +2325,12 @@ function insertQuickDraftSpokenText(target, text = "") {
   return true;
 }
 
+/**
+ * @param {any} [live]
+ * @returns {any}
+ */
 function setQuickDraftSayLive(live = false) {
-  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-quick-draft-say]")).forEach((button) => {
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-quick-draft-say]")).forEach((/** @type {any} */ button) => {
     button.dataset.live = live ? "true" : "";
     button.setAttribute("aria-pressed", live ? "true" : "false");
   });
@@ -2063,7 +2344,7 @@ function startQuickDraftSay() {
   recognition.continuous = true;
   recognition.interimResults = true;
   quickDraftSayHeard = "";
-  recognition.onresult = (event) => {
+  recognition.onresult = (/** @type {any} */ event) => {
     let heard = "";
     let interim = "";
     for (let index = 0; index < event.results.length; index += 1) {
@@ -2072,23 +2353,23 @@ function startQuickDraftSay() {
       else interim += result[0].transcript;
     }
     quickDraftSayHeard = heard;
-    setQuickDraftStatus(t("quick_draft_say_listening", `${heard}${interim}`.slice(-40)));
+    setQuickDraftStatus(tr("quick_draft_say_listening", `${heard}${interim}`.slice(-40)));
   };
-  recognition.onerror = (event) => {
+  recognition.onerror = (/** @type {any} */ event) => {
     if (event?.error && event.error !== "aborted" && event.error !== "no-speech") {
-      setQuickDraftStatus(t("quick_draft_say_failed"));
+      setQuickDraftStatus(tr("quick_draft_say_failed"));
     }
   };
   recognition.onend = () => {
     quickDraftSayRecognition = null;
     setQuickDraftSayLive(false);
     const landed = insertQuickDraftSpokenText(quickDraftSayTarget(), quickDraftSayHeard);
-    setQuickDraftStatus(landed ? t("quick_draft_say_landed") : "");
+    setQuickDraftStatus(landed ? tr("quick_draft_say_landed") : "");
     quickDraftSayHeard = "";
   };
   quickDraftSayRecognition = recognition;
   setQuickDraftSayLive(true);
-  setQuickDraftStatus(t("quick_draft_say_listening", ""));
+  setQuickDraftStatus(tr("quick_draft_say_listening", ""));
   try {
     recognition.start();
   } catch {
@@ -2103,6 +2384,10 @@ function stopQuickDraftSay() {
   } catch {}
 }
 
+/**
+ * @param {any} [className]
+ * @returns {any}
+ */
 function makeQuickDraftSayButton(className) {
   const button = document.createElement("button");
   button.type = "button";
@@ -2113,14 +2398,14 @@ function makeQuickDraftSayButton(className) {
   const supported = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
   const label = document.createElement("span");
   label.dataset.i18n = "quick_draft_say_hold";
-  label.textContent = t("quick_draft_say_hold");
+  label.textContent = tr("quick_draft_say_hold");
   button.append(label);
   if (!supported) {
     button.disabled = true;
     button.dataset.balloonHelpDisabled = "quick_draft_say_unsupported";
-    button.title = t("quick_draft_say_unsupported");
+    button.title = tr("quick_draft_say_unsupported");
   }
-  button.addEventListener("pointerdown", (event) => {
+  button.addEventListener("pointerdown", (/** @type {any} */ event) => {
     if (button.disabled || event.button > 0) return;
     event.preventDefault();
     button.setPointerCapture?.(event.pointerId);
@@ -2129,16 +2414,16 @@ function makeQuickDraftSayButton(className) {
   ["pointerup", "pointercancel", "lostpointercapture"].forEach((name) => {
     button.addEventListener(name, stopQuickDraftSay);
   });
-  button.addEventListener("keydown", (event) => {
+  button.addEventListener("keydown", (/** @type {any} */ event) => {
     if ((event.key === " " || event.key === "Enter") && !event.repeat) {
       event.preventDefault();
       startQuickDraftSay();
     }
   });
-  button.addEventListener("keyup", (event) => {
+  button.addEventListener("keyup", (/** @type {any} */ event) => {
     if (event.key === " " || event.key === "Enter") stopQuickDraftSay();
   });
-  button.addEventListener("contextmenu", (event) => event.preventDefault());
+  button.addEventListener("contextmenu", (/** @type {any} */ event) => event.preventDefault());
   return button;
 }
 
@@ -2156,16 +2441,25 @@ function installQuickDraftSayKeys() {
 // ---------------------------------------------------------------------------
 // 文字亮室 as a light table: hold a frame to see that version.
 // ---------------------------------------------------------------------------
+/** @type {any} */
 let lightroomPeekFrame = null;
 
+/**
+ * @param {any} [frame]
+ * @returns {any}
+ */
 function lightroomPeekText(frame) {
   const record = activeProjectQuickDraft({ create: false })?.record;
   const darkroom = darkroomOf(record);
   if (frame?.dataset.quickDraftVersionPeekKind === "negative") return String(darkroom.negative || "");
-  const version = (darkroom.versions || []).find((entry) => entry.id === frame?.dataset.quickDraftVersionPeek);
+  const version = (darkroom.versions || []).find((/** @type {any} */ entry) => entry.id === frame?.dataset.quickDraftVersionPeek);
   return String(version?.body || "");
 }
 
+/**
+ * @param {any} [frame]
+ * @returns {any}
+ */
 function startLightroomPeek(frame) {
   if (!frame || !refs.preview) return;
   const text = lightroomPeekText(frame);
@@ -2188,7 +2482,7 @@ function bindLightroomPeek() {
   const list = refs.versionsList;
   if (!list || list.dataset.peekBound) return;
   list.dataset.peekBound = "true";
-  list.addEventListener("pointerdown", (event) => {
+  list.addEventListener("pointerdown", (/** @type {any} */ event) => {
     const frame = event.target.closest?.("[data-quick-draft-version-peek]");
     if (!frame || event.button > 0) return;
     event.preventDefault();
@@ -2198,18 +2492,18 @@ function bindLightroomPeek() {
   ["pointerup", "pointercancel", "lostpointercapture"].forEach((name) => {
     list.addEventListener(name, endLightroomPeek);
   });
-  list.addEventListener("keydown", (event) => {
+  list.addEventListener("keydown", (/** @type {any} */ event) => {
     const frame = event.target.closest?.("[data-quick-draft-version-peek]");
     if (frame && (event.key === " " || event.key === "Enter") && !event.repeat) {
       event.preventDefault();
       startLightroomPeek(frame);
     }
   });
-  list.addEventListener("keyup", (event) => {
+  list.addEventListener("keyup", (/** @type {any} */ event) => {
     if (event.key === " " || event.key === "Enter") endLightroomPeek();
   });
   list.addEventListener("focusout", endLightroomPeek);
-  list.addEventListener("contextmenu", (event) => {
+  list.addEventListener("contextmenu", (/** @type {any} */ event) => {
     if (event.target.closest?.("[data-quick-draft-version-peek]")) event.preventDefault();
   });
 }
@@ -2224,9 +2518,11 @@ function bind() {
   bindLightroomPeek();
   attachQuickDraftMarkdownEditor();
   observeQuickDraftLayerLayout();
+  refs.form.addEventListener("compositionstart", () => { quickDraftComposing = true; });
+  refs.form.addEventListener("compositionend", () => { quickDraftComposing = false; });
 
-  ["input", "change"].forEach((eventName) => {
-    refs.form.addEventListener(eventName, (event) => {
+  ["input", "change"].forEach((/** @type {any} */ eventName) => {
+    refs.form.addEventListener(eventName, (/** @type {any} */ event) => {
       if (eventName === "change" && isAdjustmentLayerControl(event.target)) return;
       syncQuickDraftTemplateUi();
       updateDraftStats();
@@ -2247,7 +2543,7 @@ function bind() {
   // darkroom's own window, which is not inside this form. They were bound to the
   // form alone, so a layer switched in the darkroom changed a checkbox and
   // nothing else; both roots take the one handler now.
-  const onQuickDraftChange = async (event) => {
+  const onQuickDraftChange = async (/** @type {any} */ event) => {
     const enabledToggle = event.target?.closest?.("[data-quick-draft-adjustment-enabled]");
     if (enabledToggle) {
       const kind = enabledToggle.dataset.quickDraftAdjustmentEnabled;
@@ -2279,7 +2575,7 @@ function bind() {
       const committed = await commitQuickDraft({ workspace: { protectedRanges: next } });
       if (!committed.ok) {
         renderQuickDraft(previousRecord);
-        setQuickDraftStatus(t("quick_draft_save_failed"));
+        setQuickDraftStatus(tr("quick_draft_save_failed"));
         return;
       }
       lightroomNoteStep("edit_step_protect", stepBefore);
@@ -2287,10 +2583,10 @@ function bind() {
       renderProtectedRangeControls(record);
       updateQuickDraftShellState(record);
       refreshQuickDraftPreviewIfOpen();
-      setQuickDraftStatus(t("quick_draft_protect_saved"));
+      setQuickDraftStatus(tr("quick_draft_protect_saved"));
     }
   };
-  [refs.form, getWindow("lightroom")].forEach((root) => root?.addEventListener("change", onQuickDraftChange));
+  [refs.form, AISystem6WindowManager.getWindow("lightroom")].forEach((root) => root?.addEventListener("change", onQuickDraftChange));
   refs.format?.addEventListener("change", () => {
     syncQuickDraftTemplateUi();
     refreshQuickDraftSelectControls();
@@ -2330,7 +2626,7 @@ function bind() {
     );
     el?.closest(".teachtext-editor-container")?.classList.toggle("is-selected", selected);
   };
-  ["select", "mouseup", "keyup"].forEach((eventName) => {
+  ["select", "mouseup", "keyup"].forEach((/** @type {any} */ eventName) => {
     refs.draft?.addEventListener(eventName, syncQuickDraftSelectionState);
   });
   refs.draft?.addEventListener("blur", () => {
@@ -2343,14 +2639,14 @@ function bind() {
     requestAnimationFrame(focusQuickDraftPaper);
   });
   document.querySelector("[data-quick-draft-open-projects]")?.addEventListener("click", async () => {
-    await openWindow("projects");
+    await window.AISystem6WindowManager.openWindow("projects");
   });
   refs.saveButton?.addEventListener("click", () => {
     const action = refs.saveButton.dataset.quickDraftPrimaryAction || "draft";
     if (action === "develop") {
       const proof = currentCompositeState(activeProjectQuickDraft({ create: false })?.record);
       if (proof.ready && proof.proof) developAdjustmentLayers();
-      else void applyAdjustmentLayers().then((applied) => applied && developAdjustmentLayers());
+      else void applyAdjustmentLayers().then((/** @type {any} */ applied) => applied && developAdjustmentLayers());
       return;
     }
     if (action === "deliver") {
@@ -2384,13 +2680,13 @@ function bind() {
   refs.restoreDumpButton?.addEventListener("click", restoreDumpToBody);
   // Body / Grain / Read are three exclusive tabs over one paper region, and
   // the article view is simply "no preview open".
-  refs.displayButtons.forEach((button) => {
+  refs.displayButtons.forEach((/** @type {any} */ button) => {
     button.addEventListener("click", () => {
       const mode = button.dataset.quickDraftDisplay || "body";
       setQuickDraftDisplayMode(mode);
     });
   });
-  document.querySelectorAll("[data-quick-draft-drawer]").forEach((element) => {
+  document.querySelectorAll("[data-quick-draft-drawer]").forEach((/** @type {any} */ element) => {
     const button = /** @type {HTMLElement} */ (element);
     button.addEventListener("click", () => {
       const drawer = button.dataset.quickDraftDrawer === "inspector" ? "inspector" : "shelf";
@@ -2399,13 +2695,13 @@ function bind() {
       setQuickDraftDrawer(open ? drawer : "", { restoreFocus: !open });
     });
   });
-  document.querySelectorAll("[data-quick-draft-drawer-close]").forEach((button) => {
+  document.querySelectorAll("[data-quick-draft-drawer-close]").forEach((/** @type {any} */ button) => {
     button.addEventListener("click", () => {
       closeQuickDraftDrawer({ restoreFocus: true });
     });
   });
   // The strip of paper a drawer never covers is the easiest way back.
-  document.querySelector(".draft-desk-paper")?.addEventListener("click", (event) => {
+  document.querySelector(".draft-desk-paper")?.addEventListener("click", (/** @type {any} */ event) => {
     const open = refs.form?.classList.contains("is-shelf-open") || refs.form?.classList.contains("is-inspector-open");
     if (!open) return;
     event.preventDefault();
@@ -2425,27 +2721,27 @@ function bind() {
     requestAnimationFrame(() => refs.sources?.focus({ preventScroll: true }));
   });
   const commandMenus = [refs.addMaterialMenu, refs.tools, refs.deliverMenu].filter(Boolean);
-  commandMenus.forEach((menu) => {
+  commandMenus.forEach((/** @type {any} */ menu) => {
     const summary = menu?.querySelector("summary");
     if (!menu || !summary) return;
-    menu.querySelectorAll(".draft-desk-command-popover button").forEach((button) => {
+    menu.querySelectorAll(".draft-desk-command-popover button").forEach((/** @type {any} */ button) => {
       button.setAttribute("role", "menuitem");
     });
-    const blockDisabledMenu = (event) => {
+    const blockDisabledMenu = (/** @type {any} */ event) => {
       if (summary.getAttribute("aria-disabled") !== "true") return;
       event.preventDefault();
       menu.open = false;
-      setQuickDraftStatus(t("quick_draft_needs_body"));
+      setQuickDraftStatus(tr("quick_draft_needs_body"));
     };
     summary.addEventListener("click", blockDisabledMenu);
-    summary.addEventListener("keydown", (event) => {
+    summary.addEventListener("keydown", (/** @type {any} */ event) => {
       if (event.key === "Enter" || event.key === " ") blockDisabledMenu(event);
     });
     menu.addEventListener("toggle", () => {
       if (summary.getAttribute("aria-disabled") === "true") {
         menu.open = false;
       } else if (menu.open) {
-        commandMenus.forEach((other) => {
+        commandMenus.forEach((/** @type {any} */ other) => {
           if (other !== menu) other.open = false;
         });
         const popover = menu.querySelector(".draft-desk-command-popover");
@@ -2454,14 +2750,14 @@ function bind() {
       summary.setAttribute("aria-expanded", String(menu.open));
     });
   });
-  document.addEventListener("pointerdown", (event) => {
+  document.addEventListener("pointerdown", (/** @type {any} */ event) => {
     const target = /** @type {Element | null} */ (event.target);
     if (!target?.closest(".draft-desk-command-menu")) closeQuickDraftMenus();
   });
   // One click handler for both windows: 兴趣｜内容｜并排, 试看 and 冲洗, the
   // layer rows, the grain zoom and the version frames all sit in 文字亮室,
   // outside the form, and a listener on the form alone never saw them.
-  const onQuickDraftClick = async (event) => {
+  const onQuickDraftClick = async (/** @type {any} */ event) => {
     const layerDisclosure = event.target.closest("[data-quick-draft-layer-disclosure]");
     if (layerDisclosure) {
       toggleQuickDraftLayerDisclosure(layerDisclosure.dataset.quickDraftLayerDisclosure || "");
@@ -2568,13 +2864,13 @@ function bind() {
     const applyButton = event.target.closest("[data-quick-draft-adjustment-apply]");
     if (applyButton) {
       closeQuickDraftMenus();
-      await lightroomPreview();
+      await window.AISystem6LightroomDevelop?.preview?.();
       return;
     }
     const developButton = event.target.closest("[data-quick-draft-adjustment-develop]");
     if (developButton) {
       closeQuickDraftMenus();
-      await lightroomDevelop();
+      await window.AISystem6LightroomDevelop?.develop?.();
       return;
     }
     const quickDraftAction = event.target.closest("[data-quick-draft-chat-action]");
@@ -2583,9 +2879,9 @@ function bind() {
       await runClioTalkAction(quickDraftAction.dataset.quickDraftChatAction || "", { announceUser: true });
     }
   };
-  [refs.form, getWindow("lightroom")].forEach((root) => root?.addEventListener("click", onQuickDraftClick));
-  document.addEventListener("keydown", (event) => {
-    const quickDraftWindow = getWindow("quickDraft");
+  [refs.form, AISystem6WindowManager.getWindow("lightroom")].forEach((root) => root?.addEventListener("click", onQuickDraftClick));
+  document.addEventListener("keydown", (/** @type {any} */ event) => {
+    const quickDraftWindow = AISystem6WindowManager.getWindow("quickDraft");
     const quickDraftActive = Boolean(
       quickDraftWindow
       && quickDraftWindow.classList.contains("is-active")
@@ -2637,6 +2933,10 @@ function captureWorkingSession() {
   };
 }
 
+/**
+ * @param {any} [state]
+ * @returns {any}
+ */
 function restoreWorkingSession(state = {}) {
   if (state.projectId && state.projectId !== activeProjectId) return false;
   const slot = activeProjectQuickDraft();
@@ -2688,12 +2988,16 @@ function restoreWorkingSession(state = {}) {
 // as a project document still has a negative, a stack and a chain, and they
 // have to live somewhere addressable — so the migration creates the document
 // it should have had, and the document appears in the project like any other.
+/**
+ * @param {any} [projectId]
+ * @returns {Promise<any>}
+ */
 async function ensureDarkroomReady(projectId = activeProjectId) {
   // Load the durable half before reading for it. Without this the two handles
   // are simply absent, the guard below returns false in silence, and the
   // darkroom answers every read from a blank in-memory record that is never
   // written anywhere — which is what shipped in 1.0.50 before this line.
-  if (typeof ensureDarkroomModule === "function") await ensureDarkroomModule();
+  if (typeof window.AISystem6LazyLoader?.ensureDarkroomModule === "function") await window.AISystem6LazyLoader.ensureDarkroomModule();
   const store = window.AISystem6DarkroomStore;
   const plan = window.AISystem6DarkroomRecord;
   if (!store || !plan) return false;
@@ -2737,15 +3041,19 @@ async function ensureDarkroomReady(projectId = activeProjectId) {
   return true;
 }
 
+/**
+ * @param {any} [options]
+ * @returns {Promise<any>}
+ */
 async function open(options = {}) {
   bind();
   await ensureDarkroomReady();
   renderQuickDraft();
-  await openWindow("quickDraft", { ...options, skipQuickDraftEntrypoint: true });
-  const win = getWindow("quickDraft");
+  await window.AISystem6WindowManager.openWindow("quickDraft", { ...options, skipQuickDraftEntrypoint: true });
+  const win = AISystem6WindowManager.getWindow("quickDraft");
   const rect = win?.getBoundingClientRect();
-  if (win && rect && (rect.width < 360 || rect.height < 260) && typeof maximizeWindow === "function") {
-    maximizeWindow(win);
+  if (win && rect && (rect.width < 360 || rect.height < 260) && typeof window.AISystem6WindowManager?.maximizeWindow === "function") {
+    window.AISystem6WindowManager.maximizeWindow(win);
   }
   if (typeof updateQuickDraftFocusChrome === "function") updateQuickDraftFocusChrome();
   focusQuickDraftPaper();
@@ -2790,3 +3098,25 @@ window.AISystem6QuickDraftRuntime = Object.freeze({
   toggleQuickDraftPanel,
   workspaceSnapshot,
 });
+
+// The Quick Draft feature's coordination surface (P4 pre-B/B6). The module is
+// lazy, so eager callers reach it through the optional namespace (see the
+// design doc §6): window.AISystem6DraftDesk?.name?.(...).
+window.AISystem6DraftDesk = Object.freeze({
+  open,
+  activeProjectQuickDraft,
+  lightroomBodyText,
+  darkroomOf,
+  renderQuickDraft,
+  flushPendingQuickDraftCommit,
+  commitQuickDraft,
+  createQuickDraftAsyncTask,
+  lightroomSubjectDocumentId,
+  lightroomWriteDecision,
+  workspaceSnapshot,
+  // Quick Draft's Working Session adapter. Namespaced: the bare
+  // restoreWorkingSession is the desk's own (core/working-session.js).
+  captureWorkingSession,
+  restoreWorkingSession,
+});
+})();

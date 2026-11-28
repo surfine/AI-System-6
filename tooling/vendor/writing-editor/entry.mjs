@@ -185,7 +185,7 @@ function modeOf(button) {
 }
 function drawToggle(button, mode = modeOf(button)) {
   if (!button) return;
-  const say = (key) => (typeof window.t === "function" ? window.t(key) : key);
+  const say = (key) => (typeof window.tr === "function" ? window.tr(key) : key);
   const current = mode === true ? "read" : mode === false ? "write" : mode;
   const modes = button.id === "teachtext-toggle-preview" && splitFits() ? ["write", "read", "split"] : ["write", "read"];
   button.classList.add("writing-mode-toggle");

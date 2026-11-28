@@ -49,19 +49,23 @@ const firstLaunchRecord = (() => {
 async function launch(record) {
   const vmw = createAppBootVm();
   vmw.run(projectSeed(record));
-  await vmw.run("typeof ensureWritingFlowModule === 'function' ? ensureWritingFlowModule() : null");
+  await vmw.run("typeof ensureWritingFlowModule === 'function' ? AISystem6LazyLoader.ensureWritingFlowModule() : null");
   await vmw.run("typeof whenLanguageReady === 'function' ? whenLanguageReady() : null");
   const outcome = await vmw.run(`
     (function () {
       if (typeof savePipelineData !== "function") return { missing: true };
       const project = getActiveProject();
       questionSheetBodyInput.value = project.questionSheet || "";
-      outlineContentEl.value = currentOutlineMarkdown(project);
+      // The record goes into the field the way a restore puts it there. The
+      // field is not empty before this: index.html ships "## New Section" in
+      // it, as a browser (and, since 2026-11-20, the boot VM) shows it, and
+      // currentOutlineMarkdown() reads the field first.
+      AISystem6WritingFlow.syncOutlineDomFromProject(project);
       draftTitleInput.value = "";
       draftBodyInput.value = "";
       selectedDraftIndex = -1;
       // The launch's own restore ends here.
-      savePipelineData();
+      AISystem6WritingFlow.savePipelineData();
       return { missing: false, record: JSON.stringify(getActiveProject()) };
     })()
   `);
@@ -71,7 +75,7 @@ async function launch(record) {
 // Launch 1: the desk loads and saves once, producing the record a second launch
 // would find. Its own save is allowed to be a change - it is the first one.
 const first = await launch(firstLaunchRecord);
-test.assert(!first.missing, "the writing-flow module loads in the boot VM and exposes savePipelineData()");
+test.assert(!first.missing, "the writing-flow module loads in the boot VM and exposes AISystem6WritingFlow.savePipelineData()");
 test.assert(typeof first.record === "string" && first.record.includes('"p1"'), "the first launch produces a project record");
 
 // Launch 2: identical desk, no user work in between. This is the case the
@@ -86,7 +90,7 @@ test.assert(JSON.parse(second.record).updatedAt === JSON.parse(first.record).upd
 const repeats = await second.vmw.run(`
   (function () {
     const snapshots = [];
-    for (let i = 0; i < 3; i += 1) { savePipelineData(); snapshots.push(JSON.stringify(getActiveProject())); }
+    for (let i = 0; i < 3; i += 1) { AISystem6WritingFlow.savePipelineData(); snapshots.push(JSON.stringify(getActiveProject())); }
     return snapshots;
   })()
 `);

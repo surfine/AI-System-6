@@ -155,9 +155,11 @@ window.AISystem6EndfieldGrounding = (() => {
       };
       return latest;
     }
-    // Fallback: reuse the terminal's most recent single-shot answer.
-    const cached = window.AISystem6EndfieldSideAsk;
-    if (cached && Array.isArray(cached.results)) {
+    // Fallback: reuse the terminal's most recent published context.
+    // Null-safe: the bridge host may not be loaded yet.
+    const cached = window.AISystem6AppBridgeHost?.publishedContext?.("endfieldTerminal") || null;
+    const cachedQuery = String(cached?.query || "").trim();
+    if (cachedQuery && Array.isArray(cached.results)) {
       latest = {
         query: normalized,
         results: cached.results,

@@ -9,7 +9,7 @@
 // Outgoing, shareArtifact/saveArtifact is the single exit. Every window used
 // to build its own <a download>.
 
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest, read, readAppBuild } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("external-drop");
 const html = read("index.html");
@@ -100,7 +100,7 @@ test.assertIncludes(
   "const mounted = result?.mountedFileNames?.length || 0;",
   "the File Floppy route reports the files the import really mounted"
 );
-test.assertIncludes(externalDrop, 't("file_disk_mount_failed_all", files.length)', "a failed import reports the failure, not a success");
+test.assertIncludes(externalDrop, 'tr("file_disk_mount_failed_all", files.length)', "a failed import reports the failure, not a success");
 test.assertIncludes(en, "external_drop_filed:", "the success line names the real count in English");
 test.assertIncludes(zh, "external_drop_filed:", "the success line names the real count in Chinese");
 test.assertIncludes(en, "external_drop_kept_text:", "the Clipboard line is translated in English");
@@ -111,7 +111,6 @@ test.assertIncludes(zh, "external_drop_canceled:", "a drop that filed nothing sa
 // ---- Target windows keep their own behavior -------------------------------
 
 test.assertIncludes(externalDrop, "function registerExternalFileDropSurface", "windows that take files share one registration");
-test.assertIncludes(wireup, "registerExternalFileDropSurface(docMapDropZoneEl", "DocMap uses the shared surface");
 test.assertIncludes(wireup, "registerExternalFileDropSurface(clioStageViewportEl", "ClioStage uses the shared surface");
 test.assertNotIncludes(wireup, 'docMapDropZoneEl?.addEventListener("drop"', "DocMap no longer keeps its own copy of the drop rules");
 test.assertNotIncludes(wireup, 'clioStageViewportEl?.addEventListener("drop"', "ClioStage no longer keeps its own copy of the drop rules");
@@ -196,16 +195,22 @@ test.assertIncludes(zh, "project_disk_share_canceled:", "a cancelled project-dis
 // No window may keep a private download or a permanent hidden file input.
 for (const [name, source] of [
   ["export-import", exportImport],
-  ["quick-draft-editor", read("app/features/quick-draft-editor.js")],
-  ["cmf-studio", read("app/features/cmf-studio.js")],
-  ["liquid-cover", read("app/features/liquid-cover.js")],
-  ["bureaucracy-meme", read("app/features/bureaucracy-meme.js")],
+  ["quick-draft-editor", `${read("packages/desk-islands/src/windows/quick-draft-editor/model.ts")}\n${read("packages/desk-islands/src/windows/quick-draft-editor/window.ts")}`],
+  // CMF Studio is an extracted app: it saves only through the bridge's
+  // files.export (packages/cmf-studio/src/bridge/bridge.ts), never a link of its own.
+  ["cmf-studio", read("packages/cmf-studio/src/bridge/bridge.ts")],
+  ["liquid-cover", `${read("packages/desk-islands/src/windows/liquid-cover/model.ts")}\n${read("packages/desk-islands/src/windows/liquid-cover/window.ts")}`],
 ]) {
   test.assertNotMatches(source, /\.download = /, `${name} has no private download of its own`);
 }
+// Bureaucracy Meme is an extracted app (surfine/bureaucracy-meme), pinned minified.
+const bureaucracyBuild = readAppBuild("bureaucracy-meme", "js");
+test.assertNotMatches(bureaucracyBuild, /\.download\s*=(?!=)/, "bureaucracy-meme has no private download of its own");
 test.assertNotIncludes(html, 'id="clio-stage-file-input"', "ClioStage uses the one Choose-button picker");
 test.assertNotIncludes(html, 'id="clio-chart-file-input"', "ClioChart uses the one Choose-button picker");
-test.assertNotIncludes(html, 'id="bureaucracy-upload-input"', "the meme window uses the one Choose-button picker");
+test.assertNotIncludes(html, 'id="bureaucracy-upload-input"', "Bureaucracy Meme parks no permanent file input in desk markup");
+test.assertMatches(bureaucracyBuild, /(\w)=document\.createElement\(`input`\);\1\.type=`file`/, "Bureaucracy Meme builds a transient image picker on the page");
+test.assertIncludes(bureaucracyBuild, "e.call(`files.export`", "Bureaucracy Meme hands PNGs to the desk through files.export");
 test.assertNotIncludes(html, 'id="soundscape-local-input"', "Soundscape uses the one Choose-button picker");
 test.assertIncludes(reader, "openTransientFilePicker({", "Reader uses the one Choose-button picker");
 

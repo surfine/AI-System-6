@@ -8,6 +8,7 @@
 // painter and reads the hrefs it produces back off the disk.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
@@ -19,7 +20,8 @@ const sandbox = {
   console,
   window: { AISystem6Config: { getAppBuildInfo: () => ({ build: "20260917.2" }) } },
 };
-vm.createContext(sandbox);
+vm.createContext(sandbox)
+installTrBridge(sandbox);;
 vm.runInContext(
   `${painter}
 globalThis.__probe = {

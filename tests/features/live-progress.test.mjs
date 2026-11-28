@@ -28,7 +28,7 @@ test.assertMatches(
 );
 test.assertMatches(
   persistence,
-  /function commitWorkingProgress\(\)[\s\S]*?savePipelineData\(\);/,
+  /function commitWorkingProgress\(\)[\s\S]*?window\.AISystem6WritingFlow\?\.savePipelineData\?\.\(\);/,
   "the commit goes through the route's own save path, which already ends in saveDeskState()",
 );
 test.assertIncludes(persistence, 'window.addEventListener("pagehide", () => flushWorkingProgress())', "a pending commit is flushed when the window goes away");

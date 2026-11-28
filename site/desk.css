@@ -776,15 +776,13 @@ html[data-theme] .finder-item.selected .desk-icon-label { background: var(--sel-
   font-size: 13px;
   opacity: 0.8;
   margin-left: 8px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
 }
 .claim-text { display: block; font-size: 14px; margin-top: 2px; }
 .claim-face {
   font-family: var(--row-mono, var(--mono-font));
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 12px;
+  letter-spacing: 0.04em;
   opacity: 0.7;
   white-space: nowrap;
 }
@@ -1217,8 +1215,7 @@ html[data-theme="liquid-glass"] { --sel-bg: rgba(40, 90, 200, 0.8); --gauge-fill
 .dissolve-role {
   align-self: center;
   font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   opacity: 0.6;
   color: var(--ink);
 }
@@ -1226,9 +1223,8 @@ html[data-theme="liquid-glass"] { --sel-bg: rgba(40, 90, 200, 0.8); --gauge-fill
   margin-left: auto;
   align-self: center;
   font-family: var(--mono-font);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0.04em;
   white-space: nowrap;
   opacity: 0.6;
   color: var(--ink);
@@ -1345,8 +1341,7 @@ html[data-theme="nextstep"] { --head-track: -0.01em; --head-weight: 700; }
   font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  letter-spacing: 0.08em;
   margin: 0 auto 16px;
   color: var(--note-ink, var(--ink));
   text-shadow: var(--head-shadow, none);
@@ -1796,9 +1791,8 @@ html[data-theme="liquid-glass"] .notes-meta { color: #1c2733; text-shadow: none;
 }
 .notes-cover-label {
   font-family: var(--face-mono-sf);
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0.08em;
   opacity: 0.6;
 }
 .notes-cover-title {

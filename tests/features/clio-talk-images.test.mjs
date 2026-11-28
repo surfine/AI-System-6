@@ -3,6 +3,7 @@
 // objects stay in the current tab.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, forEachAstChild, parseJsSource, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clio-talk-images");
@@ -45,7 +46,8 @@ const context = vm.createContext({
   reservedSafetyTokens: 256,
   currentLanguage: "en",
   contextLengthInput: { value: "2048" },
-});
+})
+installTrBridge(context);;
 vm.runInContext([
   declaration(chat, "tokensPerChar"),
   declaration(chat, "estimateTokenCount"),
@@ -124,7 +126,7 @@ test.assertIncludes(chat, "data-clio-image-history", "the historical image marke
 // same turn still reaches the vision model with the images attached.
 test.assertIncludes(chat, "if (useWebSearch && !hasClioImages) {", "search-only turns keep the pure cited-answer path");
 test.assertIncludes(chat, "if (useWebSearch && hasClioImages) {", "image + web-search turns take the combined path");
-test.assertIncludes(chat, "modelUserText = `${t(\"clio_web_search_context\")}${clioWebResult.answer}${t(\"clio_web_search_end\")}${userText}`",
+test.assertIncludes(chat, "modelUserText = `${tr(\"clio_web_search_context\")}${clioWebResult.answer}${tr(\"clio_web_search_end\")}${userText}`",
   "the combined path feeds the cited search answer into the vision-model turn as context");
 test.assertNotIncludes(chat, 't("clio_image_web_search_incompatible")',
   "images and web search are no longer mutually exclusive at submit time");

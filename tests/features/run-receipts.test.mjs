@@ -5,6 +5,7 @@
 // receipts never contain secrets or chain-of-thought.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
@@ -72,6 +73,7 @@ function createReceiptsContext(overrides = {}) {
       AISystem6ApplicationRegistry: overrides.registry || null,
     },
   });
+  installTrBridge(context);
   vm.runInContext(receiptsSource, context);
   return { context, chatFiles, statusCalls, folderCalls, repeatCalls };
 }
@@ -413,10 +415,10 @@ test.assert(!adoptedBody.includes("reuse it here"), "an adopted answer carries n
 // Every call site this rule reaches — grepped so the contract fails loudly if
 // a future edit routes a call site around the shared helper instead of
 // through it.
-const quickDraftAi = read("app/features/quick-draft-ai.js");
-const quickDraftTracks = read("app/features/quick-draft-tracks.js");
-const quickDraftComposition = read("app/features/quick-draft-composition.js");
-const quickDraftListen = read("app/features/quick-draft-listen.js");
+const quickDraftAi = read("packages/desk-islands/src/windows/quick-draft-ai/window.ts");
+const quickDraftTracks = read("packages/desk-islands/src/windows/quick-draft-tracks/window.ts");
+const quickDraftComposition = read("packages/desk-islands/src/windows/quick-draft-composition/window.ts");
+const quickDraftListen = read("packages/desk-islands/src/windows/quick-draft-listen/window.ts");
 const outlineClaim = read("app/features/outline-claim.js");
 const translation = read("app/features/translation.js");
 const hkrrReview = read("app/features/hkrr-review.js");

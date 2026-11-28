@@ -1,3 +1,4 @@
+// @ts-check
 /* ClioWrite × ClioTalk 署名修订（work order B2，所有者裁决 D1/D2）。
  *
  * ClioTalk 引擎在借出的 Office 投影上改完之后，桌面 diff 投影前后得到候选
@@ -46,7 +47,8 @@
   'use strict';
   if (root.AISystem6ClioWriteAgentDelivery) return;
 
-  const tr = (key, ...args) => (typeof root.t === 'function' ? root.t(key, ...args) : key);
+  /** @param {string} key @param {...any} args @returns {string} */
+  const tr = (key, ...args) => (typeof root.tr === 'function' ? root.tr(key, ...args) : key);
 
   const AUTHOR = 'ClioTalk';
   const CLASSES = new Set(['errand', 'voice', 'others-words']);
@@ -57,7 +59,12 @@
   const QUOTE_PAIRS = [['「', '」'], ['『', '』'], ['“', '”']];
   const SPEECH_VERB = /(?:说|说道|问道|问|答道|答|写道|写着|表示|提到|喊道|笑道|嘀咕|追问|补充|回应|开口)/;
 
+  /**
+   * @param {any} [text]
+   * @returns {any}
+   */
   function quotedSpans(text) {
+    /** @type {any[]} */
     const spans = [];
     for (const [open, close] of QUOTE_PAIRS) {
       let from = text.indexOf(open);
@@ -73,6 +80,11 @@
 
   /** The quote is the document's attribution of someone else's words when a
    * speech verb sits within 12 characters on either side of it (「……」林姐说). */
+  /**
+   * @param {any} [text]
+   * @param {any} [span]
+   * @returns {any}
+   */
   function attributedQuote(text, span) {
     const head = text.slice(Math.max(0, span[0] - 12), span[0]);
     const tail = text.slice(span[1], span[1] + 12);
@@ -81,6 +93,11 @@
 
   /** The changed spans of one candidate in BEFORE coordinates, word-level where
    * the shared diff core is loaded, the whole paragraph where it is not. */
+  /**
+   * @param {any} [before]
+   * @param {any} [after]
+   * @returns {any}
+   */
   function changedSpans(before, after) {
     const api = root.AISystem6WordDiff;
     const hunks = api && typeof api.wordDiff === 'function' ? (api.wordDiff(before, after).hunks || []) : [];
@@ -88,8 +105,13 @@
     return hunks;
   }
 
+  /**
+   * @param {any} [before]
+   * @param {any} [after]
+   * @returns {any}
+   */
   function othersWords(before, after) {
-    const spans = quotedSpans(before).filter((span) => attributedQuote(before, span));
+    const spans = quotedSpans(before).filter((/** @type {any} */ span) => attributedQuote(before, span));
     if (!spans.length) return false;
     for (const hunk of changedSpans(before, after)) {
       const [s, e] = [hunk.before.start, hunk.before.end];
@@ -101,6 +123,11 @@
   }
 
   /** 拼写修正的形状：整段恰好差一个字符（换、添、删一处）。 */
+  /**
+   * @param {any} [before]
+   * @param {any} [after]
+   * @returns {any}
+   */
   function singleCharDelta(before, after) {
     if (before === after) return false;
     const n = before.length;
@@ -128,6 +155,11 @@
   const SENTENCE_PUNCT = /[。！？；：，、""''「」『』()（）[\]{}]/;
 
   /** 新值在某份卷宗里逐字出现：先原样找，再做空格归一后的查找（"8 人" 对 "8人"）。 */
+  /**
+   * @param {any} [value]
+   * @param {any} [sources]
+   * @returns {any}
+   */
   function findBasis(value, sources) {
     const text = String(value == null ? '' : value);
     if (!text) return null;
@@ -151,6 +183,13 @@
    * wording. The new value must come verbatim out of the lent sources (the
    * ruling's own conjunction); a one-character deletion has no new value, so it
    * counts only when the character that went was punctuation. */
+  /**
+   * @param {any} [before]
+   * @param {any} [after]
+   * @param {any} [span]
+   * @param {any} [sources]
+   * @returns {any}
+   */
   function errandShape(before, after, span, sources) {
     const del = before.slice(span.before.start, span.before.end);
     const ins = after.slice(span.after.start, span.after.end);
@@ -176,6 +215,11 @@
    * 卷宗裡逐字找到出處」). Every changed span must be an errand shape with a
    * source for its new value, or the whole candidate is the writer's voice.
    */
+  /**
+   * @param {any} [candidate]
+   * @param {any} [sources]
+   * @returns {any}
+   */
   function describe(candidate, sources) {
     const voice = { class: 'voice', reason: { key: 'clio_write_agent_reason_voice', args: [] }, basis: null };
     if (!candidate || typeof candidate !== 'object') return voice;
@@ -184,6 +228,7 @@
     if (before === after) return voice;
     const list = Array.isArray(sources) ? sources : [];
     if (othersWords(before, after)) return { class: 'others-words', reason: { key: 'clio_write_agent_reason_others_words', args: [] }, basis: null };
+    /** @type {any} */
     let shape = null;
     for (const span of changedSpans(before, after)) {
       const one = errandShape(before, after, span, list);
@@ -197,7 +242,8 @@
    * The candidate's class by the same deterministic rules.
    * @returns {'errand'|'voice'|'others-words'}
    */
-  function classify(candidate, sources) {
+  /** @param {any} candidate @param {any} sources @returns {any} */
+function classify(candidate, sources) {
     return describe(candidate, sources).class;
   }
 
@@ -210,9 +256,14 @@
   /** The delivery decision for one candidate: a class the caller already
    * chose stands (with the reason the queue attached); an unclassified one is
    * described here against the sources the delivery was given. */
+  /**
+   * @param {any} [candidate]
+   * @param {any} [sources]
+   * @returns {any}
+   */
   function decide(candidate, sources) {
     if (candidate && CLASSES.has(candidate.class)) {
-      const reason = candidate.agentReason && candidate.agentReason.key ? candidate.agentReason : { key: DEFAULT_REASON[candidate.class], args: [] };
+      const reason = candidate.agentReason && candidate.agentReason.key ? candidate.agentReason : { key: /** @type {Record<string, string>} */ (DEFAULT_REASON)[candidate.class], args: [] };
       return { class: candidate.class, reason, basis: candidate.agentBasis || null };
     }
     return describe(candidate, sources);
@@ -233,6 +284,7 @@
   // restored: docIds whose stored ledger was read this session; after that the
   // live ledger (pruned or not) is the truth until the next save writes it.
   const restored = new Set();
+  /** @type {any} */
   let tellHandler = null;
 
   const review = () => {
@@ -246,12 +298,18 @@
 
   // The undo step's canonical name (the model stores it as-is, the way the
   // compare adoption does); clio-write.js's stepKey names it for the Edit menu.
-  const labelFor = (options, count) => options.label || (options.round ? `ClioTalk：第 ${options.round} 轮的 ${count} 条修订` : `ClioTalk：${count} 条修订`);
+  const labelFor = (/** @type {any} */ options, /** @type {any} */ count) => options.label || (options.round ? `ClioTalk：第 ${options.round} 轮的 ${count} 条修订` : `ClioTalk：${count} 条修订`);
 
   /** The paragraph one exact relocation landed in: the offsets the locate
    * answered are on the paragraphs-joined projection text, the same walk the
    * projection made. The paragraph is kept only when its words still are the
    * quote's — a moved-on paragraph is never written on a guess. */
+  /**
+   * @param {any} [candidate]
+   * @param {any} [located]
+   * @param {any} [adapter]
+   * @returns {any}
+   */
   function candidateForDocx(candidate, located, adapter) {
     if (typeof adapter.paragraphs !== 'function' || !Number.isFinite(located.start) || !Number.isFinite(located.end)) return null;
     const paragraphs = adapter.paragraphs();
@@ -268,6 +326,9 @@
    * Relocate every candidate, then apply the exact docx ones as tracked
    * ins/del in ONE named undo step. Nothing here writes a file, and nothing
    * guesses: a paragraph whose words moved on is reported, not written.
+   * @param {any} adapter
+   * @param {any} candidates
+   * @param {{ author?: any, sources?: any, [member: string]: any }} [options]
    * @returns {{ applied: object[], unapplied: object[] }}
    */
   function deliver(adapter, candidates, options = {}) {
@@ -277,8 +338,11 @@
     if (!compare || typeof compare.apply !== 'function') throw new Error('clio-write-agent-delivery: app/features/clio-write-compare.js is required');
     const author = String(options.author || AUTHOR);
     const sources = Array.isArray(options.sources) ? options.sources : [];
+    /** @type {any[]} */
     const applied = [];
+    /** @type {any[]} */
     const unapplied = [];
+    /** @type {any[]} */
     const built = [];
     const rows = Array.isArray(candidates) ? candidates : [];
     for (const candidate of rows) {
@@ -286,7 +350,7 @@
       const cls = details.class;
       if (cls === 'others-words') { unapplied.push({ candidate, status: 'refused', class: cls, reason: details.reason, basis: details.basis }); continue; }
       let located = null;
-      try { located = projection.relocate(candidate, adapter); } catch (error) { located = { resolution: 'lost', reason: 'relocate-failed', detail: String((error && error.message) || error) }; }
+      try { located = projection.relocate(candidate, adapter); } catch (/** @type {any} */ error) { located = { resolution: 'lost', reason: 'relocate-failed', detail: String((error && error.message) || error) }; }
       if (!located || located.resolution !== 'exact') {
         unapplied.push({ candidate, status: located && located.resolution === 'ambiguous' ? 'ambiguous' : 'lost', class: cls, reason: { key: located && located.resolution === 'ambiguous' ? 'clio_write_agent_reason_ambiguous' : 'clio_write_agent_reason_lost', args: [] }, basis: details.basis });
         continue;
@@ -322,6 +386,10 @@
 
   /* ------------------------------------------------------- 按文件排队与送达 */
 
+  /**
+   * @param {any} [adapter]
+   * @returns {any}
+   */
   function docIdOfAdapter(adapter) {
     for (const [docId, binding] of bindings) if (binding.adapter === adapter) return docId;
     return null;
@@ -332,6 +400,12 @@
    * candidates are classified here, once, so the delivery shows the same
    * reason and basis the queue decided on. A document that is open right now
    * takes its delivery at once — that is the writer having opened it. */
+  /**
+   * @param {any} [docId]
+   * @param {any} [candidates]
+   * @param {any} [options]
+   * @returns {any}
+   */
   function queueForDocument(docId, candidates, options = {}) {
     const key = String(docId || '');
     if (!key || !Array.isArray(candidates)) return;
@@ -354,9 +428,14 @@
     }
   }
 
+  /**
+   * @param {any} [docId]
+   * @param {any} [outcome]
+   * @returns {any}
+   */
   function report(docId, outcome) {
     if (!outcome) return;
-    const rows = (outcome.unapplied || []).map((row) => ({ status: row.status, class: row.class, reason: row.reason, basis: row.basis, before: row.candidate.before, after: row.candidate.after }));
+    const rows = (outcome.unapplied || []).map((/** @type {any} */ row) => ({ status: row.status, class: row.class, reason: row.reason, basis: row.basis, before: row.candidate.before, after: row.candidate.after }));
     if (rows.length) unattached.set(docId, (unattached.get(docId) || []).concat(rows));   // 每一轮没挂上的都留着看
     afterAgentChange();
     const binding = bindings.get(docId);
@@ -371,6 +450,10 @@
    * delivery that cannot run yet (its projection module not loaded — the
    * ClioTalk side loads it when it queues) keeps the queue and says so; the
    * document opens either way. */
+  /**
+   * @param {any} [info]
+   * @returns {any}
+   */
   function onDocumentMounted(info) {
     const docId = String(info && info.docId || '');
     if (!docId || !info.adapter) return;
@@ -390,6 +473,10 @@
     paint(docId);
   }
 
+  /**
+   * @param {any} [docId]
+   * @returns {any}
+   */
   function onDocumentUnmounted(docId) {
     const key = String(docId || '');
     const binding = bindings.get(key);
@@ -407,6 +494,11 @@
    * The insertion's offsets were read before the take removed the struck
    * words ahead of it, so the range is found again in its paragraph as it
    * reads now (the nearest occurrence of its words). */
+  /**
+   * @param {any} [docId]
+   * @param {any} [record]
+   * @returns {any}
+   */
   function noteVoiceAccepted(docId, record) {
     const key = String(docId || '');
     if (!key || !record || !record.paragraphId) return;
@@ -417,8 +509,8 @@
     if (text && binding && typeof binding.adapter.paragraphs === 'function') {
       let paragraphs = [];
       try { paragraphs = binding.adapter.paragraphs(); } catch (error) { paragraphs = []; }
-      const p = paragraphs.find((para) => String(para.id) === String(record.paragraphId));
-      const at = p ? nearest(occurrencesOf(String(p.text || ''), text), (place) => Math.abs(place - from)) : -1;
+      const p = paragraphs.find((/** @type {any} */ para) => String(para.id) === String(record.paragraphId));
+      const at = p ? nearest(occurrencesOf(String(p.text || ''), text), (/** @type {any} */ place) => Math.abs(place - from)) : -1;
       if (at >= 0) from = at;
     }
     const list = aiText.get(key) || [];
@@ -430,6 +522,10 @@
   /** Any writer edit prunes the ledger: a range whose words are no longer in
    * its paragraph (at all, or because the writer reworded part of them) is
    * done being AI 字. A range that only moved keeps its place. */
+  /**
+   * @param {any} [doc]
+   * @returns {any}
+   */
   function noteWriterEdit(doc) {
     if (!doc) return;
     for (const [docId, binding] of bindings) {
@@ -441,9 +537,9 @@
       if (typeof binding.adapter.paragraphs === 'function') {
         const paragraphs = binding.adapter.paragraphs();
         for (const range of list) {
-          const p = paragraphs.find((para) => String(para.id) === range.paragraphId);
+          const p = paragraphs.find((/** @type {any} */ para) => String(para.id) === range.paragraphId);
           const text = p ? String(p.text || '') : '';
-          const at = p && range.text ? nearest(occurrencesOf(text, range.text), (place) => Math.abs(place - range.from)) : -1;
+          const at = p && range.text ? nearest(occurrencesOf(text, range.text), (/** @type {any} */ place) => Math.abs(place - range.from)) : -1;
           if (at >= 0) kept.push({ ...range, from: at, to: at + range.text.length });
         }
       }
@@ -454,18 +550,33 @@
   }
 
   /** The Review Desk reads these later: the ranges this document still marks. */
+  /**
+   * @param {any} [docId]
+   * @returns {any}
+   */
   function aiTextRanges(docId) {
-    return (aiText.get(String(docId || '')) || []).map((range) => ({ ...range }));
+    return (aiText.get(String(docId || '')) || []).map((/** @type {any} */ range) => ({ ...range }));
   }
 
   /** Every offset at which `words` sits in `text`. */
+  /**
+   * @param {any} [text]
+   * @param {any} [words]
+   * @returns {any}
+   */
   function occurrencesOf(text, words) {
+    /** @type {any[]} */
     const found = [];
     for (let at = text.indexOf(words); at >= 0; at = text.indexOf(words, at + 1)) found.push(at);
     return found;
   }
 
   /** The offset with the smallest distance, -1 for none. */
+  /**
+   * @param {any} [candidates]
+   * @param {any} [distance]
+   * @returns {any}
+   */
   function nearest(candidates, distance) {
     let best = -1;
     let bestAt = Infinity;
@@ -483,11 +594,17 @@
    * context around them, else the same words nearest the stored place, and
    * nothing when two places are equally good — a wrong mark is worse than none.
    * Paragraphs that read the same are told apart by their ordinal (nth). */
+  /**
+   * @param {any} [range]
+   * @param {any} [paragraphs]
+   * @returns {any}
+   */
   function placeRange(range, paragraphs) {
     const words = String(range && range.text || '');
     if (!words) return null;
     const prefix = String(range.prefix || '');
     const suffix = String(range.suffix || '');
+    /** @type {any[]} */
     const all = [];
     for (const p of paragraphs) {
       for (const at of occurrencesOf(p.text, words)) {
@@ -495,14 +612,14 @@
         all.push({ p, at, framed });
       }
     }
-    let pool = all.filter((one) => one.framed);
+    let pool = all.filter((/** @type {any} */ one) => one.framed);
     if (!pool.length) pool = all;
-    else if (Number.isInteger(range.nth) && pool.some((one) => one.p.ordinal === range.nth)) pool = pool.filter((one) => one.p.ordinal === range.nth);
+    else if (Number.isInteger(range.nth) && pool.some((/** @type {any} */ one) => one.p.ordinal === range.nth)) pool = pool.filter((/** @type {any} */ one) => one.p.ordinal === range.nth);
     const place = Number(range.index) || 0;
     const from = Number(range.from) || 0;
     const ranked = pool
-      .map((one) => ({ ...one, miss: [Math.abs(one.p.index - place), Math.abs(one.at - from)] }))
-      .sort((x, y) => (x.miss[0] - y.miss[0]) || (x.miss[1] - y.miss[1]));
+      .map((/** @type {any} */ one) => ({ ...one, miss: [Math.abs(one.p.index - place), Math.abs(one.at - from)] }))
+      .sort((/** @type {any} */ x, /** @type {any} */ y) => (x.miss[0] - y.miss[0]) || (x.miss[1] - y.miss[1]));
     if (!ranked.length) return null;
     if (ranked.length > 1 && ranked[0].miss[0] === ranked[1].miss[0] && ranked[0].miss[1] === ranked[1].miss[1]) return null;
     return { paragraphId: ranked[0].p.id, from: ranked[0].at, to: ranked[0].at + words.length, text: words };
@@ -513,18 +630,24 @@
    * range finds its place by its words and their context (placeRange). Words
    * no longer in the document are no longer AI 字. Read once per session
    * (again on a revert); a live ledger already here wins. */
+  /**
+   * @param {any} [docId]
+   * @param {any} [adapter]
+   * @param {any} [stored]
+   * @returns {any}
+   */
   function restoreLedger(docId, adapter, stored) {
     if (restored.has(docId)) return;
     restored.add(docId);
     if (!Array.isArray(stored) || !stored.length || aiText.has(docId) || typeof adapter.paragraphs !== 'function') return;
     const seen = new Map();
-    const paragraphs = adapter.paragraphs().map((p, index) => {
+    const paragraphs = adapter.paragraphs().map((/** @type {any} */ p, /** @type {any} */ index) => {
       const text = String(p.text || '');
       const ordinal = seen.get(text) || 0;
       seen.set(text, ordinal + 1);
       return { id: String(p.id), text, index, ordinal };
     });
-    const kept = stored.map((range) => placeRange(range, paragraphs)).filter(Boolean);
+    const kept = stored.map((/** @type {any} */ range) => placeRange(range, paragraphs)).filter(Boolean);
     if (kept.length) aiText.set(docId, kept);
   }
 
@@ -532,26 +655,34 @@
    * place, the words around it, and the paragraph's ordinal among paragraphs
    * that read the same — or null when this document's ledger was never read
    * this session (saving then leaves the stored one as it was). */
+  /**
+   * @param {any} [docId]
+   * @returns {any}
+   */
   function storedLedger(docId) {
     const key = String(docId || '');
     if (!restored.has(key)) return null;
     const binding = bindings.get(key);
     const paragraphs = binding && typeof binding.adapter.paragraphs === 'function' ? binding.adapter.paragraphs() : [];
-    return aiTextRanges(key).map((range) => {
-      const index = paragraphs.findIndex((p) => String(p.id) === range.paragraphId);
+    return aiTextRanges(key).map((/** @type {any} */ range) => {
+      const index = paragraphs.findIndex((/** @type {any} */ p) => String(p.id) === range.paragraphId);
       const text = index >= 0 ? String(paragraphs[index].text || '') : '';
       return {
         ...range,
         index: Math.max(0, index),
         prefix: text.slice(Math.max(0, range.from - LEDGER_CONTEXT), range.from),
         suffix: text.slice(range.to, range.to + LEDGER_CONTEXT),
-        nth: index >= 0 ? paragraphs.slice(0, index).filter((p) => String(p.text || '') === text).length : 0,
+        nth: index >= 0 ? paragraphs.slice(0, index).filter((/** @type {any} */ p) => String(p.text || '') === text).length : 0,
       };
     });
   }
 
   /** The document's live ledger is let go, so its next mount reads the stored
    * one again (a document that left this window for a copy, a revert). */
+  /**
+   * @param {any} [docId]
+   * @returns {any}
+   */
   function forgetLedger(docId) {
     const key = String(docId || '');
     restored.delete(key);
@@ -561,6 +692,10 @@
   /* ------------------------------------------------------------- 旁注栏的料 */
 
   /** What the 修订 tab needs to draw ClioTalk's rows and the unattached ones. */
+  /**
+   * @param {any} [adapter]
+   * @returns {any}
+   */
   function reportFor(adapter) {
     const docId = docIdOfAdapter(adapter);
     if (!docId) return null;
@@ -572,30 +707,53 @@
 
   /** Match one revision record to its delivery: the struck words read out of
    * the candidate's before, the inserted words out of its after. */
+  /**
+   * @param {any} [item]
+   * @param {any} [type]
+   * @param {any} [text]
+   * @returns {any}
+   */
   function infoForItem(item, type, text) {
     if (type === 'del' || type === 'mdel') return typeof item.before === 'string' && item.before.includes(text);
     if (type === 'ins' || type === 'mins') return typeof item.after === 'string' && item.after.includes(text);
     return true;
   }
 
+  /**
+   * @param {any} [adapter]
+   * @param {any} [record]
+   * @returns {any}
+   */
   function metaForRecord(adapter, record) {
     const report = reportFor(adapter);
     if (!report || record.author !== report.author) return null;
-    const items = report.items.filter((item) => item.paragraphId === String(record.paragraphId) && infoForItem(item, record.type, String(record.text || '')));
-    const item = items[0] || report.items.find((one) => one.paragraphId === String(record.paragraphId));
+    const items = report.items.filter((/** @type {any} */ item) => item.paragraphId === String(record.paragraphId) && infoForItem(item, record.type, String(record.text || '')));
+    const item = items[0] || report.items.find((/** @type {any} */ one) => one.paragraphId === String(record.paragraphId));
     return item ? { class: item.class, reason: item.reason, basis: item.basis, round: item.round } : null;
   }
 
   /** The live adapter a mounted document is bound by, or null: ClioTalk's
    * document panel reads this file's revisions through it (read only; it
    * resolves them through the review module's take, the 修订 list's road). */
+  /**
+   * @param {any} [docId]
+   * @returns {any}
+   */
   function adapterFor(docId) {
     const binding = bindings.get(String(docId || ''));
     return binding ? binding.adapter : null;
   }
 
+  /**
+   * @param {any} [fn]
+   * @returns {any}
+   */
   function setTellHandler(fn) { tellHandler = typeof fn === 'function' ? fn : null; }
   function hasTellHandler() { return !!tellHandler; }
+  /**
+   * @param {any} [row]
+   * @returns {any}
+   */
   function tell(row) { if (tellHandler) { try { tellHandler(row); } catch (error) { console.warn('ClioWrite agent delivery:', error); } } }
 
   /* ------------------------------------------------------- 点虚线与小标签 */
@@ -611,10 +769,18 @@
 
   /** Text-node sub-ranges of one paragraph for [from, to): the renderer maps
    * runs to spans with data-o (start) and data-n (length); we only ever read. */
+  /**
+   * @param {any} [doc]
+   * @param {any} [frag]
+   * @param {any} [from]
+   * @param {any} [to]
+   * @returns {any}
+   */
   function rangeInParagraph(doc, frag, from, to) {
     if (!doc || typeof doc.createRange !== 'function') return [];
+    /** @type {any[]} */
     const spans = [];
-    const walk = (node, base) => {
+    const walk = (/** @type {any} */ node, /** @type {any} */ base) => {
       for (const child of node.childNodes) {
         if (child.nodeType === 3) spans.push({ node: child, start: base, end: base + child.length });
         else if (child.dataset && child.dataset.o != null && child.dataset.n != null) walk(child, Number(child.dataset.o));
@@ -622,6 +788,7 @@
     };
     const body = frag.querySelector('.pc') || frag;
     walk(body, Number(frag.dataset.from) || 0);
+    /** @type {any[]} */
     const ranges = [];
     for (const span of spans) {
       const s = Math.max(span.start, from);
@@ -640,6 +807,10 @@
   /** Dotted underline over the ledger's live ranges, plus a small 「AI 字」
    * tag beside the first one. Both need the Custom Highlight API; without it
    * nothing draws and nothing breaks. */
+  /**
+   * @param {any} [docId]
+   * @returns {any}
+   */
   function paint(docId) {
     const binding = bindings.get(String(docId || ''));
     if (!binding || !binding.root || typeof binding.root.querySelectorAll !== 'function') return;
@@ -649,10 +820,11 @@
     binding.tagEls = [];
     if (typeof HighlightCtor !== 'function' || !highlights) return;
     highlights.delete('clio-write-ai-text');
+    /** @type {any[]} */
     const ranges = [];
     const doc = typeof document !== 'undefined' ? document : null;
     for (const range of aiText.get(String(docId)) || []) {
-      const frag = [...binding.root.querySelectorAll('.p[data-pid]')].find((el) => String(el.dataset.pid) === range.paragraphId);
+      const frag = [...binding.root.querySelectorAll('.p[data-pid]')].find((/** @type {any} */ el) => String(el.dataset.pid) === range.paragraphId);
       if (frag) ranges.push(...rangeInParagraph(doc, frag, range.from, range.to));
     }
     if (!ranges.length) return;
@@ -660,6 +832,7 @@
     try { highlights.set('clio-write-ai-text', new HighlightCtor(...ranges)); } catch (error) { return; }
     // The small tag needs layout; skip it where rects say nothing (tests, no layout).
     const first = ranges[0];
+    /** @type {any} */
     let rect = null;
     try { rect = first.getClientRects()[0] || null; } catch (error) { rect = null; }
     const host = binding.scroller;
@@ -697,4 +870,4 @@
     tell,
   });
   root.AISystem6ClioWriteAgentDeliveryLoaded = true;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(/** @type {any} */ (typeof window !== 'undefined' ? window : globalThis));

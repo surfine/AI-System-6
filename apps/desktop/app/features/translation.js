@@ -1,3 +1,18 @@
+// @ts-check
+(() => {
+  // Names other files still read as bare globals (see types/seam-exports.d.ts).
+  const seamBind = /** @type {any} */ (window).AISystem6SeamHoist ? /** @type {any} */ (window).AISystem6SeamHoist.bind : (/** @type {string} */ name, /** @type {Function} */ fn) => { /** @type {any} */ (window)[name] = fn; };
+  Object.defineProperty(window, "selectedStyleSectionIndex", { get: () => selectedStyleSectionIndex, set: (value) => { selectedStyleSectionIndex = value; }, configurable: true });
+  seamBind("languageDisplayName", languageDisplayName);
+  seamBind("updateTeachTextTranslateButton", updateTeachTextTranslateButton);
+  seamBind("translateTextWithLocalModel", translateTextWithLocalModel);
+  seamBind("jumpToStyleFinding", jumpToStyleFinding);
+  seamBind("copyStyleFinding", copyStyleFinding);
+  seamBind("clampPrintToAiText", clampPrintToAiText);
+  seamBind("printTeachTextToAi", printTeachTextToAi);
+  seamBind("praiseReviewDeskText", praiseReviewDeskText);
+  seamBind("reviewSectionAsMingming", reviewSectionAsMingming);
+  seamBind("openSystemFolderDocument", openSystemFolderDocument);
 // Feature module: translation.
 
 // Loaded before app.js as a classic script; shares the AI System 6 global scope.
@@ -6,6 +21,10 @@
 let selectedStyleSectionIndex = 0;
 
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function detectTextLanguage(text) {
   const value = String(text || "").trim();
   if (value.length < 12 || looksTranslationHostile(value)) return "unknown";
@@ -23,14 +42,18 @@ function detectTextLanguage(text) {
   return "unknown";
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function looksTranslationHostile(text) {
-  const lines = text.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+  const lines = text.split(/\n+/).map((/** @type {any} */ line) => line.trim()).filter(Boolean);
   const sample = text.slice(0, 2000);
   const urlOrPathMatches = sample.match(/(https?:\/\/|\/[\w.-]+\/|[A-Za-z]:\\|\.\/|\.\.\/|[\w.-]+\.(js|ts|tsx|jsx|json|md|css|html|py|rb|go|rs|sh|zsh)\b)/g) || [];
   const codeMarks = sample.match(/(```|=>|::|{|}|\bconst\b|\blet\b|\bfunction\b|\bclass\b|\bimport\b|\bexport\b|npm\s+|git\s+|curl\s+)/g) || [];
   const symbolCount = (sample.match(/[{}[\]<>:=|\\/_$#@]/g) || []).length;
   const letterCount = (sample.match(/[\u3400-\u9fffA-Za-z]/g) || []).length || 1;
-  const mostlyCommands = lines.length > 0 && lines.length <= 4 && lines.every((line) => /^(npm|pnpm|yarn|git|curl|node|python|python3|cd|mkdir|rm|cp|mv|ls|cat|rg)\b/.test(line));
+  const mostlyCommands = lines.length > 0 && lines.length <= 4 && lines.every((/** @type {any} */ line) => /^(npm|pnpm|yarn|git|curl|node|python|python3|cd|mkdir|rm|cp|mv|ls|cat|rg)\b/.test(line));
 
   return mostlyCommands
     || urlOrPathMatches.length >= 2
@@ -38,6 +61,10 @@ function looksTranslationHostile(text) {
     || symbolCount / letterCount > 0.65;
 }
 
+/**
+ * @param {any} [language]
+ * @returns {any}
+ */
 function languageDisplayName(language) {
   if (language === "zh") return currentLanguage === "zh" ? "中文" : "Chinese";
   if (language === "en") return currentLanguage === "zh" ? "英文" : "English";
@@ -48,15 +75,30 @@ function currentTranslationModel() {
   return getLocalModelDisplayName();
 }
 
+/**
+ * @param {any} [targetLanguage]
+ * @param {any} [createdAt]
+ * @param {any} [source]
+ * @param {any} [model]
+ * @returns {any}
+ */
 function formatTranslationMeta(targetLanguage, createdAt = new Date().toISOString(), source = "", model = "") {
   const timestamp = createdAt ? new Date(createdAt).toLocaleString() : new Date().toLocaleString();
-  return [t("translation_label"), languageDisplayName(targetLanguage), timestamp, source, model || currentTranslationModel()].filter(Boolean).join(" · ");
+  return [tr("translation_label"), languageDisplayName(targetLanguage), timestamp, source, model || currentTranslationModel()].filter(Boolean).join(" · ");
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function getTeachTextTranslationTarget(text) {
   return getTranslationTargetForUi(text);
 }
 
+/**
+ * @param {any} [text]
+ * @returns {any}
+ */
 function getTranslationTargetForUi(text) {
   const sourceLanguage = detectTextLanguage(text);
   if (sourceLanguage === "unknown" || sourceLanguage === currentLanguage) return null;
@@ -76,15 +118,15 @@ function updateTeachTextTranslateButton() {
   const selectionTargetLanguage = selection.text ? getTranslationTargetForUi(selection.text) : null;
   if (selection.text) {
     if (!selectionTargetLanguage) {
-      teachTextTranslateButton.textContent = t("translate");
+      teachTextTranslateButton.textContent = tr("translate");
       teachTextTranslateButton.hidden = true;
       return;
     }
 
     teachTextTranslateButton.hidden = false;
     teachTextTranslateButton.textContent = selectionTargetLanguage === "zh"
-      ? t("translate_selection_to_chinese")
-      : t("translate_selection_to_english");
+      ? tr("translate_selection_to_chinese")
+      : tr("translate_selection_to_english");
     return;
   }
 
@@ -92,32 +134,43 @@ function updateTeachTextTranslateButton() {
   const targetLanguage = body ? getTeachTextTranslationTarget(body) : null;
 
   if (!targetLanguage) {
-    teachTextTranslateButton.textContent = t("translate");
+    teachTextTranslateButton.textContent = tr("translate");
     teachTextTranslateButton.hidden = true;
     return;
   }
 
   teachTextTranslateButton.hidden = false;
   teachTextTranslateButton.textContent = targetLanguage === "zh"
-    ? t("translate_to_chinese")
-    : t("translate_to_english");
+    ? tr("translate_to_chinese")
+    : tr("translate_to_english");
 }
 
+/**
+ * @param {any} [name]
+ * @param {any} [targetLanguage]
+ * @returns {any}
+ */
 function translatedDocumentName(name, targetLanguage) {
-  const baseName = (name || t("untitled")).trim() || t("untitled");
+  const baseName = (name || tr("untitled")).trim() || tr("untitled");
   const suffix = targetLanguage === "zh" ? "中文译本" : "English Translation";
   return `${baseName} ${suffix}`;
 }
 
+/**
+ * @param {any} [text]
+ * @param {any} [maxLength]
+ * @returns {any}
+ */
 function splitTranslationChunks(text, maxLength = TRANSLATION_CHUNK_MAX_LENGTH) {
   const source = String(text || "");
   if (source.length <= maxLength) return [source];
 
   const blocks = source.split(/(\n{2,})/);
+  /** @type {any[]} */
   const chunks = [];
   let current = "";
 
-  blocks.forEach((block) => {
+  blocks.forEach((/** @type {any} */ block) => {
     if (!block) return;
     if ((current + block).length <= maxLength) {
       current += block;
@@ -143,18 +196,27 @@ function splitTranslationChunks(text, maxLength = TRANSLATION_CHUNK_MAX_LENGTH) 
   return chunks.filter(Boolean);
 }
 
+/**
+ * @param {any} [text]
+ * @param {any} [targetLanguage]
+ * @param {any} [options]
+ * @param {any} [chunkIndex]
+ * @param {any} [totalChunks]
+ * @returns {Promise<any>}
+ */
 async function translateTextChunkWithRetry(text, targetLanguage, options, chunkIndex, totalChunks) {
   const attempts = 2;
+  /** @type {any} */
   let lastError = null;
 
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     setStatus(attempt === 1
-      ? t("translating_chunk", chunkIndex + 1, totalChunks)
-      : t("translation_chunk_retry", chunkIndex + 1, totalChunks));
+      ? tr("translating_chunk", chunkIndex + 1, totalChunks)
+      : tr("translation_chunk_retry", chunkIndex + 1, totalChunks));
     try {
       return await translateTextDirectWithLocalModel(text, targetLanguage, {
         ...options,
-        title: totalChunks > 1 ? `${options.title || t("untitled")} (${chunkIndex + 1}/${totalChunks})` : options.title,
+        title: totalChunks > 1 ? `${options.title || tr("untitled")} (${chunkIndex + 1}/${totalChunks})` : options.title,
       });
     } catch (error) {
       if (isAbortError(error)) throw error;
@@ -162,9 +224,10 @@ async function translateTextChunkWithRetry(text, targetLanguage, options, chunkI
     }
   }
 
-  throw new Error(t("translation_chunk_failed", chunkIndex + 1, totalChunks, lastError?.message || "Unknown error"));
+  throw new Error(tr("translation_chunk_failed", chunkIndex + 1, totalChunks, lastError?.message || "Unknown error"));
 }
 
+/** @param {any} text @param {any} targetLanguage @param {{ preserveMarkdown?: boolean, title?: string, chunk?: boolean, onProgress?: ((text: any) => void) | null }} [options] @returns {Promise<any>} */
 async function translateTextWithLocalModel(text, targetLanguage, { preserveMarkdown = true, title = "", chunk = true, onProgress = null } = {}) {
   const cacheKey = JSON.stringify({
     text,
@@ -183,12 +246,13 @@ async function translateTextWithLocalModel(text, targetLanguage, { preserveMarkd
   const chunks = shouldChunk ? splitTranslationChunks(text) : [text];
   let translated = "";
   if (chunks.length > 1) {
+    /** @type {any[]} */
     const translatedChunks = [];
     for (let index = 0; index < chunks.length; index += 1) {
       const translatedChunk = await translateTextChunkWithRetry(chunks[index], targetLanguage, {
         preserveMarkdown,
         title,
-        onProgress: (partial) => {
+        onProgress: (/** @type {any} */ partial) => {
           onProgress?.([...translatedChunks, partial].filter(Boolean).join("\n\n"));
         },
       }, index, chunks.length);
@@ -207,6 +271,7 @@ async function translateTextWithLocalModel(text, targetLanguage, { preserveMarkd
   return translated;
 }
 
+/** @param {any} text @param {any} targetLanguage @param {{ preserveMarkdown?: boolean, title?: string, onProgress?: ((text: any) => void) | null }} [options] @returns {Promise<any>} */
 async function translateTextDirectWithLocalModel(text, targetLanguage, { preserveMarkdown = true, title = "", onProgress = null } = {}) {
   const cacheKey = JSON.stringify({
     text,
@@ -247,7 +312,7 @@ ${text}`;
   const translated = (await readModelTextStream(response, {
     signal: getLongTaskSignal(),
     throttleMs: 120,
-    onSnapshot: onProgress,
+    onSnapshot: onProgress || undefined,
   })).trim();
   if (!translated) throw new Error("lmstudio_bad_response: Empty translation.");
   if (translationCache.size > 80) {
@@ -267,13 +332,13 @@ async function translateTeachTextDocument() {
 
   const body = teachTextBodyInput.value.trim();
   if (!body) {
-    setStatus(t("teachtext_empty"));
-    openWindow("teachText");
+    setStatus(tr("teachtext_empty"));
+    window.AISystem6WindowManager.openWindow("teachText");
     return;
   }
   if (!getActiveProject()) {
-    setStatus(t("no_project_mounted"));
-    openWindow("projects");
+    setStatus(tr("no_project_mounted"));
+    window.AISystem6WindowManager.openWindow("projects");
     return;
   }
   if (teachTextStatusEl.dataset.statusKey === "modified" || teachTextStatusEl.dataset.statusKey === "unsaved") {
@@ -289,7 +354,7 @@ async function translateTeachTextDocument() {
   }
   const title = getTeachTextDocumentName();
 
-  if (!beginLongTask("translate-document", t("translating_document"))) return;
+  if (!beginLongTask("translate-document", tr("translating_document"))) return;
 
   try {
     await prepareStreamingMarkdownPreview();
@@ -325,21 +390,26 @@ async function translateTeachTextDocument() {
     renderDocuments();
     // The translated file above is only in memory until the desk save
     // actually lands - don't claim "saved" over a refused write.
-    const saved = await saveDeskState();
+    const saved = await window.AISystem6DeskState.saveDeskState();
     openTextFile(file.id);
-    setStatus(saved ? t("translated_document_saved", name) : t("translated_document_saved_unsaved", name));
+    setStatus(saved ? tr("translated_document_saved", name) : tr("translated_document_saved_unsaved", name));
   } catch (error) {
-    if (!isAbortError(error)) setStatus(t("translation_failed", friendlyErrorDetail(error)));
+    if (!isAbortError(error)) setStatus(tr("translation_failed", friendlyErrorDetail(error)));
   } finally {
     endLongTask("translate-document");
     updateTeachTextTranslateButton();
   }
 }
 
+/**
+ * @param {any} [selection]
+ * @param {any} [targetLanguage]
+ * @returns {Promise<any>}
+ */
 async function translateTeachTextSelection(selection, targetLanguage) {
   const title = getTeachTextDocumentName();
 
-  if (!beginLongTask("translate-selection", t("translating_selection"))) return;
+  if (!beginLongTask("translate-selection", tr("translating_selection"))) return;
 
   try {
     const translationCreatedAt = new Date().toISOString();
@@ -362,85 +432,27 @@ async function translateTeachTextSelection(selection, targetLanguage) {
     updateTeachTextBoundaries();
     updateTeachTextTranslateButton();
     updateTeachTextBilingualExportButton();
-    saveDeskState();
-    openWindow("teachText");
+    window.AISystem6DeskState.saveDeskState();
+    window.AISystem6WindowManager.openWindow("teachText");
     teachTextBodyInput.focus();
     clearStatus();
   } catch (error) {
-    if (!isAbortError(error)) setStatus(t("translation_failed", friendlyErrorDetail(error)));
+    if (!isAbortError(error)) setStatus(tr("translation_failed", friendlyErrorDetail(error)));
   } finally {
     endLongTask("translate-selection");
     updateTeachTextTranslateButton();
   }
 }
 
-function selectedStyleCheckSection() {
-  const sections = getTeachTextSectionBlocks();
-  if (!sections.length) return null;
-  selectedStyleSectionIndex = Math.max(0, Math.min(sections.length - 1, selectedStyleSectionIndex));
-  return sections[selectedStyleSectionIndex];
-}
+// The section picker beside the Review Desk body -- its options, its labels,
+// and what selecting one does -- moved whole into the Review Desk window
+// (packages/desk-islands/src/windows/review-desk/). selectedStyleSectionIndex
+// stays here: this file's checks and the working session read and set it.
 
-function renderStyleCheckSections() {
-  if (!styleSectionSelectEl) return;
-  const sections = getTeachTextSectionBlocks();
-  const previous = selectedStyleSectionIndex;
-  styleSectionSelectEl.replaceChildren();
-
-  if (!sections.length) {
-    selectedStyleSectionIndex = 0;
-    styleSectionSelectEl.disabled = true;
-    [styleSectionPreviousButton, styleSectionNextButton].forEach((button) => {
-      if (button) button.disabled = true;
-    });
-    if (styleSectionMetaEl) styleSectionMetaEl.textContent = t("style_section_empty");
-    updateReviewDeskStatusTitle?.();
-    return;
-  }
-
-  selectedStyleSectionIndex = Math.max(0, Math.min(sections.length - 1, previous));
-  sections.forEach((section, index) => {
-    const option = document.createElement("option");
-    option.value = String(index);
-    option.textContent = `${index + 1}. ${section.title}`;
-    styleSectionSelectEl.append(option);
-  });
-  styleSectionSelectEl.disabled = false;
-  styleSectionSelectEl.value = String(selectedStyleSectionIndex);
-  [styleSectionPreviousButton, styleSectionNextButton].forEach((button) => {
-    if (button) button.disabled = sections.length < 2;
-  });
-
-  const active = sections[selectedStyleSectionIndex];
-  if (styleSectionMetaEl) {
-    styleSectionMetaEl.textContent = t("style_section_meta", selectedStyleSectionIndex + 1, sections.length, active.title);
-  }
-  updateReviewDeskStatusTitle?.();
-}
-
-function selectStyleCheckSection(index) {
-  const sections = getTeachTextSectionBlocks();
-  if (!sections.length) {
-    renderStyleCheckSections();
-    return;
-  }
-  selectedStyleSectionIndex = Math.max(0, Math.min(sections.length - 1, Number.isFinite(index) ? index : 0));
-  selectedClaimSectionIndex = selectedStyleSectionIndex;
-  renderStyleCheckSections();
-  renderClaimCheckSections();
-  revealReviewDeskSection(selectedStyleSectionIndex);
-}
-
-function showAdjacentStyleCheckSection(direction) {
-  const sections = getTeachTextSectionBlocks();
-  if (!sections.length) {
-    renderStyleCheckSections();
-    return;
-  }
-  const next = selectedStyleSectionIndex + direction;
-  selectStyleCheckSection((next + sections.length) % sections.length);
-}
-
+/**
+ * @param {{ sectionOnly?: boolean, fullDocument?: boolean }} [options]
+ * @returns {Promise<any>}
+ */
 async function runTeachTextStyleCheck(options = {}) {
   if (!ensureTeachTextReviewState({ promoteSavedFinal: true })) return;
   const fullText = teachTextBodyInput.value;
@@ -451,18 +463,18 @@ async function runTeachTextStyleCheck(options = {}) {
   const section = sectionOnly ? selectedStyleCheckSection() : null;
   const hasSelection = !sectionOnly && !forceFull && selectionEnd > selectionStart;
   if (sectionOnly && !section?.text) {
-    setStatus(t("style_section_empty"));
+    setStatus(tr("style_section_empty"));
     renderStyleCheckSections();
     return;
   }
   const body = (sectionOnly ? section.text : hasSelection ? fullText.slice(selectionStart, selectionEnd) : fullText).trim();
   if (!body) {
-    setStatus(t("teachtext_empty"));
+    setStatus(tr("teachtext_empty"));
     return;
   }
 
   const taskKey = sectionOnly ? "style-check-section" : "style-check";
-  const checkingMessage = sectionOnly ? t("checking_style_section", section.title) : t("checking_style");
+  const checkingMessage = sectionOnly ? tr("checking_style_section", section.title) : tr("checking_style");
   if (!beginLongTask(taskKey, checkingMessage)) return;
   openReviewDesk("style");
 
@@ -472,11 +484,11 @@ async function runTeachTextStyleCheck(options = {}) {
   // that answer should not depend on a round trip.
   const sheetMarkdown = getActiveProject()?.questionSheet || "";
   const exactFindings = outputRuleBreaches(questionSheetQuotedRules(sheetMarkdown), body)
-    .map((breach) => ({
-      location: t("style_finding_line", breach.line),
-      type: t("style_finding_output_rule"),
+    .map((/** @type {any} */ breach) => ({
+      location: tr("style_finding_line", breach.line),
+      type: tr("style_finding_output_rule"),
       quote: breach.text,
-      problem: t("output_rule_breached", breach.term),
+      problem: tr("output_rule_breached", breach.term),
       impact: "",
       suggestion: "",
       priority: "",
@@ -518,7 +530,7 @@ ${body}`;
       renderStyleSheet(findings);
       // Findings are on screen; only their absence needs saying.
       if (findings.length) clearStatus();
-      else setStatus(t("no_style_results"));
+      else setStatus(tr("no_style_results"));
       // The findings list is only visible while this session's memory holds
       // it. A receipt makes the model's report recoverable even though style
       // findings have no "insert into prose" landing of their own.
@@ -536,22 +548,28 @@ ${body}`;
     if (!isAbortError(error)) {
       console.error("Style check failed", error);
       // The exact findings needed no model, so they do not fall with it.
-      renderStyleSheet(exactFindings, exactFindings.length ? "" : t("style_check_failed"));
-      setStatus(t("style_check_failed"));
+      renderStyleSheet(exactFindings, exactFindings.length ? "" : tr("style_check_failed"));
+      setStatus(tr("style_check_failed"));
     }
   } finally {
     endLongTask(taskKey);
   }
 }
 
+/**
+ * @param {any} [raw]
+ * @returns {any}
+ */
 function parseStyleFindings(raw) {
   const text = String(raw || "").trim();
   if (!text || /^(no style issues found|没有明显风格问题)/i.test(text)) return [];
+  /** @param {any} value @param {number} [limit] */
   const cleanCell = (value, limit = 500) => String(value || "")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/^["“”]+|["“”]+$/g, "")
     .trim()
     .slice(0, limit);
+  /** @param {any} [item] @returns {any} */
   const makeStyleFinding = (item = {}) => ({
     location: cleanCell(item.location, 160),
     type: cleanCell(item.type || "style", 40),
@@ -563,42 +581,42 @@ function parseStyleFindings(raw) {
   });
   const tableRows = text
     .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => /^\|.+\|$/.test(line))
-    .filter((line) => !/^\|\s*:?-{3,}:?\s*\|/.test(line))
-    .filter((line) => !/\|\s*(location|位置)\s*\|\s*(type|类型)\s*\|/i.test(line));
+    .map((/** @type {any} */ line) => line.trim())
+    .filter((/** @type {any} */ line) => /^\|.+\|$/.test(line))
+    .filter((/** @type {any} */ line) => !/^\|\s*:?-{3,}:?\s*\|/.test(line))
+    .filter((/** @type {any} */ line) => !/\|\s*(location|位置)\s*\|\s*(type|类型)\s*\|/i.test(line));
   if (tableRows.length) {
-    const cellsForRow = (row) => row
+    const cellsForRow = (/** @type {any} */ row) => row
       .replace(/^\|/, "")
       .replace(/\|$/, "")
       .split("|")
-      .map((cell) => cell.trim());
+      .map((/** @type {any} */ cell) => cell.trim());
     return tableRows
-      .map((row) => {
+      .map((/** @type {any} */ row) => {
         const cells = cellsForRow(row);
         const [location, type, quote, problem, impact, suggestion, priority] = cells;
         return makeStyleFinding({ location, type, quote, problem, impact, suggestion, priority });
       })
-      .filter((item) => item.quote && (item.problem || item.suggestion || item.impact))
+      .filter((/** @type {any} */ item) => item.quote && (item.problem || item.suggestion || item.impact))
       .slice(0, 8);
   }
   const sections = text
     .split(/\n(?=(?:#{2,3}\s+|(?:[-*]\s*)?(?:Type|类型|问题类型)\s*[:：]))/)
-    .map((section) => section.trim())
+    .map((/** @type {any} */ section) => section.trim())
     .filter(Boolean);
-  const labelValue = (section, labels) => {
-    const names = labels.map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  const labelValue = (/** @type {any} */ section, /** @type {any} */ labels) => {
+    const names = labels.map((/** @type {any} */ label) => label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
     const nextLabels = [
       "Location", "位置", "Type", "类型", "问题类型", "Quote", "原文", "引文",
       "Problem", "问题", "Impact", "影响", "Suggestion", "建议", "Priority", "优先级",
-    ].map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+    ].map((/** @type {any} */ label) => label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
     const match = section.match(new RegExp(`(?:^|\\n)\\s*(?:[-*]\\s*)?(?:${names})\\s*[:：]\\s*([\\s\\S]*?)(?=\\n\\s*(?:[-*]\\s*)?(?:${nextLabels})\\s*[:：]|\\n#{2,3}\\s+|$)`, "i"));
     if (match?.[1]?.trim()) return match[1].trim();
     const lineMatch = section.match(new RegExp(`(?:^|\\n)\\s*(?:[-*]\\s*)?(?:${names})\\s*$\\n([\\s\\S]*?)(?=\\n\\s*(?:[-*]\\s*)?(?:${nextLabels})\\s*(?::|：)?\\s*$|\\n#{2,3}\\s+|$)`, "im"));
     return lineMatch?.[1]?.trim() || "";
   };
   const fallbackFindings = sections
-    .map((section) => {
+    .map((/** @type {any} */ section) => {
       const heading = section.match(/^#{2,3}\s+(.+)$/m)?.[1]?.trim()
         || (/原文|Quote|Problem|问题/.test(section) ? section.split(/\r?\n/)[0]?.trim() : "")
         || "";
@@ -612,7 +630,7 @@ function parseStyleFindings(raw) {
         priority: labelValue(section, ["Priority", "优先级"]),
       });
     })
-    .filter((item) => item.quote && (item.problem || item.suggestion || item.impact))
+    .filter((/** @type {any} */ item) => item.quote && (item.problem || item.suggestion || item.impact))
     .slice(0, 8);
   if (fallbackFindings.length) return fallbackFindings;
 
@@ -627,37 +645,52 @@ function parseStyleFindings(raw) {
   }];
 }
 
+/**
+ * @param {any} [findings]
+ * @param {any} [message]
+ * @returns {any}
+ */
 function renderStyleSheet(findings, message = "") {
   styleSheetFindings = findings;
   updateReviewDeskStats?.();
   if (!styleSheetResultsEl) return;
 
   if (message) {
-    styleSheetResultsEl.innerHTML = html`<p class="empty-folder-note">${message}</p>`;
+    paintDeskIsland("projectDiskEmpty", styleSheetResultsEl, {
+      message: String(message),
+      className: "empty-folder-note",
+    });
     return;
   }
   if (!findings.length) {
-    styleSheetResultsEl.innerHTML = html`<p class="empty-folder-note">${html.raw(t("no_style_results"))}</p>`;
+    paintDeskIsland("projectDiskEmpty", styleSheetResultsEl, {
+      message: String(tr("no_style_results")),
+      className: "empty-folder-note",
+    });
     return;
   }
 
-  styleSheetResultsEl.innerHTML = findings.map((finding, index) => `
+  styleSheetResultsEl.innerHTML = findings.map((/** @type {any} */ finding, /** @type {any} */ index) => `
     <article class="style-note" data-style-index="${index}">
       <div class="style-note-type">${escapeHtml(finding.type)}</div>
       ${finding.location ? `<p><b>${escapeHtml(currentLanguage === "zh" ? "位置" : "Location")}</b><br>${escapeHtml(finding.location)}</p>` : ""}
-      <p><b>${escapeHtml(t("style_quote"))}</b><br>${escapeHtml(finding.quote)}</p>
-      <p><b>${escapeHtml(t("style_problem"))}</b><br>${escapeHtml(finding.problem)}</p>
+      <p><b>${escapeHtml(tr("style_quote"))}</b><br>${escapeHtml(finding.quote)}</p>
+      <p><b>${escapeHtml(tr("style_problem"))}</b><br>${escapeHtml(finding.problem)}</p>
       ${finding.impact ? `<p><b>${escapeHtml(currentLanguage === "zh" ? "影响" : "Impact")}</b><br>${escapeHtml(finding.impact)}</p>` : ""}
-      <p><b>${escapeHtml(t("style_suggestion"))}</b><br>${escapeHtml(finding.suggestion)}</p>
+      <p><b>${escapeHtml(tr("style_suggestion"))}</b><br>${escapeHtml(finding.suggestion)}</p>
       ${finding.priority ? `<p><b>${escapeHtml(currentLanguage === "zh" ? "优先级" : "Priority")}</b><br>${escapeHtml(finding.priority)}</p>` : ""}
       <div class="button-row">
-        <button class="btn mini-btn" type="button" data-style-jump="${index}">${escapeHtml(t("style_jump"))}</button>
-        <button class="btn mini-btn" type="button" data-style-copy="${index}">${escapeHtml(t("style_copy"))}</button>
+        <button class="btn mini-btn" type="button" data-style-jump="${index}">${escapeHtml(tr("style_jump"))}</button>
+        <button class="btn mini-btn" type="button" data-style-copy="${index}">${escapeHtml(tr("style_copy"))}</button>
       </div>
     </article>
   `).join("");
 }
 
+/**
+ * @param {any} [index]
+ * @returns {any}
+ */
 function jumpToStyleFinding(index) {
   const finding = styleSheetFindings[index];
   if (!finding?.quote) return;
@@ -666,33 +699,42 @@ function jumpToStyleFinding(index) {
   let start = text.indexOf(finding.quote, startAt);
   if (start < 0) start = text.indexOf(finding.quote);
   if (start < 0) {
-    setStatus(t("style_jump_missing"));
+    setStatus(tr("style_jump_missing"));
     return;
   }
-  openWindow("teachText");
+  window.AISystem6WindowManager.openWindow("teachText");
   teachTextBodyInput.focus();
   teachTextBodyInput.selectionStart = start;
   teachTextBodyInput.selectionEnd = start + finding.quote.length;
   clearStatus();
 }
 
+/**
+ * @param {any} [index]
+ * @returns {any}
+ */
 function copyStyleFinding(index) {
   const finding = styleSheetFindings[index];
   if (!finding) return;
   const note = [
     finding.location ? `${currentLanguage === "zh" ? "位置" : "Location"}: ${finding.location}` : "",
     `${currentLanguage === "zh" ? "类型" : "Type"}: ${finding.type}`,
-    `${t("style_quote")}: ${finding.quote}`,
-    `${t("style_problem")}: ${finding.problem}`,
+    `${tr("style_quote")}: ${finding.quote}`,
+    `${tr("style_problem")}: ${finding.problem}`,
     finding.impact ? `${currentLanguage === "zh" ? "影响" : "Impact"}: ${finding.impact}` : "",
-    `${t("style_suggestion")}: ${finding.suggestion}`,
+    `${tr("style_suggestion")}: ${finding.suggestion}`,
     finding.priority ? `${currentLanguage === "zh" ? "优先级" : "Priority"}: ${finding.priority}` : "",
   ].filter(Boolean).join("\n");
-  setClipboard(note, t("style_sheet"));
+  setClipboard(note, tr("style_sheet"));
   navigator.clipboard?.writeText(note).catch(() => {});
-  setStatus(t("style_copied"));
+  setStatus(tr("style_copied"));
 }
 
+/**
+ * @param {any} [text]
+ * @param {any} [limit]
+ * @returns {any}
+ */
 function clampPrintToAiText(text, limit = 28000) {
   if (text.length <= limit) return text;
   const headLength = Math.floor(limit * 0.65);
@@ -706,12 +748,21 @@ function clampPrintToAiText(text, limit = 28000) {
   ].join("\n");
 }
 
+/**
+ * @param {any} [mode]
+ * @param {any} [hasSelection]
+ * @returns {any}
+ */
 function printToAiTargetLimit(mode, hasSelection) {
   if (hasSelection) return 8000;
   if (["summary", "keyPoints", "list", "table"].includes(mode)) return 12000;
   return 8000;
 }
 
+/**
+ * @param {any} [mode]
+ * @returns {any}
+ */
 function printToAiRequestOptions(mode) {
   const maxTokensByMode = {
     describeChange: 650,
@@ -726,7 +777,7 @@ function printToAiRequestOptions(mode) {
     table: 520,
   };
   return {
-    maxTokens: maxTokensByMode[mode] || 900,
+    maxTokens: /** @type {Record<string, number>} */ (maxTokensByMode)[mode] || 900,
     temperature: mode === "praise" ? 0.75 : (["summary", "keyPoints", "list", "table", "proofread"].includes(mode) ? 0.2 : 0.35),
     skipContext: true,
     taskKind: `writing-tool-${mode}`,
@@ -752,11 +803,20 @@ function writingToolLanguageRule() {
     || `Language priority: explicit task requirements, source language, current default (${currentLanguage}).`;
 }
 
+/**
+ * @param {any} [mode]
+ * @param {any} [instruction]
+ * @returns {any}
+ */
 function writingToolAnnotationOnly(mode, instruction) {
   return ["describeChange", "transform"].includes(mode)
     && writingToolsPromptRegistry()?.annotationOnly?.(instruction) === true;
 }
 
+/**
+ * @param {any} [instruction]
+ * @returns {any}
+ */
 function writingToolChangeRoutingNote(instruction = "") {
   const registry = writingToolsPromptRegistry();
   if (registry?.changeRoutingNote) {
@@ -765,34 +825,58 @@ function writingToolChangeRoutingNote(instruction = "") {
   return "";
 }
 
+/**
+ * @param {any} [mode]
+ * @returns {any}
+ */
 function writingToolPromptId(mode) {
   const ids = { describeChange: "describe-change", keyPoints: "key-points", reviewPraise: "review-praise" };
-  return `writing-tools.${ids[mode] || mode}`;
+  return `writing-tools.${/** @type {Record<string, string>} */ (ids)[mode] || mode}`;
 }
 
+/**
+ * @param {any} [mode]
+ * @returns {any}
+ */
 function resolveWritingToolPrompt(mode) {
   return window.AISystem6PromptFilesRuntime?.resolvePromptFile(writingToolPromptId(mode), activeProjectId, currentLanguage)
     || { status: "missing", source: null, path: "", body: "", hash: "" };
 }
 
+/**
+ * @param {any} [mode]
+ * @param {any} [instruction]
+ * @param {any} [resolvedPrompt]
+ * @returns {any}
+ */
 function writingToolTaskBody(mode, instruction = "", resolvedPrompt = null) {
   const prompt = resolvedPrompt || resolveWritingToolPrompt(mode);
-  const replacement = instruction || t("describe_change_default");
+  const replacement = instruction || tr("describe_change_default");
   return String(prompt.body || "").replace("{{instruction}}", replacement);
 }
 
+/**
+ * @param {any} [resolvedPrompt]
+ * @returns {any}
+ */
 function writingToolPromptUnavailable(resolvedPrompt) {
   if (resolvedPrompt?.status === "disabled") {
-    setStatus(t("this_writing_tools_prompt_is_disabled"));
+    setStatus(tr("this_writing_tools_prompt_is_disabled"));
     return true;
   }
   if (resolvedPrompt?.status === "missing") {
-    setStatus(t("this_writing_tools_prompt_file_is"));
+    setStatus(tr("this_writing_tools_prompt_file_is"));
     return true;
   }
   return false;
 }
 
+/**
+ * @param {any} [mode]
+ * @param {any} [instruction]
+ * @param {any} [resolvedPrompt]
+ * @returns {any}
+ */
 function buildPrintToAiPrompt(mode, instruction = "", resolvedPrompt = null) {
   const title = getTeachTextDocumentName();
   const rawBody = teachTextBodyInput.value.trim();
@@ -835,7 +919,7 @@ function writingToolActiveTextControl() {
   const active = getActiveEditableElement?.();
   if (active && (active.tagName?.toLowerCase() === "textarea" || active.tagName?.toLowerCase() === "input")) return active;
 
-  const activeWin = document.querySelector(".window.is-active:not(.is-hidden)")?.dataset.window || "";
+  const activeWin = /** @type {any} */ (document.querySelector(".window.is-active:not(.is-hidden)"))?.dataset.window || "";
   const controlsByWindow = {
     teachText: teachTextBodyInput,
     questionSheet: questionSheetBodyInput,
@@ -846,7 +930,7 @@ function writingToolActiveTextControl() {
     clipboard: clipboardTextInput,
     dictation: dictationCleanedInput || dictationRawInput,
   };
-  if (controlsByWindow[activeWin]) return controlsByWindow[activeWin];
+  if (/** @type {Record<string, any>} */ (controlsByWindow)[activeWin]) return /** @type {Record<string, any>} */ (controlsByWindow)[activeWin];
 
   // The menu's own isAvailable() (window-manager.js canUseWritingTools)
   // enables this whole family whenever TeachText holds a visible manuscript
@@ -862,6 +946,11 @@ function writingToolActiveTextControl() {
   return null;
 }
 
+/**
+ * @param {any} [control]
+ * @param {any} [mode]
+ * @returns {any}
+ */
 function writingToolTarget(control, mode) {
   const value = String(control?.value || "");
   const start = Number(control?.selectionStart || 0);
@@ -878,20 +967,30 @@ function writingToolTarget(control, mode) {
   };
 }
 
+/**
+ * @param {any} [control]
+ * @returns {any}
+ */
 function dispatchWritingToolInput(control) {
   control.dispatchEvent(new Event("input", { bubbles: true }));
   if (control === teachTextBodyInput) {
     markTeachTextAiAssisted?.();
   } else if (control === outlineContentEl || control === draftBodyInput) {
     markTeachTextAiAssisted?.();
-    savePipelineData?.();
+    window.AISystem6WritingFlow?.savePipelineData?.();
     if (control === draftBodyInput) updateDraftVoiceStats?.();
   } else if (control === questionSheetBodyInput) {
-    savePipelineData?.();
-    refreshTeachTextSurfacePreview?.("questionSheet");
+    window.AISystem6WritingFlow?.savePipelineData?.();
+    window.AISystem6WritingFlow?.refreshTeachTextSurfacePreview?.("questionSheet");
   }
 }
 
+/**
+ * @param {any} [control]
+ * @param {any} [target]
+ * @param {any} [result]
+ * @returns {any}
+ */
 function applyWritingToolResult(control, target, result) {
   const clean = stripRebuildMarkdownFence(String(result || "")).trim();
   if (!clean || control.value !== target.value || control.isConnected === false
@@ -918,6 +1017,13 @@ function applyWritingToolResult(control, target, result) {
   return true;
 }
 
+/**
+ * @param {any} [mode]
+ * @param {any} [sourceText]
+ * @param {any} [instruction]
+ * @param {any} [resolvedPrompt]
+ * @returns {any}
+ */
 function buildDirectWritingToolPrompt(mode, sourceText, instruction = "", resolvedPrompt = null) {
   const changeRouting = mode === "describeChange" ? writingToolChangeRoutingNote(instruction) : "";
   const writeBackRule = ["summary", "keyPoints"].includes(mode)
@@ -937,55 +1043,59 @@ function buildDirectWritingToolPrompt(mode, sourceText, instruction = "", resolv
   ].join("\n");
 }
 
+/**
+ * @param {any} [mode]
+ * @returns {Promise<any>}
+ */
 async function runDirectWritingTool(mode) {
   const control = writingToolActiveTextControl();
   if (!control) {
-    setStatus(t("writing_tool_no_input"));
+    setStatus(tr("writing_tool_no_input"));
     return;
   }
 
   const target = writingToolTarget(control, mode);
   if (!target.target.trim()) {
-    setStatus(t("writing_tool_no_input"));
+    setStatus(tr("writing_tool_no_input"));
     control.focus();
     return;
   }
 
   const invocationProjectId = activeProjectId;
-  const invocationTabId = control === teachTextBodyInput && typeof teachTextLoadedTabId !== "undefined" ? teachTextLoadedTabId : null;
+  const invocationTabId = control === teachTextBodyInput && typeof loadedTeachTextTabId === "function" ? loadedTeachTextTabId() : null;
   const resolvedPrompt = resolveWritingToolPrompt(mode);
   if (writingToolPromptUnavailable(resolvedPrompt)) return;
 
   let instruction = "";
   if (mode === "describeChange" || mode === "transform") {
     instruction = await showInputDialog({
-      message: t("describe_change_prompt"),
-      defaultValue: t("describe_change_default"),
+      message: tr("describe_change_prompt"),
+      defaultValue: tr("describe_change_default"),
     }) || "";
     if (!instruction.trim()) return;
   }
 
   if (activeProjectId !== invocationProjectId || control.value !== target.value || control.isConnected === false
     || control.readOnly === true || control.disabled === true
-    || (invocationTabId !== null && teachTextLoadedTabId !== invocationTabId)) return;
+    || (invocationTabId !== null && loadedTeachTextTabId() !== invocationTabId)) return;
   if (writingToolAnnotationOnly(mode, instruction)) {
     const context = { text: target.target };
     const hiddenPrompt = buildSelectionToAiPrompt(mode, context, instruction.trim(), resolvedPrompt);
     await sendPrintToAiRequest(mode, instruction.trim(), hiddenPrompt, "", resolvedPrompt);
     return;
   }
-  if (!beginLongTask("writing-tool", t("writing_tool_running"))) return;
+  if (!beginLongTask("writing-tool", tr("writing_tool_running"))) return;
   const invocationSignal = getLongTaskSignal();
   const canAdopt = () => !invocationSignal?.aborted && activeProjectId === invocationProjectId
     && control.isConnected !== false && control.readOnly !== true && control.disabled !== true
     && control.value === target.value
-    && (invocationTabId === null || teachTextLoadedTabId === invocationTabId);
+    && (invocationTabId === null || loadedTeachTextTabId() === invocationTabId);
   let result = "";
   let failure = "";
   try {
     const prompt = buildDirectWritingToolPrompt(mode, target.target, instruction.trim(), resolvedPrompt);
     window.AISystem6PromptFilesRuntime?.recordPromptRun(activeProjectId, writingToolPromptId(mode), resolvedPrompt);
-    saveDeskState?.();
+    window.AISystem6DeskState?.saveDeskState?.();
     const response = await fetchModelPayload({
       model: getLocalModelRequestName(),
       messages: withMarkdownModelMessages([{ role: "user", content: prompt }]),
@@ -1017,19 +1127,26 @@ async function runDirectWritingTool(mode) {
 
   const preview = clipContextContent(result, 1600);
   const confirmKey = target.append ? "writing_tool_insert_confirm" : "writing_tool_replace_confirm";
-  const confirm = await showSystemModal(t(confirmKey, preview), "confirm");
+  const confirm = await showSystemModal(tr(confirmKey, preview), "confirm");
   if (confirm !== "yes") {
     clearStatus();
     return;
   }
 
   if (canAdopt() && applyWritingToolResult(control, target, result)) {
-    setStatus(t("writing_tool_applied"));
+    setStatus(tr("writing_tool_applied"));
   }
 }
 
+/**
+ * @param {any} [mode]
+ * @param {any} [context]
+ * @param {any} [instruction]
+ * @param {any} [resolvedPrompt]
+ * @returns {any}
+ */
 function buildSelectionToAiPrompt(mode, context, instruction = "", resolvedPrompt = null) {
-  const label = selectionLabelForContext(context) || t("selection_services");
+  const label = window.AISystem6SelectionServices.selectionLabelForContext(context) || tr("selection_services");
   const selectedText = clampPrintToAiText(context.text, printToAiTargetLimit(mode, true));
   const contextText = sourceContextText(context);
   const changeRouting = mode === "describeChange" ? writingToolChangeRoutingNote(instruction) : "";
@@ -1051,12 +1168,20 @@ function buildSelectionToAiPrompt(mode, context, instruction = "", resolvedPromp
   ].filter(Boolean).join("\n");
 }
 
+/**
+ * @param {any} [mode]
+ * @param {any} [publicRequest]
+ * @param {any} [hiddenPrompt]
+ * @param {any} [sourceWindowName]
+ * @param {any} [resolvedPrompt]
+ * @returns {Promise<any>}
+ */
 async function sendPrintToAiRequest(mode, publicRequest, hiddenPrompt, sourceWindowName, resolvedPrompt = null) {
   if (activeAbortController) {
     // One model task at a time is the rule; being ignored is not how to say
     // so. beginLongTask() already answers this exact question in words, and
     // this path returned in silence, which reads as a broken command.
-    setStatus(t("task_already_running", localModelState.task || t("working_locally")));
+    setStatus(tr("task_already_running", localModelState.task || tr("working_locally")));
     return;
   }
   const invocationProjectId = activeProjectId;
@@ -1069,25 +1194,25 @@ async function sendPrintToAiRequest(mode, publicRequest, hiddenPrompt, sourceWin
   activeAbortController = new AbortController();
   const invocationController = activeAbortController;
   setComposerBusy(true);
-  setStatus(t("thinking"));
+  setStatus(tr("thinking"));
 
   try {
     window.AISystem6PromptFilesRuntime?.recordPromptRun(activeProjectId, writingToolPromptId(mode), resolvedPrompt);
-    saveDeskState?.();
-    updatePendingMessage(pendingMessage, 1, `${t("consulting_model")}.`);
+    window.AISystem6DeskState?.saveDeskState?.();
+    updatePendingMessage(pendingMessage, 1, `${tr("consulting_model")}.`);
     const assistantText = await sendToLmStudio(hiddenPrompt, invocationController.signal, printToAiRequestOptions(mode));
     if (invocationController.signal.aborted || activeProjectId !== invocationProjectId) {
-      resolvePendingStatus(pendingMessage, t("stopped"));
+      resolvePendingStatus(pendingMessage, tr("stopped"));
       return;
     }
-    updatePendingMessage(pendingMessage, 2, `${t("typesetting_reply")}.`);
+    updatePendingMessage(pendingMessage, 2, `${tr("typesetting_reply")}.`);
     conversation.push({ role: "user", content: publicRequest });
     conversation.push({ role: "assistant", content: assistantText });
     resolvePendingMessage(pendingMessage, "assistant", assistantText);
     clearStatus();
   } catch (error) {
-    if (error.name === "AbortError") {
-      resolvePendingStatus(pendingMessage, t("stopped"));
+    if (/** @type {any} */ (error).name === "AbortError") {
+      resolvePendingStatus(pendingMessage, tr("stopped"));
     } else {
       resolvePendingStatus(pendingMessage, friendlyErrorDetail(error));
     }
@@ -1100,25 +1225,35 @@ async function sendPrintToAiRequest(mode, publicRequest, hiddenPrompt, sourceWin
   }
 }
 
+/**
+ * @param {any} [mode]
+ * @param {any} [context]
+ * @param {any} [resolvedPrompt]
+ * @returns {Promise<any>}
+ */
 async function printSelectionToAi(mode, context, resolvedPrompt = null) {
   if (!context?.text) return false;
   let instruction = "";
   if (mode === "describeChange" || mode === "transform") {
     instruction = await showInputDialog({
-      message: t("describe_change_prompt"),
-      defaultValue: t("describe_change_default"),
+      message: tr("describe_change_prompt"),
+      defaultValue: tr("describe_change_default"),
     }) || "";
     if (!instruction.trim()) return true;
   }
 
-  const taskLabel = t(mode === "keyPoints" ? "key_points" : mode);
-  const sourceLabel = selectionLabelForContext(context) || t("selection_services");
-  const publicRequest = t("print_selection_to_ai_request", taskLabel, sourceLabel);
+  const taskLabel = tr(mode === "keyPoints" ? "key_points" : mode);
+  const sourceLabel = window.AISystem6SelectionServices.selectionLabelForContext(context) || tr("selection_services");
+  const publicRequest = tr("print_selection_to_ai_request", taskLabel, sourceLabel);
   const hiddenPrompt = buildSelectionToAiPrompt(mode, context, instruction.trim(), resolvedPrompt);
   await sendPrintToAiRequest(mode, publicRequest, hiddenPrompt, sourceWindowForAssistantContext(context), resolvedPrompt);
   return true;
 }
 
+/**
+ * @param {any} [mode]
+ * @returns {Promise<any>}
+ */
 async function printTeachTextToAi(mode) {
   if (mode !== "praise" && mode !== "critique" && mode !== "digest" && mode !== "continue") {
     await runDirectWritingTool(mode);
@@ -1128,28 +1263,28 @@ async function printTeachTextToAi(mode) {
   const resolvedPrompt = resolveWritingToolPrompt(mode);
   if (writingToolPromptUnavailable(resolvedPrompt)) return;
 
-  const selectionContext = getSelectionServiceContext() || lastSelectionServiceContext;
+  const selectionContext = window.AISystem6SelectionServices.getSelectionServiceContext() || lastSelectionServiceContext;
   if (selectionContext?.text && await printSelectionToAi(mode, selectionContext, resolvedPrompt)) return;
 
   const body = teachTextBodyInput.value.trim();
   if (!body) {
-    setStatus(t("print_to_ai_empty"));
-    openWindow("teachText");
+    setStatus(tr("print_to_ai_empty"));
+    window.AISystem6WindowManager.openWindow("teachText");
     return;
   }
 
   let instruction = "";
   if (mode === "describeChange" || mode === "transform") {
     instruction = await showInputDialog({
-      message: t("describe_change_prompt"),
-      defaultValue: t("describe_change_default"),
+      message: tr("describe_change_prompt"),
+      defaultValue: tr("describe_change_default"),
     }) || "";
     if (!instruction.trim()) return;
   }
 
   const title = getTeachTextDocumentName();
-  const taskLabel = t(mode === "keyPoints" ? "key_points" : mode);
-  const publicRequest = t("print_to_ai_request", taskLabel, title);
+  const taskLabel = tr(mode === "keyPoints" ? "key_points" : mode);
+  const publicRequest = tr("print_to_ai_request", taskLabel, title);
   const hiddenPrompt = buildPrintToAiPrompt(mode, instruction.trim(), resolvedPrompt);
   await sendPrintToAiRequest(mode, publicRequest, hiddenPrompt, "teachText", resolvedPrompt);
 }
@@ -1159,13 +1294,13 @@ async function praiseReviewDeskText() {
   const sectionText = (currentSection?.text || reviewDeskBodyInput?.value || "").trim();
   const fullContext = (teachTextBodyInput?.value || reviewDeskBodyInput?.value || "").trim();
   if (!sectionText) {
-    setStatus(t("print_to_ai_empty"));
-    openWindow("reviewDesk");
+    setStatus(tr("print_to_ai_empty"));
+    window.AISystem6WindowManager.openWindow("reviewDesk");
     return;
   }
   if (activeAbortController) {
     // Same silence as sendPrintToAiRequest above, same answer.
-    setStatus(t("task_already_running", localModelState.task || t("working_locally")));
+    setStatus(tr("task_already_running", localModelState.task || tr("working_locally")));
     return;
   }
   const resolvedPrompt = resolveWritingToolPrompt("reviewPraise");
@@ -1173,7 +1308,7 @@ async function praiseReviewDeskText() {
   setReviewDeskMode("facts");
   clearReviewFeedbackSlot("facts", currentLanguage === "zh" ? "正在写夸夸我..." : "Writing encouragement...");
   activeAbortController = new AbortController();
-  setStatus(t("writing_encouragement"));
+  setStatus(tr("writing_encouragement"));
   try {
     const prompt = [
       writingToolTaskBody("reviewPraise", "", resolvedPrompt),
@@ -1185,7 +1320,7 @@ async function praiseReviewDeskText() {
       clampPrintToAiText(fullContext, 9000),
     ].join("\n");
     window.AISystem6PromptFilesRuntime?.recordPromptRun(activeProjectId, writingToolPromptId("reviewPraise"), resolvedPrompt);
-    saveDeskState?.();
+    window.AISystem6DeskState?.saveDeskState?.();
     const praise = await sendToLmStudio(prompt, activeAbortController.signal, printToAiRequestOptions("praise"));
     appendReviewFeedbackToBody([
       currentLanguage === "zh" ? "## 夸夸我" : "## Encouragement",
@@ -1195,22 +1330,22 @@ async function praiseReviewDeskText() {
     // A persistent receipt, not a self-erasing one: the praise lives in the
     // Review Desk body, and the status line says where it went (the same
     // grammar as copied_selection/cut_selection).
-    setStatus(t("praise_appended"));
+    setStatus(tr("praise_appended"));
   } catch (error) {
-    if (error.name !== "AbortError") setStatus(friendlyErrorDetail(error));
+    if (/** @type {any} */ (error).name !== "AbortError") setStatus(friendlyErrorDetail(error));
   } finally {
     activeAbortController = null;
   }
 }
 
 async function reviewSectionAsMingming() {
-  await ensureMingmingLensModule();
+  await window.AISystem6LazyLoader.ensureMingmingLensModule();
   const currentSection = currentReviewDeskSectionBlock() || null;
   const sectionText = (currentSection?.text || reviewDeskBodyInput?.value || "").trim();
   const fullContext = (teachTextBodyInput?.value || reviewDeskBodyInput?.value || "").trim();
   if (!sectionText) {
-    setStatus(t("print_to_ai_empty"));
-    openWindow("reviewDesk");
+    setStatus(tr("print_to_ai_empty"));
+    window.AISystem6WindowManager.openWindow("reviewDesk");
     return;
   }
   const runningLabel = currentLanguage === "zh" ? "正在代入读者视角..." : "Reviewing as the Reader...";
@@ -1220,7 +1355,7 @@ async function reviewSectionAsMingming() {
   openReviewDesk("mingming");
   try {
     // The style contract is a lazy module: load it before the prompt is built.
-    if (typeof ensureMingmingLensModule === "function") await ensureMingmingLensModule();
+    if (typeof window.AISystem6LazyLoader?.ensureMingmingLensModule === "function") await window.AISystem6LazyLoader.ensureMingmingLensModule();
     const prompt = buildMingmingReviewPrompt({
       language: currentLanguage,
       sectionText: clampPrintToAiText(sectionText, 5200),
@@ -1250,29 +1385,37 @@ async function reviewSectionAsMingming() {
   }
 }
 
+/**
+ * @param {any} [documentKey]
+ * @returns {any}
+ */
 function systemFolderDocumentTitleKey(documentKey) {
-  return {
+  return /** @type {Record<string, string>} */ ({
     readMe: "read_me",
     flow: "flow_readme",
     memory: "memory_readme",
     shared: "shared_readme",
-  }[documentKey] || "read_me";
+  })[documentKey] || "read_me";
 }
 
+/**
+ * @param {any} [documentKey]
+ * @returns {Promise<any>}
+ */
 async function openSystemFolderDocument(documentKey = "readMe") {
   const documents = await ensureWritingFlowHelpData();
   const document = documents[documentKey] || documents.readMe || {};
-  const title = t(systemFolderDocumentTitleKey(documentKey));
+  const title = tr(systemFolderDocumentTitleKey(documentKey));
   const body = typeof documents.render === "function"
     ? documents.render(documentKey, currentLanguage)
     : document[currentLanguage] || document.en || "";
   selectedChatFileId = null;
   openTeachTextStateInTab({
     title,
-    backing: { type: "systemHelp", id: documentKey, locale: currentLanguage },
+    backing: /** @type {any} */ ({ type: "systemHelp", id: documentKey, locale: currentLanguage }),
     state: {
       name: title,
-      folder: t("system_folder"),
+      folder: tr("system_folder"),
       body,
       statusKey: "viewing_help",
     },
@@ -1284,3 +1427,17 @@ async function openSystemFolderDocument(documentKey = "readMe") {
 async function openWritingFlowHelp() {
   return openSystemFolderDocument("flow");
 }
+
+// Translation's coordination surface (P4 pre-B/B6): language detection, the
+// target/model the TeachText controls read, and the two long-running commands.
+window.AISystem6Translation = Object.freeze({
+  detectTextLanguage,
+  currentTranslationModel,
+  formatTranslationMeta,
+  getTeachTextTranslationTarget,
+  getTranslationTargetForUi,
+  getTeachTextSelectionInfo,
+  translateTeachTextDocument,
+  runTeachTextStyleCheck,
+});
+})();

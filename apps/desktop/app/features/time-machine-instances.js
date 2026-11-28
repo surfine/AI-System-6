@@ -1,3 +1,4 @@
+// @ts-check
 // Time Machine's second window (§3.1, shape (V)): a READ-ONLY snapshot of the
 // tab that is open on the desk.
 //
@@ -31,7 +32,7 @@
 //
 // Lazily loaded by the identity layer (window-instances.js), which derives this
 // module's global and its load flag from the kind, then hands the element to
-// openWindow(kind, { instance }) — so placement, focus, chrome and the session
+// window.AISystem6WindowManager.openWindow(kind, { instance }) — so placement, focus, chrome and the session
 // record are the same path the main instance takes.
 //
 // Contract: tests/features/multi-instance-view-kinds.test.mjs
@@ -41,14 +42,15 @@
   window.AISystem6TimeMachineInstancesLoaded = true;
 
   // build(kind, instanceId) -> the window element, hidden and unwired. The
-  // identity layer stamps data-window-instance; openWindow then reveals it.
+  // identity layer stamps data-window-instance; window.AISystem6WindowManager.openWindow then reveals it.
+  /** @param {any} [kind] @param {any} [instanceId] */
   async function build(kind, instanceId) {
     const shell = window.AISystem6ApplicationShell?.createWindow;
     if (typeof shell !== "function") return null;
     // The page's own anatomy lives with the kind, and time-machine.js is lazy:
     // load it before asking it to render, or the module that owns the reading
     // text and the archive labels is not there yet.
-    if (typeof ensureTimeMachineModule === "function") await ensureTimeMachineModule();
+    if (typeof window.AISystem6LazyLoader.ensureTimeMachineModule === "function") await window.AISystem6LazyLoader.ensureTimeMachineModule();
     const win = shell({
       windowName: kind,
       // The identity, so createWindow's dedupe answers THIS instance and not
@@ -56,7 +58,7 @@
       instance: instanceId,
       windowClass: "time-machine-window",
       labelledBy: `timeMachine-${instanceId}-title`,
-      title: typeof t === "function" ? t("time_machine_read_only_view") : "Time Machine — read-only view",
+      title: typeof tr === "function" ? tr("time_machine_read_only_view") : "Time Machine — read-only view",
       paneClass: "time-machine-pane",
     });
     if (!win) return null;
@@ -76,10 +78,17 @@
       // No page renderer: the home sentence, never a second birthplace for the
       // reading view. This is the "the module did not arrive" case, and it
       // stays visible instead of hiding as a blank window.
-      const note = document.createElement("p");
-      note.className = "empty-folder-note empty-next-note";
-      note.textContent = typeof t === "function" ? t("time_machine_home_body") : "";
+      const note = document.createElement("div");
       stage.append(note);
+      if (typeof paintDeskIsland === "function") {
+        paintDeskIsland("projectDiskEmpty", note, {
+          message: String(typeof tr === "function" ? tr("time_machine_home_body") : ""),
+          className: "empty-folder-note empty-next-note",
+        });
+      } else {
+        note.className = "empty-folder-note empty-next-note";
+        note.textContent = typeof tr === "function" ? tr("time_machine_home_body") : "";
+      }
       return win;
     }
     view.render(stage);

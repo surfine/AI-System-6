@@ -1,6 +1,6 @@
 // Builds the Micropolis HD (2x) atlases from the committed 1x vendor art.
 //
-// Single source of truth: apps/desktop/app/vendor/micropolis/{tiles,tilessnow,
+// Single source of truth: apps/desktop/apps/micropolis/engine/{tiles,tilessnow,
 // sprites}.png (the upstream-pinned 16px art). This script derives the @2x
 // runtime atlases from them deterministically — same input bytes, same output
 // bytes — so the HD art is reproducible and never hand-edited.
@@ -35,7 +35,7 @@ import { desktopRoot, repositoryRoot } from "./lib/paths.mjs";
 const require = createRequire(join(repositoryRoot, "package.json"));
 const { createCanvas, loadImage } = require("canvas");
 
-const vendorDir = join(desktopRoot, "app", "vendor", "micropolis");
+const vendorDir = join(desktopRoot, "apps", "micropolis", "engine");
 const SCALE = 2;
 
 // --- deterministic hash / noise ---------------------------------------------

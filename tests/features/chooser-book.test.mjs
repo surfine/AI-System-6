@@ -4,35 +4,78 @@
 // writer chose Active, and the choice is what opens or closes the guest
 // bridge. The rail itself is drawn on screen; this contract holds the
 // switch, because that is what keeps outside agents off the desk.
+//
+// The window moved whole into TypeScript (stack plan P3):
+// packages/desk-islands/src/windows/chooser/. features/chooser-book.js is now
+// the installer; this contract loads the islands bundle, installs the window
+// and drives the API the desk calls, exactly as before.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
+import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("chooser-book");
-const source = read("apps/desktop/app/features/chooser-book.js");
+const installer = read("apps/desktop/app/features/chooser-book.js");
+const runtimeSource = read("app/islands/desk-runtime.js");
+const islandsSource = read("app/islands/desk-islands.js");
+// Chooser window markup behaviour is proven by createAppBootVm below — do not
+// re-read packages/desk-islands/src/windows/chooser for lane-1 pins.
 
-function load(storage) {
+function fakeDocument() {
+  return {
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    getElementById: () => null,
+    createElement: () => ({
+      style: {},
+      classList: { add() {}, toggle() {} },
+      setAttribute() {},
+      addEventListener() {},
+      append() {},
+      dataset: {},
+    }),
+    body: { classList: { add() {}, remove() {}, toggle() {} } },
+  };
+}
+
+function load(storage, { executor, surface } = {}) {
   const calls = [];
-  const window = {
-    AISystem6GuestExecutor: {
-      start: (resume) => calls.push(`start:${resume}`),
-      stop: () => calls.push("stop"),
-    },
+  // A window is the global object in a browser; make the sandbox behave the
+  // same so the bundle's `AISystem6Preact` reference resolves after the runtime
+  // installs it.
+  const sandbox = {};
+  sandbox.window = sandbox;
+  sandbox.document = fakeDocument();
+  sandbox.localStorage = storage;
+  // The runtime's deferred effects reach for the page's timers; a vm context
+  // does not start with them.
+  sandbox.setTimeout = setTimeout;
+  sandbox.clearTimeout = clearTimeout;
+  sandbox.queueMicrotask = queueMicrotask;
+  // The islands bundle also carries windows whose modules read a desk service
+  // at their own top level; the Chooser doesn't, but the bundle evaluates as
+  // one script.
+  sandbox.AISystem6InstanceResources = { create: () => ({ listen() {}, dispose() {}, disposed: false, size: 0 }) };
+  sandbox.AISystem6GuestExecutor = executor || {
+    start: (resume) => calls.push(`start:${resume}`),
+    stop: () => calls.push("stop"),
   };
-  const context = {
-    window,
-    document: { querySelector: () => null, querySelectorAll: () => [] },
-    localStorage: storage,
-  };
-  window.window = window;
-  vm.runInNewContext(source, context);
-  return { book: window.AISystem6ChooserBook, calls };
+  if (surface) sandbox.AISystem6McpSurface = surface;
+  vm.createContext(sandbox)
+installTrBridge(sandbox);;
+  vm.runInContext(runtimeSource, sandbox);
+  vm.runInContext(islandsSource, sandbox);
+  sandbox.AISystem6DeskIslands.installChooserWindow();
+  return { book: sandbox.AISystem6ChooserBook, calls };
 }
 
 function memoryStorage(initial = {}) {
   const data = { ...initial };
   return { data, getItem: (key) => (key in data ? data[key] : null), setItem: (key, value) => { data[key] = String(value); } };
 }
+
+test.assertIncludes(installer, "installChooserWindow()", "chooser-book.js installs the TypeScript window");
 
 {
   const { book } = load(memoryStorage());
@@ -70,18 +113,15 @@ test.assertIncludes(
 // a change-level tool can never be set to Allow (it asks every time).
 {
   const approvals = { probe: { status: "approved", privilege: "change", tools: {} } };
-  const window = {
-    AISystem6GuestExecutor: {
+  const { book } = load(memoryStorage(), {
+    executor: {
       approvalFor: (name) => approvals[name],
       recordApproval: (name, entry) => { approvals[name] = entry; },
     },
-    AISystem6McpSurface: {
+    surface: {
       toolByName: (name) => ({ ais6_read: { level: "read" }, ais6_write: { level: "change" } })[name],
     },
-  };
-  window.window = window;
-  vm.runInNewContext(source, { window, document: { querySelector: () => null, querySelectorAll: () => [], getElementById: () => null }, localStorage: memoryStorage() });
-  const book = window.AISystem6ChooserBook;
+  });
   book.setToolRule("probe", "ais6_write", "allow");
   test.assert(!("ais6_write" in (approvals.probe.tools || {})), "a change tool cannot be set to Allow");
   book.setToolRule("probe", "ais6_write", "off");
@@ -115,7 +155,35 @@ test.assertIncludes(read("apps/server/server/agent-executor.js"), "activity: gue
   test.assertIncludes(executor, 'addEventListener("guest.activity"', "the page listens for each new call");
   test.assertIncludes(executor, "activity: () => state.activity.slice()", "the page exposes the calls to Chooser");
 }
-test.assertIncludes(source, 'id="chooser-call-list"', "Chooser lists recent calls");
-test.assertIncludes(source, 'id="chooser-calls-export"', "the calls can be exported");
+{
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  await vmw.run("windowRegistry.chooser.lazy.ensure()").catch(() => {});
+  await vmw.run('window.AISystem6WindowManager.openWindow("chooser")').catch(() => {});
+  await vmw.waitFor(() => vmw.run('document.querySelectorAll(".chooser-drivers [data-chooser-driver]").length') === 6);
+  const surface = vmw.run(`(() => {
+    const win = window.AISystem6WindowManager.getWindow("chooser");
+    return {
+      callList: !!win.querySelector("#chooser-call-list"),
+      callExport: !!win.querySelector("#chooser-calls-export"),
+      guestList: !!win.querySelector("#chooser-guest-list"),
+      serverList: !!win.querySelector("#chooser-server-list"),
+      addServer: !!win.querySelector("#chooser-add-server"),
+      invite: win.querySelector("#chooser-guest-invite")?.dataset?.balloonHelp || "",
+      rotate: win.querySelector("#chooser-guest-rotate")?.dataset?.balloonHelp || "",
+    };
+  })()`);
+  test.assert(surface.callList === true, "Chooser lists recent calls");
+  test.assert(surface.callExport === true, "the calls can be exported");
+  test.assert(surface.guestList === true, "Chooser carries the guest list");
+  test.assert(surface.serverList === true, "Chooser carries the server list");
+  test.assert(surface.addServer === true, "Chooser can add a server");
+  test.assert(surface.invite === "balloon_chooser_guest_invite", "Chooser Invite explains the token path");
+  test.assert(surface.rotate === "balloon_chooser_guest_rotate", "Chooser New Desk Name explains revoke");
+  test.assert(
+    surface.invite === "balloon_chooser_guest_invite" && !!vmw.run('document.getElementById("chooser-guest-invite")'),
+    "Chooser can mint an invitation",
+  );
+}
 
 test.finish();

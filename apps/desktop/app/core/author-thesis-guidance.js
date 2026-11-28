@@ -1,3 +1,4 @@
+// @ts-check
 // Author Thesis Guardrail: the user's own thesis is the highest-priority
 // author intent. AI helps draft around it but must never replace it with a
 // model-generated or source-summarized stance.
@@ -39,8 +40,9 @@ window.AISystem6AuthorThesis = (() => {
     ].join("\n");
   }
 
+  /** @param {any} [messages] */
   function hasAuthorThesisInstruction(messages = []) {
-    return messages.some((message) => {
+    return messages.some((/** @type {any} */ message) => {
       const content = typeof message?.content === "string" ? message.content : "";
       return content.includes(marker);
     });

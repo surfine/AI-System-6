@@ -11,7 +11,7 @@ import { repositoryRoot } from "./lib/paths.mjs";
 // package/lock and actual dependency bytes also participate, not just versions.
 export function preappGenerators(root, { publicOnly = false } = {}) {
   const common = ["tooling", "package.json", "package-lock.json"];
-  const bonsai = "apps/desktop/assets/bonsai";
+  const bonsai = "apps/desktop/apps/bonsai-city/assets";
   const generated = "apps/desktop/app/generated";
   const previews = existsSync(resolve(root, "internal/evidence"));
   const all = [
@@ -29,12 +29,6 @@ export function preappGenerators(root, { publicOnly = false } = {}) {
     // dependency bytes — so a version bump that changes nothing on disk is
     // still a miss, and an unreadable input is a miss rather than a hit.
     {
-      name: "cmf-renderer-vendor",
-      script: "tooling/build-cmf-renderer-vendor.mjs",
-      inputs: [...common, "node_modules/three"],
-      outputs: ["apps/desktop/app/vendor/cmf-renderer.js"],
-    },
-    {
       name: "embed-vendor",
       script: "tooling/build-embed-vendor.mjs",
       inputs: [
@@ -51,29 +45,6 @@ export function preappGenerators(root, { publicOnly = false } = {}) {
       outputs: [`${generated}/ai-prompt-files.js`, `${generated}/ai-prompt-files.json`],
     },
     {
-      name: "bonsai-textures",
-      script: "tooling/build-bonsai-texture-atlas.mjs",
-      inputs: [...common, `${bonsai}/atlas-source.json`, `${bonsai}/source-art`, "node_modules/canvas"],
-      outputs: [`${bonsai}/textures.png`, `${bonsai}/texture-masks.png`, `${bonsai}/textures.json`, `${generated}/bonsai-textures.js`],
-    },
-    {
-      name: "bonsai-atlas",
-      script: "tooling/build-bonsai-atlas.mjs",
-      inputs: [...common, `${bonsai}/atlas-source.json`, `${bonsai}/textures.json`, `${bonsai}/textures.png`, `${bonsai}/texture-masks.png`, "apps/desktop/app/features/bonsai-renderer-voxel.js"],
-      extra: [previews],
-      outputs: [
-        ...["north", "east", "south", "west"].map((direction) => `${bonsai}/atlas-${direction}.png`),
-        `${bonsai}/atlas.png`, `${bonsai}/atlas-metadata.json`, `${bonsai}/provenance.json`, `${generated}/bonsai-atlas.js`,
-        ...(previews ? ["internal/evidence/bonsai-facility-preview.png", "internal/evidence/bonsai-city-preview.png"] : []),
-      ],
-    },
-    {
-      name: "bonsai-renderer-vendor",
-      script: "tooling/build-bonsai-renderer-vendor.mjs",
-      inputs: [...common, "node_modules/three", "tooling/vendor/bonsai-renderer-entry.mjs"],
-      outputs: ["apps/desktop/app/vendor/bonsai-renderer.js"],
-    },
-    {
       name: "dock-minimize-fx-vendor",
       script: "tooling/build-dock-minimize-fx-vendor.mjs",
       inputs: [...common, "node_modules/three", "tooling/vendor/dock-minimize-fx-entry.mjs"],
@@ -86,7 +57,7 @@ export function preappGenerators(root, { publicOnly = false } = {}) {
       name: "fsrs-vendor",
       script: "tooling/build-fsrs-vendor.mjs",
       inputs: [...common, "node_modules/ts-fsrs", "tooling/vendor/fsrs-entry.mjs"],
-      outputs: ["apps/desktop/app/vendor/fsrs.js"],
+      outputs: ["apps/desktop/apps/one-more-thing/tune/vendor/fsrs.js"],
     },
     {
       // Time Machine's ad and tracker lists, compiled from the pinned uBlock
@@ -120,11 +91,7 @@ export function preappGenerators(root, { publicOnly = false } = {}) {
  */
 export const PUBLIC_PREAPP_GENERATOR_NAMES = Object.freeze([
   "stream-markdown-vendor",
-  "cmf-renderer-vendor",
   "embed-vendor",
-  "bonsai-textures",
-  "bonsai-atlas",
-  "bonsai-renderer-vendor",
   "dock-minimize-fx-vendor",
   "fsrs-vendor",
   "writing-editor-vendor",
@@ -139,7 +106,7 @@ export function buildPreapp({ root = repositoryRoot, force = false, publicOnly =
     // the public snapshot, and a copy that arrives without one asset directory
     // costs the whole release forty seconds into a generator that would have
     // succeeded: measured 2026-09-20, bonsai-atlas died with ENOENT on
-    // apps/desktop/assets/bonsai/atlas-north.png, while the same tree built
+    // apps/desktop/apps/bonsai-city/assets/atlas-north.png, while the same tree built
     // cleanly on its own from the same snapshot. Making the directories the
     // outputs already declare removes that whole class of failure for one
     // mkdir per generator.

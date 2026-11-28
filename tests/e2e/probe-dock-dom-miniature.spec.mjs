@@ -44,8 +44,8 @@ try {
 
   await openWindow(page, "notePad");
   await page.evaluate(() => {
-    const win = getWindow("notePad");
-    focusWindow(win);
+    const win = window.AISystem6WindowManager.getWindow("notePad");
+    window.AISystem6WindowManager.focusWindow(win);
     // A swatch the schematic paint can never draw: the paint path fills the
     // pane with its solid background and a title bar, nothing else.
     const swatch = document.createElement("div");
@@ -58,7 +58,7 @@ try {
   // The raw capture promise, before minimize hides the window.
   report.capture = await page.evaluate(async () => {
     try {
-      const win = getWindow("notePad");
+      const win = window.AISystem6WindowManager.getWindow("notePad");
       const started = performance.now();
       const capture = await window.AISystem6WindowMinimize.captureDomWindowBitmap(win);
       const ms = Math.round(performance.now() - started);
@@ -121,7 +121,7 @@ try {
         throw error;
       }
     };
-    const win = getWindow("notePad");
+    const win = window.AISystem6WindowManager.getWindow("notePad");
     win.querySelector("#probe-swatch")?.remove();
     const swatch = document.createElement("div");
     swatch.id = "probe-swatch";
@@ -132,7 +132,7 @@ try {
   await page.waitForTimeout(600);
   report.imgLog = await page.evaluate(() => window.__imgLog);
   report.stored = await page.evaluate(() => {
-    const url = window.AISystem6WindowMinimize.getMiniatureDataUrl(getWindow("notePad")) || "";
+    const url = window.AISystem6WindowMinimize.getMiniatureDataUrl(window.AISystem6WindowManager.getWindow("notePad")) || "";
     return { length: url.length, head: url.slice(0, 22) };
   });
   await page.evaluate(() => window.AISystem6DeskDock.sync());

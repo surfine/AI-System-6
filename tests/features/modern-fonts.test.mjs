@@ -4,7 +4,6 @@
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("modern-fonts");
-const html = read("index.html");
 const foundation = read("styles/00-foundation.css");
 const windows = read("styles/10-windows.css");
 const surfaces = read("styles/30-surfaces.css");

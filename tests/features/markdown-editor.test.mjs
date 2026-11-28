@@ -91,8 +91,36 @@ test.assertIncludes(read("app/core/input-guard.js"), "function watchControlWrite
 // setRangeText fires no event of its own, so every site that uses it dispatches
 // "input" — that is what carries the modified mark, the linked-surface syncs,
 // and this repaint. Two TeachText inserts used to skip it.
-const accessories = read("app/features/teachtext-accessories.js");
-test.assertNotMatches(accessories, /setRangeText\([\s\S]{0,120}?\n\s*markTeachTextModified\(\);/, "a TeachText insert fires input rather than only marking the document modified");
+// The TeachText window is TypeScript since stack plan P3: the classic file
+// keeps the shared image helpers, Note Pad and Clipboard; the window has the rest.
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  vmw.run(`
+    projects.length = 0;
+    projects.push({ id: "mde-p", name: "M", documentTabs: [], activeDocumentTabIds: {} });
+    activeProjectId = "mde-p";
+    isProjectMounted = true;
+    openTeachTextManuscriptWindow({ focus: true });
+    if (teachTextBodyInput && typeof teachTextBodyInput.setRangeText !== "function") {
+      teachTextBodyInput.setRangeText = function (text, start, end) {
+        const value = String(this.value || "");
+        const from = start == null ? value.length : start;
+        const to = end == null ? from : end;
+        this.value = value.slice(0, from) + String(text || "") + value.slice(to);
+      };
+    }
+    window.__ttInputFired = false;
+    teachTextBodyInput?.addEventListener("input", () => { window.__ttInputFired = true; });
+    insertMarkdownAtTeachTextCursor("inserted-block");
+  `);
+  test.assert(
+    vmw.run("window.__ttInputFired === true")
+      && String(vmw.run("teachTextBodyInput?.value") || "").includes("inserted-block"),
+    "a TeachText insert fires input rather than only marking the document modified",
+  );
+}
 
 // The characters an IME is still composing live in the transparent textarea,
 // so the overlay must paint them too, or Chinese input types into nothing.

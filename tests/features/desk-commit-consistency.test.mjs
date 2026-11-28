@@ -38,8 +38,23 @@ const seedDesk = `
   });
 `;
 
+// The record feed (applyDeskRecordChanges) is private to persistence-status.js;
+// its one door is the "desk-records" message another window broadcasts on the
+// live-progress channel. A BroadcastChannel stand-in lets a test be that window.
 function bootDesk() {
-  const vmw = createAppBootVm();
+  const channels = [];
+  class FakeBroadcastChannel {
+    constructor() { this.listeners = []; channels.push(this); }
+    addEventListener(type, handler) { if (type === "message") this.listeners.push(handler); }
+    postMessage() {}
+    close() {}
+  }
+  const vmw = createAppBootVm({ BroadcastChannel: FakeBroadcastChannel });
+  vmw.deliver = async (message) => {
+    channels.forEach((channel) => channel.listeners.forEach((listener) => listener({ data: { from: "another-window", ...message } })));
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  };
+  vmw.announce = (changes, deletes) => vmw.deliver({ type: "desk-records", changes, deletes });
   vmw.run(seedDesk);
   return vmw;
 }
@@ -144,8 +159,18 @@ function deferredSource(name) {
       release.resolve();
       const result = await commit;
       let nextWrite = null;
-      persistDeskState = async () => { nextWrite = projects[0].questionSheet; return true; };
-      await saveDeskState();
+      // The next save runs the module's own persist step (private to
+      // persistence-status.js), so what it writes is read at the transaction:
+      // the put each project operation would store.
+      window.AISystem6StoragePort = Object.assign({}, window.AISystem6StoragePort, {
+        mutateBatch: async (ops) => {
+          ops.forEach((op) => {
+            const decision = op.decide(undefined);
+            if (decision && "put" in decision && decision.put.id === projects[0].id) nextWrite = decision.put.questionSheet;
+          });
+        },
+      });
+      await AISystem6DeskState.saveDeskState();
       return { ok: result.ok, onScreen: projects[0].questionSheet, nextWrite };
     })()
   `);
@@ -237,6 +262,17 @@ const stubStoreSource = `
   window.AISystem6StorageTransactions = Object.assign({}, window.AISystem6StorageTransactions, {
     transactionDone: async () => {},
   });
+  window.AISystem6StoragePort = Object.assign({}, window.AISystem6StoragePort, {
+    readBatch: async (ops) => ops.map((op) => ({ op, ok: true, value: window.__stored.get(op.key) ?? null })),
+    get: async (store, key) => window.__stored.get(key) ?? null,
+    readSnapshot: async (stores) => Object.fromEntries(stores.map((store) => [store, { values: [], keys: [] }])),
+    mutateBatch: async (ops) => ops.map((op) => {
+      const decision = op.decide(window.__stored.get(op.key));
+      if (decision && "put" in decision) window.__stored.set(op.key, decision.put);
+      else if (decision) window.__stored.delete(op.key);
+      return decision;
+    }),
+  });
 `;
 
 function seedRecord({ body, saved }) {
@@ -256,15 +292,16 @@ function seedRecord({ body, saved }) {
 // An announced delete keeps a record with unsaved edits, and records why.
 {
   const vmw = bootDesk();
+  // Boot finishes loading the (empty) stored desk before the record is seeded,
+  // or it would replace the seeded record while the notice is being applied.
+  await vmw.settleBoot();
   vmw.run(seedRecord({ body: "LOCAL UNSAVED", saved: "saved" }));
+  await vmw.announce([], [{ key: "chatFiles", id: "f1" }]);
   const outcome = await vmw.run(`
-    (async () => {
-      await applyDeskRecordChanges({ changes: [], deletes: [{ key: "chatFiles", id: "f1" }] });
-      return {
-        kept: chatFiles.map((file) => file.body),
-        conflicts: window.AISystem6DeskPersistence.conflictCount(),
-      };
-    })()
+    ({
+      kept: chatFiles.map((file) => file.body),
+      conflicts: window.AISystem6DeskPersistence.conflictCount(),
+    })
   `);
   test.assert(
     outcome.kept.length === 1 && outcome.kept[0] === "LOCAL UNSAVED",
@@ -276,16 +313,17 @@ function seedRecord({ body, saved }) {
 // An announced delete removes a clean record.
 {
   const vmw = bootDesk();
+  // Boot finishes loading the (empty) stored desk before the record is seeded,
+  // or it would replace the seeded record while the notice is being applied.
+  await vmw.settleBoot();
   vmw.run(seedRecord({ body: "saved", saved: "saved" }));
+  await vmw.announce([], [{ key: "chatFiles", id: "f1" }]);
   const outcome = await vmw.run(`
-    (async () => {
-      await applyDeskRecordChanges({ changes: [], deletes: [{ key: "chatFiles", id: "f1" }] });
-      return {
-        remaining: chatFiles.length,
-        base: storageRecordFingerprintCache.get("chatFiles").has("f1"),
-        conflicts: window.AISystem6DeskPersistence.conflictCount(),
-      };
-    })()
+    ({
+      remaining: chatFiles.length,
+      base: storageRecordFingerprintCache.get("chatFiles").has("f1"),
+      conflicts: window.AISystem6DeskPersistence.conflictCount(),
+    })
   `);
   test.assert(outcome.remaining === 0, "a record with nothing unsaved is deleted");
   test.assert(outcome.base === false, "and its base goes with it, so it is not written back");
@@ -295,14 +333,13 @@ function seedRecord({ body, saved }) {
 // A late delete for a record that is back on the store is an update.
 {
   const vmw = bootDesk();
+  // Boot finishes loading the (empty) stored desk before the record is seeded,
+  // or it would replace the seeded record while the notice is being applied.
+  await vmw.settleBoot();
   vmw.run(seedRecord({ body: "saved", saved: "saved" }));
-  const outcome = await vmw.run(`
-    (async () => {
-      window.__stored.set("f1", { id: "f1", projectId: "p1", type: "text", body: "REMOTE NEW" });
-      await applyDeskRecordChanges({ changes: [], deletes: [{ key: "chatFiles", id: "f1" }] });
-      return { bodies: chatFiles.map((file) => file.body) };
-    })()
-  `);
+  vmw.run(`window.__stored.set("f1", { id: "f1", projectId: "p1", type: "text", body: "REMOTE NEW" });`);
+  await vmw.announce([], [{ key: "chatFiles", id: "f1" }]);
+  const outcome = await vmw.run(`({ bodies: chatFiles.map((file) => file.body) })`);
   test.assert(
     outcome.bodies.length === 1 && outcome.bodies[0] === "REMOTE NEW",
     "the store's current content decides, not the notice that arrived late"
@@ -312,53 +349,50 @@ function seedRecord({ body, saved }) {
 // A save carrying a base may not re-create a record the store deleted.
 {
   const vmw = bootDesk();
+  await vmw.settleBoot();
+  vmw.run(seedDesk);
+  // The compare-and-set rule is private to persistence-status.js; it is asked
+  // the way the save asks it: a real save plans a put for a record that carries
+  // a base, and the port's transaction finds the store without that record.
   const outcome = await vmw.run(`
     (async () => {
-      const conflicts = [];
-      let puts = 0;
-      function fakeRequest(result) {
-        return {
-          result,
-          error: null,
-          addEventListener(type, handler) { if (type === "success") Promise.resolve().then(handler); },
-        };
-      }
-      const store = {
-        get: () => fakeRequest(null),
-        put: () => { puts += 1; return fakeRequest(undefined); },
-      };
-      await putDeskRecordAtBase(
-        store,
-        { key: "chatFiles" },
-        "f1",
-        { id: "f1", projectId: "p1", body: "re-created" },
-        "the-fingerprint-this-window-last-saw",
-        conflicts
-      );
-      return { conflicts, puts };
+      window.AISystem6WriteLease = { ...window.AISystem6WriteLease, assertCanWrite: () => ({ ownerId: "fixture", epoch: 1 }) };
+      let decisions = null;
+      let refusal = null;
+      window.AISystem6StoragePort = Object.assign({}, window.AISystem6StoragePort, {
+        mutateBatch: async (ops, options = {}) => {
+          decisions = ops.filter((op) => op.store === "chatFiles" && String(op.key) === "f1").map((op) => op.decide(undefined));
+          refusal = options.abortIf?.() ?? null;
+          if (refusal) throw refusal;
+        },
+      });
+      chatFiles.length = 0;
+      chatFiles.push({ id: "f1", projectId: "p1", type: "text", body: "re-created" });
+      storageRecordFingerprintCache.set("chatFiles", new Map([["f1", { id: "f1", fingerprint: "the-fingerprint-this-window-last-saw" }]]));
+      markDeskDirty("chatFiles", "f1");
+      await persistDeskState();
+      return { conflicts: refusal?.conflicts ?? [], decisions };
     })()
   `);
   test.assert(
     outcome.conflicts.length === 1 && outcome.conflicts[0].id === "f1",
     "the write is refused as a conflict instead of silently re-creating the record"
   );
-  test.assert(outcome.puts === 0, "and nothing is put");
+  test.assert(outcome.decisions?.length === 1 && outcome.decisions[0] === null, "and the rule returns no write for the port");
 }
 
 // The mirror hint never assigns another window's text onto the record.
 {
   const vmw = bootDesk();
-  const outcome = await vmw.run(`
-    (async () => {
-      projects[0].questionSheet = "LOCAL UNSAVED";
-      ${stubStoreSource}
-      window.__stored.set("p1", { id: "p1", name: "P1", title: "before", questionSheet: "REMOTE OLD", outline: "", drafts: [] });
-      applyMirroredWorkingText({ projectId: "p1", questionSheet: "REMOTE OLD", outline: "", drafts: [] });
-      await Promise.resolve();
-      await Promise.resolve();
-      return { onRecord: projects[0].questionSheet };
-    })()
+  await vmw.settleBoot();
+  vmw.run(seedDesk);
+  vmw.run(`
+    projects[0].questionSheet = "LOCAL UNSAVED";
+    ${stubStoreSource}
+    window.__stored.set("p1", { id: "p1", name: "P1", title: "before", questionSheet: "REMOTE OLD", outline: "", drafts: [] });
   `);
+  await vmw.deliver({ type: "working-text", projectId: "p1", questionSheet: "REMOTE OLD", outline: "", drafts: [] });
+  const outcome = await vmw.run(`({ onRecord: projects[0].questionSheet })`);
   test.assert(
     outcome.onRecord === "LOCAL UNSAVED",
     "a window with unsaved edits keeps them; the message is a hint, not a version"
@@ -399,9 +433,8 @@ function seedRecord({ body, saved }) {
 //   - on a collection whose writers all report (chatFiles is on the trust list
 //     today), an unreported in-place edit is NOT written. That is the trade the
 //     trust list buys - the save costs what the edit costs - and the evidence
-//     that the writers still report is the run in
-//     tests/e2e/scan-shadow.spec.mjs, which drives the app's own entry points
-//     with the comparison switched on;
+//     that the writers report was a shadow-comparison run over the app's own
+//     entry points (that instrument is retired; see persistence-status.js);
 //   - on a collection that still has direct writers (projects: the outline
 //     claim, DocMap, the dictionary, the Finder labels), the plan keeps the
 //     full scan, so an unreported edit there is still caught.

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getting started · AI System 6 App SDK</title>
+<link rel="canonical" href="https://aisystem6.aaronlau.me/sdk/getting-started">
+<link rel="alternate" type="text/markdown" href="getting-started.md">
+<link rel="alternate" hreflang="zh-CN" href="getting-started.zh-CN.html">
+<link rel="icon" href="../img/app-icon-192.png">
+<link rel="stylesheet" href="sdk.css">
+</head>
+<body>
+<header class="sdk-bar"><a class="sdk-home" href="index.html">AI System 6 App SDK</a><span class="sdk-links"><a href="getting-started.md">Markdown</a> · <a href="llms.txt">llms.txt</a> · <a href="getting-started.zh-CN.html">中文</a></span></header>
+<div class="sdk-layout">
+<nav class="sdk-nav" aria-label="SDK pages"><ul><li><a href="index.html">Overview</a></li><li><a href="getting-started.html" aria-current="page">Getting started</a></li><li><a href="manifest.html">Manifest</a></li><li><a href="bridge.html">Bridge</a></li><li><a href="capabilities.html">Capabilities and methods</a></li><li><a href="services.html">Services and context</a></li><li><a href="state-and-files.html">State and files</a></li><li><a href="styling.html">Appearance and styling</a></li><li><a href="publishing.html">Publishing and checks</a></li></ul></nav>
+<main class="sdk-page">
+<h1 id="getting-started">Getting started</h1>
+<h2 id="the-shape-of-an-app-repository">The shape of an app repository</h2>
+<p>New apps use TypeScript, Preact and Vite, as CMF Studio does (<code>surfine/cmf-studio</code>). A repository holds the source; its build writes <code>dist/</code>, which is exactly what a desk vendors and serves under <code>/apps/&lt;id&gt;/</code>.</p>
+<pre><code>my-app/
+  index.html              the page; loads ais6-bridge.js before the app
+  public/
+    app.manifest.json     windows, menus, strings, capabilities (manifest.md)
+    ais6-bridge.js        the bridge client, copied from the kit
+    kit.css               the kit stylesheet, copied from the kit
+  src/
+    bridge/               the typed connection (connect, state, services)
+    strings/              English and Simplified Chinese
+    main.tsx              start the bridge, then render
+  tests/                  unit tests (Vitest)
+  package.json            build, test, check
+  README.md, README.zh-CN.md, LICENSE, LICENSES.md</code></pre>
+<p>Plain JavaScript apps (no build step) also work; the eight older apps are written that way. Their <code>tools/build.mjs</code> copies the files a desk embeds into <code>dist/</code>.</p>
+<h2 id="the-quick-way">The quick way</h2>
+<pre><code class="language-bash">npx ais6-app create my-app --name &quot;My App&quot; --name-zh 我的应用
+cd my-app &amp;&amp; npm install
+npm run dev      # the app on its own page
+npm run check    # types, lint, tests, build, then ais6-app check</code></pre>
+<p>The template is the shape above, filled with your app's id, window name and titles: a note that keeps itself through <code>state.*</code>, a File menu with Export and Clear, <code>files.export</code>, language and lifecycle handling, and a snapshot for the Dock. It passes <code>ais6-app check</code> before you change anything.</p>
+<h2 id="the-first-run-by-hand">The first run, by hand</h2>
+<ol><li>Copy <code>ais6-bridge.js</code> and <code>kit.css</code> from the kit into <code>public/</code>.</li><li>Write <code>public/app.manifest.json</code> with one window (see <a href="manifest.html">Manifest</a>).</li><li>In the page, connect before rendering:</li></ol>
+<pre><code class="language-ts">const client = await window.AIS6Bridge.connect({
+  appId: &quot;myApp&quot;,          // the window's app in the manifest
+  window: &quot;myApp&quot;,         // the window name in the manifest
+  version: &quot;1.0.0&quot;,        // must equal the manifest version
+});
+client.ready();            // first paint is done</code></pre>
+<ol><li>Open the page on its own page (your dev server or site): <code>connect</code> resolves with a <strong>standalone</strong> client. State is kept in <code>localStorage</code>, files become downloads, the appearance follows <code>prefers-color-scheme</code>, and desk services answer <code>unavailable</code>. Design for that: the app must say plainly what it cannot do on its own page.</li><li>Inside a desk, the same code gets a hosted client over a <code>MessagePort</code>. An app installed through Get More runs sandboxed with an opaque origin: no storage, cookies, parent page or desk <code>/api</code>, so <code>state.*</code> through the bridge is the only place its data lives. Its own files are fetched with CORS. The same page opened directly at <code>/apps/&lt;id&gt;/</code> on the local desk is sandboxed too, and its standalone client has no storage.</li></ol>
+<h2 id="what-the-app-owns-and-what-the-desk-owns">What the app owns, and what the desk owns</h2>
+<div class="table"><table><thead><tr><th>The app</th><th>The desk</th></tr></thead><tbody><tr><td>Its pixels, inside the frame</td><td>The window, its title bar, menus and status line</td></tr><tr><td>Its own state keys (<code>state.*</code>)</td><td>The writer's projects and files</td></tr><tr><td>Its strings, in two languages</td><td>The language and appearance in use</td></tr><tr><td>What it does with a service's answer</td><td>Models, provider settings, keys, server routes</td></tr></tbody></table></div>
+</main>
+</div>
+</body>
+</html>

@@ -51,7 +51,8 @@ window.AISystem6ProjectDiskBackup = (() => {
   ]);
   // The first format version that carries each later collection.
   const arrayKeySince = Object.freeze({ documentRevisions: 3, darkroomRecords: 5, imageAttachments: 6, nativeDocuments: 8 });
-  const carries = (key, formatVersion) => formatVersion >= (arrayKeySince[key] || 1);
+  /** @param {string} key @param {number} formatVersion */
+  const carries = (key, formatVersion) => formatVersion >= (/** @type {Record<string, number>} */ (arrayKeySince)[key] || 1);
 
   const relationFields = Object.freeze({
     projectId: "project",
@@ -91,21 +92,32 @@ window.AISystem6ProjectDiskBackup = (() => {
     "outputObjectIds",
   ]);
 
+  /**
+   * @param {unknown} value
+   * @returns {value is Record<string, unknown>}
+   */
   function isPlainObject(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return false;
     const prototype = Object.getPrototypeOf(value);
     return prototype === null || Object.getPrototypeOf(prototype) === null;
   }
 
+  /**
+   * @template T
+   * @param {T} value
+   * @returns {T}
+   */
   function clone(value) {
     if (typeof structuredClone === "function") return structuredClone(value);
     return JSON.parse(JSON.stringify(value));
   }
 
+  /** @param {unknown} value */
   function recordId(value) {
     return typeof value === "string" ? value.trim() : "";
   }
 
+  /** @param {unknown} base64 */
   function base64ToArrayBuffer(base64) {
     const binary = atob(String(base64 || ""));
     const bytes = new Uint8Array(binary.length);
@@ -113,10 +125,12 @@ window.AISystem6ProjectDiskBackup = (() => {
     return bytes.buffer;
   }
 
+  /** @param {unknown} value */
   function clioInlineImageInfo(value) {
     const match = String(value || "").match(/^data:(image\/(?:jpeg|png|gif|webp));base64,([a-z0-9+/=\s]+)$/i);
     if (!match) return null;
-    const encoded = match[2].replace(/\s+/g, "");
+    // Both groups are required by the pattern, so a match carries them.
+    const encoded = /** @type {string} */ (match[2]).replace(/\s+/g, "");
     if (!encoded || encoded.length % 4 !== 0
       || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) {
       return null;
@@ -141,21 +155,37 @@ window.AISystem6ProjectDiskBackup = (() => {
           : prefix.slice(0, 4) === "RIFF" && prefix.slice(8, 12) === "WEBP"
             ? "image/webp"
             : "";
-    return detected === match[1].toLowerCase()
+    return detected === /** @type {string} */ (match[1]).toLowerCase()
       ? { mimeType: detected, decodedBytes }
       : null;
   }
 
+  /**
+   * @param {unknown} bundle
+   * @returns {BackupValidation}
+   */
   function validateBackup(bundle) {
+    /** @type {string[]} */
     const errors = [];
+    /** @type {string[]} */
     const warnings = [];
     let totalStringChars = 0;
     let totalNodes = 0;
 
+    /**
+     * @param {string} path
+     * @param {string} message
+     */
     function error(path, message) {
       if (errors.length < 100) errors.push(`${path}: ${message}`);
     }
 
+    /**
+     * @param {unknown} value
+     * @param {string} path
+     * @param {number} depth
+     * @param {Set<unknown>} seen
+     */
     function inspectValue(value, path, depth, seen) {
       totalNodes += 1;
       if (totalNodes > 500000) {
@@ -272,11 +302,18 @@ window.AISystem6ProjectDiskBackup = (() => {
         "inlineDataUrl", "transport", "expiresAt", "attachedAt", "removedAt",
       ]);
       const projectImages = new Map();
+      /** @param {unknown} messages @param {string} messagesPath */
       const inspectChatImages = (messages, messagesPath) => {
         let chatImageChars = 0;
         const chatImages = new Set();
+        /** @type {{ id: string, path: string }[]} */
         const chatReferences = [];
         (Array.isArray(messages) ? messages : []).forEach((message, messageIndex) => {
+          // TS-1: a message that is not an object is reported, not dereferenced.
+          if (!isPlainObject(message)) {
+            error(`${messagesPath}[${messageIndex}]`, "message must be an object");
+            return;
+          }
           for (const transientKey of ["fileToken", "file_id", "providerFileId", "objectUrl", "credentialScope", "file"]) {
             if (Object.prototype.hasOwnProperty.call(message || {}, transientKey)) {
               error(`${messagesPath}[${messageIndex}].${transientKey}`, "transient image field is not backup material");
@@ -305,7 +342,8 @@ window.AISystem6ProjectDiskBackup = (() => {
             const dataUrl = String(input.inlineDataUrl || "");
             const imageInfo = clioInlineImageInfo(dataUrl);
             if (!imageInfo) error(`${path}.inlineDataUrl`, "must contain matching JPEG, PNG, GIF, or WebP base64 bytes");
-            if (imageInfo?.decodedBytes > maxClioImageDecodedBytes) error(`${path}.inlineDataUrl`, "decoded image exceeds 512 KiB");
+            // A missing imageInfo was reported on the line above; undefined > n is false.
+            if (/** @type {number} */ (imageInfo?.decodedBytes) > maxClioImageDecodedBytes) error(`${path}.inlineDataUrl`, "decoded image exceeds 512 KiB");
             chatImageChars += dataUrl.length;
             const id = recordId(input.clientId);
             if (!id) error(`${path}.clientId`, "image id is required");
@@ -327,7 +365,8 @@ window.AISystem6ProjectDiskBackup = (() => {
       bundle.files.filter((file) => file?.type === "chat").forEach((file, fileIndex) => {
         inspectChatImages(file.messages, `backup.files[${fileIndex}].messages`);
       });
-      const sceneConversation = scene?.adapters?.assistant?.conversation;
+      // A scene that is not an object was reported above; optional chaining reads nothing from it.
+      const sceneConversation = /** @type {{ adapters?: { assistant?: { conversation?: unknown } } } | null | undefined} */ (scene)?.adapters?.assistant?.conversation;
       if (Array.isArray(sceneConversation)) {
         inspectChatImages(sceneConversation, `${sessionPath}.adapters.assistant.conversation`);
       }
@@ -340,15 +379,18 @@ window.AISystem6ProjectDiskBackup = (() => {
       return { valid: false, errors, warnings, formatVersion };
     }
 
+    // From here the shape pass has run: every collection is an array of objects.
+    /** @type {[string, BackupRecord[], boolean][]} */
     const typeDefinitions = [
-      ["folder", bundle.folders, true],
-      ["file", bundle.files, true],
-      ["scrap", bundle.scraps, true],
-      ["trash", bundle.trash, false],
-      ["projectCdItem", bundle.projectCdItems, true],
-      ["reference", bundle.references, true],
-      ["nativeDocument", carries("nativeDocuments", formatVersion) ? bundle.nativeDocuments : [], true],
+      ["folder", /** @type {BackupBundle} */ (bundle).folders, true],
+      ["file", /** @type {BackupBundle} */ (bundle).files, true],
+      ["scrap", /** @type {BackupBundle} */ (bundle).scraps, true],
+      ["trash", /** @type {BackupBundle} */ (bundle).trash, false],
+      ["projectCdItem", /** @type {BackupBundle} */ (bundle).projectCdItems, true],
+      ["reference", /** @type {BackupBundle} */ (bundle).references, true],
+      ["nativeDocument", carries("nativeDocuments", formatVersion) ? /** @type {BackupBundle} */ (bundle).nativeDocuments : [], true],
     ];
+    /** @type {Record<string, Set<string>>} */
     const ids = {};
     typeDefinitions.forEach(([type, items, requireId]) => {
       const typeIds = new Set();
@@ -371,7 +413,27 @@ window.AISystem6ProjectDiskBackup = (() => {
         if (id) typeIds.add(id);
       });
     });
+    // TS-1: a trashed folder's contents are walked as arrays by the remap.
+    /** @type {BackupBundle} */ (bundle).trash.forEach((item, index) => {
+      const original = item?.originalData;
+      if (item?.originalType !== "folder" || !isPlainObject(original)) return;
+      for (const field of ["folders", "files"]) {
+        if (original[field] !== undefined && !Array.isArray(original[field])) {
+          error(`backup.trash[${index}].originalData.${field}`, "must be an array");
+        }
+      }
+    });
+    // TS-1: the relation checks below read fields off every record, so a
+    // record that is not an object has to stop the validation here.
+    if (errors.length) {
+      return { valid: false, errors, warnings, formatVersion };
+    }
 
+    /**
+     * @param {unknown} value
+     * @param {string} targetType
+     * @param {string} path
+     */
     function requireRelation(value, targetType, path) {
       const id = recordId(value);
       if (!id) return;
@@ -380,10 +442,10 @@ window.AISystem6ProjectDiskBackup = (() => {
       }
     }
 
-    bundle.folders.forEach((folder, index) => {
+    /** @type {BackupBundle} */ (bundle).folders.forEach((folder, index) => {
       requireRelation(folder.parentId, "folder", `backup.folders[${index}].parentId`);
     });
-    bundle.files.forEach((file, index) => {
+    /** @type {BackupBundle} */ (bundle).files.forEach((file, index) => {
       requireRelation(file.folderId, "folder", `backup.files[${index}].folderId`);
       requireRelation(file.parentChatId, "file", `backup.files[${index}].parentChatId`);
       requireRelation(file.sourceChatId, "file", `backup.files[${index}].sourceChatId`);
@@ -393,17 +455,17 @@ window.AISystem6ProjectDiskBackup = (() => {
         const alias = file.aliasTarget;
         if (!isPlainObject(alias) || !recordId(alias.id)) {
           error(`backup.files[${index}].aliasTarget`, "alias requires a target id");
-        } else if (["file", "scrap", "reference"].includes(alias.kind)) {
-          requireRelation(alias.id, alias.kind, `backup.files[${index}].aliasTarget.id`);
+        } else if (/** @type {readonly unknown[]} */ (["file", "scrap", "reference"]).includes(alias.kind)) {
+          requireRelation(alias.id, /** @type {string} */ (alias.kind), `backup.files[${index}].aliasTarget.id`);
         }
       }
     });
     // v8: an Office document's item names its bytes, and the bytes are real.
     if (carries("nativeDocuments", formatVersion)) {
-      bundle.nativeDocuments.forEach((record, index) => {
+      /** @type {BackupBundle} */ (bundle).nativeDocuments.forEach((record, index) => {
         const path = `backup.nativeDocuments[${index}]`;
         if (!isPlainObject(record)) return;
-        if (!["docx", "xlsx", "pptx"].includes(record.format)) error(`${path}.format`, "must be docx, xlsx or pptx");
+        if (!/** @type {readonly unknown[]} */ (["docx", "xlsx", "pptx"]).includes(record.format)) error(`${path}.format`, "must be docx, xlsx or pptx");
         const encoded = String(record.base64 || "");
         if (encoded.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)) {
           error(`${path}.base64`, "must be base64 bytes");
@@ -413,8 +475,8 @@ window.AISystem6ProjectDiskBackup = (() => {
         if (Number(record.byteLength) !== (encoded.length / 4) * 3 - padding) error(`${path}.byteLength`, "does not match the bytes");
       });
       const officeFiles = [
-        ...bundle.files.map((file, index) => [file, `backup.files[${index}]`]),
-        ...bundle.trash.flatMap((item, index) => {
+        .../** @type {BackupBundle} */ (bundle).files.map((file, index) => [file, `backup.files[${index}]`]),
+        .../** @type {BackupBundle} */ (bundle).trash.flatMap((item, index) => {
           const original = item?.originalData;
           if (!isPlainObject(original)) return [];
           return [[original, `backup.trash[${index}].originalData`],
@@ -426,22 +488,23 @@ window.AISystem6ProjectDiskBackup = (() => {
         else requireRelation(file.nativeDocumentId, "nativeDocument", `${path}.nativeDocumentId`);
       });
     }
-    bundle.scraps.forEach((scrap, index) => {
+    /** @type {BackupBundle} */ (bundle).scraps.forEach((scrap, index) => {
       requireRelation(scrap.sourceFileId, "file", `backup.scraps[${index}].sourceFileId`);
       requireRelation(scrap.sourceDocumentId, "file", `backup.scraps[${index}].sourceDocumentId`);
       requireRelation(scrap.sourceReferenceId, "reference", `backup.scraps[${index}].sourceReferenceId`);
       requireRelation(scrap.referenceId, "reference", `backup.scraps[${index}].referenceId`);
     });
-    bundle.projectCdItems.forEach((item, index) => {
+    /** @type {BackupBundle} */ (bundle).projectCdItems.forEach((item, index) => {
       requireRelation(item.sourceDocumentId, "file", `backup.projectCdItems[${index}].sourceDocumentId`);
       requireRelation(item.claimCheckId, "file", `backup.projectCdItems[${index}].claimCheckId`);
     });
-    bundle.references.forEach((reference, referenceIndex) => {
+    /** @type {BackupBundle} */ (bundle).references.forEach((reference, referenceIndex) => {
       if (reference.chunks !== undefined && !Array.isArray(reference.chunks)) {
         error(`backup.references[${referenceIndex}].chunks`, "chunks must be an array");
         return;
       }
-      (reference.chunks || []).forEach((chunk, chunkIndex) => {
+      // A chunks value that is not an array returned above.
+      /** @type {unknown[]} */ (reference.chunks || []).forEach((chunk, chunkIndex) => {
         if (!isPlainObject(chunk)) {
           error(`backup.references[${referenceIndex}].chunks[${chunkIndex}]`, "chunk must be an object");
           return;
@@ -458,7 +521,7 @@ window.AISystem6ProjectDiskBackup = (() => {
 
     if (formatVersion >= 3) {
       const revisionIdsByDocument = new Map();
-      bundle.documentRevisions.forEach((revision, revisionIndex) => {
+      /** @type {BackupBundle} */ (bundle).documentRevisions.forEach((revision, revisionIndex) => {
         const path = `backup.documentRevisions[${revisionIndex}]`;
         if (!isPlainObject(revision)) {
           error(path, "revision must be an object");
@@ -485,7 +548,7 @@ window.AISystem6ProjectDiskBackup = (() => {
         }
       });
       // Second pass: parents declared before their children are still valid.
-      bundle.documentRevisions.forEach((revision, revisionIndex) => {
+      /** @type {BackupBundle} */ (bundle).documentRevisions.forEach((revision, revisionIndex) => {
         const parentId = recordId(revision?.parentRevisionId);
         if (!parentId) return;
         const documentRevisions = revisionIdsByDocument.get(recordId(revision?.documentId));
@@ -504,7 +567,7 @@ window.AISystem6ProjectDiskBackup = (() => {
       // file this backup does not contain is a broken restore, not a warning:
       // it would come back as a darkroom belonging to nothing.
       const documentsSeen = new Set();
-      bundle.darkroomRecords.forEach((record, recordIndex) => {
+      /** @type {BackupBundle} */ (bundle).darkroomRecords.forEach((record, recordIndex) => {
         const path = `backup.darkroomRecords[${recordIndex}]`;
         if (!isPlainObject(record)) {
           error(path, "darkroom record must be an object");
@@ -542,7 +605,8 @@ window.AISystem6ProjectDiskBackup = (() => {
 
     const visiting = new Set();
     const visited = new Set();
-    const foldersById = new Map(bundle.folders.map((folder) => [folder.id, folder]));
+    const foldersById = new Map(/** @type {BackupBundle} */ (bundle).folders.map((folder) => [folder.id, folder]));
+    /** @param {unknown} id */
     function visitFolder(id) {
       if (!id || visited.has(id)) return;
       if (visiting.has(id)) {
@@ -554,7 +618,7 @@ window.AISystem6ProjectDiskBackup = (() => {
       visiting.delete(id);
       visited.add(id);
     }
-    bundle.folders.forEach((folder) => visitFolder(folder.id));
+    /** @type {BackupBundle} */ (bundle).folders.forEach((folder) => visitFolder(folder.id));
 
     if (formatVersion >= 2) {
       if (!isPlainObject(bundle.integrity)) {
@@ -574,7 +638,8 @@ window.AISystem6ProjectDiskBackup = (() => {
           // v2 ships counts without documentRevisions (revisions arrived in
           // v3); the darkroom arrived in v5, pictures in v6, Office bytes in v8.
           if (!carries(key, formatVersion)) return;
-          if (Number(bundle.counts[key]) !== bundle[key].length) {
+          // Inside the callback the isPlainObject(bundle.counts) narrowing above no longer applies.
+          if (Number(/** @type {Record<string, unknown>} */ (bundle.counts)[key]) !== /** @type {unknown[]} */ (/** @type {BackupBundle} */ (bundle)[key]).length) {
             error(`backup.counts.${key}`, "count does not match the array");
           }
         });
@@ -591,16 +656,21 @@ window.AISystem6ProjectDiskBackup = (() => {
     };
   }
 
+  /**
+   * @param {unknown} value
+   * @returns {string}
+   */
   function stableStringify(value) {
     if (value === null || typeof value !== "object") return JSON.stringify(value);
     if (Array.isArray(value)) {
       return `[${value.map((item) => stableStringify(item)).join(",")}]`;
     }
     return `{${Object.keys(value).sort().map((key) =>
-      `${JSON.stringify(key)}:${stableStringify(value[key])}`
+      `${JSON.stringify(key)}:${stableStringify(/** @type {Record<string, unknown>} */ (value)[key])}`
     ).join(",")}}`;
   }
 
+  /** @param {unknown} value */
   async function sha256Hex(value) {
     const bytes = new TextEncoder().encode(String(value));
     const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -609,12 +679,17 @@ window.AISystem6ProjectDiskBackup = (() => {
       .join("");
   }
 
+  /**
+   * @param {unknown} bundle
+   * @returns {BackupBundle}
+   */
   function bundleWithoutIntegrity(bundle) {
     const copy = JSON.parse(JSON.stringify(bundle));
     delete copy.integrity;
     return copy;
   }
 
+  /** @param {unknown} bundle */
   async function attachIntegrity(bundle) {
     const copy = bundleWithoutIntegrity(bundle);
     copy.format = format;
@@ -636,7 +711,8 @@ window.AISystem6ProjectDiskBackup = (() => {
     // The desktop scene stays optional: an absent field means "no scene", not
     // "empty scene", so re-exported legacy backups keep their exact shape.
     if (!isPlainObject(copy.workingSession)) delete copy.workingSession;
-    copy.counts = Object.fromEntries(arrayKeys.map((key) => [key, copy[key].length]));
+    // Every collection key was made an array above.
+    copy.counts = Object.fromEntries(arrayKeys.map((key) => [key, /** @type {unknown[]} */ (copy[key]).length]));
     const contentHash = await sha256Hex(stableStringify(copy));
     return {
       ...copy,
@@ -647,12 +723,14 @@ window.AISystem6ProjectDiskBackup = (() => {
     };
   }
 
+  /** @param {unknown} bundle */
   async function verifyIntegrity(bundle) {
     const validation = validateBackup(bundle);
     if (!validation.valid) return { valid: false, errors: validation.errors };
     if (validation.formatVersion === 1) return { valid: true, legacy: true, errors: [] };
     const expected = await sha256Hex(stableStringify(bundleWithoutIntegrity(bundle)));
-    const actual = String(bundle.integrity.contentHash || "").toLowerCase();
+    // A valid v2+ bundle carries an integrity object (validateBackup checked it).
+    const actual = String(/** @type {{ integrity: { contentHash?: unknown } }} */ (bundle).integrity.contentHash || "").toLowerCase();
     return {
       valid: expected === actual,
       legacy: false,
@@ -660,11 +738,16 @@ window.AISystem6ProjectDiskBackup = (() => {
     };
   }
 
+  /**
+   * @param {unknown} value
+   * @param {BackupIdMaps} idMaps
+   */
   function sourceKeyWithRemappedId(value, idMaps) {
     const text = String(value || "");
     const match = text.match(/^(file|reference|scrap|projectCdItem):(.+)$/);
     if (!match) return value;
-    const mapped = idMaps[match[1]]?.get(match[2]);
+    // Both groups are required by the pattern.
+    const mapped = idMaps[/** @type {string} */ (match[1])]?.get(match[2]);
     return mapped ? `${match[1]}:${mapped}` : value;
   }
 
@@ -674,8 +757,14 @@ window.AISystem6ProjectDiskBackup = (() => {
   // in them names another comment of the same list. What the validator owns is
   // the shape, because a damaged list is read by the desk on the next open.
   // app/core/review-comments.js (validateList) states the same rules.
+  /** @type {Set<unknown>} */
   const reviewCommentTypes = new Set(["comment", "reply", "state", "track", "tick"]);
+  /** @type {Set<unknown>} */
   const reviewCommentStates = new Set(["accepted", "rejected", "completed", "open"]);
+  /**
+   * @param {unknown} list
+   * @param {(path: string, message: string) => void} report
+   */
   function validateReviewComments(list, report) {
     if (list === undefined) return;
     const path = "backup.project.reviewComments";
@@ -703,9 +792,9 @@ window.AISystem6ProjectDiskBackup = (() => {
       } else if (!roots.has(recordId(item.rootId))) {
         report(`${at}.rootId`, `refers to missing comment ${recordId(item.rootId)}`);
       }
-      if (["comment", "reply", "state"].includes(item.type)) {
+      if (/** @type {readonly unknown[]} */ (["comment", "reply", "state"]).includes(item.type)) {
         if (typeof item.text !== "string") report(`${at}.text`, "must be a string");
-        if (!isPlainObject(item.author) || !["writer", "reviewer"].includes(item.author.role)) report(`${at}.author`, "author role is required");
+        if (!isPlainObject(item.author) || !/** @type {readonly unknown[]} */ (["writer", "reviewer"]).includes(item.author.role)) report(`${at}.author`, "author role is required");
       }
       if (item.type === "state" && !reviewCommentStates.has(item.state)) report(`${at}.state`, "unknown state");
       if (item.type === "track" && !Number.isFinite(item.offset)) report(`${at}.offset`, "offset must be a number");
@@ -713,28 +802,39 @@ window.AISystem6ProjectDiskBackup = (() => {
     });
   }
 
+  /**
+   * Same shape out as in: only relation ids change.
+   * @template T
+   * @param {T} value
+   * @param {BackupIdMaps} idMaps
+   * @param {string} [key]
+   * @param {Readonly<Record<string, string>>} [fields]
+   * @param {Readonly<Record<string, string>>} [arrayFields]
+   * @returns {T}
+   */
   function remapRelations(value, idMaps, key = "", fields = relationFields, arrayFields = relationArrayFields) {
     if (Array.isArray(value)) {
       const relationType = arrayFields[key];
       if (relationType) {
-        return value.map((id) => idMaps[relationType]?.get(id) || "");
+        return /** @type {T} */ (/** @type {unknown} */ (value.map((id) => idMaps[relationType]?.get(id) || "")));
       }
-      return value.map((item) => remapRelations(item, idMaps, "", fields, arrayFields));
+      return /** @type {T} */ (/** @type {unknown} */ (value.map((item) => remapRelations(item, idMaps, "", fields, arrayFields))));
     }
     if (!isPlainObject(value)) {
-      return key === "sourceKey" ? sourceKeyWithRemappedId(value, idMaps) : value;
+      return key === "sourceKey" ? /** @type {T} */ (/** @type {unknown} */ (sourceKeyWithRemappedId(value, idMaps))) : value;
     }
     if (key === "aliasTarget" && recordId(value.id)) {
       const relationType = String(value.kind || "");
-      return { ...value, id: idMaps[relationType]?.get(recordId(value.id)) || "" };
+      return /** @type {T} */ (/** @type {unknown} */ ({ ...value, id: idMaps[relationType]?.get(recordId(value.id)) || "" }));
     }
-    return Object.fromEntries(Object.entries(value).map(([field, item]) => {
+    // Each branch rebuilds the value it was given with only relation ids changed.
+    return /** @type {T} */ (/** @type {unknown} */ (Object.fromEntries(Object.entries(value).map(([field, item]) => {
       const relationType = fields[field];
       if (relationType && typeof item === "string") {
         return [field, item ? idMaps[relationType]?.get(item) || "" : ""];
       }
       return [field, remapRelations(item, idMaps, field, fields, arrayFields)];
-    }));
+    }))));
   }
 
   // A backed-up desktop scene names project records with the same id space,
@@ -787,6 +887,10 @@ window.AISystem6ProjectDiskBackup = (() => {
   // file body is rewritten below; a tab, a draft, a revision or a CD copy
   // that still names the old id renders the caption as a paragraph, because
   // the picture itself has already moved.
+  /**
+   * @param {unknown} text
+   * @param {BackupIdMaps} idMaps
+   */
   function remapImageCitations(text, idMaps) {
     return String(text || "").replace(
       /(\]\(aisystem6-image:)([^)]+)(\))/g,
@@ -797,6 +901,10 @@ window.AISystem6ProjectDiskBackup = (() => {
     );
   }
 
+  /**
+   * @param {unknown} value
+   * @param {BackupIdMaps} idMaps
+   */
   function remapProseImageCitations(value, idMaps) {
     if (typeof value !== "string" || !value.includes("aisystem6-image:")) return value;
     return remapImageCitations(value, idMaps);
@@ -805,14 +913,19 @@ window.AISystem6ProjectDiskBackup = (() => {
   // Everything else on the tab -- above all `state.body`, which is the
   // writer's own text and not a cache -- is carried through unchanged,
   // except a picture citation, which has to follow the picture.
+  /**
+   * @param {BackupRecord} project
+   * @param {BackupIdMaps} idMaps
+   */
   function remapDocumentTabs(project, idMaps) {
     if (!Array.isArray(project?.documentTabs)) return;
+    /** @param {string} type @param {unknown} id */
     const mapId = (type, id) => (id ? idMaps[type]?.get(recordId(id)) || "" : "");
     project.documentTabs = project.documentTabs.map((tab) => {
       if (!isPlainObject(tab)) return tab;
       const copy = { ...tab };
       if (isPlainObject(copy.backing) && typeof copy.backing.id === "string") {
-        const relationType = documentTabBackingTypes[String(copy.backing.type || "")];
+        const relationType = /** @type {Record<string, string>} */ (documentTabBackingTypes)[String(copy.backing.type || "")];
         copy.backing = relationType
           ? { ...copy.backing, id: mapId(relationType, copy.backing.id) }
           : { ...copy.backing };
@@ -839,6 +952,12 @@ window.AISystem6ProjectDiskBackup = (() => {
     });
   }
 
+  /**
+   * @param {unknown} session
+   * @param {BackupIdMaps} idMaps
+   * @param {string} newProjectId
+   * @param {number} sourceFormatVersion
+   */
   function remapWorkingSession(session, idMaps, newProjectId, sourceFormatVersion) {
     if (!isPlainObject(session)) return null;
     const remapped = remapRelations(
@@ -848,9 +967,11 @@ window.AISystem6ProjectDiskBackup = (() => {
       sessionRelationFields,
       sessionRelationArrayFields
     );
-    const conversation = remapped?.adapters?.assistant?.conversation;
+    /** @typedef {{ adapters?: { assistant?: { conversation?: unknown } } }} SceneShape */
+    const conversation = /** @type {SceneShape} */ (remapped)?.adapters?.assistant?.conversation;
     if (Array.isArray(conversation)) {
-      remapped.adapters.assistant.conversation = conversation.map((message) => {
+      // An array conversation means the adapters and assistant objects exist.
+      /** @type {{ adapters: { assistant: { conversation: unknown } } }} */ (remapped).adapters.assistant.conversation = conversation.map((message) => {
         const copy = { ...message };
         if (sourceFormatVersion < 7) {
           delete copy.imageInputIds;
@@ -858,18 +979,22 @@ window.AISystem6ProjectDiskBackup = (() => {
           return copy;
         }
         copy.imageInputIds = (Array.isArray(copy.imageInputIds) ? copy.imageInputIds : [])
-          .map((id) => idMaps.clioImageInput.get(recordId(id)) || "")
+          .map((/** @type {unknown} */ id) => idMaps.clioImageInput.get(recordId(id)) || "")
           .filter(Boolean);
-        copy.imageInputs = (Array.isArray(copy.imageInputs) ? copy.imageInputs : []).map((input) => ({
+        copy.imageInputs = (Array.isArray(copy.imageInputs) ? copy.imageInputs : []).map((/** @type {BackupRecord | null} */ input) => ({
           ...input,
           clientId: idMaps.clioImageInput.get(recordId(input?.clientId)) || "",
-        })).filter((input) => input.clientId);
+        })).filter((/** @type {{ clientId: string }} */ input) => input.clientId);
         return copy;
       });
     }
     return { ...remapped, version: 3, migratedFrom: Number(session.version || 0) || undefined, projectId: newProjectId };
   }
 
+  /**
+   * @param {unknown} receipt
+   * @param {BackupIdMaps} idMaps
+   */
   function remapRunReceiptRelations(receipt, idMaps) {
     if (!isPlainObject(receipt)) return receipt;
     const copy = remapRelations(clone(receipt), idMaps);
@@ -884,6 +1009,10 @@ window.AISystem6ProjectDiskBackup = (() => {
     return copy;
   }
 
+  /**
+   * @param {unknown} bundle
+   * @param {{ uuid?: () => string, now?: string, projectName?: (baseName: string) => string }} [options]
+   */
   function remapBackup(bundle, options = {}) {
     const validation = validateBackup(bundle);
     if (!validation.valid) {
@@ -893,8 +1022,9 @@ window.AISystem6ProjectDiskBackup = (() => {
     const uuid = suppliedUuid || (() => crypto.randomUUID());
     const now = String(options.now || new Date().toISOString());
     const newProjectId = suppliedUuid ? suppliedUuid() : crypto.randomUUID();
+    /** @type {BackupIdMaps} */
     const idMaps = {
-      project: new Map([[bundle.project.id, newProjectId]]),
+      project: new Map([[/** @type {BackupBundle} */ (bundle).project.id, newProjectId]]),
       folder: new Map(),
       file: new Map(),
       scrap: new Map(),
@@ -906,47 +1036,54 @@ window.AISystem6ProjectDiskBackup = (() => {
       clioImageInput: new Map(),
       nativeDocument: new Map(),
     };
+    /** @type {[string, BackupRecord[]][]} */
     const definitions = [
-      ["folder", bundle.folders],
-      ["file", bundle.files],
-      ["scrap", bundle.scraps],
-      ["trash", bundle.trash],
-      ["projectCdItem", bundle.projectCdItems],
-      ["reference", bundle.references],
-      ["imageAttachment", bundle.imageAttachments || []],
-      ["nativeDocument", bundle.nativeDocuments || []],
+      ["folder", /** @type {BackupBundle} */ (bundle).folders],
+      ["file", /** @type {BackupBundle} */ (bundle).files],
+      ["scrap", /** @type {BackupBundle} */ (bundle).scraps],
+      ["trash", /** @type {BackupBundle} */ (bundle).trash],
+      ["projectCdItem", /** @type {BackupBundle} */ (bundle).projectCdItems],
+      ["reference", /** @type {BackupBundle} */ (bundle).references],
+      ["imageAttachment", /** @type {BackupBundle} */ (bundle).imageAttachments || []],
+      ["nativeDocument", /** @type {BackupBundle} */ (bundle).nativeDocuments || []],
     ];
     definitions.forEach(([type, items]) => {
       items.forEach((item, index) => {
         const oldId = recordId(item.id) || `${type}:${index}`;
-        idMaps[type].set(oldId, uuid());
+        // Every definition type has a map above.
+        /** @type {Map<unknown, string>} */ (idMaps[type]).set(oldId, uuid());
       });
     });
-    (bundle.documentRevisions || []).forEach((revision, index) => {
+    (/** @type {BackupBundle} */ (bundle).documentRevisions || []).forEach((revision, index) => {
       idMaps.revision.set(recordId(revision?.id) || `revision:${index}`, uuid());
     });
-    (bundle.files || []).forEach((file) => {
+    (/** @type {BackupBundle} */ (bundle).files || []).forEach((file) => {
       (Array.isArray(file?.messages) ? file.messages : []).forEach((message) => {
-        (Array.isArray(message?.imageInputs) ? message.imageInputs : []).forEach((input) => {
+        (Array.isArray(message?.imageInputs) ? message.imageInputs : []).forEach((/** @type {BackupRecord | null} */ input) => {
           const id = recordId(input?.clientId);
           if (id && !idMaps.clioImageInput.has(id)) idMaps.clioImageInput.set(id, uuid());
         });
       });
     });
-    const sceneConversation = bundle.workingSession?.adapters?.assistant?.conversation;
+    const sceneConversation = /** @type {{ adapters?: { assistant?: { conversation?: unknown } } } | undefined} */ (/** @type {BackupBundle} */ (bundle).workingSession)?.adapters?.assistant?.conversation;
     (Array.isArray(sceneConversation) ? sceneConversation : []).forEach((message) => {
-      (Array.isArray(message?.imageInputs) ? message.imageInputs : []).forEach((input) => {
+      (Array.isArray(message?.imageInputs) ? message.imageInputs : []).forEach((/** @type {BackupRecord | null} */ input) => {
         const id = recordId(input?.clientId);
         if (id && !idMaps.clioImageInput.has(id)) idMaps.clioImageInput.set(id, uuid());
       });
     });
 
+    /**
+     * @param {string} type
+     * @param {unknown} record
+     */
     function registerNestedRecord(type, record) {
-      const id = recordId(record?.id);
-      if (id && !idMaps[type].has(id)) idMaps[type].set(id, uuid());
+      const id = recordId(/** @type {BackupRecord | null | undefined} */ (record)?.id);
+      // Callers name one of the record types that have a map.
+      if (id && !/** @type {Map<unknown, string>} */ (idMaps[type]).has(id)) /** @type {Map<unknown, string>} */ (idMaps[type]).set(id, uuid());
     }
 
-    bundle.trash.forEach((trashItem) => {
+    /** @type {BackupBundle} */ (bundle).trash.forEach((trashItem) => {
       const original = trashItem?.originalData;
       if (!isPlainObject(original)) return;
       if (trashItem.originalType === "file") registerNestedRecord("file", original);
@@ -955,12 +1092,13 @@ window.AISystem6ProjectDiskBackup = (() => {
       if (trashItem.originalType === "projectReference") registerNestedRecord("reference", original);
       if (trashItem.originalType === "folder") {
         registerNestedRecord("folder", original.folder);
-        (original.folders || []).forEach((folder) => registerNestedRecord("folder", folder));
-        (original.files || []).forEach((file) => registerNestedRecord("file", file));
+        // validateBackup refused a trashed folder whose folders or files are not arrays.
+        /** @type {unknown[]} */ (original.folders || []).forEach((folder) => registerNestedRecord("folder", folder));
+        /** @type {unknown[]} */ (original.files || []).forEach((file) => registerNestedRecord("file", file));
       }
     });
 
-    const importedFolders = bundle.folders.map((folder, index) => {
+    const importedFolders = /** @type {BackupBundle} */ (bundle).folders.map((folder, index) => {
       const oldId = recordId(folder.id) || `folder:${index}`;
       const copy = remapRelations(clone(folder), idMaps);
       copy.id = idMaps.folder.get(oldId);
@@ -969,7 +1107,9 @@ window.AISystem6ProjectDiskBackup = (() => {
       return copy;
     });
 
-    let defaultFolderId = importedFolders[0]?.id || "";
+    /** @type {string} */
+    let defaultFolderId = /** @type {string | undefined} */ (importedFolders[0]?.id) || "";
+    /** @returns {string} */
     function ensureDefaultFolder() {
       if (defaultFolderId) return defaultFolderId;
       defaultFolderId = uuid();
@@ -984,16 +1124,25 @@ window.AISystem6ProjectDiskBackup = (() => {
       return defaultFolderId;
     }
 
+    /**
+     * @param {string} type
+     * @param {BackupRecord[]} items
+     */
     function remapRecords(type, items) {
       return items.map((item, index) => {
         const oldId = recordId(item.id) || `${type}:${index}`;
         const copy = remapRelations(clone(item), idMaps);
-        copy.id = idMaps[type].get(oldId);
+        // Callers name one of the record types that have a map.
+        copy.id = /** @type {Map<unknown, string>} */ (idMaps[type]).get(oldId);
         copy.projectId = newProjectId;
         return copy;
       });
     }
 
+    /**
+     * @param {string} type
+     * @param {unknown} record
+     */
     function remapNestedRecord(type, record) {
       if (!isPlainObject(record)) return record;
       const copy = remapRelations(clone(record), idMaps);
@@ -1013,6 +1162,10 @@ window.AISystem6ProjectDiskBackup = (() => {
       return copy;
     }
 
+    /**
+     * @param {BackupRecord} trashItem
+     * @param {number} index
+     */
     function remapTrashRecord(trashItem, index) {
       const oldId = recordId(trashItem.id) || `trash:${index}`;
       const copy = remapRelations(clone(trashItem), idMaps);
@@ -1032,17 +1185,19 @@ window.AISystem6ProjectDiskBackup = (() => {
         copy.originalData = {
           ...remapRelations(clone(original), idMaps),
           folder: remapNestedRecord("folder", original.folder),
-          folders: (original.folders || []).map((folder) => remapNestedRecord("folder", folder)),
-          files: (original.files || []).map((file) => remapNestedRecord("file", file)),
+          // validateBackup refused a trashed folder whose folders or files are not arrays.
+          folders: /** @type {unknown[]} */ (original.folders || []).map((folder) => remapNestedRecord("folder", folder)),
+          files: /** @type {unknown[]} */ (original.files || []).map((file) => remapNestedRecord("file", file)),
         };
       }
       return copy;
     }
 
-    const importedFiles = remapRecords("file", bundle.files).map((file, index) => {
+    const importedFiles = remapRecords("file", /** @type {BackupBundle} */ (bundle).files).map((file, index) => {
+      /** @type {BackupRecord} */
       const copy = { ...file, folderId: file.folderId || ensureDefaultFolder() };
       if (Array.isArray(copy.messages)) {
-        copy.messages = copy.messages.map((message) => {
+        copy.messages = copy.messages.map((/** @type {BackupRecord} */ message) => {
           const remappedMessage = { ...message };
           if (validation.formatVersion < 7) {
             delete remappedMessage.imageInputIds;
@@ -1050,12 +1205,12 @@ window.AISystem6ProjectDiskBackup = (() => {
             return remappedMessage;
           }
           remappedMessage.imageInputIds = (Array.isArray(message.imageInputIds) ? message.imageInputIds : [])
-            .map((id) => idMaps.clioImageInput.get(recordId(id)) || "")
+            .map((/** @type {unknown} */ id) => idMaps.clioImageInput.get(recordId(id)) || "")
             .filter(Boolean);
-          remappedMessage.imageInputs = (Array.isArray(message.imageInputs) ? message.imageInputs : []).map((input) => ({
+          remappedMessage.imageInputs = (Array.isArray(message.imageInputs) ? message.imageInputs : []).map((/** @type {BackupRecord | null} */ input) => ({
             ...input,
             clientId: idMaps.clioImageInput.get(recordId(input?.clientId)) || "",
-          })).filter((input) => input.clientId);
+          })).filter((/** @type {{ clientId: string }} */ input) => input.clientId);
           return remappedMessage;
         });
       }
@@ -1065,7 +1220,7 @@ window.AISystem6ProjectDiskBackup = (() => {
       // generic walker above already handled scalar relation fields; the
       // receipt-specific object-id arrays are handled here under the
       // clio-run-record structural contract only.
-      const original = bundle.files[index];
+      const original = /** @type {BackupBundle} */ (bundle).files[index];
       const isRunReceiptFile = original?.artifactKind === "clio-run-record"
         || isPlainObject(original?.runReceipt)
         || isPlainObject(original?.runRecord);
@@ -1075,7 +1230,7 @@ window.AISystem6ProjectDiskBackup = (() => {
       }
       return copy;
     });
-    const importedReferences = remapRecords("reference", bundle.references).map((reference) => ({
+    const importedReferences = remapRecords("reference", /** @type {BackupBundle} */ (bundle).references).map((reference) => ({
       ...reference,
       chunks: (Array.isArray(reference.chunks) ? reference.chunks : []).map((chunk) => ({
         ...remapRelations(chunk, idMaps),
@@ -1083,7 +1238,7 @@ window.AISystem6ProjectDiskBackup = (() => {
         referenceId: reference.id,
       })),
     }));
-    const originalProject = remapRelations(clone(bundle.project), idMaps);
+    const originalProject = remapRelations(clone(/** @type {BackupBundle} */ (bundle).project), idMaps);
     const baseName = String(originalProject.name || "Untitled Project");
     // The desk's Restore path always supplies projectName(), where the suffix
     // comes from the translation table (translations-*.js
@@ -1093,6 +1248,7 @@ window.AISystem6ProjectDiskBackup = (() => {
     const projectName = typeof options.projectName === "function"
       ? options.projectName(baseName)
       : `${baseName} Restored`;
+    /** @type {BackupRecord & { sourceRegistry?: { allocations?: unknown }, quickDraft?: { workspace?: { projectDocId?: unknown } }, drafts?: unknown }} */
     const importedProject = {
       ...originalProject,
       id: newProjectId,
@@ -1102,10 +1258,10 @@ window.AISystem6ProjectDiskBackup = (() => {
       updatedAt: now,
       archived: false,
       importedFrom: {
-        format: bundle.format,
+        format: /** @type {BackupBundle} */ (bundle).format,
         formatVersion: validation.formatVersion,
-        exportedAt: bundle.exportedAt || "",
-        originalProjectId: bundle.project.id,
+        exportedAt: /** @type {BackupBundle} */ (bundle).exportedAt || "",
+        originalProjectId: /** @type {BackupBundle} */ (bundle).project.id,
         importedAt: now,
       },
     };
@@ -1131,7 +1287,7 @@ window.AISystem6ProjectDiskBackup = (() => {
       if (mappedDocumentId) importedProject.quickDraft.workspace.projectDocId = mappedDocumentId;
     }
     if (Array.isArray(importedProject.drafts)) {
-      importedProject.drafts = importedProject.drafts.map((draft) => {
+      importedProject.drafts = importedProject.drafts.map((/** @type {unknown} */ draft) => {
         if (!isPlainObject(draft)) return draft;
         const copy = { ...draft };
         if (typeof copy.body === "string") copy.body = remapProseImageCitations(copy.body, idMaps);
@@ -1141,7 +1297,7 @@ window.AISystem6ProjectDiskBackup = (() => {
     }
     remapDocumentTabs(importedProject, idMaps);
 
-    const importedDocumentRevisions = (bundle.documentRevisions || []).map((revision, index) => {
+    const importedDocumentRevisions = (/** @type {BackupBundle} */ (bundle).documentRevisions || []).map((revision, index) => {
       const oldId = recordId(revision?.id) || `revision:${index}`;
       const copy = remapRelations(clone(revision), idMaps);
       copy.id = idMaps.revision.get(oldId);
@@ -1161,7 +1317,7 @@ window.AISystem6ProjectDiskBackup = (() => {
     // refuses a record whose document is not in the bundle; the drop below is
     // the belt for a caller that reached this without it, because a darkroom
     // restored with a dead documentId belongs to nothing.
-    const importedDarkroomRecords = (bundle.darkroomRecords || []).flatMap((record) => {
+    const importedDarkroomRecords = (/** @type {BackupBundle} */ (bundle).darkroomRecords || []).flatMap((record) => {
       const mappedDocumentId = idMaps.file.get(recordId(record?.documentId));
       if (!mappedDocumentId) return [];
       const copy = remapRelations(clone(record), idMaps);
@@ -1174,9 +1330,9 @@ window.AISystem6ProjectDiskBackup = (() => {
       project: importedProject,
       folders: importedFolders,
       files: importedFiles,
-      scraps: remapRecords("scrap", bundle.scraps),
-      trash: bundle.trash.map(remapTrashRecord),
-      projectCdItems: remapRecords("projectCdItem", bundle.projectCdItems).map((item) => (
+      scraps: remapRecords("scrap", /** @type {BackupBundle} */ (bundle).scraps),
+      trash: /** @type {BackupBundle} */ (bundle).trash.map(remapTrashRecord),
+      projectCdItems: remapRecords("projectCdItem", /** @type {BackupBundle} */ (bundle).projectCdItems).map((item) => (
         typeof item?.body === "string"
           ? { ...item, body: remapProseImageCitations(item.body, idMaps) }
           : item
@@ -1184,14 +1340,14 @@ window.AISystem6ProjectDiskBackup = (() => {
       references: importedReferences,
       documentRevisions: importedDocumentRevisions,
       darkroomRecords: importedDarkroomRecords,
-      imageAttachments: remapRecords("imageAttachment", bundle.imageAttachments || []),
+      imageAttachments: remapRecords("imageAttachment", /** @type {BackupBundle} */ (bundle).imageAttachments || []),
       // Ready for the nativeDocuments store: the bytes decoded, base64 gone.
-      nativeDocuments: remapRecords("nativeDocument", bundle.nativeDocuments || []).map(({ base64, ...row }) => ({
+      nativeDocuments: remapRecords("nativeDocument", /** @type {BackupBundle} */ (bundle).nativeDocuments || []).map(({ base64, ...row }) => ({
         ...row,
         bytes: base64ToArrayBuffer(base64),
         updatedAt: row.updatedAt || now,
       })),
-      workingSession: remapWorkingSession(bundle.workingSession, idMaps, newProjectId, validation.formatVersion),
+      workingSession: remapWorkingSession(/** @type {BackupBundle} */ (bundle).workingSession, idMaps, newProjectId, validation.formatVersion),
     };
   }
 

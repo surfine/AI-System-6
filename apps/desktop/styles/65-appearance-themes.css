@@ -1715,30 +1715,120 @@ body[data-lineage~="platinum"] {
   font-variation-settings: "wdth" 113;
 }
 
-/* System 6 and System 7 draw a scroll arrow as an outline with a stem, not a
-   filled wedge: vendor/system.css-reference/icon/scrollbar-up.svg (a System 6
-   reconstruction) and the System 7.5.3 canvas read in
-   internal/evidence/drafts/system-7-reference ("hollow line" arrows). Platinum
-   and Drawing Board keep the filled Mac OS 9 wedge, so the family is narrowed
-   to the two monochrome-lineage eras. Drawn from 1px ink rects so the empty,
-   inactive and pressed states keep recolouring it through the arrow ink. */
-body[data-theme-family="classic"]:not([data-lineage~="platinum"]) {
+/* The two monochrome-lineage eras, System 6 and System 7; Platinum and
+   Drawing Board keep their Mac OS 9 recipes. Both draw a scroll arrow as an
+   outline with a stem, not a filled wedge: System 6's are the cells measured
+   on 6.0.8 below, System 7's the hollow arrows read from the System 7.5.3
+   canvas (internal/evidence/drafts/system-7-reference), kept in its own
+   token block. */
+body:where([data-theme-family="classic"]):not([data-lineage~="platinum"]) {
   /* A System 6 pop-up is a square white box with a 1px drop shadow and a black
      wedge (vendor/system.css-reference style.css, select); it was a rounded bevel. */
   --system-select-radius: 0;
   --system-select-shadow: 1px 1px 0 var(--ink);
-  --window-frame-arrow-up-art: linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink));
-  --window-frame-arrow-up-art-size: 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 4px 1px, 4px 1px, 1px 3px, 1px 3px, 5px 1px;
-  --window-frame-arrow-up-art-position: left 7px top 3px, left 6px top 4px, left 8px top 4px, left 5px top 5px, left 9px top 5px, left 4px top 6px, left 10px top 6px, left 3px top 7px, left 11px top 7px, left 2px top 8px, left 9px top 8px, left 5px top 9px, left 9px top 9px, left 5px top 12px;
-  --window-frame-arrow-down-art: linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink));
-  --window-frame-arrow-down-art-size: 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 4px 1px, 4px 1px, 1px 3px, 1px 3px, 5px 1px;
-  --window-frame-arrow-down-art-position: left 7px top 10px, left 6px top 9px, left 8px top 9px, left 5px top 8px, left 9px top 8px, left 4px top 7px, left 10px top 7px, left 3px top 6px, left 11px top 6px, left 2px top 5px, left 9px top 5px, left 5px top 2px, left 9px top 2px, left 5px top 1px;
-  --window-frame-arrow-left-art: linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink));
-  --window-frame-arrow-left-art-size: 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 4px, 1px 4px, 3px 1px, 3px 1px, 1px 5px;
-  --window-frame-arrow-left-art-position: left 3px top 7px, left 4px top 6px, left 4px top 8px, left 5px top 5px, left 5px top 9px, left 6px top 4px, left 6px top 10px, left 7px top 3px, left 7px top 11px, left 8px top 2px, left 8px top 9px, left 9px top 5px, left 9px top 9px, left 12px top 5px;
-  --window-frame-arrow-right-art: linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink)), linear-gradient(var(--window-frame-arrow-ink), var(--window-frame-arrow-ink));
-  --window-frame-arrow-right-art-size: 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 1px, 1px 4px, 1px 4px, 3px 1px, 3px 1px, 1px 5px;
-  --window-frame-arrow-right-art-position: left 10px top 7px, left 9px top 6px, left 9px top 8px, left 8px top 5px, left 8px top 9px, left 7px top 4px, left 7px top 10px, left 6px top 3px, left 6px top 11px, left 5px top 2px, left 5px top 9px, left 2px top 5px, left 2px top 9px, left 1px top 5px;
+  /* System 6.0.8, read 1:1 from the Infinite Mac canvas (2026-11-13; clio.css
+     EVIDENCE.md, tooling/s6-art.py). The family test sits in :where(), so this
+     block weighs no more than System 7's own token block, which loads later
+     and answers each of these at the values it drew before. */
+  /* The frame's 1px ink drop shadow, right and bottom, active or not
+     (6.0.8 hd-window x=239, y=152; 7.5.3 folder-window: "black drop
+     shadow"; clio --clio-window-shadow). */
+  --active-window-shadow: 1px 1px 0 var(--ink);
+  /* Title bar: 1px of paper between a box and the stripes; a held close or
+     zoom box draws the starburst, centre pixel included. */
+  --system-titlebar-control-isolation: 1px;
+  --system-titlebar-held-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11'%3E%3Cpath d='M5 1h1v1h-1zM2 2h1v1h-1zM5 2h1v1h-1zM8 2h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1zM7 3h1v1h-1zM1 5h3v1h-3zM5 5h1v1h-1zM7 5h3v1h-3zM3 7h1v1h-1zM5 7h1v1h-1zM7 7h1v1h-1zM2 8h1v1h-1zM5 8h1v1h-1zM8 8h1v1h-1zM5 9h1v1h-1z'/%3E%3C/svg%3E");
+  --system-titlebar-held-cross-opacity: 0;
+  --system-titlebar-held-mark-opacity: 1;
+  --system-titlebar-held-zoom-mark-opacity: 0;
+  /* Push button: ~4px corners; the default ring is a 1px gap and 3px of ink
+     (Dialog Manager: PenSize(3,3), InsetRect(-4,-4)). */
+  --btn-recipe-radius: 4px;
+  /* No inner bevel: 6.0.8 (alert, OK) and 7.5.3 (page-setup, OK) draw a
+     flat paper face inside the 1px ink frame (clio --clio-button-shadow). */
+  --btn-recipe-shadow: none;
+  --btn-shadow: none;
+  --btn-default-shadow:
+    0 0 0 var(--system-control-line) var(--paper),
+    0 0 0 calc(var(--system-control-line) * 4) var(--ink);
+  /* dBoxProc: 1px ink, 2px paper, 2px ink, and no drop shadow. */
+  --modal-border: 1px solid var(--ink);
+  --modal-frame: inset 0 0 0 2px var(--paper), inset 0 0 0 4px var(--ink);
+  --modal-frame-gap: 2px;
+  /* Scroll bar: the lane line plus 14px, the window frame closing it; an
+     active lane is QuickDraw ltGray ($88/$22, one dot in four). The arrows
+     and grow box are the measured 14px cells. */
+  --window-frame-lane: 15px;
+  --window-frame-track-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='2'%3E%3Cpath d='M0 0h1v1h-1zM2 1h1v1h-1z'/%3E%3C/svg%3E") 0 0 / 4px 2px, var(--paper);
+  --scrollbar-track: var(--window-frame-track-bg);
+  --window-frame-arrow-up-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath fill='%23fff' d='M6 2h1v1h-1zM5 3h3v1h-3zM4 4h5v1h-5zM3 5h7v1h-7zM2 6h9v1h-9zM4 7h5v1h-5zM4 8h5v1h-5zM4 9h5v1h-5zM4 10h5v1h-5z'/%3E%3Cpath d='M6 1h1v1h-1zM5 2h1v1h-1zM7 2h1v1h-1zM4 3h1v1h-1zM8 3h1v1h-1zM3 4h1v1h-1zM9 4h1v1h-1zM2 5h1v1h-1zM10 5h1v1h-1zM1 6h1v1h-1zM11 6h1v1h-1zM0 7h4v1h-4zM9 7h4v1h-4zM3 8h1v1h-1zM9 8h1v1h-1zM3 9h1v1h-1zM9 9h1v1h-1zM3 10h1v1h-1zM9 10h1v1h-1zM3 11h7v1h-7z'/%3E%3C/svg%3E");
+  --window-frame-arrow-up-art-size: 14px 14px;
+  --window-frame-arrow-up-art-position: 0 0;
+  --window-frame-arrow-down-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath fill='%23fff' d='M4 3h5v1h-5zM4 4h5v1h-5zM4 5h5v1h-5zM4 6h5v1h-5zM2 7h9v1h-9zM3 8h7v1h-7zM4 9h5v1h-5zM5 10h3v1h-3zM6 11h1v1h-1z'/%3E%3Cpath d='M3 2h7v1h-7zM3 3h1v1h-1zM9 3h1v1h-1zM3 4h1v1h-1zM9 4h1v1h-1zM3 5h1v1h-1zM9 5h1v1h-1zM0 6h4v1h-4zM9 6h4v1h-4zM1 7h1v1h-1zM11 7h1v1h-1zM2 8h1v1h-1zM10 8h1v1h-1zM3 9h1v1h-1zM9 9h1v1h-1zM4 10h1v1h-1zM8 10h1v1h-1zM5 11h1v1h-1zM7 11h1v1h-1zM6 12h1v1h-1z'/%3E%3C/svg%3E");
+  --window-frame-arrow-down-art-size: 14px 14px;
+  --window-frame-arrow-down-art-position: 0 0;
+  --window-frame-arrow-left-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath fill='%23fff' d='M6 2h1v1h-1zM5 3h2v1h-2zM4 4h7v1h-7zM3 5h8v1h-8zM2 6h9v1h-9zM3 7h8v1h-8zM4 8h7v1h-7zM5 9h2v1h-2zM6 10h1v1h-1z'/%3E%3Cpath d='M7 0h1v1h-1zM6 1h2v1h-2zM5 2h1v1h-1zM7 2h1v1h-1zM4 3h1v1h-1zM7 3h5v1h-5zM3 4h1v1h-1zM11 4h1v1h-1zM2 5h1v1h-1zM11 5h1v1h-1zM1 6h1v1h-1zM11 6h1v1h-1zM2 7h1v1h-1zM11 7h1v1h-1zM3 8h1v1h-1zM11 8h1v1h-1zM4 9h1v1h-1zM7 9h5v1h-5zM5 10h1v1h-1zM7 10h1v1h-1zM6 11h2v1h-2zM7 12h1v1h-1z'/%3E%3C/svg%3E");
+  --window-frame-arrow-left-art-size: 14px 14px;
+  --window-frame-arrow-left-art-position: 0 0;
+  --window-frame-arrow-right-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath fill='%23fff' d='M6 2h1v1h-1zM5 3h2v1h-2zM4 4h7v1h-7zM3 5h8v1h-8zM2 6h9v1h-9zM3 7h8v1h-8zM4 8h7v1h-7zM5 9h2v1h-2zM6 10h1v1h-1z'/%3E%3Cpath d='M7 0h1v1h-1zM6 1h2v1h-2zM5 2h1v1h-1zM7 2h1v1h-1zM4 3h1v1h-1zM7 3h5v1h-5zM3 4h1v1h-1zM11 4h1v1h-1zM2 5h1v1h-1zM11 5h1v1h-1zM1 6h1v1h-1zM11 6h1v1h-1zM2 7h1v1h-1zM11 7h1v1h-1zM3 8h1v1h-1zM11 8h1v1h-1zM4 9h1v1h-1zM7 9h5v1h-5zM5 10h1v1h-1zM7 10h1v1h-1zM6 11h2v1h-2zM7 12h1v1h-1z'/%3E%3C/svg%3E");
+  --window-frame-arrow-right-art-size: 14px 14px;
+  --window-frame-arrow-right-art-position: 0 0;
+  --window-frame-grow-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M2 2h7v1h-7zM2 3h1v1h-1zM8 3h1v1h-1zM2 4h1v1h-1zM8 4h5v1h-5zM2 5h1v1h-1zM8 5h1v1h-1zM12 5h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM12 6h1v1h-1zM2 7h1v1h-1zM8 7h1v1h-1zM12 7h1v1h-1zM2 8h7v1h-7zM12 8h1v1h-1zM4 9h1v1h-1zM12 9h1v1h-1zM4 10h1v1h-1zM12 10h1v1h-1zM4 11h1v1h-1zM12 11h1v1h-1zM4 12h9v1h-9z'/%3E%3C/svg%3E") 0 0 / 14px 14px no-repeat, var(--paper);
+  /* Check box: a 1px frame (12px box: --system-check-size); held, 2px. */
+  --choice-border: 1px solid var(--ink);
+  --choice-held-shadow: inset 0 0 0 1px var(--ink);
+  /* Finder info line closes with 1px ink, 1px paper, 1px ink. */
+  --finder-info-rule: 3px double var(--ink);
+  /* Menus hang from the bar's rule with no top line; an open title leaves
+     the bar's top row white; 16px rows with 15 blank columns between the
+     frame and the text (6.0.8 file-menu: frame x33, "New Folder" x49,
+     re-measured 2026-11-22; the app's Chicago_12 has no left bearing, so the
+     padding is the full 15); the Chicago check 3px in; a separator is a full
+     16px row dotted on its ninth line. */
+  --menu-popover-offset-top: 2px;
+  --menu-panel-border-top-width: 0;
+  --menu-popover-padding: 0;
+  --menu-title-height: 100%;
+  --menu-title-min-height: 0;
+  --menu-title-line-height: calc(var(--system-menu-height) - 1px);
+  --menu-button-active-shadow: inset 0 1px 0 var(--paper);
+  --menu-item-min-height: 16px;
+  --menu-item-padding: 0 14px 0 15px;
+  --menu-item-line-height-menu: 16px;
+  --menu-check-content: "";
+  --menu-check-left: 3px;
+  --menu-check-width: 9px;
+  --menu-check-height: 8px;
+  --menu-check-bg: currentColor;
+  --menu-check-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='8'%3E%3Cpath d='M8 0h1v1h-1zM7 1h2v1h-2zM6 2h2v1h-2zM5 3h2v1h-2zM0 4h1v1h-1zM4 4h2v1h-2zM0 5h2v1h-2zM3 5h2v1h-2zM1 6h3v1h-3zM2 7h1v1h-1z'/%3E%3C/svg%3E") 0 0 / 9px 8px no-repeat;
+  --menu-hr-margin: 8px 0 7px;
+  --menu-hr-border: 1px dotted var(--ink);
+}
+
+/* A background window keeps the frame's 1px ink drop (6.0.8; 7.5.3
+   folder-window: "black drop shadow"); the responsive layer's 2px #555 drop
+   is not these eras'. */
+body:where([data-theme-family="classic"]):not([data-lineage~="platinum"]) .window:not(.is-active) {
+  box-shadow: var(--active-window-shadow);
+  /* The title's plate is the background bar's own colour (6.0.8 and 7.5.3:
+     white), and System 7 greys the frame and the bar's rule to #555
+     (folder-window); System 6 keeps them ink. */
+  --titlebar-title-bg: var(--system-titlebar-inactive-bg);
+  --titlebar-shadow: none;
+  border-color: var(--background-window-frame-color, var(--ink));
+}
+
+body:where([data-theme-family="classic"]):not([data-lineage~="platinum"]) .window:not(.is-active) .title-bar {
+  border-bottom-color: var(--background-window-frame-color, var(--ink));
+}
+
+/* A finger keeps the sizes this family had before the 6.0.8 measurements:
+   the 16px lane and menu rows sized by the control floor. */
+@media (hover: none) and (pointer: coarse) {
+  body:where([data-theme-family="classic"]):not([data-lineage~="platinum"]) {
+    --window-frame-lane: 16px;
+    --menu-item-min-height: var(--system-control-min-height);
+  }
 }
 
 /* P14: native Mac OS 9 — on each side, a black outer line, then a raised 4px
@@ -1749,8 +1839,8 @@ body[data-theme-family="classic"]:not([data-lineage~="platinum"]) {
    era-scoped rule pair, so only Platinum and its child Drawing Board move.
    Native basis: Mac OS 8/9 window farm captures (16/21). */
 body[data-lineage~="platinum"] .window {
-  padding: 2px 5px 5px;
-  background: var(--window-bg);
+  padding: 2px 5px var(--window-padding-bottom, 5px);
+  background: var(--window-surface, var(--window-bg));
 }
 
 body[data-lineage~="platinum"] .window:not(.is-active) {
@@ -1767,7 +1857,7 @@ body[data-lineage~="platinum"] .window:not(.is-active) {
   --titlebar-title-bg: var(--inactive-titlebar-title-bg, #dddddd);
   --window-border-image: var(--inactive-window-border-image, none);
   border-color: var(--inactive-window-border-color, #555555);
-  background: var(--inactive-window-bg, #dddddd);
+  background: var(--inactive-window-surface, var(--inactive-window-bg, #dddddd));
   color: var(--inactive-window-fg, #555555);
   /* P26: the native background window keeps its 1px #555 drop and the two
      inset rules; :1811's `box-shadow:none` erased all three. */
@@ -1823,7 +1913,7 @@ body[data-lineage~="platinum"] .title-bar :is(.close-box, .resize-box, .shade-bo
   height: var(--system-titlebar-control-art-size);
   border: 1px solid var(--titlebar-control-art-ink, #222222);
   border-radius: 0;
-  background: var(--titlebar-control-art-bg, linear-gradient(to bottom right, #999999, #ffffff));
+  background: var(--titlebar-box-picture, var(--titlebar-control-art-bg, linear-gradient(to bottom right, #999999, #ffffff)));
   box-shadow: var(--titlebar-control-art-shadow,
     -1px -1px 0 #888888,
     -1px 0 0 #888888,
@@ -1837,7 +1927,7 @@ body[data-lineage~="platinum"] .title-bar :is(.close-box, .resize-box, .shade-bo
 }
 
 body[data-lineage~="platinum"] :is(.close-box, .resize-box, .shade-box):active::before {
-  background: var(--titlebar-control-art-pressed-bg, linear-gradient(to bottom right, #444444, #bbbbbb));
+  background: var(--titlebar-box-picture-pressed, var(--titlebar-control-art-pressed-bg, linear-gradient(to bottom right, #444444, #bbbbbb)));
   box-shadow: var(--titlebar-control-art-pressed-shadow, -1px -1px 0 #888888, 1px 1px 0 #ffffff, inset -1px -1px 0 #999999);
   opacity: 1;
 }

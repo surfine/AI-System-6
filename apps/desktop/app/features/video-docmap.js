@@ -1,3 +1,5 @@
+// @ts-check
+(() => {
 // Lazy feature module: video-docmap.
 
 const videoDocMapFunctions = new Set(["hook", "background", "knowledge", "experience", "transition", "callback", "ending", "other"]);
@@ -35,22 +37,38 @@ const videoDocMapDataContract = Object.freeze({
   forbiddenFields: Object.freeze(["score", "rank", "probability", "qualityJudgment"]),
 });
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function videoDocMapTimeMs(value) {
   const match = normalizeVideoDocMapTime(value).match(/^(\d{2}):(\d{2}):(\d{2}),(\d{3})$/);
   return match ? (((Number(match[1]) * 60 + Number(match[2])) * 60) + Number(match[3])) * 1000 + Number(match[4]) : 0;
 }
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function normalizeVideoDocMapFunction(value) {
   const raw = String(value || "").trim();
   const lower = raw.toLowerCase();
   if (videoDocMapFunctions.has(lower)) return lower;
-  return videoDocMapFunctionAliases[raw] || "other";
+  return /** @type {Record<string, string>} */ (videoDocMapFunctionAliases)[raw] || "other";
 }
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function escapeVideoDocMapRegExp(value) {
   return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function normalizeVideoDocMapTime(value) {
   const raw = String(value || "").trim().replace(/[.．]/g, ",");
   const match = raw.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?(?:,(\d{1,3}))?/);
@@ -67,6 +85,10 @@ function normalizeVideoDocMapTime(value) {
   ].join(":") + `,${millis}`;
 }
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function extractVideoDocMapTimeRange(value) {
   const times = String(value || "")
     .match(/\d{1,2}:\d{2}(?::\d{2})?(?:[,.．]\d{1,3})?/g) || [];
@@ -76,6 +98,10 @@ function extractVideoDocMapTimeRange(value) {
   return timeStart && timeEnd ? { timeStart, timeEnd } : null;
 }
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function stripVideoDocMapTimeRange(value) {
   return String(value || "")
     .replace(/\[?\s*\d{1,2}:\d{2}(?::\d{2})?(?:[,.．]\d{1,3})?\s*(?:-->|->|—|–|-|至|到)\s*\d{1,2}:\d{2}(?::\d{2})?(?:[,.．]\d{1,3})?\s*\]?/g, "")
@@ -83,33 +109,45 @@ function stripVideoDocMapTimeRange(value) {
     .trim();
 }
 
+/**
+ * @param {any} [blocks]
+ * @param {any} [start]
+ * @param {any} [end]
+ * @returns {any}
+ */
 function videoDocMapBlockIds(blocks, start, end) {
   const startMs = videoDocMapTimeMs(start);
   const endMs = videoDocMapTimeMs(end);
   if (!startMs && !endMs) return [];
   return (blocks || [])
-    .filter((block) => videoDocMapTimeMs(block.end) >= startMs && videoDocMapTimeMs(block.start) <= endMs)
-    .map((block) => String(block.index || "").trim())
+    .filter((/** @type {any} */ block) => videoDocMapTimeMs(block.end) >= startMs && videoDocMapTimeMs(block.start) <= endMs)
+    .map((/** @type {any} */ block) => String(block.index || "").trim())
     .filter(Boolean);
 }
 
+/**
+ * @param {any} [raw]
+ * @param {any} [index]
+ * @param {any} [source]
+ * @returns {any}
+ */
 function normalizeVideoDocMapNode(raw, index, source) {
   const blocks = Array.isArray(source.meta?.blocks) ? source.meta.blocks : [];
   const fallbackBlock = blocks[index] || blocks[blocks.length - 1] || null;
   const fn = normalizeVideoDocMapFunction(raw?.function || raw?.kind || "other");
-  const notableLines = Array.isArray(raw?.notableLines) ? raw.notableLines.map((line) => String(line || "").trim()).filter(Boolean).slice(0, 5) : [];
-  const claims = Array.isArray(raw?.claims) ? raw.claims.map((claim) => String(claim || "").trim()).filter(Boolean).slice(0, 6) : [];
+  const notableLines = Array.isArray(raw?.notableLines) ? raw.notableLines.map((/** @type {any} */ line) => String(line || "").trim()).filter(Boolean).slice(0, 5) : [];
+  const claims = Array.isArray(raw?.claims) ? raw.claims.map((/** @type {any} */ claim) => String(claim || "").trim()).filter(Boolean).slice(0, 6) : [];
   const hkrr = Array.isArray(raw?.hkrr)
-    ? raw.hkrr.map((item) => ({
+    ? raw.hkrr.map((/** @type {any} */ item) => ({
       type: String(item?.type || item?.label || item || "").trim(),
       reason: String(item?.reason || (Array.isArray(item?.facts) ? item.facts[0] : "") || "").trim().slice(0, 180),
-    })).filter((item) => videoHkrrLabelSet.has(item.type) && item.reason).slice(0, 4)
+    })).filter((/** @type {any} */ item) => videoHkrrLabelSet.has(item.type) && item.reason).slice(0, 4)
     : [];
-  const blockIds = Array.isArray(raw?.blockIds) ? raw.blockIds.map((id) => String(id || "").trim()).filter(Boolean) : [];
+  const blockIds = Array.isArray(raw?.blockIds) ? raw.blockIds.map((/** @type {any} */ id) => String(id || "").trim()).filter(Boolean) : [];
   const timeStart = normalizeVideoDocMapTime(raw?.timeStart || raw?.start || fallbackBlock?.start || "");
   const timeEnd = normalizeVideoDocMapTime(raw?.timeEnd || raw?.end || fallbackBlock?.end || "");
   return {
-    id: normalizeDocMapId(raw?.id, `video-node-${index + 1}`),
+    id: window.AISystem6DocMap?.normalizeDocMapId(raw?.id, `video-node-${index + 1}`),
     sourceId: String(raw?.sourceId || source.meta?.sourceId || "").trim(),
     timeStart,
     timeEnd,
@@ -128,10 +166,15 @@ function normalizeVideoDocMapNode(raw, index, source) {
   };
 }
 
+/**
+ * @param {any} [data]
+ * @param {any} [source]
+ * @returns {any}
+ */
 function normalizeVideoDocMap(data, source) {
   const nodes = (Array.isArray(data?.nodes) ? data.nodes : [])
-    .map((node, index) => normalizeVideoDocMapNode(node, index, source))
-    .filter((node) => node.timeStart && node.timeEnd && node.title);
+    .map((/** @type {any} */ node, /** @type {any} */ index) => normalizeVideoDocMapNode(node, index, source))
+    .filter((/** @type {any} */ node) => node.timeStart && node.timeEnd && node.title);
   if (!nodes.length) throw new Error("docmap_empty_model_output");
   const central = {
     id: "central",
@@ -144,14 +187,14 @@ function normalizeVideoDocMap(data, source) {
     sourceLabel: source.label,
   };
   const hkrrOverlay = nodes
-    .map((node) => ({
+    .map((/** @type {any} */ node) => ({
       nodeId: node.id,
-      labels: (node.hkrr || []).map((item) => ({
+      labels: (node.hkrr || []).map((/** @type {any} */ item) => ({
         type: item.type,
         reason: item.reason,
-      })).filter((item) => videoHkrrLabelSet.has(item.type) && item.reason),
+      })).filter((/** @type {any} */ item) => videoHkrrLabelSet.has(item.type) && item.reason),
     }))
-    .filter((item) => item.labels.length);
+    .filter((/** @type {any} */ item) => item.labels.length);
   return {
     id: crypto.randomUUID(),
     kind: "videoDocMap",
@@ -166,11 +209,17 @@ function normalizeVideoDocMap(data, source) {
     createdAt: new Date().toISOString(),
     nodes,
     hkrrOverlay,
-    edges: nodes.map((node, index) => ({ id: `edge-video-${index + 1}`, from: "central", to: node.id, label: node.function, type: "sequence" })),
-    clusters: [...new Set(nodes.map((node) => node.function))],
+    edges: nodes.map((/** @type {any} */ node, /** @type {any} */ index) => ({ id: `edge-video-${index + 1}`, from: "central", to: node.id, label: node.function, type: "sequence" })),
+    clusters: [...new Set(nodes.map((/** @type {any} */ node) => node.function))],
   };
 }
 
+/**
+ * @param {any} [text]
+ * @param {any} [index]
+ * @param {any} [total]
+ * @returns {any}
+ */
 function fallbackVideoDocMapFunction(text, index, total) {
   const value = String(text || "").toLowerCase();
   if (index === 0) return "hook";
@@ -182,11 +231,22 @@ function fallbackVideoDocMapFunction(text, index, total) {
   return "background";
 }
 
+/**
+ * @param {any} [text]
+ * @param {any} [index]
+ * @returns {any}
+ */
 function fallbackVideoDocMapTitle(text, index) {
   return firstSentence(text, currentLanguage === "zh" ? 26 : 48) || (currentLanguage === "zh" ? `片段 ${index + 1}` : `Segment ${index + 1}`);
 }
 
+/**
+ * @param {any} [text]
+ * @param {any} [fn]
+ * @returns {any}
+ */
 function fallbackVideoDocMapHkrr(text, fn) {
+  /** @type {any[]} */
   const labels = [];
   const value = String(text || "").toLowerCase();
   if (fn === "knowledge" || /how|why|because|means|如何|为什么|因为|所以|知识|原理/.test(value)) {
@@ -201,20 +261,26 @@ function fallbackVideoDocMapHkrr(text, fn) {
   return labels.slice(0, 3);
 }
 
+/**
+ * @param {any} [source]
+ * @param {any} [reason]
+ * @returns {any}
+ */
 function buildFallbackVideoDocMap(source, reason = "") {
   const paragraphs = Array.isArray(source.meta?.paragraphs) ? source.meta.paragraphs : [];
-  const usable = paragraphs.filter((paragraph) => paragraph.timeStart && paragraph.timeEnd && paragraph.text);
+  const usable = paragraphs.filter((/** @type {any} */ paragraph) => paragraph.timeStart && paragraph.timeEnd && paragraph.text);
   if (!usable.length) throw new Error(reason || "docmap_empty_model_output");
   const targetCount = Math.min(12, Math.max(6, usable.length));
   const groupSize = Math.max(1, Math.ceil(usable.length / targetCount));
+  /** @type {any[]} */
   const groups = [];
   for (let index = 0; index < usable.length; index += groupSize) {
     groups.push(usable.slice(index, index + groupSize));
   }
-  const nodes = groups.slice(0, 12).map((group, index, all) => {
-    const text = group.map((paragraph) => paragraph.text).join(" ");
+  const nodes = groups.slice(0, 12).map((/** @type {any} */ group, /** @type {any} */ index, /** @type {any} */ all) => {
+    const text = group.map((/** @type {any} */ paragraph) => paragraph.text).join(" ");
     const fn = fallbackVideoDocMapFunction(text, index, all.length);
-    const blockIds = group.flatMap((paragraph) => Array.isArray(paragraph.blockIds) ? paragraph.blockIds.map((id) => String(id)) : []);
+    const blockIds = group.flatMap((/** @type {any} */ paragraph) => Array.isArray(paragraph.blockIds) ? paragraph.blockIds.map((/** @type {any} */ id) => String(id)) : []);
     return normalizeVideoDocMapNode({
       id: `video-node-${index + 1}`,
       sourceId: source.meta?.sourceId || "",
@@ -223,7 +289,7 @@ function buildFallbackVideoDocMap(source, reason = "") {
       title: fallbackVideoDocMapTitle(text, index),
       summary: firstSentence(text, currentLanguage === "zh" ? 110 : 170),
       function: fn,
-      notableLines: group.slice(0, 3).map((paragraph) => paragraph.text),
+      notableLines: group.slice(0, 3).map((/** @type {any} */ paragraph) => paragraph.text),
       claims: [],
       hkrr: fallbackVideoDocMapHkrr(text, fn),
       blockIds,
@@ -238,6 +304,10 @@ function buildFallbackVideoDocMap(source, reason = "") {
   }, source);
 }
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function cleanVideoDocMapMarkdown(value) {
   return String(value || "")
     .trim()
@@ -246,28 +316,43 @@ function cleanVideoDocMapMarkdown(value) {
     .trim();
 }
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function parseVideoDocMapListValue(value) {
   return String(value || "")
     .split(/\s*(?:[;,，；]|\s{2,})\s*/)
-    .map((item) => item.replace(/^[-*]\s*/, "").trim())
+    .map((/** @type {any} */ item) => item.replace(/^[-*]\s*/, "").trim())
     .filter(Boolean);
 }
 
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function parseVideoDocMapHkrrLine(value) {
   const match = String(value || "").trim().match(/^[-*]?\s*(Happiness|Knowledge|Resonance|Rhythm|快乐|知识|共鸣|节奏)\s*[:：-]\s*(.+)$/i);
   if (!match) return null;
   const aliases = { 快乐: "Happiness", 知识: "Knowledge", 共鸣: "Resonance", 节奏: "Rhythm" };
-  const type = aliases[match[1]] || [...videoHkrrLabelSet].find((label) => label.toLowerCase() === match[1].toLowerCase());
+  const type = /** @type {Record<string, string>} */ (aliases)[String(match[1] || "")] || [...videoHkrrLabelSet].find((/** @type {any} */ label) => String(label).toLowerCase() === String(match[1] || "").toLowerCase());
   const reason = String(match[2] || "").trim();
   return type && reason ? { type, reason } : null;
 }
 
+/**
+ * @param {any} [markdown]
+ * @param {any} [source]
+ * @returns {any}
+ */
 function parseVideoDocMapMarkdown(markdown, source) {
   const clean = cleanVideoDocMapMarkdown(markdown);
   const lines = clean.split(/\r?\n/);
+  /** @type {any[]} */
   const nodes = [];
   let title = "";
   let summary = "";
+  /** @type {any} */
   let current = null;
   let listMode = "";
 
@@ -278,34 +363,34 @@ function parseVideoDocMapMarkdown(markdown, source) {
     listMode = "";
   };
 
-  lines.forEach((rawLine) => {
+  lines.forEach((/** @type {any} */ rawLine) => {
     const line = rawLine.trim();
     if (!line) return;
 
     const titleMatch = /^#\s+(.+)$/.exec(line);
     if (titleMatch && !/^##\s+/.test(line)) {
-      title = titleMatch[1].trim();
+      title = String(titleMatch[1] || "").trim();
       return;
     }
 
     const summaryMatch = /^(?:Summary|摘要)\s*[:：]\s*(.+)$/i.exec(line);
     if (summaryMatch && !current) {
-      summary = summaryMatch[1].trim();
+      summary = String(summaryMatch[1] || "").trim();
       return;
     }
 
     const heading = /^##+\s*(.+)$/i.exec(line);
     if (heading) {
       flush();
-      const headingText = heading[1].trim();
+      const headingText = String(heading[1] || "").trim();
       const range = extractVideoDocMapTimeRange(headingText);
       const rest = stripVideoDocMapTimeRange(headingText);
-      const parts = rest.split(/[|｜:：]/).map((part) => part.trim()).filter(Boolean);
-      const fnPart = parts.find((part) => normalizeVideoDocMapFunction(part) !== "other")
+      const parts = rest.split(/[|｜:：]/).map((/** @type {any} */ part) => part.trim()).filter(Boolean);
+      const fnPart = parts.find((/** @type {any} */ part) => normalizeVideoDocMapFunction(part) !== "other")
         || (rest.match(/\b(hook|background|knowledge|experience|transition|callback|ending|other)\b/i)?.[1] || "")
         || (rest.match(/(钩子|开场|背景|知识|信息|体验|经验|转场|转折|过渡|呼应|回调|结尾|收束|其他)/)?.[1] || "");
       const fn = normalizeVideoDocMapFunction(fnPart || "other");
-      const titlePart = parts.find((part) => part !== fnPart && !videoDocMapFunctions.has(part.toLowerCase()) && !videoDocMapFunctionAliases[part])
+      const titlePart = parts.find((/** @type {any} */ part) => part !== fnPart && !videoDocMapFunctions.has(part.toLowerCase()) && !/** @type {Record<string, string>} */ (videoDocMapFunctionAliases)[part])
         || rest.replace(new RegExp(`(^|[|｜:：\\s-])${escapeVideoDocMapRegExp(fnPart)}($|[|｜:：\\s-])`, "i"), " ").replace(/^[:：-]\s*/, "").trim();
       current = {
         timeStart: range?.timeStart || "",
@@ -325,8 +410,8 @@ function parseVideoDocMapMarkdown(markdown, source) {
 
     const field = /^(Title|Function|Summary|Claims?|Lines?|Notable Lines?|HKRR|Block IDs?|Blocks?|标题|功能|摘要|论点|台词|字幕|结构标签|区块)\s*[:：]\s*(.*)$/i.exec(line);
     if (field) {
-      const key = field[1].toLowerCase();
-      const value = field[2].trim();
+      const key = String(field[1] || "").toLowerCase();
+      const value = String(field[2] || "").trim();
       listMode = "";
       if (/title|标题/.test(key)) current.title = value;
       else if (/function|功能/.test(key)) {
@@ -351,7 +436,7 @@ function parseVideoDocMapMarkdown(markdown, source) {
 
     const bullet = /^[-*]\s+(.+)$/.exec(line);
     if (bullet && listMode) {
-      const value = bullet[1].trim();
+      const value = String(bullet[1] || "").trim();
       if (listMode === "hkrr") {
         const hkrr = parseVideoDocMapHkrrLine(value);
         if (hkrr) current.hkrr.push(hkrr);
@@ -364,7 +449,7 @@ function parseVideoDocMapMarkdown(markdown, source) {
   });
   flush();
 
-  const normalized = nodes.map((node, index) => ({
+  const normalized = nodes.map((/** @type {any} */ node, /** @type {any} */ index) => ({
     id: `video-node-${index + 1}`,
     sourceId: source.meta?.sourceId || "",
     ...node,
@@ -373,6 +458,10 @@ function parseVideoDocMapMarkdown(markdown, source) {
   return normalizeVideoDocMap({ title: title || source.label || "Video DocMap", summary, nodes: normalized }, source);
 }
 
+/**
+ * @param {any} [source]
+ * @returns {Promise<any>}
+ */
 async function buildVideoDocMapWithModel(source) {
   const sourceId = String(source.meta?.sourceId || "");
   const outputLanguage = currentLanguage === "zh"
@@ -441,9 +530,16 @@ ${clipContextContent(source.text, 14000)}`;
     return parseVideoDocMapMarkdown(data?.choices?.[0]?.message?.content || "", source);
   } catch (error) {
     if (isAbortError(error)) throw error;
-    throw new Error(`video_docmap_model_failed: ${error.message || String(error)}`);
+    throw new Error(`video_docmap_model_failed: ${/** @type {any} */ (error).message || String(error)}`);
   }
 }
 
 window.AISystem6VideoDocMapLoaded = true;
 window.AISystem6VideoHKRR = { labels: videoHkrrLabels, dataContract: videoDocMapDataContract };
+
+// Video DocMap's coordination surface (P4 pre-B/B6): the model-backed map
+// builder the DocMap route calls after ensuring this module.
+window.AISystem6VideoDocMap = Object.freeze({
+  buildVideoDocMapWithModel,
+});
+})();

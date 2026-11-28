@@ -1,3 +1,4 @@
+// @ts-check
 // The Mac OS X Dock: the row of objects at the foot of the desktop, and the
 // entry point the owner's ruling of 2026-09-25 gives the yellow minimize lamp.
 //
@@ -49,20 +50,26 @@
     "exit-writing-studio": "writingStudio",
   });
 
+  /** @type {any} */
   let root = null;
   let signature = "";
   let queued = false;
+  /** @type {any} */
   let menu = null;
+  /** @type {any} */
   let submenu = null;
+  /** @type {any} */
   let menuOwner = null;
   let clampDone = false;
   let magBound = false;
   let magRaf = 0;
+  /** @type {any} */
   let magPointerX = null;
   // Each icon's centre at rest, read once when magnification starts. Reading
   // it every frame measured the icons mid-transform (scale and translateZ move
   // a cell's box), so the curve chased its own output and the row shimmered,
   // and each frame forced a layout read for every cell.
+  /** @type {any} */
   let magCentres = null;
 
   // OS X Dock magnification: a cosine falloff along the icon row, expressed
@@ -81,7 +88,7 @@
     magCentres = null;
     if (!root) return;
     root.classList.remove("is-magnifying");
-    root.querySelectorAll(".desk-dock-item").forEach((cell) => {
+    root.querySelectorAll(".desk-dock-item").forEach((/** @type {any} */ cell) => {
       cell.style.removeProperty("--dock-mag");
       cell.style.removeProperty("--dock-mag-z");
     });
@@ -106,18 +113,18 @@
     const items = root.querySelectorAll(".desk-dock-item");
     if (!items.length) return;
     if (!magCentres || magCentres.length !== items.length) {
-      magCentres = Array.from(items, (cell) => {
+      magCentres = Array.from(items, (/** @type {any} */ cell) => {
         const rect = cell.getBoundingClientRect();
         return rect.left + rect.width / 2;
       });
     }
     root.classList.add("is-magnifying");
     const { peak, range, z: zPeak } = magnificationCurve();
-    items.forEach((cell, index) => {
+    items.forEach((/** @type {any} */ cell, /** @type {any} */ index) => {
       const cx = magCentres[index];
       const dist = Math.abs(magPointerX - cx);
-      const t = Math.max(0, 1 - dist / range);
-      const ease = 0.5 - 0.5 * Math.cos(Math.PI * t);
+      const strength = Math.max(0, 1 - dist / range);
+      const ease = 0.5 - 0.5 * Math.cos(Math.PI * strength);
       const mag = 1 + (peak - 1) * ease;
       const z = zPeak * ease;
       cell.style.setProperty("--dock-mag", mag.toFixed(3));
@@ -125,12 +132,20 @@
     });
   }
 
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function onMagPointerMove(event) {
     if (!root?.contains(event.target)) return;
     magPointerX = event.clientX;
     if (!magRaf) magRaf = requestAnimationFrame(applyMagnification);
   }
 
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function onMagPointerLeave(event) {
     if (event.relatedTarget && root?.contains(event.relatedTarget)) return;
     clearMagnification();
@@ -164,6 +179,10 @@
 
   // ---- Projection --------------------------------------------------------
 
+  /**
+   * @param {any} [cell]
+   * @returns {any}
+   */
   function cellLabel(cell) {
     return cell.querySelector("span:last-child")?.textContent?.trim()
       || cell.getAttribute("aria-label")
@@ -179,41 +198,58 @@
     // running desk keeps its applications, and a Dock shown always runs as
     // MultiFinder; so the studio keeps its place in the Dock.
     return Array.from(document.querySelectorAll(".icon-column .desktop-app-icon"))
-      .filter((cell) => (!cell.classList.contains("is-hidden") && cell.hidden !== true)
+      .filter((/** @type {any} */ cell) => (!cell.classList.contains("is-hidden") && cell.hidden !== true)
         || (cell.id === "finder-writing-studio-toggle" && cell.hidden !== true && isMultiFinderMode()));
   }
 
+  /**
+   * @param {any} [cell]
+   * @returns {any}
+   */
   function appIdForCell(cell) {
     if (cell.dataset.open) {
-      const win = getWindow(cell.dataset.open);
+      const win = AISystem6WindowManager.getWindow(cell.dataset.open);
       return (win && getWindowAppId(win)) || cell.dataset.open;
     }
-    if (cell.dataset.action) return ACTION_APP_IDS[cell.dataset.action] || "";
+    if (cell.dataset.action) return /** @type {Record<string, string>} */ (ACTION_APP_IDS)[cell.dataset.action] || "";
     return "";
   }
 
   function runningIds() {
-    return new Set(getRunningApps().map((app) => app.id));
+    return new Set(getRunningApps().map((/** @type {any} */ app) => app.id));
   }
 
   // ---- Activation --------------------------------------------------------
 
+  /**
+   * @param {any} [appId]
+   * @returns {any}
+   */
   function frontmostVisibleWindow(appId) {
     return windowsForApp(appId)
-      .filter((win) => !win.classList.contains("is-hidden")
+      .filter((/** @type {any} */ win) => !win.classList.contains("is-hidden")
         && !win.classList.contains("is-app-hidden")
         && !win.classList.contains("is-minimized"))
-      .sort((a, b) => Number(b.style.zIndex || 0) - Number(a.style.zIndex || 0))[0] || null;
+      .sort((/** @type {any} */ a, /** @type {any} */ b) => Number(b.style.zIndex || 0) - Number(a.style.zIndex || 0))[0] || null;
   }
 
+  /**
+   * @param {any} [appId]
+   * @returns {any}
+   */
   function minimizedWindowsFor(appId) {
     return windowsForApp(appId)
-      .filter((win) => win.classList.contains("is-minimized")
+      .filter((/** @type {any} */ win) => win.classList.contains("is-minimized")
         && !win.classList.contains("is-hidden")
         && !win.classList.contains("is-app-hidden"))
-      .sort((a, b) => Number(b.dataset.minimizedAt || 0) - Number(a.dataset.minimizedAt || 0));
+      .sort((/** @type {any} */ a, /** @type {any} */ b) => Number(b.dataset.minimizedAt || 0) - Number(a.dataset.minimizedAt || 0));
   }
 
+  /**
+   * @param {any} [appId]
+   * @param {any} [cell]
+   * @returns {any}
+   */
   function dockLaunch(appId, cell) {
     if (appId) {
       const visible = frontmostVisibleWindow(appId);
@@ -222,7 +258,7 @@
       // application at a time) it is focusing the frontmost window.
       if (visible) {
         if (isMultiFinderMode()) switchToApp(appId);
-        else focusWindow(visible);
+        else window.AISystem6WindowManager.focusWindow(visible);
         return;
       }
       // (2) Every window put away: bring back the newest, which is the one a
@@ -243,7 +279,7 @@
     // surface instead.
     if (!cell) return;
     if (cell.dataset.open) {
-      openWindow(cell.dataset.open);
+      window.AISystem6WindowManager.openWindow(cell.dataset.open);
       return;
     }
     if (cell.dataset.action) {
@@ -255,7 +291,7 @@
         else openWritingStudioDefaultSurface();
         return;
       }
-      handleAction(cell.dataset.action);
+      window.AISystem6Actions.handleAction(cell.dataset.action);
     }
   }
 
@@ -265,8 +301,8 @@
       return;
     }
     const front = frontmostVisibleWindow("finder");
-    if (front) focusWindow(front);
-    else openWindow("disk");
+    if (front) window.AISystem6WindowManager.focusWindow(front);
+    else window.AISystem6WindowManager.openWindow("disk");
   }
 
   // ---- DOM ---------------------------------------------------------------
@@ -286,6 +322,7 @@
     }
   }
 
+  /** @param {{ iconId?: any, label?: any, key?: any, appId?: any, balloonHelp?: any, extraClass?: any, onActivate?: any, content?: any }} args @returns {any} */
   function buildCell({ iconId, label, key, appId, balloonHelp, extraClass, onActivate, content }) {
     const node = document.createElement("button");
     node.type = "button";
@@ -298,7 +335,7 @@
     node.setAttribute("aria-label", label);
     // An era with a drawn name plate shows only that plate: a browser tooltip
     // on top of it would be a second label the Dock never had.
-    if (LABEL_ERAS.has(currentThemeId())) node.dataset.dockLabel = label;
+    if (LABEL_ERAS.has(String(currentThemeId() || ""))) node.dataset.dockLabel = String(label || "");
     else node.title = label;
     // Later eras have no approved native label plate. Use the existing hint
     // surface for keyboard names instead of inventing another era treatment.
@@ -327,6 +364,11 @@
   // 10.6), not a generic document. Prefer the bitmap captured at minimize
   // (DOM foreignObject miniature when available; schematic paint otherwise).
   // Fall back to a title bar + grey rules when no capture was stored.
+  /**
+   * @param {any} [win]
+   * @param {any} [appId]
+   * @returns {any}
+   */
   function miniatureFor(win, appId) {
     const figure = document.createElement("span");
     figure.className = "desk-dock-miniature";
@@ -348,7 +390,7 @@
       const lamps = document.createElement("span");
       lamps.className = "desk-dock-miniature-lamps";
       lamps.setAttribute("aria-hidden", "true");
-      ["close", "minimize", "zoom"].forEach((role) => {
+      ["close", "minimize", "zoom"].forEach((/** @type {any} */ role) => {
         const lamp = document.createElement("span");
         lamp.className = `desk-dock-miniature-lamp is-${role}`;
         lamps.append(lamp);
@@ -363,8 +405,8 @@
       const source = field
         ? (typeof field.value === "string" ? field.value : field.textContent)
         : (win.querySelector(".window-pane, .window-body, .window-content") || win).textContent;
-      const lines = String(source || "").split(/\n+/).map((line) => line.trim()).filter(Boolean).slice(0, 7);
-      lines.forEach((line) => {
+      const lines = String(source || "").split(/\n+/).map((/** @type {any} */ line) => line.trim()).filter(Boolean).slice(0, 7);
+      lines.forEach((/** @type {any} */ line) => {
         const rule = document.createElement("span");
         rule.className = "desk-dock-miniature-line";
         rule.style.width = `${Math.max(18, Math.min(100, Math.round(line.length * 2.2)))}%`;
@@ -380,11 +422,16 @@
     return figure;
   }
 
+  /**
+   * @param {any} [cell]
+   * @param {any} [running]
+   * @returns {any}
+   */
   function makeAppCell(cell, running) {
     // The Writing Studio cell reads "Quit Writing Studio" while the studio is
     // open; the Dock names the application, and a Dock click never quits.
     const label = cell.dataset.action === "exit-writing-studio"
-      ? t("writing_studio")
+      ? tr("writing_studio")
       : cellLabel(cell) || cell.getAttribute("aria-label") || "";
     const appId = appIdForCell(cell);
     const iconId = cell.querySelector("[data-system-icon]")?.dataset.systemIcon || "finderApp";
@@ -401,6 +448,10 @@
     return node;
   }
 
+  /**
+   * @param {any} [app]
+   * @returns {any}
+   */
   function makeRunningCell(app) {
     // The application's own icon, named by its window the way the NeXTSTEP
     // Dock names a tile (renderSystemIcon takes a window name). An app may
@@ -415,26 +466,33 @@
       extraClass: runningIds().has(app.id) ? "is-running" : "",
       onActivate: () => {
         if (runningIds().has(app.id)) dockLaunch(app.id, null);
-        else openWindow(app.lastWindowName);
+        else window.AISystem6WindowManager.openWindow(app.lastWindowName);
       },
     });
   }
 
+  /**
+   * @param {any} [iconId]
+   * @param {any} [label]
+   * @param {any} [open]
+   * @param {any} [key]
+   * @returns {any}
+   */
   function makeFolderCell(iconId, label, open, key) {
     return buildCell({
       iconId,
       label,
       key,
-      onActivate: () => openWindow(open),
+      onActivate: () => window.AISystem6WindowManager.openWindow(open),
     });
   }
 
   function makeTrashCell() {
     const node = buildCell({
       iconId: "trash",
-      label: t("trash"),
+      label: tr("trash"),
       key: "trash",
-      onActivate: () => openWindow("trash"),
+      onActivate: () => window.AISystem6WindowManager.openWindow("trash"),
     });
     node.dataset.open = "trash";
     // The desk's existing drag-drop delegate reads data-drop-target, so a file
@@ -452,12 +510,13 @@
 
   function buildItems() {
     const running = runningIds();
+    /** @type {any[]} */
     const nodes = [];
 
     // Finder is always the first cell.
     nodes.push(buildCell({
       iconId: "finderApp",
-      label: t("finder"),
+      label: tr("finder"),
       key: "finder",
       appId: "finder",
       extraClass: running.has("finder") ? "is-running" : "",
@@ -466,8 +525,9 @@
 
     const shown = shownDesktopAppCells();
     const projectedIds = new Set();
+    /** @type {any[]} */
     const appNodes = [];
-    shown.forEach((cell) => {
+    shown.forEach((/** @type {any} */ cell) => {
       const appId = appIdForCell(cell);
       if (appId) projectedIds.add(appId);
       if (!appId || kept(appId, true) || running.has(appId)) appNodes.push(makeAppCell(cell, running));
@@ -476,13 +536,13 @@
     // Running applications the desk does not already show a cell for. Finder,
     // accessories and system are the desk's own nouns and never get a Dock cell
     // of their own beyond the Finder cell above.
-    getRunningApps().forEach((app) => {
+    getRunningApps().forEach((/** @type {any} */ app) => {
       if (!app.id || app.id === "finder" || app.id === "accessories" || app.id === "system") return;
       if (projectedIds.has(app.id)) return;
       appNodes.push(makeRunningCell(app));
     });
     const known = appCatalog();
-    preferences().keep.forEach((id) => {
+    preferences().keep.forEach((/** @type {any} */ id) => {
       if (projectedIds.has(id) || running.has(id)) return;
       const app = known.get(id);
       if (app && isWorkspaceWindowAllowed(app.lastWindowName)) appNodes.push(makeRunningCell(app));
@@ -501,11 +561,11 @@
     // (J3: internal/evidence/drafts/dock-reference/README.zh-CN.md)
     const themeId = window.AISystem6Theme?.getCurrentTheme?.();
     if (themeId !== "aqua" && themeId !== "tiger") {
-      nodes.push(makeFolderCell("applications", t("applications"), "applications", "folder:applications"));
+      nodes.push(makeFolderCell("applications", tr("applications"), "applications", "folder:applications"));
     }
 
     const minimized = window.AISystem6WindowMinimize?.windows?.() || [];
-    minimized.forEach((win) => {
+    minimized.forEach((/** @type {any} */ win) => {
       const label = applicationWindowTitle(win) || win.dataset.window || "";
       const appId = getWindowAppId(win);
       // One instance, one cell: main keeps the bare kind name, another
@@ -537,12 +597,13 @@
   const orderStorageKey = "ai-system-6-dock-order";
 
   const favoritesStorageKey = "ai-system-6-dock-favorites";
+  /** @type {any} */
   let sessionPreferences = null;
 
   function appCatalog() {
     const apps = new Map();
     Object.entries(windowRegistry).forEach(([name, record]) => {
-      const id = record.app || window.AISystem6Admissions?.windowRecord(name)?.app;
+      const id = /** @type {any} */ (record).app || /** @type {any} */ (window.AISystem6Admissions)?.windowRecord?.(name)?.app;
       if (!id || ["finder", "system", "accessories"].includes(id)) return;
       if (!apps.has(id) || name === id) apps.set(id, { id, lastWindowName: name, label: multiFinderAppLabels[id] || id });
     });
@@ -551,24 +612,34 @@
 
   function preferences() {
     try {
-      const value = sessionPreferences || JSON.parse(localStorage.getItem(favoritesStorageKey));
+      const value = sessionPreferences || JSON.parse(String(localStorage.getItem(favoritesStorageKey) || "null"));
       if (!value || !Array.isArray(value.keep) || !Array.isArray(value.remove)
-        || ![...value.keep, ...value.remove].every((id) => typeof id === "string")) return { keep: [], remove: [] };
+        || ![...value.keep, ...value.remove].every((/** @type {any} */ id) => typeof id === "string")) return { keep: [], remove: [] };
       const ids = new Set([...appCatalog().keys(), ...Object.values(ACTION_APP_IDS)]);
-      return { keep: [...new Set(value.keep.filter((id) => ids.has(id)))], remove: [...new Set(value.remove.filter((id) => ids.has(id)))] };
+      return { keep: [...new Set(value.keep.filter((/** @type {any} */ id) => ids.has(id)))], remove: [...new Set(value.remove.filter((/** @type {any} */ id) => ids.has(id)))] };
     } catch { return { keep: [], remove: [] }; }
   }
 
-  function kept(id, byDefault = shownDesktopAppCells().some((cell) => appIdForCell(cell) === id)) {
+  /**
+   * @param {any} [id]
+   * @param {any} [byDefault]
+   * @returns {any}
+   */
+  function kept(id, byDefault = shownDesktopAppCells().some((/** @type {any} */ cell) => appIdForCell(cell) === id)) {
     const prefs = preferences();
     return !prefs.remove.includes(id) && (byDefault || prefs.keep.includes(id));
   }
 
+  /**
+   * @param {any} [id]
+   * @param {any} [keep]
+   * @returns {any}
+   */
   function setKept(id, keep) {
     const prefs = preferences();
     sessionPreferences = {
-      keep: [...prefs.keep.filter((value) => value !== id), ...(keep ? [id] : [])],
-      remove: [...prefs.remove.filter((value) => value !== id), ...(keep ? [] : [id])],
+      keep: [...prefs.keep.filter((/** @type {any} */ value) => value !== id), ...(keep ? [id] : [])],
+      remove: [...prefs.remove.filter((/** @type {any} */ value) => value !== id), ...(keep ? [] : [id])],
     };
     try { localStorage.setItem(favoritesStorageKey, JSON.stringify(sessionPreferences)); } catch { /* Session preference remains usable. */ }
     signature = "";
@@ -577,43 +648,55 @@
 
   function readOrder() {
     try {
-      const stored = JSON.parse(localStorage.getItem(orderStorageKey));
-      return Array.isArray(stored) ? stored.filter((key) => typeof key === "string") : [];
+      const stored = JSON.parse(String(localStorage.getItem(orderStorageKey) || "null"));
+      return Array.isArray(stored) ? stored.filter((/** @type {any} */ key) => typeof key === "string") : [];
     } catch (error) {
       return [];
     }
   }
 
+  /**
+   * @param {any} [keys]
+   * @returns {any}
+   */
   function writeOrder(keys) {
     try { localStorage.setItem(orderStorageKey, JSON.stringify(keys)); }
     catch (error) { /* The order holds for this session. */ }
   }
 
+  /**
+   * @param {any} [nodes]
+   * @returns {any}
+   */
   function ordered(nodes) {
     const order = readOrder();
-    const rank = (node) => {
+    const rank = (/** @type {any} */ node) => {
       const index = order.indexOf(node.dataset.dockKey);
       return index === -1 ? order.length : index;
     };
     return nodes
-      .map((node, index) => ({ node, index }))
-      .sort((a, b) => rank(a.node) - rank(b.node) || a.index - b.index)
-      .map(({ node }) => node);
+      .map((/** @type {any} */ node, /** @type {any} */ index) => ({ node, index }))
+      .sort((/** @type {any} */ a, /** @type {any} */ b) => rank(a.node) - rank(b.node) || a.index - b.index)
+      .map((/** @type {any} */ entry) => entry.node);
   }
 
+  /**
+   * @param {any} [node]
+   * @returns {any}
+   */
   function makeDraggable(node) {
     node.draggable = true;
     node.classList.add("is-orderable");
-    node.addEventListener("dragstart", (event) => {
+    node.addEventListener("dragstart", (/** @type {any} */ event) => {
       event.dataTransfer?.setData("application/x-desk-dock", node.dataset.dockKey);
       if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
       node.classList.add("is-drag-source");
     });
     node.addEventListener("dragend", () => node.classList.remove("is-drag-source"));
-    node.addEventListener("dragover", (event) => {
+    node.addEventListener("dragover", (/** @type {any} */ event) => {
       if (event.dataTransfer?.types?.includes("application/x-desk-dock")) event.preventDefault();
     });
-    node.addEventListener("drop", (event) => {
+    node.addEventListener("drop", (/** @type {any} */ event) => {
       const source = event.dataTransfer?.getData("application/x-desk-dock");
       if (!source || source === node.dataset.dockKey) return;
       event.preventDefault();
@@ -622,9 +705,14 @@
     return node;
   }
 
+  /**
+   * @param {any} [sourceKey]
+   * @param {any} [targetKey]
+   * @returns {any}
+   */
   function moveBefore(sourceKey, targetKey) {
-    const keys = Array.from(root?.querySelectorAll(".desk-dock-item.is-orderable") || []).map((node) => node.dataset.dockKey);
-    const without = keys.filter((key) => key !== sourceKey);
+    const keys = Array.from(root?.querySelectorAll(".desk-dock-item.is-orderable") || []).map((/** @type {any} */ node) => node.dataset.dockKey);
+    const without = keys.filter((/** @type {any} */ key) => key !== sourceKey);
     const at = without.indexOf(targetKey);
     if (at === -1) return;
     without.splice(at, 0, sourceKey);
@@ -639,12 +727,20 @@
     return root ? Array.from(root.querySelectorAll(".desk-dock-item")) : [];
   }
 
+  /**
+   * @param {any} [node]
+   * @returns {any}
+   */
   function setCurrentCell(node) {
     const all = cells();
-    all.forEach((cell) => { cell.tabIndex = cell === node ? 0 : -1; });
+    all.forEach((/** @type {any} */ cell) => { cell.tabIndex = cell === node ? 0 : -1; });
     node?.focus?.();
   }
 
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function onItemsKeydown(event) {
     const all = cells();
     if (!all.length) return;
@@ -679,6 +775,10 @@
     submenu = null;
   }
 
+  /**
+   * @param {any} [returnFocus]
+   * @returns {any}
+   */
   function closeMenu(returnFocus = false) {
     const owner = menuOwner;
     closeSubmenu();
@@ -691,10 +791,18 @@
     if (returnFocus && owner?.isConnected) owner.focus({ preventScroll: true });
   }
 
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function onOutsidePointer(event) {
     if (menu && !menu.contains(event.target) && !submenu?.contains(event.target)) closeMenu();
   }
 
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function onMenuKeydown(event) {
     if (!menu || event.isComposing) return;
     const inSubmenu = !!submenu?.contains(document.activeElement);
@@ -712,7 +820,7 @@
     }
     if (event.key === "ArrowRight" && document.activeElement?.classList?.contains("has-submenu")) {
       event.preventDefault(); event.stopPropagation();
-      document.activeElement.click();
+      /** @type {any} */ (document.activeElement).click();
       return;
     }
     const surface = inSubmenu ? submenu : menu;
@@ -741,6 +849,7 @@
     return "show-all";
   }
 
+  /** @param {any} surface @param {any} label @param {any} run @param {{ mark?: string, submenu?: boolean }} [options] @returns {any} */
   function menuItem(surface, label, run, { mark = "", submenu: opensSubmenu = false } = {}) {
     const item = document.createElement("button");
     item.type = "button";
@@ -766,6 +875,10 @@
     return item;
   }
 
+  /**
+   * @param {any} [surface]
+   * @returns {any}
+   */
   function menuSeparator(surface) {
     if (!surface.lastElementChild || surface.lastElementChild.tagName === "HR") return;
     const rule = document.createElement("hr");
@@ -773,14 +886,19 @@
     surface.append(rule);
   }
 
+  /**
+   * @param {any} [appId]
+   * @param {any} [trigger]
+   * @returns {any}
+   */
   function openOptions(appId, trigger) {
     if (submenu) return;
     submenu = document.createElement("div");
     submenu.className = "menu-popover desk-dock-menu desk-dock-submenu";
     submenu.setAttribute("role", "menu");
-    submenu.setAttribute("aria-label", t("dock_options"));
+    submenu.setAttribute("aria-label", tr("dock_options"));
     const keep = kept(appId);
-    menuItem(submenu, t("dock_keep"), () => setKept(appId, !keep), { mark: keep ? "✓" : "" });
+    menuItem(submenu, tr("dock_keep"), () => setKept(appId, !keep), { mark: keep ? "✓" : "" });
     Object.assign(submenu.style, { display: "block", position: "fixed", zIndex: "var(--z-system-menu)" });
     document.body.append(submenu);
     trigger.setAttribute("aria-expanded", "true");
@@ -792,20 +910,27 @@
     if (trigger === document.activeElement) submenu.querySelector("button")?.focus();
   }
 
+  /**
+   * @param {any} [clientX]
+   * @param {any} [clientY]
+   * @param {any} [owner]
+   * @returns {any}
+   */
   function openMenu(clientX, clientY, owner = null) {
     closeMenu();
     menuOwner = owner || document.activeElement;
     menu = document.createElement("div");
     menu.className = "menu-popover desk-dock-menu";
     menu.setAttribute("role", "menu");
-    menu.setAttribute("aria-label", owner?.getAttribute("aria-label") || t("dock"));
+    menu.setAttribute("aria-label", owner?.getAttribute("aria-label") || tr("dock"));
+    /** @param {any} label @param {any} run @param {any} [options] */
     const add = (label, run, options) => menuItem(menu, label, run, options);
     const appId = owner?.dataset.appId;
     const model = dockMenuModel();
     if (appId && !owner.dataset.miniwindow) {
       // The application's windows first: the current one ticked, a minimized
       // one marked with the diamond, any other put-away state named.
-      applicationWindowOrder(appId).forEach((win) => {
+      applicationWindowOrder(appId).forEach((/** @type {any} */ win) => {
         const state = applicationWindowPresentation(win);
         const mark = state === "minimized" && model !== "flat" ? "◆"
           : win.classList.contains("is-active") && model !== "flat" ? "✓" : "";
@@ -819,10 +944,10 @@
       // declaration (eager, always present); the identity layer itself loads
       // on the click, so the boot bundle never pays for this row (P1: Reader,
       // and the second window is a read-only view).
-      const multiKind = ["reader", "docMap", "timeMachine"].find((kind) =>
-        getWindowAppId(kind) === appId && getWindowRecord(kind)?.instances === "multi");
+      const multiKind = ["reader", "docMap", "timeMachine"].find((/** @type {any} */ kind) =>
+        getWindowAppId(kind) === appId && window.AISystem6WindowRegistry.getWindowRecord(kind)?.instances === "multi");
       if (multiKind) {
-        add(t("window_new_instance", multiKind), async () => {
+        add(tr("window_new_instance", multiKind), async () => {
           await ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst");
           await window.AISystem6WindowInstances?.open?.(multiKind);
         });
@@ -833,27 +958,27 @@
         menuSeparator(menu);
         if (model === "flat") {
           const keep = kept(appId);
-          add(t(keep ? "dock_remove" : "dock_keep"), () => setKept(appId, !keep));
+          add(tr(keep ? "dock_remove" : "dock_keep"), () => setKept(appId, !keep));
         } else {
-          add(t("dock_options"), (trigger) => openOptions(appId, trigger), { submenu: true });
+          add(tr("dock_options"), (/** @type {any} */ trigger) => openOptions(appId, trigger), { submenu: true });
         }
       }
       if (model !== "flat" && running) {
         menuSeparator(menu);
         if (model === "show-all") {
-          add(t("dock_show_all_windows"), () => showAllWindows(appId, owner));
+          add(tr("dock_show_all_windows"), () => showAllWindows(appId, owner));
         }
         if (appId !== "finder") {
           const hidden = hiddenAppIds.has(appId);
-          add(t(hidden ? "dock_show_app" : "dock_hide_app"), () => hidden ? unhideApp(appId) : hideApp(appId));
+          add(tr(hidden ? "dock_show_app" : "dock_hide_app"), () => hidden ? unhideApp(appId) : hideApp(appId));
         }
       }
       if (quittable) {
         if (model === "flat") menuSeparator(menu);
-        add(t("dock_quit"), () => { if (typeof quitApp === "function") quitApp(appId); });
+        add(tr("dock_quit"), () => { if (typeof quitApp === "function") quitApp(appId); });
       }
     } else {
-      add(t("hide_dock"), () => window.AISystem6WindowMinimize?.setDockVisible?.(false));
+      add(tr("hide_dock"), () => window.AISystem6WindowMinimize?.setDockVisible?.(false));
     }
     if (menu.lastElementChild?.tagName === "HR") menu.lastElementChild.remove();
     if (!menu.children.length) { closeMenu(); return; }
@@ -883,6 +1008,11 @@
 
   // Show All Windows: the application's windows as cards that stay until one
   // is chosen or the panel is dismissed (the explicit form of the Dock hover).
+  /**
+   * @param {any} [appId]
+   * @param {any} [owner]
+   * @returns {Promise<any>}
+   */
   async function showAllWindows(appId, owner) {
     try {
       await ensureLazySystemModule("app/features/window-browse.js", "AISystem6WindowBrowseLoaded");
@@ -890,6 +1020,10 @@
     } catch (error) { /* The Window menu's All Windows list remains. */ }
   }
 
+  /**
+   * @param {any} [event]
+   * @returns {any}
+   */
   function onContextmenu(event) {
     if (!root) return;
     event.preventDefault();
@@ -945,8 +1079,12 @@
     "snow-leopard": { depthRatio: 2.2, frontWidth: 16.5 },
   };
 
+  /**
+   * @param {any} [theme]
+   * @returns {any}
+   */
   function perspectiveDivider(theme) {
-    const era = PERSPECTIVE_DIVIDERS[theme];
+    const era = /** @type {Record<string, any>} */ (PERSPECTIVE_DIVIDERS)[theme];
     if (!era || !root) return "";
     const depth = parseFloat(getComputedStyle(root).getPropertyValue("--desk-dock-shelf-depth")) || 40;
     const width = 18;
@@ -960,10 +1098,11 @@
     const duty = 0.53;
     const { depthRatio: far, frontWidth } = era;
     const k = span / (1 - 1 / far); // screen rows per unit of 1/z
-    const rowAt = (z) => back + k * (1 / z - 1 / far);
-    const widthAt = (z) => frontWidth / z;
+    const rowAt = (/** @type {any} */ z) => back + k * (1 / z - 1 / far);
+    const widthAt = (/** @type {any} */ z) => frontWidth / z;
     const pitch = (far - 1) / (dashes - (1 - duty));
     const centre = width / 2;
+    /** @type {any[]} */
     const shapes = [];
     for (let index = 0; index < dashes; index += 1) {
       const zBack = far - index * pitch;
@@ -975,7 +1114,7 @@
       const points = [
         [centre - topHalf, top], [centre + topHalf, top],
         [centre + bottomHalf, bottom], [centre - bottomHalf, bottom],
-      ].map(([x, y]) => `${x.toFixed(2)},${y}`).join(" ");
+      ].map((/** @type {any} */ pair) => `${Number(pair[0]).toFixed(2)},${pair[1]}`).join(" ");
       shapes.push(`<polygon points='${points}'/>`);
     }
     // About 30 levels above the glass (Lion: dashes 150-175 over a shelf of
@@ -1019,7 +1158,7 @@
     // Mid-slide a window's rect is its transformed one, and a full-screen
     // window's frame is not the desk's to move.
     const sliding = document.body.classList.contains("fullscreen-space-moving");
-    document.querySelectorAll(".window[data-window]").forEach((win) => {
+    document.querySelectorAll(".window[data-window]").forEach((/** @type {any} */ win) => {
       if (win.classList.contains("is-hidden") || win.dataset.userPositioned === "true") return;
       if (sliding || win.classList.contains("is-fullscreen")) return;
       clampWindowToViewport(win);
@@ -1038,19 +1177,19 @@
     const running = getRunningApps();
     const minimized = window.AISystem6WindowMinimize?.windows?.() || [];
     const nextSignature = JSON.stringify([
-      running.map((app) => [app.id, app.hidden, app.windowCount]),
-      shown.map((cell) => [cell.id || "", cell.dataset.action || cell.dataset.open || "", cellLabel(cell)]),
+      running.map((/** @type {any} */ app) => [app.id, app.hidden, app.windowCount]),
+      shown.map((/** @type {any} */ cell) => [cell.id || "", cell.dataset.action || cell.dataset.open || "", cellLabel(cell)]),
       // The bitmap is part of the signature: minimizing stores the schematic
       // paint synchronously and the true DOM miniature arrives a frame or two
       // later. Without this, the Dock redraw the DOM capture triggers found an
       // unchanged signature and kept the schematic tile -- a "photo" whose
       // pixels were never the window's.
-      minimized.map((win) => [
+      minimized.map((/** @type {any} */ win) => [
         win.dataset.window,
         applicationWindowTitle(win),
         window.AISystem6WindowMinimize?.getMiniatureDataUrl?.(win) || "",
       ]),
-      t("dock"), t("hide_dock"), t("applications"), t("trash"),
+      tr("dock"), tr("hide_dock"), tr("applications"), tr("trash"),
       isMultiFinderMode(),
       readOrder(), preferences(),
       currentThemeId(),
@@ -1065,22 +1204,22 @@
     }
     signature = nextSignature;
     if (root) {
-      root.setAttribute("aria-label", t("dock"));
-      root.querySelector('[role="toolbar"]')?.setAttribute("aria-label", t("dock"));
+      root.setAttribute("aria-label", tr("dock"));
+      root.querySelector('[role="toolbar"]')?.setAttribute("aria-label", tr("dock"));
     }
 
-    const focusedKey = root && root.contains(document.activeElement) ? document.activeElement.dataset?.dockKey : "";
+    const focusedKey = root && root.contains(document.activeElement) ? /** @type {any} */ (document.activeElement).dataset?.dockKey : "";
     if (!root) {
       root = document.createElement("nav");
       root.className = "desk-dock";
-      root.setAttribute("aria-label", t("dock"));
+      root.setAttribute("aria-label", tr("dock"));
       const shelf = document.createElement("div");
       shelf.className = "desk-dock-shelf";
       shelf.setAttribute("aria-hidden", "true");
       const items = document.createElement("div");
       items.className = "desk-dock-items";
       items.setAttribute("role", "toolbar");
-      items.setAttribute("aria-label", t("dock"));
+      items.setAttribute("aria-label", tr("dock"));
       root.append(shelf, items);
       root.addEventListener("contextmenu", onContextmenu);
       items.addEventListener("keydown", onItemsKeydown);
@@ -1097,9 +1236,9 @@
     // carries tabindex 0 and the rest -1.
     const all = cells();
     if (!all.length) return;
-    const restored = focusedKey ? all.find((cell) => cell.dataset.dockKey === focusedKey) : null;
+    const restored = focusedKey ? all.find((/** @type {any} */ cell) => cell.dataset.dockKey === focusedKey) : null;
     const target = restored || all[0];
-    all.forEach((cell) => { cell.tabIndex = cell === target ? 0 : -1; });
+    all.forEach((/** @type {any} */ cell) => { cell.tabIndex = cell === target ? 0 : -1; });
     if (focusedKey) target.focus({ preventScroll: true });
 
     deselectProjectedSelectedIcon();
@@ -1120,7 +1259,7 @@
     queueMicrotask(sync);
   }
 
-  window.addEventListener("storage", (event) => {
+  window.addEventListener("storage", (/** @type {any} */ event) => {
     if (event.key === favoritesStorageKey || event.key === orderStorageKey) {
       sessionPreferences = null; signature = ""; schedule();
     }

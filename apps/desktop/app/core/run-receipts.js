@@ -1,3 +1,7 @@
+// @ts-check
+
+// A local handle on the desk-state save (floppy budget).
+const saveRR = () => window.AISystem6DeskState.saveDeskState();
 // Run Receipts — durable, project-scoped records of AI operations.
 //
 // This extends the existing clio-run-record artifact (one system, no second
@@ -16,6 +20,10 @@ const runReceiptTerminalStatuses = new Set(["completed", "failed", "cancelled", 
 const runReceiptArtifactKind = "clio-run-record";
 const runReceiptListeners = new Set();
 
+/**
+ * @param {any} [status]
+ * @returns {any}
+ */
 function runReceiptStatusIsTerminal(status) {
   return runReceiptTerminalStatuses.has(String(status || ""));
 }
@@ -24,6 +32,10 @@ function runReceiptNow() {
   return new Date().toISOString();
 }
 
+/**
+ * @param {any} [prefix]
+ * @returns {any}
+ */
 function runReceiptUuid(prefix = "receipt") {
   if (typeof crypto?.randomUUID === "function") return crypto.randomUUID();
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -33,10 +45,18 @@ function runReceiptUuid(prefix = "receipt") {
 // ai_system6_metrics.model; the desk's current selection is only what it would
 // ask NEXT, and on the cloud route it is not even the right name. An answer
 // that does not say stays empty rather than borrowing a name.
+/**
+ * @param {any} [data]
+ * @returns {any}
+ */
 function servedModelFromResponse(data) {
   return String(data?.ai_system6_metrics?.model || data?.model || "");
 }
 
+/**
+ * @param {any} [scope]
+ * @returns {any}
+ */
 function normalizeRunReceiptScope(scope) {
   if (!scope || typeof scope !== "object") return { sourceIds: [], citationIds: [] };
   return {
@@ -50,16 +70,20 @@ function normalizeRunReceiptScope(scope) {
 // call). Each attempt carries only verifiable routing facts — never prompts
 // or reasoning. The list is capped at the FIRST 12 because the order is the
 // order they happened; later retries are the least informative to keep.
+/**
+ * @param {any} [value]
+ * @returns {any}
+ */
 function normalizeRunReceiptAttempts(value) {
   if (!Array.isArray(value)) return [];
   return value
-    .map((attempt) => ({
+    .map((/** @type {any} */ attempt) => ({
       model: String(attempt?.model || ""),
       provider: String(attempt?.provider || ""),
       outcome: String(attempt?.outcome || ""),
       at: String(attempt?.at || ""),
     }))
-    .filter((attempt) => attempt.model || attempt.provider)
+    .filter((/** @type {any} */ attempt) => attempt.model || attempt.provider)
     .slice(0, 12);
 }
 
@@ -69,6 +93,11 @@ function ensureRunReceiptsFolder() {
   return ensureFolder("Run Records", parent?.id || null);
 }
 
+/**
+ * @param {any} [input]
+ * @param {any} [now]
+ * @returns {any}
+ */
 function buildRunReceiptRecord(input = {}, now = runReceiptNow()) {
   return {
     schemaVersion: runReceiptSchemaVersion,
@@ -101,6 +130,10 @@ function buildRunReceiptRecord(input = {}, now = runReceiptNow()) {
   };
 }
 
+/**
+ * @param {any} [record]
+ * @returns {any}
+ */
 function runReceiptDefaultName(record) {
   const stamp = String(record.startedAt || "").replace("T", " ").replace(/\.\d{3}Z$/, "");
   const app = String(record.sourceAppId || "");
@@ -113,10 +146,18 @@ function runReceiptDefaultName(record) {
 // userAction. A run that finished with a proposal but no accept is exactly
 // the case this file exists for — an answer that was already paid for and
 // is still sitting here unused, not a run that failed.
+/**
+ * @param {any} [record]
+ * @returns {any}
+ */
 function runReceiptIsAdopted(record = {}) {
   return record.userAction === "accept" || record.userAction === "edit";
 }
 
+/**
+ * @param {any} [record]
+ * @returns {any}
+ */
 function formatRunReceiptBody(record = {}) {
   const tools = Array.isArray(record.toolInvocations) ? record.toolInvocations : [];
   const adopted = runReceiptIsAdopted(record);
@@ -133,9 +174,9 @@ function formatRunReceiptBody(record = {}) {
     `- Provider / model: ${record.provider || "—"} / ${record.model || "—"}`,
     // C08: the usage verdict — "—" on receipts older than accounting.
     `- Usage: ${(typeof window !== "undefined" && window.AISystem6ChatRunDetails?.usageLine?.(record.usage)) || "—"}`,
-    `- Attempts: ${(record.attempts || []).length ? record.attempts.map((attempt) => `${attempt.model} [${attempt.provider}] ${attempt.outcome}`).join("; ") : "—"}`,
+    `- Attempts: ${(record.attempts || []).length ? record.attempts.map((/** @type {any} */ attempt) => `${attempt.model} [${attempt.provider}] ${attempt.outcome}`).join("; ") : "—"}`,
     `- Allowed tools: ${(record.allowedTools || []).join(", ") || "—"}`,
-    `- Tool calls: ${tools.length ? tools.map((tool) => `${tool.name} [${tool.effect || ""}] ${tool.ok ? "ok" : "failed"}`).join("; ") : "—"}`,
+    `- Tool calls: ${tools.length ? tools.map((/** @type {any} */ tool) => `${tool.name} [${tool.effect || ""}] ${tool.ok ? "ok" : "failed"}`).join("; ") : "—"}`,
     `- Proposal: ${record.proposal || "—"}`,
     `- Adopted: ${adopted ? "yes" : "no"}${!adopted && hasProposal ? " (already generated — reuse it here instead of running the command again)" : ""}`,
     `- Checkpoint: ${record.checkpointState || "none"}`,
@@ -144,9 +185,14 @@ function formatRunReceiptBody(record = {}) {
     `- Destination: ${record.destination || "—"}`,
     `- Error: ${record.publicErrorReason || "—"}`,
   ];
-  return lines.filter((line, index) => line !== "" || lines[index - 1] !== "").join("\n").trim();
+  return lines.filter((/** @type {any} */ line, /** @type {any} */ index) => line !== "" || lines[index - 1] !== "").join("\n").trim();
 }
 
+/**
+ * @param {any} [record]
+ * @param {any} [options]
+ * @returns {any}
+ */
 function runReceiptFileFromRecord(record, options = {}) {
   const now = runReceiptNow();
   const folder = ensureRunReceiptsFolder();
@@ -171,6 +217,10 @@ function runReceiptFileFromRecord(record, options = {}) {
   };
 }
 
+/**
+ * @param {any} [file]
+ * @returns {any}
+ */
 function refreshReceiptFileBody(file) {
   if (!file?.runReceipt) return;
   const body = formatRunReceiptBody(file.runReceipt);
@@ -189,30 +239,38 @@ function refreshReceiptFileBody(file) {
 // before-snapshot already contains the change, so a refused save "puts back"
 // the very state it was supposed to withdraw, and the receipt looks saved
 // while the disk never saw it.
+/**
+ * @param {any} [file]
+ * @returns {any}
+ */
 function runReceiptWorkingCopy(file) {
   if (typeof structuredClone === "function") return structuredClone(file);
   return JSON.parse(JSON.stringify(file));
 }
 
+/**
+ * @param {any} [file]
+ * @returns {Promise<any>}
+ */
 async function persistReceiptFile(file) {
   if (!file) return { ok: false, reason: "missing" };
   if (typeof window.AISystem6WriteLease?.isReadOnly === "function" && window.AISystem6WriteLease.isReadOnly()) {
-    if (typeof setStatus === "function") setStatus(t("read_only"));
+    if (typeof setStatus === "function") setStatus(tr("read_only"));
     return { ok: false, reason: "read-only" };
   }
   if (typeof chatFiles === "undefined") return { ok: false, reason: "no-store" };
   try {
     if (typeof window.AISystem6StateStores?.projects?.commit === "function") {
-      await window.AISystem6StateStores.projects.commit((draft) => {
-        const index = draft.chatFiles.findIndex((item) => item.id === file.id);
+      await window.AISystem6StateStores.projects.commit((/** @type {any} */ draft) => {
+        const index = draft.chatFiles.findIndex((/** @type {any} */ item) => item.id === file.id);
         if (index >= 0) draft.chatFiles[index] = file;
         else draft.chatFiles.unshift(file);
       });
     } else {
-      const index = chatFiles.findIndex((item) => item.id === file.id);
+      const index = chatFiles.findIndex((/** @type {any} */ item) => item.id === file.id);
       if (index >= 0) chatFiles[index] = file;
       else chatFiles.unshift(file);
-      const saved = typeof saveDeskState === "function" ? await saveDeskState() : true;
+      const saved = typeof window.AISystem6DeskState?.saveDeskState === "function" ? await saveRR() : true;
       if (!saved) return { ok: false, reason: "persist-failed" };
     }
   } catch (error) {
@@ -225,7 +283,7 @@ async function persistReceiptFile(file) {
   const live = findReceiptFile(file.id) || file;
   if (typeof renderDocuments === "function") renderDocuments();
   if (typeof renderProjectDisks === "function") renderProjectDisks();
-  runReceiptListeners.forEach((listener) => {
+  runReceiptListeners.forEach((/** @type {any} */ listener) => {
     try {
       listener({ receiptId: live.id, file: live });
     } catch (error) {
@@ -238,16 +296,20 @@ async function persistReceiptFile(file) {
 // Synchronous variant for callers with a sync contract (the ClioTalk Run
 // Record adapter). It uses the same single write path and listener fan-out;
 // durability is best-effort via saveDeskState() like the legacy behavior.
+/**
+ * @param {any} [file]
+ * @returns {any}
+ */
 function persistReceiptFileSync(file) {
   if (!file) return { ok: false, reason: "missing" };
   if (typeof chatFiles === "undefined") return { ok: false, reason: "no-store" };
-  const index = chatFiles.findIndex((item) => item.id === file.id);
+  const index = chatFiles.findIndex((/** @type {any} */ item) => item.id === file.id);
   if (index >= 0) chatFiles[index] = file;
   else chatFiles.unshift(file);
-  if (typeof saveDeskState === "function") saveDeskState();
+  if (typeof window.AISystem6DeskState?.saveDeskState === "function") saveRR();
   if (typeof renderDocuments === "function") renderDocuments();
   if (typeof renderProjectDisks === "function") renderProjectDisks();
-  runReceiptListeners.forEach((listener) => {
+  runReceiptListeners.forEach((/** @type {any} */ listener) => {
     try {
       listener({ receiptId: file.id, file });
     } catch (error) {
@@ -257,15 +319,23 @@ function persistReceiptFileSync(file) {
   return { ok: true, file };
 }
 
+/**
+ * @param {any} [receiptId]
+ * @returns {any}
+ */
 function findReceiptFile(receiptId) {
   const id = String(receiptId || "");
   if (!id || typeof chatFiles === "undefined") return null;
-  return chatFiles.find((file) => file?.id === id && file?.artifactKind === runReceiptArtifactKind) || null;
+  return chatFiles.find((/** @type {any} */ file) => file?.id === id && file?.artifactKind === runReceiptArtifactKind) || null;
 }
 
+/**
+ * @param {any} [input]
+ * @returns {Promise<any>}
+ */
 async function createReceipt(input = {}) {
   if (typeof window.AISystem6WriteLease?.isReadOnly === "function" && window.AISystem6WriteLease.isReadOnly()) {
-    if (typeof setStatus === "function") setStatus(t("read_only"));
+    if (typeof setStatus === "function") setStatus(tr("read_only"));
     return { ok: false, reason: "read-only" };
   }
   const projectId = String(input.projectId || activeProjectId || "");
@@ -280,19 +350,24 @@ async function createReceipt(input = {}) {
   return { ok: true, receiptId: file.id, file, record };
 }
 
+/**
+ * @param {any} [receiptId]
+ * @param {any} [patch]
+ * @returns {Promise<any>}
+ */
 async function updateReceipt(receiptId, patch = {}) {
   const file = findReceiptFile(receiptId);
   if (!file?.runReceipt) return { ok: false, reason: "missing" };
   const next = runReceiptWorkingCopy(file);
   const record = next.runReceipt;
   if (Object.prototype.hasOwnProperty.call(patch, "toolCalls") && Array.isArray(patch.toolCalls)) {
-    record.toolInvocations = patch.toolCalls.map((tool) => ({
+    record.toolInvocations = patch.toolCalls.map((/** @type {any} */ tool) => ({
       name: String(tool?.name || ""),
       effect: String(tool?.effect || ""),
       ok: tool?.ok !== false,
       error: tool?.error ? String(tool.error) : "",
     }));
-    record.allowedTools = [...new Set(record.toolInvocations.map((tool) => tool.name))];
+    record.allowedTools = [...new Set(record.toolInvocations.map((/** @type {any} */ tool) => tool.name))];
   }
   if (Object.prototype.hasOwnProperty.call(patch, "allowedTools") && Array.isArray(patch.allowedTools)) {
     record.allowedTools = patch.allowedTools.map(String);
@@ -313,6 +388,7 @@ async function updateReceipt(receiptId, patch = {}) {
   return persistReceiptFile(next);
 }
 
+/** @param {any} receiptId @param {{ status?: string, outputObjectIds?: any[], affectedObjectIds?: any[] | null, destination?: string, publicErrorReason?: string }} [options] @returns {Promise<any>} */
 async function finishReceipt(receiptId, { status = "completed", outputObjectIds = [], affectedObjectIds = null, destination = "", publicErrorReason = "" } = {}) {
   const file = findReceiptFile(receiptId);
   if (!file?.runReceipt) return { ok: false, reason: "missing" };
@@ -329,6 +405,7 @@ async function finishReceipt(receiptId, { status = "completed", outputObjectIds 
   return persistReceiptFile(next);
 }
 
+/** @param {any} receiptId @param {{ action?: string, finalBodyHash?: string }} [options] @returns {Promise<any>} */
 async function recordUserAction(receiptId, { action = "", finalBodyHash = "" } = {}) {
   const normalized = ["accept", "edit", "reject"].includes(action) ? action : "";
   if (!normalized) return { ok: false, reason: "invalid-action" };
@@ -343,6 +420,10 @@ async function recordUserAction(receiptId, { action = "", finalBodyHash = "" } =
   return persistReceiptFile(next);
 }
 
+/**
+ * @param {any} [receiptId]
+ * @returns {any}
+ */
 function getReceipt(receiptId) {
   return findReceiptFile(receiptId);
 }
@@ -351,27 +432,35 @@ function queryReceipts({ projectId = "", limit = 20, includeRunning = false } = 
   if (typeof chatFiles === "undefined") return [];
   const scope = String(projectId || activeProjectId || "");
   return chatFiles
-    .filter((file) => file?.artifactKind === runReceiptArtifactKind)
-    .filter((file) => !scope || String(file.projectId || "") === scope)
-    .filter((file) => includeRunning || runReceiptStatusIsTerminal(String(file.runReceipt?.status || "completed")))
-    .sort((left, right) => String(right.createdAt || "").localeCompare(String(left.createdAt || "")))
+    .filter((/** @type {any} */ file) => file?.artifactKind === runReceiptArtifactKind)
+    .filter((/** @type {any} */ file) => !scope || String(file.projectId || "") === scope)
+    .filter((/** @type {any} */ file) => includeRunning || runReceiptStatusIsTerminal(String(file.runReceipt?.status || "completed")))
+    .sort((/** @type {any} */ left, /** @type {any} */ right) => String(right.createdAt || "").localeCompare(String(left.createdAt || "")))
     .slice(0, Math.max(0, Number(limit) || 20));
 }
 
+/**
+ * @param {any} [fileId]
+ * @returns {any}
+ */
 function queryReceiptsByOutput(fileId) {
   const id = String(fileId || "");
   if (!id || typeof chatFiles === "undefined") return [];
   return chatFiles
-    .filter((file) => file?.artifactKind === runReceiptArtifactKind)
-    .filter((file) => {
+    .filter((/** @type {any} */ file) => file?.artifactKind === runReceiptArtifactKind)
+    .filter((/** @type {any} */ file) => {
       const record = file.runReceipt || file.runRecord || {};
       if (Array.isArray(record.outputObjectIds) && record.outputObjectIds.includes(id)) return true;
       if (record.resultUse?.targetId === id) return true;
       return false;
     })
-    .sort((left, right) => String(right.createdAt || "").localeCompare(String(left.createdAt || "")));
+    .sort((/** @type {any} */ left, /** @type {any} */ right) => String(right.createdAt || "").localeCompare(String(left.createdAt || "")));
 }
 
+/**
+ * @param {any} [listener]
+ * @returns {any}
+ */
 function subscribeRunReceipts(listener) {
   if (typeof listener !== "function") return () => {};
   runReceiptListeners.add(listener);
@@ -387,6 +476,7 @@ function subscribeRunReceipts(listener) {
 // decision — whether it was adopted. No second store, no new UI: the answer
 // lives in the same receipt file the Versions/Run Records surfaces already
 // read.
+/** @param {{ projectId?: any, sourceAppId?: string, intent?: string, provider?: string, model?: string, attempts?: any[], inputObjectIds?: any[], sourceScope?: any, answerText?: string, status?: string, publicErrorReason?: string, [member: string]: any }} args @returns {Promise<any>} */
 async function recordModelAnswer({
   projectId,
   sourceAppId = "",
@@ -417,6 +507,11 @@ async function recordModelAnswer({
   return { ok: finished.ok, receiptId: created.receiptId, file: finished.file, reason: finished.reason || "" };
 }
 
+/**
+ * @param {any} [receiptId]
+ * @param {any} [overrides]
+ * @returns {Promise<any>}
+ */
 async function repeatReceipt(receiptId, overrides = {}) {
   const file = findReceiptFile(receiptId);
   const record = file?.runReceipt;
@@ -430,7 +525,7 @@ async function repeatReceipt(receiptId, overrides = {}) {
     return { ok: false, reason: "not-replayable" };
   }
   const inputs = (contract.inputObjectIds || [])
-    .map((id) => chatFiles.find((item) => item.id === id && String(item.projectId || "") === String(record.projectId || "")))
+    .map((/** @type {any} */ id) => chatFiles.find((/** @type {any} */ item) => item.id === id && String(item.projectId || "") === String(record.projectId || "")))
     .filter(Boolean);
   if (inputs.length !== (contract.inputObjectIds || []).length) {
     return { ok: false, reason: "inputs-missing" };

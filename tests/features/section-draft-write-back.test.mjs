@@ -69,10 +69,15 @@ function installSpies(vmw) {
         window.__swbCalls.push({ fn: "createDocumentRevision", body: args[0]?.body, documentId: args[0]?.documentId, origin: args[0]?.origin, operation: args[0]?.operation });
         return realCreateRevision(...args);
       };
-      const realSave = saveDeskState;
-      saveDeskState = function spySaveDeskState(...args) {
+      // saveDeskState is private to its module now; the desk reaches it through
+      // AISystem6DeskState, which asks a replacement on globalThis first. The spy
+      // steps aside while the real call runs so it is not asked again.
+      const realSave = window.AISystem6DeskState.saveDeskState;
+      globalThis.saveDeskState = function spySaveDeskState(...args) {
         window.__swbCalls.push({ fn: "saveDeskState" });
-        return realSave(...args);
+        const self = globalThis.saveDeskState;
+        delete globalThis.saveDeskState;
+        try { return realSave(...args); } finally { globalThis.saveDeskState = self; }
       };
     })();
   `);
@@ -125,8 +130,8 @@ function readCalls(vmw) {
   test.assert(revisionCall?.origin === "model", "the revision is attributed to the model, not the writer");
 
   const statusEl = vmw.getElementById("status");
-  const refusedStatusText = vmw.run('t("section_draft_ai_unsaved_recovered")');
-  const successStatusText = vmw.run('t("saved")');
+  const refusedStatusText = vmw.run('tr("section_draft_ai_unsaved_recovered")');
+  const successStatusText = vmw.run('tr("saved")');
   test.assert(
     statusEl.textContent === refusedStatusText && statusEl.textContent !== successStatusText,
     `the status line reports the refusal copy, not the success copy (got ${JSON.stringify(statusEl.textContent)})`
@@ -169,7 +174,7 @@ function readCalls(vmw) {
 const writingFlowSource = read("app/features/writing-flow.js");
 test.assertIncludes(
   writingFlowSource,
-  'setStatus(saved ? t(statusKey) : t("section_draft_ai_unsaved_recovered"));',
+  'setStatus(saved ? tr(statusKey) : tr("section_draft_ai_unsaved_recovered"));',
   "the status line never claims the record was written unless the save actually landed (success half — see harness-limitation note above; the refusal half is proven by real execution above)"
 );
 test.assertIncludes(

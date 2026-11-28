@@ -8,6 +8,7 @@
 // code is needed for either half.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("wensi-a-publish-intent");
@@ -17,7 +18,8 @@ function makeRegistry() {
   context.globalThis = context;
   context.window = context;
   context.document = { visibilityState: "visible", addEventListener() {}, querySelector: () => null };
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
   vm.runInContext(read("app/core/application-registry.js"), context, { filename: "application-registry.vm.js" });
   return context.window.AISystem6ApplicationRegistry;
 }

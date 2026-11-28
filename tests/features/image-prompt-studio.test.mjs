@@ -4,6 +4,9 @@
 // the BYOK image generator.
 
 import { createRequire } from "node:module";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
+import { bootLiquidCoverDesk } from "../helpers/liquid-cover-desk.mjs";
+import { bootSideAskPadDesk } from "../helpers/side-ask-pad-desk.mjs";
 import { createFeatureTest, read, windowApp } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
@@ -49,12 +52,8 @@ const runtime = require("../../apps/desktop/app/features/image-prompt-runtime.js
 
 {
   const studio = read("app/features/image-prompt-studio.js");
-  const cover = read("app/features/liquid-cover.js");
-  const actions = read("app/core/actions.js");
   const windowManager = read("app/core/window-manager.js");
   const chatMessages = read("app/core/chat-messages.js");
-  const sideAskPad = read("app/features/sideask-pad.js");
-  const multiFinder = read("app/core/multi-finder.js");
   const en = read("app/data/translations-en.js");
   const zh = read("app/data/translations-zh.js");
   test.assert(studio.includes('windowName: "imagePromptStudio"'), "the studio registers its window");
@@ -62,20 +61,50 @@ const runtime = require("../../apps/desktop/app/features/image-prompt-runtime.js
   test.assert(studio.includes("canUseReferenceImage"), "the studio checks whether the current model can read images");
   test.assert(studio.includes("ips_ref_unavailable_cloud"), "the studio disables reference images on text-only cloud models");
   test.assert(read("app/core/app-admissions.js").includes('"open-image-prompt-studio"'), "the lazy open command is admitted through the shared table");
-  test.assert(!cover.includes("image.generate"), "Cover Glass no longer calls the BYOK image proxy");
-  test.assert(!cover.includes("generateBg"), "Cover Glass no longer owns in-app image generation");
+  {
+    // The booted Cover Glass: every one of its menu commands is run, and nothing it does reaches the BYOK
+    // image proxy; its controls offer no in-app image generation (the Image Prompt Studio writes prompts, and
+    // the picture comes from outside).
+    const desk = await bootLiquidCoverDesk();
+    const requests = [];
+    // The page has fetch; the page world does not. Nothing is answered: every request is recorded and refused.
+    desk.w.fetch = async (input) => { requests.push(String(input?.url || input)); throw new TypeError("offline"); };
+    const names = [...new Set([...read("app/data/menus.js").matchAll(/"(cover-[a-z-]+)"/g)].map((match) => match[1]))];
+    test.assert(names.length >= 20, `the menu names Cover Glass's commands (scan floor ${names.length} >= 20)`);
+    for (const name of names) {
+      try { desk.vm.run(`AISystem6Runtime.dispatchCommand(${JSON.stringify(name)})`); } catch { /* a command that needs a dialog or a picture simply does not run here */ }
+      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+    }
+    const win = desk.doc.querySelector('[data-window="liquidCover"]');
+    const controls = [...win.querySelectorAll("button, select, input, textarea")].map((el) => `${el.id} ${el.dataset?.action || ""}`).join("\n");
+    test.assert(requests.every((url) => !/\/api\/image/.test(url)), `Cover Glass no longer calls the BYOK image proxy (${requests.length} requests)`);
+    test.assert(!/generate-?(bg|background|image|picture)|(bg|background|image)-?generate|\bimage\.generate/i.test(controls), "Cover Glass no longer owns in-app image generation");
+  }
   test.assert(studio.includes('id="ips-sideask"'), "the studio exposes a SideAsk entry");
   test.assert(studio.includes('arrangeWindowAssistantSplit("imagePromptStudio")'), "the studio opens SideAsk against itself");
   test.assert(studio.includes("wiredWindow"), "the studio does not re-bind listeners on restore");
   test.assert(windowApp("imagePromptStudio") === "imagePromptStudio", "the studio has its own app id instead of falling back to Finder");
   test.assert(read("app/core/app-admissions.js").includes('multiFinder: "Image Prompt Studio"'), "the studio has a MultiFinder app label in the admission table");
   test.assert(windowApp("imagePromptStudio") === "imagePromptStudio", "window manager maps the studio to its SideAsk source window");
-  test.assert(windowManager.includes('if (appId === "imagePromptStudio") return t("image_prompt_studio_label")'), "SideAsk source chrome names the studio");
+  test.assert(windowManager.includes('if (appId === "imagePromptStudio") return tr("image_prompt_studio_label")'), "SideAsk source chrome names the studio");
   test.assert(chatMessages.includes('anchor === "imagePromptStudio"'), "SideAsk context knows the studio anchor");
   test.assert(chatMessages.includes('studio.querySelector("#ips-gpt-out")'), "SideAsk reads the generated GPT-Image prompt");
   test.assert(chatMessages.includes('studio.querySelector("#ips-universal-out")'), "SideAsk reads the generated universal prompt");
-  test.assert(sideAskPad.includes('"imagePromptStudio"'), "the Apple menu SideAsk pad can pair with the studio");
-  test.assert(sideAskPad.includes('front.dataset.window === "imagePromptStudio"'), "the SideAsk pad extracts the studio context explicitly");
+  {
+    // The studio in front, the pad opened from the Apple menu: the pad pairs with it and the question
+    // goes out with the studio's own fields (idea, title, both prompts), read where the writer sees them.
+    const pad = await bootSideAskPadDesk();
+    await pad.vm.run("AISystem6WindowManager.openWindow('imagePromptStudio')");
+    await pad.vm.settleBoot();
+    pad.page(`document.querySelector("#ips-idea").value = "a calm blue desk"; document.querySelector("#ips-title").value = "Quiet"; document.querySelector("#ips-gpt-out").value = "GPT prompt text"; document.querySelector("#ips-universal-out").value = "Universal text"`);
+    pad.bringToFront("imagePromptStudio");
+    await pad.fire("open-sideask-pad");
+    test.assert(pad.text("#sideask-pad-subject") === pad.tr("sideask_paired_with", pad.text('[data-window="imagePromptStudio"] .title-bar h2')), "the Apple menu SideAsk pad can pair with the studio");
+    pad.typeQuestion("is this prompt too long?");
+    await pad.fire("sideask-pad-ask");
+    const excerpt = pad.runs().at(-1)?.options.payload.messages[1]?.content;
+    test.assert(excerpt === "Image Prompt Studio:\n\nIdea / brief:\na calm blue desk\n\nTitle / overlay text:\nQuiet\n\nGPT-Image prompt:\nGPT prompt text\n\nUniversal prompt:\nUniversal text", `the SideAsk pad extracts the studio context explicitly (${JSON.stringify(excerpt)})`);
+  }
   test.assert(en.includes("ips_sideask:"), "English SideAsk label exists");
   test.assert(zh.includes("ips_sideask:"), "Chinese SideAsk label exists");
   test.assert(en.includes("ips_ref_unavailable_cloud:"), "English text-only cloud reference warning exists");
@@ -195,7 +224,8 @@ const runtime = require("../../apps/desktop/app/features/image-prompt-runtime.js
     },
   };
   ctx.window = ctx;
-  vm.createContext(ctx);
+  vm.createContext(ctx)
+installTrBridge(ctx);;
   vm.runInContext(read("app/features/image-prompt-studio.js"), ctx);
   ctx.AISystem6ImagePromptStudio.render();
 

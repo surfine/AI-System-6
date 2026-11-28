@@ -10,11 +10,13 @@
 // The channel (server), the store (page, run here over an in-memory host) and
 // the window wiring are driven for real; the eager injection filters are read.
 import fs from "node:fs";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 import { createRequire } from "node:module";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("agent-skill-memory");
@@ -202,7 +204,9 @@ const sandbox = vm.createContext({
   window: win, document: { createElement: (tag) => new Node_(tag) }, currentLanguage: "en", chatFiles, projects: [{ id: "p1" }],
   isProjectMounted: true, activeProjectId: "p1", saveDeskState: () => {}, markDeskDirty: () => {}, ensureFolder: () => ({ id: "f" }), ensureProjectMemoryFolder: () => ({ id: "f" }),
   nextAvailableFileName: (name) => name, crypto: { randomUUID: () => `u${Math.random()}` }, setStatus: (message) => status.push(message), console,
-});
+})
+installTrBridge(sandbox);
+installDeskStateBridge(sandbox);
 vm.runInContext(read("app/features/extensions-library.js"), sandbox);
 const live = win.AISystem6ExtensionsLibrary;
 test.assert(live && typeof providers.waiting === "function" && ["skills", "memory"].every((id) => typeof providers[id] === "function" && typeof renderers[id] === "function") && typeof renderers.waiting === "function", "the module fills the count and panel hooks of Skills, Memory and Waiting");
@@ -249,9 +253,31 @@ test.assert(ended.proposed?.artifactKind === "project-memory-pending" && ended.p
   "at task end an offered memory passes the gate and waits in Waiting for you (the engine may say desktop level)");
 test.assert(w.files.find((f) => f.id === "wm").useCount === 1 && ended.used.join() === "wm", "a note the hand-over cited counts as used");
 test.assert(w.store.endTask({ snapshotKey: "T", task: okTask("task-1"), proposals: [{ kind: "memory", payload: { text: "Another" } }] }).reason === "one_per_task", "a second offer in the same task is refused");
-const link = read("app/features/cliotalk-agent.js");
-test.assert(link.includes("library.store.beginTask(snapshotKey)") && link.includes("...(deskContext ? { deskContext } : {})") && read("apps/server/server/agent/runs.js").includes('String(input.deskContext || "")') && read("apps/server/server/routes/agent.js").includes("deskContext"),
-  "the task link takes the snapshot at start and sends it with every turn; the server puts it ahead of the prompt");
+{
+  // The task link, on the booted desk with the shipped ClioTalk modules: the snapshot is taken at the
+  // task's start and rides every turn; the server puts it ahead of the prompt.
+  const { bootClioTalkAgentDesk } = await import("../helpers/cliotalk-agent-desk.mjs");
+  const desk = await bootClioTalkAgentDesk({
+    routes: {
+      "/api/agent/tasks": (call) => (call.method === "POST" ? { task: { id: "task-1", state: "awaiting_plan", mounts: [] } } : { tasks: [] }),
+      "/api/agent/tasks/task-1": { task: { id: "task-1", state: "awaiting_plan", mounts: [] }, turns: [] },
+      "/api/agent/tasks/task-1/turns": { task: { id: "task-1", state: "awaiting_plan", mounts: [] }, turn: { id: "turn-2", n: 2, state: "running" } },
+    },
+  });
+  await desk.vm.run("window.AISystem6LazyLoader.ensureClioTalkShellModule()");
+  const memory = { id: "wm", projectId: "p1", artifactKind: "project-memory", memoryStatus: "active", body: "Quote verbatim", name: "wm", type: "text" };
+  desk.vm.run(`chatFiles.push(${JSON.stringify(memory)})`);
+  await desk.agent().submit("do it");
+  await desk.settle();
+  const started = desk.calls.find((call) => call.path === "/api/agent/tasks" && call.method === "POST");
+  test.assert(started?.body.deskContext?.includes("[m1] (project) Quote verbatim"), "a task's start carries the writer's memory, taken then, as the desk context");
+  desk.vm.run(`chatFiles.find((file) => file.id === "wm").body = "Changed after the start"`);
+  await desk.agent().submit("and then this");
+  await desk.settle();
+  const turn = desk.calls.find((call) => call.path === "/api/agent/tasks/task-1/turns" && call.method === "POST");
+  test.assert(turn?.body.prompt === "and then this" && turn.body.deskContext === started.body.deskContext && !turn.body.deskContext.includes("Changed after the start"),
+    "every turn of the task sends the snapshot taken at the start, not a fresh read");
+}
 test.assertIncludes(read("apps/server/server/agent/engine-host.js"), "you may offer ONE of: skill:", "the engine's preamble says it may offer a skill or a memory");
 
 // Curation: cap refuses, use is tracked, stale and archived follow idleness, tidy-up is one whole

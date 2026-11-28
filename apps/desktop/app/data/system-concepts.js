@@ -1,3 +1,4 @@
+// @ts-check
 // Offline, editorially fixed AI System 6 concept artifacts.
 //
 // Help must work before a model is configured. The corpus is a lazy classic
@@ -40,10 +41,19 @@ window.AISystem6SystemConceptsData = (() => {
     ].join("\n"),
   });
 
+  /**
+   * @param {string} [language]
+   * @returns {"zh" | "en"}
+   */
   function languageKey(language = "zh") {
     return String(language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
   }
 
+  /**
+   * @param {string} language
+   * @param {string} kind
+   * @returns {string}
+   */
   function titleFor(language, kind) {
     const zh = languageKey(language) === "zh";
     if (kind === "docmap") return zh ? "AI System 6 是什么" : "What AI System 6 Is";
@@ -58,13 +68,18 @@ window.AISystem6SystemConceptsData = (() => {
         if (!window.AISystem6EvergreenDemoCorpus) throw new Error("evergreen_demo_corpus_missing");
         return window.AISystem6EvergreenDemoCorpus;
       })
-      .catch((error) => {
+      .catch((/** @type {unknown} */ error) => {
         corpusPromise = null;
         throw error;
       });
     return corpusPromise;
   }
 
+  /**
+   * @param {string} language
+   * @param {any} corpus
+   * @returns {{ text: string, label: string, scope: string, threshold: number, meta: Record<string, unknown> }}
+   */
   function docMapSource(language, corpus) {
     const lang = languageKey(language);
     return {
@@ -81,11 +96,15 @@ window.AISystem6SystemConceptsData = (() => {
     };
   }
 
+  /**
+   * @param {string} [language]
+   * @returns {Promise<Record<string, any>>}
+   */
   async function buildDocMap(language = "zh") {
     const lang = languageKey(language);
     const corpus = await ensureEvergreenCorpus();
-    if (typeof parseDocMapMarkdown !== "function") throw new Error("concept_docmap_parser_unavailable");
-    const map = parseDocMapMarkdown(corpus.artifacts.docMap[lang], docMapSource(lang, corpus));
+    if (typeof window.AISystem6DocMap?.parseDocMapMarkdown !== "function") throw new Error("concept_docmap_parser_unavailable");
+    const map = window.AISystem6DocMap?.parseDocMapMarkdown(corpus.artifacts.docMap[lang], docMapSource(lang, corpus));
     if (!map?.central?.title || !Array.isArray(map.nodes) || map.nodes.length < 16 || !Array.isArray(map.edges) || map.edges.length < 16) {
       throw new Error("concept_docmap_static_artifact_invalid");
     }
@@ -107,6 +126,11 @@ window.AISystem6SystemConceptsData = (() => {
     };
   }
 
+  /**
+   * @param {string} markdown
+   * @param {string} [language]
+   * @returns {string}
+   */
   function validateStaticSlides(markdown, language) {
     const clean = String(markdown || "").trimEnd() + "\n";
     if (!/^---\s*[\s\S]*?marp:\s*true/im.test(clean)) throw new Error("concept_slides_missing_marp_frontmatter");

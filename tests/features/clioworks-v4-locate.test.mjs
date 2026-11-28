@@ -2,6 +2,7 @@
 // cite — against the REAL adapters (Quire DOCX, Ledger XLSX, Lectern PPTX) and
 // the shared text-quote anchor. Exact / lost / ambiguous, never a guess.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 
@@ -43,7 +44,8 @@ function makeContext() {
       },
     },
   };
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
   return context;
 }
 

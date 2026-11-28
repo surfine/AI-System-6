@@ -1,3 +1,4 @@
+// @ts-check
 // Runtime resolver for user-visible prompt files. The generated system record is
 // also the Finder record and the only production fallback for this prompt.
 
@@ -7,6 +8,7 @@ window.AISystem6PromptFilesRuntime = (() => {
   const disabledKind = "ai-prompt-disabled";
   const receiptKind = "ai-prompt-receipt";
 
+  /** @type {any} */
   const promptFolderLabels = Object.freeze({
     "prompt-overrides": Object.freeze({ zh: "提示词覆盖", en: "Prompt Overrides" }),
     "disabled-prompts": Object.freeze({ zh: "已停用提示词", en: "Disabled Prompts" }),
@@ -18,6 +20,7 @@ window.AISystem6PromptFilesRuntime = (() => {
     return requested.toLowerCase().startsWith("en") ? "en" : "zh";
   }
 
+  /** @param {any} [recordOrId] @param {any} [language] */
   function promptDisplayName(recordOrId, language = "") {
     const record = typeof recordOrId === "string" ? systemPrompt(recordOrId) : recordOrId;
     if (!record) return typeof recordOrId === "string" ? recordOrId : "";
@@ -25,6 +28,7 @@ window.AISystem6PromptFilesRuntime = (() => {
     return record.names?.[lang] || (lang === "en" ? record.nameEn : record.name) || record.name || record.id;
   }
 
+  /** @param {any} [kindOrName] @param {any} [language] */
   function promptFolderDescriptor(kindOrName, language = "") {
     const kind = Object.keys(promptFolderLabels).find((candidate) => (
       candidate === kindOrName
@@ -48,6 +52,7 @@ window.AISystem6PromptFilesRuntime = (() => {
     return (window.AISystem6PromptFiles || []).find((item) => item.id === id) || null;
   }
 
+  /** @param {any} [system] @param {any} [language] */
   function systemPromptPath(system, language = "") {
     const lang = promptLanguage(language);
     const systemFolder = lang === "en" ? "System Folder" : "系统文件夹";
@@ -55,6 +60,7 @@ window.AISystem6PromptFilesRuntime = (() => {
     return `${systemFolder}/${promptFolder}/${system.category}/${promptDisplayName(system, lang)}`;
   }
 
+  /** @param {any} [recordOrId] @param {any} [language] */
   function promptDocument(recordOrId, language = "") {
     const system = typeof recordOrId === "string" ? systemPrompt(recordOrId) : recordOrId;
     if (!system) return null;
@@ -78,6 +84,7 @@ window.AISystem6PromptFilesRuntime = (() => {
     });
   }
 
+  /** @param {any} [projectId] @param {any} [id] @param {any} [artifactKind] */
   function projectPromptFile(projectId, id, artifactKind) {
     const folderName = artifactKind === overrideKind ? "提示词覆盖" : artifactKind === disabledKind ? "已停用提示词" : "运行记录";
     const folderKind = artifactKind === overrideKind ? "prompt-overrides" : artifactKind === disabledKind ? "disabled-prompts" : "run-records";
@@ -95,6 +102,7 @@ window.AISystem6PromptFilesRuntime = (() => {
       && file.artifactKind === artifactKind && file.promptId === id && file.folderId !== disabledFolder?.id) || null;
   }
 
+  /** @param {string} [id] @param {string | null} [projectId] @param {string} [language] */
   function resolvePromptFile(id = defaultPromptId, projectId = null, language = "zh") {
     // Precedence: 项目停用 > 项目覆盖 > system prompt.
     const system = systemPrompt(id);
@@ -106,11 +114,13 @@ window.AISystem6PromptFilesRuntime = (() => {
       const body = system.bodies?.[lang];
       return body ? { status: "ready", source: "system-forced", path, body, hash: system.hash, language: lang } : { status: "missing", source: null, path, body: "", hash: "", language: lang };
     }
+    /** @type {any} */
     const disabled = projectId && projectPromptFile(projectId, id, disabledKind);
     if (disabled) {
       const folder = promptFolderDescriptor("disabled-prompts", lang);
       return { status: "disabled", source: null, path: disabled.path || `ClioTalk/${folder.name}/${promptDisplayName(system, lang)}`, body: "", hash: disabled.hash || "", language: lang };
     }
+    /** @type {any} */
     const override = projectId && projectPromptFile(projectId, id, overrideKind);
     if (override) {
       const body = String(override.body || "").trim();
@@ -128,10 +138,12 @@ window.AISystem6PromptFilesRuntime = (() => {
   // second resolution path — each step below calls resolvePromptFile().
   const routableStops = Object.freeze(["questionSheet", "outline", "sectionDrafts", "teachText", "reviewDesk", "cliotalk"]);
 
+  /** @param {any} [record] @param {any} [language] */
   function promptDescription(record, language = "") {
     return String(record?.descriptions?.[promptLanguage(language)] || "").trim();
   }
 
+  /** @param {any} [skillId] @param {any} [language] */
   function skillParts(skillId, language = "") {
     return (window.AISystem6PromptFiles || [])
       .filter((record) => record.partOf === skillId)
@@ -162,12 +174,14 @@ window.AISystem6PromptFilesRuntime = (() => {
       choices: Object.freeze(choices),
       // What the descriptions cost the context, so the saving is measurable.
       contextChars: choices.reduce((total, choice) => total + choice.name.length + choice.description.length, 0),
+      /** @param {any} [id] */
       openSkill(id) {
         if (!choices.some((choice) => choice.id === id)) return null;
         const resolved = resolvePromptFile(id, projectId, lang);
         if (resolved.status !== "ready") return null;
         return Object.freeze({ ...resolved, id, parts: Object.freeze(skillParts(id, lang)) });
       },
+      /** @param {any} [skillId] @param {any} [partId] */
       openPart(skillId, partId) {
         if (!choices.some((choice) => choice.id === skillId)) return null;
         if (!skillParts(skillId, lang).some((part) => part.id === partId)) return null;
@@ -177,6 +191,7 @@ window.AISystem6PromptFilesRuntime = (() => {
     });
   }
 
+  /** @param {any} [projectId] @param {any} [id] @param {any} [body] */
   function upsertProjectPromptOverride(projectId, id = defaultPromptId, body = "") {
     if (!projectId || typeof chatFiles === "undefined") return null;
     if (arguments.length === 2 && !String(id).startsWith("writing-tools.")) {
@@ -200,6 +215,7 @@ window.AISystem6PromptFilesRuntime = (() => {
     return record;
   }
 
+  /** @param {any} [projectId] @param {any} [id] @param {any} [language] */
   function ensureProjectPromptOverrideForEditing(projectId, id = defaultPromptId, language = "") {
     const existing = projectPromptFile(projectId, id, overrideKind);
     if (existing) return existing;
@@ -219,6 +235,7 @@ window.AISystem6PromptFilesRuntime = (() => {
     return record;
   }
 
+  /** @param {any} [projectId] @param {any} [kindOrName] @param {any} [language] */
   function ensureProjectPromptFolder(projectId, kindOrName, language = "") {
     if (!projectId || typeof chatFolders === "undefined") return null;
     const descriptor = promptFolderDescriptor(kindOrName, language);
@@ -235,6 +252,7 @@ window.AISystem6PromptFilesRuntime = (() => {
     return folder;
   }
 
+  /** @param {any} [projectId] @param {any} [id] @param {any} [disabled] */
   function setProjectPromptDisabled(projectId, id = defaultPromptId, disabled = true) {
     if (!projectId || typeof chatFiles === "undefined") return null;
     if (typeof id === "boolean") {
@@ -257,6 +275,7 @@ window.AISystem6PromptFilesRuntime = (() => {
     return record;
   }
 
+  /** @param {any} [projectId] @param {any} [id] @param {any} [resolved] */
   function recordPromptRun(projectId, id = defaultPromptId, resolved) {
     if (id && typeof id === "object") {
       resolved = id;
@@ -268,6 +287,7 @@ window.AISystem6PromptFilesRuntime = (() => {
     const folder = ensureProjectPromptFolder(projectId, "run-records", lang);
     const system = systemPrompt(id);
     const feature = promptDisplayName(system || id, lang);
+    /** @type {any} */
     const sourceLabels = lang === "en"
       ? { system: "System", "system-forced": "Required system", project: "Project override" }
       : { system: "系统", "system-forced": "系统强制", project: "项目覆盖" };

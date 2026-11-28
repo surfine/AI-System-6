@@ -1,3 +1,4 @@
+// @ts-check
 // Theme Lab's authoring data: where each appearance's tokens live and how its
 // icon art is tiered on disk.
 //
@@ -9,8 +10,9 @@
 (function installThemeAuthoring(global) {
   "use strict";
 
+  /** @param {any} arg0 */
   function freezeAuthoringMetadata({ tokenFile, tokenSelector, art }) {
-    const zoom = Object.freeze((art.zoom || []).map((pair) => Object.freeze([...pair])));
+    const zoom = Object.freeze((art.zoom || []).map((/** @type {any} */ pair) => Object.freeze([...pair])));
     return Object.freeze({
       tokenHome: Object.freeze({ file: tokenFile, selector: tokenSelector }),
       art: Object.freeze({
@@ -151,6 +153,7 @@
 
   global.AISystem6ThemeAuthoring = Object.freeze({
     ids: Object.freeze([...byId.keys()]),
+    /** @param {any} [themeId] */
     get: (themeId) => byId.get(themeId),
   });
 })(window);

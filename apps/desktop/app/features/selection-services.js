@@ -1,8 +1,18 @@
+// @ts-check
+(() => {
+  // Names other files still read as bare globals (see types/seam-exports.d.ts).
+  const seamBind = /** @type {any} */ (window).AISystem6SeamHoist ? /** @type {any} */ (window).AISystem6SeamHoist.bind : (/** @type {string} */ name, /** @type {Function} */ fn) => { /** @type {any} */ (window)[name] = fn; };
+  Object.defineProperty(window, "lastSelectionServiceContext", { get: () => lastSelectionServiceContext, set: (value) => { lastSelectionServiceContext = value; }, configurable: true });
+  seamBind("getReaderSelection", getReaderSelection);
+  seamBind("countSelectionWords", countSelectionWords);
+  seamBind("sourceContextText", sourceContextText);
+  seamBind("runReaderFindSources", runReaderFindSources);
 // Feature module: selection-services.
 
 // Loaded before app.js as a classic script; shares the AI System 6 global scope.
 
 
+/** @type {Record<string, unknown> | null} */
 var lastSelectionServiceContext = null;
 
 
@@ -11,13 +21,13 @@ var lastSelectionServiceContext = null;
 // Searcher module loads, so these two must stay on the startup disk.
 function getSearchProviderLabel() {
   const selected = searchProviderInput?.selectedOptions?.[0];
-  return selected?.textContent?.trim() || t("search_auto");
+  return selected?.textContent?.trim() || tr("search_auto");
 }
 
 function updateSearchProviderLabels() {
   const provider = getSearchProviderLabel();
   document.querySelectorAll('[data-action="selection-find-sources"]').forEach((button) => {
-    button.textContent = t("find_sources", provider);
+    button.textContent = tr("find_sources", provider);
   });
 }
 
@@ -42,6 +52,7 @@ function getReaderSelection() {
   return { selection, text: selection.toString().trim() };
 }
 
+/** @param {any} [text] */
 function countSelectionWords(text) {
   const value = String(text || "").trim();
   if (!value) return 0;
@@ -50,26 +61,28 @@ function countSelectionWords(text) {
   return cjk + latin;
 }
 
+/** @param {any} [context] */
 function selectionLabelForContext(context) {
   if (!context) return "";
-  if (context.surface === "reader") return currentReaderPage?.title || t("reader");
+  if (context.surface === "reader") return currentReaderPage?.title || tr("reader");
   if (context.surface === "teachtext") return getTeachTextDocumentName({ fallback: "TeachText" });
-  if (context.surface === "fileDisk") return getTeachTextDocumentName({ fallback: t("mounted_text_disk") });
-  if (context.surface === "scrapbook") return scrapTitleDisplay?.textContent?.trim() || t("scrapbook");
-  if (context.surface === "questionSheet") return t("question_sheet");
-  if (context.surface === "outline") return t("outline");
-  if (context.surface === "sectionDrafts") return t("section_drafts");
-  if (context.surface === "assistant") return t("assistant");
-  if (context.surface === "documents") return chatFileTitleEl?.textContent?.trim() || t("documents");
-  if (context.surface === "clipboard") return clipboardSource || t("clipboard");
-  if (context.surface === "styleSheet") return t("style_sheet");
-  if (context.surface === "claimCheck") return t("claim_check");
-  if (context.surface === "docMap") return t("docmap");
-  if (context.surface === "systemHelp") return t("system_help");
-  if (context.surface === "notePad") return t("note_pad");
+  if (context.surface === "fileDisk") return getTeachTextDocumentName({ fallback: tr("mounted_text_disk") });
+  if (context.surface === "scrapbook") return scrapTitleDisplay?.textContent?.trim() || tr("scrapbook");
+  if (context.surface === "questionSheet") return tr("question_sheet");
+  if (context.surface === "outline") return tr("outline");
+  if (context.surface === "sectionDrafts") return tr("section_drafts");
+  if (context.surface === "assistant") return tr("assistant");
+  if (context.surface === "documents") return chatFileTitleEl?.textContent?.trim() || tr("documents");
+  if (context.surface === "clipboard") return clipboardSource || tr("clipboard");
+  if (context.surface === "styleSheet") return tr("style_sheet");
+  if (context.surface === "claimCheck") return tr("claim_check");
+  if (context.surface === "docMap") return tr("docmap");
+  if (context.surface === "systemHelp") return tr("system_help");
+  if (context.surface === "notePad") return tr("note_pad");
   return context.label || "";
 }
 
+/** @param {any} [fullText] @param {any} [start] @param {any} [end] @param {any} [radius] */
 function selectionSourceAroundText(fullText, start, end, radius = 180) {
   return {
     before: String(fullText || "").slice(Math.max(0, start - radius), start).replace(/\s+/g, " ").trim(),
@@ -77,6 +90,7 @@ function selectionSourceAroundText(fullText, start, end, radius = 180) {
   };
 }
 
+/** @param {any} [element] */
 function selectionMetaFromElement(element) {
   const win = element?.closest?.(".window:not(.is-hidden)");
   const surface = win?.dataset.window || "selection";
@@ -84,10 +98,11 @@ function selectionMetaFromElement(element) {
   return {
     root: win || document.body,
     surface,
-    label: title || selectionLabelForContext({ surface }) || t("selection_services"),
+    label: title || selectionLabelForContext({ surface }) || tr("selection_services"),
   };
 }
 
+/** @param {any} [control] @param {any} [surface] @param {any} [label] @param {any} [extras] */
 function textControlSelectionContext(control, surface, label, extras = {}) {
   if (!control || control.closest?.(".is-hidden")) return null;
   if (typeof control.selectionStart !== "number" || typeof control.selectionEnd !== "number") return null;
@@ -118,6 +133,7 @@ function textControlSelectionContext(control, surface, label, extras = {}) {
   };
 }
 
+/** @param {any} [element] */
 function genericTextControlSelectionContext(element) {
   if (!element || !["INPUT", "TEXTAREA"].includes(element.tagName)) return null;
   const inputType = String(element.type || "text").toLowerCase();
@@ -149,20 +165,23 @@ function teachTextSelectionContext() {
   );
 }
 
+/** @param {any} [element] */
 function textControlContextFromElement(element) {
   if (!element) return null;
   if (element === teachTextBodyInput) return teachTextSelectionContext();
   if (element === scrapBodyInput) return textControlSelectionContext(element, "scrapbook", () => selectionLabelForContext({ surface: "scrapbook" }));
-  if (element === questionSheetBodyInput) return textControlSelectionContext(element, "questionSheet", () => t("question_sheet"));
-  if (element === draftBodyInput) return textControlSelectionContext(element, "sectionDrafts", () => t("section_drafts"));
-  if (element === promptInput) return textControlSelectionContext(element, "assistant", () => t("assistant"));
-  if (element === clipboardTextInput || element === clipboardTranslationTextInput) return textControlSelectionContext(element, "clipboard", () => clipboardSource || t("clipboard"));
-  if (element === notePadTextInput) return textControlSelectionContext(element, "notePad", () => t("note_pad"));
-  if (element === dictationRawInput || element === dictationCleanedInput) return textControlSelectionContext(element, "notePad", () => t("dictation_pad"));
+  if (element === questionSheetBodyInput) return textControlSelectionContext(element, "questionSheet", () => tr("question_sheet"));
+  if (element === draftBodyInput) return textControlSelectionContext(element, "sectionDrafts", () => tr("section_drafts"));
+  if (element === promptInput) return textControlSelectionContext(element, "assistant", () => tr("assistant"));
+  if (element === clipboardTextInput || element === clipboardTranslationTextInput) return textControlSelectionContext(element, "clipboard", () => clipboardSource || tr("clipboard"));
+  if (element === notePadTextInput) return textControlSelectionContext(element, "notePad", () => tr("note_pad"));
+  if (element === dictationRawInput || element === dictationCleanedInput) return textControlSelectionContext(element, "notePad", () => tr("dictation_pad"));
   return genericTextControlSelectionContext(element);
 }
 
+/** @param {any} [activeName] */
 function activeWindowTextControlContext(activeName) {
+  /** @type {any} */
   const controlsByWindow = {
     teachText: [teachTextBodyInput],
     scrapbook: [scrapBodyInput],
@@ -180,6 +199,7 @@ function activeWindowTextControlContext(activeName) {
   return null;
 }
 
+/** @param {any} [root] @param {any} [surface] @param {any} [label] @param {any} [extras] */
 function elementSelectionContext(root, surface, label, extras = {}) {
   if (!root || root.closest?.(".is-hidden")) return null;
   const selection = window.getSelection();
@@ -216,9 +236,11 @@ function genericElementSelectionContext() {
   const text = selection?.toString().trim() || "";
   if (!selection || !text || !selection.rangeCount) return null;
 
+  /** @type {any} */
   const anchor = selection.anchorNode?.nodeType === Node.ELEMENT_NODE
     ? selection.anchorNode
     : selection.anchorNode?.parentElement;
+  /** @type {any} */
   const focus = selection.focusNode?.nodeType === Node.ELEMENT_NODE
     ? selection.focusNode
     : selection.focusNode?.parentElement;
@@ -241,7 +263,7 @@ function readerSelectionContext() {
     selection: readerSelection.selection,
     label: selectionLabelForContext({ surface: "reader" }),
     source: {
-      title: currentReaderPage?.title || t("reader"),
+      title: currentReaderPage?.title || tr("reader"),
       url: currentReaderPage?.url || readerUrlDisplayEl.textContent || "",
       site: currentReaderPage?.site || "",
     },
@@ -249,27 +271,29 @@ function readerSelectionContext() {
 }
 
 function assistantSelectionContext() {
-  const selection = getAssistantSelection();
+  const selection = window.AISystem6Scrapbook.getAssistantSelection();
   if (!selection) return null;
   return {
     surface: "assistant",
     text: selection.text,
-    label: t("assistant"),
+    label: tr("assistant"),
     before: selection.before,
     after: selection.after,
-    source: { title: t("assistant"), capturedAt: selection.time },
+    source: { title: tr("assistant"), capturedAt: selection.time },
   };
 }
 
+/** @param {any} [activeName] */
 function activeWindowElementSelectionContext(activeName) {
+  /** @type {any} */
   const rootsByWindow = {
     reader: [[readerContentEl, "reader", () => selectionLabelForContext({ surface: "reader" })]],
-    assistant: [[messagesEl, "assistant", () => t("assistant")]],
-    chatFile: [[chatFileBodyEl, "documents", () => chatFileTitleEl?.textContent?.trim() || t("documents")]],
-    outline: [[outlineContentEl, "outline", () => t("outline")]],
-    styleSheet: [[styleSheetResultsEl, "styleSheet", () => t("style_sheet")]],
-    claimCheck: [[claimResultsEl, "claimCheck", () => t("claim_check")]],
-    docMap: [[docMapTreeEl, "docMap", () => t("docmap")]],
+    assistant: [[messagesEl, "assistant", () => tr("assistant")]],
+    chatFile: [[chatFileBodyEl, "documents", () => chatFileTitleEl?.textContent?.trim() || tr("documents")]],
+    outline: [[outlineContentEl, "outline", () => tr("outline")]],
+    styleSheet: [[styleSheetResultsEl, "styleSheet", () => tr("style_sheet")]],
+    claimCheck: [[claimResultsEl, "claimCheck", () => tr("claim_check")]],
+    docMap: [[docMapTreeEl, "docMap", () => tr("docmap")]],
   };
   for (const [root, surface, label] of rootsByWindow[activeName] || []) {
     if (surface === "reader") {
@@ -283,7 +307,9 @@ function activeWindowElementSelectionContext(activeName) {
   return null;
 }
 
+/** @returns {any} */
 function getSelectionServiceContext() {
+  /** @type {any} */
   const activeWin = document.querySelector(".window.is-active:not(.is-hidden)");
   const activeName = activeWin?.dataset.window || "";
   const focusedTextContext = textControlContextFromElement(document.activeElement);
@@ -309,8 +335,8 @@ function getSelectionServiceContext() {
     || teachTextSelectionContext()
     || readerSelectionContext()
     || assistantSelectionContext()
-    || elementSelectionContext(chatFileBodyEl, "documents", () => chatFileTitleEl?.textContent?.trim() || t("documents"))
-    || elementSelectionContext(outlineContentEl, "outline", () => t("outline"));
+    || elementSelectionContext(chatFileBodyEl, "documents", () => chatFileTitleEl?.textContent?.trim() || tr("documents"))
+    || elementSelectionContext(outlineContentEl, "outline", () => tr("outline"));
 }
 
 function rememberSelectionServiceContext(context = getSelectionServiceContext(), { clearMissing = false } = {}) {
@@ -322,12 +348,13 @@ function rememberSelectionServiceContext(context = getSelectionServiceContext(),
   return lastSelectionServiceContext;
 }
 
+/** @param {any} [context] */
 function sourceContextText(context) {
   if (!context) return "";
   if (context.surface === "reader") {
     const readerContext = getReaderSelectionContext(context.selection, context.text, 180);
     return [
-      context.source?.title || t("reader"),
+      context.source?.title || tr("reader"),
       context.source?.url || "",
       context.text ? `Selected: ${context.text}` : "",
       readerContext.before ? `Before: ${readerContext.before}` : "",
@@ -346,6 +373,7 @@ function sourceContextText(context) {
   ].filter(Boolean).join("\n");
 }
 
+/** @param {any} [text] */
 async function writeNativeClipboard(text) {
   try {
     await navigator.clipboard?.writeText(text);
@@ -357,32 +385,32 @@ async function writeNativeClipboard(text) {
 
 function runSelectionCopy(context = getSelectionServiceContext()) {
   if (!context?.text) {
-    setStatus(t("select_text_first"));
+    setStatus(tr("select_text_first"));
     return;
   }
-  setClipboard(context.text, selectionLabelForContext(context) || t("selection_services"));
+  setClipboard(context.text, selectionLabelForContext(context) || tr("selection_services"));
   writeNativeClipboard(context.text);
   renderClipboard();
-  openWindow("clipboard");
-  setStatus(t("selection_copied"));
+  window.AISystem6WindowManager.openWindow("clipboard");
+  setStatus(tr("selection_copied"));
 }
 
 function runSelectionClip(context = getSelectionServiceContext()) {
   if (!context?.text) {
-    setStatus(t("select_text_first"));
+    setStatus(tr("select_text_first"));
     return;
   }
   if (context.isCurrent && !context.isCurrent()) return;
   if (context.surface === "reader") {
-    clipReaderSelection();
+    window.AISystem6Reader.clipReaderSelection();
     return;
   }
   if (context.surface === "teachtext") {
-    openWindow("teachText");
-    clipTeachTextSelectionToScrapbook();
+    window.AISystem6WindowManager.openWindow("teachText");
+    window.AISystem6Scrapbook.clipTeachTextSelectionToScrapbook();
     return;
   }
-  const label = selectionLabelForContext(context) || t("selection_services");
+  const label = selectionLabelForContext(context) || tr("selection_services");
   const body = context.text;
   const scrap = createScrap(`Clip: ${context.text.slice(0, 30)}...`, body, {
     source: {
@@ -400,29 +428,29 @@ function runSelectionClip(context = getSelectionServiceContext()) {
   if (scrap) {
     scrap.tags = [...new Set([`${context.surface || "selection"}-clip`, ...(scrap.tags || [])])];
     renderScraps();
-    saveDeskState();
-    setStatus(t("document_selection_clipped"));
+    window.AISystem6DeskState.saveDeskState();
+    setStatus(tr("document_selection_clipped"));
   }
 }
 
 function runSelectionClipFile(context = getSelectionServiceContext()) {
-  if (!context?.text) return setStatus(t("select_text_first"));
+  if (!context?.text) return setStatus(tr("select_text_first"));
   return withFinderObjects(() => {
     if ((context.projectId && context.projectId !== activeProjectId) || (context.isCurrent && !context.isCurrent())) return;
-    return createClippingFromSelectionContext(context);
+    return window.AISystem6FinderObjects?.createClippingFromSelectionContext(context);
   });
 }
 
 async function runSelectionFindSources(context = getSelectionServiceContext()) {
   if (!context?.text) {
-    setStatus(t("select_text_first"));
+    setStatus(tr("select_text_first"));
     return;
   }
   if (context.text.length > 420) {
-    setStatus(t("selection_long_find_sources"));
+    setStatus(tr("selection_long_find_sources"));
     return;
   }
-  await ensureFindPathModule();
+  await window.AISystem6LazyLoader.ensureFindPathModule();
   if (context.isCurrent && !context.isCurrent()) return;
   findPathQueryInput.value = context.text.replace(/\s+/g, " ").slice(0, 500);
   findPathResults.length = 0;
@@ -430,7 +458,7 @@ async function runSelectionFindSources(context = getSelectionServiceContext()) {
   findPathSummaryEl.classList.add("is-hidden");
   findPathSummaryEl.textContent = "";
   renderFindPathResults();
-  openWindow("findPath");
+  window.AISystem6WindowManager.openWindow("findPath");
   findPathQueryInput.focus();
   findPathForm.requestSubmit();
 }
@@ -457,44 +485,44 @@ function readerFindSourcesQuery() {
 async function runReaderFindSources() {
   const query = readerFindSourcesQuery();
   if (!query) {
-    setStatus(t("select_text_first"));
+    setStatus(tr("select_text_first"));
     return;
   }
-  await ensureFindPathModule();
+  await window.AISystem6LazyLoader.ensureFindPathModule();
   findPathQueryInput.value = query;
   findPathResults.length = 0;
   selectedFindPathIndex = null;
   findPathSummaryEl.classList.add("is-hidden");
   findPathSummaryEl.textContent = "";
   renderFindPathResults();
-  openWindow("findPath");
+  window.AISystem6WindowManager.openWindow("findPath");
   findPathQueryInput.focus();
   findPathForm.requestSubmit();
-  setStatus(t("find_related_sources_running"));
+  setStatus(tr("find_related_sources_running"));
 }
 
 function runSelectionNewNote(context = getSelectionServiceContext()) {
   if (!context?.text) {
-    setStatus(t("select_text_first"));
+    setStatus(tr("select_text_first"));
     return;
   }
   appendToNotePad([
     context.text,
     "",
     "---",
-    `Source: ${selectionLabelForContext(context) || t("selection_services")}`,
+    `Source: ${selectionLabelForContext(context) || tr("selection_services")}`,
     `Saved: ${new Date().toLocaleString()}`,
   ].join("\n"));
-  setStatus(t("selection_note_created"));
+  setStatus(tr("selection_note_created"));
 }
 
 function runSelectionAskAssistant(context = getSelectionServiceContext()) {
   if (!context?.text) {
-    setStatus(t("select_text_first"));
+    setStatus(tr("select_text_first"));
     return;
   }
   promptInput.value = [
-    `${t("selection_services")}: ${selectionLabelForContext(context) || ""}`,
+    `${tr("selection_services")}: ${selectionLabelForContext(context) || ""}`,
     "",
     "Selected text:",
     context.text,
@@ -503,14 +531,15 @@ function runSelectionAskAssistant(context = getSelectionServiceContext()) {
   ].filter(Boolean).join("\n");
   openAssistantAvoidingWindow(sourceWindowForAssistantContext(context));
   promptInput.focus();
-  setStatus(t("selection_sent_assistant"));
+  setStatus(tr("selection_sent_assistant"));
 }
 
+/** @param {any} [command] @param {any} [snapshot] */
 async function runSelectionServiceCommand(command, snapshot) {
   const context = snapshot || getSelectionServiceContext() || lastSelectionServiceContext;
   if (context?.isCurrent && !context.isCurrent()) return;
   if (command === "lookup") {
-    await ensureDictionaryHelpModule();
+    await window.AISystem6LazyLoader.ensureDictionaryHelpModule();
     if (context?.isCurrent && !context.isCurrent()) return;
     return lookupSelectionTerm(context);
   }
@@ -525,3 +554,21 @@ async function runSelectionServiceCommand(command, snapshot) {
   if (command === "chart") return makeClioChartForRange("selection", context);
   if (command === "slides") return makeClioStageDeckForRange("selection", context);
 }
+
+// Selection services' coordination surface (P4 pre-B/B6): the shared selection
+// context the route, DocMap, menus and clipboard call into, and the commands
+// they dispatch through it.
+window.AISystem6SelectionServices = Object.freeze({
+  getSearchProviderLabel,
+  updateSearchProviderLabels,
+  selectionLabelForContext,
+  textControlSelectionContext,
+  teachTextSelectionContext,
+  textControlContextFromElement,
+  elementSelectionContext,
+  readerSelectionContext,
+  getSelectionServiceContext,
+  rememberSelectionServiceContext,
+  runSelectionServiceCommand,
+});
+})();

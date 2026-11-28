@@ -18,11 +18,28 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("keyboard-shortcut-dispatch");
 
+// handleAction is private to actions.js, so the spy cannot stand in for it.
+// What a shortcut ends in is the command handler handleAction runs, and the
+// command registry is rebuilt from two sources: the action handler table and
+// the runtime's commands. The spy wraps both so every handler records its
+// action id before running, then bumps the runtime's command count so the
+// registry folds the wrapped handlers in. A command the desk currently greys
+// out never reaches its handler: handleAction reports the refusal instead, by
+// the same bare name every caller reads, so that call records the id too.
 function spyOnHandleAction(vmw) {
   vmw.run(`
     globalThis.__handleActionCalls = [];
-    globalThis.__originalHandleAction = handleAction;
-    handleAction = (...args) => { __handleActionCalls.push(args[0]); return __originalHandleAction(...args); };
+    const record = (id, handler) => (...args) => { __handleActionCalls.push(id); return handler(...args); };
+    const table = window.AISystem6Actions.getApplicationActionHandlers();
+    for (const [id, handler] of Object.entries(table)) table[id] = record(id, handler);
+    const realAnnounce = window.announceRefusedCommand;
+    window.announceRefusedCommand = (id, ...rest) => { __handleActionCalls.push(id); return realAnnounce(id, ...rest); };
+    const realRuntime = window.AISystem6Runtime;
+    window.AISystem6Runtime = {
+      ...realRuntime,
+      commandCount: () => realRuntime.commandCount() + 1,
+      forEachCommand: (visitor) => realRuntime.forEachCommand((command, id) => visitor(Object.freeze({ id: command.id, handler: record(id, command.handler), isAvailable: command.isAvailable }), id)),
+    };
   `);
   return () => vmw.run("__handleActionCalls");
 }

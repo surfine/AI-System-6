@@ -15,7 +15,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("cliocode-permission-commands");
@@ -304,11 +304,56 @@ function handler(mode, answers = [], extra = {}) {
 
 // --- 4. The card says why ----------------------------------------------------
 
-const client = read("apps/desktop/app/features/code.js");
-const codes = [...DANGER_CODES, "generic"];
-test.assert(codes.every((code) => new RegExp(`cliocode_danger_${code}: "`).test(client.split("zh: {")[0]) && new RegExp(`cliocode_danger_${code}: "`).test(client.split("zh: {")[1])),
-  "the ClioCode client has an English and a Chinese reason line for every danger code, and a generic one");
-test.assert(/card\.reason === "dangerous_command"/.test(client) && /danger: String\(event\.danger/.test(client), "the approval card shows the reason for a dangerous command from the event's danger code");
+// The shipped ClioCode window, booted on the real desk: the server's own
+// permission_request event (permissions.js builds it with these fields) goes
+// in, and what the writer reads on the card comes out. The page's
+// requestAnimationFrame is a real asynchronous one here (the harness's runs the
+// callback inline, which pins ClioCode's repaint frame).
+{
+  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const vmw = createAppBootVm();
+  await vmw.settleBoot();
+  const cardTexts = JSON.parse(await vmw.run(`(async () => {
+    window.requestAnimationFrame = (callback) => { Promise.resolve().then(callback); return 1; };
+    await AISystem6LazyLoader.ensureClioTalkAgentModule();
+    const cc = window.AISystem6ClioCode;
+    await cc.open();
+    cc.onEvent({ seq: 1, type: "status", state: "running", mode: "manual" });
+    const codes = ${JSON.stringify([...DANGER_CODES, "generic", "no_such_code_9"])};
+    const out = { en: {}, zh: {}, plain: "" };
+    let seq = 1;
+    const ask = (id, extra) => cc.onEvent({ seq: ++seq, type: "permission_request", toolCallId: id, action: "command", kind: "command", title: "bash", command: "git x", paths: [], host: "", sessionAllowed: false, ...extra });
+    const text = async (id) => {
+      for (let i = 0; i < 8; i++) await Promise.resolve();
+      return document.querySelector('[data-tool-call-id="' + id + '"]')?.textContent || "";
+    };
+    for (const code of codes) { ask("en-" + code, { reason: "dangerous_command", danger: code }); }
+    for (const code of codes) out.en[code] = await text("en-" + code);
+    ask("plain", { reason: "outside_sandbox_each_time", danger: "" });
+    out.plain = await text("plain");
+    document.documentElement.lang = "zh-CN";
+    for (const code of codes) { ask("zh-" + code, { reason: "dangerous_command", danger: code }); }
+    for (const code of codes) out.zh[code] = await text("zh-" + code);
+    return JSON.stringify(out);
+  })()`));
+  const reasonOf = (text, why) => text.split(why)[1] ?? "";
+  const reasons = (table, why) => Object.fromEntries(Object.entries(table).map(([code, text]) => [code, reasonOf(text, why).replace(/(Allow once|Reject|允许一次|拒绝).*$/s, "").trim()]));
+  const en = reasons(cardTexts.en, "Why you are asked:");
+  const zh = reasons(cardTexts.zh, "为什么问你：");
+  for (const code of DANGER_CODES) {
+    test.assert(/^[A-Za-z]/.test(en[code]) && !en[code].includes("cliocode_"), `the approval card for a ${code} command gives an English reason line`);
+    test.assert(/[\u4e00-\u9fff]/.test(zh[code]) && !zh[code].includes("cliocode_"), `the approval card for a ${code} command gives a Chinese reason line`);
+  }
+  test.assert(new Set(DANGER_CODES.map((code) => en[code])).size === DANGER_CODES.length && new Set(DANGER_CODES.map((code) => zh[code])).size === DANGER_CODES.length,
+    "every danger code has its own reason line in both languages");
+  test.assert(en.hard_reset.includes("discards uncommitted changes") && en.force_push.includes("force-pushes") && zh.hard_reset.includes("丢掉未提交的修改"),
+    "the reason line names the rule that matched the event's danger code");
+  test.assert(en.generic === en.no_such_code_9 && zh.generic === zh.no_such_code_9 && !DANGER_CODES.some((code) => en[code] === en.generic),
+    "an unknown or empty danger code gets the generic reason line, which no real code shares");
+  test.assert(en.generic.length > 0 && zh.generic.length > 0, "the generic reason line exists in English and Chinese");
+  test.assert(!cardTexts.plain.includes("Why you are asked") && cardTexts.plain.includes("ClioCode asks to"),
+    "a card that is not about a dangerous command shows no danger reason");
+}
 
 fs.rmSync(scratch, { recursive: true, force: true });
 test.finish();

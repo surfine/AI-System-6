@@ -14,12 +14,14 @@
 // mount rather than hanging the suite with it.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("application-mount-reentry");
 const source = read("app/core/runtime.js");
 
-const context = vm.createContext({ console, window: {}, document: {}, performance: { now: () => 0 } });
+const context = vm.createContext({ console, window: {}, document: {}, performance: { now: () => 0 } })
+installTrBridge(context);;
 vm.runInContext(source, context);
 const runtime = context.window.AISystem6Runtime;
 test.assert(typeof runtime?.mountApplication === "function", "the runtime still mounts applications");

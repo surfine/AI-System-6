@@ -40,7 +40,7 @@ test.assert(reopenHidden(), "the Apple menu offers no Show Writing Flow while th
 // The desk's single [data-action] delegate dispatches the press; the boot VM
 // does not bubble synthetic clicks to document, so the contract presses the
 // action the button names.
-const pressTitleRow = (selector) => vmw.context.handleAction(vmw.run(`document.querySelector(${JSON.stringify(selector)}).dataset.action`));
+const pressTitleRow = (selector) => vmw.context.AISystem6Actions.handleAction(vmw.run(`document.querySelector(${JSON.stringify(selector)}).dataset.action`));
 await pressTitleRow(".spine-close-box");
 test.assert(panelHas("is-closed"), "the close box closes the Writing Flow");
 test.assert(!panelHas("is-shaded"), "closing does not shade it: the two verbs stay two");
@@ -56,7 +56,7 @@ test.assert(!reopenHidden(), "with the Apple menu row showing after the restore 
 
 // 4. The way back works from an era that has no close box of its own.
 await vmw.context.AISystem6Theme.applyTheme("classic", { announce: false, persist: false });
-await vmw.context.handleAction("show-writing-flow");
+await vmw.context.AISystem6Actions.handleAction("show-writing-flow");
 test.assert(!panelHas("is-closed"), "Show Writing Flow brings the palette back in Classic, an era with no close box");
 test.assert(reopenHidden(), "and the row goes away again");
 

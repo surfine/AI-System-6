@@ -1,8 +1,9 @@
+// @ts-check
 /* ClioWorks N14 (UI half): the 送审 dialog (TeachText File › 送审…) and the
  * 回稿 windoid (Review Desk Commands › 回稿…). The engine — round naming,
  * manuscript cleaning, paragraph alignment — is vendor/clioworks-v3/
  * manuscript-roundtrip.js, which loads first in the same loader
- * (config.js ensureManuscriptRoundTripModule); this file holds no model code.
+ * (config.js window.AISystem6LazyLoader.ensureManuscriptRoundTripModule); this file holds no model code.
  *
  * What the two surfaces do, and deliberately stop at:
  *  - 送审 asks 送给谁, names the round from the 来回 folder's own files, shows
@@ -33,9 +34,16 @@
   const RECIPIENT_KEY = 'ai-system6-roundtrip-recipient';
   const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-  const tr = (key, ...args) => (typeof root.t === 'function' ? root.t(key, ...args) : key);
-  const status = (text) => { if (typeof setStatus === 'function') setStatus(text); };
+  /** @param {string} key @param {...any} args @returns {string} */
+  const tr = (key, ...args) => (typeof root.tr === 'function' ? root.tr(key, ...args) : key);
+  const status = (/** @type {any} */ text) => { if (typeof setStatus === 'function') setStatus(text); };
 
+  /**
+   * @param {any} [tag]
+   * @param {any} [props]
+   * @param {any} [children]
+   * @returns {any}
+   */
   function h(tag, props = {}, children = []) {
     const node = document.createElement(tag);
     for (const [key, value] of Object.entries(props)) {
@@ -44,7 +52,7 @@
       else if (key === 'dataset') Object.assign(node.dataset, value);
       else node.setAttribute(key, value === true ? '' : String(value));
     }
-    for (const child of [].concat(children)) if (child != null) node.append(child.nodeType ? child : document.createTextNode(String(child)));
+    for (const child of /** @type {any[]} */ ([]).concat(children)) if (child != null) node.append(child.nodeType ? child : document.createTextNode(String(child)));
     return node;
   }
 
@@ -54,19 +62,27 @@
     return typeof activeProjectId !== 'undefined' ? activeProjectId : '';
   }
 
+  /**
+   * @param {any} [projectId]
+   * @returns {any}
+   */
   function roundFolder(projectId) {
     const folders = typeof chatFolders !== 'undefined' && Array.isArray(chatFolders) ? chatFolders : [];
-    const display = (value) => (typeof displayFolderName === 'function' ? displayFolderName(value) : value);
-    return folders.find((folder) => folder && folder.projectId === projectId && !folder.parentId
+    const display = (/** @type {any} */ value) => (typeof window.AISystem6ProjectDisk.displayFolderName === 'function' ? window.AISystem6ProjectDisk.displayFolderName(value) : value);
+    return folders.find((/** @type {any} */ folder) => folder && folder.projectId === projectId && !folder.parentId
       && (String(folder.name || '') === ENGINE.ROUND_FOLDER_NAME
         || String(display(folder.name) || '') === ENGINE.ROUND_FOLDER_NAME)) || null;
   }
 
+  /**
+   * @param {any} [projectId]
+   * @returns {any}
+   */
   function roundFolderFiles(projectId) {
     const folder = roundFolder(projectId);
     if (!folder) return [];
     return (typeof chatFiles !== 'undefined' && Array.isArray(chatFiles) ? chatFiles : [])
-      .filter((file) => file && file.projectId === projectId && file.folderId === folder.id);
+      .filter((/** @type {any} */ file) => file && file.projectId === projectId && file.folderId === folder.id);
   }
 
   function currentManuscript() {
@@ -80,14 +96,19 @@
 
   /* ------------------------------------------------------------- 送审 dialog */
 
+  /** @type {any} */
   let sendDialog = null;
 
+  /**
+   * @param {any} [dialog]
+   * @returns {any}
+   */
   function applyLanguageToDialog(dialog) {
     if (typeof translateWithin === 'function') {
       translateWithin(dialog);
       return;
     }
-    dialog.querySelectorAll('[data-i18n]').forEach((element) => { element.textContent = tr(element.dataset.i18n); });
+    dialog.querySelectorAll('[data-i18n]').forEach((/** @type {any} */ element) => { element.textContent = tr(element.dataset.i18n); });
   }
 
   function ensureSendDialog() {
@@ -150,7 +171,7 @@
     }
     const projectId = activeProjectIdOf();
     const folderFiles = roundFolderFiles(projectId);
-    const folderNames = folderFiles.map((file) => String(file.name || ''));
+    const folderNames = folderFiles.map((/** @type {any} */ file) => String(file.name || ''));
     const sources = typeof buildSourceBibliography === 'function' ? buildSourceBibliography(manuscript.markdown) : [];
     const plan = ENGINE.planSendReview({
       markdown: manuscript.markdown,
@@ -165,7 +186,7 @@
     const recipientInput = dialog.querySelector('#roundtrip-recipient');
     recipientInput.value = lastRecipient;
     const previousFile = plan.previousRound
-      ? folderFiles.find((file) => String(file.name || '') === ENGINE.sendFileName(plan.title, plan.previousRound))
+      ? folderFiles.find((/** @type {any} */ file) => String(file.name || '') === ENGINE.sendFileName(plan.title, plan.previousRound))
       : null;
     const previousDate = previousFile?.createdAt ? String(previousFile.createdAt).slice(5, 10) : '';
     dialog.querySelector('#roundtrip-round-label').textContent = tr('roundtrip_send_round', plan.round);
@@ -195,7 +216,7 @@
     if (typeof closeMenus === 'function') closeMenus();
     document.body.classList.add('has-system-modal');
     if (typeof modalScrim !== 'undefined' && modalScrim) modalScrim.classList.remove('is-hidden');
-    const choice = await new Promise((resolve) => {
+    const choice = await new Promise((/** @type {any} */ resolve) => {
       const settle = () => {
         dialog.onclose = null;
         document.body.classList.remove('has-system-modal');
@@ -230,13 +251,18 @@
    * preview), store it in 来回, and download only after the store confirmed.
    * word-export.js is used as-is; nothing here edits it.
    */
+  /**
+   * @param {any} [plan]
+   * @param {any} [recipient]
+   * @returns {Promise<any>}
+   */
   async function sendReviewDocument(plan, recipient) {
     const projectId = activeProjectIdOf();
     if (!projectId || typeof getActiveProject !== 'function' || !getActiveProject()) {
       status(tr('no_project_mounted'));
       return false;
     }
-    if (typeof ensureWordExportModule === 'function') await ensureWordExportModule();
+    if (typeof window.AISystem6LazyLoader.ensureWordExportModule === 'function') await window.AISystem6LazyLoader.ensureWordExportModule();
     const word = root.AISystem6WordExport;
     if (!word || typeof parseMarkdownDocument !== 'function') {
       status(tr('roundtrip_send_failed'));
@@ -246,16 +272,17 @@
     const inspection = word.inspectWordDocumentStructure(model.tokens);
     if (!inspection.ok) {
       status(tr('word_export_refused') + ' '
-        + inspection.problems.map((problem) => tr(`word_export_problem_${problem.code}`, problem.detail)).join('；'));
+        + inspection.problems.map((/** @type {any} */ problem) => tr(`word_export_problem_${problem.code}`, problem.detail)).join('；'));
       return false;
     }
     // N8: replies the writer left on a 回稿 and that round has not yet carried
     // back ride the existing findings pipeline as Word comments (word-export's
     // own renderer; nothing here builds a second one). A reply the pipeline
     // cannot anchor is reported by its plan and stays pending on the record.
+    /** @type {any[]} */
     let replyFindings = [];
     try {
-      if (typeof ensureRoundtripReviewModule === 'function') await ensureRoundtripReviewModule();
+      if (typeof window.AISystem6LazyLoader.ensureRoundtripReviewModule === 'function') await window.AISystem6LazyLoader.ensureRoundtripReviewModule();
       replyFindings = root.AISystem6RoundtripReview?.pendingReplyFindings?.() || [];
     } catch (error) { /* replies ride only when the 回稿 tab's module can load */ }
     // buildWordDocumentPackage answers { parts, comments }; the package is
@@ -274,6 +301,7 @@
       status(tr('roundtrip_send_failed'));
       return false;
     }
+    /** @type {any} */
     let item = null;
     try {
       item = await store.createProjectDocument({
@@ -305,8 +333,8 @@
     // skipped ones (an anchor the manuscript no longer holds) stay pending on
     // the 回稿 record, visibly waiting for the writer.
     if (replyFindings.length) {
-      const skippedNotes = new Set((built.comments?.skipped || []).map((entry) => String(entry.note || '')));
-      const carried = replyFindings.map((finding) => String(finding.note || '')).filter((note) => note && !skippedNotes.has(note));
+      const skippedNotes = new Set((built.comments?.skipped || []).map((/** @type {any} */ entry) => String(entry.note || '')));
+      const carried = replyFindings.map((/** @type {any} */ finding) => String(finding.note || '')).filter((/** @type {any} */ note) => note && !skippedNotes.has(note));
       root.AISystem6RoundtripReview?.markRepliesCarried?.(item.name, carried);
     }
     status(tr('roundtrip_send_saved', item.name, recipient));
@@ -315,15 +343,21 @@
 
   /* ------------------------------------------------------- 回稿 import windoid */
 
+  /** @type {any} */
   let windoid = null;   // { handle, pairing, file, busy, summary, failure, record }
 
   // The Quire adapter reads the .docx the other side changed; odf-import.js's
   // on-demand script pattern loads it (the adapter owns its codec list).
   // quire-review.js rides along so revisions() is there to count the other
   // side's tracked changes — its own loader may never have run on the desk.
+  /** @type {any} */
   let quirePromise = null;
+  /**
+   * @param {any} [src]
+   * @returns {any}
+   */
   function loadScript(src) {
-    return new Promise((resolve, reject) => {
+    return new Promise((/** @type {any} */ resolve, /** @type {any} */ reject) => {
       const el = document.createElement('script');
       el.src = src;
       el.onload = () => resolve();
@@ -339,7 +373,7 @@
       if (!root.ClioWorksQuireReview) await loadScript('app/vendor/clioworks-v3/quire-review.js');
       await root.ClioWorksQuireAdapter.loadCodec();
       return root.ClioWorksQuireAdapter;
-    })().catch((error) => {
+    })().catch((/** @type {any} */ error) => {
       quirePromise = null;
       throw error;
     });
@@ -350,6 +384,7 @@
     return document.querySelector('.window[data-window="reviewDesk"] .review-desk-pane');
   }
 
+  /** @param {any} host @param {{ title?: any, onClose?: any }} options @returns {any} */
   function createWindoid(host, { title, onClose }) {
     // The shared windoid frame (styles/84-windoid.css): title bar, close box,
     // body — the same shape clio-write.js draws for its own windoids.
@@ -380,6 +415,7 @@
     const handle = {
       root: rootEl,
       body,
+      /** @param {any} text */
       setTitle(text) { titleEl.textContent = text; rootEl.setAttribute('aria-label', text); },
       place,
       close() {
@@ -392,7 +428,7 @@
       },
     };
     closeBox.addEventListener('click', () => handle.close());
-    rootEl.addEventListener('keydown', (event) => {
+    rootEl.addEventListener('keydown', (/** @type {any} */ event) => {
       if (event.key === 'Escape' && !event.isComposing) {
         event.stopPropagation();
         handle.close();
@@ -403,15 +439,19 @@
   }
 
   /** The round a 回稿 would answer now: the latest same-title send in 来回. */
+  /**
+   * @param {any} [projectId]
+   * @returns {any}
+   */
   function currentPairing(projectId) {
     const manuscript = currentManuscript();
     if (!manuscript) return { title: '', send: null, reason: 'no-manuscript' };
     const title = ENGINE.manuscriptTitle(manuscript.markdown, manuscript.name);
     const files = roundFolderFiles(projectId);
-    const names = files.map((file) => String(file.name || ''));
+    const names = files.map((/** @type {any} */ file) => String(file.name || ''));
     const send = ENGINE.latestSendRound(names, title);
     if (!send) return { title, send: null, reason: 'no-send-round' };
-    const item = files.find((file) => String(file.name || '') === send.name) || null;
+    const item = files.find((/** @type {any} */ file) => String(file.name || '') === send.name) || null;
     return { title, send: { ...send, item }, reason: '' };
   }
 
@@ -464,7 +504,7 @@
 
   /** Commands › 回稿…: raise the windoid on the Review Desk it belongs to. */
   function openReturnImport() {
-    if (typeof openWindow === 'function') openWindow('reviewDesk');
+    if (typeof window.AISystem6WindowManager.openWindow === 'function') window.AISystem6WindowManager.openWindow('reviewDesk');
     const host = reviewDeskHost();
     if (!host || !ENGINE) return false;
     const projectId = activeProjectIdOf();
@@ -547,7 +587,7 @@
       status(session.summary);
     } catch (error) {
       console.warn('AI System 6: importing the return document failed.', error);
-      session.failure = tr('roundtrip_return_failed', String(error && error.message || error));
+      session.failure = tr('roundtrip_return_failed', String(error && /** @type {any} */ (error).message || error));
     } finally {
       session.busy = false;
       // The close box may have closed the windoid mid-read; its handle is
@@ -558,22 +598,32 @@
 
   /* ------------------------------------------- 回稿 file: say what it is first */
 
+  /** @type {any} */
   let explainer = null; // { handle }
 
   /** Counts the stored record holds for this file; null when it holds none. */
+  /**
+   * @param {any} [item]
+   * @returns {any}
+   */
   function recordCounts(item) {
     const project = typeof getActiveProject === 'function' ? getActiveProject() : null;
     const record = project && project.roundTrip;
     if (!record || record.fileId !== item.id || !Array.isArray(record.rows)) return null;
     return {
       who: String(record.recipient || '').trim(),
-      changed: record.rows.filter((row) => row.kind !== 'same').length,
-      comments: record.rows.reduce((sum, row) => sum + (Array.isArray(row.comments) ? row.comments.length : 0), 0)
+      changed: record.rows.filter((/** @type {any} */ row) => row.kind !== 'same').length,
+      comments: record.rows.reduce((/** @type {any} */ sum, /** @type {any} */ row) => sum + (Array.isArray(row.comments) ? row.comments.length : 0), 0)
         + (Array.isArray(record.unplacedComments) ? record.unplacedComments.length : 0),
     };
   }
 
   /** Read both files when no record names this one (an older round). */
+  /**
+   * @param {any} [item]
+   * @param {any} [sendItem]
+   * @returns {Promise<any>}
+   */
   async function readCounts(item, sendItem) {
     if (!sendItem || !item.nativeDocumentId || !sendItem.nativeDocumentId) return null;
     try {
@@ -600,6 +650,10 @@
    * the writing one (ruling D3). The desk shows the stored record, so only a
    * 回稿 that record holds is compared — never another round in its place.
    */
+  /**
+   * @param {any} [item]
+   * @returns {Promise<any>}
+   */
   async function openComparison(item) {
     if (!item || !recordCounts(item)) return { ok: false };
     const fromDesktop = typeof workspaceProfile !== 'undefined' && workspaceProfile === workspaceProfileDesktop
@@ -616,13 +670,18 @@
    * own date know, how much changed — then two roads: just look in ClioWrite
    * (open(), the old behaviour) or compare in the Review Desk.
    */
+  /**
+   * @param {any} [item]
+   * @param {any} [open]
+   * @returns {Promise<any>}
+   */
   async function explainReturn(item, open) {
     const parsed = ENGINE && ENGINE.parseRoundName(item && item.name);
     const pane = document.querySelector('.window.is-active:not(.is-hidden) .window-pane') || reviewDeskHost();
     if (!parsed || parsed.kind !== 'return' || !pane) return open({});
     const files = roundFolderFiles(item.projectId || activeProjectIdOf());
     const sendName = ENGINE.sendFileName(parsed.title, parsed.round);
-    const sendItem = files.find((file) => String(file.name || '') === sendName) || null;
+    const sendItem = files.find((/** @type {any} */ file) => String(file.name || '') === sendName) || null;
     const held = recordCounts(item);
     const counts = held || await readCounts(item, sendItem);
     if (explainer) explainer.handle.close();
@@ -631,7 +690,7 @@
       onClose: () => { if (explainer && explainer.handle === handle) explainer = null; },
     });
     explainer = { handle };
-    const dateOf = (file) => (file && file.createdAt ? String(file.createdAt).slice(5, 10) : '');
+    const dateOf = (/** @type {any} */ file) => (file && file.createdAt ? String(file.createdAt).slice(5, 10) : '');
     handle.body.append(
       h('p', { class: 'windoid-note', text: tr('roundtrip_explainer_answers', parsed.title, parsed.round, dateOf(sendItem)) }),
       h('p', { class: 'windoid-note', text: tr('roundtrip_explainer_returned', counts ? counts.who : '', dateOf(item)) }),
@@ -661,4 +720,4 @@
     closeReturnImport() { if (windoid) windoid.handle.close(); },
   });
   root.AISystem6ManuscriptRoundTripUILoaded = true;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(/** @type {any} */ (typeof window !== 'undefined' ? window : globalThis));

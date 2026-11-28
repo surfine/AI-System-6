@@ -40,9 +40,12 @@ test("legacy open param still works", () => {
   assert.equal(parsed.open.command, "open-micropolis");
 });
 
-test("go short-link handler redirects known routes and rejects others", () => {
+test("go short-link handler redirects known routes and rejects others", async () => {
   const { handleGoRedirect } = require(`${repoRoot}apps/server/server/routes/go.js`);
-  const run = (url) => {
+  // The handler awaits its short-link lookup before it answers, so the stub
+  // has to be driven through the promise; reading writeHead synchronously saw
+  // status 0 for every route.
+  const run = async (url) => {
     let status = 0;
     let location = "";
     const res = {
@@ -52,22 +55,22 @@ test("go short-link handler redirects known routes and rejects others", () => {
       },
       end() {},
     };
-    handleGoRedirect({ url }, res);
+    await handleGoRedirect({ url }, res);
     return { status, location };
   };
-  assert.deepEqual(run("/go/endfield-terminal?mode=fullscreen"), {
+  assert.deepEqual(await run("/go/endfield-terminal?mode=fullscreen"), {
     status: 302,
     location: "/?launch=endfield-terminal&mode=fullscreen",
   });
-  assert.deepEqual(run("/go/disks"), { status: 302, location: "/?launch=disks" });
-  assert.equal(run("/go/bogus").status, 404);
+  assert.deepEqual(await run("/go/disks"), { status: 302, location: "/?launch=disks" });
+  assert.equal((await run("/go/bogus")).status, 404);
   // 潮汐信笺 links from aaronlau.me carry a post, a block and ask=1, and nothing else.
-  assert.deepEqual(run("/go/aaron-blog?post=iphone-air-165&p=3&ask=1&x=1"), {
+  assert.deepEqual(await run("/go/aaron-blog?post=iphone-air-165&p=3&ask=1&x=1"), {
     status: 302,
     location: "/?launch=aaron-blog&post=iphone-air-165&p=3&ask=1",
   });
-  assert.equal(run("/go/aaron-blog?post=%3Cscript%3E&p=3").location, "/?launch=aaron-blog");
-  assert.equal(run("/go/aaron-blog?post=long-x&p=abc").location, "/?launch=aaron-blog&post=long-x");
+  assert.equal((await run("/go/aaron-blog?post=%3Cscript%3E&p=3")).location, "/?launch=aaron-blog");
+  assert.equal((await run("/go/aaron-blog?post=long-x&p=abc")).location, "/?launch=aaron-blog&post=long-x");
 });
 
 test("an aaron-blog launch names the post, the block and whether to ask", () => {

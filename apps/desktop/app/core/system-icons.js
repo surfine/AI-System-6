@@ -1,9 +1,11 @@
+// @ts-check
 // Core module: unified 1-bit system icons.
 
 // Loaded before feature modules as a classic script; shares the AI System 6 global scope.
 
 
 
+/** @param {any} [value] */
 function systemIconEscape(value) {
   return String(value || "")
     .replace(/&/g, "&amp;")
@@ -17,6 +19,7 @@ function systemIconEscape(value) {
 // coordinates only, so they stay on the pixel grid when drawn at 16px.
 // Both themes share these exact paths; Liquid Glass changes the button
 // material around them, never the glyph.
+/** @type {any} */
 const transportIconPaths = {
   play: `
     <path class="classic-ink" d="M10 6l16 10-16 10z" />
@@ -77,6 +80,7 @@ const nativeSystem6FinderIconPaths = {
   `,
 };
 
+/** @type {any} */
 const systemIconPaths = {
   ...transportIconPaths,
   ...nativeSystem6FinderIconPaths,
@@ -219,6 +223,7 @@ const systemIconPaths = {
   oneMoreTune: `<path d="M8 6h4v20H8zM13 4h12v24H13zM16 22V11l7-2v11"/><circle class="classic-ink" cx="16" cy="22" r="2.3"/><circle class="classic-ink" cx="23" cy="20" r="2.3"/>`,
   oneMoreTake: `<path d="M5 13h22v14H5zM5 13l1-6 21-3 1 6M9 6.5l3 5M15 5.6l3 5M21 4.8l3 5"/><path class="classic-ink" d="M5 13h22v3H5z"/>`,
   joyride: `<path d="M3 21h26M5 18v-4l4-1 4-5h9l4 5 3 1v4zM13 13h11"/><circle cx="10" cy="19" r="3"/><circle class="classic-ink" cx="23" cy="19" r="3"/><path d="M6 25h5M15 25h4M23 25h5"/>`,
+  typecycle: `<path d="M8 22h8l-2-10zM14 12h8l-6 10M22 12l2 10M14 12v-2M12 10h4M22 12V8h4"/><circle cx="8" cy="22" r="6"/><circle cx="24" cy="22" r="6"/><path class="classic-ink" d="M2 6h8v8H2z"/>`,
   rootline: `<path d="M4 18h10l8-8h6M14 28V18"/><circle cx="4" cy="18" r="2"/><circle cx="28" cy="10" r="2"/><circle cx="14" cy="28" r="2"/><circle cx="14" cy="18" r="2"/><circle class="classic-ink" cx="22" cy="10" r="3.5"/>`,
   mingwen: `<path d="M5 8h22v16H5z"/><path d="M5 8l11 9 11-9"/><path class="classic-ink" d="M17 20l9-5 2 3-9 5-4 1z"/>`,
   liquidCover: `
@@ -261,6 +266,13 @@ const systemIconPaths = {
     <rect x="19" y="10" width="3" height="3" />
     <rect x="10" y="19" width="3" height="3" />
     <rect x="19" y="19" width="3" height="3" />
+  `,
+  // A user app with no icon of its own: one window over a table of contents,
+  // the same generic application the System 6 Finder drew.
+  userApp: `
+    <path d="M6 8h20v18H6z" />
+    <path d="M6 13h20M9 8V6h6l2 2h7" />
+    <path d="M11 18h10M11 22h7" />
   `,
   systemFile: `
     <path d="M5 10h22v17H5z" />
@@ -429,6 +441,7 @@ const systemIconPaths = {
   `,
 };
 
+/** @type {any} */
 const classicPlusSystemIconPaths = {
   ...nativeSystem6FinderIconPaths,
   /* Custom route/application objects use one Classic drawing grammar:
@@ -550,6 +563,10 @@ const classicPlusSystemIconPaths = {
     <path d="M3 3h26v26H3zM16 3v26M3 16h26" />
     <path class="classic-ink" d="M7 7h5v5H7zM20 7h5v5h-5zM7 20h5v5H7zM20 20h5v5h-5z" />
   `,
+  userApp: `
+    <path d="M3 7h26v22H3zM3 12h26M7 4h7l3 3h10" />
+    <path class="classic-ink" d="M9 17h14v2H9zM9 22h9v2H9zM9 7h3v3H9z" />
+  `,
   systemFile: `
     <path d="M5 10h22v17H5zM11 6h10v4H11zM9 14h14v9H9z" />
     <path d="M12 17h8M12 20h8" />
@@ -636,6 +653,7 @@ const classicPlusSystemIconPaths = {
 // read the desk in a consistent 1-bit glyph language across appearances.
 let classicLineArtEverywhereEnabled = false;
 
+/** @param {any} [enabled] */
 function setClassicLineArtEverywhere(enabled) {
   classicLineArtEverywhereEnabled = Boolean(enabled);
 }
@@ -644,6 +662,7 @@ function classicLineArtEverywhere() {
   return classicLineArtEverywhereEnabled;
 }
 
+/** @param {any} [iconId] */
 function normalizeSystemIconId(iconId) {
   const raw = String(iconId || "").trim();
   return systemIconPaths[raw] || completeEraSystemIconIds.has(raw) ? raw : "document";
@@ -658,7 +677,7 @@ const completeEraSystemIconIds = new Set(("startupDisk hardDisk folder document 
   + "cmfStudio soundscape scrapbook systemFolder helpFolder importUtility controlPanel chooser systemHelp dictionary "
   + "teachText writingDemo chatFile chatImport systemStatus contextPanel rebuildArticle bureaucracyMeme "
   + "endfieldTerminal documents alias systemFile multiFinderApp daHandler writingBell trashFull control localModel "
-  + "controlStrip imagePromptStudio micropolis openttd doom lightroom bonsaiCity clioPaint clioProject oneMoreTune rootline joyride mingwen clioWrite").split(" "));
+  + "controlStrip imagePromptStudio micropolis openttd doom lightroom bonsaiCity clioPaint clioProject oneMoreTune rootline joyride mingwen clioWrite typecycle").split(" "));
 const supplementarySystemIconIds = new Set("clioPaint clioProject oneMoreTune".split(" "));
 // NeXTSTEP's own objects. The three applications above are "supplementary" to
 // Classic; these are the objects and system applications the era really drew
@@ -676,11 +695,12 @@ const nextstepCoreSystemIconIds = new Set((
   + "rebuildArticle bureaucracyMeme endfieldTerminal "
   + "clioStage clioChart liquidCover cmfStudio soundscape multiFinderApp "
   + "cloudModel cloudModelOff timeMachine systemStatus contextPanel daHandler "
-  + "writingBell control localModel controlStrip imagePromptStudio micropolis openttd doom lightroom bonsaiCity rootline joyride mingwen clioWrite"
+  + "writingBell control localModel controlStrip imagePromptStudio micropolis openttd doom lightroom bonsaiCity rootline joyride mingwen clioWrite typecycle"
 ).split(" "));
 // rootline, joyride and mingwen joined the canonical family, so every id in
 // the vocabulary paints its own era art instead of a Classic glyph substitute.
-const liquidGlassRoundedRectIconIds = new Set(("finderApp assistant writingStudio cloudModel cloudModelOff reviewDesk searcher reader timeMachine docMap clioStage clioChart liquidCover cmfStudio soundscape scrapbook importUtility controlPanel chooser systemHelp dictionary teachText chatImport systemStatus contextPanel rebuildArticle bureaucracyMeme endfieldTerminal multiFinderApp daHandler writingBell control localModel controlStrip clioPaint clioProject oneMoreTune rootline joyride mingwen clioWrite").split(" "));
+const liquidGlassRoundedRectIconIds = new Set(("finderApp assistant writingStudio cloudModel cloudModelOff reviewDesk searcher reader timeMachine docMap clioStage clioChart liquidCover cmfStudio soundscape scrapbook importUtility controlPanel chooser systemHelp dictionary teachText chatImport systemStatus contextPanel rebuildArticle bureaucracyMeme endfieldTerminal multiFinderApp daHandler writingBell control localModel controlStrip clioPaint clioProject oneMoreTune rootline joyride mingwen clioWrite typecycle").split(" "));
+/** @param {any} [iconId] */
 function liquidGlassIconUsesRoundedRect(iconId) {
   return liquidGlassRoundedRectIconIds.has(iconId);
 }
@@ -702,12 +722,14 @@ const platinumCoreSystemIconIds = new Set([...completeEraSystemIconIds, "clipboa
 // inline SVG rather than in the CSS bundle the build stamps. Without the build
 // stamp a release that redraws an icon leaves returning visitors on the old
 // bytes for as long as the asset cache lives.
+/** @param {any} [path] */
 function systemIconAssetUrl(path) {
   const build = window.AISystem6Config?.getAppBuildInfo?.().build;
   return build ? `${path}?v=${encodeURIComponent(build)}` : path;
 }
 
 // Shared opt-in line art for all application ids; transport remains a UI glyph.
+/** @param {any} [iconId] */
 function classicLineArtImage(iconId) {
   if (!completeEraSystemIconIds.has(iconId)) return "";
   const stem = systemIconEscape(iconId);
@@ -715,6 +737,7 @@ function classicLineArtImage(iconId) {
   return `<image class="sys-icon-era-raster" href="${art}" x="0" y="0" width="32" height="32" preserveAspectRatio="xMidYMid meet" />`;
 }
 
+/** @param {any} [iconId] @param {any} [sourceSize] */
 function classicSystemIconArt(iconId, sourceSize) {
   if (!completeEraSystemIconIds.has(iconId)) return "";
   const stem = systemIconEscape(iconId);
@@ -744,6 +767,7 @@ const classicReverseFilterId = "sys-icon-classic-reverse";
 
 // The tests load this painter in a bare vm context to read its vocabulary, so
 // neither the default nor the boot call may touch `document` unguarded.
+/** @param {any} [root] */
 function ensureClassicReverseFilter(root) {
   const fallback = typeof document === "undefined" ? null : document;
   const target = root ?? fallback;
@@ -759,6 +783,7 @@ function ensureClassicReverseFilter(root) {
   doc.body.append(host);
 }
 
+/** @param {any} [iconId] @param {any} [sourceSize] */
 function platinumCoreSystemIconArt(iconId, sourceSize) {
   if (classicLineArtEverywhere()) {
     const lineArt = classicLineArtImage(iconId);
@@ -776,6 +801,7 @@ function platinumCoreSystemIconArt(iconId, sourceSize) {
   return `<image${rasterClass} href="${systemIconAssetUrl(`assets/themes/platinum/${file}`)}" x="0" y="0" width="32" height="32" preserveAspectRatio="xMidYMid meet" />`;
 }
 
+/** @param {any} [era] @param {any} [iconId] @param {any} [sourceSize] */
 function completeEraRasterSystemIconArt(era, iconId, sourceSize) {
   // Transport controls are shared 1-bit UI glyphs rather than members of the
   // 56-object application family. Keep them present in every modern theme
@@ -792,6 +818,7 @@ function completeEraRasterSystemIconArt(era, iconId, sourceSize) {
   return `<image class="sys-icon-era-raster" href="${systemIconAssetUrl(file)}" x="0" y="0" width="32" height="32" preserveAspectRatio="xMidYMid meet" />`;
 }
 
+/** @param {any} [iconId] @param {any} [sourceSize] */
 function liquidGlassSystemIconArt(iconId, sourceSize = 32) {
   if (transportIconPaths[iconId]) return transportIconPaths[iconId];
   if (classicLineArtEverywhere()) {
@@ -812,6 +839,7 @@ function liquidGlassSystemIconArt(iconId, sourceSize = 32) {
   return `<image${rasterClass} href="${systemIconAssetUrl(`assets/themes/liquid-glass/${file}`)}" x="0" y="0" width="32" height="32" preserveAspectRatio="xMidYMid meet" />`;
 }
 
+/** @param {any} [options] */
 function systemIconUsesSmallSource(options = {}) {
   if (Number(options.sourceSize) === 16) return true;
   if (typeof options.size === "number") return options.size <= 22;
@@ -823,6 +851,7 @@ function systemIconDevicePixelRatio() {
   return Number.isFinite(ratio) && ratio > 0 ? Math.min(ratio, 3) : 1;
 }
 
+/** @param {any} [options] @param {any} [compactSourceSize] */
 function systemIconDisplaySize(options = {}, compactSourceSize = 32) {
   const requested = Number(options.displaySize);
   if (Number.isFinite(requested) && requested > 0) return requested;
@@ -837,6 +866,7 @@ function systemIconDisplaySize(options = {}, compactSourceSize = 32) {
   return Number(compactSourceSize) === 16 ? 17 : 34;
 }
 
+/** @param {any} [options] @param {any} [compactSourceSize] @param {any} [tiers] */
 function systemIconModernSourceSize(options = {}, compactSourceSize = 32, tiers = [16, 32, 128]) {
   const requested = Number(options.modernSourceSize);
   if ([16, 32, 64, 128].includes(requested)) return requested;
@@ -846,9 +876,10 @@ function systemIconModernSourceSize(options = {}, compactSourceSize = 32, tiers 
   // keeps a 17 px menu icon on the authored 16/32 compact artwork while
   // preventing Finder, list and welcome icons from being enlarged past their
   // physical source pixels on Retina displays.
-  return tiers.find((size) => size >= requiredPixels * 0.9) || 128;
+  return tiers.find((/** @type {any} */ size) => size >= requiredPixels * 0.9) || 128;
 }
 
+/** @param {any} [iconId] @param {any} [options] */
 function systemIconSvg(iconId, options = {}) {
   const id = normalizeSystemIconId(iconId);
   const sourceSize = systemIconUsesSmallSource(options) ? 16 : 32;
@@ -881,6 +912,7 @@ function systemIconSvg(iconId, options = {}) {
   return `<svg class="sys-icon-svg${maskClass}${platinumClass}${liquidShapeClass}" data-classic-source-size="${sourceSize}" data-platinum-source-size="${platinumSourceSize}" data-modern-display-size="${modernDisplaySize}" data-modern-source-size="${independentSourceSize}" viewBox="0 0 32 32" focusable="false" aria-hidden="true"><g class="sys-icon-classic">${paths}</g><g class="sys-icon-platinum-core">${platinumArt}</g><g class="sys-icon-aqua">${aquaArt}</g><g class="sys-icon-snow-leopard">${snowArt}</g><g class="sys-icon-yosemite">${yosemiteArt}</g><g class="sys-icon-liquid">${liquidPaths}</g>${independent ? `<g class="sys-icon-${era}">${eraArt}</g>` : ""}</svg>`;
 }
 
+/** @param {any} [iconId] @param {any} [options] */
 function renderSystemIcon(iconId, options = {}) {
   const id = normalizeSystemIconId(iconId);
   const size = options.size || "mini";
@@ -892,7 +924,7 @@ function hydrateSystemIcons(root = document) {
   // Every classic icon carries a reversed layer that is only a reference until
   // this exists, so the definition is in place before the first hydrate paints.
   ensureClassicReverseFilter(root);
-  root.querySelectorAll("[data-system-icon]").forEach((item) => {
+  root.querySelectorAll("[data-system-icon]").forEach((/** @type {any} */ item) => {
     item.classList.add("sys-icon");
     const useSmallSource = item.matches([
       ".sys-icon-mini",

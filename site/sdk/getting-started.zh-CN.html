@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>入门 · AI System 6 App SDK</title>
+<link rel="canonical" href="https://aisystem6.aaronlau.me/sdk/getting-started.zh-CN">
+<link rel="alternate" type="text/markdown" href="getting-started.zh-CN.md">
+<link rel="alternate" hreflang="en" href="getting-started.html">
+<link rel="icon" href="../img/app-icon-192.png">
+<link rel="stylesheet" href="sdk.css">
+</head>
+<body>
+<header class="sdk-bar"><a class="sdk-home" href="zh-CN.html">AI System 6 App SDK</a><span class="sdk-links"><a href="getting-started.zh-CN.md">Markdown 原文</a> · <a href="llms.txt">llms.txt</a> · <a href="getting-started.html">English</a></span></header>
+<div class="sdk-layout">
+<nav class="sdk-nav" aria-label="SDK 页面"><ul><li><a href="zh-CN.html">总览</a></li><li><a href="getting-started.zh-CN.html" aria-current="page">入门</a></li><li><a href="manifest.zh-CN.html">Manifest</a></li><li><a href="bridge.zh-CN.html">桥接</a></li><li><a href="capabilities.zh-CN.html">能力与方法</a></li><li><a href="services.zh-CN.html">服务与上下文</a></li><li><a href="state-and-files.zh-CN.html">状态与文件</a></li><li><a href="styling.zh-CN.html">外观与样式</a></li><li><a href="publishing.zh-CN.html">发布与检查</a></li></ul></nav>
+<main class="sdk-page">
+<blockquote><p>英文版为准；本说明仅供人类参考。</p></blockquote>
+<h1 id="入门">入门</h1>
+<h2 id="app-仓库的结构">app 仓库的结构</h2>
+<p>新 app 用 TypeScript、Preact 与 Vite，与 CMF Studio（<code>surfine/cmf-studio</code>）相同。仓库放源码；构建写出 <code>dist/</code>，正是桌面在 <code>/apps/&lt;id&gt;/</code> 下托管的内容。</p>
+<pre><code>my-app/
+  index.html              页面；先载入 ais6-bridge.js 再载入 app
+  public/
+    app.manifest.json     窗口、菜单、字符串、能力（见 manifest.md）
+    ais6-bridge.js        桥接客户端，从 kit 复制
+    kit.css               kit 样式表，从 kit 复制
+  src/
+    bridge/               有类型的连接（connect、state、services）
+    strings/              英文与简体中文
+    main.tsx              先启动桥接，再渲染
+  tests/                  单元测试（Vitest）
+  package.json            build、test、check
+  README.md、README.zh-CN.md、LICENSE、LICENSES.md</code></pre>
+<p>不需构建的纯 JavaScript app 也能运行，较早的八个 app 就是这样写的；它们的 <code>tools/build.mjs</code> 把桌面要托管的文件复制进 <code>dist/</code>。</p>
+<h2 id="快速开始">快速开始</h2>
+<pre><code class="language-bash">npx ais6-app create my-app --name &quot;My App&quot; --name-zh 我的应用
+cd my-app &amp;&amp; npm install
+npm run dev      # 在独立页面上运行
+npm run check    # 类型、lint、测试、构建，最后跑 ais6-app check</code></pre>
+<p>模板就是上面的结构，填好了你的 app id、窗口名和标题：一张通过 <code>state.*</code> 自动保存的便条，带「导出」和「清空」的「文件」菜单，<code>files.export</code>，语言与生命周期处理，以及给 Dock 用的快照。什么都不改，它就能通过 <code>ais6-app check</code>。</p>
+<h2 id="第一次运行-手动">第一次运行（手动）</h2>
+<ol><li>把 kit 的 <code>ais6-bridge.js</code> 与 <code>kit.css</code> 复制到 <code>public/</code>。</li><li>写一个只有一个窗口的 <code>public/app.manifest.json</code>（见 <a href="manifest.zh-CN.html">Manifest</a>）。</li><li>在页面里，先连接再渲染：</li></ol>
+<pre><code class="language-ts">const client = await window.AIS6Bridge.connect({
+  appId: &quot;myApp&quot;,          // manifest 里窗口所属的 app
+  window: &quot;myApp&quot;,         // manifest 里的窗口名
+  version: &quot;1.0.0&quot;,        // 必须等于 manifest 的版本
+});
+client.ready();            // 首次绘制完成</code></pre>
+<ol><li>在页面自己的页面（开发服务器或网站）上打开时，<code>connect</code> 会得到一个<strong>独立</strong>客户端：状态存在 <code>localStorage</code>，文件变成下载，外观跟随 <code>prefers-color-scheme</code>，桌面服务回 <code>unavailable</code>。设计时要照顾这种情况：app 必须清楚说出自己单独运行时做不到什么。</li><li>在桌面里，同一份代码会通过 <code>MessagePort</code> 得到托管客户端。作者经「取得更多」安装的 app 跑在沙箱里，来源不透明：没有存储、cookie、父页面或桌面的 <code>/api</code>，所以 <code>state.*</code>（经桥接）是 app 数据唯一存放的地方；它自己的文件以 CORS 载入。同一个页面在本机桌面直接以 <code>/apps/&lt;id&gt;/</code> 打开时同样是沙箱，独立客户端也没有存储。</li></ol>
+<h2 id="app-拥有什么-桌面拥有什么">app 拥有什么，桌面拥有什么</h2>
+<div class="table"><table><thead><tr><th>app</th><th>桌面</th></tr></thead><tbody><tr><td>框内自己的画面</td><td>窗口、标题栏、菜单与状态行</td></tr><tr><td>自己的状态键（<code>state.*</code>）</td><td>作者的项目与文件</td></tr><tr><td>自己的两种语言字符串</td><td>正在使用的语言与外观</td></tr><tr><td>如何使用服务的回答</td><td>模型、供应商设置、密钥、服务器路由</td></tr></tbody></table></div>
+</main>
+</div>
+</body>
+</html>

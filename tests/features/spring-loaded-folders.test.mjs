@@ -8,6 +8,7 @@
 // window.AISystem6DragDrop forwarders Reader calls.
 
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
@@ -17,7 +18,6 @@ const finderDrag = read("app/core/finder-drag.js");
 // The external-drop router ships with the drag layer and the Finder drop
 // handler calls into it, so the vm runs both, in bundle order.
 const externalDrop = read("app/core/external-drop.js");
-const reader = read("app/features/reader.js");
 const manifest = read("tooling/runtime-manifest.mjs");
 
 // ---- Structure contract ----------------------------------------------------
@@ -39,14 +39,10 @@ test.assertIncludes(dragDrop, 'addEventListener("dragenter"', "the spring timer 
 test.assertIncludes(dragDrop, "handleDropToDocumentFolder(dragData, springTargetFolderId)", "the drop reuses the existing folder-drop handler");
 test.assertIncludes(dragDrop, "window.AISystem6FinderDrag?.endSpringFolderSession()", "dragend and drop always finish a spring session");
 test.assertIncludes(dragDrop, "window.AISystem6DragDrop", "the drag layer exposes the spring hooks");
-test.assertMatches(dragDrop, /beginSpringFolderSession: \(dragData, ask = \+\+springAsk\) => ensureFinderDragModule\(\)/, "the begin hook loads the engine on demand");
+test.assertMatches(dragDrop, /beginSpringFolderSession: \(dragData, ask = \+\+springAsk\) => (?:window\.AISystem6LazyLoader\.)?ensureFinderDragModule\(\)/, "the begin hook loads the engine on demand");
 test.assertIncludes(dragDrop, "ask === springAsk && window.AISystem6FinderDrag.beginSpringFolderSession(dragData)", "a drag that ended while the engine loaded never begins a late session");
 test.assertNotIncludes(dragDrop, "springFolderDelayMs", "the spring session no longer ships in the boot bundle");
-test.assertIncludes(reader, "beginSpringFolderSession", "Reader registers its clipping payload with the spring layer");
-test.assertIncludes(reader, "sourceTitle", "Reader clipping payload keeps its source title");
-test.assertIncludes(reader, "sourceUrl", "Reader clipping payload keeps its source URL");
-test.assertIncludes(reader, "before:", "Reader clipping payload keeps its before context");
-test.assertIncludes(reader, "after:", "Reader clipping payload keeps its after context");
+// Reader spring payload fields: behaviour in reader.test.mjs (dragstart).
 test.assertIncludes(manifest, '"app/core/drag-drop.js"', "the drag layer stays in the startup bundle");
 test.assertNotIncludes(
   manifest.slice(manifest.indexOf("lazyRuntimePaths = [")),
@@ -219,7 +215,12 @@ function buildContext(pointerFine, clock) {
     dropHasFilesOrMountedFiles: () => false,
     dropEffectForFilesOrMountedFiles: () => "copy",
     mountedFileNamesFromDrop: () => [],
-  });
+  })
+installTrBridge(context);;
+  // Documents/chat coordination is eager in the product (P4 pre-B); resolve it
+  // to this world's own stubs at call time.
+  context.window.AISystem6DocumentsChat = new Proxy({}, { get: (_, key) => (...args) => (typeof context[key] === "function" ? context[key](...args) : undefined) });
+
   context.openDocumentFolder = (folderId) => {
     state.opened.push(["doc", folderId]);
     context.selectedFolderId = folderId;

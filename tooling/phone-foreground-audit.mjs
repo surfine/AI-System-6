@@ -77,15 +77,15 @@ function parseArgs(argv) {
 // with an empty outline and the command stops before it ever reaches the
 // foreground question this tool is asking.
 const SEED_PROJECT = async () => {
-  if (typeof ensureWritingFlowModule === "function") await ensureWritingFlowModule();
+  if (typeof window.AISystem6LazyLoader?.ensureWritingFlowModule === "function") await window.AISystem6LazyLoader.ensureWritingFlowModule();
   const project = createProjectRecord("Foreground Audit");
   project.questionSheet = "Recipient: a friend who was there. Question: what actually changed?";
   await window.AISystem6StateStores?.projects?.commit?.((draft) => { draft.projects.unshift(project); });
   mountProject(project);
-  await openWindow("outline");
+  await window.AISystem6WindowManager.openWindow("outline");
   outlineContentEl.value = "## First record\n\nwhat happened\n\n## Second record\n\nwhat it cost\n";
   outlineContentEl.dispatchEvent(new Event("input", { bubbles: true }));
-  if (typeof savePipelineData === "function") savePipelineData();
+  if (typeof window.AISystem6WritingFlow?.savePipelineData === "function") window.AISystem6WritingFlow.savePipelineData();
   const refs = typeof syncDraftsFromProjectOutline === "function"
     ? syncDraftsFromProjectOutline(project)
     : [];
@@ -105,7 +105,7 @@ const SCENARIOS = [
     expect: "questionSheet",
     // Regression guard for the instance already fixed on main: the Question
     // Sheet prepares the manuscript tab, and the manuscript must stay behind.
-    run: async () => { await openWindow("questionSheet"); },
+    run: async () => { await window.AISystem6WindowManager.openWindow("questionSheet"); },
   },
   {
     id: "outline-to-section-drafts",
@@ -113,7 +113,7 @@ const SCENARIOS = [
     expect: "sectionDrafts",
     // Advancing into drafting opens the manuscript as a read-only companion.
     run: async () => {
-      await openWindow("outline");
+      await window.AISystem6WindowManager.openWindow("outline");
       await advanceOutlineToSectionDrafts();
     },
   },
@@ -123,7 +123,7 @@ const SCENARIOS = [
     expect: "teachText",
     // The route stop IS the manuscript here, so the manuscript must take it.
     run: async () => {
-      await openWindow("sectionDrafts");
+      await window.AISystem6WindowManager.openWindow("sectionDrafts");
       await advanceDraftsToManuscript();
     },
   },
@@ -133,7 +133,7 @@ const SCENARIOS = [
     expect: "teachText",
     // Writing > Go To > Manuscript (Command-4) from inside Section Drafts.
     run: async () => {
-      await openWindow("sectionDrafts");
+      await window.AISystem6WindowManager.openWindow("sectionDrafts");
       openTeachTextManuscriptWindow();
     },
   },
@@ -143,7 +143,7 @@ const SCENARIOS = [
     expect: "reviewDesk",
     // Review Desk opens the finalized manuscript beside it as a companion.
     run: async () => {
-      await openWindow("teachText");
+      await window.AISystem6WindowManager.openWindow("teachText");
       await openReviewDesk("style");
     },
   },
@@ -218,8 +218,8 @@ async function measure(browser, url, viewport, name) {
     await page.waitForTimeout(400);
     const before = await page.evaluate(PROBE);
     const opened = await page.evaluate(async (target) => {
-      if (typeof openWindow !== "function") return "no-openWindow";
-      await openWindow(target);
+      if (typeof window.AISystem6WindowManager?.openWindow !== "function") return "no-openWindow";
+      await window.AISystem6WindowManager.openWindow(target);
       return "ok";
     }, name);
     // 2.5 s is not a settling delay, it is the length of the window in which

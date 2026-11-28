@@ -8,6 +8,7 @@
 // time: CALC_MODULES lists it in dependency order (fn-core defines C.opt for later
 // files; fn-stat defines C.special for fn-eng), and MODULES no longer holds it.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clioworks-ledger-calc");
@@ -55,7 +56,8 @@ function loadLedgerCodec() {
   };
   context.globalThis = context;
   context.window = context;
-  vm.createContext(context);
+  vm.createContext(context)
+installTrBridge(context);;
   for (const modulePath of CODEC_MODULES) {
     vm.runInContext(read(modulePath), context, { filename: modulePath });
   }

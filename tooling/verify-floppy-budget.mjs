@@ -5,6 +5,9 @@ import { appRuntimePaths, coreFiles, floppyBudgetBytes, lazyStartupExclusions } 
 import { lazyStyleBundles } from "./style-manifest.mjs";
 import { checkStamp } from "./lib/check-stamp.mjs";
 import { resolveProjectPath } from "./lib/paths.mjs";
+import shellHtml from "../apps/server/server/lib/shell-html.js";
+
+const { shipShellHtml } = shellHtml;
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -18,7 +21,11 @@ for (const path of coreFiles) {
     failures.push(`${path} is missing`);
     continue;
   }
-  const bytes = statSync(absolutePath).size;
+  // The shell page is measured as it ships (apps/server/server/lib/shell-html.js),
+  // not as it is written: the indentation and comments never reach a browser.
+  const bytes = path === "index.html"
+    ? Buffer.byteLength(shipShellHtml(readFileSync(absolutePath, "utf8")))
+    : statSync(absolutePath).size;
   total += bytes;
   rows.push({ path, bytes });
 }
@@ -54,7 +61,12 @@ console.log(`${"core total".padEnd(24)} ${String(total).padStart(9)} bytes`);
 console.log(`${"floppy budget".padEnd(24)} ${String(floppyBudgetBytes).padStart(9)} bytes`);
 
 const remaining = floppyBudgetBytes - total;
-const reserveBytes = 512;
+// The room the gate insists on keeping free. It was 512 bytes while the total
+// sat a few hundred bytes under the budget, which made every boot-path change
+// start by finding bytes. Owner ruling 2026-11-16: 8 KiB, so ordinary work does
+// not touch the ceiling, and falling under it is the signal to schedule a
+// clean-up rather than to squeeze one more feature in.
+const reserveBytes = 8192;
 if (remaining < 0) {
   failures.push(`System Floppy Budget exceeded by ${Math.abs(remaining)} bytes.`);
 } else {

@@ -66,7 +66,7 @@ const waitFor = async (pattern, timeoutMs, label) => {
   }
   throw new Error(`timed out waiting for ${label}; log:\n${matching(/\[dev\]/).join("\n")}`);
 };
-const serving = () => new Promise((resolve) => {
+const servingOnce = () => new Promise((resolve) => {
   const request = http.get({ host: "127.0.0.1", port, path: "/api/version" }, (response) => {
     response.resume();
     resolve(response.statusCode === 200);
@@ -74,6 +74,17 @@ const serving = () => new Promise((resolve) => {
   request.on("error", () => resolve(false));
   request.setTimeout(2000, () => { request.destroy(); resolve(false); });
 });
+// The preview prints its address when it starts listening; the first version
+// answer can still be a moment later on a loaded runner, so ask until the
+// deadline instead of once.
+const serving = async (deadlineMs = 20_000) => {
+  const until = Date.now() + deadlineMs;
+  while (Date.now() < until) {
+    if (await servingOnce()) return true;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  return false;
+};
 const pidOf = (line) => Number(String(line || "").match(/pid (\d+)/)?.[1] || 0);
 
 let exitCode = 0;

@@ -1,3 +1,4 @@
+// @ts-check
 // Miniaturize, and the way back.
 //
 // The state behind a minimize control lives with the appearance that draws
@@ -17,7 +18,7 @@
 // to its fourth paragraph should return there.
 //
 // The eager side keeps the state itself. `is-minimized` is the desk's window
-// state -- focusWindow clears it, the application switcher lists it, and the
+// state -- window.AISystem6WindowManager.focusWindow clears it, the application switcher lists it, and the
 // working session stores it -- and three guard calls reach this module, the
 // same shape the NeXTSTEP shell used while it owned this code. Minimize is
 // not WindowShade: rolling a window up in place stays the title-bar
@@ -32,6 +33,11 @@
   const domMiniatureBitmaps = new WeakMap();
   const captureEpochs = new WeakMap();
 
+  /**
+   * @param {any} [win]
+   * @param {any} [capture]
+   * @returns {any}
+   */
   function rememberMiniatureBitmap(win, capture) {
     if (!win || !capture) return;
     try {
@@ -46,10 +52,18 @@
     } catch (error) { /* optional picture */ }
   }
 
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function getMiniatureDataUrl(win) {
     return miniatureBitmaps.get(win) || null;
   }
 
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function forgetMiniatureBitmap(win) {
     if (win) {
       captureEpochs.set(win, (captureEpochs.get(win) || 0) + 1);
@@ -57,8 +71,12 @@
     }
   }
 
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function rememberFocus(win) {
-    const target = document.activeElement;
+    const target = /** @type {any} */ (document.activeElement);
     if (!win?.contains(target)) return;
     const selection = window.getSelection?.();
     focusSnapshots.set(win, {
@@ -72,13 +90,17 @@
     });
   }
 
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function restoreFocus(win) {
     const saved = focusSnapshots.get(win);
     if (!saved?.target?.isConnected) return;
     saved.target.focus({ preventScroll: true });
     if (typeof saved.start === "number") saved.target.setSelectionRange(saved.start, saved.end, saved.direction);
     if (typeof saved.start !== "number" && saved.range?.startContainer.isConnected) {
-      const selection = window.getSelection();
+      const selection = /** @type {any} */ (window.getSelection());
       selection.removeAllRanges();
       selection.addRange(saved.range);
     }
@@ -86,6 +108,10 @@
     saved.target.scrollLeft = saved.scrollLeft;
   }
 
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function isMinimized(win) {
     return Boolean(win?.classList?.contains("is-minimized"));
   }
@@ -94,6 +120,10 @@
   // where the window was (the frame remembered before it was hidden; by the
   // time this runs the window is gone and measures zero) to its own tile in
   // the Dock, as the warp does, and only to the Trash if no tile is drawn.
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function flyToDockCss(win) {
     try {
       if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
@@ -106,6 +136,11 @@
     } catch (error) { /* The picture is optional; the verb has already happened. */ }
   }
 
+  /**
+   * @param {any} [win]
+   * @param {any} [from]
+   * @returns {any}
+   */
   function flyGhost(win, from) {
     try {
       // Main keeps the bare kind name; another instance reads kind:instance.
@@ -131,6 +166,10 @@
     } catch (error) { /* The picture is optional; the verb has already happened. */ }
   }
 
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function rememberFxRect(win) {
     try {
       const rect = win.getBoundingClientRect?.();
@@ -145,10 +184,14 @@
   // True DOM miniature (html2canvas-class): clone the live window into an SVG
   // foreignObject, rasterize to canvas. No new vendor — keeps floppy budget.
   // Falls open to null so schematic paint remains the warp/Dock fallback.
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function captureDomWindowBitmap(win) {
-    return new Promise((resolve) => {
+    return new Promise((/** @type {any} */ resolve) => {
       let settled = false;
-      const finish = (value) => {
+      const finish = (/** @type {any} */ value) => {
         if (settled) return;
         settled = true;
         resolve(value || null);
@@ -172,14 +215,24 @@
         // Refuse expensive or non-DOM surfaces instead of silently sketching them.
         const descendants = source.querySelectorAll("*");
         if (descendants.length > 1200) return finish(null);
-        const unsupported = source.querySelectorAll("canvas, iframe, video, object, embed");
+        // A bridged app's frame is drawn from the picture the app handed over
+        // (app extraction, plan 3.7); any other frame still refuses.
+        // The picture is composited onto the canvas after the window is
+        // rasterised, never nested inside the SVG: WebKit leaves an <img> held
+        // in a foreignObject blank on the first draw, so the frame came out
+        // white there while Chromium drew it.
+        const heldFrame = /** @type {any} */ (window.AISystem6AppBridgeHost)?.heldSnapshot?.(win) || null;
+        const heldFrameRects = heldFrame
+          ? [...source.querySelectorAll("iframe")].map((/** @type {any} */ frame) => frame.getBoundingClientRect())
+          : [];
+        const unsupported = source.querySelectorAll(heldFrame ? "canvas, video, object, embed" : "canvas, iframe, video, object, embed");
         for (const node of unsupported) {
           const bounds = node.getBoundingClientRect();
           const cs = getComputedStyle(node);
           if (bounds.width > 0 && bounds.height > 0 && cs.display !== "none" && cs.visibility !== "hidden") return finish(null);
         }
         const clone = source.cloneNode(true);
-        const inlinePair = (live, copy) => {
+        const inlinePair = (/** @type {any} */ live, /** @type {any} */ copy) => {
           if (performance.now() > captureDeadline) throw new Error("Window capture exceeded its frame budget");
           const cs = getComputedStyle(live);
           // All values here are already resolved by computed style: copying
@@ -209,7 +262,7 @@
             "object-fit", "object-position", "list-style", "appearance", "-webkit-appearance",
             "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
           ];
-          const declarations = props.map((name) => {
+          const declarations = props.map((/** @type {any} */ name) => {
             const value = cs.getPropertyValue(name);
             return value ? `${name}:${value}` : "";
           }).filter(Boolean);
@@ -224,25 +277,33 @@
           }
           const liveKids = [...live.children];
           const copyKids = [...copy.children];
-          liveKids.forEach((child, index) => inlinePair(child, copyKids[index]));
+          liveKids.forEach((/** @type {any} */ child, /** @type {any} */ index) => inlinePair(child, copyKids[index]));
           // SVG foreignObject serialization does not preserve scrollTop. Move
           // each child's painted content inside the original overflow clip.
           const x = live.scrollLeft || 0;
           const y = live.scrollTop || 0;
           if (x || y) {
             if (live.tagName === "TEXTAREA" || live.tagName === "INPUT"
-              || [...live.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim())) {
+              || [...live.childNodes].some((/** @type {any} */ node) => node.nodeType === 3 && node.textContent.trim())) {
               throw new Error("Window capture cannot serialize this scrolling text surface");
             }
             copy.style.setProperty("overflow", "hidden");
-            copyKids.forEach((child) => {
+            copyKids.forEach((/** @type {any} */ child) => {
               const transform = child.style.getPropertyValue("transform");
               child.style.setProperty("transform", `translate(${-x}px, ${-y}px) ${transform && transform !== "none" ? transform : ""}`);
             });
           }
         };
         inlinePair(source, clone);
-        clone.querySelectorAll("script, iframe, video, audio, object, embed").forEach((node) => node.remove());
+        if (heldFrame) {
+          // A box of the frame's size keeps the layout around it where it was.
+          clone.querySelectorAll("iframe").forEach((/** @type {any} */ frame) => {
+            const box = document.createElement("div");
+            box.style.cssText = frame.style.cssText;
+            frame.replaceWith(box);
+          });
+        }
+        clone.querySelectorAll("script, iframe, video, audio, object, embed").forEach((/** @type {any} */ node) => node.remove());
         // Root layout must be normalized AFTER copying computed styles. The
         // original desk transform/offset must not move it outside the bitmap.
         Object.assign(clone.style, {
@@ -276,6 +337,14 @@
             ctx.fillStyle = background && background !== "transparent" && background !== "rgba(0, 0, 0, 0)" ? background : "#fff";
             ctx.fillRect(0, 0, cw, ch);
             ctx.drawImage(img, 0, 0);
+            // Read again here: the app may have handed over a newer picture
+            // since the capture began, and the desk closes the one it replaces.
+            const picture = heldFrameRects.length ? /** @type {any} */ (window.AISystem6AppBridgeHost)?.heldSnapshot?.(win) : null;
+            heldFrameRects.forEach((/** @type {any} */ bounds) => {
+              if (picture && bounds.width > 0 && bounds.height > 0) {
+                ctx.drawImage(picture.bitmap, (bounds.left - rect.left) * scale, (bounds.top - rect.top) * scale, bounds.width * scale, bounds.height * scale);
+              }
+            });
             // Prove now that the picture is exportable. A tainted or blocked
             // canvas must read as a failed capture, not as a "photo" whose
             // toDataURL throws later inside the Dock's optional-image guard.
@@ -306,11 +375,15 @@
   // session and reused; only what is actually showing is carried, and a slow
   // read is left out after 600 ms rather than holding the picture back.
   const inlinedAssets = new Map();
+  /**
+   * @param {any} [url]
+   * @returns {any}
+   */
   function assetDataUrl(url) {
     if (!inlinedAssets.has(url)) {
       inlinedAssets.set(url, fetch(url)
-        .then((response) => (response.ok ? response.blob() : null))
-        .then((blob) => (blob ? new Promise((resolve) => {
+        .then((/** @type {any} */ response) => (response.ok ? response.blob() : null))
+        .then((/** @type {any} */ blob) => (blob ? new Promise((/** @type {any} */ resolve) => {
           const reader = new FileReader();
           reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
           reader.onerror = () => resolve(null);
@@ -321,18 +394,24 @@
     return inlinedAssets.get(url);
   }
 
+  /**
+   * @param {any} [live]
+   * @param {any} [copy]
+   * @returns {any}
+   */
   function inlineWindowAssets(live, copy) {
+    /** @type {any[]} */
     const jobs = [];
     const liveArt = live.querySelectorAll("image, img");
     const copyArt = copy.querySelectorAll("image, img");
-    liveArt.forEach((node, index) => {
+    liveArt.forEach((/** @type {any} */ node, /** @type {any} */ index) => {
       const target = copyArt[index];
       const bounds = node.getBoundingClientRect();
       if (!target || bounds.width <= 0 || bounds.height <= 0) return;
       const raw = node.tagName === "IMG" ? node.currentSrc || node.src : node.getAttribute("href") || node.getAttribute("xlink:href");
       if (!raw || raw.startsWith("data:")) return;
       const url = new URL(raw, document.baseURI).href;
-      jobs.push(assetDataUrl(url).then((data) => {
+      jobs.push(assetDataUrl(url).then((/** @type {any} */ data) => {
         if (!data) return;
         if (target.tagName === "IMG") target.setAttribute("src", data);
         else { target.setAttribute("href", data); target.removeAttribute("xlink:href"); }
@@ -342,27 +421,31 @@
     for (const node of painted) {
       const background = node.style?.getPropertyValue?.("background-image") || "";
       if (!background.includes("url(")) continue;
-      const urls = [...background.matchAll(/url\("?([^")]+)"?\)/g)].map((match) => match[1]).filter((url) => !url.startsWith("data:"));
+      const urls = [...background.matchAll(/url\("?([^")]+)"?\)/g)].map((/** @type {any} */ match) => match[1]).filter((/** @type {any} */ url) => !url.startsWith("data:"));
       if (!urls.length) continue;
-      jobs.push(Promise.all(urls.map((url) => assetDataUrl(new URL(url, document.baseURI).href))).then((data) => {
+      jobs.push(Promise.all(urls.map((/** @type {any} */ url) => assetDataUrl(new URL(url, document.baseURI).href))).then((/** @type {any} */ data) => {
         let next = node.style.getPropertyValue("background-image");
-        urls.forEach((url, index) => { if (data[index]) next = next.split(url).join(data[index]); });
+        urls.forEach((/** @type {any} */ url, /** @type {any} */ index) => { if (data[index]) next = next.split(url).join(data[index]); });
         node.style.setProperty("background-image", next);
       }));
     }
     if (!jobs.length) return Promise.resolve();
     return Promise.race([
       Promise.all(jobs),
-      new Promise((resolve) => setTimeout(resolve, 600)),
+      new Promise((/** @type {any} */ resolve) => setTimeout(resolve, 600)),
     ]);
   }
 
   // Eager stand-in paint so the first minimize can hand the lazy three.js
   // module a frame even before that module has finished downloading.
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function paintMinimizeCapture(win) {
     try {
-      if (window.AISystem6DockMinimizeFx?.captureWindowBitmap) {
-        return window.AISystem6DockMinimizeFx.captureWindowBitmap(win);
+      if (/** @type {any} */ (window.AISystem6DockMinimizeFx)?.captureWindowBitmap) {
+        return /** @type {any} */ (window.AISystem6DockMinimizeFx).captureWindowBitmap(win);
       }
       const rect = win.getBoundingClientRect?.();
       if (!rect || rect.width <= 0 || rect.height <= 0) return null;
@@ -463,7 +546,7 @@
           // Era paint only — Aqua 4px pinstripe (matches 67-aqua-appearance menubar).
           const stripe = ["#fafafa", "#ffffff", "#fafafa", "#e9e9e9"];
           for (let y = 0; y < barH; y += 1) {
-            ctx.fillStyle = stripe[Math.floor(y / Math.max(1, scale)) % 4];
+            ctx.fillStyle = String(stripe[Math.floor(y / Math.max(1, scale)) % 4] || "#ffffff");
             ctx.fillRect(0, y, cw, 1);
           }
         } else if (isSnowLeopard) {
@@ -550,7 +633,7 @@
             ctx.strokeRect(3 * scale + 0.5, by + 0.5, box - 1, box - 1);
           }
         } else if (!isNextstep) {
-          ["#ff5f57", yellow, "#28c840"].forEach((colour) => {
+          ["#ff5f57", yellow, "#28c840"].forEach((/** @type {any} */ colour) => {
             ctx.beginPath();
             ctx.fillStyle = colour;
             ctx.arc(lx + lampR, barH / 2, lampR, 0, Math.PI * 2);
@@ -580,12 +663,12 @@
   }
 
   function ensureDockMinimizeFx() {
-    if (window.AISystem6DockMinimizeFx) return Promise.resolve(window.AISystem6DockMinimizeFx);
+    if (window.AISystem6DockMinimizeFx) return Promise.resolve(/** @type {any} */ (window.AISystem6DockMinimizeFx));
     // Named from eager config.js so lazy-module-reachable can see the path
     // even though this caller itself is a lazy Dock-era module.
-    if (typeof ensureDockMinimizeFxModule === "function") {
-      return ensureDockMinimizeFxModule()
-        .then(() => window.AISystem6DockMinimizeFx)
+    if (typeof window.AISystem6LazyLoader.ensureDockMinimizeFxModule === "function") {
+      return window.AISystem6LazyLoader.ensureDockMinimizeFxModule()
+        .then(() => /** @type {any} */ (window.AISystem6DockMinimizeFx))
         .catch(() => null);
     }
     return Promise.resolve(null);
@@ -595,19 +678,28 @@
   // (dock-minimize-fx.js). Fail open to the CSS ghost so the verb never waits
   // on WebGL. NeXTSTEP never draws a Dock here, so it never calls this.
   // Capture the frame synchronously before `is-minimized` hides the window.
+  /**
+   * @param {any} [win]
+   * @param {any} [preparedCapture]
+   * @returns {any}
+   */
   function flyToDock(win, preparedCapture) {
     rememberFxRect(win);
-    ensureDockMinimizeFx().then((fx) => {
+    ensureDockMinimizeFx().then((/** @type {any} */ fx) => {
       if (!fx?.flyToDock) {
         flyToDockCss(win);
         return;
       }
-      fx.flyToDock(win, preparedCapture).then((ok) => {
+      fx.flyToDock(win, preparedCapture).then((/** @type {any} */ ok) => {
         if (!ok) flyToDockCss(win);
       }).catch(() => flyToDockCss(win));
     }).catch(() => flyToDockCss(win));
   }
 
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function minimize(win) {
     window.AISystem6WindowShade?.detach(win, true);
     if (!minimizeEnabled()) return false;
@@ -630,7 +722,7 @@
     // the warp race below. A foreignObject raster can take a few frames, and the
     // Dock tile must still upgrade from the schematic stand-in to the window's
     // real picture -- silently keeping the stand-in is the bug this guards.
-    domPromise.then((domCapture) => {
+    domPromise.then((/** @type {any} */ domCapture) => {
       if (!domCapture?.canvas || !captureCurrent()) return;
       rememberMiniatureBitmap(win, domCapture);
       window.AISystem6WindowPreview?.rememberBitmap?.(win, domCapture);
@@ -638,8 +730,8 @@
     }).catch(() => {});
     Promise.race([
       domPromise,
-      new Promise((resolve) => setTimeout(() => resolve(null), 120)),
-    ]).then((domCapture) => {
+      new Promise((/** @type {any} */ resolve) => setTimeout(() => resolve(null), 120)),
+    ]).then((/** @type {any} */ domCapture) => {
       if (!captureCurrent()) return;
       const preparedCapture = domCapture?.canvas ? domCapture : schematicCapture;
       if (domCapture?.canvas) rememberMiniatureBitmap(win, preparedCapture);
@@ -662,17 +754,17 @@
       // stays in front: `activeAppId` is not handed to another application,
       // and never falls back to "finder". Only the caret leaves.
       const sameApp = windowsForApp(appId)
-        .filter((candidate) => candidate !== win
+        .filter((/** @type {any} */ candidate) => candidate !== win
           && !candidate.classList.contains("is-hidden")
           && !candidate.classList.contains("is-minimized")
           && !candidate.classList.contains("is-app-hidden"))
-        .sort((a, b) => Number(b.style.zIndex || 0) - Number(a.style.zIndex || 0));
-      if (sameApp.length) focusWindow(sameApp[0]);
+        .sort((/** @type {any} */ a, /** @type {any} */ b) => Number(b.style.zIndex || 0) - Number(a.style.zIndex || 0));
+      if (sameApp.length) window.AISystem6WindowManager.focusWindow(sameApp[0]);
       else {
         // Desk accessories and system windows never own the menu bar
-        // (focusWindow skips them the same way), so they leave it as it was.
+        // (window.AISystem6WindowManager.focusWindow skips them the same way), so they leave it as it was.
         if (appId !== "accessories" && appId !== "system") activeAppId = appId;
-        document.activeElement?.blur();
+        /** @type {any} */ (document.activeElement)?.blur();
       }
     }
     // A phone hands the screen to one window, and the shell that holds it
@@ -681,27 +773,29 @@
     // the screen another. The foreground passes to the next window now.
     syncMobileAppForeground();
     renderMultiFinderMenu();
-    scheduleWorkingSessionSave();
+    window.AISystem6WorkingSession.scheduleWorkingSessionSave();
     return true;
   }
 
+  /** @param {any} win @param {{ focus?: boolean }} [options] @returns {any} */
   function finishRestore(win, { focus = true } = {}) {
     forgetMiniatureBitmap(win);
     if (focus) {
-      // focusWindow clears `is-minimized` and is also what puts the caret back,
+      // window.AISystem6WindowManager.focusWindow clears `is-minimized` and is also what puts the caret back,
       // so a minimized window has exactly one restoring path.
       unhideApp(getWindowAppId(win));
-      focusWindow(win);
+      window.AISystem6WindowManager.focusWindow(win);
     } else {
       win.classList.remove("is-minimized");
     }
     // And on a phone the window that comes back takes the screen again.
     syncMobileAppForeground();
     renderMultiFinderMenu();
-    scheduleWorkingSessionSave();
+    window.AISystem6WorkingSession.scheduleWorkingSessionSave();
     return true;
   }
 
+  /** @param {any} win @param {{ focus?: boolean }} [options] @returns {any} */
   function restore(win, { focus = true } = {}) {
     if (!isMinimized(win)) return false;
     // Reverse warp is optional picture. The verb restores immediately so a
@@ -709,7 +803,7 @@
     // `is-minimized` lands before the fly finishes.
     try {
       if (!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
-        ensureDockMinimizeFx().then((fx) => {
+        ensureDockMinimizeFx().then((/** @type {any} */ fx) => {
           try { fx?.flyFromDock?.(win); } catch (error) { /* optional */ }
         }).catch(() => {});
       }
@@ -738,6 +832,10 @@
 
   // Main keeps the bare kind name as its put-away key; another instance reads
   // kind:instance, so two cells of one kind never collide.
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function miniwindowKey(win) {
     return win.dataset.windowInstance ? `${win.dataset.window}:${win.dataset.windowInstance}` : (win.dataset.window || "");
   }
@@ -747,8 +845,8 @@
   // rather than sorting to the bottom arbitrarily.
   function windows() {
     return Array.from(document.querySelectorAll(".window[data-window].is-minimized"))
-      .filter((win) => !win.classList.contains("is-hidden") && !win.classList.contains("is-app-hidden"))
-      .sort((a, b) => {
+      .filter((/** @type {any} */ win) => !win.classList.contains("is-hidden") && !win.classList.contains("is-app-hidden"))
+      .sort((/** @type {any} */ a, /** @type {any} */ b) => {
         const aStamp = Number(a.dataset.minimizedAt || 0);
         const bStamp = Number(b.dataset.minimizedAt || 0);
         if (aStamp !== bStamp) return bStamp - aStamp;
@@ -756,6 +854,10 @@
       });
   }
 
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function appLabelFor(win) {
     const appId = getWindowAppId(win);
     return multiFinderAppLabels[appId] || appId;
@@ -767,12 +869,13 @@
   function rows() {
     const list = windows();
     if (!list.length) return [];
+    /** @type {any[]} */
     const elements = [document.createElement("hr")];
     const heading = document.createElement("div");
     heading.className = "multifinder-heading";
-    heading.textContent = t("miniwindow_list");
+    heading.textContent = tr("miniwindow_list");
     elements.push(heading);
-    list.forEach((win) => {
+    list.forEach((/** @type {any} */ win) => {
       const row = document.createElement("button");
       row.type = "button";
       row.className = "multifinder-app multifinder-miniwindow";
@@ -814,9 +917,10 @@
     }
     const label = document.createElement("div");
     label.className = "menu-section-label";
-    label.textContent = t("miniwindow_list");
+    label.textContent = tr("miniwindow_list");
+    /** @type {any[]} */
     const elements = [label];
-    list.forEach((win) => {
+    list.forEach((/** @type {any} */ win) => {
       // A leading diamond is how Mac OS X's Window menu marks a minimized
       // window.
       const button = document.createElement("button");
@@ -882,12 +986,16 @@
 
   function minimizeEnabled() {
     try {
-      const stored = JSON.parse(localStorage.getItem(minimizeStorageKey));
+      const stored = JSON.parse(localStorage.getItem(minimizeStorageKey) || "null");
       if (stored && typeof stored.enabled === "boolean") return stored.enabled;
     } catch (error) { /* Unreadable storage reads as the default below. */ }
     return appearanceDefaultOn();
   }
 
+  /**
+   * @param {any} [value]
+   * @returns {any}
+   */
   function setMinimizeEnabled(value) {
     const on = value !== false;
     try { localStorage.setItem(minimizeStorageKey, JSON.stringify({ enabled: on })); }
@@ -903,6 +1011,10 @@
     return on;
   }
 
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function isMinimizable(win) {
     const name = win?.dataset?.window || "";
     if (!name) return false;
@@ -912,10 +1024,18 @@
 
   // Balloon Help says where the window goes: into the Dock, or, with the Dock
   // switched off, into the Apple menu's list.
+  /**
+   * @param {any} [lamp]
+   * @returns {any}
+   */
   function syncLampBalloon(lamp) {
     lamp.dataset.balloonHelp = dockVisible() ? "balloon_minimize_box" : "balloon_minimize_box_no_dock";
   }
 
+  /**
+   * @param {any} [win]
+   * @returns {any}
+   */
   function syncLamp(win) {
     if (!win?.querySelector) return;
     const bar = win.querySelector(":scope > .title-bar");
@@ -937,7 +1057,7 @@
     lamp.type = "button";
     lamp.className = "minimize-box";
     lamp.dataset.i18nAriaLabel = "window_minimize";
-    lamp.setAttribute("aria-label", t("window_minimize"));
+    lamp.setAttribute("aria-label", tr("window_minimize"));
     lamp.disabled = !isMinimizable(win);
     syncLampBalloon(lamp);
     lamp.addEventListener("click", () => minimize(win));
@@ -945,7 +1065,7 @@
     // minimize does not stall on loading it (WindowShade builds its panel on
     // the first hover rather than at the end of the delay).
     lamp.addEventListener("pointerenter", () => { ensureDockMinimizeFx(); }, { once: true });
-    lamp.addEventListener("pointerdown", (event) => event.stopPropagation());
+    lamp.addEventListener("pointerdown", (/** @type {any} */ event) => event.stopPropagation());
     // Next to Close in the DOM as well as on screen: the tab order through a
     // title bar should read the way the group is drawn, whichever order the bar
     // was assembled in (a template-built window appends its controls after the
@@ -954,6 +1074,10 @@
     else bar.append(lamp);
   }
 
+  /**
+   * @param {any} [root]
+   * @returns {any}
+   */
   function syncLamps(root = document) {
     root.querySelectorAll?.(".window[data-window]")?.forEach(syncLamp);
   }
@@ -964,7 +1088,7 @@
   // Command-M, the Mac OS X shortcut, only where the lamp is drawn. A browser
   // or host that claims Command-M for its own window never lets it reach the
   // page, so this is best effort and the menus never advertise it.
-  document.addEventListener("keydown", (event) => {
+  document.addEventListener("keydown", (/** @type {any} */ event) => {
     if (event.defaultPrevented || !enabled() || !event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
     if (String(event.key).toLowerCase() !== "m") return;
     const win = document.querySelector(".window.is-active[data-window]");
@@ -993,12 +1117,16 @@
 
   function dockVisible() {
     try {
-      const stored = JSON.parse(localStorage.getItem(dockStorageKey));
+      const stored = JSON.parse(localStorage.getItem(dockStorageKey) || "null");
       if (stored && typeof stored.visible === "boolean") return stored.visible;
     } catch (error) { /* Unreadable storage reads as the default below. */ }
     return appearanceDefaultOn();
   }
 
+  /**
+   * @param {any} [value]
+   * @returns {any}
+   */
   function setDockVisible(value) {
     const visible = value !== false;
     try { localStorage.setItem(dockStorageKey, JSON.stringify({ visible })); }
@@ -1013,15 +1141,15 @@
   // and it is the same row on every Dock-drawing appearance -- the preference
   // is shared, so the control that writes it is too.
   function syncDockVisibilityField() {
-    const field = document.querySelector("#dock-visible")?.closest?.(".dock-visible-field");
+    const field = /** @type {any} */ (document.querySelector("#dock-visible")?.closest?.(".dock-visible-field"));
     if (!field) return;
     const theme = window.AISystem6Theme;
     const current = theme?.getCurrentTheme?.();
     field.hidden = !(current === "nextstep" || theme?.hasCapability?.("dock") === true);
-    const input = field.querySelector("#dock-visible");
+    const input = /** @type {any} */ (field.querySelector("#dock-visible"));
     if (input) input.checked = dockVisible();
     const label = field.querySelector("label");
-    if (label && typeof t === "function") label.textContent = t("show_dock");
+    if (label && typeof tr === "function") label.textContent = tr("show_dock");
   }
 
   function injectDockVisibilityField() {
@@ -1038,7 +1166,7 @@
     const label = document.createElement("label");
     label.htmlFor = "dock-visible";
     label.dataset.i18n = "show_dock";
-    label.textContent = typeof t === "function" ? t("show_dock") : "Show Dock";
+    label.textContent = typeof tr === "function" ? tr("show_dock") : "Show Dock";
     field.append(input, label);
     input.addEventListener("change", () => setDockVisible(input.checked));
     anchor.after(field);
@@ -1047,14 +1175,14 @@
 
   // The minimize switch sits beside Show Dock, on the same appearances.
   function syncMinimizeField() {
-    const field = document.querySelector("#minimize-enabled")?.closest?.(".minimize-enabled-field");
+    const field = /** @type {any} */ (document.querySelector("#minimize-enabled")?.closest?.(".minimize-enabled-field"));
     if (!field) return;
     const theme = window.AISystem6Theme;
     field.hidden = !(theme?.getCurrentTheme?.() === "nextstep" || theme?.hasCapability?.("minimize-lamp") === true);
-    const input = field.querySelector("#minimize-enabled");
+    const input = /** @type {any} */ (field.querySelector("#minimize-enabled"));
     if (input) input.checked = minimizeEnabled();
     const label = field.querySelector("label");
-    if (label && typeof t === "function") label.textContent = t("minimize_windows_setting");
+    if (label && typeof tr === "function") label.textContent = tr("minimize_windows_setting");
   }
 
   function injectMinimizeField() {
@@ -1069,7 +1197,7 @@
     const label = document.createElement("label");
     label.htmlFor = "minimize-enabled";
     label.dataset.i18n = "minimize_windows_setting";
-    label.textContent = typeof t === "function" ? t("minimize_windows_setting") : "Allow minimizing windows";
+    label.textContent = typeof tr === "function" ? tr("minimize_windows_setting") : "Allow minimizing windows";
     field.append(input, label);
     input.addEventListener("change", () => setMinimizeEnabled(input.checked));
     anchor.after(field);
@@ -1089,7 +1217,7 @@
   document.addEventListener("ai-system6-themechange", syncMinimizeDefault);
   syncMinimizeDefault();
 
-  window.AISystem6WindowMinimize = Object.freeze({
+  /** @type {any} */ (window).AISystem6WindowMinimize = Object.freeze({
     minimize,
     restore,
     restoreFocus,
@@ -1107,7 +1235,7 @@
     getMiniatureDataUrl,
     captureDomWindowBitmap,
     releaseCapture: forgetMiniatureBitmap,
-    getDomMiniatureDataUrl: (win) => domMiniatureBitmaps.get(win) || null,
+    getDomMiniatureDataUrl: (/** @type {any} */ win) => domMiniatureBitmaps.get(win) || null,
   });
   window.AISystem6WindowMinimizeLoaded = true;
   syncLamps();

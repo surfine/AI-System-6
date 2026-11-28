@@ -9,6 +9,7 @@
 // unchanged, and the reopened copy re-adopts cleanly. No browser, no
 // Playwright — the vm is the acceptance lane for retention.
 import vm from "node:vm";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clioworks-v51-save-reopen");
@@ -21,7 +22,8 @@ const context = {
   crypto: { randomUUID: () => `op-${Math.random().toString(36).slice(2, 10)}` },
 };
 context.globalThis = context; context.window = context;
-vm.createContext(context);
+vm.createContext(context)
+installTrBridge(context);;
 vm.runInContext(frameSession, context, { filename: "frame-session.vm.js" });
 vm.runInContext(portSource, context, { filename: "chart-frame-port.vm.js" });
 const frames = context.window.ClioWorksFrames;

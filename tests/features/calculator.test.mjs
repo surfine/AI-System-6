@@ -10,24 +10,34 @@
 // evaluation is exempt from CSP, so `Function()` answers 56 there while the
 // same call inside the page is blocked. It was found by pressing the keys.
 
-import vm from "node:vm";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("calculator");
 
-const source = read("app/features/desktop-tools.js");
-
-// The rule this contract exists to hold: no arithmetic through eval, ever.
-test.assertNotIncludes(source, 'Function(`"use strict"; return', "arithmetic is not evaluated with the Function constructor");
-test.assertIncludes(source, "function evaluateArithmetic(", "there is a real evaluator instead");
-
-// Execute the evaluator rather than assert its shape.
-const context = vm.createContext({});
-const start = source.indexOf("function applyArithmeticOperator(");
-const end = source.indexOf("function calculateExpression()");
-test.assert(start >= 0 && end > start, "the evaluator can be extracted for execution");
-vm.runInContext(`${source.slice(start, end)}; globalThis.evaluateArithmetic = evaluateArithmetic;`, context);
-const evaluate = context.evaluateArithmetic;
+// Run the evaluator the desk installs rather than assert its shape.
+const vmw = createAppBootVm();
+await vmw.settleBoot();
+// The Calculator rides the lazy small-windows bundle: the booted desk has not
+// loaded it, and opening the window is what brings it in and draws the keys.
+test.assert(
+  vmw.run('typeof evaluateArithmetic') === "undefined" && vmw.run('document.querySelectorAll("#calculator-keys [data-calc]").length') === 0,
+  "the booted desk has neither the evaluator nor the keypad before the Calculator first opens",
+);
+await vmw.run('window.AISystem6WindowManager.openWindow("calculator")');
+test.assert(
+  vmw.run('document.querySelector(\'[data-window="calculator"]\').classList.contains("is-hidden")') === false
+    && vmw.run('document.querySelectorAll("#calculator-keys [data-calc]").length') === 18,
+  `the first open loads the window and shows its eighteen keys (${vmw.run('document.querySelectorAll("#calculator-keys [data-calc]").length')})`,
+);
+// The product's CSP has no 'unsafe-eval': code generation from strings throws there. Take both
+// routes away from the page world after boot, so any arithmetic that still goes through them
+// answers "Error"/throws below instead of 56.
+vmw.run(`
+  globalThis.Function = function Function() { throw new EvalError("unsafe-eval is blocked by the CSP"); };
+  globalThis.eval = function eval() { throw new EvalError("unsafe-eval is blocked by the CSP"); };
+`);
+const evaluate = (expression) => vmw.run(`evaluateArithmetic(${JSON.stringify(expression)})`);
 
 const cases = [
   ["1+2", 3],
@@ -56,8 +66,23 @@ cases.forEach(([expression, expected]) => {
 
 // The keypad sends ASCII through data-calc; the display glyphs are a rendering
 // concern, and calculateExpression translates them back before evaluating.
-const html = read("index.html");
-test.assertIncludes(html, 'data-calc="*"', "the multiply key sends ASCII, not the display glyph");
-test.assertIncludes(source, 'replace(/×/g, "*").replace(/÷/g, "/")', "and any display glyph is translated before evaluation");
+test.assert(
+  vmw.run('document.querySelector(\'#calculator-keys [data-calc="*"]\')?.textContent') === "×",
+  "the multiply key sends ASCII and shows the display glyph",
+);
+
+// The keys really add, clicked through the drawn keypad and the shipped display.
+const click = (keys) => vmw.run(`[${keys.map((key) => JSON.stringify(key)).join(",")}].forEach((key) => calculatorKeys.dispatchEvent({ type: "click", target: document.querySelector('#calculator-keys [data-calc="' + key + '"]') }))`);
+click(["clear", "1", "+", "2", "="]);
+test.assert(
+  vmw.run('calculatorDisplay.value') === "3",
+  `pressing the keys computes 1+2 (display ${vmw.run("calculatorDisplay.value")})`,
+);
+vmw.run('pressCalculatorKey("clear"); pressCalculatorKey("7"); pressCalculatorKey("*"); pressCalculatorKey("8"); pressCalculatorKey("=")');
+test.assert(vmw.run('calculatorDisplay.value') === "56", "the multiply key computes through its display glyph");
+vmw.run('pressCalculatorKey("clear"); pressCalculatorKey("8"); pressCalculatorKey("/"); pressCalculatorKey("2")');
+test.assert(vmw.run('calculatorDisplay.value') === "8÷2", "the divide key shows the display glyph, not the ASCII it sends");
+vmw.run('pressCalculatorKey("=")');
+test.assert(vmw.run('calculatorDisplay.value') === "4", "and the glyph expression still computes");
 
 test.finish();

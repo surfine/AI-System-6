@@ -8,24 +8,25 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="AI System 6" />
-    <!-- Let the system choose status glyph contrast. -->
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <!-- From the Home Screen, paint under the status band; safe-area insets
+         below keep the menu bar and the desk clear of the clock. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#000000" />
-    <link rel="icon" href="assets/app-icon/favicon.ico?v=20261109.2" sizes="32x32" />
-    <link rel="icon" type="image/svg+xml" href="assets/app-icon/favicon.svg?v=20261109.2" />
-    <link rel="apple-touch-icon" href="assets/app-icon/app-icon-180.png?v=20261109.2" />
-    <link rel="icon" type="image/png" sizes="192x192" href="assets/app-icon/app-icon-192.png?v=20261109.2" />
-    <link rel="manifest" href="assets/app-icon/manifest.json?v=20261109.2" />
-    <script src="app/core/theme-registry.js?v=20261109.2"></script>
-    <link rel="stylesheet" href="styles.bundle.css?v=20261109.2" />
+    <link rel="icon" href="assets/app-icon/favicon.ico?v=20261121.1" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="assets/app-icon/favicon.svg?v=20261121.1" />
+    <link rel="apple-touch-icon" href="assets/app-icon/app-icon-180.png?v=20261121.1" />
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/app-icon/app-icon-192.png?v=20261121.1" />
+    <link rel="manifest" href="assets/app-icon/manifest.json?v=20261121.1" />
+    <script src="app/core/theme-registry.js?v=20261121.1"></script>
+    <link rel="stylesheet" href="styles.bundle.css?v=20261121.1" />
     <!-- Preload the application while parsing the desktop. -->
-    <link rel="preload" as="script" href="app.bundle.js?v=20261109.2" />
+    <link rel="preload" as="script" href="app.bundle.js?v=20261121.1" />
   </head>
   <body class="is-booting">
     <pre id="cw3-log" style="position:fixed;left:8px;bottom:8px;z-index:9999;max-width:46vw;max-height:38vh;overflow:auto;margin:0;padding:8px;background:rgba(0,0,0,.72);color:#7CFC9B;font:11px/1.4 ui-monospace,Menlo,monospace;border-radius:6px;white-space:pre-wrap;" hidden></pre>
-    <script src="app/core/theme-body-init.js?v=20261109.2"></script>
+    <script src="app/core/theme-body-init.js?v=20261121.1"></script>
     <!-- Register crash recovery before the application bundle. -->
-    <script src="app/core/boot-safety-net.js?v=20261109.2"></script>
+    <script src="app/core/boot-safety-net.js?v=20261121.1"></script>
     <header class="menu-bar" aria-label="System menu" data-i18n-aria-label="system_menu">
       <div class="menu">
         <button class="apple" aria-label="Apple menu" data-i18n-aria-label="apple_menu" data-balloon-help="balloon_apple_menu">
@@ -45,7 +46,7 @@
           <button data-action="open-sideask-pad" data-i18n="sideask">SideAsk</button>
           <button data-action="open-dictionary" data-i18n="dictionary">Dictionary</button>
           <button data-action="open-control" data-i18n="control_panel">Control Panel</button>
-          <button class="is-hidden" data-pocket-desk-menu data-action="toggle-pocket-desk" data-i18n="pocket_desk">Pocket Desk</button>
+          <button data-pocket-desk-menu data-action="toggle-pocket-desk" data-i18n="pocket_desk">Pocket Desk</button>
           <!-- One Help entry: System Help, the introduction, the route, Key Caps and Balloon Help. -->
           <div class="menu-submenu menu-item-with-sub">
             <button type="button" class="menu-submenu-trigger" data-i18n="help">Help</button>
@@ -141,7 +142,8 @@
         <div class="happy-mac is-sleeping" aria-hidden="true">
           <span class="happy-mac-face"></span>
         </div>
-        <p id="boot-message" data-i18n="boot_welcome"></p>
+        <p id="boot-message" data-i18n="boot_welcome">Welcome to AI System 6.</p>
+        <div class="boot-details">
         <div class="boot-progress" aria-hidden="true"><span id="boot-progress-fill"></span></div>
         <div class="boot-ledger" aria-label="Startup checks" data-i18n-aria-label="startup_checks">
           <span id="boot-startup-disk" data-i18n="boot_startup_pending">Startup Disk</span>
@@ -155,6 +157,7 @@
             <button class="btn" type="button" id="boot-without-session" data-i18n="boot_without_session">Start without restoring windows</button>
             <button class="btn default" type="button" id="boot-recovery" data-i18n="boot_recovery">Recovery…</button>
           </div>
+        </div>
         </div>
       </section>
 
@@ -793,7 +796,7 @@
               </label>
 
               <label class="control-field liquid-tint-field" for="liquid-tint-level" hidden>
-                <span data-i18n="liquid_tint">Liquid Glass appearance</span>
+                <span data-i18n="liquid_tint">Dewfall appearance</span>
                 <div class="liquid-tint-row">
                   <input id="liquid-tint-level" type="range" min="0" max="1" step="0.01" value="0.5" data-i18n-aria-label="liquid_tint_aria" />
                   <output id="liquid-tint-level-output" for="liquid-tint-level" data-i18n="liquid_tint_balance">Balanced</output>
@@ -1289,72 +1292,6 @@
         </div>
       </section>
 
-      <section class="window cmf-studio-window is-hidden" data-window="cmfStudio" aria-labelledby="cmf-studio-title">
-        <div class="title-bar" data-standard-controls>
-          <h2 id="cmf-studio-title" data-i18n="cmf_studio_title">CMF Studio</h2>
-        </div>
-        <div class="details-bar cmf-status-bar">
-          <span id="cmf-status" role="status" aria-live="polite" aria-atomic="true" data-i18n="cmf_ready">Ready.</span>
-          <span id="cmf-capabilities">--</span>
-        </div>
-        <div class="window-pane cmf-studio-pane">
-          <aside class="cmf-panel cmf-setup-panel">
-            <label class="cmf-control cmf-control-model" data-balloon-help="balloon_cmf_model">
-              <span data-i18n="cmf_model">Model</span>
-              <span class="select-wrap"><select id="cmf-model">
-                <option value="iphone-17-standard" data-i18n="cmf_model_iphone_17">iPhone 17</option>
-              </select></span>
-            </label>
-
-            <label class="cmf-control cmf-control-preset" data-balloon-help="balloon_cmf_preset">
-              <span data-i18n="cmf_preset">Preset</span>
-              <span class="select-wrap"><select id="cmf-preset">
-                <option value="" data-i18n="cmf_preset_custom">Custom</option>
-              </select></span>
-            </label>
-            <div class="cmf-setup-actions">
-              <button class="btn" type="button" id="cmf-shuffle" data-i18n="cmf_shuffle" data-balloon-help="balloon_cmf_shuffle">Shuffle</button>
-              <button class="btn" type="button" id="cmf-reset" data-i18n="reset" data-balloon-help="balloon_cmf_reset">Reset</button>
-            </div>
-            <p class="cmf-autosave-note" data-i18n="cmf_autosave"></p>
-            <div class="cmf-button-stack">
-              <button class="btn" type="button" id="cmf-reset-view" data-i18n-aria-label="cmf_reset_view" aria-label="Reset View" data-balloon-help="balloon_cmf_reset_view" data-balloon-help-disabled="balloon_cmf_needs_model">
-                <span class="mobile-control-long" data-i18n="cmf_reset_view">Reset View</span>
-                <span class="mobile-control-short" data-i18n="cmf_reset_view_short">View</span>
-              </button>
-              <button class="btn" type="button" id="cmf-export" data-i18n-aria-label="cmf_export_usdz" aria-label="Export USDZ" data-balloon-help="balloon_cmf_export" data-balloon-help-disabled="balloon_cmf_needs_model">
-                <span class="mobile-control-long" data-i18n="cmf_export_usdz">Export USDZ</span>
-                <span class="mobile-control-short" data-i18n="cmf_export_short">Export</span>
-              </button>
-              <button class="btn" type="button" id="cmf-export-views" data-i18n-aria-label="cmf_export_views" aria-label="Export Views" data-balloon-help-disabled="balloon_cmf_needs_model"><span class="mobile-control-long" data-i18n="cmf_export_views">Export Views</span><span class="mobile-control-short" data-i18n="cmf_export_views_short">Views</span></button>
-            </div>
-          </aside>
-          <section class="cmf-preview-panel" aria-labelledby="cmf-preview-title">
-            <header class="cmf-preview-head">
-              <div>
-                <h3 id="cmf-preview-title" data-i18n="preview">Preview</h3>
-                <p id="cmf-selection-summary"></p>
-              </div>
-              <span class="cmf-live-indicator" id="cmf-live-indicator" data-i18n="cmf_model_interactive" data-balloon-help="balloon_cmf_live">Interactive USDZ</span>
-            </header>
-            <div class="cmf-preview-stage" id="cmf-model-viewport">
-              <canvas id="cmf-model-canvas" tabindex="0" aria-label="Interactive CMF model" data-i18n-aria-label="cmf_model_canvas" hidden></canvas>
-              <p id="cmf-preview-empty" class="cmf-preview-empty" data-i18n="cmf_model_loading"></p>
-            </div>
-            <div class="cmf-motion-controls" id="cmf-motion-controls" hidden></div>
-            <div class="cmf-view-strip" id="cmf-view-strip" role="toolbar" aria-label="Model views" data-i18n-aria-label="cmf_model_views" data-balloon-help="balloon_cmf_views"></div>
-          </section>
-          <aside class="cmf-panel cmf-parts-panel">
-            <header class="cmf-parts-head">
-              <h3 data-i18n="cmf_parts">Parts</h3>
-              <p data-i18n="cmf_parts_hint"></p>
-            </header>
-            <div class="cmf-palette" id="cmf-palette" role="group" aria-label="Finishes" data-i18n-aria-label="cmf_finishes" data-balloon-help="balloon_cmf_palette"></div>
-            <div class="cmf-parts window-frame-scroller" id="cmf-parts" role="listbox" aria-label="Device parts" data-i18n-aria-label="cmf_parts" data-balloon-help="balloon_cmf_parts"></div>
-          </aside>
-        </div>
-      </section>
-
       <section class="window soundscape-window is-hidden" data-window="soundscape" aria-labelledby="soundscape-title">
         <div class="title-bar" data-standard-controls>
           <h2 id="soundscape-title" data-i18n="soundscape_title">Soundscape</h2>
@@ -1519,41 +1456,6 @@
                 </div>
               </section>
             </div>
-          </section>
-        </div>
-      </section>
-
-      <section class="window endfield-terminal-window is-hidden" data-window="endfieldTerminal" aria-labelledby="endfield-terminal-title">
-        <div class="title-bar" data-standard-controls>
-          <h2 id="endfield-terminal-title" data-i18n="endfield_terminal_title">Endfield Terminal</h2>
-        </div>
-        <div class="details-bar endfield-status-bar">
-          <span id="endfield-terminal-route">Warfarin Wiki / local archive</span>
-          <span id="endfield-terminal-count">-- lines</span>
-        </div>
-        <div class="window-pane endfield-terminal-pane">
-          <aside class="endfield-sidebar">
-            <div class="endfield-sidebar-head">
-              <h3 data-i18n="endfield_recent_queries">Recent Queries</h3>
-              <button class="btn mini-btn endfield-new-session" type="button" id="endfield-new-session" data-i18n="endfield_new_query">New query</button>
-            </div>
-            <section class="endfield-nav-section">
-              <div id="endfield-recent-list" class="endfield-recent-list"></div>
-            </section>
-            <section class="endfield-nav-section endfield-match-section">
-              <h3 data-i18n="endfield_matches">Mission Matches</h3>
-              <div id="endfield-match-list" class="endfield-match-list"></div>
-            </section>
-          </aside>
-          <section class="endfield-main">
-            <div id="endfield-output" class="endfield-output" aria-busy="false"></div>
-            <form id="endfield-form" class="endfield-command-bar" aria-label="Ask the archive" data-i18n-aria-label="endfield_ask_archive">
-              <label class="endfield-query-field" for="endfield-query">
-                <span class="visually-hidden" data-i18n="endfield_question">Plot question</span>
-                <input id="endfield-query" type="text" data-i18n-placeholder="endfield_placeholder" placeholder="输入角色、任务、地点或剧情问题..." autocomplete="off" />
-              </label>
-              <button class="btn default" id="endfield-submit" type="submit" data-i18n="endfield_search">Search archive</button>
-            </form>
           </section>
         </div>
       </section>
@@ -2401,7 +2303,7 @@
           <div class="teachtext-editor-container specialized-teachtext-editor window-frame-scroller">
             <textarea id="outline-content" class="outline-content" rows="12" spellcheck="true" data-requires-write data-i18n-placeholder="outline_markdown_hint" placeholder="No outline yet. An empty tree is fine — add a section when you have one.">## New Section</textarea>
             <div id="outline-tree" class="outline-tree is-hidden" role="tree" tabindex="0" aria-label="Outline tree" data-i18n-aria-label="outline_tree"></div>
-            <div id="outline-cards" class="outline-cards is-hidden" role="list" aria-label="Outline cards" data-i18n-aria-label="outline_cards"></div>
+            <div id="outline-cards" class="outline-cards is-hidden" role="listbox" aria-label="Outline cards" data-i18n-aria-label="outline_cards"></div>
             <div id="outline-preview" class="specialized-teachtext-preview teachtext-preview is-hidden"></div>
           </div>
           <div class="teachtext-actions teachtext-surface-actions">
@@ -2447,7 +2349,6 @@
         </div>
         <div class="window-pane teachtext-surface-pane section-drafts-pane">
           <input id="draft-title" type="hidden" />
-          <div id="draft-list" class="draft-list is-hidden"></div>
           <div class="draft-editor">
             <div class="section-draft-nav">
               <button class="btn" type="button" data-action="previous-section-draft" data-i18n="previous_section" data-i18n-aria-label="previous_section">Previous section</button>
@@ -3019,26 +2920,7 @@
         </div>
         <div class="window-pane calculator-pane">
           <input id="calculator-display" type="text" value="0" aria-label="Calculator display" data-i18n-aria-label="calculator_display" readonly />
-          <div class="calculator-keys" id="calculator-keys">
-            <button type="button" data-calc="clear">C</button>
-            <button type="button" data-calc="=">=</button>
-            <button type="button" data-calc="/">÷</button>
-            <button type="button" data-calc="*">×</button>
-            <button type="button" data-calc="7">7</button>
-            <button type="button" data-calc="8">8</button>
-            <button type="button" data-calc="9">9</button>
-            <button type="button" data-calc="-">−</button>
-            <button type="button" data-calc="4">4</button>
-            <button type="button" data-calc="5">5</button>
-            <button type="button" data-calc="6">6</button>
-            <button type="button" data-calc="+">+</button>
-            <button type="button" data-calc="1">1</button>
-            <button type="button" data-calc="2">2</button>
-            <button type="button" data-calc="3">3</button>
-            <button type="button" data-calc="=" class="calculator-equals">=</button>
-            <button type="button" data-calc="0" class="calculator-zero">0</button>
-            <button type="button" data-calc=".">.</button>
-          </div>
+          <div class="calculator-keys" id="calculator-keys"></div>
         </div>
       </section>
 
@@ -3390,10 +3272,10 @@
       </section>
     </main>
 
-    <script src="app/generated/build-info.js?v=20261109.2"></script>
+    <script src="app/generated/build-info.js?v=20261121.1"></script>
     <template id="standard-window-controls"><button class="close-box" aria-label="Close" data-i18n-aria-label="close"></button><button class="resize-box" aria-label="Zoom" data-i18n-aria-label="zoom"></button><button class="shade-box" aria-label="Collapse" data-i18n-aria-label="collapse"></button></template>
-    <script src="app.bundle.js?v=20261109.2"></script>
-    <script src="app/vendor/clioworks-v3/fixture.js?v=20261109.2"></script>
+    <script src="app.bundle.js?v=20261121.1"></script>
+    <script src="app/vendor/clioworks-v3/fixture.js?v=20261121.1"></script>
 
   </body>
 </html>
