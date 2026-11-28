@@ -59,13 +59,12 @@ TWELVE APPEARANCES IN ALL. NO MODEL REQUIRED TO LOOK AROUND.</sub>
 
 ## What's new in 2.0.0-beta.3
 
-- **Pocket Desk: fold the phone like a laptop.** On iPhone Duo the upper half becomes a small desk and the lower half the machine, with the chassis running across the crease. The fold runs along the panel's 117.8 mm edge, so the laptop pose is the upright viewport — 626 CSS px wide, two halves of 626 × 445 — and 890 × 626 is the book. Each of the twelve appearances is its own portable Mac — the Macintosh Portable, the PowerBook 170, the 14-inch MacBook Pro and the nine between — with that machine's bezel, keycaps, pointing hardware, hinge and model line printed under the display. Shut, the outer display can carry that machine's outside face, off until the Apple menu asks for it.
-- **文思泉涌 writes the blog inside the desk.** A new window treats each site as a site: pick one, then a content type — a short daily post, a few lines of notes, a longform piece, a photo roll — and the fields, address and draft rule come from that site's own description. Write and preview side by side, then Check This Article: a quote that does not match its source, or a speaker attributed to the wrong person, blocks the publish, while speculation and AI tone only warn. Publishing writes the site's repository (or its Micropub endpoint) and waits for the page to be live; a renamed article leaves its 301 behind. Categories, tags, the media library, contacts, longform, the prediction ledger, rescan and chat-history sync live in the same window, and Clio drafts only when you press the button.
+- **Pocket Desk: fold the phone like a laptop.** On iPhone Duo, the upper half holds a small desk and the lower half holds the machine across the crease. Upright gives you the laptop pose, and sideways opens like a book. Each of the twelve appearances becomes its own portable Mac (from the Macintosh Portable and PowerBook 170 to the 14-inch MacBook Pro), with matching bezels, keycaps, pointing hardware, hinge, and model badge. When shut, the outer display can show that machine's lid, off until you enable it in the Apple menu.
+- **文思泉涌 writes the blog inside the desk.** Pick a site and a content type (daily post, notes, longform, or photo roll), and the fields, address, and draft rules load from that site's config. Write and preview side by side, then run Check This Article: mismatched quotes or wrong speaker attributions block publishing, while speculation and AI tone only warn. Publishing writes to the site's repository or publishing endpoint and waits up to three minutes for the live page so a rebuild never looks like a failed send; renaming an article keeps a redirect from the old URL. Categories, tags, media, contacts, longform, the prediction ledger, rescan, and chat-history sync live in the same window, and Clio drafts only when you ask.
 - **The web desk moved to Cloudflare Pages.** [system6.aaronlau.me](https://system6.aaronlau.me) now serves the same bundle the Mac app does from a Pages project, with `boot-system6.pages.dev` still answering on the same files. A verification completed on either name is accepted by both, so the public desk no longer depends on a VPS that had expired.
 - **Safari's dead local entry is gone.** `local.system6.aaronlau.me` is retired. In Safari, Control Panel and Soundscape now say plainly that the page cannot reach this Mac, and point to Chrome or the Mac app, instead of offering a button that led nowhere.
 - **Time Machine's web engine has a name of its own.** `browse.system6.aaronlau.me` serves the proxied web engine, and the desk allows framing that origin.
 - **One More Tune cannot start a round on the web desk in this build.** Its round authority was the VPS; now that the desk itself is the Pages project, the quiz says there is no separate round authority instead of forwarding into a loop. The Mac app and a desk run from this repository keep the full quiz.
-- **文思泉涌 waits for the site build.** A published article is committed to the site repository first, and the desk then waits up to three minutes for the page to appear, so a post committed while the site is rebuilding no longer reports "not visible" and invites a second send.
 - **One version name.** The release tag stopped doubling the beta counter, so the download, its README badge and About all read the same version.
 
 The 2.0.0-beta.2 notes, with the finished-disk door and the discipline page, are in the changelog below.
@@ -99,7 +98,7 @@ AI writing tools tend to do one of two things: they write for you, or they hide 
 
 Your raw questions stay yours. The route from question to outline to section drafts to manuscript keeps every source attached to the sentence it supports. AI suggestions arrive as candidates; nothing enters the manuscript until you accept it. The app runs in your browser, the server is stateless, and project state is an IndexedDB database you can export.
 
-The Macintosh System 6 desktop is a **constraint, not the pitch**. It keeps the surface small enough to understand, and it makes the product test itself against a 1988 budget.
+The Macintosh System 6 desktop is a **design constraint**. It keeps the surface small enough to understand, and it makes the product test itself against a 1988 budget.
 
 ## What the AI here won't do
 
@@ -146,9 +145,9 @@ Question Sheet → Outline → Section Drafts → Manuscript → Review Desk →
 |  |  |
 | --- | --- |
 | ![Charts](site/img/proofs/charts.webp) | ![Slides](site/img/proofs/slides.webp) |
-| **ClioChart** — sheets with formulas, page setup and PDF print | **ClioStage** — decks with a presenter view and handouts |
+| **ClioChart:** sheets with formulas, page setup and PDF print | **ClioStage:** decks with a presenter view and handouts |
 | ![CMF Studio](site/img/proofs/cmf.webp) | ![Image Prompt Studio](site/img/proofs/image-prompt.webp) |
-| **CMF Studio** — a scene editor inside the desk | **Image Prompt Studio** — prompts, not autopilot |
+| **CMF Studio:** a scene editor inside the desk | **Image Prompt Studio:** prompts, not autopilot |
 
 ## One desk. Twelve systems.
 
@@ -157,17 +156,17 @@ Question Sheet → Outline → Section Drafts → Manuscript → Review Desk →
 <td><img src="site/img/frames/classic.webp" alt="Classic System 6"></td>
 <td><img src="site/img/frames/platinum.webp" alt="Platinum"></td>
 <td><img src="site/img/frames/aqua.webp" alt="Aqua"></td>
-<td><img src="site/img/frames/liquid-glass.webp" alt="Liquid Glass"></td>
+<td><img src="site/img/frames/liquid-glass.webp" alt="Dewfall"></td>
 </tr>
 </table>
 
-<sub>CLASSIC · PLATINUM · AQUA · LIQUID GLASS — AND EIGHT MORE ON THE <a href="https://aisystem6.aaronlau.me">PRODUCT SITE</a>.</sub>
+<sub>CLASSIC · PLATINUM · AQUA · DEWFALL, AND EIGHT MORE ON THE <a href="https://aisystem6.aaronlau.me">PRODUCT SITE</a>.</sub>
 
 <p align="center"><img src="apps/desktop/assets/readme/appearances.gif" alt="The same desk moving between eras, window by window, captured from the running app" width="80%"></p>
 
-<sub>SAME DESK, SWITCHING ERAS — CAPTURED FROM THE RUNNING APP.</sub>
+<sub>SAME DESK, SWITCHING ERAS. CAPTURED FROM THE RUNNING APP.</sub>
 
-**Bonsai City** and **One More Tune** are complete applications, not demos: a town that grows from a seed and a music round built on a real deck. **It also runs DOOM** — and OpenTTD, Micropolis and three smaller games — inside the same window model.
+**Bonsai City** and **One More Tune** are complete applications: a town that grows from a seed and a music quiz built on a real deck. **It also runs DOOM**, OpenTTD, Micropolis, and three smaller games inside the same window model.
 
 <p align="center"><img src="site/img/proofs/doom.webp" alt="DOOM running inside an AI System 6 window" width="70%"></p>
 
@@ -238,7 +237,7 @@ Start with [CONTRIBUTING.md](.github/CONTRIBUTING.md), open an issue with a repr
 
 ## License
 
-[MIT](LICENSE). Independent project — not affiliated with or endorsed by Apple Inc.
+[MIT](LICENSE). Independent project, not affiliated with or endorsed by Apple Inc.
 
 Third-party code and data keep their own licenses. Time Machine's ad blocking ships uBlock Origin Lite's rule lists as data (GPL-3.0); the licence and provenance are in vendor/ubol/.
 

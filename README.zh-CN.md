@@ -1,5 +1,5 @@
 <!-- canonical-source: README.md -->
-<!-- source-sha256: 5a2895f9cd38039d026397c44da0b68df80c15a2d490ca88ad8c8c2bb609a6c3 -->
+<!-- source-sha256: cf2e128894939dccc10dc70379998b16f8cfd550e2fd63ee1bb1229b05ebffa2 -->
 
 > 英文版为准 / 仅供人类参考
 
@@ -62,13 +62,12 @@
 
 ## 2.0.0-beta.3 有什么新东西
 
-- **口袋桌面：把手机折成一台笔电。** 在 iPhone Duo 上，上半是一张小桌子，下半是机身，机身跨过折线连成一体。折线沿面板 117.8 mm 那条边，所以笔电姿势是竖着的视窗——626 CSS 点宽，两半各 626 × 445；890 × 626 是书本姿势。十二套外观各是一台自己的便携 Mac——Macintosh Portable、PowerBook 170、14 吋 MacBook Pro，以及中间那九台——各有那台机器的屏幕框、键帽、点指装置、铰链和印在屏幕下缘的型号字。合盖时，外屏可以显示那台机器的外面，默认关闭，由 Apple 菜单打开。
-- **文思泉涌在桌面里写博客。** 新窗口把每个站点当成站点：先选站，再选内容类型——两百来字的日更、几句话的笔记、长文、影像一卷——字段、网址和草稿规则都来自那份站点描述。左右对照写与预览，发布前点「检查这篇」：引文对不上原话、说话人写错会挡住发布，推测句和 AI 腔只提示。发布写进站点自己的仓库（或它的 Micropub 端点），然后等那一页真的在线；已发布文章改了 slug，旧的 301 会留下。分类、标签、媒体库、联络人、长文、预言账本、回扫和聊天记录同步都在同一个窗口里，Clio 只在你按下按钮时起草。
+- **口袋桌面：把手机折成一台笔电。** 在 iPhone Duo 上，上半屏是一张小桌面，下半屏是机身，跨过折痕连成一体。竖屏是笔记本电脑姿势，横屏像书本一样展开。十二套外观对应十二台便携 Mac（从 Macintosh Portable、PowerBook 170 到 14 英寸 MacBook Pro），各有对应的屏幕框、键帽、指点装置、铰链和型号标识。合盖时，外屏可以显示那台机器的外壳，默认关闭，可在 Apple 菜单里打开。
+- **文思泉涌在桌面里写博客。** 先选站点，再选内容类型（日更、笔记、长文或影像），字段、网址和草稿规则都会从该站点的配置加载。左右对照写作与预览，发布前点「检查这篇」：引文对不上原话或说话人写错会挡住发布，推测句和 AI 腔只提示。发布时写入站点仓库或发布接口，并等待最多三分钟直到页面上线，避免站点重建期间误判失败；文章改名后会自动保留旧地址的重定向。分类、标签、媒体库、联系人、长文、预言账本、回扫和聊天记录同步都在同一个窗口里，Clio 只在你点击按钮时起草。
 - **网页桌面搬到了 Cloudflare Pages。** [system6.aaronlau.me](https://system6.aaronlau.me) 现在从 Pages 项目送出与 Mac 客户端同一份构建，`boot-system6.pages.dev` 仍然可用、也是同一批文件。两个名字上完成的验证都被接受，公开桌面不再依赖已经过期的 VPS。
 - **Safari 的本机入口下线了。** `local.system6.aaronlau.me` 退役。在 Safari 里，控制面板与创作声景会直接说明这一页到不了这台 Mac，并指向 Chrome 或在 Mac 上使用应用，而不是给一个通向空门的按钮。
 - **时光机的网页引擎有了自己的名字。** `browse.system6.aaronlau.me` 承载代理网页引擎，桌面允许嵌这个来源。
 - **这一版里，网页桌面打不开 One More Tune 的一局。** 它原来的出题权威是 VPS；现在桌面自己就是那个 Pages 项目，所以答题器会说没有独立出题权威，而不是把请求转回去打转。Mac 客户端和从仓库跑起来的桌面仍有完整的答题器。
-- **文思泉涌会等站点构建。** 文章先提交进站点仓库，桌面随后最多等三分钟让那一页出现。站点重建期间提交的文章不会再报「看不到」，也就不会诱人重发一次。
 - **只有一个版本名。** 发布 tag 不再重复叠加 beta 计数，下载、README 徽章和「关于」读到的是同一个版本。
 
 2.0.0-beta.2 的内容（读成品盘的门、AI 纪律页）见下方变更日志。
@@ -102,7 +101,7 @@ AI 写作工具通常做两件事之一：替你写，或者藏起字是从哪�
 
 你粗糙的问题仍然属于你。从问题到提纲、到分节草稿、到正文的路线，让每条来源都贴在它支撑的那句话旁边。AI 的建议以候选形式到达；你不接受，它就不会进入正文。应用在你浏览器里运行，服务端不存项目，项目状态是一个可以导出的 IndexedDB 数据库。
 
-Macintosh System 6 桌面是**约束，不是卖点**。它把表面小到可以理解，也让产品拿 1988 年的预算检验自己。
+Macintosh System 6 桌面是**设计约束**。它把界面控制在小而清晰的范围里，也让产品用 1988 年的预算检验自己。
 
 ## 这里的 AI 不做什么
 
@@ -149,9 +148,9 @@ Macintosh System 6 桌面是**约束，不是卖点**。它把表面小到可以
 |  |  |
 | --- | --- |
 | ![表格](site/img/proofs/charts.webp) | ![幻灯片](site/img/proofs/slides.webp) |
-| **ClioChart** — 带公式、页面设置与 PDF 打印的表格 | **ClioStage** — 带演讲者视图与讲义的幻灯片 |
+| **ClioChart：**带公式、页面设置与 PDF 打印的表格 | **ClioStage：**带演讲者视图与讲义的幻灯片 |
 | ![CMF Studio](site/img/proofs/cmf.webp) | ![Image Prompt Studio](site/img/proofs/image-prompt.webp) |
-| **CMF Studio** — 桌面里的场景编辑器 | **Image Prompt Studio** — 提示词，不是自动驾驶 |
+| **CMF Studio：**桌面里的场景编辑器 | **Image Prompt Studio：**提示词，不是自动驾驶 |
 
 ## 一张桌，十二个系统
 
@@ -160,17 +159,17 @@ Macintosh System 6 桌面是**约束，不是卖点**。它把表面小到可以
 <td><img src="site/img/frames/classic.webp" alt="Classic System 6"></td>
 <td><img src="site/img/frames/platinum.webp" alt="Platinum"></td>
 <td><img src="site/img/frames/aqua.webp" alt="Aqua"></td>
-<td><img src="site/img/frames/liquid-glass.webp" alt="Liquid Glass"></td>
+<td><img src="site/img/frames/liquid-glass.webp" alt="白露"></td>
 </tr>
 </table>
 
-<sub>CLASSIC · PLATINUM · AQUA · LIQUID GLASS——另外八种在<a href="https://aisystem6.aaronlau.me/zh-CN.html">产品官网</a>。</sub>
+<sub>CLASSIC · PLATINUM · AQUA · 白露，另外八种在<a href="https://aisystem6.aaronlau.me/zh-CN.html">产品官网</a>。</sub>
 
 <p align="center"><img src="apps/desktop/assets/readme/appearances.gif" alt="同一张桌面逐个窗口换时代，截自运行中的真实应用" width="80%"></p>
 
-<sub>同一张桌，正在换时代——截自运行中的真实应用。</sub>
+<sub>同一张桌，正在换时代，截自运行中的真实应用。</sub>
 
-**Bonsai City** 和 **One More Tune** 是完整应用，不是演示：一座从种子长起来的城镇，和一个建立在真实牌组上的音乐回合。**它还能跑 DOOM**——以及 OpenTTD、Micropolis 和三个更小的游戏——都在同一套窗口模型里。
+**Bonsai City** 和 **One More Tune** 是完整应用：一座从种子长起来的城镇，和一个建立在真实牌组上的音乐问答。**它还能跑 DOOM**，以及 OpenTTD、Micropolis 和三个更小的游戏，都在同一套窗口模型里。
 
 <p align="center"><img src="site/img/proofs/doom.webp" alt="在 AI System 6 窗口里运行的 DOOM" width="70%"></p>
 
@@ -210,9 +209,9 @@ Macintosh System 6 桌面是**约束，不是卖点**。它把表面小到可以
 | --- | --- |
 | `verify:floppy` | 启动载荷长过两张 1.44&nbsp;MB 软盘 |
 | `site:check` | 这一页引用门禁从未测量过的字节数 |
-| `verify:docs` | 英文文档与中文镜像漂移 |
+| `verify:docs` | 英文文档与中文版本不一致 |
 | `verify:public` | 这里宣传的命令在全新克隆里失败 |
-| `evals:dry` | 写作 AI 漂进自己的评测所禁止的模式 |
+| `evals:dry` | 写作 AI 出现评测禁止的写法 |
 
 这一页和[产品官网](https://aisystem6.aaronlau.me/zh-CN.html)上的每一张产品截图，都由 `npm run site:capture-frames`、`npm run site:capture-route` 和 `tooling/capture-site-proofs.mjs` 从运行中的应用重新拍摄。没有手制营销图目录，也就没有会过期的手制营销图。
 
@@ -241,7 +240,7 @@ AI-System-6/
 
 ## 许可证
 
-[MIT](LICENSE)。独立项目——与 Apple Inc. 无隶属关系，也未获其背书。
+[MIT](LICENSE)。独立项目，与 Apple Inc. 无隶属关系，也未获其背书。
 
 第三方代码和数据保留自己的许可证。Time Machine 的广告拦截以数据形式发布 uBlock Origin Lite 的规则列表（GPL-3.0）；许可证与来源在 vendor/ubol/。
 
