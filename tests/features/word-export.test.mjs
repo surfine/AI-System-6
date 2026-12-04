@@ -2,7 +2,7 @@
 //
 // This contract is a loop, not a shape check. It builds a real .docx with the
 // shipped generator and then reads it back with the reader this repo already
-// owns -- extractDocxText() in apps/server/server/importers/office.js, the
+// owns -- extractDocxText() in apps/server/server/importers/office.ts, the
 // same code that imports a Word file a writer drops on the File Floppy.
 //
 // The two ends check each other. If the writer emits a heading the reader
@@ -22,8 +22,8 @@ import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 import { lazyRuntimePaths } from "../../tooling/runtime-manifest.mjs";
 
 const require = createRequire(import.meta.url);
-const { extractDocxText, extractWordXmlText } = require(`${root}/apps/server/server/importers/office.js`);
-const { readZipEntries } = require(`${root}/apps/server/server/importers/zip.js`);
+const { extractDocxText, extractWordXmlText } = require(`${root}/apps/server/server/importers/office.ts`);
+const { readZipEntries } = require(`${root}/apps/server/server/importers/zip.ts`);
 
 const test = createFeatureTest("word-export");
 

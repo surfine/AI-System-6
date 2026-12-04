@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const deckPath = join(root, "apps/desktop/data/one-more-tune-deck.json");
 const require = createRequire(import.meta.url);
-const server = require(join(root, "apps/server/server/one-more-tune.js"));
+const server = require(join(root, "apps/server/server/one-more-tune.ts"));
 
 const write = process.argv.includes("--write");
 const refresh = process.argv.includes("--refresh");

@@ -2,7 +2,7 @@
 import { scheduleSettingsSave } from "./persistence-status.ts";
 // Guest executor client — the page's end of the MCP guest bridge.
 //
-// The server (apps/server/server/agent-executor.js) cannot read the Project
+// The server (apps/server/server/agent-executor.ts) cannot read the Project
 // Hard Disk; this page can. At boot on a loopback origin the page subscribes
 // to one Server-Sent Events stream and answers every guest tool call it
 // receives against its own stores, through the lazy guest-tools module. This

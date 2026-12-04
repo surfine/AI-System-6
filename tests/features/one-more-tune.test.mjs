@@ -86,8 +86,8 @@ test.assert(windowInterfaceRegistry.oneMoreTune?.role === "creative-lab", "the i
 // The deck lives in a data file the server reads too. The desk's round
 // authority is required as the module that ships.
 const require = createRequire(import.meta.url);
-const serverSource = read("apps/server/server/one-more-tune.js");
-const serverDeck = require("../../apps/server/server/one-more-tune.js");
+const serverSource = read("apps/server/server/one-more-tune.ts");
+const serverDeck = require("../../apps/server/server/one-more-tune.ts");
 
 const deckFile = JSON.parse(read("data/one-more-tune-deck.json"));
 
@@ -219,7 +219,7 @@ test.assertNotIncludes(html, "vendor/fsrs.js", "and the desk's index.html never 
 // are the rules it may not break.
 const syncTool = readSource(new URL("../../tooling/sync-one-more-tune-links.mjs", import.meta.url), "utf8");
 const launchIntentSource = read("app/core/launch-intent.js");
-const publicSessionSource = readSource(new URL("../../apps/server/server/security/public-session.js", import.meta.url), "utf8");
+const publicSessionSource = readSource(new URL("../../apps/server/server/security/public-session.ts", import.meta.url), "utf8");
 const isVideoId = (value) => /^[\w-]{11}$/.test(String(value || ""));
 test.assert(cards.some((card) => isVideoId(card.videoId)), "the deck carries the film links the package recorded");
 for (const card of cards) {
@@ -348,7 +348,7 @@ test.assertNotIncludes(serverSource, "const licensed = publishableCards();",
   "an unrelated licensed card cannot divert pinned previews to the unfinished file route");
 test.assertIncludes(serverSource, "if (!title.includes(wanted)) continue;",
   "a song video is only accepted when its title names the song");
-test.assertIncludes(serverSource, "function channelCore(value) {",
+test.assertIncludes(serverSource, "function channelCore(value: unknown): string {",
   "a channel is folded down to the artist inside it, because the artist's own channel is rarely the artist's name verbatim");
 test.assertIncludes(serverSource, "&& (channel.includes(wantedArtist) || wantedArtist.includes(channel));",
   "and a song video is only accepted when that folded channel is the artist");
@@ -382,16 +382,16 @@ test.assertIncludes(serverSource, 'const alternate = [" live", " remix", " cover
   // Apple's CDN would leave the game silent. The same bytes come back through
   // this desk's own host when the direct fetch fails; the relay answers only
   // for the URLs the deck itself pins, so it is not a proxy.
-  const serverRouteSource = read("apps/server/server/routes/one-more-tune.js");
-  const serverDeckSource = read("apps/server/server/one-more-tune.js");
-  test.assertIncludes(serverDeckSource, "function isPinnedPreviewUrl(value) {",
+  const serverRouteSource = read("apps/server/server/routes/one-more-tune.ts");
+  const serverDeckSource = read("apps/server/server/one-more-tune.ts");
+  test.assertIncludes(serverDeckSource, "function isPinnedPreviewUrl(value: unknown) {",
     "the relay's allowlist is the deck's own pinned previews");
   test.assertMatches(serverRouteSource, /searchParams\.get\("url"\)[\s\S]{0,220}deck\.isPinnedPreviewUrl\(url\)/,
     "and the route refuses anything the deck did not pin");
-  const routerSource = read("apps/server/server/router.js");
+  const routerSource = read("apps/server/server/router.ts");
   test.assertIncludes(routerSource, '{ method: "GET", prefix: "/api/one-more-tune/preview", handler: handleOneMoreTunePreview }',
     "the route is registered for the local host and for the public profile");
-  const publicSession = read("apps/server/server/security/public-session.js");
+  const publicSession = read("apps/server/server/security/public-session.ts");
   test.assertIncludes(publicSession, '"/api/one-more-tune/preview",',
     "and a reader with no session may still hear question one");
 }
@@ -426,7 +426,7 @@ test.assertIncludes(serverSource, 'const alternate = [" live", " remix", " cover
   // not move, because the eleven other conditions are untouched by it. This is
   // the assertion that stops the next reader "finishing the job" by flipping a
   // card to enabled.
-  const serverSource = readSource(new URL("../../apps/server/server/one-more-tune.js", import.meta.url), "utf8");
+  const serverSource = readSource(new URL("../../apps/server/server/one-more-tune.ts", import.meta.url), "utf8");
   test.assertIncludes(serverSource, '"store_preview_cleared_for_this_project"', "the preview marker records the clearance");
   test.assertIncludes(serverSource, "2026-09-18", "and dates it, with the owner named as its source");
   test.assert(serverDeck.validateBank().enabled.length === 0, "no card is enabled by a project-level clearance");
@@ -690,7 +690,7 @@ test.assertIncludes(serverSource, 'const alternate = [" live", " remix", " cover
 }
 
 // ---- Keynote Relay ---------------------------------------------------------
-const keynoteDeck = require("../../apps/server/server/one-more-tune-keynote.js");
+const keynoteDeck = require("../../apps/server/server/one-more-tune-keynote.ts");
 const keynoteBank = JSON.parse(readSource(new URL("../../apps/server/server/one-more-tune-keynote-bank.json", import.meta.url), "utf8"));
 // Twenty-three authored presenter clues now: the eight the relay was built
 // with plus the fifteen the 2026-09-22 history package prepared, merged

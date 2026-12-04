@@ -10,8 +10,8 @@ const runtime = require("../../apps/desktop/app/shared/model-task-runtime.ts");
 const {
   applyChatTaskContract,
   enforceMarkdownOnlyChatPayload,
-} = require("../../apps/server/server/chat.js");
-const { HUMANIZER_MARKER } = require("../../apps/server/server/humanizer.js");
+} = require("../../apps/server/server/chat.ts");
+const { HUMANIZER_MARKER } = require("../../apps/server/server/humanizer.ts");
 
 const extraction = runtime.taskContractRegistry.require("extract-facts");
 test.assert(extraction.id === "source.extract-facts", "Fact extraction resolves to a closed registry entry");

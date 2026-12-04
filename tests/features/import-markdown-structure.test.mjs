@@ -6,7 +6,7 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("import-markdown-structure");
 const require = createRequire(import.meta.url);
-const { extractSimpleImportedTextNative } = require("../../apps/server/server/importers/text.js");
+const { extractSimpleImportedTextNative } = require("../../apps/server/server/importers/text.ts");
 
 const fixture = [
   "# 标题一",

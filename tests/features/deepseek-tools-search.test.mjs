@@ -3,6 +3,7 @@
 // off by default and BYOK-only because the API bills per successful request.
 
 import assert from "node:assert/strict";
+import { mockServerModules } from "../helpers/server-module-mocks.mjs";
 import { createRequire } from "node:module";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
@@ -10,66 +11,47 @@ const test = createFeatureTest("deepseek-tools-search");
 const require = createRequire(import.meta.url);
 
 const calls = [];
-const fetchPath = require.resolve("../../apps/server/server/lib/fetch.js");
-const cloudPath = require.resolve("../../apps/server/server/cloud.js");
-const responsesPath = require.resolve("../../apps/server/server/responses.js");
-const webSearchPath = require.resolve("../../apps/server/server/web-search.js");
-
-const savedCache = new Map([
-  [fetchPath, require.cache[fetchPath]],
-  [cloudPath, require.cache[cloudPath]],
-  [responsesPath, require.cache[responsesPath]],
-  [webSearchPath, require.cache[webSearchPath]],
-]);
+const fetchPath = require.resolve("../../apps/server/server/lib/fetch.ts");
+const cloudPath = require.resolve("../../apps/server/server/cloud.ts");
 const prevToolsEnv = process.env.AI_SYSTEM6_DEEPSEEK_TOOLS;
 delete process.env.AI_SYSTEM6_DEEPSEEK_TOOLS;
 
 const realFetch = require(fetchPath);
 const realCloud = require(cloudPath);
-require.cache[fetchPath] = {
-  id: fetchPath,
-  filename: fetchPath,
-  loaded: true,
-  exports: {
-    ...realFetch,
-    postJsonWithFallback: async (url, payload, signal, headers, options) => {
-      calls.push({ url, payload, headers, options });
-      return {
-        response: Response.json({
-          results: [
-            {
-              title: "A result",
-              url: "https://example.com/a",
-              snippet: "snippet text",
-              summary: "summary text",
-              date: "2026-10-01",
-              site_name: "Example",
-              authority: 3,
-              rerank_score: 2.5,
-            },
-            { title: "No url", url: null },
-          ],
-        }),
-      };
-    },
+const mocks = new Map();
+mocks.set(fetchPath, {
+  ...realFetch,
+  postJsonWithFallback: async (url, payload, signal, headers, options) => {
+    calls.push({ url, payload, headers, options });
+    return {
+      response: Response.json({
+        results: [
+          {
+            title: "A result",
+            url: "https://example.com/a",
+            snippet: "snippet text",
+            summary: "summary text",
+            date: "2026-10-01",
+            site_name: "Example",
+            authority: 3,
+            rerank_score: 2.5,
+          },
+          { title: "No url", url: null },
+        ],
+      }),
+    };
   },
-};
-require.cache[cloudPath] = {
-  id: cloudPath,
-  filename: cloudPath,
-  loaded: true,
-  exports: {
-    ...realCloud,
-    DEEPSEEK_PUBLIC_BASE_URL: "https://api.deepseek.com",
-    resolveCloudTarget: async () => ({ address: "203.0.113.9", family: 4 }),
-    cloudAuthHeaders: (key) => ({ Authorization: `Bearer ${key}` }),
-  },
-};
-delete require.cache[responsesPath];
-delete require.cache[webSearchPath];
+});
+mocks.set(cloudPath, {
+  ...realCloud,
+  DEEPSEEK_PUBLIC_BASE_URL: "https://api.deepseek.com",
+  resolveCloudTarget: async () => ({ address: "203.0.113.9", family: 4 }),
+  cloudAuthHeaders: (key) => ({ Authorization: `Bearer ${key}` }),
+});
+const restoreMocks = mockServerModules(mocks);
 
 try {
-  const { callDeepseekToolsSearch, deepseekToolsEnabled } = await import("../../apps/server/server/web-search.js");
+  const { callDeepseekToolsSearch, deepseekToolsEnabled } = await import("../../apps/server/server/web-search.ts");
 
   test.assert(deepseekToolsEnabled() === false, "the Tools backend is off unless the deployment opts in");
   process.env.AI_SYSTEM6_DEEPSEEK_TOOLS = "1";
@@ -104,10 +86,7 @@ try {
 } finally {
   if (prevToolsEnv === undefined) delete process.env.AI_SYSTEM6_DEEPSEEK_TOOLS;
   else process.env.AI_SYSTEM6_DEEPSEEK_TOOLS = prevToolsEnv;
-  for (const [id, entry] of savedCache) {
-    if (entry) require.cache[id] = entry;
-    else delete require.cache[id];
-  }
+  restoreMocks();
 }
 
 test.finish();

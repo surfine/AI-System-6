@@ -273,7 +273,7 @@ async function ensureServer(url, keepServer, extraEnv = null) {
     throw new Error("apps/desktop/app.bundle.js is missing — run `npm run build:app` first");
   }
   const port = new URL(url).port || "80";
-  const child = spawn(process.execPath, ["apps/server/server.js"], {
+  const child = spawn(process.execPath, ["apps/server/server.ts"], {
     cwd: root,
     env: { ...process.env, PORT: port, ...(extraEnv || {}) },
     stdio: ["ignore", "pipe", "pipe"],

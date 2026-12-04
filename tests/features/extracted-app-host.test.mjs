@@ -26,8 +26,8 @@ const extractedAppsCode = await Promise.all(["app/core/desk-globals.ts", "app/fe
 function runExtractedApps(context) {
   for (const [path, code] of extractedAppsCode) vm.runInContext(code, context, { filename: path });
 }
-const staticServer = require("../../apps/server/server/static.js");
-const apps = require("../../apps/server/server/lib/extracted-apps.js");
+const staticServer = require("../../apps/server/server/static.ts");
+const apps = require("../../apps/server/server/lib/extracted-apps.ts");
 
 // --- /apps/ serving ---------------------------------------------------------
 
@@ -63,8 +63,8 @@ test.assert(pinnedPage.status === 200
   && pinnedPage.headers["Content-Security-Policy"] === apps.extractedAppFor("apps/typecycle/index.html", join(root, "apps", "desktop", "apps.lock.json")).csp
   && !pinnedPage.headers["Access-Control-Allow-Origin"] && !pinnedPage.headers["Cross-Origin-Resource-Policy"],
 "a built-in keeps its lock CSP and gains no CORS/CORP header: only installed user apps are sandboxed");
-test.assert((await get("/apps/server/server.js")).status === 404, "GET /apps/server/server.js is 404: apps/ never reaches the server's tree");
-test.assert(!staticServer.publicRelativePath("/apps/server/server.js"), "apps/server/… is not a public path");
+test.assert((await get("/apps/server/server.ts")).status === 404, "GET /apps/server/server.ts is 404: apps/ never reaches the server's tree");
+test.assert(!staticServer.publicRelativePath("/apps/server/server.ts"), "apps/server/… is not a public path");
 test.assert((await get("/apps/not-pinned/index.html")).status === 404, "an id with no lock entry is 404");
 test.assert((await get("/apps.lock.json")).status === 404, "the lock itself is not served");
 test.assert(!(await get("/index.html")).headers["X-Frame-Options"], "the desk shell is not given the framed policy");
@@ -76,7 +76,7 @@ test.assert(/media-src 'self' https:\/\/audio-ssl\.itunes\.apple\.com/.test(exte
 test.assert(!extended.includes("evil.test") && /frame-ancestors 'self'(;|$)/.test(extended) && !extended.includes("javascript:"), "no lock entry can add a script host the desk does not grant, loosen frame-ancestors, or add a non-URL source");
 const scripted = apps.cspFor({ csp: { "script-src": ["https://www.youtube.com", "https://challenges.cloudflare.com"] } });
 test.assert(/script-src 'self' 'wasm-unsafe-eval' https:\/\/www\.youtube\.com(;|$)/.test(scripted) && !scripted.includes("challenges.cloudflare.com"), "a script host enters a lock entry only if it is on the desk's own short list (One More's YouTube player)");
-const deskPolicy = readSource(join(root, "apps", "server", "server", "security", "local-request.js"), "utf8");
+const deskPolicy = readSource(join(root, "apps", "server", "server", "security", "local-request.ts"), "utf8");
 test.assert(apps.SCRIPT_SOURCES.every((source) => deskPolicy.includes(source)), "every script host a lock entry may add is one the desk's own policy already grants");
 const oneMore = readLock().apps.find((entry) => entry.id === "one-more-thing");
 if (oneMore) {

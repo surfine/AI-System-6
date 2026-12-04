@@ -17,7 +17,7 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-c4-photos");
 
-const photos = require("../../apps/server/server/lib/blog-sites/photos.js");
+const photos = require("../../apps/server/server/lib/blog-sites/photos.ts");
 
 const root = mkdtempSync(join(tmpdir(), "wensi-photos-"));
 const photosDir = join(root, "photos");

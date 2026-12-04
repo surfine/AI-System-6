@@ -15,7 +15,7 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("connector-gateway");
-const gateway = require("../../apps/server/server/agent/connector-gateway.js");
+const gateway = require("../../apps/server/server/agent/connector-gateway.ts");
 
 const upstreamTools = [
   { name: "search", description: "Search", inputSchema: { type: "object" }, annotations: { readOnlyHint: true } },
@@ -184,7 +184,7 @@ test.assert(gateway.ruleFor({ name: "m", url: "", tools: { send_mail: "allow" } 
 // M4: one approval never runs a tool twice: a 5xx is not retried.
 {
   const http = await import("node:http");
-  const mcpClient = require("../../apps/server/server/mcp-client.js");
+  const mcpClient = require("../../apps/server/server/mcp-client.ts");
   let executions = 0;
   const upstream = http.createServer((req, res) => {
     let body = "";
@@ -223,8 +223,8 @@ for (const [url, label] of [["http://mail.example/mcp", "plain http"], ["https:/
 const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ais6-connectors-")));
 process.env.AI_SYSTEM6_AGENT_HOME = path.join(scratch, "agent-home");
 process.env.AI_SYSTEM6_AGENT_ALLOW_TMP = "1";
-const folders = require("../../apps/server/server/agent/folders.js");
-const runs = require("../../apps/server/server/agent/runs.js");
+const folders = require("../../apps/server/server/agent/folders.ts");
+const runs = require("../../apps/server/server/agent/runs.ts");
 const real = path.join(scratch, "Notes");
 fs.mkdirSync(real, { recursive: true });
 fs.writeFileSync(path.join(real, "notes.md"), "# Notes\n");

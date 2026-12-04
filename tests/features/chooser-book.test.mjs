@@ -139,7 +139,7 @@ test.assertIncludes(
   test.assertMatches(guestTools, /\.filter\(.*=>\s*mounted\.has\(/, "list_projects shows a limited guest only its projects");
 }
 {
-  const routes = read("apps/server/server/routes/mcp.js");
+  const routes = read("apps/server/server/routes/mcp.ts");
   test.assertIncludes(routes, '"tool-off"', "the server refuses a tool the writer switched off");
   test.assertIncludes(routes, "filter((tool) => !off.has(tool.name))", "a switched-off tool leaves the guest's tool list");
   test.assertIncludes(read("apps/desktop/app/features/guest-tools.js"), "await checkToolRule(name, guest);", "the page asks or refuses before a tool runs");
@@ -147,7 +147,7 @@ test.assertIncludes(
 
 // Recent calls: the server's audit ring reaches the page on connect and with
 // every call, so the list survives a reload of the page.
-test.assertIncludes(read("apps/server/server/agent-executor.js"), "activity: guestActivity(deskId)", "the executor hello carries the audit ring");
+test.assertIncludes(read("apps/server/server/agent-executor.ts"), "activity: guestActivity(deskId)", "the executor hello carries the audit ring");
 {
   const executor = read("apps/desktop/app/core/guest-executor.js");
   test.assertIncludes(executor, 'addEventListener("guest.activity"', "the page listens for each new call");

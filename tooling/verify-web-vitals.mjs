@@ -341,7 +341,7 @@ async function startAppServer() {
   // is what lets the service worker register at all. Without it every "shell
   // warm" number in this gate would silently be a second cold start.
   const url = `http://127.0.0.1:${port}`;
-  const child = spawn(process.execPath, ["apps/server/server.js"], {
+  const child = spawn(process.execPath, ["apps/server/server.ts"], {
     cwd: root,
     env: { ...process.env, PORT: String(port) },
     stdio: ["ignore", "pipe", "pipe"],

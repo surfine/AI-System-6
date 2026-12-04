@@ -18,7 +18,7 @@
 import { createHash } from "node:crypto";
 
 // route id -> the backup that route mounts. This list is the registry: the
-// three /go/ route tables (apps/server/server/routes/go.js,
+// three /go/ route tables (apps/server/server/routes/go.ts,
 // functions/go/[route].js, apps/desktop/app/core/launch-intent.js) and the
 // bare-route retirement list in platform/web/install-release.sh are told the
 // same ids, and launch-intent.test.mjs fails when any of them drifts.

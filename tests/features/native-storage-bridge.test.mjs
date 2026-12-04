@@ -12,8 +12,8 @@ import { join } from "node:path";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
-const bridge = require("../../apps/server/server/routes/native-storage.js");
-const { injectNativeShellScript, shipShellHtml, NATIVE_SHELL_TAG } = require("../../apps/server/server/lib/shell-html.js");
+const bridge = require("../../apps/server/server/routes/native-storage.ts");
+const { injectNativeShellScript, shipShellHtml, NATIVE_SHELL_TAG } = require("../../apps/server/server/lib/shell-html.ts");
 
 const test = createFeatureTest("native-storage-bridge");
 const root = mkdtempSync(join(tmpdir(), "ais6-native-"));

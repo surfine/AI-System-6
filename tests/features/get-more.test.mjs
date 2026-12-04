@@ -44,11 +44,11 @@ const userApps = join(scratch, "user-apps");
 mkdirSync(userApps, { recursive: true });
 process.env.AI_SYSTEM6_USER_APPS_DIR = userApps;
 
-const appsRoute = require("../../apps/server/server/routes/apps.js");
-const staticServer = require("../../apps/server/server/static.js");
-const extractedApps = require("../../apps/server/server/lib/extracted-apps.js");
-const localRequest = require("../../apps/server/server/security/local-request.js");
-const { readInstalled } = require("../../apps/server/server/lib/user-apps.js");
+const appsRoute = require("../../apps/server/server/routes/apps.ts");
+const staticServer = require("../../apps/server/server/static.ts");
+const extractedApps = require("../../apps/server/server/lib/extracted-apps.ts");
+const localRequest = require("../../apps/server/server/security/local-request.ts");
+const { readInstalled } = require("../../apps/server/server/lib/user-apps.ts");
 const { zipDirectory } = require("../../packages/ais6-app/src/zip.mjs");
 const { deflateRawSync } = require("node:zlib");
 
@@ -963,7 +963,7 @@ installTrBridge(ctx);;
 {
   const script = [
     "process.env.AI_SYSTEM6_DEPLOYMENT_PROFILE='public';",
-    "const r=require('./apps/server/server/router.js');",
+    "const r=require('./apps/server/server/router.ts');",
     "process.stdout.write(JSON.stringify(r.listMigratedRoutes()));",
   ].join("");
   const routes = spawnSync(process.execPath, ["-e", script], { cwd: root, encoding: "utf8" });
@@ -977,7 +977,7 @@ installTrBridge(ctx);;
   const probe = [
     "process.env.AI_SYSTEM6_DEPLOYMENT_PROFILE='public';",
     "const {Readable}=require('node:stream');",
-    "const apps=require('./apps/server/server/routes/apps.js');",
+    "const apps=require('./apps/server/server/routes/apps.ts');",
     "const body=Buffer.from(JSON.stringify({catalogId:'x',id:'doom',stagingId:'33333333-3333-3333-3333-333333333333'}));",
     "const req=()=>{const r=Readable.from([body]);r.method='POST';r.headers={'content-type':'application/json','content-length':String(body.length)};return r;};",
     "const out=[];",
@@ -999,7 +999,7 @@ installTrBridge(ctx);;
 // The Mac app ships the server from a payload, not the repository: every
 // folder the Get More route requires outside apps/server must be copied there.
 {
-  const route = readSource(join(root, "apps/server/server/routes/apps.js"), "utf8");
+  const route = readSource(join(root, "apps/server/server/routes/apps.ts"), "utf8");
   const payload = readSource(join(root, "tooling/build-mac-server-payload.mjs"), "utf8");
   const copied = /for \(const relative of \[([^\]]+)\]\)/.exec(payload)?.[1].match(/"([^"]+)"/g)?.map((entry) => entry.slice(1, -1)) || [];
   const outside = [...route.matchAll(/require\("((?:\.\.\/){4}[^"]+)"\)/g)].map((match) => match[1].replace(/^(?:\.\.\/){4}/, ""));
@@ -1010,7 +1010,7 @@ installTrBridge(ctx);;
 // ---- the hosted desk's build step, its framed policies and /go/<id> --------
 {
   const { hostCatalogApps, HOSTED_POLICY } = await import("../../tooling/apps/host-catalog.mjs");
-  const { USER_APP_POLICY } = require("../../apps/server/server/static.js");
+  const { USER_APP_POLICY } = require("../../apps/server/server/static.ts");
   const work = mkdtempSync(join(tmpdir(), "ais6-hosted-"));
   cleanups.push(() => rmSync(work, { recursive: true, force: true }));
   const catalogPath = join(work, "catalog.json");

@@ -1,5 +1,5 @@
 <!-- canonical-source: docs/city-simulator/LEGAL-AND-PROVENANCE.md -->
-<!-- source-sha256: d1ae68cfed4ae686c694a0e0739cb162884c79867b8d355c456ecfccd6b57763 -->
+<!-- source-sha256: d2857f1e60810e1e6c3280023bdfeb14c82730970c682a59486a21dd45dbc7cd -->
 
 > 英文版为准 ・ 仅供人类参考
 
@@ -105,7 +105,7 @@ Bonsai City 路径保持 MIT 洁净：只允许原创代码与原创资产，且
   出处记录在 OPENSC2K-RESEARCH.md。它的测试在测试时生成全部 fixture；
   任何城市文件二进制都不会进入仓库。
 - 任何新增运行时资产在合并前都需要 provenance 条目。
-- OpenStreetMap 与高程数据只在运行时经 `apps/server/server/bonsai-osm.js` 进入；
+- OpenStreetMap 与高程数据只在运行时经 `apps/server/server/bonsai-osm.ts` 进入；
   `tests/features/bonsai-osm-import.test.mjs` 保证导入器离线、确定，并检查署名随城同行。
 - 四方向 Canvas 精灵图集登记于 `assets/bonsai/provenance.json`（作者、日期、
   工具、MIT 许可、`source: original`）；`tooling/build-bonsai-atlas.mjs` 从项目

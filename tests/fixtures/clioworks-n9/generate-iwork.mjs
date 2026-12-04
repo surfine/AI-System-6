@@ -5,7 +5,7 @@
 //
 // Self-made minimal legal bundles (spec: 自造最小合法文件), not Apple exports:
 // real IWA streams — snappy(literal-only) chunks of protobuf archives carrying
-// exactly the structures apps/server/server/importers/iwork.js parses (Pages
+// exactly the structures apps/server/server/importers/iwork.ts parses (Pages
 // storage archives, a Numbers table model + string table + tile, Keynote
 // slide files) — plus a hand-built one-page PDF under QuickLook/Preview.pdf,
 // the entry the N9 原页阅读 path serves as-is. The builders are exported so

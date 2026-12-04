@@ -1027,10 +1027,10 @@ async function revisedDocument(review, docId) {
   const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ais6-cliotalk-tasks-")));
   process.env.AI_SYSTEM6_AGENT_HOME = path.join(scratch, "agent-home");
   process.env.AI_SYSTEM6_AGENT_ALLOW_TMP = "1";
-  const runs = require("../../apps/server/server/agent/runs.js");
-  const folders = require("../../apps/server/server/agent/folders.js");
-  const { agentToken } = require("../../apps/server/server/agent/agent-token.js");
-  const router = require("../../apps/server/server/router.js");
+  const runs = require("../../apps/server/server/agent/runs.ts");
+  const folders = require("../../apps/server/server/agent/folders.ts");
+  const { agentToken } = require("../../apps/server/server/agent/agent-token.ts");
+  const router = require("../../apps/server/server/router.ts");
 
   // The page's agent API, as cliotalk-agent.js's api(): the per-boot token,
   // JSON in and out, a refusal thrown with its code.
@@ -1263,7 +1263,7 @@ async function revisedDocument(review, docId) {
   third.close();
 
   // Every refusal the task routes can give has its plain line in both languages.
-  const codes = [...new Set([...read("apps/server/server/agent/tasks.js").matchAll(/taskError\("([a-z_]+)"/g)].map((match) => match[1]))];
+  const codes = [...new Set([...read("apps/server/server/agent/tasks.ts").matchAll(/taskError\("([a-z_]+)"/g)].map((match) => match[1]))];
   const en = read("app/data/translations-en.js");
   const zh = read("app/data/translations-zh.js");
   const missing = codes.filter((code) => !en.includes(`agent_error_${code}:`) || !zh.includes(`agent_error_${code}:`));

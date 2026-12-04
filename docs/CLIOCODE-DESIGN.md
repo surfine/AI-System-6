@@ -6,7 +6,7 @@ ClioCode is a new Mac-only app in 2.0 that works like Claude Code: it runs
 commands on the writer's Mac, edits code in place under permission modes, and
 fences itself with a macOS Seatbelt sandbox and a network allowlist. It ships
 after 1.0.60, built on the same DeepSeek Harness (`dsh`) engine the Clio agent
-uses (`apps/server/server/agent/engine-host.js`), reusing the
+uses (`apps/server/server/agent/engine-host.ts`), reusing the
 `sandbox-profile.js` and `egress-proxy.js` patterns.
 
 This document is the design and the technical-proof writeup for the M9 spike
@@ -279,7 +279,7 @@ than by the mode.
 ## Checkpoints and rewind for in-place edits
 
 Because ClioCode edits in place, the undo is a **checkpoint ledger**, not a
-put-back (`apps/server/server/cliocode/runs.js`, M9.3):
+put-back (`apps/server/server/cliocode/runs.ts`, M9.3):
 
 - **When.** Before the host answers dsh's permission request for a call that
   writes or deletes — the permission handler's `beforeAllow`, after the mode
@@ -433,7 +433,7 @@ Each slice is mergeable, has acceptance tests, and passes a clean attack round
 before merge (U8). A-line (server/execution) unless noted.
 
 - **M9.1 — Permission-mode core.** Port `permission-modes.mjs` into the server
-  (`apps/server/server/cliocode/permission-modes.js`) and wire it into the ACP
+  (`apps/server/server/cliocode/permission-modes.ts`) and wire it into the ACP
   `requestPermission` handler. *Acceptance:* a contract covering every cell of
   the mode table and the Bypass-isolation guard; the harness's reject-path
   still holds.
@@ -444,7 +444,7 @@ before merge (U8). A-line (server/execution) unless noted.
   `git`/`node`/`npm` exec allowed, `~/.ssh` read refused, on macOS; skipped
   with a note elsewhere.
 - **M9.3 — In-place run + checkpoints. Done 2026-10-31**
-  (`apps/server/server/cliocode/runs.js`, `routes/cliocode.js`, contract
+  (`apps/server/server/cliocode/runs.ts`, `routes/cliocode.js`, contract
   `tests/features/cliocode-runs.test.mjs`). Run `dsh` over the real folder (no
   shadow) with the profile; checkpoint before each writing tool call; rewind
   route. *Acceptance:* an edit lands on the real file; rewind restores it;

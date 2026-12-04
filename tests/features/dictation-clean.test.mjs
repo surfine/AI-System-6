@@ -235,7 +235,7 @@ function harness() {
   // The task's own budget, front and back: a long transcript is not pressed
   // back down to the short-answer floor.
   const chatMessages = read("app/core/chat-messages.js");
-  const taskPolicy = read("apps/server/server/task-policy.js");
+  const taskPolicy = read("apps/server/server/task-policy.ts");
   test.assert(/\/dictation\/\.test\(kind\)\) return 4096/.test(chatMessages), "C13: the client ceiling is the dictation's own");
   test.assert(/\/dictation\|speech\|transcript\/\.test\(kind\)\) return 4096/.test(chatMessages),
     "C13: the local Qwen default keeps the same ceiling");

@@ -6,9 +6,9 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("cloud-files-node");
-const cloudFiles = require("../../apps/server/server/cloud-files.js");
-const cloudFileRoutes = require("../../apps/server/server/routes/cloud-files.js");
-const fetchHelpers = require("../../apps/server/server/lib/fetch.js");
+const cloudFiles = require("../../apps/server/server/cloud-files.ts");
+const cloudFileRoutes = require("../../apps/server/server/routes/cloud-files.ts");
+const fetchHelpers = require("../../apps/server/server/lib/fetch.ts");
 
 const {
   CLOUD_FILE_LIMITS,

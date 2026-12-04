@@ -194,8 +194,8 @@ Web + shared core:
 - [x] Window mode reuses the existing `maximizeWindow`; no window-manager
       change was required (the launched features already place themselves, and
       games/Time Machine accept the zoom frame).
-- [x] Short links: `GET /go/:route` in `apps/server/server/router.js` +
-      `apps/server/server/routes/go.js`, and the Cloudflare Pages function
+- [x] Short links: `GET /go/:route` in `apps/server/server/router.ts` +
+      `apps/server/server/routes/go.ts`, and the Cloudflare Pages function
       `functions/go/[route].js` — both 302 to
       `/?launch=<route>&mode=fullscreen`.
 - [x] Writing-profile takeover: switch to the desktop profile and launch.

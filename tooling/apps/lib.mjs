@@ -22,7 +22,7 @@ export const baselinePath = join(root, "tooling", "apps", "boundary-baseline.jso
 export const KIT_FILES = Object.freeze(["ais6-bridge.js", "kit.css", "kit-tokens.json"]);
 
 // One policy source for the static server and the vhost generator.
-const serverApps = createRequire(import.meta.url)("../../apps/server/server/lib/extracted-apps.js");
+const serverApps = createRequire(import.meta.url)("../../apps/server/server/lib/extracted-apps.ts");
 export const { RESERVED_IDS, BASE_POLICY, cspFor } = serverApps;
 
 export { ID_PATTERN } from "../../packages/ais6-app/src/manifest.mjs";

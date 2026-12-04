@@ -42,15 +42,15 @@ const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ais6-agen
 process.env.AI_SYSTEM6_AGENT_HOME = path.join(scratch, "agent-home");
 process.env.AI_SYSTEM6_AGENT_ALLOW_TMP = "1";
 
-const folders = require("../../apps/server/server/agent/folders.js");
-const paths = require("../../apps/server/server/agent/paths.js");
-const engineHost = require("../../apps/server/server/agent/engine-host.js");
-const proposals = require("../../apps/server/server/agent/proposals.js");
-const runs = require("../../apps/server/server/agent/runs.js");
-const schedules = require("../../apps/server/server/agent/schedules.js");
-const runner = require("../../apps/server/server/agent/schedule-runner.js");
-const { agentToken } = require("../../apps/server/server/agent/agent-token.js");
-const router = require("../../apps/server/server/router.js");
+const folders = require("../../apps/server/server/agent/folders.ts");
+const paths = require("../../apps/server/server/agent/paths.ts");
+const engineHost = require("../../apps/server/server/agent/engine-host.ts");
+const proposals = require("../../apps/server/server/agent/proposals.ts");
+const runs = require("../../apps/server/server/agent/runs.ts");
+const schedules = require("../../apps/server/server/agent/schedules.ts");
+const runner = require("../../apps/server/server/agent/schedule-runner.ts");
+const { agentToken } = require("../../apps/server/server/agent/agent-token.ts");
+const router = require("../../apps/server/server/router.ts");
 
 const grants = [];
 for (const name of ["Alpha", "Beta", "Gamma", "Delta"]) {

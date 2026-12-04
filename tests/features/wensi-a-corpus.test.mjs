@@ -21,7 +21,7 @@ import { deskModuleScript } from "../helpers/desk-source.mjs";
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-a-corpus");
 const runtime = require("../../apps/desktop/app/shared/blog-rag-runtime.ts");
-const route = require("../../apps/server/server/routes/aaron-blog.js");
+const route = require("../../apps/server/server/routes/aaron-blog.ts");
 
 // --- The shared runtime -----------------------------------------------------
 

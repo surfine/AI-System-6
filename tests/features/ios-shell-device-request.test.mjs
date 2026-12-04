@@ -25,11 +25,11 @@ const ids = [...collectModules().keys()].sort();
 test.assert(
   JSON.stringify(ids) === JSON.stringify([
     "apps/desktop/app/shared/model-task-runtime.ts",
-    "apps/server/server/chat.js",
-    "apps/server/server/device-model.js",
-    "apps/server/server/device-output.js",
-    "apps/server/server/humanizer.js",
-    "apps/server/server/system-integrity.js",
+    "apps/server/server/chat.ts",
+    "apps/server/server/device-model.ts",
+    "apps/server/server/device-output.ts",
+    "apps/server/server/humanizer.ts",
+    "apps/server/server/system-integrity.ts",
     "tooling/lib/device-request-entry.cjs",
   ]),
   `the bundle holds exactly the contract's modules (${ids.join(", ")})`,
@@ -93,12 +93,12 @@ test.assert(cases.refusal.some((item) => JSON.parse(item.expected)?.body?.code =
 test.assert(cases.refusal.some((item) => JSON.parse(item.expected)?.body?.reason === "notDownloaded"), "some pair is refused because the model is not downloaded");
 
 // The Mac route runs the same functions, so the two cannot drift apart.
-const route = read("apps/server/server/routes/device-model.js");
+const route = read("apps/server/server/routes/device-model.ts");
 test.assert(/planDeviceChat\(body\)/.test(route) && /deviceChatRefusal\(built, status\)/.test(route), "the Node route plans and refuses with the shared functions");
 test.assert(/combinedDeviceStatus\(apple, builtIn\)/.test(route), "the Node status route uses the shared combined shape");
 test.assert(!/function mapHelperError/.test(route), "the error copy lives once, in device-model.js");
-const device = require(`${root}/apps/server/server/device-model.js`);
-test.assert(require(`${root}/apps/server/server/routes/device-model.js`).mapHelperError === device.mapHelperError, "the route still exports the shared mapHelperError");
+const device = require(`${root}/apps/server/server/device-model.ts`);
+test.assert(require(`${root}/apps/server/server/routes/device-model.ts`).mapHelperError === device.mapHelperError, "the route still exports the shared mapHelperError");
 
 test.assert(compared > 40, `${compared} single cases compared byte for byte`);
 test.finish();

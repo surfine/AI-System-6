@@ -41,7 +41,7 @@ test("legacy open param still works", () => {
 });
 
 test("go short-link handler redirects known routes and rejects others", async () => {
-  const { handleGoRedirect } = require(`${repoRoot}apps/server/server/routes/go.js`);
+  const { handleGoRedirect } = require(`${repoRoot}apps/server/server/routes/go.ts`);
   // The handler awaits its short-link lookup before it answers, so the stub
   // has to be driven through the promise; reading writeHead synchronously saw
   // status 0 for every route.

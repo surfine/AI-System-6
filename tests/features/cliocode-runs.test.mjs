@@ -42,12 +42,12 @@ const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ais6-clio
 process.env.AI_SYSTEM6_AGENT_HOME = path.join(scratch, "agent-home");
 process.env.AI_SYSTEM6_AGENT_ALLOW_TMP = "1";
 
-const folders = require("../../apps/server/server/agent/folders.js");
-const paths = require("../../apps/server/server/agent/paths.js");
-const agentToken = require("../../apps/server/server/agent/agent-token.js");
-const runs = require("../../apps/server/server/cliocode/runs.js");
-const cliocodeRoutes = require("../../apps/server/server/routes/cliocode.js");
-const router = require("../../apps/server/server/router.js");
+const folders = require("../../apps/server/server/agent/folders.ts");
+const paths = require("../../apps/server/server/agent/paths.ts");
+const agentToken = require("../../apps/server/server/agent/agent-token.ts");
+const runs = require("../../apps/server/server/cliocode/runs.ts");
+const cliocodeRoutes = require("../../apps/server/server/routes/cliocode.ts");
+const router = require("../../apps/server/server/router.ts");
 
 function write(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -446,8 +446,8 @@ test.assert(["GET /api/cliocode/runs", "POST /api/cliocode/runs", "GET /api/clio
   "the local router serves the ClioCode routes");
 const publicProbe = spawnSync(process.execPath, ["-e", `
   process.env.AI_SYSTEM6_DEPLOYMENT_PROFILE = "public";
-  const router = require("./apps/server/server/router.js");
-  const routes = require("./apps/server/server/routes/cliocode.js");
+  const router = require("./apps/server/server/router.ts");
+  const routes = require("./apps/server/server/routes/cliocode.ts");
   const hits = ["GET /api/cliocode/runs", "POST /api/cliocode/runs", "POST /api/cliocode/runs/code-x/rewind"]
     .filter((key) => { const [method, url] = key.split(" "); return router.resolveRoute({ method, url, headers: { host: "x" } }); });
   const admission = routes.admitCliocodeRequest({ socket: { remoteAddress: "127.0.0.1" }, headers: { host: "127.0.0.1" } });
@@ -473,17 +473,17 @@ test.assert(fs.existsSync(path.join(project, "notes.md")), "discard never touche
 
 // --- 7. The boundary is structural --------------------------------------------
 
-const cliocodeRunsSource = codeOnly(read("apps/server/server/cliocode/runs.js"));
+const cliocodeRunsSource = codeOnly(read("apps/server/server/cliocode/runs.ts"));
 test.assert(!/putBack|createShadow|shadowRoot/i.test(cliocodeRunsSource),
   "a ClioCode run module has no shadow and no put-back: in place, checkpoints, rewind");
-const agentRunsSource = codeOnly(read("apps/server/server/agent/runs.js"));
+const agentRunsSource = codeOnly(read("apps/server/server/agent/runs.ts"));
 test.assert(!/cliocode/i.test(agentRunsSource), "the ClioTalk agent run module is unchanged by ClioCode");
-const engineHostSource = codeOnly(read("apps/server/server/agent/engine-host.js"));
+const engineHostSource = codeOnly(read("apps/server/server/agent/engine-host.ts"));
 test.assert(/options\.sandboxProfile\s*\?/.test(engineHostSource) && /options\.permissionHandler/.test(engineHostSource)
   && /options\.posture/.test(engineHostSource) && /preamble: options\.preamble/.test(engineHostSource)
   && /options\.egressPort/.test(engineHostSource) && /options\.extraEnv/.test(engineHostSource),
   "engine-host takes the run's profile builder, permission handler, posture, preamble, egress filter and PATH from its options");
-const routesSource = codeOnly(read("apps/server/server/routes/cliocode.js"));
+const routesSource = codeOnly(read("apps/server/server/routes/cliocode.ts"));
 test.assert(/tokenMatches/.test(routesSource) && /AGENT_TOKEN_HEADER/.test(routesSource) && /isLoopbackHostname/.test(routesSource),
   "the ClioCode routes answer to the same per-boot token and loopback guard as the agent routes");
 

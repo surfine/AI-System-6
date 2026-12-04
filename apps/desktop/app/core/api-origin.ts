@@ -16,7 +16,7 @@
 // the port never sniffs the platform. Without the injected server an
 // in-process request fails as `no-in-process-route` (404) instead of quietly
 // falling back to HTTP, so a missing route is a missing route. The injected
-// server routes by METHOD + PATH, as apps/server/server/router.js does, and
+// server routes by METHOD + PATH, as apps/server/server/router.ts does, and
 // passes another origin's URL to window.fetch.
 //
 // Kept small on purpose: this file rides the floppy budget, the in-process

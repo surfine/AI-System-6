@@ -15,7 +15,7 @@
   "engines": {
     "node": ">=24"
   },
-  "main": "apps/server/server.js",
+  "main": "apps/server/server.ts",
   "scripts": {
     "build": "npm run build:app",
     "build:app": "node tooling/build-app-bundle.mjs",
@@ -26,7 +26,7 @@
     "dev": "node tooling/dev-preview.mjs",
     "docs:sync-hashes": "node tooling/update-doc-locale-hashes.mjs",
     "install:local-mac": "node tooling/install-local-mac-app.mjs",
-    "lint": "eslint apps/server/server tests/integration",
+    "lint": "npm --prefix apps/server run lint && eslint tests/integration",
     "prebuild:app": "node tooling/build-preapp.mjs --public",
     "prestart": "npm run build:app",
     "site:capture-frames": "node tooling/capture-site-frames.mjs",
@@ -35,11 +35,11 @@
     "site:check:typography": "node tooling/verify-site-typography.mjs",
     "site:render-og": "node tooling/render-og-poster.mjs",
     "site:sync": "node tooling/sync-site-assets.mjs",
-    "start": "node apps/server/server.js",
+    "start": "node apps/server/server.ts",
     "test": "npm run verify:features",
     "test:integration": "node tooling/run-node-tests.mjs tests/integration",
     "test:static-smoke": "node tests/e2e/static-only-smoke.mjs",
-    "test:unit": "node tooling/run-node-tests.mjs tests/features/credential-boundary.test.mjs tests/features/shared-cloud-budget.test.mjs tests/features/shared-cloud-settlement.test.mjs tests/features/single-writer-lease.test.mjs tests/features/single-writer-race.test.mjs tests/features/takeover-handshake.test.mjs tests/features/cmf-worker-scheduler.test.mjs tests/features/public-rate-limit-proxy.test.mjs tests/unit/cascade-diff.test.mjs tests/unit/cascade-impact.test.mjs tests/tooling/explicit-any-census.test.mjs",
+    "test:unit": "node tooling/run-node-tests.mjs tests/features/credential-boundary.test.mjs tests/features/shared-cloud-budget.test.mjs tests/features/signature-ask.test.mjs tests/features/shared-cloud-settlement.test.mjs tests/features/single-writer-lease.test.mjs tests/features/single-writer-race.test.mjs tests/features/takeover-handshake.test.mjs tests/features/cmf-worker-scheduler.test.mjs tests/features/public-rate-limit-proxy.test.mjs tests/unit/cascade-diff.test.mjs tests/unit/cascade-impact.test.mjs tests/tooling/explicit-any-census.test.mjs",
     "verify:checkjs": "node tooling/desk-ts/verify-desk-tsc.mjs",
     "verify:contracts": "npm run verify:features",
     "verify:css": "node tooling/verify-css.mjs",

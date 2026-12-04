@@ -103,7 +103,7 @@ process.env.DEEPSEEK_BASE_URL = baseUrl;
 process.env.AI_SYSTEM6_TEST_DEEPSEEK_PUBLIC_BASE_URL = baseUrl;
 process.env.AI_SYSTEM6_ALLOW_PRIVATE_CLOUD_ENDPOINTS = "1";
 
-const { callWebSearchAnswerStream } = require(path.join(root, "apps/server/server/web-search.js"));
+const { callWebSearchAnswerStream } = require(path.join(root, "apps/server/server/web-search.ts"));
 
 const deltas = [];
 let statusEvents = [];

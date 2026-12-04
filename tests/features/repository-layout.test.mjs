@@ -63,7 +63,7 @@ for (const relativePath of [
   "apps/desktop/assets",
   "apps/desktop/data",
   "apps/desktop/styles",
-  "apps/server/server.js",
+  "apps/server/server.ts",
   "apps/server/assets/ocr/tessdata/eng.traineddata.gz",
   "apps/server/assets/ocr/tessdata/chi_sim.traineddata.gz",
   "apps/server/assets/ocr/tessdata/chi_tra.traineddata.gz",
@@ -100,15 +100,15 @@ test.assertIncludes(
 );
 test.assertNotIncludes(quickGate, '["--prefix", "src"', "quick verification cannot revive src/");
 
-const ocrImporter = readRoot("apps/server/server/importers/image-ocr.js");
+const ocrImporter = readRoot("apps/server/server/importers/image-ocr.ts");
 test.assertIncludes(
   ocrImporter,
-  'path.join(__dirname, "../../assets/ocr/tessdata")',
+  'path.join(import.meta.dirname, "../../assets/ocr/tessdata")',
   "OCR runtime data is owned by apps/server"
 );
 test.assertNotIncludes(ocrImporter, '"../../../ocr/tessdata"', "OCR cannot escape to the retired root");
 
-const staticServer = readRoot("apps/server/server/static.js");
+const staticServer = readRoot("apps/server/server/static.ts");
 test.assertNotIncludes(staticServer, '"ocr/"', "the retired OCR root is not publicly mounted");
 
 // Maintainer-only paths do not ship in the curated public snapshot. When the

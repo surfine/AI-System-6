@@ -20,8 +20,8 @@ const styleManifest = read("tooling/style-manifest.mjs");
 const sheet = read("styles/99-about-this-mac.css");
 const translationsEn = read("app/data/translations-en.js");
 const translationsZh = read("app/data/translations-zh.js");
-const agentRoutes = read("apps/server/server/routes/agent.js");
-const router = read("apps/server/server/router.js");
+const agentRoutes = read("apps/server/server/routes/agent.ts");
+const router = read("apps/server/server/router.ts");
 
 // --- Lazy, ordinary window ---------------------------------------------------
 

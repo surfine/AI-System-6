@@ -109,7 +109,7 @@ try {
 }
 
 const serverOutput = { value: "" };
-const child = spawn(process.execPath, ["apps/server/server.js"], {
+const child = spawn(process.execPath, ["apps/server/server.ts"], {
   cwd: root,
   env: {
     ...process.env,

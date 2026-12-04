@@ -17,7 +17,7 @@ function run(env, body) {
   const script = `
     Object.defineProperty(process, "platform", { value: "linux" });
     require("node:dns/promises").lookup = async () => [{ address: "${PUBLIC_ADDRESS}", family: 4 }];
-    const cloud = require("./apps/server/server/cloud.js");
+    const cloud = require("./apps/server/server/cloud.ts");
     (async () => { ${body} })().then((value) => process.stdout.write(JSON.stringify(value)), (error) => { console.error(error); process.exit(1); });
   `;
   const result = spawnSync(process.execPath, ["-e", script], {
@@ -48,7 +48,7 @@ assert.equal(providerOf({}), "");
 assert.equal(providerOf({ ...ANTHROPIC, AI_SYSTEM6_DEPLOYMENT_PROFILE: "local" }), "", "only the public deployment has a shared allowance");
 
 const prepare = (options) => `
-  const { preparePublicCloudCall } = require("./apps/server/server/lib/cloud-route.js");
+  const { preparePublicCloudCall } = require("./apps/server/server/lib/cloud-route.ts");
   const cloud = await preparePublicCloudCall({ payload: { model: "deepseek-flash", messages: [] }, reserve: false, ${options} });
   const keys = { "sk-ant-owner": "anthropic-owner", "sk-ds-owner": "deepseek-owner", "sk-visitor": "visitor" };
   return { baseUrl: cloud.baseUrl, apiKey: keys[cloud.apiKey] || (cloud.apiKey ? "other" : ""), model: cloud.model, payloadModel: cloud.payload.model, provider: cloud.provider, shared: cloud.usingSharedCloud };
@@ -78,7 +78,7 @@ assert.equal(run({ ...ANTHROPIC, ...DEEPSEEK, AI_SYSTEM6_SHARED_CLOUD_PROVIDER: 
 
 // The cloud agent sandbox runs DeepSeek models only, so its allowance follows the DeepSeek key.
 assert.deepEqual(run({ ...ANTHROPIC }, `
-  const budget = require("./apps/server/server/shared-cloud-budget.js");
+  const budget = require("./apps/server/server/shared-cloud-budget.ts");
   return [budget.sharedCloudConfigured(), budget.sharedDeepSeekConfigured()];
 `), [true, false]);
 

@@ -14,11 +14,11 @@ import { createFeatureTest, root } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("soundscape-apple-music");
-const gamdl = require("../../apps/server/server/gamdl.js");
-const mediaSignature = require("../../apps/server/server/security/media-signature.js");
-const bridge = require("../../apps/server/server/music-bridge.js");
-const audioTags = require("../../apps/server/server/audio-tags.js");
-const musicTools = require("../../apps/server/server/music-tools.js");
+const gamdl = require("../../apps/server/server/gamdl.ts");
+const mediaSignature = require("../../apps/server/server/security/media-signature.ts");
+const bridge = require("../../apps/server/server/music-bridge.ts");
+const audioTags = require("../../apps/server/server/audio-tags.ts");
+const musicTools = require("../../apps/server/server/music-tools.ts");
 
 // ---------- fixtures ----------
 
@@ -503,7 +503,7 @@ if (port) {
     "",
   ].join("\n"), { mode: 0o755 });
 
-  const child = spawn(process.execPath, ["apps/server/server.js"], {
+  const child = spawn(process.execPath, ["apps/server/server.ts"], {
     cwd: root,
     env: {
       ...process.env,

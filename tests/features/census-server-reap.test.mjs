@@ -5,7 +5,7 @@
 // is normally ended by Ctrl-C or by a CI timeout. Neither runs the harness's
 // own finally block, so the app server it spawned is orphaned — it keeps the
 // ephemeral port it was given, and there is nothing to notice it: `pgrep
-// apps/server/server.js` only ever looks like it checks the default 4173. A
+// apps/server/server.ts` only ever looks like it checks the default 4173. A
 // batch of interrupted runs left seven of them running at once. The harness
 // now tags its server with a marker argument and reaps the marked ones at
 // start-up, and it also bounds the page.evaluate calls that previously had no
@@ -31,7 +31,7 @@ test.assertIncludes(lib, 'import { spawn, spawnSync } from "node:child_process";
 test.assertIncludes(lib, 'spawnSync("ps", ["-Ao", "pid=,args="]', "the reaper lists every process with its full argv");
 test.assertNotIncludes(lib, 'spawnSync("pgrep"', "the reaper does not shell out to pgrep: a leading-dash marker is read as an option and finds nothing");
 test.assertIncludes(lib, "if (marker) argv.push(marker);", "a started server is tagged with its marker argument");
-test.assertIncludes(lib, 'const argv = ["apps/server/server.js"];', "the marker is appended after the server path, never replacing it");
+test.assertIncludes(lib, 'const argv = ["apps/server/server.ts"];', "the marker is appended after the server path, never replacing it");
 test.assertIncludes(lib, ".trim().endsWith(marker)", "the reaper confirms the marker is the final argument before killing");
 
 // ---- Census harness wiring ----------------------------------------------

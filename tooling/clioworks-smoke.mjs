@@ -19,7 +19,7 @@
 // throwaway browser context):
 //
 //   npm start                          # in another terminal, or:
-//   npm run build:app && node apps/server/server.js
+//   npm run build:app && node apps/server/server.ts
 //   node tooling/clioworks-smoke.mjs              # every scene
 //   node tooling/clioworks-smoke.mjs write reader # named scenes, one at a time
 //
@@ -414,7 +414,7 @@ async function main() {
     return;
   }
   if (!(await deskIsUp(APP_URL))) {
-    console.error(`the desk is not answering at ${APP_URL} — start it with \`npm start\` (or \`npm run build:app && node apps/server/server.js\`), then run this tool again.`);
+    console.error(`the desk is not answering at ${APP_URL} — start it with \`npm start\` (or \`npm run build:app && node apps/server/server.ts\`), then run this tool again.`);
     process.exitCode = 1;
     return;
   }

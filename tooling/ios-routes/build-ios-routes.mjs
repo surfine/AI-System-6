@@ -46,7 +46,7 @@ export const nodeBuiltins = {
       return null;
     });
     // Modules whose Node original reads the repo or git at load time get an iOS twin (same exports).
-    b.onResolve({ filter: /build-info\.js$/ }, (a) => (a.resolveDir.includes("apps/server/server") ? { path: path.join(src, "overrides/build-info.js") } : null));
+    b.onResolve({ filter: /build-info\.ts$/ }, (a) => (a.resolveDir.includes("apps/server/server") ? { path: path.join(src, "overrides/build-info.js") } : null));
     b.onResolve({ filter: /^(https-proxy-agent|http-proxy-agent|undici|ws)$/ }, (a) => ({ path: a.path, namespace: "macOnly", pluginData: a.path }));
     // The JS OCR engines the Mac runs in Node (Tesseract, PaddleOCR) need workers, WASM and model
     // files the app does not carry; on iOS the ladder's native rung (Vision) reads images, and
@@ -54,9 +54,12 @@ export const nodeBuiltins = {
     b.onResolve({ filter: /^(tesseract\.js|@paddlejs-models\/ocr)$/ }, (a) => ({ path: a.path, namespace: "macOnly", pluginData: a.path }));
     // Each module's __dirname/__filename is its place in the repository under /bundle, the way
     // the fs shim and the bridge's resource.read address bundled files (/bundle mirrors the repo).
-    b.onLoad({ filter: /\.(c?js|mjs)$/ }, async (a) => {
+    b.onLoad({ filter: /\.(c?js|mjs|ts)$/ }, async (a) => {
       if (!a.path.startsWith(root + path.sep) || a.path.includes(`${path.sep}node_modules${path.sep}`)) return null;
       let source = await fs.promises.readFile(a.path, "utf8");
+      if (a.path.startsWith(serverDir + path.sep)) {
+        source = source.replace(/\bimport\.meta\.(dirname|filename)\b/g, "__$1");
+      }
       const usesDir = /\b__(dirname|filename)\b/.test(source);
       // require.resolve("pkg/file") names a file on the Mac's disk; here it is that file's place
       // under /bundle (the page has no module resolver).
@@ -70,7 +73,7 @@ export const nodeBuiltins = {
       }
       const rel = path.relative(root, a.path).split(path.sep).join("/");
       const header = usesDir ? `var __dirname = ${JSON.stringify(`/bundle/${path.posix.dirname(rel)}`)}, __filename = ${JSON.stringify(`/bundle/${rel}`)};\n` : "";
-      return { contents: `${header}${source}`, loader: "js", resolveDir: path.dirname(a.path) };
+      return { contents: `${header}${source}`, loader: a.path.endsWith(".ts") ? "ts" : "js", resolveDir: path.dirname(a.path) };
     });
     b.onLoad({ filter: /.*/, namespace: "macOnly" }, (a) => ({ contents: `import { macOnlyModule } from ${JSON.stringify(sh("native.js"))}; const m = macOnlyModule(${JSON.stringify(a.pluginData || a.path)}); module.exports = m; module.exports.default = m;`, loader: "js", resolveDir: root }));
   },

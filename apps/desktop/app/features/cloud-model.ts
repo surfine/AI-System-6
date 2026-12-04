@@ -2,7 +2,7 @@
 // Cloud model integration — DeepSeek is the first-class cloud provider.
 // The server routes stay OpenAI-compatible internally; Anthropic's Messages
 // API is the one other paid vendor, local-only, adapted on the server
-// (apps/server/server/anthropic-messages.js). Product QA promises no others.
+// (apps/server/server/anthropic-messages.ts). Product QA promises no others.
 
 import { assignCloudConfig, assignTinyShellLegacyKeyPending, clioProviderPreference, cloudConfig, cloudCredentialMode, cloudCredentialReady, cloudCredentialTransportFields, cloudRuntimeApiKey, consumeCloudLegacyKeyMigration, currentLanguage, ensureClioProviderResolver, getLocalModelDisplayName, isKeychainCloudProvider, isPublicCloudCredentialMode, isSubscriptionCloudProvider, loadCloudConfig, localModelState, publicSharedCloudAvailable, refreshSystemSelectControls, saveCloudConfig, setCloudRuntimeApiKey, setControlLoading, setPublicSharedCloudAvailable, tinyShellLegacyKeyPending } from "../../app.ts";
 import { markGrayAffordance } from "../core/balloon-help.ts";

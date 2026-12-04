@@ -21,8 +21,8 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-c4-photo-import");
 
-const photos = require("../../apps/server/server/lib/blog-sites/photos.js");
-const imageInfo = require("../../apps/server/server/lib/blog-sites/image-info.js");
+const photos = require("../../apps/server/server/lib/blog-sites/photos.ts");
+const imageInfo = require("../../apps/server/server/lib/blog-sites/image-info.ts");
 
 // ---- fixtures: real bytes, so the header reader really runs ----
 

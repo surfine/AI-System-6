@@ -208,7 +208,7 @@ if (!forbiddenLegacyRootPaths.some((relativePath) => fileExists(relativePath))) 
 
 function referencedPaths(scriptValue) {
   const found = new Set();
-  for (const match of String(scriptValue).matchAll(/node\s+((?:tooling|apps\/server)\/[A-Za-z0-9_./-]+\.(?:mjs|js))/g)) {
+  for (const match of String(scriptValue).matchAll(/node\s+((?:tooling|apps\/server)\/[A-Za-z0-9_./-]+\.(?:mjs|js|ts))/g)) {
     found.add(match[1]);
   }
   for (const match of String(scriptValue).matchAll(/node\s+--prefix\s+(\S+)\s+run\s+\S+/g)) {

@@ -21,7 +21,7 @@
 
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import shellHtml from "../apps/server/server/lib/shell-html.js";
+import * as shellHtml from "../apps/server/server/lib/shell-html.ts";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildIosAppIcon } from "./build-ios-app-icon.mjs";

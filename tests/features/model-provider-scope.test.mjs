@@ -7,16 +7,16 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("model-provider-scope");
 
-const serverChat = read("apps/server/server/chat.js");
+const serverChat = read("apps/server/server/chat.ts");
 const clientChat = read("app/core/chat-messages.js");
 const cloudModel = read("app/features/cloud-model.js");
-const serverCloud = read("apps/server/server/cloud.js");
-const cloudRoute = read("apps/server/server/routes/cloud-chat.js");
-const localVision = read("apps/server/server/vision.js");
+const serverCloud = read("apps/server/server/cloud.ts");
+const cloudRoute = read("apps/server/server/routes/cloud-chat.ts");
+const localVision = read("apps/server/server/vision.ts");
 
 test.assertIncludes(serverChat, "function isQwen35ModelName", "local first-class support includes Qwen 3.5 / 3.6 detection on the server");
 test.assertIncludes(clientChat, "function isQwen35ModelName", "local first-class support includes Qwen 3.5 / 3.6 detection in the browser");
-const { isQwen35ModelName } = (await import("node:module")).createRequire(import.meta.url)("../../apps/server/server/chat.js");
+const { isQwen35ModelName } = (await import("node:module")).createRequire(import.meta.url)("../../apps/server/server/chat.ts");
 for (const name of ["qwen3.5-4b-mlx", "Qwen3.6-27B", "qwen3.8-27b-uncensored-mlx", "ternary-bonsai-27b-mlx", "prism-ml/Bonsai-27B-mlx-1bit"]) {
   test.assert(isQwen35ModelName(name), `${name} runs on the Qwen task profile (thinking off, Qwen sampling, task budgets)`);
 }
@@ -31,7 +31,7 @@ test.assertIncludes(serverChat, "first-class model QA targets are Gemma and\n// 
 test.assertIncludes(serverChat, "underlying chat payload OpenAI-compatible", "local chat keeps the OpenAI-compatible escape hatch");
 test.assertIncludes(serverChat, "const finalPayload = tuneGemma4ChatPayload(tuneQwen35ChatPayload(basePayload));", "local routing layers only the Gemma and Qwen family-specific tuners");
 test.assertIncludes(serverChat, "function tuneLocalNoThinkingPayload", "non-first-class local models still receive a conservative generic compatibility pass");
-test.assertIncludes(serverChat, "stripInternalFields: !isQwen35ModelName(payload?.model) && !isGemma4ModelName(payload?.model)", "Gemma/Qwen keep family metadata for first-class tuning while other local models remain best-effort");
+test.assertIncludes(serverChat, "stripInternalFields: !isQwen35ModelName(payload?.model as string) && !isGemma4ModelName(payload?.model as string)", "Gemma/Qwen keep family metadata for first-class tuning while other local models remain best-effort");
 
 test.assertIncludes(localVision, "same model boundary as the rest of AI System 6", "local vision explicitly follows the app-wide model boundary");
 test.assertIncludes(localVision, "\"qwen3.5-4b-mlx\"", "Qwen 3.5 4B MLX stays in the local endpoint validation set");

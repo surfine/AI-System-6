@@ -179,7 +179,7 @@ function readRouteResponse(port, body) {
 
 const appPort = await reservePort();
 const serverOutput = { value: "" };
-const child = spawn(process.execPath, ["apps/server/server.js"], {
+const child = spawn(process.execPath, ["apps/server/server.ts"], {
   cwd: root,
   env: {
     ...process.env,
@@ -276,7 +276,7 @@ process.env.DEEPSEEK_API_KEY = "repair-accounting-test-key";
 process.env.AI_SYSTEM6_ALLOW_PRIVATE_CLOUD_ENDPOINTS = "1";
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 
-const routeModule = require(path.join(root, "apps/server/server/routes/cloud-chat.js"));
+const routeModule = require(path.join(root, "apps/server/server/routes/cloud-chat.ts"));
 const { repairCloudHumanizerOutputIfNeeded } = routeModule;
 if (typeof repairCloudHumanizerOutputIfNeeded !== "function") {
   // The route module owns this function; without it the accounting cannot be

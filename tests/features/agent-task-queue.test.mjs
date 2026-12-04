@@ -36,12 +36,12 @@ const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ais6-task
 process.env.AI_SYSTEM6_AGENT_HOME = path.join(scratch, "agent-home");
 process.env.AI_SYSTEM6_AGENT_ALLOW_TMP = "1";
 
-const folders = require("../../apps/server/server/agent/folders.js");
-const paths = require("../../apps/server/server/agent/paths.js");
-const runs = require("../../apps/server/server/agent/runs.js");
-const tasks = require("../../apps/server/server/agent/tasks.js");
-const { agentToken } = require("../../apps/server/server/agent/agent-token.js");
-const router = require("../../apps/server/server/router.js");
+const folders = require("../../apps/server/server/agent/folders.ts");
+const paths = require("../../apps/server/server/agent/paths.ts");
+const runs = require("../../apps/server/server/agent/runs.ts");
+const tasks = require("../../apps/server/server/agent/tasks.ts");
+const { agentToken } = require("../../apps/server/server/agent/agent-token.ts");
+const router = require("../../apps/server/server/router.ts");
 
 const grants = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"].map((name) => {
   const dir = path.join(scratch, name);

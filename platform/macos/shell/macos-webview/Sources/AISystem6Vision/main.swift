@@ -5,7 +5,7 @@ import Vision
 // (Vision's RecognizeDocumentsRequest): the title, paragraphs, lists and
 // tables in reading order, not just lines of text. The Node server runs this
 // as the first rung of its OCR ladder for images, scanned PDF pages and
-// pictures inside documents (apps/server/server/importers/vision-helper.js).
+// pictures inside documents (apps/server/server/importers/vision-helper.ts).
 //
 //   AISystem6Vision <image file>
 //

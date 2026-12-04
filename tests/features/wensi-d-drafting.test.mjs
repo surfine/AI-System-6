@@ -16,7 +16,7 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-d-drafting");
 
-const drafting = require("../../apps/server/server/lib/blog-sites/drafting.js");
+const drafting = require("../../apps/server/server/lib/blog-sites/drafting.ts");
 
 const root = mkdtempSync(join(tmpdir(), "wensi-draft-"));
 const draftsDir = join(root, "drafts");

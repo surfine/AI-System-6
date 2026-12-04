@@ -24,7 +24,7 @@ const config = read("app/core/config.js");
 const html = read("index.html");
 const admissions = read("app/core/app-admissions.js");
 const windowRegistry = read("app/core/window-registry.js");
-const { packPathname } = require("../../apps/server/server/routes/aaron-blog.js");
+const { packPathname } = require("../../apps/server/server/routes/aaron-blog.ts");
 
 // ---- Extracted, and not in the boot payload ---------------------------------
 const readerWindow = manifest.windows.find((entry) => entry.window === "aaronBlog");

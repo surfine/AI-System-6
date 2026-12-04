@@ -22,10 +22,10 @@ import { codeOnly, createFeatureTest, read } from "../helpers/feature-test-harne
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("cliocode-permissions");
 
-const { ACTIONS, MODES, decidePermission } = require("../../apps/server/server/cliocode/permission-modes.js");
-const { classifyToolCall, createCodePermissionHandler } = require("../../apps/server/server/cliocode/permissions.js");
-const { codeHostAllowed } = require("../../apps/server/server/cliocode/egress.js");
-const engineHost = require("../../apps/server/server/agent/engine-host.js");
+const { ACTIONS, MODES, decidePermission } = require("../../apps/server/server/cliocode/permission-modes.ts");
+const { classifyToolCall, createCodePermissionHandler } = require("../../apps/server/server/cliocode/permissions.ts");
+const { codeHostAllowed } = require("../../apps/server/server/cliocode/egress.ts");
+const engineHost = require("../../apps/server/server/agent/engine-host.ts");
 
 // --- 1. The table ------------------------------------------------------------
 
@@ -264,13 +264,13 @@ function handler(mode, extra = {}) {
 test.assert(chosen(engineHost.rejectPermission({ options: OPTIONS })) === "no" && chosen(engineHost.rejectPermission({ options: [{ optionId: "never", kind: "reject_always" }, { optionId: "once", kind: "allow_once" }] })) === "never"
   && chosen(engineHost.rejectPermission({ options: [{ optionId: "once", kind: "allow_once" }] })) === "cancelled" && chosen(engineHost.rejectPermission({})) === "cancelled",
 "the ClioTalk engine answers every permission request with a reject option, or cancelled when none is offered");
-const hostCode = codeOnly(read("apps/server/server/agent/engine-host.js"));
+const hostCode = codeOnly(read("apps/server/server/agent/engine-host.ts"));
 test.assert(/if \(!options\.permissionHandler\) return rejectPermission\(params\);/.test(hostCode)
   && /return await options\.permissionHandler\(params\);\s*\} catch \{\s*return rejectPermission\(params\);/.test(hostCode) && !/cliocode/i.test(hostCode),
   "engine-host uses a permission handler only when a run brings one, and rejects when that handler throws; otherwise rejectPermission (and engine-host itself loads no ClioCode module)");
-for (const file of ["apps/server/server/agent/runs.js", "apps/server/server/agent-cloud/runs.js"]) {
+for (const file of ["apps/server/server/agent/runs.ts", "apps/server/server/agent-cloud/runs.ts"]) {
   const source = codeOnly(read(file));
-  test.assert(!/permissionHandler|cliocode/i.test(source) && /onPermission: \(params\) => emit\(run, "permission_rejected"/.test(source), `${file} brings no ClioCode handler and still reports permission_rejected`);
+  test.assert(!/permissionHandler|cliocode/i.test(source) && /onPermission: \(params(?:: [^)]*)?\) => emit\(run, "permission_rejected"/.test(source), `${file} brings no ClioCode handler and still reports permission_rejected`);
 }
 test.assert(/- id: approval\n  config:\n    policy: never/.test(read("apps/server/server/agent/patches/posture.yml")), "the ClioTalk posture keeps approval policy never");
 

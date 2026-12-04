@@ -166,9 +166,9 @@ function spawnsRealServer(source) {
       node.type === "CallExpression"
       && /^(spawn|spawnSync|fork|execFile|execFileSync)$/.test(node.callee?.name || "")
       && node.arguments.some((argument) => (
-        (argument.type === "Literal" && /(?:apps\/server\/server\.js|platform\/macos\/tinyjs\/native\/Downloads\.swift)$/.test(String(argument.value)))
+        (argument.type === "Literal" && /(?:apps\/server\/server\.ts|platform\/macos\/tinyjs\/native\/Downloads\.swift)$/.test(String(argument.value)))
         || (argument.type === "ArrayExpression" && argument.elements.some((element) => (
-          element?.type === "Literal" && /(?:apps\/server\/server\.js|platform\/macos\/tinyjs\/native\/Downloads\.swift)$/.test(String(element.value))
+          element?.type === "Literal" && /(?:apps\/server\/server\.ts|platform\/macos\/tinyjs\/native\/Downloads\.swift)$/.test(String(element.value))
         )))
       ))
     ) {

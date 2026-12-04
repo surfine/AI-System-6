@@ -11,8 +11,8 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-c9-suggest");
-const suggestions = require("../../apps/server/server/lib/blog-sites/field-suggestions.js");
-const blog = require("../../apps/server/server/routes/aaron-blog.js");
+const suggestions = require("../../apps/server/server/lib/blog-sites/field-suggestions.ts");
+const blog = require("../../apps/server/server/routes/aaron-blog.ts");
 
 const categories = [{ slug: "notice", name: "公告" }, { slug: "app", name: "应用" }];
 

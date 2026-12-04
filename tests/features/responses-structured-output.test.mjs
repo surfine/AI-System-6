@@ -6,11 +6,11 @@
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("responses-structured-output");
-const responses = read("apps/server/server/responses.js");
-const taskPolicy = read("apps/server/server/task-policy.js");
-const srt = read("apps/server/server/importers/srt.js");
-const webSearch = read("apps/server/server/web-search.js");
-const draftThesis = read("apps/server/server/routes/draft-thesis.js");
+const responses = read("apps/server/server/responses.ts");
+const taskPolicy = read("apps/server/server/task-policy.ts");
+const srt = read("apps/server/server/importers/srt.ts");
+const webSearch = read("apps/server/server/web-search.ts");
+const draftThesis = read("apps/server/server/routes/draft-thesis.ts");
 
 test.assertIncludes(responses, "DEEPSEEK_RESPONSES_URL", "the transport targets the official Responses endpoint");
 test.assertIncludes(responses, "function isResponsesEligible", "Responses eligibility is explicit");

@@ -6,7 +6,7 @@ import { appRuntimePaths, coreFiles, floppyBudgetBytes, lazyStartupExclusions } 
 import { lazyStyleBundles } from "./style-manifest.mjs";
 import { checkStamp } from "./lib/check-stamp.mjs";
 import { resolveProjectPath } from "./lib/paths.mjs";
-import shellHtml from "../apps/server/server/lib/shell-html.js";
+import * as shellHtml from "../apps/server/server/lib/shell-html.ts";
 
 const { shipShellHtml } = shellHtml;
 
@@ -22,7 +22,7 @@ for (const path of coreFiles) {
     failures.push(`${path} is missing`);
     continue;
   }
-  // The shell page is measured as it ships (apps/server/server/lib/shell-html.js),
+  // The shell page is measured as it ships (apps/server/server/lib/shell-html.ts),
   // not as it is written: the indentation and comments never reach a browser.
   const bytes = path === "index.html"
     ? Buffer.byteLength(shipShellHtml(readSource(absolutePath, "utf8")))

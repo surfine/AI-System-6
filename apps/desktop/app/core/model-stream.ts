@@ -217,7 +217,7 @@ export async function readModelTextStream(response: Response, options: ModelText
    * each data line of the same event; when the joined text is not JSON, each
    * line is decoded on its own. When neither works the event is genuinely
    * corrupt - and it is reported, never dropped as if it had not arrived yet.
-   * @param raw 
+   * @param raw
    */
   const decodeEventData = (raw: string): StreamPayload[]|null => {
     try {

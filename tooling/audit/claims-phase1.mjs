@@ -92,8 +92,8 @@ claim("AGENTS:CLAUDE.md has Codex / Claude Continuity section", () => ({
 
 // CLAUDE.md — Run
 claim("CLAUDE:node engine >=24", () => ({ ok: pkg.engines?.node === ">=24", detail: String(pkg.engines?.node) }));
-claim("CLAUDE:npm start => node apps/server/server.js", () => ({
-  ok: scripts.start === "node apps/server/server.js",
+claim("CLAUDE:npm start => node apps/server/server.ts", () => ({
+  ok: scripts.start === "node apps/server/server.ts",
   detail: String(scripts.start),
 }));
 claim("CLAUDE:prestart builds the app", () => ({
@@ -101,7 +101,7 @@ claim("CLAUDE:prestart builds the app", () => ({
   detail: String(scripts.prestart),
 }));
 claim("CLAUDE:server default port 4173 with PORT override", () => {
-  const src = read("apps/server/server.js");
+  const src = read("apps/server/server.ts");
   return { ok: /process\.env\.PORT\s*\|\|\s*4173/.test(src) };
 });
 
@@ -111,8 +111,8 @@ for (const path of [
   "apps/desktop/app/features",
   "apps/desktop/app/data",
   "apps/desktop/app/content",
-  "apps/server/server.js",
-  "apps/server/server/router.js",
+  "apps/server/server.ts",
+  "apps/server/server/router.ts",
   "apps/server/server/routes",
   "apps/server/server/lib",
   "apps/server/server/importers",
@@ -250,7 +250,7 @@ claim("CLAUDE:/api/cloud/* routes exist", () => {
   const hits = grep("\"/api/cloud", ["apps/server/server"]);
   return { ok: hits.length > 0, detail: `${hits.length} files` };
 });
-claim("CLAUDE:local-urls.js exists under server lib", hasFile("apps/server/server/lib/local-urls.js"));
+claim("CLAUDE:local-urls.js exists under server lib", hasFile("apps/server/server/lib/local-urls.ts"));
 for (const name of ["PORT", "LM_STUDIO_URL", "LM_STUDIO_BASE_URL", "DEEPSEEK_API_KEY", "AI_SYSTEM6_BUILD"]) {
   claim(`CLAUDE:env var ${name} is referenced in code`, () => {
     const hits = grep(name, ["apps", "tooling", "functions", "workers"]);

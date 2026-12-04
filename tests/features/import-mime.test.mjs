@@ -16,7 +16,7 @@ const {
   extractMhtmlText,
   looksLikeMimeMessage,
   looksLikeMbox,
-} = require(`${root}/apps/server/server/importers/mime.js`);
+} = require(`${root}/apps/server/server/importers/mime.ts`);
 
 const test = createFeatureTest("import-mime");
 const CRLF = "\r\n";
@@ -306,7 +306,7 @@ test.assert(!looksLikeMbox(Buffer.from("From the desk of a writer\n\nBody", "utf
 // The route sniffs the bytes, skips MarkItDown for a mail container and
 // peels it: the same path File Floppy and Reader take.
 {
-  const { extractImportedText } = require("../../apps/server/server/routes/import-text.js");
+  const { extractImportedText } = require("../../apps/server/server/routes/import-text.ts");
   const routed = await extractImportedText("note.eml", "message/rfc822", Buffer.from(
     "From: 编辑 <e@example.com>\r\nTo: 作者 <w@example.com>\r\nSubject: 第三段\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n论据还不够。",
     "utf8"

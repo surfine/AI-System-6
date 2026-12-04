@@ -8,7 +8,7 @@ import { createFeatureTest, root } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("shared-cloud-budget");
-const budget = require("../../apps/server/server/shared-cloud-budget.js");
+const budget = require("../../apps/server/server/shared-cloud-budget.ts");
 const stateDirectory = mkdtempSync(join(tmpdir(), "ai-system6-shared-cloud-"));
 
 const envNames = [
@@ -90,7 +90,7 @@ try {
 
   const concurrentDirectory = join(stateDirectory, "concurrent");
   const childScript = `
-    const budget = require("./apps/server/server/shared-cloud-budget.js");
+    const budget = require("./apps/server/server/shared-cloud-budget.ts");
     const result = budget.reserveSharedCloudRequest({
       sessionNonce: process.argv[1],
       payload: { model: "test", messages: [{ role: "user", content: "concurrent" }], max_tokens: 10 },

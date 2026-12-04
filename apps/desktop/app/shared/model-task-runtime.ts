@@ -386,7 +386,7 @@ export const taskContractRegistry = Object.freeze({
 
 export function systemPromptBody(id: string, language: string = "en", projectId: string|null = null): string {
   const lang = String(language).toLowerCase().startsWith("zh") ? "zh" : "en";
-  const browserRuntime = globalThis?.window?.AISystem6PromptFilesRuntime;
+  const browserRuntime = (globalThis as { window?: { AISystem6PromptFilesRuntime?: { resolvePromptFile?: (id: string, projectId: string|null, lang: string) => { status?: string; body?: unknown; }|null|undefined } } }).window?.AISystem6PromptFilesRuntime;
   let status = "missing";
   let body = "";
   if (browserRuntime && typeof browserRuntime.resolvePromptFile === "function") {

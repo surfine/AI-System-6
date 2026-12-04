@@ -8,7 +8,7 @@
 // fails validation. Nothing here touches storage.
 //
 // The list is aligned with the desk-tools bridge the server relays to the page
-// (apps/server/server/agent/desk-tools.js, answered by ENGINE_DESK_TOOLS in
+// (apps/server/server/agent/desk-tools.ts, answered by ENGINE_DESK_TOOLS in
 // features/guest-tools.js). An entry the bridge does not implement is listed
 // but unavailable, and the picker shows it as not selectable. `bridge` names
 // the bridge tools an entry stands on; `proposalKind` names the engine's own

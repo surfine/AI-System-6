@@ -19,9 +19,9 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-c-wensi-quanyong-routes");
-const route = require("../../apps/server/server/routes/wensi-quanyong.js");
-const folders = require("../../apps/server/server/agent/folders.js");
-const commands = require("../../apps/server/server/lib/blog-sites/commands.js");
+const route = require("../../apps/server/server/routes/wensi-quanyong.ts");
+const folders = require("../../apps/server/server/agent/folders.ts");
+const commands = require("../../apps/server/server/lib/blog-sites/commands.ts");
 
 const fixtureRoot = join(import.meta.dirname, "..", "fixtures", "wensi-quanyong");
 const scratch = mkdtempSync(join(tmpdir(), "wensi-c-routes-"));
@@ -197,7 +197,7 @@ try {
       && Array.isArray(article.json?.git?.log),
       "GET /article answers frontMatter, body and the git block");
 
-    const parsed = require("../../apps/server/server/lib/blog-sites/front-matter.js")
+    const parsed = require("../../apps/server/server/lib/blog-sites/front-matter.ts")
       .parseFrontMatter(readFileSync(join(postsDir, "2026-09-26-aigc-with-curation.md"), "utf8"));
     const put = await request(port, "PUT", "/api/wensi-quanyong/sites/fixture/article", {
       type: "daily",

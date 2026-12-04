@@ -1,0 +1,21 @@
+{
+  "files": {
+    "includes": [
+      "**/*.ts"
+    ]
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "none",
+      "correctness": {
+        "noUnusedVariables": "error",
+        "noUnreachable": "error",
+        "noUnsafeFinally": "error"
+      },
+      "suspicious": {
+        "noRedeclare": "error"
+      }
+    }
+  }
+}

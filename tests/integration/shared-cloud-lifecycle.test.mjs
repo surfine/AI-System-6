@@ -198,7 +198,7 @@ const upstreamPort = typeof upstreamAddress === "object" && upstreamAddress ? up
 const upstreamBase = `https://127.0.0.1:${upstreamPort}`;
 
 const serverOutput = { value: "" };
-const child = spawn(process.execPath, ["apps/server/server.js"], {
+const child = spawn(process.execPath, ["apps/server/server.ts"], {
   cwd: root,
   env: {
     ...process.env,

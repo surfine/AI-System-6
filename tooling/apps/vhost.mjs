@@ -36,7 +36,7 @@ export function vhostSnippet(lock = readLock()) {
     "# Do not edit; run `node tooling/apps/vhost.mjs` after `npm run apps:pin`.",
     "# Extracted apps run in the desk's same-origin iframe: these locations",
     "# replace the blanket DENY with SAMEORIGIN and carry the framed CSP the",
-    "# static server sends (apps/server/server/lib/extracted-apps.js). A location",
+    "# static server sends (apps/server/server/lib/extracted-apps.ts). A location",
     "# that defines add_header stops inheriting the server block's headers, so",
     "# the security set is re-declared in full.",
     "",

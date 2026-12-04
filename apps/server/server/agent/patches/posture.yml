@@ -1,6 +1,6 @@
 # ClioTalk engine posture for dsh 0.2.1-rc.3 (owner rulings 2026-10-24).
 # Mounted on every run, before the provider patch. The OS boundary is the
-# outer sandbox-exec profile (apps/server/server/agent/sandbox-profile.js);
+# outer sandbox-exec profile (apps/server/server/agent/sandbox-profile.ts);
 # this patch only decides which tools the model is offered.
 #
 # Never offered: a shell of any kind, background jobs, subagents, workflows,

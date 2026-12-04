@@ -8,7 +8,7 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 const test = createFeatureTest("agent-tool-registry");
 const require = createRequire(import.meta.url);
 const registry = require("../../apps/desktop/app/core/agent-tool-registry.ts");
-const desk = require("../../apps/server/server/agent/desk-tools.js");
+const desk = require("../../apps/server/server/agent/desk-tools.ts");
 const source = read("app/core/agent-tool-registry.js");
 
 const ids = registry.TOOLS.map((tool) => tool.id);

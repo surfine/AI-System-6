@@ -140,7 +140,7 @@ try {
   test.assert(pkg.scripts.dev === "node tooling/dev-preview.mjs", "npm run dev is the continuous preview entry");
   const devSource = readFileSync(new URL("../../tooling/dev-preview.mjs", import.meta.url), "utf8");
   test.assert(
-    devSource.includes("tooling/build-app-bundle.mjs") && devSource.includes("apps/server/server.js"),
+    devSource.includes("tooling/build-app-bundle.mjs") && devSource.includes("apps/server/server.ts"),
     "it reuses the real builder and the real server instead of a second implementation"
   );
   test.assert(

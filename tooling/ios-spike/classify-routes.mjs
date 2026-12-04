@@ -1,16 +1,16 @@
 // P4 iOS spike: classify every server route by the Node surface its handler really reaches.
-// Static: route table (router.js) -> handler module -> transitive relative require closure -> Node builtins.
+// Static: route table (router.ts) -> handler module -> transitive relative require closure -> Node builtins.
 // Usage: node tooling/ios-spike/classify-routes.mjs [--json out.json]
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 const root = path.resolve(import.meta.dirname, "../..");
 const serverDir = path.join(root, "apps/server/server");
-const routerSrc = fs.readFileSync(path.join(serverDir, "router.js"), "utf8");
+const routerSrc = fs.readFileSync(path.join(serverDir, "router.ts"), "utf8");
 
 // handler const -> module file
 const handlerModule = new Map();
-for (const m of routerSrc.matchAll(/const (\w+) = lazyHandler\(\(\) => require\("(\.\/[^"]+)"\), "[^"]+", "(\w+)"\)/g)) {
+for (const m of routerSrc.matchAll(/const (\w+) = lazyHandler\(\(\) => import\("(\.\/[^"]+)"\), "[^"]+", "(\w+)"\)/g)) {
   handlerModule.set(m[1], path.join(serverDir, m[2]));
 }
 // route keys
@@ -29,7 +29,7 @@ function resolveFile(from, spec) {
 }
 function scan(file, seen = new Set(), acc = { builtins: new Set(), external: new Set(), files: new Set() }) {
   if (seen.has(file)) return acc; seen.add(file); acc.files.add(file);
-  if (!file.endsWith(".js")) return acc;
+  if (!file.endsWith(".ts")) return acc;
   const src = fs.readFileSync(file, "utf8");
   for (const m of src.matchAll(/require\(\s*["']([^"']+)["']\s*\)|(?:^|\n)\s*import\s[^"'\n]*["']([^"']+)["']/g)) {
     const spec = m[1] || m[2];

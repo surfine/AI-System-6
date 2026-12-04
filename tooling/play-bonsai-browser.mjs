@@ -87,7 +87,7 @@ async function freePort() {
 async function startServer() {
   const port = await freePort();
   const url = `http://127.0.0.1:${port}`;
-  const child = spawn(process.execPath, ["apps/server/server.js"], { cwd: root, env: { ...process.env, PORT: String(port) }, stdio: "ignore" });
+  const child = spawn(process.execPath, ["apps/server/server.ts"], { cwd: root, env: { ...process.env, PORT: String(port) }, stdio: "ignore" });
   const started = Date.now();
   while (Date.now() - started < 15000) {
     if (await httpReady(url)) return { child, url };

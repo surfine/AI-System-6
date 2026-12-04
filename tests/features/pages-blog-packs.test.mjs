@@ -19,7 +19,7 @@ import { fixturePack } from "../helpers/aaron-blog-rag-fixture.mjs";
 const test = createFeatureTest("pages-blog-packs");
 const require = createRequire(import.meta.url);
 const route = await import("../../functions/api/aaron-blog/[[path]].js");
-const nodeRoute = require("../../apps/server/server/routes/aaron-blog.js");
+const nodeRoute = require("../../apps/server/server/routes/aaron-blog.ts");
 
 const pack = fixturePack();
 const ragText = JSON.stringify(pack);
@@ -123,7 +123,7 @@ try {
 
   // ---- session-free, as it was on the old host --------------------------
 
-  const nodeSession = read("apps/server/server/security/public-session.js");
+  const nodeSession = read("apps/server/server/security/public-session.ts");
   test.assert(nodeSession.includes('sessionFreePrefixes = new Set(["/api/aaron-blog"])'),
     "the Node host serves the blog packs without a verified session");
   const pagesRoute = read("functions/api/aaron-blog/[[path]].js");

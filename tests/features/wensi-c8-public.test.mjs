@@ -7,27 +7,28 @@
 // its articles stay readable; the local offline demo (server down) stays
 // editable, because it is not the public page.
 
-import { createRequire } from "node:module";
+import { execFileSync } from "node:child_process";
 import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
-const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-c8-public");
 
 // ---- The server: the whole group is absent from the public route table. ----
 
-const routerPath = require.resolve("../../apps/server/server/router.js");
-const profilePath = require.resolve("../../apps/server/server/runtime-profile.js");
-
-function resolveFor(profile, method, url) {
-  process.env.AI_SYSTEM6_DEPLOYMENT_PROFILE = profile;
-  delete require.cache[routerPath];
-  delete require.cache[profilePath];
-  const router = require(routerPath);
-  return router.resolveRoute({ method, url, headers: { host: "localhost" } });
+function routesFor(profile, requests) {
+  const routerUrl = new URL("../../apps/server/server/router.ts", import.meta.url).href;
+  const probe = `
+    import { resolveRoute } from ${JSON.stringify(routerUrl)};
+    const requests = JSON.parse(process.argv[1]);
+    console.log(JSON.stringify(requests.map(([method, url]) =>
+      typeof resolveRoute({ method, url, headers: { host: "localhost" } }) === "function")));
+  `;
+  return JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", probe, JSON.stringify(requests)], {
+    encoding: "utf8", env: { ...process.env, AI_SYSTEM6_DEPLOYMENT_PROFILE: profile },
+  }));
 }
 
-try {
+{
   const publicPaths = [
     ["GET", "/api/wensi-quanyong/sites"],
     ["GET", "/api/wensi-quanyong/sites/templates"],
@@ -39,22 +40,16 @@ try {
     ["DELETE", "/api/wensi-quanyong/sites/probe/micropub/token"],
     ["POST", "/api/wensi-quanyong/sites/probe/micropub/media"],
   ];
-  for (const [method, url] of publicPaths) {
-    test.assert(resolveFor("public", method, url) === null,
-      `the public profile does not resolve ${method} ${url}`);
+  const publicRoutes = routesFor("public", [...publicPaths, ["GET", "/api/capabilities"]]);
+  for (const [index, [method, url]] of publicPaths.entries()) {
+    test.assert(!publicRoutes[index], `the public profile does not resolve ${method} ${url}`);
   }
-  const capabilities = resolveFor("public", "GET", "/api/capabilities");
-  test.assert(typeof capabilities === "function",
+  test.assert(publicRoutes.at(-1),
     "the public profile still answers /api/capabilities (the flag the client reads)");
 
-  const localSites = resolveFor("local", "GET", "/api/wensi-quanyong/sites");
-  const localCreate = resolveFor("local", "POST", "/api/wensi-quanyong/sites");
-  test.assert(typeof localSites === "function" && typeof localCreate === "function",
+  const [localSites, localCreate] = routesFor("local", [["GET", "/api/wensi-quanyong/sites"], ["POST", "/api/wensi-quanyong/sites"]]);
+  test.assert(localSites && localCreate,
     "the local profile still resolves the group (the desktop's own door)");
-} finally {
-  delete process.env.AI_SYSTEM6_DEPLOYMENT_PROFILE;
-  delete require.cache[routerPath];
-  delete require.cache[profilePath];
 }
 
 // ---- The client helpers, in the booted ESM desk. ----

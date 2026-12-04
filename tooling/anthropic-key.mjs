@@ -8,8 +8,8 @@ import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { createCredentialId } = require("../apps/server/server/credential-vault.js");
-const { ANTHROPIC_BASE_URL } = require("../apps/server/server/anthropic-messages.js");
+const { createCredentialId } = require("../apps/server/server/credential-vault.ts");
+const { ANTHROPIC_BASE_URL } = require("../apps/server/server/anthropic-messages.ts");
 
 if (process.platform !== "darwin") {
   console.error("Keychain is macOS only. Elsewhere, start the server with ANTHROPIC_API_KEY set.");

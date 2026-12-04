@@ -1,5 +1,5 @@
 <!-- canonical-source: docs/clioworks/v4/adapter-map.md -->
-<!-- source-sha256: 071d14a66db93bbf35236fe5260affd1822e7e0159735772a3f5f145ca892b79 -->
+<!-- source-sha256: 853d9fb2d187b8d7b3d6656fe970be49479d2ce1ce9cc058ef25723f86f82516 -->
 
 > 英文版为准。本文档仅供人类参考。
 
@@ -92,7 +92,7 @@ v3 整合在 HEAD `f2809c2f7`，全部整合碼僅在 fixture 路徑
 | `features/dictation-pad.js` | 存在（696 行） | 採用淨稿到當前擁有者，保留原轉錄關聯 |
 | `features/project-cd-print.js`、`word-export.js` | 存在（773/1376 行），共享 Page Setup | V4-09 固定快照傳遞接此，不另選版式 |
 | `core/theme-registry.js` | 存在（790 行） | v3 theme-bridge 已接；不建第二份註冊表 |
-| 服務端 importers | `apps/server/server/importers/office.js` 是**純文本抽取**（extractWordXmlText 等） | 只能作閱讀投影來源；絕不能成為 DOCX 打開後的保存鏈 |
+| 服務端 importers | `apps/server/server/importers/office.ts` 是**純文本抽取**（extractWordXmlText 等） | 只能作閱讀投影來源；絕不能成為 DOCX 打開後的保存鏈 |
 
 ## 五、v4 新增設計差異（相對 v3，不重審已通過項）
 

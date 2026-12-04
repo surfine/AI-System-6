@@ -63,7 +63,7 @@ and a lexical index works offline with no download.
 
 ## Server: `/api/aaron-blog/retrieve`
 
-`apps/server/server/routes/aaron-blog.js` (same fixed, session-free door as the
+`apps/server/server/routes/aaron-blog.ts` (same fixed, session-free door as the
 reader's pack):
 
 - fetches `manifest.json`, then `rag.json`, and refuses bytes whose SHA-256

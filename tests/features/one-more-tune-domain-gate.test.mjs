@@ -10,14 +10,17 @@
 // visible: an unknown domain must reach no authority at all.
 
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
+import { mockServerModules } from "../helpers/server-module-mocks.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("one-more-tune-domain-gate");
 
-const route = require("../../apps/server/server/routes/one-more-tune.js");
-const deck = require("../../apps/server/server/one-more-tune.js");
+const serverPath = (relative) => fileURLToPath(new URL(`../../apps/server/server/${relative}`, import.meta.url));
+const deck = require(serverPath("one-more-tune.ts"));
+const relay = require(serverPath("one-more-tune-keynote.ts"));
 
 function jsonRequest(pathname, body) {
   const payload = Buffer.from(JSON.stringify(body));
@@ -50,11 +53,23 @@ async function ask(body, pathname = "/api/one-more-tune/round", handler = route.
 // The deck is stubbed so that "did the music deck run" is a fact this test can
 // see. A real round would go to the store for previews, which is exactly the
 // call whose absence matters here.
+// The route imports the deck and the relay as ES modules, whose exports cannot
+// be reassigned, so the route is loaded in a fresh module graph where those two
+// modules are the real ones with counting (deck) or swappable (relay) entries.
 const counters = { rounds: 0, answers: 0 };
-const realStartRound = deck.startRound;
-const realSubmitAnswer = deck.submitAnswer;
-deck.startRound = async (...args) => { counters.rounds += 1; return realStartRound(...args); };
-deck.submitAnswer = (...args) => { counters.answers += 1; return realSubmitAnswer(...args); };
+const relayImpl = { startRound: relay.startRound };
+const restoreMocks = mockServerModules(new Map([
+  [serverPath("one-more-tune.ts"), {
+    ...deck,
+    startRound: async (...args) => { counters.rounds += 1; return deck.startRound(...args); },
+    submitAnswer: (...args) => { counters.answers += 1; return deck.submitAnswer(...args); },
+  }],
+  [serverPath("one-more-tune-keynote.ts"), {
+    ...relay,
+    startRound: (...args) => relayImpl.startRound(...args),
+  }],
+]));
+const route = await import("../../apps/server/server/routes/one-more-tune.ts");
 
 // 1. An unknown domain reaches no authority and says so.
 for (const domain of ["beats", "one-more-tune", "keynote", "constructor", "__proto__", "toString"]) {
@@ -130,12 +145,10 @@ test.assert(counters.answers === beforeAnswers + 1, "that answer never reached t
 //    the whole-round selector refuses rather than shrinking a round, and the
 //    route turns that into an unavailable response with no bank contents and no
 //    stack in it.
-const relay = require("../../apps/server/server/one-more-tune-keynote.js");
-const { SelectionError } = require("../../apps/server/server/one-more-tune-selection.js");
-const realRelayStart = relay.startRound;
-relay.startRound = () => { throw new SelectionError("no_round_satisfies_constraints", "No selection meets the editorial constraints"); };
+const { SelectionError } = require("../../apps/server/server/one-more-tune-selection.ts");
+relayImpl.startRound = () => { throw new SelectionError("no_round_satisfies_constraints", "No selection meets the editorial constraints"); };
 const refused = await ask({ domain: "keynote_person" });
-relay.startRound = realRelayStart;
+relayImpl.startRound = relay.startRound;
 test.assert(
   refused.status === 503 && refused.payload?.code === "no_round_satisfies_constraints",
   "a bank that cannot meet its own quotas answers with the selector's code",
@@ -146,7 +159,6 @@ test.assert(
 );
 test.assert(counters.rounds === 2, "a refused relay round never falls through to the music deck");
 
-deck.startRound = realStartRound;
-deck.submitAnswer = realSubmitAnswer;
+restoreMocks();
 
 test.finish();

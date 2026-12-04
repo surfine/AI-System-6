@@ -8,7 +8,7 @@
  * It reuses the real pieces instead of adding a second implementation of any
  * of them: `tooling/build-app-bundle.mjs` (which now decides per output, so a
  * stylesheet edit no longer re-minifies the boot bundle) and the real server
- * `apps/server/server.js` — so the module list, the concatenated-script loading
+ * `apps/server/server.ts` — so the module list, the concatenated-script loading
  * order and the shell the developer sees are the production ones, not a
  * development-only re-creation.
  *
@@ -173,7 +173,7 @@ const liveServers = new Set();
 
 function startServer(reason = "start") {
   const generation = ++serverGeneration;
-  server = spawn(process.execPath, ["apps/server/server.js"], {
+  server = spawn(process.execPath, ["apps/server/server.ts"], {
     cwd: root,
     stdio: "inherit",
     env: { ...process.env, PORT: port },

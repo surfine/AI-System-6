@@ -11,10 +11,10 @@ import { createFeatureTest, read, root } from "../helpers/feature-test-harness.m
 import { buildZip } from "../helpers/zip-fixture.mjs";
 
 const require = createRequire(import.meta.url);
-const { peelFile, sniffImportType, PEEL_MAX_DEPTH } = require(`${root}/apps/server/server/importers/peel.js`);
-const { extractOpenDocumentText } = require(`${root}/apps/server/server/importers/opendocument.js`);
-const { extractNotebookText } = require(`${root}/apps/server/server/importers/notebook.js`);
-const { chunkTextForRepair, extractImportedText } = require("../../apps/server/server/routes/import-text.js");
+const { peelFile, sniffImportType, PEEL_MAX_DEPTH } = require(`${root}/apps/server/server/importers/peel.ts`);
+const { extractOpenDocumentText } = require(`${root}/apps/server/server/importers/opendocument.ts`);
+const { extractNotebookText } = require(`${root}/apps/server/server/importers/notebook.ts`);
+const { chunkTextForRepair, extractImportedText } = require("../../apps/server/server/routes/import-text.ts");
 
 const test = createFeatureTest("import-peel");
 
@@ -165,7 +165,7 @@ test.assert(PEEL_MAX_DEPTH === 3, "peel stops expanding archives past depth thre
 
 // --- the route wires it in, and chunks cloud repair like the browser --------
 
-const routeSource = read("apps/server/server/routes/import-text.js");
+const routeSource = read("apps/server/server/routes/import-text.ts");
 test.assertIncludes(routeSource, "peelFile({", "the non-markitdown branch reads through peel");
 test.assertIncludes(routeSource, "PEEL_PREFERRED_TYPES", "container formats skip the MarkItDown shortcut");
 test.assertIncludes(routeSource, "chunkTextForRepair", "cloud repair is chunked");
@@ -176,7 +176,7 @@ test.assert(chunkTextForRepair("x".repeat(12001)).length === 2, "the default rep
 // --- Apple document recognition, the OCR ladder's first rung on a Mac -------
 // The helper (a macOS 26 binary) is exercised by hand; this pins the part that
 // turns its structure into the Markdown a writer reads, and the ladder order.
-const { visionBlocksToMarkdown } = require(`${root}/apps/server/server/importers/vision-helper.js`);
+const { visionBlocksToMarkdown } = require(`${root}/apps/server/server/importers/vision-helper.ts`);
 const markdown = visionBlocksToMarkdown([
   { kind: "title", text: "季度 报告" },
   { kind: "paragraph", text: "第一段\n正文。" },
@@ -191,12 +191,12 @@ test.assert(markdown.includes("| 上海 | 2487\\|万 |"), "a cell's own pipe is 
 test.assert(markdown.includes("| 深圳 |  |"), "a short row is padded to the table's width");
 test.assert(visionBlocksToMarkdown([]) === "", "nothing recognised is nothing");
 
-const ladder = read("apps/server/server/importers/image-ocr.js");
+const ladder = read("apps/server/server/importers/image-ocr.ts");
 const visionAt = ladder.indexOf("extractImageTextWithVisionHelper(image.buffer");
 const paddleAt = ladder.indexOf("report(options, \"paddle\", await extractImageTextWithPaddle(image.buffer));\n        } catch {");
 test.assert(visionAt > 0 && paddleAt > visionAt, "Apple's recognition is tried before the other engines in Auto");
 test.assertMatches(ladder, /extractImageTextWithVisionHelper[\s\S]{0,200}\} catch \{\s*\/\/ The ladder continues/, "a failure falls through to the next engine");
-const helper = read("apps/server/server/importers/vision-helper.js");
+const helper = read("apps/server/server/importers/vision-helper.ts");
 test.assertIncludes(helper, "process.platform !== \"darwin\"", "the rung is absent off the Mac");
 test.assertIncludes(helper, "timeout: VISION_TIMEOUT_MS", "a stuck recognition cannot hold the import");
 test.assertIncludes(read("platform/macos/shell/macos-webview/Sources/AISystem6Vision/main.swift"), "RecognizeDocumentsRequest", "the helper uses document recognition, not line OCR");

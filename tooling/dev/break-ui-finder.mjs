@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Break-UI capture for Finder and the desktop: Demo (a shared disk) versus the
 // worst-case backup, in two appearances and two viewports. Dev tool: it drives a
-// server you started yourself (PORT=4211 node apps/server/server.js) and writes
+// server you started yourself (PORT=4211 node apps/server/server.ts) and writes
 // PNGs, nothing else.
 //
 //   node tooling/dev/worst-case-disks.mjs
-//   PORT=4211 node apps/server/server.js &
+//   PORT=4211 node apps/server/server.ts &
 //   node tooling/dev/break-ui-finder.mjs [--base http://127.0.0.1:4211] [--out DIR] [--data worst,demo]
 //
 // The desk is booted on localhost with ?data=<name>. Demo mounts the DTK shared

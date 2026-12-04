@@ -30,7 +30,7 @@
 // (off), i.e. single-task Finder, as section D requires.
 //
 // Usage:
-//   PORT=4198 node apps/server/server.js &          # or pass --serve
+//   PORT=4198 node apps/server/server.ts &          # or pass --serve
 //   node tooling/play-one-pot.mjs [--scenario=today|basin] [--steps=1-4,7]
 //        [--run=<name>] [--url=http://localhost:4198/] [--serve]
 //        [--theme=system-7] [--headed] [--no-video] [--keep-frames]
@@ -45,7 +45,7 @@
 //   delivers CSS-pixel frames, so recording.mp4 is 1600×1000. Screencast only
 //   sends a frame when the screen changes; steps.json gives each step's
 //   screencast rate and its offset in the video (step.screencast.videoAt).
-// --serve starts apps/server/server.js from this worktree on PORT (default
+// --serve starts apps/server/server.ts from this worktree on PORT (default
 // 4198) and refuses to record anything else: the port must be free first,
 // the child must print its "server running at" line before the page is
 // fetched, and the served app.bundle.js must be byte-identical to this
@@ -1658,7 +1658,7 @@ async function main() {
       if (!await portFree(servePort, "127.0.0.1") || await answers(url)) {
         throw new EnvError(`--serve: port ${servePort} is already taken (another server answers at ${url}); stop it or pick another PORT`);
       }
-      server = spawn(process.execPath, [join(ROOT, "apps/server/server.js")], { cwd: ROOT, env: { ...process.env, PORT: servePort }, stdio: ["ignore", "pipe", "pipe"] });
+      server = spawn(process.execPath, [join(ROOT, "apps/server/server.ts")], { cwd: ROOT, env: { ...process.env, PORT: servePort }, stdio: ["ignore", "pipe", "pipe"] });
       server.readyLine = "";
       server.stdout.on("data", (d) => {
         const text = String(d);
@@ -1679,7 +1679,7 @@ async function main() {
       report.server.readyLine = server.readyLine;
     } else {
       const ready = await waitForServer(url, 3000);
-      if (!ready.ok) throw new EnvError(`no desk at ${url}; start one (PORT=${port} node apps/server/server.js) or pass --serve`);
+      if (!ready.ok) throw new EnvError(`no desk at ${url}; start one (PORT=${port} node apps/server/server.ts) or pass --serve`);
       report.server = { spawned: false, pid: null };
     }
     Object.assign(report.server, await identifyServer(url));

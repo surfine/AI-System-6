@@ -102,7 +102,7 @@ function collectTrackedCanonicalMarkdown(root) {
   return tracked.stdout
     .split("\0")
     .filter(Boolean)
-    .filter((path) => !path.endsWith(".zh-CN.md"))
+    .filter((path) => !path.endsWith(".zh-CN.md") && !path.endsWith(".zh-TW.md"))
     .filter((path) => !shouldIgnoreTrackedPath(path))
     .sort();
 }
@@ -122,7 +122,7 @@ export function collectCanonicalMarkdown(root, dir = root, docs = []) {
       return;
     }
 
-    if (!entry.name.endsWith(".md") || entry.name.endsWith(".zh-CN.md")) return;
+    if (!entry.name.endsWith(".md") || entry.name.endsWith(".zh-CN.md") || entry.name.endsWith(".zh-TW.md")) return; // a Chinese document needs no Chinese mirror
     if (ignoredFiles.has(entry.name)) return;
     docs.push(relative(root, join(dir, entry.name)));
   });

@@ -15,7 +15,7 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-c-front-matter");
-const { parseFrontMatter, mergeFrontMatter, serializeFrontMatter } = require("../../apps/server/server/lib/blog-sites/front-matter.js");
+const { parseFrontMatter, mergeFrontMatter, serializeFrontMatter } = require("../../apps/server/server/lib/blog-sites/front-matter.ts");
 
 const fixtureRoot = join(import.meta.dirname, "..", "fixtures", "wensi-quanyong");
 const fixtureFiles = ["aaronlau-daily", "aaronlau-notes", "aaronlau-longform", "appscope-posts"]

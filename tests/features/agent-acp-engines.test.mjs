@@ -32,11 +32,11 @@ process.env.AI_SYSTEM6_AGENT_ALLOW_TMP = "1";
 process.env.AI_SYSTEM6_CLAUDE_ACP_INSTALL = path.join(scratch, "install");
 fs.mkdirSync(process.env.AI_SYSTEM6_CLAUDE_ACP_INSTALL, { recursive: true });
 
-const host = require("../../apps/server/server/agent/engine-host.js");
-const { createClioPermissionHandler } = require("../../apps/server/server/agent/engine-permissions.js");
-const { seedDshHome, runDshHome } = require("../../apps/server/server/agent/dsh-home.js");
-const folders = require("../../apps/server/server/agent/folders.js");
-const runs = require("../../apps/server/server/agent/runs.js");
+const host = require("../../apps/server/server/agent/engine-host.ts");
+const { createClioPermissionHandler } = require("../../apps/server/server/agent/engine-permissions.ts");
+const { seedDshHome, runDshHome } = require("../../apps/server/server/agent/dsh-home.ts");
+const folders = require("../../apps/server/server/agent/folders.ts");
+const runs = require("../../apps/server/server/agent/runs.ts");
 
 // ---- 1. launch -------------------------------------------------------------
 const shadow = path.join(scratch, "shadow");
@@ -175,9 +175,9 @@ test.assert(started.policy.channels.some((c) => c.endsWith(path.join("work", ".a
 test.assert(runs.listProposalsRun(codexRun.runId).proposals.some((p) => p.kind === "scrap"), "codex: a proposal written in its work/ channel is harvested like dsh's");
 
 // ---- 4. system proxy and the Control Panel field -----------------------------
-const { parseScutilProxy } = require("../../apps/server/server/agent/egress-proxy.js");
+const { parseScutilProxy } = require("../../apps/server/server/agent/egress-proxy.ts");
 test.assert(String(parseScutilProxy("  HTTPSEnable : 1\n  HTTPSPort : 7890\n  HTTPSProxy : 127.0.0.1\n")) === "http://127.0.0.1:7890/" && parseScutilProxy("  HTTPSEnable : 0\n") === null, "the macOS system HTTPS proxy is read as the upstream when enabled");
-const vault = require("../../apps/server/server/credential-vault.js");
+const vault = require("../../apps/server/server/credential-vault.ts");
 const html = readSource(new URL("../../apps/desktop/index.html", import.meta.url), "utf8");
 const cloud = readSource(new URL("../../apps/desktop/app/features/cloud-model.js", import.meta.url), "utf8");
 test.assert(html.includes('id="claude-code-token"') && html.includes('id="claude-code-token-save"') && cloud.includes('provider: "claude-code"') && cloud.includes("PROVIDER_BASE_URLS.anthropic"), "Control Panel has the Claude Code token field, filed under the provider the engine reads");

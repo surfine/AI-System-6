@@ -9,7 +9,7 @@
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const deck = require("../apps/server/server/one-more-tune.js");
+const deck = require("../apps/server/server/one-more-tune.ts");
 
 const result = deck.validateBank();
 const previewCount = deck.loadDeck().cards.filter((card) => card.product && card.film && card.questionSound?.provider === "preview").length;

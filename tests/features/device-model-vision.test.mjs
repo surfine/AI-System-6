@@ -23,8 +23,8 @@ process.env.FAKE_DEVICE_MODEL_SCENARIO_FILE = scenarioFile;
 process.env.LM_STUDIO_URL = "http://127.0.0.1:9/v1/chat/completions";
 process.env.LM_STUDIO_BASE_URL = "http://127.0.0.1:9";
 
-const device = require("../../apps/server/server/device-model.js");
-const vision = require("../../apps/server/server/vision.js");
+const device = require("../../apps/server/server/device-model.ts");
+const vision = require("../../apps/server/server/vision.ts");
 const logLines = (prefix) => (existsSync(logFile) ? readFileSync(logFile, "utf8").split("\n").filter((line) => line.startsWith(prefix)) : []);
 const png = `data:image/png;base64,${Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]).toString("base64")}`;
 

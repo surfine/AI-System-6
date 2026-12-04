@@ -22,10 +22,10 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 process.env.AI_SYSTEM6_AGENT_ALLOW_TMP = "1";
-const host = require("../apps/server/server/agent/engine-host.js");
-const paths = require("../apps/server/server/agent/paths.js");
-const { seedDshHome, runDshHome } = require("../apps/server/server/agent/dsh-home.js");
-const { startEgressProxy } = require("../apps/server/server/agent/egress-proxy.js");
+const host = require("../apps/server/server/agent/engine-host.ts");
+const paths = require("../apps/server/server/agent/paths.ts");
+const { seedDshHome, runDshHome } = require("../apps/server/server/agent/dsh-home.ts");
+const { startEgressProxy } = require("../apps/server/server/agent/egress-proxy.ts");
 
 const engine = process.argv.includes("--codex") ? "codex" : "claude-code";
 const status = engine === "codex" ? paths.codexEngineStatus() : paths.claudeEngineStatus();
@@ -34,7 +34,7 @@ if (!status.installed) process.exit(2);
 
 let key = engine === "codex" ? "codex-sign-in" : process.env.CLAUDE_CODE_OAUTH_TOKEN || process.env.ANTHROPIC_API_KEY || "";
 if (!key) {
-  const vault = require("../apps/server/server/credential-vault.js");
+  const vault = require("../apps/server/server/credential-vault.ts");
   for (const provider of ["claude-code", "anthropic"]) {
     const base = "https://api.anthropic.com";
     key = String(await vault.resolveCloudCredential({ credentialId: vault.createCredentialId(provider, base), provider, targetBaseUrl: base }).catch(() => "") || "").replace(/\s+/g, "");

@@ -1,5 +1,5 @@
 <!-- canonical-source: docs/CLIOCODE-DESIGN.md -->
-<!-- source-sha256: a995ebb4db77d00df31f372b34d161a3662c140cb1ce980f54ef9bb0fabe6761 -->
+<!-- source-sha256: d69b4d4bc0361020ec923070222615f444f6d3b0c7b68e0fd657cfaa51091025 -->
 
 > 英文版为准 ・ 仅供人类参考
 
@@ -12,7 +12,7 @@
 ClioCode 是 2.0 里新增、只在 Mac 上的 app，像 Claude Code 一样：命令在写作者的 Mac 上
 跑，在原地按权限模式改代码，用 macOS Seatbelt 沙盒（写入限项目文件夹和暂存，网络走代
 理白名单）和网络白名单把自己围住。引擎仍是 Clio 代理用的同一套 DeepSeek Harness
-（`dsh`，`apps/server/server/agent/engine-host.js`），复用 `sandbox-profile.js` 与
+（`dsh`，`apps/server/server/agent/engine-host.ts`），复用 `sandbox-profile.js` 与
 `egress-proxy.js` 的做法。
 
 ## 各节索引（详见英文版）

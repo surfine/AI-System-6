@@ -21,7 +21,7 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("one-more-tune-interface-history");
 
-const authority = require("../../apps/server/server/one-more-tune-interface-history.js");
+const authority = require("../../apps/server/server/one-more-tune-interface-history.ts");
 const bank = require("../../apps/server/server/one-more-tune-interface-history-bank.json");
 const references = require("../../apps/server/server/one-more-tune-interface-history-references.json");
 
@@ -130,7 +130,7 @@ test.assert(
 //    list is where a fourth edition is most likely to be forgotten, and the
 //    honest state of the bank has to survive the trip through HTTP.
 {
-  const route = require("../../apps/server/server/routes/one-more-tune.js");
+  const route = require("../../apps/server/server/routes/one-more-tune.ts");
   const post = async (handler, payload) => {
     const body = JSON.stringify(payload);
     const chunks = [];

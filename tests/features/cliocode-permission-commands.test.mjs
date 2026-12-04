@@ -20,9 +20,9 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("cliocode-permission-commands");
 
-const { DANGER_CODES, classifyCommand, joinArgv } = require("../../apps/server/server/cliocode/command-policy.js");
-const { decidePermission } = require("../../apps/server/server/cliocode/permission-modes.js");
-const { createCodePermissionHandler } = require("../../apps/server/server/cliocode/permissions.js");
+const { DANGER_CODES, classifyCommand, joinArgv } = require("../../apps/server/server/cliocode/command-policy.ts");
+const { decidePermission } = require("../../apps/server/server/cliocode/permission-modes.ts");
+const { createCodePermissionHandler } = require("../../apps/server/server/cliocode/permissions.ts");
 
 const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ais6-cliocode-cmd-")));
 const project = path.join(scratch, "repo");

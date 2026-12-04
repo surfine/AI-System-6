@@ -263,7 +263,7 @@ if (sourceExists(serverPayload)) {
     bundledServer,
     `#!/bin/sh
 DIR="$(cd "$(dirname "$0")" && pwd)"
-exec "$DIR/server-payload/node" "$DIR/server-payload/apps/server/server.js"
+exec "$DIR/server-payload/node" "$DIR/server-payload/apps/server/server.ts"
 `
   );
   execFileSync("/bin/chmod", ["755", bundledServer]);

@@ -132,7 +132,7 @@ assertFile("apps/desktop/app/generated/build-info.ts");
 assertFile("apps/desktop/app/generated/build-info.json");
 assertFile("apps/desktop/index.html");
 assertFile("apps/desktop/app/core/config.js");
-assertFile("apps/server/server/lib/build-info.js");
+assertFile("apps/server/server/lib/build-info.ts");
 assertFile("tooling/build-mac-shell-app.mjs");
 
 const requiredFields = ["version", "build", "sourceCommit"];
@@ -279,7 +279,7 @@ if (/build:\s*"20\d{6}\.\d+"/.test(configSource)) {
   fail("config.js contains a literal build stamp fallback");
 }
 
-const serverLib = readText("apps/server/server/lib/build-info.js");
+const serverLib = readText("apps/server/server/lib/build-info.ts");
 if (serverLib.includes("app/generated/build-info.json")) {
   ok("server build-info reads the generated identity");
 } else {
@@ -318,7 +318,7 @@ if (!skipServerCheck) {
     );
     process.exit(1);
   }
-  const serverProcess = spawn(process.execPath, ["apps/server/server.js"], {
+  const serverProcess = spawn(process.execPath, ["apps/server/server.ts"], {
     cwd: root,
     env: { ...process.env, PORT: String(port) },
     stdio: ["ignore", "pipe", "pipe"],

@@ -2591,7 +2591,7 @@ async function streamRun(runId: string, signal: AbortSignal | undefined): Promis
 }
 
 /**
- * One desk-tools call of a granted run (apps/server/server/agent/desk-tools.js
+ * One desk-tools call of a granted run (apps/server/server/agent/desk-tools.ts
  * relays it here): the matching guest read tool runs on the granted project,
  * and the answer goes back once. The grant rides the page's own run record,
  * so a run picked up after a reload answers too; the route still needs the

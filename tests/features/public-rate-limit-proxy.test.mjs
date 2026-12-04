@@ -4,8 +4,8 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("public-rate-limit-proxy");
-const { TtlLruWindows, normalizeClientIp } = require("../../apps/server/server/security/public-session.js");
-const source = read("apps/server/server/security/public-session.js");
+const { TtlLruWindows, normalizeClientIp } = require("../../apps/server/server/security/public-session.ts");
+const source = read("apps/server/server/security/public-session.ts");
 
 {
   const windows = new TtlLruWindows(3, 1000);
@@ -21,7 +21,7 @@ const source = read("apps/server/server/security/public-session.js");
 function childIp(mode, headers, remoteAddress) {
   const script = `
     process.env.AI_SYSTEM6_TRUST_PROXY=${JSON.stringify(mode)};
-    const session=require("./apps/server/server/security/public-session.js");
+    const session=require("./apps/server/server/security/public-session.ts");
     const req={headers:${JSON.stringify(headers)},socket:{remoteAddress:${JSON.stringify(remoteAddress)}}};
     process.stdout.write(session.clientIp(req));
   `;

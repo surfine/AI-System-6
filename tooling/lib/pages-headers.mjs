@@ -3,7 +3,7 @@
 // It lives here rather than inline in the builder so that
 // tests/features/static-cache-policy.test.mjs can assert the policy without
 // running a build, and so the cache rule has exactly one source. The matching
-// rule for the VPS host is cacheHeaders() in apps/server/server/static.js and
+// rule for the VPS host is cacheHeaders() in apps/server/server/static.ts and
 // the $ais6_expires map in platform/web/ai-system6-nginx.conf.
 
 const IMMUTABLE = "public, max-age=31536000, immutable";

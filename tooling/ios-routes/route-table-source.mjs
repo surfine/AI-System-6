@@ -1,4 +1,4 @@
-// Reads apps/server/server/router.js (the desktop's route table, the single source of truth) and
+// Reads apps/server/server/router.ts (the desktop's route table, the single source of truth) and
 // joins every route key with its iOS class. Throws when a key or module is unclassified, so a new
 // desktop route cannot ship to iOS without a decision.
 import fs from "node:fs";
@@ -6,11 +6,11 @@ import path from "node:path";
 import { CLASSES, KEY_CLASSES, SHELL_KEYS, MAC_ONLY, PRELOAD, IOS_HANDLERS } from "../../platform/ios/AISystem6Shell/Routes/route-classes.mjs";
 
 const root = path.resolve(import.meta.dirname, "../..");
-export const routerPath = path.join(root, "apps/server/server/router.js");
+export const routerPath = path.join(root, "apps/server/server/router.ts");
 
 export function readRouteTable(source = fs.readFileSync(routerPath, "utf8")) {
   const handlers = new Map();
-  for (const m of source.matchAll(/const (\w+) = lazyHandler\(\(\) => require\("\.\/([^"]+)"\), "[^"]+", "(\w+)"\)/g)) {
+  for (const m of source.matchAll(/const (\w+) = lazyHandler\(\(\) => import\("\.\/([^"]+)"\), "[^"]+", "(\w+)"\)/g)) {
     handlers.set(m[1], { module: m[2], exportName: m[3] });
   }
   const exact = [];
@@ -22,7 +22,7 @@ export function readRouteTable(source = fs.readFileSync(routerPath, "utf8")) {
   const entries = [];
   for (const r of [...exact, ...prefixes]) {
     const h = handlers.get(r.handler);
-    if (!h) throw new Error(`router.js: no lazyHandler for ${r.handler}`);
+    if (!h) throw new Error(`router.ts: no lazyHandler for ${r.handler}`);
     const key = `${r.method} ${r.path}${r.prefix ? "*" : ""}`;
     const plainKey = `${r.method} ${r.path}`;
     const moduleName = path.basename(h.module);

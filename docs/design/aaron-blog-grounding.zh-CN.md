@@ -1,5 +1,5 @@
 <!-- canonical-source: docs/design/aaron-blog-grounding.md -->
-<!-- source-sha256: 4d1c2ec27a19e58f8bfd42fc7f8b88a4316f2bc8705f6a020acdbd2103886e78 -->
+<!-- source-sha256: 642c689bbe5a36873c85ebeaf7844e5a5370218f403491dcd94a7a0039e408d8 -->
 <!-- 英文版为准，本文件仅供人类参考 -->
 
 # 潮汐信笺证据检索 —— 把博客当作 SideAsk 语料
@@ -50,7 +50,7 @@
 
 ## 服务端：`/api/aaron-blog/retrieve`
 
-`apps/server/server/routes/aaron-blog.js`（和阅读器内容包同一道固定、免会话的门）：
+`apps/server/server/routes/aaron-blog.ts`（和阅读器内容包同一道固定、免会话的门）：
 
 - 先取 `manifest.json` 再取 `rag.json`，SHA-256 与 manifest 不符就拒收；
 - 验过的副本留在内存和磁盘（`~/.ai-system6/aaron-blog/`，或 `AI_SYSTEM6_AARON_BLOG_CACHE_DIR`）；

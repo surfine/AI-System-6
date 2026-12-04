@@ -45,7 +45,7 @@ function request(port, path) {
 }
 
 function startServer(port, env) {
-  const child = spawn(process.execPath, ["apps/server/server.js"], {
+  const child = spawn(process.execPath, ["apps/server/server.ts"], {
     cwd: root,
     env: { ...process.env, PORT: String(port), AI_SYSTEM6_HOST: "127.0.0.1", AI_SYSTEM6_ALLOW_LAN: "0", ...env },
     stdio: ["ignore", "pipe", "pipe"],

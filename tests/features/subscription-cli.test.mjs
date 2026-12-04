@@ -67,8 +67,8 @@ process.env.DEEPSEEK_API_KEY = "sk-must-not-reach-the-cli-either";
 process.env.HTTPS_PROXY = "http://127.0.0.1:7890";
 process.env.https_proxy = "http://127.0.0.1:7890";
 
-const cli = require("../../apps/server/server/subscription-cli.js");
-const { postJsonWithFallback } = require("../../apps/server/server/lib/fetch.js");
+const cli = require("../../apps/server/server/subscription-cli.ts");
+const { postJsonWithFallback } = require("../../apps/server/server/lib/fetch.ts");
 const lastRun = async () => JSON.parse(await readFile(log, "utf8"));
 const payload = (extra = {}) => ({
   model: "default",
@@ -84,10 +84,10 @@ try {
   // --- the sentinel and its doors -------------------------------------------
   test.assert(cli.subscriptionCliKind("subscription-cli://claude/v1/chat/completions") === "claude", "the sentinel names its CLI");
   test.assert(cli.subscriptionCliKind("https://api.deepseek.com") === "", "an ordinary endpoint is not a sentinel");
-  const cloud = require("../../apps/server/server/cloud.js");
+  const cloud = require("../../apps/server/server/cloud.ts");
   const target = await cloud.resolveCloudTarget("subscription-cli://codex");
   test.assert(target.baseUrl === "subscription-cli://codex" && target.address === "", "the local profile accepts the sentinel as a cloud target");
-  const { resolveCloudCredential } = require("../../apps/server/server/credential-vault.js");
+  const { resolveCloudCredential } = require("../../apps/server/server/credential-vault.ts");
   const credential = await resolveCloudCredential({ provider: "deepseek", targetBaseUrl: "subscription-cli://claude" });
   test.assert(credential === "subscription-cli", "no secret is looked up for a sentinel target");
 
@@ -211,10 +211,10 @@ for (const key of ["cloud_provider_claude_subscription", "cloud_provider_codex_s
 }
 
 // --- public boundary ------------------------------------------------------
-const router = read("apps/server/server/router.js");
+const router = read("apps/server/server/router.ts");
 const publicKeys = router.slice(router.indexOf("publicExactRouteKeys"), router.indexOf("]);", router.indexOf("publicExactRouteKeys")));
 test.assert(!publicKeys.includes("/api/subscription-cli/status"), "the status route is absent from the public route table");
-test.assertIncludes(read("apps/server/server/cloud.js"), 'if (isPublicDeployment) throw cloudEndpointError("Subscription CLI providers are only available in the local app.")', "the public deployment refuses the sentinel as a cloud target");
-test.assertIncludes(read("apps/server/server/routes/capabilities.js"), "subscription_cli: !isPublicDeployment", "the page learns the providers exist only on the local profile");
+test.assertIncludes(read("apps/server/server/cloud.ts"), 'if (isPublicDeployment) throw cloudEndpointError("Subscription CLI providers are only available in the local app.")', "the public deployment refuses the sentinel as a cloud target");
+test.assertIncludes(read("apps/server/server/routes/capabilities.ts"), "subscription_cli: !isPublicDeployment", "the page learns the providers exist only on the local profile");
 
 test.finish();

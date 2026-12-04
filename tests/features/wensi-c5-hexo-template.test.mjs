@@ -18,8 +18,8 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-c5-hexo-template");
 
-const descriptions = require("../../apps/server/server/lib/blog-sites/description.js");
-const templates = require("../../apps/server/server/lib/blog-sites/site-template.js");
+const descriptions = require("../../apps/server/server/lib/blog-sites/description.ts");
+const templates = require("../../apps/server/server/lib/blog-sites/site-template.ts");
 
 const scratch = mkdtempSync(join(tmpdir(), "wensi-hexo-template-"));
 process.env.AI_SYSTEM6_AGENT_ALLOW_TMP = "1";

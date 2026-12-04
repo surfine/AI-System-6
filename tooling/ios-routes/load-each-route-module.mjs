@@ -13,7 +13,7 @@ const { root, esbuildOptions } = buildOptions;
 const routesDir = path.join(root, "apps/server/server/routes");
 const outPath = process.argv[2] && process.argv[2].endsWith(".json") ? process.argv[2] : null;
 const named = process.argv.slice(outPath ? 3 : 2);
-const files = named.length ? named : fs.readdirSync(routesDir).filter((f) => f.endsWith(".js")).sort();
+const files = named.length ? named : fs.readdirSync(routesDir).filter((f) => f.endsWith(".ts")).sort();
 
 export function pageContext() {
   const ctx = vm.createContext({

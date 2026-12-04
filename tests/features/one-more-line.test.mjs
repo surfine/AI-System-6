@@ -38,9 +38,9 @@ const require = createRequire(import.meta.url);
 // serves as its endpoint, so driving its handlers runs the dispatch this mode
 // had to be added to — including the parts that must still answer the relay and
 // the music deck.
-const route = require("../../apps/server/server/routes/one-more-tune.js");
+const route = require("../../apps/server/server/routes/one-more-tune.ts");
 const bank = JSON.parse(readFileSync(new URL("../../apps/server/server/one-more-line-bank.json", import.meta.url), "utf8"));
-const routeFile = readFileSync(new URL("../../apps/server/server/routes/one-more-tune.js", import.meta.url), "utf8");
+const routeFile = readFileSync(new URL("../../apps/server/server/routes/one-more-tune.ts", import.meta.url), "utf8");
 
 const LANGUAGE_FIELDS = ["zh", "en"];
 const text = (value, language) => String(value?.[language] || "").trim();
@@ -269,7 +269,11 @@ for (const item of bank.items) {
 // The route now resolves the request's domain against a closed list before any
 // authority runs, so the contract checks the dispatch and the list rather than
 // the shape of one ternary.
-test.assertIncludes(routeFile, 'require("../one-more-line.js").startRound()', "the line domain reaches the line authority");
+test.assert(
+  routeFile.includes('import * as oneMoreLineModule from "../one-more-line.ts";')
+    && routeFile.includes("oneMoreLineModule.startRound()"),
+  "the line domain reaches the line authority",
+);
 // The refusal names every domain this host really plays, so the list is the
 // contract: a new authority that is added to the dispatch but not to the
 // refusal (or the reverse) fails here, and a client reading the refusal learns

@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
-const core = await import(`${root}/apps/server/server/browse/core.mjs`);
+const core = await import(`${root}/apps/server/server/browse/core.ts`);
 const test = createFeatureTest("browse-relay");
 const secret = "test-secret-that-is-long-enough-123456";
 
@@ -136,13 +136,13 @@ test.assert(core.relayUserAgent("curl/8") === core.BROWSE_DEFAULT_USER_AGENT, "a
 
 // --- The origin split --------------------------------------------------------
 
-const server = read("apps/server/server.js");
+const server = read("apps/server/server.ts");
 test.assertMatches(server, /isBrowseHostRequest\(req\)[\s\S]{0,400}handleBrowseHost\(req, res\)[\s\S]{0,400}return;\s*\}\s*applySecurityHeaders\(res\);/, "the browse host is answered before the desk's routes and headers");
-const relayNode = read("apps/server/server/browse/relay-node.js");
+const relayNode = read("apps/server/server/browse/relay-node.ts");
 test.assertIncludes(relayNode, "frame-ancestors ${deskFrameAncestors()}", "only the desk may frame the browse origin");
 test.assertIncludes(relayNode, "resolveReaderTarget(target.href)", "every hop is resolved and pinned through the private-network check");
 test.assertIncludes(relayNode, "core.browseSiteKey(next.hostname) !== site", "a redirect to another site leaves this site's cookies behind");
-const router = read("apps/server/server/router.js");
+const router = read("apps/server/server/router.ts");
 test.assertIncludes(router, "\"POST /api/browse/token\"", "the token is minted by the desk's own guarded route");
 
 const engine = read("app/features/time-machine-engine.js");
@@ -167,7 +167,7 @@ test.assertIncludes(relayNode, "/__ais6/config.json", "the server publishes the 
 test.assertIncludes(engine, "allowEvent(\"open\", 2, 5000)", "a page cannot open tabs in a burst");
 test.assertIncludes(engine, "allowEvent(\"need-token\", 1, 20000)", "a page cannot make the desk mint tokens in a loop");
 
-const { bootstrapPage } = require(`${root}/apps/server/server/browse/relay-node.js`);
+const { bootstrapPage } = require(`${root}/apps/server/server/browse/relay-node.ts`);
 test.assertIncludes(bootstrapPage(), "/__ais6/boot.js", "the bootstrap page is the worker installer");
 
 
@@ -178,7 +178,7 @@ test.assertIncludes(bootstrapPage(), "/__ais6/boot.js", "the bootstrap page is t
   const { spawn } = await import("node:child_process");
   const http = await import("node:http");
   const port = 4600 + Math.floor(Math.random() * 300);
-  const server = spawn(process.execPath, ["apps/server/server.js"], {
+  const server = spawn(process.execPath, ["apps/server/server.ts"], {
     cwd: root,
     env: { ...process.env, PORT: String(port), AI_SYSTEM6_DEPLOYMENT_PROFILE: "local", HTTPS_PROXY: "", HTTP_PROXY: "", AI_SYSTEM6_BROWSE_ORIGIN: "" },
     stdio: "ignore",

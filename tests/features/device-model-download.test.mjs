@@ -14,8 +14,8 @@ import { createFeatureTest, root } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("device-model-download");
-const device = require("../../apps/server/server/device-model.js");
-const routes = require("../../apps/server/server/routes/device-model.js");
+const device = require("../../apps/server/server/device-model.ts");
+const routes = require("../../apps/server/server/routes/device-model.ts");
 
 const tmp = mkdtempSync(join(tmpdir(), "ais6-device-download-"));
 const logFile = join(tmp, "helper.log");

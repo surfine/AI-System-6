@@ -4,7 +4,7 @@
 // These cases run against a scratch home directory, never the real one.
 //
 // The route that performs the pin is not read as text: this contract requires
-// apps/server/server/routes/models-load.js and drives its exported handler,
+// apps/server/server/routes/models-load.ts and drives its exported handler,
 // with only the two things that would leave the machine (the `lms` CLI listing
 // and LM Studio's own HTTP calls) stubbed. The ratchet counts the route module
 // as real execution for exactly that reason.
@@ -13,11 +13,13 @@ import { mkdtemp, mkdir, readFile, rm, writeFile, stat } from "node:fs/promises"
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
+import { mockServerModules } from "../helpers/server-module-mocks.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("lmstudio-thinking-override");
-const overrideModule = require("../../apps/server/server/lib/lmstudio-thinking-override.js");
+const overrideModule = require("../../apps/server/server/lib/lmstudio-thinking-override.ts");
 const { PIN_LINE, ensureLmStudioThinkingOff } = overrideModule;
 
 const template = "{%- if add_generation_prompt %}{%- if enable_thinking is defined and enable_thinking is false %}<think>\n\n</think>{%- endif %}{%- endif %}";
@@ -85,27 +87,42 @@ try {
   await addModel("vendor/Qwen3.5-Route", { "chat_template.jinja": template });
   listed.push({ modelKey: "qwen3.5-route", path: "vendor/Qwen3.5-Route", format: "safetensors" });
 
-  const lmsCli = require("../../apps/server/server/lib/lms-cli.js");
-  const lmstudio = require("../../apps/server/server/lmstudio.js");
-  const fetchLib = require("../../apps/server/server/lib/fetch.js");
+  // ES module exports cannot be reassigned, so the route is loaded in a fresh
+  // module graph where these four modules are the real ones with the stubbed
+  // entries swapped in.
+  const serverPath = (relative) => fileURLToPath(new URL(`../../apps/server/server/${relative}`, import.meta.url));
+  const lmsCli = require(serverPath("lib/lms-cli.ts"));
+  const lmstudio = require(serverPath("lmstudio.ts"));
+  const fetchLib = require(serverPath("lib/fetch.ts"));
   const order = [];
-  const realRunLms = lmsCli.runLms;
-  const realUnloadAll = lmstudio.unloadAllLoadedLmStudioModels;
-  const realPostJson = fetchLib.postJsonWithFallback;
   const realEnsure = overrideModule.ensureLmStudioThinkingOff;
-  lmsCli.runLms = async () => { order.push("list"); return { stdout: JSON.stringify(listed), stderr: "" }; };
-  lmstudio.unloadAllLoadedLmStudioModels = async () => { order.push("unload"); return []; };
-  fetchLib.postJsonWithFallback = async () => {
-    order.push("load");
-    return { response: { ok: true, status: 200, text: async () => JSON.stringify({ model: "qwen3.5-route", load_config: { context_length: 32768 } }) } };
-  };
-  overrideModule.ensureLmStudioThinkingOff = async (options) => { order.push("pin"); return realEnsure(options); };
+  const restoreMocks = mockServerModules(new Map([
+    [serverPath("lib/lms-cli.ts"), {
+      ...lmsCli,
+      runLms: async () => { order.push("list"); return { stdout: JSON.stringify(listed), stderr: "" }; },
+    }],
+    [serverPath("lmstudio.ts"), {
+      ...lmstudio,
+      unloadAllLoadedLmStudioModels: async () => { order.push("unload"); return []; },
+    }],
+    [serverPath("lib/fetch.ts"), {
+      ...fetchLib,
+      postJsonWithFallback: async () => {
+        order.push("load");
+        return { response: { ok: true, status: 200, text: async () => JSON.stringify({ model: "qwen3.5-route", load_config: { context_length: 32768 } }) } };
+      },
+    }],
+    [serverPath("lib/lmstudio-thinking-override.ts"), {
+      ...overrideModule,
+      ensureLmStudioThinkingOff: async (options) => { order.push("pin"); return realEnsure(options); },
+    }],
+  ]));
 
   const realHome = process.env.HOME;
   process.env.HOME = home;
   let routePayload = null;
   try {
-    const route = require("../../apps/server/server/routes/models-load.js");
+    const route = await import("../../apps/server/server/routes/models-load.ts");
     const body = Buffer.from(JSON.stringify({ model: "qwen3.5-route", max_context_length: 32768, max_context_source: "user" }));
     const req = {
       method: "POST",
@@ -126,10 +143,7 @@ try {
     routePayload = { status: res.statusCode, json: JSON.parse(res.body) };
   } finally {
     process.env.HOME = realHome;
-    lmsCli.runLms = realRunLms;
-    lmstudio.unloadAllLoadedLmStudioModels = realUnloadAll;
-    fetchLib.postJsonWithFallback = realPostJson;
-    overrideModule.ensureLmStudioThinkingOff = realEnsure;
+    restoreMocks();
   }
 
   const routeConfig = join(configRoot, "vendor/Qwen3.5-Route.json");

@@ -1,5 +1,5 @@
 // The iOS in-process server's route table and dispatcher (P4 iOS port). The table is the
-// desktop's own (apps/server/server/router.js) with every key classed for iOS: run in JS (P, N),
+// desktop's own (apps/server/server/router.ts) with every key classed for iOS: run in JS (P, N),
 // answered by the Swift shell (N), or Mac-only with a reason in both desk languages (M). The
 // Swift side must agree: the shell keys are ShellRouter's routes, and the features the iOS
 // capabilities document turns on are served by keys iOS runs.
@@ -20,7 +20,7 @@ test.assert(table.length === 130 && new Set(table.map((e) => e.key)).size === 13
 // The spike classed 26/10/25. Two moves in the port, each with its reason in route-classes.mjs:
 // local-model.js N -> M (owner ruling 3: no LM Studio in v1 on iOS) and mac-shared.js P -> M (it
 // works only inside the Mac shell).
-test.assert(files("P").size === 25 && files("N").size === 9 && files("M").size === 27 && CLASSES["local-model.js"][0] === "M" && CLASSES["mac-shared.js"][0] === "M",
+test.assert(files("P").size === 25 && files("N").size === 9 && files("M").size === 27 && CLASSES["local-model.ts"][0] === "M" && CLASSES["mac-shared.ts"][0] === "M",
   `route files by class P/N/M = 25/9/27 (got ${files("P").size}/${files("N").size}/${files("M").size})`);
 test.assert(table.filter((e) => e.class === "M").every((e) => e.run === "mac-only" && e.macOnly && e.macOnly.en.length > 10 && /[一-鿿]/.test(e.macOnly.zh)),
   "every Mac-only key carries its reason in English and Chinese");
@@ -28,7 +28,7 @@ test.assert(table.filter((e) => e.class !== "M").every((e) => e.run === "js" || 
   "every key iOS serves runs in JS or in the Swift shell; only N keys go to the shell");
 {
   let threw = "";
-  try { readRouteTable(readFileSync(`${root}/apps/server/server/router.js`, "utf8").replace('["GET /api/models", handleModels],', '["GET /api/models", handleModels],\n  ["GET /api/brand-new", handleNewThing],').replace("const handleGoRedirect", 'const handleNewThing = lazyHandler(() => require("./routes/brand-new.js"), "./routes/brand-new.js", "handleNewThing");\nconst handleGoRedirect')); } catch (error) { threw = error.message; }
+  try { readRouteTable(readFileSync(`${root}/apps/server/server/router.ts`, "utf8").replace('["GET /api/models", handleModels],', '["GET /api/models", handleModels],\n  ["GET /api/brand-new", handleNewThing],').replace("const handleGoRedirect", 'const handleNewThing = lazyHandler(() => import("./routes/brand-new.ts"), "./routes/brand-new.ts", "handleNewThing");\nconst handleGoRedirect')); } catch (error) { threw = error.message; }
   test.assert(/iOS route class missing for GET \/api\/brand-new/.test(threw), "a new desktop route without an iOS class fails the build");
 }
 

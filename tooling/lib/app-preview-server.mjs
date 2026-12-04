@@ -37,10 +37,10 @@ async function freePort() {
 export async function startAppServer(root, { marker = "" } = {}) {
   const port = await freePort();
   const url = `http://127.0.0.1:${port}`;
-  // apps/server/server.js never reads process.argv, so a marker argument is
+  // apps/server/server.ts never reads process.argv, so a marker argument is
   // inert to the server and exists only so a harness-owned server is
   // identifiable in `ps`; see reapStaleServers.
-  const argv = ["apps/server/server.js"];
+  const argv = ["apps/server/server.ts"];
   if (marker) argv.push(marker);
   const child = spawn(process.execPath, argv, {
     cwd: root,
@@ -80,7 +80,7 @@ export async function stopProcess(child) {
 // only thing that reaps it, and it never runs once the harness itself dies.
 // The orphans keep their free ports and accumulate — a `census:controls`
 // re-run killed mid-flight left seven of them, each holding an ephemeral
-// port, all invisible to a `pgrep apps/server/server.js` that only checks the
+// port, all invisible to a `pgrep apps/server/server.ts` that only checks the
 // default 4173. This reaps the marked ones at the start of a new run, the
 // same "clean before you begin" hygiene the census applies to dialogs and the
 // status line. The marker argument is what keeps this a no-op for any other

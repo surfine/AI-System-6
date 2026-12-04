@@ -1,7 +1,7 @@
 # ClioCode engine posture for dsh 0.2.1-rc.3 (docs/CLIOCODE-DESIGN.md, M9.3).
 # Mounted on every ClioCode run instead of agent/patches/posture.yml, before
 # the provider patch. The OS boundary is the code Seatbelt profile
-# (apps/server/server/cliocode/sandbox-profile.js); this patch decides which
+# (apps/server/server/cliocode/sandbox-profile.ts); this patch decides which
 # tools the model is offered and makes every file change ask.
 #
 # Same tool set as ClioTalk except the shell, which is ClioCode's M9.4/M9.5:

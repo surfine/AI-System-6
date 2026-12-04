@@ -13,7 +13,7 @@ import { lazyStyleBundles } from "../../tooling/style-manifest.mjs";
 const test = createFeatureTest("bonsai-osm-relay");
 const require = createRequire(import.meta.url);
 process.env.BONSAI_OSM_DAILY_LIMIT = "2";
-const service = require(`${root}/apps/server/server/bonsai-osm.js`);
+const service = require(`${root}/apps/server/server/bonsai-osm.ts`);
 
 // No desk module or loader carries the importer: the city page does.
 test.assert(!lazyRuntimePaths.some((path) => path.includes("bonsai-osm-import")) && !lazyStyleBundles.some((bundle) => bundle.id === "bonsai"), "no desk module or lazy stylesheet carries the OSM importer any more");
@@ -78,14 +78,14 @@ try { service.chargeDailyUpstream(true); } catch (error) { capped = error.status
 test.assert(capped, "uncached upstream queries stop at the daily ceiling");
 service.resetForTests();
 
-const router = read("apps/server/server/router.js");
+const router = read("apps/server/server/router.ts");
 for (const key of ["GET /api/bonsai/osm", "GET /api/bonsai/elevation", "GET /api/bonsai/place"]) {
   test.assert(router.split(`"${key}"`).length === 3, `${key} is routed locally and listed for the public deployment`);
 }
-const guard = read("apps/server/server/security/public-session.js");
+const guard = read("apps/server/server/security/public-session.ts");
 test.assertIncludes(guard, '"/api/bonsai/",', "the public deployment bounds the relay with the reader pool");
 test.assertNotMatches(guard.slice(guard.indexOf("const sessionFreePaths"), guard.indexOf("class TtlLruWindows")), /api\/bonsai/, "the relay is not session-free on the public deployment");
-test.assertIncludes(read("apps/server/server/bonsai-osm.js"), "User-Agent", "every upstream request names the application");
+test.assertIncludes(read("apps/server/server/bonsai-osm.ts"), "User-Agent", "every upstream request names the application");
 // --- The pinned city page calls the relay ------------------------------------
 // The build is minified: the request helper keeps its shape, the route names
 // stay literals at its three call sites.

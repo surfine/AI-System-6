@@ -19,8 +19,8 @@
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 // Imported as modules (not createRequire) so the contract visibly executes
 // the real importer — the static-contract ratchet reads import specifiers.
-const iwork = await import("../../apps/server/server/importers/iwork.js");
-const { readZipEntries } = await import("../../apps/server/server/importers/zip.js");
+const iwork = await import("../../apps/server/server/importers/iwork.ts");
+const { readZipEntries } = await import("../../apps/server/server/importers/zip.ts");
 
 const test = createFeatureTest("iwork-import-quality");
 

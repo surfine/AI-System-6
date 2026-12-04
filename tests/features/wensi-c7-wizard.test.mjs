@@ -20,9 +20,9 @@ import { createAppBoot } from "../helpers/app-boot.mjs";
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-c7-wizard");
 
-const route = require("../../apps/server/server/routes/wensi-quanyong.js");
-const descriptions = require("../../apps/server/server/lib/blog-sites/description.js");
-const folders = require("../../apps/server/server/agent/folders.js");
+const route = require("../../apps/server/server/routes/wensi-quanyong.ts");
+const descriptions = require("../../apps/server/server/lib/blog-sites/description.ts");
+const folders = require("../../apps/server/server/agent/folders.ts");
 
 const scratch = mkdtempSync(join(tmpdir(), "wensi-wizard-"));
 process.env.AI_SYSTEM6_AGENT_ALLOW_TMP = "1";

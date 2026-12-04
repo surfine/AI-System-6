@@ -1,5 +1,5 @@
 // Drives one real Clio run in-process through the server's own run module
-// (apps/server/server/agent/runs.js), the same code POST /api/agent/runs calls.
+// (apps/server/server/agent/runs.ts), the same code POST /api/agent/runs calls.
 // The HTTP route cannot be used headless: a folder grant comes only from the
 // macOS folder dialog, and the route wants the per-boot token. In-process we
 // grant the temp folder ourselves, in an agent home of our own, so the
@@ -17,11 +17,11 @@ export function createDriver({ agentHome, engine, model, timeoutMs, language }) 
   process.env.AI_SYSTEM6_AGENT_HOME = agentHome;
   fs.mkdirSync(agentHome, { recursive: true });
   const base = "../../../apps/server/server/agent";
-  const runs = require(`${base}/runs.js`);
-  const folders = require(`${base}/folders.js`);
-  const shadowFs = require(`${base}/shadow.js`);
-  const engineHost = require(`${base}/engine-host.js`);
-  const paths = require(`${base}/paths.js`);
+  const runs = require(`${base}/runs.ts`);
+  const folders = require(`${base}/folders.ts`);
+  const shadowFs = require(`${base}/shadow.ts`);
+  const engineHost = require(`${base}/engine-host.ts`);
+  const paths = require(`${base}/paths.ts`);
 
   if (process.platform !== "darwin") throw new Error("Clio's engine host runs on macOS only.");
   if (!engineHost.ENGINES[engine]) throw new Error(`unknown engine ${engine}; known: ${Object.keys(engineHost.ENGINES).join(", ")}`);

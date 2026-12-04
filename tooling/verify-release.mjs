@@ -73,7 +73,7 @@ function checkSyntax(path) {
   fail(`${path} syntax failed\n${error.stack || error.message || String(error)}`);
 }
 
-function listJsFilesRelative(dirRelative) {
+function listServerFilesRelative(dirRelative) {
   const absDir = join(root, dirRelative);
   if (!sourceExists(absDir)) return [];
   const files = [];
@@ -87,7 +87,7 @@ function listJsFilesRelative(dirRelative) {
         continue;
       }
       if (!entry.isFile()) continue;
-      if (/\.js$/i.test(entry.name)) files.push(`${dirRelative}/${nextRel}`);
+      if (/\.ts$/i.test(entry.name) && !entry.name.endsWith(".d.ts")) files.push(`${dirRelative}/${nextRel}`);
     }
   };
   walk(absDir, "");
@@ -193,7 +193,7 @@ if (serverLint.status === 0) {
   "styles.css",
   "styles.bundle.css",
   "styles.theme-lab.css",
-  "apps/server/server.js",
+  "apps/server/server.ts",
   "package.json",
   "CLAUDE.md",
 ].forEach(assertExists);
@@ -212,7 +212,9 @@ if (serverLint.status === 0) {
     }
   }
 }
-checkSyntax("apps/server/server.js");
+const serverSyntax = spawnSync(process.execPath, ["--check", "apps/server/server.ts"], { cwd: root, encoding: "utf8" });
+if (serverSyntax.status === 0) ok("apps/server/server.ts syntax");
+else fail(`apps/server/server.ts syntax failed\n${serverSyntax.stderr || serverSyntax.error}`);
 
 const dataBoundary = runReceiptCheck("data-boundary", process.execPath, ["tooling/verify-data-boundary.mjs"], {
   cwd: root,
@@ -437,7 +439,7 @@ if (sourceExists(join(root, cursorPath))) {
   else fail(`${cursorPath} must be a valid 16×16 PNG`);
 } else fail(`${cursorPath} is missing`);
 
-const versionRouteSource = readSource(join(root, "apps/server/server/routes/version.js"), "utf8");
+const versionRouteSource = readSource(join(root, "apps/server/server/routes/version.ts"), "utf8");
 if (versionRouteSource.includes("/api/version") || versionRouteSource.includes("handleVersion")) {
   ok("/api/version route present");
 } else {
@@ -461,8 +463,8 @@ function deskIslandSources() {
 }
 const appSource = [...appRuntimePaths, ...lazyRuntimePaths].map((path) => readSource(resolveProjectPath(path), "utf8")).join("\n") + "\n" + deskIslandSources();
 const serverSourcePaths = [
-  "apps/server/server.js",
-  ...listJsFilesRelative("apps/server/server"),
+  "apps/server/server.ts",
+  ...listServerFilesRelative("apps/server/server"),
 ];
 const serverSource = serverSourcePaths
   .filter((path, index, all) => all.indexOf(path) === index)

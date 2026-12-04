@@ -16,7 +16,7 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-d-contacts");
 
-const contacts = require("../../apps/server/server/lib/blog-sites/contacts.js");
+const contacts = require("../../apps/server/server/lib/blog-sites/contacts.ts");
 
 const root = mkdtempSync(join(tmpdir(), "wensi-contacts-"));
 const toolsDir = join(root, "tools");

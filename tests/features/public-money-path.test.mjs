@@ -140,7 +140,7 @@ try {
 if (port) {
   const stateDirectory = mkdtempSync(join(tmpdir(), "ais6-money-path-"));
   const origin = `http://127.0.0.1:${port}`;
-  const child = spawn(process.execPath, ["apps/server/server.js"], {
+  const child = spawn(process.execPath, ["apps/server/server.ts"], {
     cwd: root,
     env: {
       ...process.env,
@@ -326,7 +326,7 @@ if (port) {
 // the session secret are read when the module is first required.
 const concurrencyProbe = spawnSync(process.execPath, ["-e", `
   const crypto = require("node:crypto");
-  const guard = require("./apps/server/server/security/public-session.js");
+  const guard = require("./apps/server/server/security/public-session.ts");
   const secret = process.env.AI_SYSTEM6_SESSION_SECRET;
   function cookie() {
     const now = Math.floor(Date.now() / 1000);
@@ -412,7 +412,7 @@ for (const [path, peak] of Object.entries(peaks)) {
 // charged for the first one's traffic.
 const addressProbe = spawnSync(process.execPath, ["-e", `
   const crypto = require("node:crypto");
-  const guard = require("./apps/server/server/security/public-session.js");
+  const guard = require("./apps/server/server/security/public-session.ts");
   const secret = process.env.AI_SYSTEM6_SESSION_SECRET;
   function cookie() {
     const now = Math.floor(Date.now() / 1000);

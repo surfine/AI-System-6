@@ -4,9 +4,11 @@
   "private": true,
   "description": "Canonical AI System 6 HTTP server. Shares dependencies with the parent project.",
   "license": "MIT",
-  "main": "server.js",
+  "type": "module",
+  "main": "server.ts",
   "scripts": {
-    "start": "node server.js",
+    "start": "node server.ts",
+    "lint": "biome lint server server.ts",
     "typecheck": "tsc --noEmit"
   }
 }

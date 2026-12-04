@@ -24,7 +24,7 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("mcp-outbound");
-const client = require("../../apps/server/server/mcp-client.js");
+const client = require("../../apps/server/server/mcp-client.ts");
 
 // --- 1. Reach ---------------------------------------------------------------
 

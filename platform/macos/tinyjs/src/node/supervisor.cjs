@@ -8,7 +8,7 @@ const path = require("node:path");
 
 async function supervise({ root, backendPid, env = process.env, node = process.execPath }) {
   if (!Number.isSafeInteger(backendPid) || backendPid < 2) throw new Error("Invalid shell parent");
-  const entry = path.join(root, "apps/server/server.js");
+  const entry = path.join(root, "apps/server/server.ts");
   if (!existsSync(entry)) throw new Error("Packaged server is missing");
   const child = spawn(node, [entry], {
     cwd: root, detached: true, stdio: ["ignore", "inherit", "inherit"],

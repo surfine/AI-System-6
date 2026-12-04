@@ -41,11 +41,11 @@ const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ais6-clio
 process.env.AI_SYSTEM6_AGENT_HOME = path.join(scratch, "agent-home");
 process.env.AI_SYSTEM6_AGENT_ALLOW_TMP = "1";
 
-const folders = require("../../apps/server/server/agent/folders.js");
-const { resolveSecretPaths, resolveToolchain } = require("../../apps/server/server/cliocode/sandbox-profile.js");
-const { buildCodeSandboxProfile } = require("../../apps/server/server/cliocode/sandbox-profile.js");
-const runs = require("../../apps/server/server/cliocode/runs.js");
-const { CLIOCODE_ALLOWED_HOSTS, codeAllowedHosts, codeHostAllowed, startCodeEgressProxy } = require("../../apps/server/server/cliocode/egress.js");
+const folders = require("../../apps/server/server/agent/folders.ts");
+const { resolveSecretPaths, resolveToolchain } = require("../../apps/server/server/cliocode/sandbox-profile.ts");
+const { buildCodeSandboxProfile } = require("../../apps/server/server/cliocode/sandbox-profile.ts");
+const runs = require("../../apps/server/server/cliocode/runs.ts");
+const { CLIOCODE_ALLOWED_HOSTS, codeAllowedHosts, codeHostAllowed, startCodeEgressProxy } = require("../../apps/server/server/cliocode/egress.ts");
 
 function write(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });

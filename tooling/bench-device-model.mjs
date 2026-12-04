@@ -67,8 +67,8 @@ const outFile = String(arg("out", path.join(repoRoot, ".lane-logs/bench", `${lab
 const lmsBin = path.join(os.homedir(), ".lmstudio/bin/lms");
 
 if (arg("helper", null)) process.env.AI_SYSTEM6_DEVICE_MODEL_HELPER = String(arg("helper"));
-const device = require("../apps/server/server/device-model.js");
-const routes = require("../apps/server/server/routes/device-model.js");
+const device = require("../apps/server/server/device-model.ts");
+const routes = require("../apps/server/server/routes/device-model.ts");
 
 const prompts = {
   "three-questions": {

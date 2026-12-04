@@ -4,7 +4,7 @@
 // file in JavaScriptCore (platform/apple/AISystem6Core, ShellContract) so the
 // task whitelist, the guardrails (applyChatTaskContract: system integrity and
 // humanizer), the context refusal and the error copy have one source, the
-// same functions apps/server/server/routes/device-model.js calls.
+// same functions apps/server/server/routes/device-model.ts calls.
 //
 // Strings in, JSON strings out: JavaScriptCore's value bridging is never
 // trusted with numbers or key order, so Swift sees exactly the bytes
@@ -12,7 +12,7 @@
 
 "use strict";
 
-const device = require("../../apps/server/server/device-model.js");
+const device = require("../../apps/server/server/device-model.ts");
 
 // lib/http.js's default (AI_SYSTEM6_JSON_MAX_BYTES does not exist on iOS).
 const JSON_LIMIT_BYTES = 1024 * 1024;

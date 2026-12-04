@@ -6,12 +6,12 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("local-vision-models");
 
-const vision = read("apps/server/server/vision.js");
-const router = read("apps/server/server/router.js");
-const route = read("apps/server/server/routes/vision-analyze.js");
-const imageOcr = read("apps/server/server/importers/image-ocr.js");
-const lmstudio = read("apps/server/server/lmstudio.js");
-const setupRoute = read("apps/server/server/routes/lmstudio-setup.js");
+const vision = read("apps/server/server/vision.ts");
+const router = read("apps/server/server/router.ts");
+const route = read("apps/server/server/routes/vision-analyze.ts");
+const imageOcr = read("apps/server/server/importers/image-ocr.ts");
+const lmstudio = read("apps/server/server/lmstudio.ts");
+const setupRoute = read("apps/server/server/routes/lmstudio-setup.ts");
 const persistence = read("app/core/persistence-status.js");
 const imageAttachments = read("app/core/image-attachments.js");
 const en = read("app/data/translations-en.js");
@@ -110,7 +110,7 @@ test.assertIncludes(css, "grid-template-columns: repeat(4, auto)", "list view ac
 // weights resident. Measured on this machine before the fix:
 // gemma-4-e4b-it (5.2 GB) and qwen3.5-4b-mlx (3.1 GB) loaded together.
 
-const lmstudioModels = read("apps/server/server/lib/lmstudio-models.js");
+const lmstudioModels = read("apps/server/server/lib/lmstudio-models.ts");
 
 test.assertIncludes(lmstudio, "function evictOtherLmStudioModels", "loading one vision model evicts the others");
 test.assertIncludes(lmstudio, "AI_SYSTEM6_VISION_KEEP_MODELS", "a machine with memory to spare can opt out");

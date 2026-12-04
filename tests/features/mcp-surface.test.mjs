@@ -27,7 +27,7 @@ import { deskModuleScript } from "../helpers/desk-source.mjs";
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("mcp-surface");
 const surface = require("../../apps/desktop/app/core/mcp-surface.ts");
-const tools = require("../../apps/server/server/mcp-tools.js");
+const tools = require("../../apps/server/server/mcp-tools.ts");
 
 // --- 1. Coverage: every registered application declares an MCP face ----------
 
@@ -124,7 +124,7 @@ const guestToolsSource = read("app/features/guest-tools.js");
 test.assert(guestToolsSource.includes("registry?.applications"), "list_desk_applications enumerates the registry instead of repeating its ids");
 test.assert(!/const ids = \["teachText"/.test(guestToolsSource), "the hard-coded application id list is gone from the page");
 test.assert(
-  !/"teachText, docMap, reviewDesk/.test(read("apps/server/server/mcp-tools.js")),
+  !/"teachText, docMap, reviewDesk/.test(read("apps/server/server/mcp-tools.ts")),
   "the hard-coded application id list is gone from the server's schemas",
 );
 test.assert(

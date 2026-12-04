@@ -151,7 +151,7 @@ const stub = await startRelayStub();
 const appPort = await reservePort();
 const stateDirectory = await mkdtemp(path.join(os.tmpdir(), "ai-system6-embeddings-relay-"));
 const serverOutput = { value: "" };
-const child = spawn(process.execPath, ["apps/server/server.js"], {
+const child = spawn(process.execPath, ["apps/server/server.ts"], {
   cwd: root,
   env: {
     ...process.env,

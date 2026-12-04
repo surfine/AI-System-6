@@ -21,7 +21,7 @@ import { deskModuleScript } from "../helpers/desk-source.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("agent-skill-memory");
-const proposals = require("../../apps/server/server/agent/proposals.js");
+const proposals = require("../../apps/server/server/agent/proposals.ts");
 const registry = require("../../apps/desktop/app/core/agent-tool-registry.ts");
 // extensions-library imports the desk's names (the page's files, language and
 // saving), so Node cannot require it; its own functions come from the
@@ -285,7 +285,7 @@ test.assert(w.store.endTask({ snapshotKey: "T", task: okTask("task-1"), proposal
   test.assert(turn?.body.prompt === "and then this" && turn.body.deskContext === started.body.deskContext && !turn.body.deskContext.includes("Changed after the start"),
     "every turn of the task sends the snapshot taken at the start, not a fresh read");
 }
-test.assertIncludes(read("apps/server/server/agent/engine-host.js"), "you may offer ONE of: skill:", "the engine's preamble says it may offer a skill or a memory");
+test.assertIncludes(read("apps/server/server/agent/engine-host.ts"), "you may offer ONE of: skill:", "the engine's preamble says it may offer a skill or a memory");
 
 // Curation: cap refuses, use is tracked, stale and archived follow idleness, tidy-up is one whole
 // version the writer accepts, and it can be rolled back.

@@ -13,8 +13,8 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("shell-html");
-const { shipShellHtml } = require("../../apps/server/server/lib/shell-html.js");
-const { handleStatic } = require("../../apps/server/server/static.js");
+const { shipShellHtml } = require("../../apps/server/server/lib/shell-html.ts");
+const { handleStatic } = require("../../apps/server/server/static.ts");
 
 const source = read("index.html");
 const shipped = shipShellHtml(source);

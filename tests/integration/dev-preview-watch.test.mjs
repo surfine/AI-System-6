@@ -111,7 +111,7 @@ try {
   await waitFor(/build ok/, 30_000, "the stylesheet rebuild to finish");
 
   const startedPid = pidOf(matching(/server start/).pop());
-  touch("apps/server/server.js");
+  touch("apps/server/server.ts");
   const restartLine = await waitFor(/server restarted/, 20_000, "a restart after the backend source changed");
   const restartedPid = pidOf(restartLine);
   assert(restartedPid > 0 && restartedPid !== startedPid, "a backend edit replaces the server process");

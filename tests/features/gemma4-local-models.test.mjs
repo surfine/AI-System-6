@@ -5,9 +5,9 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("gemma4-local-models");
 
-const lmstudioModels = read("apps/server/server/lib/lmstudio-models.js");
-const serverChat = read("apps/server/server/chat.js");
-const chatRoute = read("apps/server/server/routes/chat.js");
+const lmstudioModels = read("apps/server/server/lib/lmstudio-models.ts");
+const serverChat = read("apps/server/server/chat.ts");
+const chatRoute = read("apps/server/server/routes/chat.ts");
 const chatMessages = read("app/core/chat-messages.js");
 const modelTaskRuntime = read("app/shared/model-task-runtime.js");
 

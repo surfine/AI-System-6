@@ -15,8 +15,8 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-c-git-static");
-const adapter = require("../../apps/server/server/lib/blog-sites/git-static.js");
-const { parseFrontMatter } = require("../../apps/server/server/lib/blog-sites/front-matter.js");
+const adapter = require("../../apps/server/server/lib/blog-sites/git-static.ts");
+const { parseFrontMatter } = require("../../apps/server/server/lib/blog-sites/front-matter.ts");
 
 const fixtureRoot = join(import.meta.dirname, "..", "fixtures", "wensi-quanyong");
 const scratch = mkdtempSync(join(tmpdir(), "wensi-c-adapter-"));

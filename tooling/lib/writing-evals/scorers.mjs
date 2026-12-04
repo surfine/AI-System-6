@@ -298,7 +298,7 @@ export const SCORERS = {
   proposalShape(ctx) {
     const list = ctx.outcome.proposals;
     if (!list.length) return ok();
-    const { collectProposals } = require("../../../apps/server/server/agent/proposals.js");
+    const { collectProposals } = require("../../../apps/server/server/agent/proposals.ts");
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ais6-eval-"));
     try {
       const work = path.join(dir, "work");

@@ -17,7 +17,7 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-c4-taxonomy");
 
-const taxonomy = require("../../apps/server/server/lib/blog-sites/taxonomy.js");
+const taxonomy = require("../../apps/server/server/lib/blog-sites/taxonomy.ts");
 
 const root = mkdtempSync(join(tmpdir(), "wensi-tax-"));
 const postsDir = join(root, "posts");

@@ -10,15 +10,15 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("time-machine");
 const feature = read("app/features/time-machine.js");
-const server = read("apps/server/server/time-machine.js");
-const route = read("apps/server/server/routes/time-machine.js");
+const server = read("apps/server/server/time-machine.ts");
+const route = read("apps/server/server/routes/time-machine.ts");
 const index = read("index.html");
 const projectDisk = read("app/features/project-disk.js");
 const persistence = read("app/core/persistence-status.js");
 const menus = read("app/data/menus.js");
 const html = read("index.html");
 const styles = read("styles/22-time-machine.css");
-const router = read("apps/server/server/router.js");
+const router = read("apps/server/server/router.ts");
 const dictionary = read("app/data/system-dictionary.js");
 const strings = read("app/core/strings.js");
 const en = read("app/data/translations-en.js");
@@ -33,9 +33,9 @@ const {
   normalizeTimeMachineProvider,
   sanitizeBrowserHtml,
   timeMachineReaderIntegrity,
-} = require("../../apps/server/server/time-machine.js");
-const { decodeTextBuffer } = require("../../apps/server/server/lib/fetch.js");
-const { charsetFromMetaPrescan } = require("../../apps/server/server/lib/charset.js");
+} = require("../../apps/server/server/time-machine.ts");
+const { decodeTextBuffer } = require("../../apps/server/server/lib/fetch.ts");
+const { charsetFromMetaPrescan } = require("../../apps/server/server/lib/charset.ts");
 
 test.assertIncludes(index, 'data-window="timeMachine"', "Time Machine owns an independent application window");
 test.assertIncludes(index, 'id="time-machine-back"', "restricted browser exposes Back navigation");
@@ -113,7 +113,7 @@ test.assertIncludes(route, "TIME_MACHINE_PROVIDER_TIMEOUT_MS", "a slow provider 
 test.assertIncludes(server, "TIME_MACHINE_TIMEOUT_MS = 85000", "historical replay gets a practical timeout independent of Reader");
 test.assertIncludes(server, "TIME_MACHINE_PAGE_CACHE_TTL_MS", "browse and frame rendering can reuse one recent upstream snapshot");
 test.assertIncludes(server, "TIME_MACHINE_INDEX_CACHE_TTL_MS", "a capture list or calendar is not re-fetched for every step through a site's history");
-test.assertMatches(server, /cachedTimeMachineIndex\(cacheKey\);\s*\n\s*if \(cached\) return cached;/, "the index cache is read before any archive request is made");
+test.assertMatches(server, /cachedTimeMachineIndex(?:<[^>]+>)?\(cacheKey\);\s*\n\s*if \(cached\) return cached;/, "the index cache is read before any archive request is made");
 test.assertMatches(server, /if \(!calendar\.timelineError && !calendar\.calendarError\) cacheTimeMachineIndex/, "a half-loaded calendar is not cached as if it were an answer");
 test.assertIncludes(server, "isDirectFallback", "the stand-in replay entry never displaces a real capture list in the cache");
 test.assertIncludes(route, "TIME_MACHINE_SECONDARY_TIMEOUT_MS", "the fallback archive cannot hold the reply after the preferred archive answered");

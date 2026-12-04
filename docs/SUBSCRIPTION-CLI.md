@@ -104,11 +104,11 @@ model.
 
 ## Files
 
-- `apps/server/server/subscription-cli.js` — binary lookup, prompt and
+- `apps/server/server/subscription-cli.ts` — binary lookup, prompt and
   argument building, the run, output parsing, error mapping, response shape.
-- `apps/server/server/lib/fetch.js`, `apps/server/server/cloud.js`,
-  `apps/server/server/credential-vault.js` — the sentinel's three doors.
-- `apps/server/server/routes/subscription-cli-status.js` — the status route.
+- `apps/server/server/lib/fetch.ts`, `apps/server/server/cloud.ts`,
+  `apps/server/server/credential-vault.ts` — the sentinel's three doors.
+- `apps/server/server/routes/subscription-cli-status.ts` — the status route.
 - `apps/desktop/app/features/cloud-model.js`, `apps/desktop/app.js`,
   `apps/desktop/app/core/chat-messages.js`, `apps/desktop/index.html`,
   translations — Control Panel choice, credential gating, labels, errors.

@@ -17,7 +17,7 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-c2-media");
 
-const media = require("../../apps/server/server/lib/blog-sites/media.js");
+const media = require("../../apps/server/server/lib/blog-sites/media.ts");
 
 const root = mkdtempSync(join(tmpdir(), "wensi-media-"));
 const imgDir = join(root, "photos", "img");

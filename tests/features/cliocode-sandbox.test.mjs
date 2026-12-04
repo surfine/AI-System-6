@@ -36,9 +36,9 @@ const {
   buildCodeSandboxProfile,
   resolveSecretPaths,
   resolveToolchain,
-} = require("../../apps/server/server/cliocode/sandbox-profile.js");
-const egress = require("../../apps/server/server/agent/egress-proxy.js");
-const { CLIOCODE_ALLOWED_HOSTS, codeAllowedHosts, codeHostAllowed, startCodeEgressProxy } = require("../../apps/server/server/cliocode/egress.js");
+} = require("../../apps/server/server/cliocode/sandbox-profile.ts");
+const egress = require("../../apps/server/server/agent/egress-proxy.ts");
+const { CLIOCODE_ALLOWED_HOSTS, codeAllowedHosts, codeHostAllowed, startCodeEgressProxy } = require("../../apps/server/server/cliocode/egress.ts");
 
 const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ais6-cliocode-sandbox-")));
 const project = path.join(scratch, "repo");

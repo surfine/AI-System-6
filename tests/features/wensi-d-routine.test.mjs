@@ -16,7 +16,7 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-d-routine");
 
-const routine = require("../../apps/server/server/lib/blog-sites/routine.js");
+const routine = require("../../apps/server/server/lib/blog-sites/routine.ts");
 
 const root = mkdtempSync(join(tmpdir(), "wensi-routine-"));
 const postsDir = join(root, "posts");

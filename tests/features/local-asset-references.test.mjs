@@ -39,7 +39,7 @@ assertReferenceFiles(read("apps/desktop/sw.js"), "the service-worker precache");
 // The browser URL is the stable half of the move. The server must map it to the
 // vendor directory, or every installed client loses its fonts on the next load.
 test.assertIncludes(
-  read("apps/server/server/static.js"),
+  read("apps/server/server/static.ts"),
   '["system.css-reference/", "vendor/system.css-reference/"]',
   "the server maps the stable reference URL to vendor/"
 );

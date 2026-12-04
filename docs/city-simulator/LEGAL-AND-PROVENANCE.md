@@ -135,7 +135,7 @@ written from public, non-copyrightable ideas and first principles.
   every fixture at test time; no city file binary is ever checked in.
 - Any new runtime asset needs a provenance entry before merge.
 - OpenStreetMap and terrain data enter only at runtime, through
-  `apps/server/server/bonsai-osm.js`; `tests/features/bonsai-osm-import.test.mjs`
+  `apps/server/server/bonsai-osm.ts`; `tests/features/bonsai-osm-import.test.mjs`
   keeps the importer offline and deterministic and checks the credit travels.
 - The four-direction Canvas sprite atlases are registered at
   `assets/bonsai/provenance.json` (author, date, tool, MIT license,

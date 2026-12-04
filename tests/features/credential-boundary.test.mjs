@@ -5,13 +5,13 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("credential-boundary");
 const require = createRequire(import.meta.url);
-const credentialVault = require("../../apps/server/server/credential-vault.js");
+const credentialVault = require("../../apps/server/server/credential-vault.ts");
 const app = read("app.js");
 const persistence = read("app/core/persistence-status.js");
 const cloudModel = read("app/features/cloud-model.js");
-const cloudChat = read("apps/server/server/routes/cloud-chat.js");
-const cloudStatus = read("apps/server/server/routes/cloud-status.js");
-const router = read("apps/server/server/router.js");
+const cloudChat = read("apps/server/server/routes/cloud-chat.ts");
+const cloudStatus = read("apps/server/server/routes/cloud-status.ts");
+const router = read("apps/server/server/router.ts");
 
 function storage(initial = {}) {
   const values = new Map(Object.entries(initial));

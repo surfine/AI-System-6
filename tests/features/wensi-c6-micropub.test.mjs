@@ -19,9 +19,9 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-c6-micropub");
 
-const micropub = require("../../apps/server/server/lib/blog-sites/micropub.js");
-const ledger = require("../../apps/server/server/lib/blog-sites/publish-ledger.js");
-const descriptions = require("../../apps/server/server/lib/blog-sites/description.js");
+const micropub = require("../../apps/server/server/lib/blog-sites/micropub.ts");
+const ledger = require("../../apps/server/server/lib/blog-sites/publish-ledger.ts");
+const descriptions = require("../../apps/server/server/lib/blog-sites/description.ts");
 
 const scratch = mkdtempSync(join(tmpdir(), "wensi-micropub-"));
 process.env.AI_SYSTEM6_AGENT_ALLOW_TMP = "1";

@@ -58,7 +58,7 @@ const requirePattern = /\brequire\(\s*(["'])([^"']+)\1\s*\)/g;
 function readModule(id) {
   const text = readSource(join(repoRoot, id), "utf8");
   if (!id.endsWith(".ts")) return text;
-  return transformSync(text, { loader: "ts", format: "cjs", target: "es2022", sourcefile: id, logLevel: "silent" }).code;
+  return transformSync(text, { loader: "ts", format: "cjs", define: { "import.meta.dirname": "__dirname", "import.meta.filename": "__filename" }, target: "es2022", sourcefile: id, logLevel: "silent" }).code;
 }
 
 /**
@@ -248,9 +248,9 @@ export function normalizeLine(payload) {
 function originals() {
   const require = createRequire(pathToFileURL(join(repoRoot, "tooling/build-device-request-bundle.mjs")));
   return {
-    device: require("../apps/server/server/device-model.js"),
-    http: require("../apps/server/server/lib/http.js"),
-    routes: require("../apps/server/server/routes/device-model.js"),
+    device: require("../apps/server/server/device-model.ts"),
+    http: require("../apps/server/server/lib/http.ts"),
+    routes: require("../apps/server/server/routes/device-model.ts"),
   };
 }
 

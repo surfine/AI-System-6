@@ -7,8 +7,8 @@ process.env.AI_SYSTEM6_CMF_QUEUE_LIMIT = "4";
 
 const test = createFeatureTest("cmf-worker-scheduler");
 const require = createRequire(import.meta.url);
-const runner = require("../../apps/server/server/cmf/worker-runner.js");
-const service = require("../../apps/server/server/cmf/service.js");
+const runner = require("../../apps/server/server/cmf/worker-runner.ts");
+const service = require("../../apps/server/server/cmf/service.ts");
 
 const recipe = {
   model: "iphone-17-standard",
@@ -121,5 +121,5 @@ const synthetic = (overrides = {}) => ({
   test.assert(after - before === 1, "capabilities probe external commands only once within the TTL");
 }
 
-test.assertIncludes(read("apps/server/server/security/public-session.js"), 'pathname.startsWith("/api/cmf/")', "public CMF requests own a finite concurrency group");
+test.assertIncludes(read("apps/server/server/security/public-session.ts"), 'pathname.startsWith("/api/cmf/")', "public CMF requests own a finite concurrency group");
 test.finish();

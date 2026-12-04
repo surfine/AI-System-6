@@ -1,5 +1,5 @@
 // The built-in model's structured answers are checked before the page takes
-// them (apps/server/server/device-output.js). The fixtures are Bonsai 2 4B's
+// them (apps/server/server/device-output.ts). The fixtures are Bonsai 2 4B's
 // own answers on the iPhone 18 Pro in the P4 spike
 // (internal/evidence/p4-pre/on-device-spike/results/bonsai-product2-device.json):
 // a DocMap with 24 children for 5 branches, a ClioChart candidate without its
@@ -14,7 +14,7 @@ import { createFeatureTest, root } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("device-output");
-const { checkDeviceOutput, checkDocMap, parseModelJson, DOCMAP_LIMITS } = require("../../apps/server/server/device-output.js");
+const { checkDeviceOutput, checkDocMap, parseModelJson, DOCMAP_LIMITS } = require("../../apps/server/server/device-output.ts");
 const fixture = (name) => readFileSync(join(root, "tests/fixtures/device-output", name), "utf8");
 
 // DocMap: Bonsai's real map, five branches of four or five children.

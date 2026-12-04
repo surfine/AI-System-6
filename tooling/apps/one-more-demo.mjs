@@ -12,7 +12,7 @@
 //   authority.js                      answers /api/one-more-tune/* from round.json
 //
 // round.json is not written by hand. It is what the server's own module and
-// routes (apps/server/server/one-more-tune.js, routes/one-more-tune.js) send
+// routes (apps/server/server/one-more-tune.ts, routes/one-more-tune.js) send
 // for a fixed challenge: the round, the answer to every one of the four
 // choices and to a skip for every question, and the credits path, each taken
 // by calling the real route handlers with a stand-in request. The refusals
@@ -79,8 +79,8 @@ async function call(handler, { method = "POST", url = "/", body } = {}) {
 }
 
 async function record() {
-  const routes = require(join(repo, "apps/server/server/routes/one-more-tune.js"));
-  const server = require(join(repo, "apps/server/server/one-more-tune.js"));
+  const routes = require(join(repo, "apps/server/server/routes/one-more-tune.ts"));
+  const server = require(join(repo, "apps/server/server/one-more-tune.ts"));
   const open = (extra = {}) => call(routes.handleOneMoreTuneRound, { url: "/api/one-more-tune/round", body: { challengeId: CHALLENGE_ID, ...extra } });
 
   return withDeterministicEntropy(async (reset) => {

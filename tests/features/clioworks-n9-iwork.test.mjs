@@ -33,8 +33,8 @@ import {
 
 // Imported as modules (not createRequire) so the contract visibly executes the
 // real importers — the static-contract ratchet reads import specifiers.
-const iwork = await import("../../apps/server/server/importers/iwork.js");
-const { convertIworkToOffice } = await import("../../apps/server/server/importers/iwork-convert.js");
+const iwork = await import("../../apps/server/server/importers/iwork.ts");
+const { convertIworkToOffice } = await import("../../apps/server/server/importers/iwork-convert.ts");
 
 const test = createFeatureTest("clioworks-n9-iwork");
 const DIR = "tests/fixtures/clioworks-n9";
@@ -45,7 +45,7 @@ const reader = read("app/features/reader.js");
 const config = read("app/core/config.js");
 const appJs = read("app.js");
 const menus = read("app/data/menus.js");
-const router = read("apps/server/server/router.js");
+const router = read("apps/server/server/router.ts");
 const providers = read("app/core/service-providers.js");
 
 /* ------------------------------------------------- 1. the desk's wiring --- */

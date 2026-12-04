@@ -2,7 +2,7 @@
 // Messages call and comes back as an OpenAI-shaped answer. Offline: the
 // transport is a fake and nothing touches the network.
 
-import a from "../../apps/server/server/anthropic-messages.js";
+import * as a from "../../apps/server/server/anthropic-messages.ts";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("anthropic-messages");

@@ -374,7 +374,7 @@
     "status": "implemented",
     "decision": "owner directive, 2026-09-28: base map plus optional existing buildings as grown lots, 16 m a tile, real heights from AWS Terrain Tiles; recorded in LEGAL-AND-PROVENANCE.md",
     "importer": "apps/desktop/app/features/bonsai-osm-import.js",
-    "serverRelay": "apps/server/server/bonsai-osm.js",
+    "serverRelay": "apps/server/server/bonsai-osm.ts",
     "routes": ["GET /api/bonsai/osm", "GET /api/bonsai/elevation", "GET /api/bonsai/place"],
     "cellMeters": 16,
     "metersPerAltitudeStep": 4,

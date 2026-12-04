@@ -1,7 +1,7 @@
 // @ts-check
 // Guest tools — what a guest agent may do at the desk, executed by the page.
 //
-// The server (apps/server/server/routes/mcp.js) only relays. Every tool call a
+// The server (apps/server/server/routes/mcp.ts) only relays. Every tool call a
 // guest makes over MCP arrives here through the executor stream and runs
 // against the page's own stores, under the same rules as the built-in model:
 // reads are plain reads; anything a guest "writes" lands as a File Floppy item
@@ -3245,7 +3245,7 @@ interface ProjectArrays {
   // ---------------------------------------------------------------------
   // The ClioTalk agent's desk tools (ruling C4: 引擎接一组只读桌面工具，按任务
   // 授权). A run the writer granted them calls these reads through the
-  // server's file channel (apps/server/server/agent/desk-tools.js), which has
+  // server's file channel (apps/server/server/agent/desk-tools.ts), which has
   // already refused any other name; the list is said again here, so no relay
   // can ever reach a write tool. Each call runs on the project the grant
   // named, and only while that project is still the open one.

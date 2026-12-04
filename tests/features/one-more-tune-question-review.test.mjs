@@ -26,12 +26,12 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 const test = createFeatureTest("one-more-tune-question-review");
 const require = createRequire(import.meta.url);
 
-const route = require("../../apps/server/server/routes/one-more-tune.js");
-const relayDeck = require("../../apps/server/server/one-more-tune-keynote.js");
-const lineDeck = require("../../apps/server/server/one-more-line.js");
+const route = require("../../apps/server/server/routes/one-more-tune.ts");
+const relayDeck = require("../../apps/server/server/one-more-tune-keynote.ts");
+const lineDeck = require("../../apps/server/server/one-more-line.ts");
 // The era/event quotas are one implementation, shared by both authorities;
 // the contract reads the same bands the round does rather than a second copy.
-const { eraOf } = require("../../apps/server/server/one-more-tune-selection.js");
+const { eraOf } = require("../../apps/server/server/one-more-tune-selection.ts");
 const banks = {
   keynote_person: JSON.parse(readFileSync(new URL("../../apps/server/server/one-more-tune-keynote-bank.json", import.meta.url), "utf8")),
   keynote_context: JSON.parse(readFileSync(new URL("../../apps/server/server/one-more-line-bank.json", import.meta.url), "utf8")),

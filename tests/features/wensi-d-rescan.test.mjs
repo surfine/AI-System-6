@@ -19,7 +19,7 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-d-rescan");
 
-const rescan = require("../../apps/server/server/lib/blog-sites/rescan.js");
+const rescan = require("../../apps/server/server/lib/blog-sites/rescan.ts");
 
 const root = mkdtempSync(join(tmpdir(), "wensi-rescan-"));
 const postsDir = join(root, "posts");

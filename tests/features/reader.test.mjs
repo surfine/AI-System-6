@@ -341,7 +341,7 @@ for (const key of ["searcher_open_link_hint", "searcher_more_results"]) {
 // still not a browser: it reads the figures of the page already clipped and
 // follows nothing.
 
-const readerServer = read("apps/server/server/reader.js");
+const readerServer = read("apps/server/server/reader.ts");
 
 test.assertIncludes(readerServer, "readerFigureMarkdown", "a figure becomes Markdown instead of being deleted");
 test.assertNotIncludes(

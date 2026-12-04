@@ -1,5 +1,5 @@
 <!-- canonical-source: docs/MCP-GUEST-BRIDGE.md -->
-<!-- source-sha256: de79753f63b70132fc1283fb03fef02372bcc05f091e42771f2cadd3e3829ea8 -->
+<!-- source-sha256: 7e96bc2dfb5fd242a4bfced4d100f26e6c71fa5dea0be68c618fa3f415a32a57 -->
 
 > 英文版为准 ・ 仅供人类参考
 
@@ -166,14 +166,14 @@ agent ──POST /mcp──▶ Pages Function ──MCP_DESK──WebSocket─�
   执行者路由，而且只对持有签名邀请的访客提供。不开启时，它们根本不在公网路由表
   里。见下面「通过互联网」一节。
 
-出站文件：`apps/server/server/mcp-client.js`、
-`apps/server/server/routes/mcp-client.js`、
+出站文件：`apps/server/server/mcp-client.ts`、
+`apps/server/server/routes/mcp-client.ts`、
 `apps/desktop/app/features/mcp-servers.js`。契约：
 `tests/features/mcp-outbound.test.mjs`。
 
-入站文件：`apps/server/server/routes/mcp.js`、`apps/server/server/mcp-tools.js`、
-`apps/server/server/agent-executor.js`、
-`apps/server/server/security/mcp-admission.js`、
+入站文件：`apps/server/server/routes/mcp.ts`、`apps/server/server/mcp-tools.ts`、
+`apps/server/server/agent-executor.ts`、
+`apps/server/server/security/mcp-admission.ts`、
 `apps/desktop/app/core/guest-executor.js`、
 `apps/desktop/app/features/guest-tools.js`。契约：
 `tests/features/mcp-guest-bridge.test.mjs`。

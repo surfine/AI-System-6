@@ -1,6 +1,6 @@
 {
-  "measuredAt": "2026-12-04T07:56:05.563Z",
-  "bytes": 2284776,
+  "measuredAt": "2026-12-04T13:18:50.002Z",
+  "bytes": 2284775,
   "budgetBytes": 2959872,
   "twoFloppyBytes": 2949120,
   "gate": "npm run verify:floppy"

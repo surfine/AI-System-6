@@ -15,8 +15,8 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-c2-preview-check");
 
-const md = require("../../apps/server/server/lib/blog-sites/markdown.js");
-const checks = require("../../apps/server/server/lib/blog-sites/checks.js");
+const md = require("../../apps/server/server/lib/blog-sites/markdown.ts");
+const checks = require("../../apps/server/server/lib/blog-sites/checks.ts");
 const rulePackages = require("../../apps/desktop/app/shared/rule-packages.ts");
 
 // ---- The renderer keeps the site's rules, not a generic library's ----

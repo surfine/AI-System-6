@@ -4,14 +4,14 @@ import fs from "node:fs"; import path from "node:path";
 const root = path.resolve(import.meta.dirname, "../..");
 const serverDir = path.join(root, "apps/server/server");
 const resolveFile = (from, spec) => { const b = path.resolve(path.dirname(from), spec); for (const c of [b, b + ".js", path.join(b, "index.js")]) if (fs.existsSync(c) && fs.statSync(c).isFile()) return c; return null; };
-const closure = (file, seen = new Set()) => { if (seen.has(file) || !file.endsWith(".js")) return seen; seen.add(file); const s = fs.readFileSync(file, "utf8"); for (const m of s.matchAll(/require\(\s*["'](\.[^"']+)["']\s*\)/g)) { const r = resolveFile(file, m[1]); if (r) closure(r, seen); } return seen; };
+const closure = (file, seen = new Set()) => { if (seen.has(file) || !file.endsWith(".ts")) return seen; seen.add(file); const s = fs.readFileSync(file, "utf8"); for (const m of s.matchAll(/require\(\s*["'](\.[^"']+)["']\s*\)/g)) { const r = resolveFile(file, m[1]); if (r) closure(r, seen); } return seen; };
 const sigs = [
   ["exec:" , /(?:execFile|execFileSync|spawn|spawnSync)\(\s*(?:["'`]([^"'`]+)["'`]|([A-Za-z_.]+))/g],
   ["listen", /\.listen\(|createServer\(/g], ["worker_threads", /worker_threads/g], ["homedir", /os\.homedir\(\)|process\.env\.HOME/g],
   ["osascript", /osascript/g], ["child-proc-module", /node:child_process/g],
 ];
 const out = {};
-for (const f of fs.readdirSync(path.join(serverDir, "routes")).filter((x) => x.endsWith(".js")).sort()) {
+for (const f of fs.readdirSync(path.join(serverDir, "routes")).filter((x) => x.endsWith(".ts")).sort()) {
   const files = [...closure(path.join(serverDir, "routes", f))];
   const found = new Map();
   for (const file of files) {

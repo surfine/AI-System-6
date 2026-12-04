@@ -194,7 +194,7 @@ for (const pattern of assetGlobs) {
 //    are compiled here from the pinned download before apps/browse is copied.
 compileBrowseFiltersForRelease(repoRoot);
 // packages/ais6-app: the server's Get More routes run the same app checks as
-// the `ais6-app` CLI (apps/server/server/routes/apps.js requires its src).
+// the `ais6-app` CLI (apps/server/server/routes/apps.ts requires its src).
 for (const relative of ["apps/server", "apps/browse", "package.json", "package-lock.json", "build-info.json", "packages/ais6-app"]) {
   cpSync(join(repoRoot, relative), join(payloadDir, relative), { recursive: true });
 }
@@ -202,7 +202,7 @@ for (const relative of ["apps/server", "apps/browse", "package.json", "package-l
 // 2b. ClioTalk's engine: the slim dsh install tooling/build-dsh-slim.mjs
 //     wrote (git-ignored, ~165 MiB, sha256 manifest). It is verified against
 //     its MANIFEST.json and copied to the same relative path, where
-//     apps/server/server/agent/paths.js looks for it; its Mach-O files
+//     apps/server/server/agent/paths.ts looks for it; its Mach-O files
 //     (ripgrep, the .node addons, libvips) are signed with everything else.
 //     Without it the app still builds and the engine reports engine_missing.
 const dshSlimRoot = join(repoRoot, "vendor-runtime", "dsh");
@@ -317,7 +317,7 @@ writeFileSync(
   launcher,
   `#!/bin/sh
 DIR="$(cd "$(dirname "$0")" && pwd)"
-exec "$DIR/node" "$DIR/apps/server/server.js"
+exec "$DIR/node" "$DIR/apps/server/server.ts"
 `
 );
 chmodSync(launcher, 0o755);

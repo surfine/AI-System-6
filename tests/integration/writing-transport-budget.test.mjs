@@ -2,30 +2,26 @@
 // credential lookup and DNS resolution are controlled; no external requests.
 import assert from "node:assert/strict";
 import http from "node:http";
+import { mockServerModules } from "../helpers/server-module-mocks.mjs";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const runtimePath = require.resolve("../../apps/desktop/app/shared/model-task-runtime.ts");
-const chatPath = require.resolve("../../apps/server/server/chat.js");
-const localRoutePath = require.resolve("../../apps/server/server/routes/chat.js");
-const cloudRoutePath = require.resolve("../../apps/server/server/routes/cloud-chat.js");
+const localRoutePath = require.resolve("../../apps/server/server/routes/chat.ts");
+const cloudRoutePath = require.resolve("../../apps/server/server/routes/cloud-chat.ts");
 const runtime = require(runtimePath);
-const lmstudio = require("../../apps/server/server/lmstudio.js");
-const cloud = require("../../apps/server/server/cloud.js");
-const fetchHelpers = require("../../apps/server/server/lib/fetch.js");
-const credentialVault = require("../../apps/server/server/credential-vault.js");
-const profile = require("../../apps/server/server/runtime-profile.js");
+const lmstudio = require("../../apps/server/server/lmstudio.ts");
+const cloud = require("../../apps/server/server/cloud.ts");
+const fetchHelpers = require("../../apps/server/server/lib/fetch.ts");
+const credentialVault = require("../../apps/server/server/credential-vault.ts");
+const profile = require("../../apps/server/server/runtime-profile.ts");
 const originalLoadedModel = lmstudio.getLoadedLmStudioModelInfo();
 const sent = [];
 const budgets = [];
 let answer = '{"quote":"此外，作者的原话必须保留。","changes":[]}';
 let trustedCloudTarget = true;
-const savedCache = new Map();
+const mocks = new Map();
 
-function mockExports(modulePath, exports) {
-  if (!savedCache.has(modulePath)) savedCache.set(modulePath, require.cache[modulePath]);
-  require.cache[modulePath] = { ...(require.cache[modulePath] || {}), exports };
-}
 function completion(payload) {
   sent.push(JSON.parse(JSON.stringify(payload)));
   return Promise.resolve({ response: new Response(JSON.stringify({
@@ -35,7 +31,7 @@ function completion(payload) {
   }), { status: 200, headers: { "Content-Type": "application/json" } }), autoLoaded: false });
 }
 // Observe the real pure validator; its return value/errors are unchanged.
-mockExports(runtimePath, {
+mocks.set(runtimePath, {
   ...runtime,
   assertFinalChatPayloadBudget(payload, options) {
     try {
@@ -48,34 +44,28 @@ mockExports(runtimePath, {
     }
   },
 });
-mockExports(chatPath, undefined);
-delete require.cache[chatPath];
-require(chatPath);
-mockExports(require.resolve("../../apps/server/server/lmstudio.js"), {
+mocks.set(require.resolve("../../apps/server/server/lmstudio.ts"), {
   ...lmstudio,
   postLocalChatWithModelAutoload: ({ payload }) => completion(payload),
 });
-mockExports(require.resolve("../../apps/server/server/lib/fetch.js"), {
+mocks.set(require.resolve("../../apps/server/server/lib/fetch.ts"), {
   ...fetchHelpers,
   postJsonWithFallback: (_url, payload) => completion(payload),
   proxyJsonStream: () => { throw new Error("This contract only uses buffered responses"); },
 });
-mockExports(require.resolve("../../apps/server/server/cloud.js"), {
+mocks.set(require.resolve("../../apps/server/server/cloud.ts"), {
   ...cloud,
   resolveCloudTarget: () => Promise.resolve({ baseUrl: "https://controlled-provider.invalid", address: "127.0.0.1", family: 4 }),
   isTrustedDeepSeekCredentialTarget: () => trustedCloudTarget,
 });
-mockExports(require.resolve("../../apps/server/server/credential-vault.js"), {
+mocks.set(require.resolve("../../apps/server/server/credential-vault.ts"), {
   ...credentialVault,
   resolveCloudCredential: () => Promise.resolve("controlled-key-never-transmitted"),
 });
-mockExports(require.resolve("../../apps/server/server/runtime-profile.js"), { ...profile, isPublicDeployment: false });
-for (const routePath of [localRoutePath, cloudRoutePath]) {
-  if (!savedCache.has(routePath)) savedCache.set(routePath, require.cache[routePath]);
-  delete require.cache[routePath];
-}
-const { handleChat } = require(localRoutePath);
-const { handleCloudChat } = require(cloudRoutePath);
+mocks.set(require.resolve("../../apps/server/server/runtime-profile.ts"), { ...profile, isPublicDeployment: false });
+const restoreMocks = mockServerModules(mocks);
+const { handleChat } = await import(localRoutePath);
+const { handleCloudChat } = await import(cloudRoutePath);
 const handlers = { "/local": handleChat, "/cloud": handleCloudChat };
 const server = http.createServer((req, res) => {
   const handler = handlers[req.url];
@@ -231,10 +221,7 @@ try {
 } finally {
   lmstudio.setLoadedLmStudioModelInfo(originalLoadedModel);
   await new Promise((resolve) => server.close(resolve));
-  for (const [modulePath, previous] of savedCache) {
-    if (previous) require.cache[modulePath] = previous;
-    else delete require.cache[modulePath];
-  }
+  restoreMocks();
 }
 if (failures.length) {
   console.error(`\nwriting-transport-budget failed: ${failures.length} issue(s).`);

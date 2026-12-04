@@ -18,7 +18,7 @@ import { join, posix } from "node:path";
  * pattern list), so a path this accepts is a path that build copies.
  */
 
-// Where a served stylesheet's relative url() lands, as apps/server/server/static.js
+// Where a served stylesheet's relative url() lands, as apps/server/server/static.ts
 // maps it: the desktop tree under these prefixes, the repository root under the rest.
 const desktopPrefixes = ["app/", "go/", "assets/", "data/"];
 // The browser URL kept its name when the reference tree moved under vendor/;

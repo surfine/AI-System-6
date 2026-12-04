@@ -47,7 +47,7 @@ function freePort() {
 
 async function startServer() {
   const port = await freePort();
-  const child = spawn(process.execPath, [join(root, "apps/server/server.js")], {
+  const child = spawn(process.execPath, [join(root, "apps/server/server.ts")], {
     cwd: root, env: { ...process.env, PORT: String(port) }, stdio: "ignore",
   });
   const url = `http://127.0.0.1:${port}`;

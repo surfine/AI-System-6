@@ -2,7 +2,7 @@
  *
  * The guest bridge speaks to the outside world in tool names, schemas and
  * ais6:// addresses. Those used to live in two places that could drift apart:
- * the server's table (apps/server/server/mcp-tools.js) said which tools
+ * the server's table (apps/server/server/mcp-tools.ts) said which tools
  * existed and what they took, while the page (features/guest-tools.js) kept
  * its own privilege lists — and the application ids were hard-coded three
  * times over (work order MCP-1, audit finding 3.3). Both sides now read this

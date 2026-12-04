@@ -32,10 +32,10 @@ const windowRegistrySource = read("app/core/window-registry.js");
 const menus = read("app/data/menus.js");
 const app = read("app.js");
 const icons = read("app/core/system-icons.js");
-const router = read("apps/server/server/router.js");
-const systemMusicRoute = read("apps/server/server/routes/system-music.js");
-const gamdlModule = read("apps/server/server/gamdl.js");
-const gamdlRoute = read("apps/server/server/routes/gamdl.js");
+const router = read("apps/server/server/router.ts");
+const systemMusicRoute = read("apps/server/server/routes/system-music.ts");
+const gamdlModule = read("apps/server/server/gamdl.ts");
+const gamdlRoute = read("apps/server/server/routes/gamdl.ts");
 const en = read("app/data/translations-en.js");
 const zh = read("app/data/translations-zh.js");
 
@@ -101,7 +101,7 @@ test.assertIncludes(gamdlModule, "music.apple.com", "the URL allowlist names App
 test.assertIncludes(gamdlModule, "randomUUID()", "each download job owns a unique id");
 test.assertIncludes(gamdlModule, '"--no-config-file"', "gamdl runs with deterministic flags");
 test.assertIncludes(gamdlModule, '"--cookies-path"', "the cookies path is passed explicitly");
-test.assertIncludes(read("apps/server/server/music-tools.js"), "AI_SYSTEM6_GAMDL_COOKIES_PATH", "the host cookie path comes from the server environment");
+test.assertIncludes(read("apps/server/server/music-tools.ts"), "AI_SYSTEM6_GAMDL_COOKIES_PATH", "the host cookie path comes from the server environment");
 test.assertIncludes(gamdlModule, "candidate.startsWith(`${base}${path.sep}`)", "downloaded file paths are traversal-guarded");
 test.assertIncludes(gamdlRoute, "createReadStream(filePath", "downloaded audio streams from disk");
 test.assertIncludes(gamdlRoute, '"Accept-Ranges": "bytes"', "downloaded audio serves byte ranges");

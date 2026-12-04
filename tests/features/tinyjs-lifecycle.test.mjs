@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 process.env.AI_SYSTEM6_SHELL_TOKEN = "a".repeat(64);
 process.env.AI_SYSTEM6_SHELL_PARENT_PID = String(process.pid);
-const session = require("../../apps/server/server/shell-session.js");
+const session = require("../../apps/server/server/shell-session.ts");
 assert.equal(session.shellOwned, true);
 assert.doesNotThrow(() => session.handleShellSession({ url: "/api/shell/identity", method: "GET",
   headers: { "x-ai-system6-shell-token": "字".repeat(64) }, socket: { remoteAddress: "127.0.0.1" } },
@@ -65,7 +65,7 @@ const parent = spawn(process.execPath, ["-e", "setInterval(()=>{},1000)"], { std
 let supervisor;
 try {
   await mkdir(join(dir, "apps/server"), { recursive: true });
-  await writeFile(join(dir, "apps/server/server.js"), `
+  await writeFile(join(dir, "apps/server/server.ts"), `
     const {spawn}=require('node:child_process');
     const fs=require('node:fs');
     const helper=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});

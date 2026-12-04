@@ -17,8 +17,8 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-d-predictions");
 
-const predictions = require("../../apps/server/server/lib/blog-sites/predictions.js");
-const frontMatter = require("../../apps/server/server/lib/blog-sites/front-matter.js");
+const predictions = require("../../apps/server/server/lib/blog-sites/predictions.ts");
+const frontMatter = require("../../apps/server/server/lib/blog-sites/front-matter.ts");
 
 const root = mkdtempSync(join(tmpdir(), "wensi-pred-"));
 const postsDir = join(root, "posts");

@@ -152,8 +152,8 @@ fs.writeFileSync(path.join(out, "run.json"), `${JSON.stringify({ engine, model: 
 let apiKey = process.env.ANTHROPIC_API_KEY || "";
 if (graderModels.length && !apiKey) {
   const require = createRequire(import.meta.url);
-  const vault = require("../apps/server/server/credential-vault.js");
-  const { ANTHROPIC_BASE_URL } = require("../apps/server/server/anthropic-messages.js");
+  const vault = require("../apps/server/server/credential-vault.ts");
+  const { ANTHROPIC_BASE_URL } = require("../apps/server/server/anthropic-messages.ts");
   apiKey = String(await vault.resolveCloudCredential({ credentialId: vault.createCredentialId("anthropic", ANTHROPIC_BASE_URL), provider: "anthropic", targetBaseUrl: ANTHROPIC_BASE_URL }) || "");
   if (!apiKey) die("the rubric grader needs ANTHROPIC_API_KEY or a Keychain Anthropic key");
 }

@@ -1,5 +1,5 @@
 <!-- canonical-source: docs/SUBSCRIPTION-CLI.md -->
-<!-- source-sha256: b6b8bbf6802b52deafd80ef876e150fb0a54b565cc81ecce200ec6f8114c98e4 -->
+<!-- source-sha256: 05d29077b3ecae15284db8ca424a2c99d8c6a806d43a77d2f6a6cdf15684e1b0 -->
 
 > 英文版为准 ・ 仅供人类参考
 
@@ -95,11 +95,11 @@ desk page ──POST /api/cloud/chat (or a server route)──▶ Node server
 
 ## 文件
 
-- `apps/server/server/subscription-cli.js` —— 二进制查找、提示词和参数构建、
+- `apps/server/server/subscription-cli.ts` —— 二进制查找、提示词和参数构建、
   运行、输出解析、错误映射、响应形状。
-- `apps/server/server/lib/fetch.js`、`apps/server/server/cloud.js`、
-  `apps/server/server/credential-vault.js` —— 该哨兵值的三道门。
-- `apps/server/server/routes/subscription-cli-status.js` —— 状态路由。
+- `apps/server/server/lib/fetch.ts`、`apps/server/server/cloud.ts`、
+  `apps/server/server/credential-vault.ts` —— 该哨兵值的三道门。
+- `apps/server/server/routes/subscription-cli-status.ts` —— 状态路由。
 - `apps/desktop/app/features/cloud-model.js`、`apps/desktop/app.js`、
   `apps/desktop/app/core/chat-messages.js`、`apps/desktop/index.html`、
   translations —— Control Panel 选项、凭据门控、标签、错误。

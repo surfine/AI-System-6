@@ -30,7 +30,7 @@ const html = read("index.html");
 const admissions = read("app/core/app-admissions.js");
 const registry = read("app/core/application-registry.js");
 const markdownEditor = read("app/core/markdown-editor.js");
-const staticSource = read("apps/server/server/static.js");
+const staticSource = read("apps/server/server/static.ts");
 
 test.assert(lazyRuntimePaths.includes("app/features/wensi-quanyong.js"), "the studio module is lazy, not boot payload");
 test.assertIncludes(

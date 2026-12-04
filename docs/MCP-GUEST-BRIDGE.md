@@ -281,14 +281,14 @@ executor transport so the page chooses the matching connection.
   guest holding a signed invitation. Off, they are absent from the public route
   table. See "Over the internet" below.
 
-Outbound files: `apps/server/server/mcp-client.js`,
-`apps/server/server/routes/mcp-client.js`,
+Outbound files: `apps/server/server/mcp-client.ts`,
+`apps/server/server/routes/mcp-client.ts`,
 `apps/desktop/app/features/mcp-servers.js`. Contract:
 `tests/features/mcp-outbound.test.mjs`.
 
-Inbound files: `apps/server/server/routes/mcp.js`, `apps/server/server/mcp-tools.js`,
-`apps/server/server/agent-executor.js`,
-`apps/server/server/security/mcp-admission.js`,
+Inbound files: `apps/server/server/routes/mcp.ts`, `apps/server/server/mcp-tools.ts`,
+`apps/server/server/agent-executor.ts`,
+`apps/server/server/security/mcp-admission.ts`,
 `apps/desktop/app/core/guest-executor.js`,
 `apps/desktop/app/features/guest-tools.js`. Contract:
 `tests/features/mcp-guest-bridge.test.mjs`.
@@ -371,4 +371,4 @@ claude mcp add --transport http my-desk https://system6.example/mcp \
   revisions before it; the stateless `2026-07-28` shape described in
   [Desk Port](MCP.md) is a design, not what `/mcp` speaks today.
 
-<!-- claim-check: apps/server/server/routes/mcp.js, apps/server/server/mcp-tools.js, apps/server/server/security/mcp-admission.js | tests/features/mcp-guest-bridge.test.mjs, tests/features/mcp-outbound.test.mjs | functions/api/capabilities.js (AI_SYSTEM6_PUBLIC_MCP) -->
+<!-- claim-check: apps/server/server/routes/mcp.ts, apps/server/server/mcp-tools.ts, apps/server/server/security/mcp-admission.ts | tests/features/mcp-guest-bridge.test.mjs, tests/features/mcp-outbound.test.mjs | functions/api/capabilities.js (AI_SYSTEM6_PUBLIC_MCP) -->

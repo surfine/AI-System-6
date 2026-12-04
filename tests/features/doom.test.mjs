@@ -36,7 +36,7 @@ const en = read("app/data/translations-en.js");
 const zh = read("app/data/translations-zh.js");
 const manifest = read("tooling/runtime-manifest.mjs");
 const interfaceContract = read("tooling/interface-guidelines-contract.mjs");
-const serverStatic = read("apps/server/server/static.js");
+const serverStatic = read("apps/server/server/static.ts");
 // The public snapshot omits the release tooling and the engine binaries, so
 // these reads are conditional exactly as they are in the OpenTTD contract.
 const snapshotManifest = exists("tooling/public-snapshot-manifest.mjs")

@@ -20,8 +20,8 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-c3-publish");
 
-const publish = require("../../apps/server/server/lib/blog-sites/publish.js");
-const commands = require("../../apps/server/server/lib/blog-sites/commands.js");
+const publish = require("../../apps/server/server/lib/blog-sites/publish.ts");
+const commands = require("../../apps/server/server/lib/blog-sites/commands.ts");
 
 // ---- A probe site on disk: drafts in one tree, the site's posts in another ----
 

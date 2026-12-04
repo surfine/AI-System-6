@@ -42,8 +42,8 @@ process.env.AI_SYSTEM6_AGENT_ALLOW_TMP = "1";
 // The commands below are instant; only the timeout leg needs the ceiling.
 process.env.AI_SYSTEM6_CLIOCODE_EXTERNAL_TIMEOUT_MS = "3000";
 
-const folders = require("../../apps/server/server/agent/folders.js");
-const runs = require("../../apps/server/server/cliocode/runs.js");
+const folders = require("../../apps/server/server/agent/folders.ts");
+const runs = require("../../apps/server/server/cliocode/runs.ts");
 
 function write(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -332,11 +332,11 @@ test.assert(bypassStart === "mode_refused", "Bypass is refused at start: the wri
 
 // --- 6. The boundary is structural -------------------------------------------
 
-const runsSource = codeOnly(read("apps/server/server/cliocode/runs.js"));
+const runsSource = codeOnly(read("apps/server/server/cliocode/runs.ts"));
 test.assert(!runsSource.includes("sandbox-exec"), "the run module itself never wraps anything: sandbox-exec lives only in engine-host.js, and the outside-sandbox child is spawned bare");
 test.assert(/spawn\("\/bin\/sh", \["-c", command\]/.test(runsSource), "the host runner runs exactly the approved command line");
 test.assert(/runExternal: \(request\) => runExternalCommand\(run, request\)/.test(runsSource), "the run wires its own runner into the permission handler");
-const permissionsSource = codeOnly(read("apps/server/server/cliocode/permissions.js"));
+const permissionsSource = codeOnly(read("apps/server/server/cliocode/permissions.ts"));
 test.assert(/NO_SESSION_ALLOW = Object\.freeze\(\["delete", "runExternal"\]\)/.test(permissionsSource),
   "a session allow can never cover an outside-sandbox command (or a delete)");
 test.assert(/typeof options\.runExternal !== "function"/.test(permissionsSource) && /external_refused/.test(permissionsSource),

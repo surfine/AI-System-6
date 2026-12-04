@@ -1,5 +1,5 @@
 <!-- canonical-source: docs/design/standalone-launch-links.md -->
-<!-- source-sha256: e9c1043e142b388d89a6b6c22d0ecfe993a5929b982eb3fea45ae82c5f260af8 -->
+<!-- source-sha256: b15d67dfe3889fa9d6fe5037d39d4c36b5fe94ce068aa9cd34abdab7254a7c5d -->
 <!-- 英文版为准，本文件仅供人类参考 -->
 
 # 独立直达链接 —— 一个链接，直接进某个功能
@@ -165,7 +165,7 @@ Web 与共享核心：
       `runStandaloneLaunchIntent()`（惰性派发、写作画像确认、缩放应用）。
 - [x] 窗口布局复用既有 `maximizeWindow`；window-manager 无需改动（可直达的功能
       本就自己摆放，游戏/Time Machine 接受缩放框）。
-- [x] 短链接：`apps/server/server/router.js` + `apps/server/server/routes/go.js`
+- [x] 短链接：`apps/server/server/router.ts` + `apps/server/server/routes/go.ts`
       提供 `GET /go/:route`，Cloudflare Pages 侧提供
       `functions/go/[route].js`——两边都 302 到
       `/?launch=<route>&mode=fullscreen`。

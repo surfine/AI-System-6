@@ -124,7 +124,7 @@ async function readMicropolisCityNamed(page, name) {
 
 const port = await freePort();
 const url = `http://127.0.0.1:${port}`;
-const server = spawn(process.execPath, ["apps/server/server.js"], { cwd: root, env: { ...process.env, PORT: String(port) }, stdio: ["ignore", "pipe", "pipe"] });
+const server = spawn(process.execPath, ["apps/server/server.ts"], { cwd: root, env: { ...process.env, PORT: String(port) }, stdio: ["ignore", "pipe", "pipe"] });
 let out = "";
 server.stdout.on("data", (d) => { out += d; });
 server.stderr.on("data", (d) => { out += d; });

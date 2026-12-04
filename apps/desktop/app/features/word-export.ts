@@ -68,7 +68,7 @@ export function wordHalfPoints(points: number): number {
 
 /**
  * CRC-32 over bytes, the same table-free algorithm the CMF PNG writer uses in
- * apps/server/server/cmf/service.js. Written for the browser: a Uint8Array
+ * apps/server/server/cmf/service.ts. Written for the browser: a Uint8Array
  * rather than a Node Buffer, and no shared table, because a .docx holds eight
  * small parts and building a table would cost more than it saves.
  *

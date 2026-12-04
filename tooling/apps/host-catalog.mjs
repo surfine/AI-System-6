@@ -28,16 +28,16 @@ import { fileURLToPath } from "node:url";
 import { runCheck, CAPABILITIES } from "../../packages/ais6-app/src/index.mjs";
 
 const require = createRequire(import.meta.url);
-const { readZip } = require("../../apps/server/server/lib/zip.js");
-const { ID_PATTERN, manifestIcon, manifestName, manifestWindows } = require("../../apps/server/server/lib/user-apps.js");
-const { BASE_POLICY, RESERVED_IDS, cspFor, readLock } = require("../../apps/server/server/lib/extracted-apps.js");
+const { readZip } = require("../../apps/server/server/lib/zip.ts");
+const { ID_PATTERN, manifestIcon, manifestName, manifestWindows } = require("../../apps/server/server/lib/user-apps.ts");
+const { BASE_POLICY, RESERVED_IDS, cspFor, readLock } = require("../../apps/server/server/lib/extracted-apps.ts");
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const MAX_BUNDLE_BYTES = 128 * 1024 * 1024;
 const MAX_FILES = 5000;
 
 // The same flags the local desk's static server sends for an installed app
-// (apps/server/server/static.js USER_APP_SANDBOX); the contract compares them.
+// (apps/server/server/static.ts USER_APP_SANDBOX); the contract compares them.
 export const HOSTED_SANDBOX = "sandbox allow-scripts allow-downloads allow-forms";
 export const HOSTED_POLICY = `${BASE_POLICY}; ${HOSTED_SANDBOX}`;
 

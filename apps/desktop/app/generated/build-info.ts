@@ -3,6 +3,6 @@
 // index.html cache-busters.
 window.AISystem6BuildInfo = Object.freeze({
   "version": "2.0.0-beta.5",
-  "build": "20261204.1",
-  "sourceCommit": "e79de5699d78e071ce8c3f65fa339316a64460f8"
+  "build": "20261204.3",
+  "sourceCommit": "1e48fb2cb3ed7c8adf8822d69eb08d6b5bcdf3d8"
 });

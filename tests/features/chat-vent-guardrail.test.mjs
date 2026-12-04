@@ -9,8 +9,8 @@ const test = createFeatureTest("chat-vent-guardrail");
 
 const manifest = read("tooling/runtime-manifest.mjs");
 const appVent = read("app/core/chat-vent-guidance.js");
-const serverVent = read("apps/server/server/chat-vent.js");
-const draftRoute = read("apps/server/server/routes/draft-thesis.js");
+const serverVent = read("apps/server/server/chat-vent.ts");
+const draftRoute = read("apps/server/server/routes/draft-thesis.ts");
 const chatMessages = read("app/core/chat-messages.js");
 const config = read("app/core/config.js");
 
@@ -30,7 +30,7 @@ test.assertIncludes(serverVent, "不要把某个人的话总结或转述成他�
 test.assertIncludes(serverVent, "do not summarise or paraphrase a person's words into their view", "and says it in English");
 test.assertIncludes(appVent, "最终第一感受由用户确认", "Frontend guardrail keeps first impression user-confirmed");
 
-test.assertIncludes(serverVent, "module.exports", "Server guardrail is a CommonJS module");
+test.assertMatches(serverVent, /^export \{[^}]*chatVentIntakeInstruction/m, "Server guardrail is an ES module that exports its helper");
 test.assertNotIncludes(serverVent, "window.", "Server guardrail does not reference browser globals");
 test.assertIncludes(serverVent, "CHAT_VENT_MARKER", "Server guardrail exports a stable marker constant");
 test.assertIncludes(serverVent, "chatVentIntakeInstruction", "Server guardrail exposes the injection helper");

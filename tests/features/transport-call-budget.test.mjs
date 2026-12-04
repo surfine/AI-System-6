@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { installHttpApiOrigin } from "../helpers/api-origin-port.mjs";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
+import { stripTypeScriptTypes } from "node:module";
 import { createFeatureTest, parseJsSource, read } from "../helpers/feature-test-harness.mjs";
 import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 import { deskModuleScript } from "../helpers/desk-source.mjs";
@@ -35,8 +36,8 @@ const server = vm.createContext({
   cloudRunUsageMetrics: (usage, known, unknown) => ({ ...usage, total_tokens: known, unknown }),
 })
 installTrBridge(server);;
-vm.runInContext(functions(read("apps/server/server/routes/chat.js"), ["createChatFollowupBudget", "repairHumanizerOutputIfNeeded"]), server);
-vm.runInContext(functions(read("apps/server/server/routes/cloud-chat.js"), ["normalizeDeepseekEffort", "clampDeepseekMaxTokens", "retryWithoutThinking", "repairCloudHumanizerOutputIfNeeded", "handleCloudChat"]), server);
+vm.runInContext(functions(stripTypeScriptTypes(read("apps/server/server/routes/chat.ts")), ["createChatFollowupBudget", "repairHumanizerOutputIfNeeded"]), server);
+vm.runInContext(functions(stripTypeScriptTypes(read("apps/server/server/routes/cloud-chat.ts")), ["normalizeDeepseekEffort", "clampDeepseekMaxTokens", "retryWithoutThinking", "repairCloudHumanizerOutputIfNeeded", "handleCloudChat"]), server);
 async function cloudRun({ followups, repairs = 1, answers, failRepair = false }) {
   const wires = [];
   server.postJsonWithFallback = async (url, payload, signal, auth, options) => {
@@ -85,7 +86,7 @@ server.loadedModelContext = () => 8192;
 server.loadedLmStudioModelInfo = null;
 server.sameModelName = (a, b) => a === b;
 server.postJsonWithFallback = async (url, payload, signal, auth, options) => { localPosts += 1; options.onRequest?.(); return { response: Response.json({ error: "No models loaded" }, { status: 400 }) }; };
-vm.runInContext(functions(read("apps/server/server/lmstudio.js"), ["postLocalChatWithModelAutoload"]), server);
+vm.runInContext(functions(stripTypeScriptTypes(read("apps/server/server/lmstudio.ts")), ["postLocalChatWithModelAutoload"]), server);
 const localBudget = server.createChatFollowupBudget({ ai_system6_max_followup_calls: 0, ai_system6_max_repair_calls: 0 });
 let first = true;
 await assert.rejects(server.postLocalChatWithModelAutoload({
