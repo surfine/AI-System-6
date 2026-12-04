@@ -16,8 +16,8 @@ test.assertIncludes(fileDisk, "function ejectTextDisk", "File Floppy can be ejec
 {
   // The shipped disk surface, on the booted desk: mount -> files visible ->
   // scoped to the project -> eject.
-  const { createAppBootVm } = await import("../../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   const settle = async () => { for (let turn = 0; turn < 60; turn += 1) await Promise.resolve(); };
   const surface = () => JSON.parse(vmw.run(`JSON.stringify({

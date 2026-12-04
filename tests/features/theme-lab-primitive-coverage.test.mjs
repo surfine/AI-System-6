@@ -14,7 +14,7 @@ const test = createFeatureTest("theme-lab-primitive-coverage");
 const readRepo = (rel) => readFileSync(fileURLToPath(new URL(`../../${rel}`, import.meta.url)), "utf8");
 
 const design = readRepo("docs/design/DESIGN.md");
-const lab = read("packages/desk-islands/src/windows/theme-lab/window.ts");
+const lab = read("apps/desktop/app/windows/windows/theme-lab/window.ts");
 const index = read("index.html");
 const board = `${lab}\n${index}`;
 

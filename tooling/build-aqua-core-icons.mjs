@@ -1,3 +1,4 @@
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -15,8 +16,8 @@ const acceptedImagegenSourceDir = join(assetDir, "imagegen-source");
 const evidenceDir = join(root, "internal/evidence/drafts/theme-lab-fidelity-cache/aqua");
 const sourceFile = join(assetDir, "src/aqua-core-icons.json");
 const draftDir = join(root, "internal/evidence/drafts/era-icons");
-if (!existsSync(sourceFile)) throw new Error(`Missing Aqua core-icon source ledger: ${sourceFile}`);
-const source = JSON.parse(readFileSync(sourceFile, "utf8"));
+if (!sourceExists(sourceFile)) throw new Error(`Missing Aqua core-icon source ledger: ${sourceFile}`);
+const source = JSON.parse(readSource(sourceFile, "utf8"));
 const ids = Object.keys(source.icons);
 const sizes = [128, 32, 16];
 
@@ -588,7 +589,7 @@ for (const id of ids) {
     let rendered;
     if (acceptedImagegenCoreIds.has(id)) {
       const source = join(acceptedImagegenSourceDir, `${id}-${size}.png`);
-      if (!existsSync(source)) throw new Error(`Aqua ${id}/${size}: missing checked-in accepted Image Gen source ${source}`);
+      if (!sourceExists(source)) throw new Error(`Aqua ${id}/${size}: missing checked-in accepted Image Gen source ${source}`);
       const image = await loadImage(source);
       const canvas = createCanvas(size, size);
       const ctx = canvas.getContext("2d");
@@ -629,7 +630,7 @@ writeFileSync(join(assetDir, "aqua-core-icon-family.json"), `${JSON.stringify(fa
 writeFileSync(join(assetDir, "aqua-core-icon-manifest.json"), `${JSON.stringify(runtimeCore, null, 2)}\n`);
 
 const familyFile = join(root, "apps/desktop/assets/themes/aqua/aqua-icon-family.json");
-const eraFamily = JSON.parse(readFileSync(familyFile, "utf8"));
+const eraFamily = JSON.parse(readSource(familyFile, "utf8"));
 eraFamily.runtimeSize = "contextual";
 eraFamily.runtimeSizesByContext = { compactMenuList: 16, ordinary: 32, desktopLargeRetina: 128 };
 eraFamily.reviewedCore = ids;
@@ -653,7 +654,7 @@ assertDocMapMetaphor(eraFamily.icons.docMap.metaphorMetrics, "aqua/docMap");
 writeFileSync(familyFile, `${JSON.stringify(eraFamily, null, 2)}\n`);
 
 const manifestFile = join(root, "apps/desktop/assets/themes/aqua/aqua-icon-manifest.json");
-const eraManifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+const eraManifest = JSON.parse(readSource(manifestFile, "utf8"));
 for (const id of ids) eraManifest[id] = runtimeCore[id];
 writeFileSync(manifestFile, `${JSON.stringify(eraManifest, null, 2)}\n`);
 
@@ -720,7 +721,7 @@ async function referenceBoard() {
     const y = 84 + Math.floor(index / columns) * cellHeight;
     ctx.fillStyle = index % 2 ? "#f4f7f9" : "#ffffff"; ctx.fillRect(x + 7, y + 7, cellWidth - 14, cellHeight - 14);
     const path = evidencePath(entry);
-    if (existsSync(path)) {
+    if (sourceExists(path)) {
       const image = await loadImage(path);
       const crop = entry.crop || [0, 0, image.width, image.height];
       ctx.imageSmoothingEnabled = true;
@@ -782,7 +783,7 @@ async function comparisonBoard() {
 
 await rebuildSprite();
 await Promise.all([contactSheet(), referenceBoard()]);
-const comparisonEvidenceAvailable = ids.every((id) => existsSync(evidencePath(source.icons[id].comparison)));
+const comparisonEvidenceAvailable = ids.every((id) => sourceExists(evidencePath(source.icons[id].comparison)));
 if (comparisonEvidenceAvailable) {
   await comparisonBoard();
 } else {

@@ -22,6 +22,7 @@ the way to reach the desk; there is no second door.
 | `access` | `access.session`, `access.verify` | below |
 | `wake` | none: the desk keeps the screen awake while the window is in front | below |
 | `model` | `model.request`, `model.cancel` (reserved; answer `unavailable`) | [Services](services.md) |
+| `media` | `media.snapshot`, `media.beat`, `media.command`; event `media.changed` | below |
 
 ## Windows
 
@@ -83,3 +84,17 @@ through a capability or a service.
 A window that lists `wake` keeps the screen awake while it is in front of the
 writer (a game, a reader). The desk holds and releases the lock; the app
 calls nothing.
+
+## Media
+
+The desk has one music player, Soundscape's. It keeps the `<audio>` element,
+so music keeps playing after a window closes. A window that lists `media`
+works that player; it plays nothing itself.
+
+- `media.snapshot → { playing, title, artist, position, duration, volume,
+  muted, shuffle, repeat, queue, saved, … }` is the current state.
+- `media.beat → { playing, energy, bass, mid, high, beat, bpm, color }` is the
+  beat analysis, for drawing. Ask for it once per frame at most.
+- `media.command { action, … } → { ok, snapshot }` sends a command, such as
+  `toggle-play`, `next`, `seek { position }` or `set-volume { level }`.
+- The event `media.changed` carries a new snapshot when playback changes.

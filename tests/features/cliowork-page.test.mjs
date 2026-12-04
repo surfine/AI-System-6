@@ -21,6 +21,7 @@
 // recorder that calls it through.
 
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
 import { bootClioTalkAgentDesk } from "../helpers/cliotalk-agent-desk.mjs";
 import { createFakeIndexedDB } from "../helpers/fake-idb.mjs";
@@ -39,7 +40,7 @@ const FILES = [
 ];
 // Real Office bytes for the documents a job lends or Open opens.
 const FIXTURE = { xlsx: "budget-s11.xlsx", docx: "quire-s11.docx" };
-const fixtureBytes = (format) => new Uint8Array(readFileSync(join(root, "apps/desktop/app/vendor/clioworks-v3/fixture-files", FIXTURE[format])));
+const fixtureBytes = (format) => new Uint8Array(readSource(join(root, "apps/desktop/app/vendor/clioworks-v3/fixture-files", FIXTURE[format])));
 
 // Real timers drive the fake IndexedDB's events; the boot VM's own timers are inert.
 const drain = async (desk, turns = 40) => {
@@ -198,13 +199,20 @@ const gatherKeys = (env) => {
 
   // Open: the document in its own app (a Word document is ClioWrite's), beside this window.
   env.shell.work.show();
-  // tileWindows is the desk's own; this records what it is handed and calls it.
+  // The desk's own tiling hands the windows to the WindowShade module it loads on first use;
+  // this records what that module is handed on the way in and then calls it.
   const tiled = [];
-  const tileWindows = env.vm.window.tileWindows;
-  env.vm.window.tileWindows = (windows) => {
-    tiled.push((windows || []).map((win) => win.dataset.window));
-    return tileWindows(windows);
-  };
+  {
+    let shade = env.vm.window.AISystem6WindowShade;
+    const wrap = (value) => (value && typeof value.tile === "function"
+      ? { ...value, tile: (windows) => { tiled.push((windows || []).map((win) => win.dataset.window)); return value.tile(windows); } }
+      : value);
+    Object.defineProperty(env.vm.window, "AISystem6WindowShade", { configurable: true, get: () => shade, set: (value) => { shade = wrap(value); } });
+    shade = wrap(shade);
+  }
+  // Windows of two apps lie side by side on a MultiFinder desk (the desk's own layout rule: on a
+  // single-app desk the front app's windows are the only ones tiled).
+  env.vm.run('assignRuntimeEnvironment("multifinder")');
   test.assert(!env.vm.window.AISystem6WindowManager.isOpen("clioWrite"), "ClioWrite is closed before Open");
   env.press(env.$('.cw-doc[data-file-id="f-old"] .cw-doc-open'));
   await env.drain(120);

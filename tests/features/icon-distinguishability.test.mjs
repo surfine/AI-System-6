@@ -7,7 +7,6 @@
 // identical glyph shape, and Quick Draft must keep its lightning bolt so it
 // never regresses into TeachText's twin.
 
-import vm from "node:vm";
 import { createFeatureTest, exists, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("icon-distinguishability");
@@ -136,10 +135,11 @@ test.assert(
   `runtime family files are not byte-identical across appearances${crossEraDuplicates.length ? `; duplicates: ${crossEraDuplicates.join(", ")}` : ""}`
 );
 
-const iconWindow = {};
-vm.runInNewContext(icons, { window: iconWindow });
-const iconSetIds = iconWindow.AISystem6SystemIcons.ids;
-test.assert(iconSetIds.length === 70, `the shared painter exposes the 56 canonical objects, three supplemental applications, four distinct games, 文字亮室, Image Prompt Studio, Rootline, Joyride, Plaintext, ClioWrite, and Typecycle (found ${iconSetIds.length})`);
+const { createAppBoot } = await import("../helpers/app-boot.mjs");
+const vmw = await createAppBoot();
+const iconSetIds = [...vmw.run("window.AISystem6SystemIcons.ids")];
+const addedProjectIds = ("userApp clipping themeLab clioCode aaronBlog wensiQuanyong deskCalculator deskAlarmClock deskNotePad deskPuzzle deskTodo deskKeyCaps deskMemoryCards deskTranslationPad deskStickies docMapFile slidesFile chartFile coverFile diagramFile memoryFile wordFile sheetFile deckFile stripBalloonHelp").split(" ");
+test.assert(iconSetIds.length === 70 + addedProjectIds.length && addedProjectIds.every(id => iconSetIds.includes(id)), "the shared painter adds one semantic id for each integrated project icon");
 test.assert(iconSetIds.includes("hardDisk"), "the shared Theme Lab vocabulary no longer aliases hard disk to startup disk");
 test.assert(iconSetIds.includes("control"), "the shared Theme Lab vocabulary includes the distinct control utility icon");
 test.assertIncludes(icons, "hardDisk: nativeSystem6HardDiskPath", "hard disk is a real runtime id instead of a document fallback");
@@ -155,8 +155,6 @@ test.assertMatches(
 );
 
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
   await vmw.settleBoot();
   await vmw.run('window.AISystem6WindowManager.openWindow("themeLab")');
   for (let turn = 0; turn < 400; turn += 1) await Promise.resolve();

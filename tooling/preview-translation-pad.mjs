@@ -26,6 +26,7 @@
  * Nothing here writes to a project, a file or the desk's storage.
  */
 
+import { sourceExists } from "./lib/desk-source.mjs";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
@@ -118,8 +119,7 @@ const previewPage = `<!doctype html>
         // and the pad's classic file is only the installer, so both load first,
         // in the desk's own order (runtime, islands, installer).
         for (const src of [
-          "/app/islands/desk-runtime.js",
-          "/app/islands/desk-islands.js",
+          "/app/windows/index.js",
           "/app/features/translation-pad.js",
         ]) {
           await new Promise((resolve, reject) => {
@@ -190,7 +190,7 @@ const server = createServer((request, response) => {
   }
   const relative = normalize(decodeURIComponent(url.pathname)).replace(/^\/+/, "");
   const target = join(desktopRoot, relative);
-  if (!target.startsWith(desktopRoot) || !existsSync(target) || !statSync(target).isFile()) {
+  if (!target.startsWith(desktopRoot) || !sourceExists(target) || !statSync(target).isFile()) {
     response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     response.end("not found");
     return;

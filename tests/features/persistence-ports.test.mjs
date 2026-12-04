@@ -4,6 +4,7 @@
 
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 import { createFakeIndexedDB } from "../helpers/fake-idb.mjs";
 
@@ -23,8 +24,8 @@ const context = vm.createContext({
   URL,
 })
 installTrBridge(context);;
-for (const file of ["app/core/storage-port.js", "app/core/storage-transactions.js", "app/core/storage-fingerprint.js", "app/core/recovery-storage.js"]) {
-  vm.runInContext(read(file), context);
+for (const file of ["app/core/storage-port.ts", "app/core/storage-transactions.ts", "app/core/storage-fingerprint.js", "app/core/recovery-storage.ts"]) {
+  vm.runInContext(await compileDeskStubbedIife(file), context);
 }
 
 const probe = JSON.parse(await vm.runInContext(`(async () => {

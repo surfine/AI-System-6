@@ -3,8 +3,7 @@
 // opening an API form, and the product snapshot Clio sees is allowlisted:
 // no credentials, endpoints, document bodies, or lease-owner identifiers.
 
-import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clio-provider-resolver");
@@ -20,7 +19,7 @@ const wireup = read("app/core/wireup.js");
 test.assertIncludes(resolver, 'const validPreferences = new Set(["auto", "local", "device", "website", "byok"]);', "the preference is a closed set");
 test.assertMatches(
   persistence,
-  /clioProviderPreference = \["auto", "local", "device", "website", "byok"\]\.includes\(settings\.clioProviderPreference\)\s*\n\s*\? settings\.clioProviderPreference\s*\n\s*: "auto";/,
+  /assignClioProviderPreference\(\s*\["auto", "local", "device", "website", "byok"\]\.includes\(settings\.clioProviderPreference\)\s*\n\s*\? settings\.clioProviderPreference\s*\n\s*: "auto"\);/,
   "stored preferences load validated; new users default to auto"
 );
 test.assertMatches(persistence, /^\s*clioProviderPreference,$/m, "the preference persists through the ordinary settings record");
@@ -163,7 +162,7 @@ test.assertIncludes(
 // --- Help actions stay deterministic ------------------------------------------
 
 test.assertIncludes(chatMessages, "!getApplicationCommandRegistry()?.has(action)", "help actions must exist in the central command registry");
-test.assertIncludes(chatMessages, ".filter(Boolean).slice(0, 3);", "at most three deterministic help actions render");
+test.assertMatches(chatMessages, /\.filter\(.*Boolean.*\)\.slice\(0, 3\);/, "at most three deterministic help actions render");
 test.assertMatches(
   chatMessages,
   /workspaceProfile === workspaceProfileDesktop && clioStudioHelpActions\.has\(action\)[\s\S]{0,80}action = "open-writing-studio";/,
@@ -172,26 +171,24 @@ test.assertMatches(
 
 // --- Behaviour: a stored "device" preference still reaches the general routes --
 
+// The real resolver runs in the booted desk; only the three outside facts the
+// walk reads (capabilities, the on-device status, the cloud config) are set.
+const vmw = await createAppBoot();
+await vmw.settleBoot();
+
 async function walk({ preference, deviceAvailable, cloud }) {
-  const events = new EventTarget();
-  const window = {
-    dispatchEvent: (event) => events.dispatchEvent(event),
-    addEventListener: (...args) => events.addEventListener(...args),
-    AISystem6PublicAccess: { getCapabilities: async () => ({ deployment_target: "mac" }) },
-    AISystem6DeviceModel: { status: async () => ({ available: deviceAvailable, reason: deviceAvailable ? null : "modelNotReady" }) },
-  };
-  const context = vm.createContext({
-    window, document: { documentElement: { dataset: {} } }, CustomEvent, AbortSignal, console,
-    clioProviderPreference: preference,
-    ensureDeviceModelModule: async () => {},
-    connectLocalLmStudio: async () => null,
-    cloudConfig: cloud ? { active: true, provider: "p", model: "m" } : { active: false },
-    cloudCredentialReady: () => Boolean(cloud),
-    cloudCredentialMode: () => "byok",
-  })
-installTrBridge(context);;
-  vm.runInContext(resolver, context);
-  return window.AISystem6ClioProvider.resolve({ force: true });
+  vmw.context.__walk = { preference, deviceAvailable, cloud };
+  const result = await vmw.run(`(async function () {
+    var w = globalThis.__walk;
+    window.AISystem6PublicAccess = { getCapabilities: async function () { return { deployment_target: "mac" }; } };
+    window.AISystem6DeviceModelLoaded = true;
+    window.AISystem6DeviceModel = { status: async function () { return { available: w.deviceAvailable, reason: w.deviceAvailable ? null : "modelNotReady" }; } };
+    window.AISystem6CloudModel = { connectSharedWebsiteFallback: async function () { return false; } };
+    window.AISystem6ClioProvider.setPreference(w.preference, { persist: false });
+    assignCloudConfig(w.cloud ? { active: true, provider: "p", model: "m", credentialId: "k" } : { active: false });
+    return JSON.stringify(await window.AISystem6ClioProvider.resolve({ force: true }));
+  })()`);
+  return JSON.parse(result);
 }
 
 const deviceOnly = await walk({ preference: "device", deviceAvailable: true, cloud: false });

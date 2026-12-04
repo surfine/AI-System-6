@@ -6,15 +6,17 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createHash } from "node:crypto";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
-import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { loadDeskScripts, loadVendorScripts } from "../helpers/desk-source.mjs";
 
 const test = createFeatureTest("clioworks-s11-m1-host");
 const FIXTURE = resolveProjectPath("tests/fixtures/clioworks-s11/budget-s11.xlsx");
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
-function deskContext() {
+async function deskContext() {
   const ctx = makeContext();
   const log = { opened: [], status: [], receipts: [], finished: [], closed: 0, current: null };
   ctx.mountedTextDisk = {};
@@ -32,12 +34,12 @@ function deskContext() {
     createReceipt: async (input) => { log.receipts.push(input); return { ok: true, receiptId: `r${log.receipts.length}` }; },
     finishReceipt: async (id, outcome) => { log.finished.push({ id, outcome }); return { ok: true }; },
   };
-  loadScripts(ctx, [
+  await loadDeskScripts(ctx, [
     "app/core/native-binaries.js",
     "app/vendor/clioworks-v3/ledger-adapter.js",
     "app/vendor/clioworks-v3/native-host.js",
   ]);
-  ctx.__bytes = new Uint8Array(readFileSync(FIXTURE));
+  ctx.__bytes = new Uint8Array(readSource(FIXTURE));
   vm.runInContext(
     "AISystem6NativeBinaries.register({ mountedName: 'budget.xlsx', fileName: 'budget.xlsx', format: 'xlsx', bytes: globalThis.__bytes, projectId: 'p1' })",
     ctx,
@@ -49,7 +51,7 @@ const run = async () => {
   // 1. Opening an xlsx mounts it in the workbook surface; the same workbook opened
   //    again only focuses (the live model, with its edits, is not re-parsed).
   {
-    const { log, host, store } = deskContext();
+    const { log, host, store } = await deskContext();
     const first = await host.openNativeDocument({ mountedName: "budget.xlsx" });
     const record = store.recordFor("budget.xlsx");
     test.assert(first.ok && first.format === "xlsx", "openNativeDocument(xlsx) succeeds");
@@ -65,7 +67,7 @@ const run = async () => {
     test.assert(log.opened.filter((entry) => entry.meta).length === 2, "a second open still goes to the surface, which focuses it");
     test.assert(record.liveAdapter === adapter && adapter.isDirty(), "a second open keeps the live model and its unsaved edit");
 
-    const bare = deskContext();
+    const bare = await deskContext();
     bare.ctx.AISystem6ClioChartWorkbook = undefined;
     const missing = await bare.host.openNativeDocument({ mountedName: "budget.xlsx" });
     test.assert(missing.ok === false && missing.reason === "unavailable", "without the workbook surface the open reports unavailable instead of throwing");
@@ -74,7 +76,7 @@ const run = async () => {
   // 2. Save: untouched leaves no receipt; an edit writes the preserving bytes, marks the
   //    adapter saved, stores the bytes and leaves one edit receipt.
   {
-    const { log, host, store } = deskContext();
+    const { log, host, store } = await deskContext();
     await host.openNativeDocument({ mountedName: "budget.xlsx" });
     const record = store.recordFor("budget.xlsx");
     let marked = 0;
@@ -101,7 +103,7 @@ const run = async () => {
   // 2b. exportReport is async on the real adapter: the save awaits it, and a rejecting
   //     report never undoes a finished save.
   {
-    const { host, store } = deskContext();
+    const { host, store } = await deskContext();
     await host.openNativeDocument({ mountedName: "budget.xlsx" });
     const record = store.recordFor("budget.xlsx");
     record.liveAdapter.setCell("预算", "B2", { value: 41 });
@@ -116,7 +118,7 @@ const run = async () => {
 
   // 3. A failing encoder is a result, not an exception, and leaves everything as it was.
   {
-    const { log, host, store } = deskContext();
+    const { log, host, store } = await deskContext();
     await host.openNativeDocument({ mountedName: "budget.xlsx" });
     const record = store.recordFor("budget.xlsx");
     let marked = 0;
@@ -134,7 +136,7 @@ const run = async () => {
 
   // 4. Revert swaps in a fresh adapter parsed from the last stored bytes.
   {
-    const { host, store } = deskContext();
+    const { host, store } = await deskContext();
     await host.openNativeDocument({ mountedName: "budget.xlsx" });
     const record = store.recordFor("budget.xlsx");
     const old = record.liveAdapter;
@@ -159,7 +161,7 @@ const run = async () => {
         showSystemModal: async () => { calls.modal += 1; return "cancel"; },
         windowsForApp: () => [],
         runningApps: new Map(), hiddenAppIds: new Set(),
-        activeAppId: "clioChart",
+        activeAppId: "clioChart", assignActiveAppId() {},
         updateQuickDraftFocusChrome() {}, scheduleWorkingSessionSave() {},
         forgetWindowFromRunningApps() {},
         switchToApp: () => { calls.switched += 1; },

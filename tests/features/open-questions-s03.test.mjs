@@ -97,8 +97,8 @@ test.assert(actions.includes('"scrapbook-mark-open-question": () => window.AISys
 {
   // The scrapbook, booted: marking goes through the lazy module, and the list
   // badge wears the module's own label.
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   // No preload: the first click of a session has to wait for the lazy module.
   const marked = JSON.parse(await vmw.run(`(async () => {
@@ -129,8 +129,8 @@ test.assert(actions.includes('"scrapbook-mark-open-question": () => window.AISys
 {
   // A module that never arrives must be said out loud: a 404 on the lazy
   // module used to be swallowed and the click did nothing visible at all.
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   const failed = JSON.parse(await vmw.run(`(async () => {
     const now = "2026-11-20T00:00:00.000Z";
@@ -138,14 +138,17 @@ test.assert(actions.includes('"scrapbook-mark-open-question": () => window.AISys
     window.AISystem6WindowManager.openWindow("scrapbook");
     selectedScrapStack = "all";
     selectedScrapId = "oq9"; selectedScrapIds.clear(); selectedScrapIds.add("oq9");
-    const saved = window.ensureOpenQuestionsModule;
-    window.ensureOpenQuestionsModule = () => Promise.reject(new Error("404"));
+    // The loader asks the build's module table for the chunk: a 404 is that
+    // chunk's import rejecting.
+    const lazyPath = "app/features/open-questions.js";
+    const saved = window.AISystem6LazyModules[lazyPath];
+    window.AISystem6LazyModules[lazyPath] = () => Promise.reject(new Error("404"));
     const quiet = console.error;
     let logged = "";
     console.error = (...args) => { logged = args.map(String).join(" "); };
     await window.AISystem6Scrapbook.markSelectedScrapAsOpenQuestion();
     console.error = quiet;
-    window.ensureOpenQuestionsModule = saved;
+    window.AISystem6LazyModules[lazyPath] = saved;
     const after = scraps.find((item) => item.id === "oq9");
     return JSON.stringify({
       status: document.querySelector("#status")?.textContent || "",

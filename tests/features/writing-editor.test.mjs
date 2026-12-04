@@ -27,15 +27,16 @@
 //      showed the document's title twice (HIG: one identity in that slot).
 
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import vm from "node:vm";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("writing-editor");
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const tool = (path) => readFileSync(join(repo, path), "utf8");
+const tool = (path) => readSource(join(repo, path), "utf8");
 
 const entry = tool("tooling/vendor/writing-editor/entry.mjs");
 const facade = tool("tooling/vendor/writing-editor/facade.mjs");
@@ -73,12 +74,16 @@ test.assertMatches(style, /\.mde-surface\.is-cm > \.cm-editor\.cm-editor \{\s*po
 // --- D. the Format menu ----------------------------------------------------
 test.assertMatches(menus, /menu\("format", "menu_format", \[[\s\S]*?\{ menuCondition: "writing-format-menu" \}\)/, "Format is a contextual menu");
 test.assertIncludes(windowManager, '"writing-format-menu": !!MDE_FORMAT_SURFACES[winName]', "shown while a writing surface is in front");
-// The menu the app builds, not the text that describes it: menus.js runs in a
-// VM over the boot theme registry, as the browser runs it.
+// The menu the app builds, not the text that describes it: the real menus
+// module runs over the real theme registry, as the browser runs them; whatever
+// else they import is left to the context's globals.
 const menuWindow = {};
-vm.runInNewContext(read("app/core/theme-registry.js"), { window: menuWindow });
 const menuContext = { document: {}, activeAppId: "teachText", window: menuWindow };
-vm.runInNewContext(`${unwrapSeamModule(menus)}\nglobalThis.__menuSets = applicationMenuSets;`, menuContext);
+vm.createContext(menuContext);
+vm.runInContext(read("app/core/theme-registry.js"), menuContext);
+vm.runInContext(await compileDeskStubbedIife("app/data/menus.ts"), menuContext);
+// The module publishes its sets on `window`, the way the desk reads them.
+menuContext.__menuSets = menuWindow.applicationMenuSets;
 const formatMenu = menuContext.__menuSets.teachText.find((definition) => definition.id === "format");
 test.assert(formatMenu?.menuCondition === "writing-format-menu", "the writing windows' bar carries Format, contextually");
 const menuCommands = (formatMenu?.items || [])

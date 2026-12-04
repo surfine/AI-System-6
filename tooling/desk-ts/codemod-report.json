@@ -1,0 +1,34 @@
+{
+  converted: 287,
+  umd: [
+    'app/shared/model-task-runtime.js',
+    'app/shared/writing-agent-runtime.js',
+    'app/shared/retrieval-runtime.js',
+    'app/shared/derived-index-runtime.js',
+    'app/core/storage-fingerprint.js',
+    'app/data/evergreen-demo-corpus.js',
+    'app/core/agent-tool-registry.js',
+    'app/core/agent-roles.js',
+    'app/features/extensions-library.js',
+    'app/core/product-help-runtime.js',
+    'app/features/image-prompt-runtime.js',
+    'app/core/mcp-surface.js'
+  ],
+  externalScripts: 113,
+  imports: 3009,
+  windowReads: 38,
+  setters: 107,
+  exposed: 669,
+  implicitGlobals: [
+    'clioTalkAttachmentPickerActive(window-manager.js)',
+    'readerPendingJump(scrapbook.js)',
+    'deskPersistenceWritable(boot.js,tinyjs-shell.js)',
+    'dictationTargetStale(dictation-pad.js)',
+    'quickDraftActiveLayerKind(draft-desk.js)',
+    'quickDraftExpandedLayerKind(draft-desk.js)',
+    'quickDraftLastComposite(lightroom-develop.js)',
+    'quickDraftLastCompositeKey(lightroom-develop.js)',
+    'finderPlacementVersion(finder-ops.js,finder-desk.js)'
+  ],
+  manual: []
+}

@@ -13,6 +13,7 @@
 // lookbehind is the one form this gate must refuse. Vendor bundles are listed
 // rather than failed: they are upstream assets, and their remaining matches are
 // reported so the next reader knows where they are.
+import { deskScriptPath, readSource, sourceExists } from "./lib/desk-source.mjs";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { join, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,14 +23,14 @@ const LOOKBEHIND = /\(\?<[=!]/g;
 const CANDIDATES = ["apps/desktop/app.bundle.js"];
 
 function walk(dir, out = []) {
-  if (!existsSync(dir)) return out;
+  if (!sourceExists(dir)) return out;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const next = join(dir, entry.name);
     if (entry.isDirectory()) {
       if (entry.name === "vendor" || entry.name === "node_modules") continue;
       walk(next, out);
-    } else if (entry.isFile() && /\.js$/i.test(entry.name)) {
-      out.push(next);
+    } else if (entry.isFile() && deskScriptPath(next)) {
+      out.push(deskScriptPath(next));
     }
   }
   return out;
@@ -38,11 +39,11 @@ function walk(dir, out = []) {
 const files = [
   ...CANDIDATES.map((path) => join(root, path)),
   ...walk(join(root, "apps/desktop/app")),
-].filter((path) => existsSync(path));
+].filter((path) => sourceExists(path));
 
 const vendorFiles = [];
 function walkVendor(dir) {
-  if (!existsSync(dir)) return;
+  if (!sourceExists(dir)) return;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const next = join(dir, entry.name);
     if (entry.isDirectory()) walkVendor(next);
@@ -53,7 +54,7 @@ walkVendor(join(root, "apps/desktop/app/vendor"));
 
 let failures = 0;
 for (const path of files) {
-  const source = readFileSync(path, "utf8");
+  const source = readSource(path, "utf8");
   const hits = [...source.matchAll(LOOKBEHIND)];
   if (!hits.length) continue;
   failures += hits.length;
@@ -67,7 +68,7 @@ if (failures) {
 }
 
 const vendorHits = vendorFiles.flatMap((path) => {
-  const source = readFileSync(path, "utf8");
+  const source = readSource(path, "utf8");
   return [...source.matchAll(LOOKBEHIND)].map(() => relative(root, path));
 });
 if (vendorHits.length) {

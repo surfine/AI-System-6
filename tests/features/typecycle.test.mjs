@@ -10,7 +10,8 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { admissionRows, createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
 import nodeVm from "node:vm";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 /** Runs a browser script with the globals it expects. */
 const vmRun = (source, globals) => nodeVm.runInNewContext(source, globals);
@@ -27,7 +28,7 @@ test.assert(row.applicationGroup === "games", "it is listed with the games");
 test.assert(row.phone === 1, "on a phone it is a full-screen page in portrait (the on-screen keyboard needs the height), not an immersive landscape game");
 
 // --- the booted desk ---
-const vm = createAppBootVm();
+const vm = await createAppBoot();
 const live = JSON.parse(vm.run(`JSON.stringify({
   commands: AISystem6Runtime.listLazyCommands(),
   games: AISystem6Admissions.applicationItems("games").map((item) => ({ name: item.name, action: item.action, icon: item.iconId })),
@@ -66,7 +67,7 @@ const adapterWindow = { AISystem6Capabilities: { requestService: async (name, in
   adapterWindow.asked.push([name, input.action, JSON.stringify(input.payload)]);
   return { ok: true, json: async () => ({ available: true, playerState: "playing", position: 12.5, secretKey: "x" }) };
 } }, asked: [] };
-vmRun(read("app/features/app-services.js"), { window: adapterWindow, cloudConfig: undefined });
+vmRun(await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/features/app-services.ts"]), { window: adapterWindow, cloudConfig: undefined });
 const musicService = adapterWindow.AISystem6AppServices["typecycle.music"];
 const playing = await musicService({ action: "state" });
 test.assert(playing.position === 12.5 && playing.playerState === "playing", "the adapter answers the Music app's state");

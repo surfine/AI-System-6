@@ -4,9 +4,8 @@
 // the real owner window; reloads start idle; a stale run can never leave the
 // system permanently Busy.
 
-import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
+import { loadIsolatedModule } from "../helpers/isolated-desk-module.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("assistant-activity");
@@ -37,25 +36,20 @@ const dateStub = class {
   }
 };
 
+// The real assistant-activity module; app.ts state, the multi-finder and config
+// are the recorders it is handed (the activity layer only derives state).
+const activityModule = await loadIsolatedModule("app/core/assistant-activity.ts");
 function createActivityContext(overrides = {}) {
   const windowCalls = [];
   const cancelCalls = [];
-  const context = vm.createContext({
-    console,
-    crypto: webcrypto,
-    Date: dateStub,
-    t: (key) => key,
-    setStatus: () => {},
-    openWindow: (name) => windowCalls.push(name),
-    AISystem6WindowManager: { openWindow: (name) => windowCalls.push(name) },
+  const window = { AISystem6WindowManager: { openWindow: (name) => windowCalls.push(name) } };
+  activityModule.run({
+    tr: (key) => key,
     bringAppToFront: () => {},
     activeAbortController: null,
-    window: { AISystem6WindowManager: { openWindow: (name) => windowCalls.push(name) } },
     ...(overrides.globals || {}),
-  })
-installTrBridge(context);;
-  vm.runInContext(activitySource, context);
-  return { context, windowCalls, cancelCalls };
+  }, { window, Date: dateStub, crypto: webcrypto, setInterval: undefined, setTimeout: undefined });
+  return { context: { window }, windowCalls, cancelCalls };
 }
 
 const first = createActivityContext();

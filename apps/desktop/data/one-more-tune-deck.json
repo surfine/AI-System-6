@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "units": [
     {
       "id": "ipod-early",
@@ -3946,6 +3946,62 @@
       "knowledgeGroup": "OMT-108",
       "excludedAnswerLabels": [
         "iPhone 16 Pro"
+      ]
+    },
+    {
+      "id": "OMT-109",
+      "unit": "iphone-ipad",
+      "basis": "foundation_v05_first_party_credit",
+      "song": "Just My Friend",
+      "artist": "Jordan Patterson",
+      "product": "iPhone 18 Pro Max",
+      "film": "iPhone 18 Pro Max: Longest battery life ever in an iPhone",
+      "year": 2026,
+      "kind": "product_ad",
+      "videoId": "K87v25BtHw4",
+      "sourceAnchor": null,
+      "anchorVideoId": "",
+      "note": {
+        "en": "Apple names this song and artist in the film's own YouTube description. That names the track, not the cut the film uses, so the cue is not cleared.",
+        "zh": "Apple 在这支影片的 YouTube 说明里写明了这首歌和艺人。这只确认了曲目，不能证明影片用的是哪一段，所以乐段仍未核准。"
+      },
+      "enabled": false,
+      "questionSound": {
+        "provider": "preview",
+        "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ba/54/50/ba54502b-8609-1892-d5d6-0e6928f3ff48/mzaf_13776467375860299942.plus.aac.p.m4a"
+      },
+      "knowledgeGroup": "OMT-109",
+      "excludedAnswerLabels": [
+        "iPhone 18 Pro Max",
+        "iPhone 18 Pro"
+      ]
+    },
+    {
+      "id": "OMT-110",
+      "unit": "iphone-ipad",
+      "basis": "foundation_v05_first_party_credit",
+      "song": "One More",
+      "artist": "Max Styler & Ad-Apt",
+      "product": "iPhone 18 Pro Max",
+      "film": "iPhone 18 Pro Max: New Pro camera and the longest battery life ever in an iPhone",
+      "year": 2026,
+      "kind": "product_ad",
+      "videoId": "44U6BDnqBko",
+      "sourceAnchor": null,
+      "anchorVideoId": "",
+      "note": {
+        "en": "Apple names this song and artist in the film's own YouTube description. That names the track, not the cut the film uses, so the cue is not cleared.",
+        "zh": "Apple 在这支影片的 YouTube 说明里写明了这首歌和艺人。这只确认了曲目，不能证明影片用的是哪一段，所以乐段仍未核准。"
+      },
+      "enabled": false,
+      "questionSound": {
+        "provider": "preview",
+        "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7b/0a/0c/7b0a0cb4-2d64-336d-d096-22b0ad996526/mzaf_10004415885496719641.plus.aac.p.m4a"
+      },
+      "knowledgeGroup": "OMT-110",
+      "excludedAnswerLabels": [
+        "iPhone 18 Pro Max",
+        "iPhone 18 Pro"
       ]
     }
   ]

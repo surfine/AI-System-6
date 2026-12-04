@@ -2,6 +2,7 @@
 // hover and focus states, across the classic and liquid-glass themes.
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { windowSource } from "../helpers/desk-source.mjs";
 
 const test = createFeatureTest("interaction-controls");
 const foundation = read("styles/00-foundation.css");
@@ -130,7 +131,7 @@ test.assertIncludes(windows, "--btn-bg: var(--btn-active-bg)", "Classic active b
 test.assertIncludes(windows, '.btn[data-loading="true"]::after', "Busy buttons preserve their original label box and paint status in a separate layer");
 test.assertIncludes(windows, '.btn[data-loading="true"] > * {\n  visibility: hidden;\n}', "The idle label of a busy button is hidden by visibility, which the disabled and theme rules cannot re-ink");
 test.assertNotMatches(windows, /\.btn\[data-loading="true"\] \{[^}]*color: transparent/, "Busy buttons never hide their idle label with transparent ink, which later disabled rules overrode into a double label");
-test.assertIncludes(app, "function wrapControlIdleLabel(control)", "Busy controls wrap bare label text so the busy rule has an element to hide");
+test.assertMatches(app, /\bfunction wrapControlIdleLabel\(\s*control\s*\)/, "Busy controls wrap bare label text so the busy rule has an element to hide");
 test.assertIncludes(app, "unwrapControlIdleLabel(control)", "Controls give their plain label text back when the run ends");
 test.assertIncludes(windows, ".btn:focus-visible", "Button focus remains visible independently of hover and selection");
 test.assertIncludes(windows, ".system-select-option:not(.is-selected):hover", "System Select hover cannot erase its committed selection");
@@ -249,7 +250,7 @@ test.assertIncludes(app, "handleSystemSelectTypeahead", "System Select supports 
 test.assertIncludes(app, "syncRovingTabStops", "Related tabs share roving focus");
 test.assertIncludes(app, 'control.setAttribute("aria-busy", "true")', "Busy controls expose their live state");
 test.assertIncludes(boot, "initSharedControlBehaviors()", "Shared keyboard behavior is installed during boot");
-test.assertIncludes(persistenceStatus, "setControlLoading(loadModelButton, true", "Control Panel model loading uses the shared stable-width busy state");
+test.assertIncludes(windowSource("app/windows/control-panel.js"), "setControlLoading(loadModelButton, true", "Control Panel model loading uses the shared stable-width busy state");
 test.assertIncludes(cloudModel, "setControlLoading(cloudCheckBtn, true", "Cloud connection uses the shared busy state");
 test.assertIncludes(html, 'id="search-provider" aria-labelledby="chooser-search-title"', "Chooser System Select is labelled by its field heading");
 
@@ -258,8 +259,8 @@ test.assertIncludes(html, 'id="search-provider" aria-labelledby="chooser-search-
 // must never reach the clipboard. Documents and fields stay selectable.
 test.assertMatches(
   foundation,
-  /button,\s*\[role="button"\],\s*label,\s*\.menu-bar,\s*\.writing-spine-panel,\s*\.desktop-icon,\s*\.details-bar,\s*\.finder-list-header\s*\{\s*user-select: none;/,
-  "Controls, labels, desk icons, the Writing Flow strip and status strips are not selectable text"
+  /button,\s*\[role="button"\],\s*label,\s*\.title-bar,\s*\[role="menu"\],\s*\[role="menuitem"\],\s*\[role="tab"\],\s*\[role="toolbar"\],\s*\.menu-bar,\s*\.writing-spine-panel,\s*\.desktop-icon,\s*\.details-bar,\s*\.finder-list-header\s*\{\s*user-select: none;/,
+  "Controls, labels, window titles, menus, tabs, toolbars, desk icons, the Writing Flow strip and status strips are not selectable text"
 );
 test.assertMatches(
   foundation,

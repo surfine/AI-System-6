@@ -18,6 +18,7 @@
 //
 // Usage: node tooling/build-drawing-board-tokens.mjs [--check]
 
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -53,7 +54,7 @@ function swapColours(text) {
 }
 
 function platinumTokenBlock() {
-  const css = readFileSync(PLATINUM, "utf8");
+  const css = readSource(PLATINUM, "utf8");
   const start = css.indexOf('html[data-lineage~="platinum"],\nbody[data-lineage~="platinum"] {');
   if (start < 0) throw new Error("Platinum token block not found");
   const open = css.indexOf("{", start);
@@ -101,7 +102,7 @@ function derive() {
   return lines;
 }
 
-const current = readFileSync(TARGET, "utf8");
+const current = readSource(TARGET, "utf8");
 const from = current.indexOf(BEGIN);
 const to = current.indexOf(END);
 if (from < 0 || to < 0) throw new Error(`${TARGET} has no derived-token markers`);
@@ -110,9 +111,9 @@ const next = `${current.slice(0, from + BEGIN.length)}\n${derived.join("\n")}\n$
 const desktop = join(root, "apps/desktop");
 const caps = [...derivedCaps].map((file) => ({
   path: join(desktop, CAP_TO, file),
-  svg: swapColours(readFileSync(join(desktop, CAP_FROM, file), "utf8")),
+  svg: swapColours(readSource(join(desktop, CAP_FROM, file), "utf8")),
 }));
-const staleCaps = caps.filter((cap) => !existsSync(cap.path) || readFileSync(cap.path, "utf8") !== cap.svg);
+const staleCaps = caps.filter((cap) => !sourceExists(cap.path) || readSource(cap.path, "utf8") !== cap.svg);
 if (process.argv.includes("--check")) {
   if (next !== current || staleCaps.length) {
     console.error("NO  Drawing Board's derived tokens are stale; run node tooling/build-drawing-board-tokens.mjs");

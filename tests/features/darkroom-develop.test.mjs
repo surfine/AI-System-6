@@ -5,6 +5,7 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("darkroom-develop");
 const source = read("app/core/darkroom-develop.js");
@@ -17,8 +18,8 @@ test.assertNotIncludes(source, "t(\"", "the develop model never touches translat
 
 const context = vm.createContext({ window: {}, structuredClone })
 installTrBridge(context);;
-vm.runInContext(read("app/core/word-diff.js"), context);
-vm.runInContext(source, context);
+// The real modules, in a bare world with no page; what they import from other desk modules is this world's globals.
+vm.runInContext(await compileDeskStubbedIife(["app/core/word-diff.ts", "app/core/darkroom-develop.ts"]), context);
 const D = context.window.AISystem6DarkroomDevelop;
 
 // ---- Who may write: the decision table ------------------------------------------------

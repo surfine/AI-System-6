@@ -72,8 +72,8 @@ const hkrr = read("app/features/hkrr-review.js");
 const handoff = read("app/features/mingming-handoff-review.js");
 
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     projects.length = 0;

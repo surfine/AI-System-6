@@ -1,3 +1,4 @@
+import { readSource } from "./desk-source.mjs";
 import { globSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 
@@ -39,13 +40,13 @@ export function packagedAssetSet({ repoRoot, patterns }) {
 /** @returns {{ fonts: string[], failures: string[] }} */
 export function fontCoverageReport({ repoRoot, patterns } = {}) {
   const manifestPatterns = patterns
-    ?? JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8")).macPackagedAssets?.assets
+    ?? JSON.parse(readSource(join(repoRoot, "package.json"), "utf8")).macPackagedAssets?.assets
     ?? [];
   const packaged = packagedAssetSet({ repoRoot, patterns: manifestPatterns });
   const failures = [];
   const fonts = new Map();
   for (const stylesheet of globSync("apps/desktop/styles*.css", { cwd: repoRoot })) {
-    const source = readFileSync(join(repoRoot, stylesheet), "utf8");
+    const source = readSource(join(repoRoot, stylesheet), "utf8");
     for (const match of source.matchAll(/url\(\s*(['"]?)([^)'"]*fonts\/[^)'"]+)\1\s*\)/gi)) {
       const url = match[2].split(/[?#]/)[0].replace(/^(?:\.{1,2}\/)+/, "");
       const repositoryMapping = repositoryPrefixes.find(({ url: prefix }) => url.startsWith(prefix));

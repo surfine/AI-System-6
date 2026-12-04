@@ -20,6 +20,7 @@ import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 import { loadScripts, makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("clioworks-n14-roundtrip");
 process.env.TZ = "UTC"; // the codec reads local clock fields (zip stamps)
@@ -28,9 +29,13 @@ process.env.TZ = "UTC"; // the codec reads local clock fields (zip stamps)
 // The send path loads the engine and word-export.js before it builds anything;
 // the contract loads exactly that pair.
 const deskCtx = makeContext();
-loadScripts(deskCtx, ["app/vendor/clioworks-v3/manuscript-roundtrip.js", "app/features/word-export.js"]);
+loadScripts(deskCtx, ["app/vendor/clioworks-v3/manuscript-roundtrip.js"]);
 const RT = deskCtx.AISystem6ManuscriptRoundTrip;
-const word = deskCtx.AISystem6WordExport;
+// word-export is a real module: the booted desk loads it the way the send path does.
+const uiDesk = await createAppBoot();
+await uiDesk.settleBoot();
+await uiDesk.run("window.AISystem6LazyLoader.ensureWordExportModule()");
+const word = await uiDesk.run("window.AISystem6WordExport");
 test.assert(!!RT && typeof RT.planSendReview === "function", "the round-trip engine installs its API in a bare VM");
 test.assert(!!word && typeof word.buildWordDocumentPackage === "function", "word-export installs beside it, as the send path loads it");
 test.assert(Object.isFrozen(RT), "the engine API is frozen — N8 takes it as it stands");
@@ -220,14 +225,12 @@ test.assert(RTq.summarizeReturn(RTq.alignParagraphs(
 )).removed === 1, "a paragraph the reviewer dropped counts as removed");
 
 // --- 5. the loader's own order: engine first, UI installs its mark -------------
-const uiCtx = makeContext();
-loadScripts(uiCtx, ["app/vendor/clioworks-v3/manuscript-roundtrip.js", "app/features/manuscript-roundtrip.js"]);
+await uiDesk.run("window.AISystem6EnsureManuscriptRoundTripModule()");
 test.assert(
-  vm.runInContext(
+  uiDesk.run(
     "typeof AISystem6ManuscriptRoundTripUI.openSendReview === 'function'"
     + " && typeof AISystem6ManuscriptRoundTripUI.openReturnImport === 'function'"
-    + " && AISystem6ManuscriptRoundTripUILoaded === true",
-    uiCtx
+    + " && AISystem6ManuscriptRoundTripUILoaded === true"
   ),
   "the UI module installs openSendReview/openReturnImport and its own Loaded mark"
 );

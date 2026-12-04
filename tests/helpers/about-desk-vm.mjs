@@ -5,10 +5,10 @@
 // The page world has no network and opens no tabs, so the two doors that leave the desk are
 // recorders: `window.open` (every link that leaves for the writer's own browser) and `fetch` (the
 // star count). Both are names the real page has. Everything else is the desk's own code.
-import { createAppBootVm } from "./app-boot-vm.mjs";
+import { createAppBoot } from "./app-boot.mjs";
 
 export async function bootAboutDesk() {
-  const vm = createAppBootVm();
+  const vm = await createAppBoot();
   await vm.settleBoot();
   await vm.run("windowRegistry.about.lazy.ensure()");
   await vm.settleBoot();
@@ -19,9 +19,17 @@ export async function bootAboutDesk() {
     window.__fetchAnswer = () => Promise.reject(new Error("offline"));
     window.__fetches = [];
     window.fetch = (...args) => { window.__fetches.push(args); return window.__fetchAnswer(...args); };
+    // Every message the status line is told, in order: the one element moves between
+    // window strips, so each write to it is recorded.
     window.__statuses = [];
-    var __realSetStatus = setStatus;
-    setStatus = (...args) => { window.__statuses.push(String(args[0])); return __realSetStatus(...args); };
+    {
+      let text = statusEl.textContent;
+      Object.defineProperty(statusEl, "textContent", {
+        configurable: true,
+        get: () => text,
+        set: (value) => { text = String(value); if (text) window.__statuses.push(text); },
+      });
+    }
   `);
   const win = () => vm.document.querySelector('[data-window="about"]');
   const all = (selector) => [...win().querySelectorAll(selector)];

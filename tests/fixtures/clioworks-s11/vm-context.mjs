@@ -4,13 +4,14 @@
 // so each codec gets its own context.
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { bundleDeskModule, readSource } from "../../helpers/desk-source.mjs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { installDeskStateBridge } from "../../helpers/desk-state-bridge.mjs";
 import { installTrBridge } from "../../helpers/i18n-bridge.mjs";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "apps", "desktop");
-export const readApp = (path) => readFileSync(join(desktop, path), "utf8");
+export const readApp = (path) => readSource(join(desktop, path), "utf8");
 
 const REAL_LAZY_LOADERS = (() => {
   const config = readApp("app/core/config.js");
@@ -66,25 +67,28 @@ export function makeContext() {
 }
 
 // The windows that moved to TypeScript (stack plan P3) install from their own
-// lazy bundle (packages/desk-islands/bundles.mjs); a world that loads one loads
-// its bundle first, the way the desk's loader does. The Preact runtime rides the
-// boot bundle on the page, so it is here too.
+// lazy chunk (apps/desktop/app/windows/apps); a world that loads one loads
+// that entry first, the way the desk's loader does. The entry is the real
+// module with its window's own parts and Preact (tests/helpers/desk-source.mjs
+// bundleDeskModule); its other desk imports are the world's globals. The five
+// entries compile once here (a few tens of milliseconds) so loadScripts stays
+// synchronous.
 const INSTALLERS = new Map([
-  ["app/features/clio-write.js", "app/islands/desk-clio-write.js"],
-  ["app/features/clio-project-window.js", "app/islands/desk-clio-project.js"],
-  ["app/features/cliotalk-agent.js", "app/islands/desk-cliotalk-agent.js"],
-  ["app/features/cliotalk-shell.js", "app/islands/desk-cliotalk-shell.js"],
-  ["app/features/cliotalk-agent-cloud.js", "app/islands/desk-cliotalk-cloud.js"],
+  ["app/features/clio-write.js", "app/windows/apps/clio-write.ts"],
+  ["app/features/clio-project-window.js", "app/windows/apps/clio-project.ts"],
+  ["app/features/cliotalk-agent.js", "app/windows/apps/cliotalk-agent.ts"],
+  ["app/features/cliotalk-shell.js", "app/windows/apps/cliotalk-shell.ts"],
+  ["app/features/cliotalk-agent-cloud.js", "app/windows/apps/cliotalk-cloud.ts"],
 ]);
+const INSTALLER_CODE = new Map(await Promise.all([...new Set(INSTALLERS.values())].map(async (entry) => [entry, await bundleDeskModule(entry)])));
 
 export function loadScripts(context, paths) {
   context.__loadedDeskBundles ||= new Set();
   for (const path of paths) {
     const bundle = INSTALLERS.get(path);
     if (bundle) {
-      if (!context.AISystem6Preact) vm.runInContext(readApp("app/islands/desk-runtime.js"), context, { filename: "app/islands/desk-runtime.js" });
       if (!context.__loadedDeskBundles.has(bundle)) {
-        vm.runInContext(readApp(bundle), context, { filename: bundle });
+        vm.runInContext(INSTALLER_CODE.get(bundle), context, { filename: bundle });
         context.__loadedDeskBundles.add(bundle);
       }
     }

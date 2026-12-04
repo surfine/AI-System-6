@@ -13,6 +13,7 @@
 // Output (default output/readme-shots/<app id>/<window>-<appearance>.png)
 // and shots.log beside them.
 
+import { readSource } from "../lib/desk-source.mjs";
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright";
@@ -124,7 +125,7 @@ let failures = 0;
 try {
   for (const id of apps) {
     let manifest;
-    try { manifest = JSON.parse(readFileSync(join(appsDir, id, "app.manifest.json"), "utf8")); } catch { continue; }
+    try { manifest = JSON.parse(readSource(join(appsDir, id, "app.manifest.json"), "utf8")); } catch { continue; }
     mkdirSync(join(out, id), { recursive: true });
     for (const cell of CELLS) {
       for (const win of manifest.windows || []) {

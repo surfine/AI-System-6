@@ -14,7 +14,8 @@
 // mutation is restored in a `finally` whether the assertions passed or not.
 
 import { spawnSync } from "node:child_process";
-import { readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { rmSync, statSync, writeFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -64,7 +65,7 @@ function runEntryDirectly() {
 
 const originals = new Map();
 const remember = (relativePath) => {
-  if (!originals.has(relativePath)) originals.set(relativePath, readFileSync(path.join(root, relativePath)));
+  if (!originals.has(relativePath)) originals.set(relativePath, readSource(path.join(root, relativePath)));
 };
 const restore = (relativePath) => {
   const bytes = originals.get(relativePath);
@@ -78,14 +79,14 @@ try {
   assert(first.complete, "the entry runs every declared step to completion");
   assert(first.steps.size >= 6, `the entry reports each step (${[...first.steps.keys()].join(", ")})`);
 
-  const digestBefore = readFileSync(path.join(root, VENDOR_OUTPUT));
+  const digestBefore = readSource(path.join(root, VENDOR_OUTPUT));
   const second = runEntry();
   assert(
     [...second.steps.values()].every((mode) => mode === "cached"),
     `a second run with no input change repackages nothing (${[...second.steps].map(([name, mode]) => `${name}:${mode}`).join(", ")})`
   );
   assert(
-    readFileSync(path.join(root, VENDOR_OUTPUT)).equals(digestBefore),
+    readSource(path.join(root, VENDOR_OUTPUT)).equals(digestBefore),
     "and leaves the artifacts byte-for-byte as they were"
   );
 
@@ -109,7 +110,7 @@ try {
   //    packages/cmf-studio now and the entry no longer carries it, so the
   //    assertion covers every step the entry reports instead of one name.
   remember(STYLE);
-  writeFileSync(path.join(root, STYLE), `${readFileSync(path.join(root, STYLE), "utf8")}\n/* build-entry-cache probe */\n`);
+  writeFileSync(path.join(root, STYLE), `${readSource(path.join(root, STYLE), "utf8")}\n/* build-entry-cache probe */\n`);
   const afterStyle = runEntry();
   const repackaged = [...afterStyle.steps].filter(([, mode]) => mode !== "cached");
   assert(
@@ -124,13 +125,13 @@ try {
   rmSync(path.join(root, VENDOR_OUTPUT));
   const afterDelete = runEntry();
   assert(afterDelete.steps.get("embed-vendor") === "ran", "a deleted vendor output is rebuilt");
-  const rebuilt = readFileSync(path.join(root, VENDOR_OUTPUT));
+  const rebuilt = readSource(path.join(root, VENDOR_OUTPUT));
   assert(rebuilt.equals(digestBefore), "and comes back byte-for-byte identical");
   assert(statSync(path.join(root, VENDOR_OUTPUT)).mtimeMs >= created, "the file is really there again");
 
   // 4. A changed generator input invalidates the step that reads it.
   remember(GENERATOR);
-  writeFileSync(path.join(root, GENERATOR), `${readFileSync(path.join(root, GENERATOR), "utf8")}\n// build-entry-cache probe\n`);
+  writeFileSync(path.join(root, GENERATOR), `${readSource(path.join(root, GENERATOR), "utf8")}\n// build-entry-cache probe\n`);
   const afterInput = runEntry();
   assert(afterInput.steps.get("embed-vendor") === "ran", "a changed generator invalidates its own step");
   // The whole tooling tree is conservatively an input of every step — it carries
@@ -139,7 +140,7 @@ try {
   // is that the artifact is what it was: invalidation is not a licence to
   // produce different bytes.
   assert(
-    readFileSync(path.join(root, VENDOR_OUTPUT)).equals(digestBefore),
+    readSource(path.join(root, VENDOR_OUTPUT)).equals(digestBefore),
     "and the rebuilt artifact is byte-for-byte what it was"
   );
   restore(GENERATOR);
@@ -153,7 +154,7 @@ try {
   // Only the files this test touched are checked: the working tree is allowed to
   // hold other work in progress.
   for (const [relativePath, bytes] of originals) {
-    if (!readFileSync(path.join(root, relativePath)).equals(bytes)) {
+    if (!readSource(path.join(root, relativePath)).equals(bytes)) {
       console.error(`the check did not put ${relativePath} back`);
       failures = 1;
     }

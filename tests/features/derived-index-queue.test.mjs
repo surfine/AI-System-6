@@ -3,7 +3,7 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("derived-index-queue");
-const runtime = require("../../apps/desktop/app/shared/derived-index-runtime.js");
+const runtime = require("../../apps/desktop/app/shared/derived-index-runtime.ts");
 
 const source = {
   projectId: "project-a",
@@ -79,7 +79,7 @@ test.assert(!removed.state.sources[key], "deleted committed sources are pruned f
 // characters holds a ready, empty chunk product; the next sync derives it again
 // even though its content is unchanged. A long source with chunks is left alone.
 {
-  const retrieval = require("../../apps/desktop/app/shared/retrieval-runtime.js");
+  const retrieval = require("../../apps/desktop/app/shared/retrieval-runtime.ts");
   const shortSource = { ...source, sourceId: "short-note", content: "A short walk note." };
   const shortKey = runtime.sourceKey(shortSource);
   let state = runtime.synchronizeDerivedSources(null, [shortSource], { now: "2026-07-30T00:01:00.000Z" }).state;
@@ -174,7 +174,7 @@ test.assertNotMatches(queueSource, /notificationSources \+= synchronized\.change
 const persistenceSource = read("app/core/persistence-status.js");
 test.assertMatches(
   queueSource,
-  /function updateDerivedIndexNotification\(messageKey, messageArgs, state\) \{/,
+  /function updateDerivedIndexNotification\(messageKey\s*, messageArgs\s*, state\s*\) \{/,
   "the notification helper takes a translation key + args, not a pre-rendered string"
 );
 test.assertIncludes(
@@ -187,9 +187,9 @@ test.assertNotMatches(
   /updateDerivedIndexNotification\(\s*t\(/,
   "no call site pre-renders the message before handing it to the notification helper"
 );
-test.assertIncludes(
+test.assertMatches(
   persistenceSource,
-  "function renderSystemNotificationText(item)",
+  /function renderSystemNotificationText\(item\s*\)/,
   "the Notification Center owns one function that decides how a notification's text is drawn"
 );
 test.assertMatches(
@@ -207,8 +207,8 @@ test.assertMatches(
   // The Notification Center window draws a keyed notification from its key, in the language current
   // when the list is drawn: pushed in English, read after a switch to Chinese, the message and the
   // button beside it are both Chinese, not the English snapshots stored at push time.
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const desk = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const desk = await createAppBoot();
   await desk.settleBoot();
   desk.run(`pushSystemNotification(tr("first_work_backup_reminder"), { messageKey: "first_work_backup_reminder", state: "saved", actionId: "export-project-backup", actionLabelKey: "export_project_backup" })`);
   // The window rides the lazy small-windows bundle; opening it loads and draws it.
@@ -238,9 +238,9 @@ test.assertMatches(
 // The label follows the message exactly -- a key drawn at DRAW time, the
 // stored rendered label kept only as the fallback for a record that predates
 // the field, and t("open") as the last resort for a message naming no label.
-test.assertIncludes(
+test.assertMatches(
   persistenceSource,
-  "function renderSystemNotificationActionLabel(item)",
+  /function renderSystemNotificationActionLabel\(item\s*\)/,
   "the Notification Center owns one function that decides how a notification's button is labelled"
 );
 test.assertMatches(
@@ -290,7 +290,7 @@ test.assertMatches(
 );
 test.assertMatches(
   queueModuleSource,
-  /let browserEmbeddingPreloadScheduled = false;\s*\n(function [\s\S]*)?function scheduleBrowserEmbeddingPreload\(\) \{\s*\n\s*if \(browserEmbeddingPreloadScheduled\) return;/,
+  /let browserEmbeddingPreloadScheduled = false;\s*\n((?:export )?function [\s\S]*)?(?:export )?function scheduleBrowserEmbeddingPreload\(\) \{\s*\n\s*if \(browserEmbeddingPreloadScheduled\) return;/,
   "the warm-up schedules itself once, not per queue run"
 );
 

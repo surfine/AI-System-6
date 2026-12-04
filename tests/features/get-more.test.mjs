@@ -14,6 +14,7 @@ import { installActionsBridge } from "../helpers/actions-bridge.mjs";
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { bundleDeskModule, readSource, sourceExists } from "../helpers/desk-source.mjs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,6 +29,14 @@ import { scanAppTree } from "../../packages/ais6-app/src/boundary.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("get-more");
+
+// The desk modules these worlds run are the real ES modules, compiled once; each world gets them with
+// the desk's other modules left to the names the world supplies.
+const deskModuleCode = new Map(await Promise.all(["app/core/desk-globals.ts", "app/features/extracted-apps.ts", "app/features/get-more.ts", "app/core/launch-intent.ts"]
+  .map(async (path) => [path, `${await bundleDeskModule(path)}\nObject.assign(globalThis, __deskModule);`])));
+function runDeskModules(context, ...paths) {
+  for (const path of ["app/core/desk-globals.ts", ...paths]) vm.runInContext(deskModuleCode.get(path), context, { filename: path });
+}
 
 const SRC_ROOT = tmpdir();
 const scratch = mkdtempSync(join(SRC_ROOT, "get-more-test-"));
@@ -70,8 +79,8 @@ function appTree(dir, { id = "word-count", windowName = "wordCount", capabilitie
   writeFileSync(join(dir, "app.manifest.json"), JSON.stringify(manifest, null, 2));
   writeFileSync(join(dir, "index.html"), "<!doctype html><title>Word Count</title>");
   if (bridge) {
-    writeFileSync(join(dir, "ais6-bridge.js"), readFileSync(join(root, "packages/app-kit/ais6-bridge.js")));
-    writeFileSync(join(dir, "kit.css"), readFileSync(join(root, "packages/app-kit/kit.css")));
+    writeFileSync(join(dir, "ais6-bridge.js"), readSource(join(root, "packages/app-kit/ais6-bridge.js")));
+    writeFileSync(join(dir, "kit.css"), readSource(join(root, "packages/app-kit/kit.css")));
   }
   return dir;
 }
@@ -259,7 +268,7 @@ catalogState.catalog = { catalogVersion: 1, apps: [catalogEntry()] };
   test.assert(record && record.source === "catalog" && record.capabilities.join(",") === "state",
     "installed.json records the catalogue source and only the approved capability");
   test.assert(/^[a-f0-9]{64}$/.test(String(record.sha256 || "")), "installed.json records the tree's SHA-256");
-  test.assert(existsSync(join(userApps, "word-count", "app.manifest.json")), "the tree moved into the user apps folder");
+  test.assert(sourceExists(join(userApps, "word-count", "app.manifest.json")), "the tree moved into the user apps folder");
 
   const installed = await call(appsRoute.handleAppsInstalled, {});
   const listed = installed.json.apps.find((entry) => entry.id === "word-count");
@@ -362,7 +371,6 @@ catalogState.catalog = { catalogVersion: 1, apps: [catalogEntry()] };
 // ---- the desk: an unapproved capability never reaches the bridge ----------
 
 {
-  const source = readFileSync(join(root, "apps/desktop/app/features/extracted-apps.js"), "utf8");
   const element = (tag) => {
     const el = {
       tag, attrs: {}, children: [], classes: new Set(), style: { setProperty() {} }, textContent: "", className: "",
@@ -419,7 +427,7 @@ installTrBridge(ctx);;
     importLegacyState: async () => null, importLegacySources: async () => null, importLegacyStores: async () => null, broadcastLanguage() {},
     attach: (options) => { captured.push(options); return { status: "ready", suspend: async () => ({}), resume: async () => {}, dispose: async () => {}, menuState: () => ({}), commandAvailable: () => false, commandChecked: () => false, command: async () => ({ handled: false }) }; },
   };
-  vm.runInContext(source, ctx);
+  runDeskModules(ctx, "app/features/extracted-apps.ts");
   const frames = ctx.AISystem6AppFrames;
   await frames.ensure("wordCount");
   win.classes.delete("is-hidden");
@@ -581,7 +589,7 @@ function deskHarness({ publicDeployment = false } = {}) {
   context.window = context;
   installActionsBridge(context);
   installHttpApiOrigin(context);
-  vm.runInContext(readFileSync(join(root, "apps/desktop/app/features/get-more.js"), "utf8"), context);
+  runDeskModules(context, "app/features/get-more.ts");
   return {
     context, grid, win, count, posted, actions, approvals, fetched, confirmButton, cancelButton, sheet, localListeners,
     async render() { await context.AISystem6GetMore.render(win, grid); },
@@ -690,10 +698,10 @@ function deskHarness({ publicDeployment = false } = {}) {
     `the hostile fixture passes every desk check a local install runs${problems.length ? ` (${problems.join(" / ")})` : ""}`);
   test.assert(scanAppTree(dir).length === 0,
     "the hostile fixture passes the bridge-only source scan: its property names are built at run time, as a hostile author would");
-  test.assert(existsSync(join(dir, "app.manifest.json")) && existsSync(join(dir, "ais6-bridge.js")) && existsSync(join(dir, "index.html")),
+  test.assert(sourceExists(join(dir, "app.manifest.json")) && sourceExists(join(dir, "ais6-bridge.js")) && sourceExists(join(dir, "index.html")),
     "the hostile fixture is a built tree with a manifest, the kit and a page");
-  test.assert(readFileSync(join(dir, "ais6-bridge.js")).equals(readFileSync(join(root, "packages/app-kit/ais6-bridge.js")))
-    && readFileSync(join(dir, "kit.css")).equals(readFileSync(join(root, "packages/app-kit/kit.css"))),
+  test.assert(readSource(join(dir, "ais6-bridge.js")).equals(readSource(join(root, "packages/app-kit/ais6-bridge.js")))
+    && readSource(join(dir, "kit.css")).equals(readSource(join(root, "packages/app-kit/kit.css"))),
   "the hostile fixture carries the current kit byte for byte");
 }
 
@@ -761,7 +769,7 @@ installTrBridge(ctx);;
         return { status: "ready", suspend: async () => ({}), resume: async () => {}, dispose: async () => {}, menuState: () => ({}), commandAvailable: () => false, commandChecked: () => false, command: async () => ({ handled: false }) };
       },
     };
-    vm.runInContext(readFileSync(join(root, "apps/desktop/app/features/extracted-apps.js"), "utf8"), ctx);
+    runDeskModules(ctx, "app/features/extracted-apps.ts");
     await ctx.AISystem6AppFrames.ensure(windowName);
     win.classes.delete("is-hidden");
     fire();
@@ -909,13 +917,13 @@ installTrBridge(ctx);;
 {
   const lockPath = join(root, "apps/desktop/apps.lock.json");
   const sourcesPath = join(root, "packages/app-kit/catalog-sources.json");
-  const lock = JSON.parse(readFileSync(lockPath, "utf8"));
-  const sources = JSON.parse(readFileSync(sourcesPath, "utf8"));
-  const catalog = JSON.parse(readFileSync(join(root, "site/sdk/catalog.json"), "utf8"));
+  const lock = JSON.parse(readSource(lockPath, "utf8"));
+  const sources = JSON.parse(readSource(sourcesPath, "utf8"));
+  const catalog = JSON.parse(readSource(join(root, "site/sdk/catalog.json"), "utf8"));
 
   const pinned = lock.apps.filter((entry) => entry.tag);
   const missing = pinned.filter((entry) => !sources.apps.some((source) => source.id === entry.id));
-  test.assert(pinned.length === 11 && missing.length === 0,
+  test.assert(pinned.length === 12 && missing.length === 0,
     `every pinned app is in the catalogue${missing.length ? ` (missing: ${missing.map((entry) => entry.id).join(", ")})` : ""}`);
   const unpinned = catalog.apps.filter((app) => app.builtIn && !lock.apps.some((entry) => entry.id === app.id));
   test.assert(unpinned.length === 0, `every catalogue built-in is still pinned${unpinned.length ? ` (${unpinned.map((app) => app.id).join(", ")})` : ""}`);
@@ -946,8 +954,8 @@ installTrBridge(ctx);;
   }
 
   const check = spawnSync(process.execPath, [join(root, "tooling/sdk/build-catalog.mjs"), "--check"], { encoding: "utf8" });
-  test.assert(check.status === 0 && /12 apps/.test(String(check.stdout || "")),
-    `build-catalog --check passes with the twelve apps, eight built in and four to install (${String(check.stdout || check.stderr).trim()})`);
+  test.assert(check.status === 0 && /13 apps/.test(String(check.stdout || "")),
+    `build-catalog --check passes with the thirteen apps, nine built in and four to install (${String(check.stdout || check.stderr).trim()})`);
 }
 
 // ---- the public profile refuses every install route ----------------------
@@ -991,8 +999,8 @@ installTrBridge(ctx);;
 // The Mac app ships the server from a payload, not the repository: every
 // folder the Get More route requires outside apps/server must be copied there.
 {
-  const route = readFileSync(join(root, "apps/server/server/routes/apps.js"), "utf8");
-  const payload = readFileSync(join(root, "tooling/build-mac-server-payload.mjs"), "utf8");
+  const route = readSource(join(root, "apps/server/server/routes/apps.js"), "utf8");
+  const payload = readSource(join(root, "tooling/build-mac-server-payload.mjs"), "utf8");
   const copied = /for \(const relative of \[([^\]]+)\]\)/.exec(payload)?.[1].match(/"([^"]+)"/g)?.map((entry) => entry.slice(1, -1)) || [];
   const outside = [...route.matchAll(/require\("((?:\.\.\/){4}[^"]+)"\)/g)].map((match) => match[1].replace(/^(?:\.\.\/){4}/, ""));
   const missing = outside.filter((rel) => !copied.some((dir) => rel === dir || rel.startsWith(`${dir}/`)));
@@ -1021,24 +1029,24 @@ installTrBridge(ctx);;
   const fetchImpl = async () => { downloads += 1; return { ok: true, status: 200, arrayBuffer: async () => cleanZip.buffer.slice(cleanZip.byteOffset, cleanZip.byteOffset + cleanZip.length) }; };
   const output = join(work, "pages");
   const hostedApps = await hostCatalogApps({ output, catalogPath, cacheDir: join(work, "cache"), fetchImpl, log: () => {} });
-  test.assert(hostedApps.length === 1 && hostedApps[0].id === "word-count" && existsSync(join(output, "apps/word-count/index.html")),
+  test.assert(hostedApps.length === 1 && hostedApps[0].id === "word-count" && sourceExists(join(output, "apps/word-count/index.html")),
     "the Pages build serves an installable catalogue app from /apps/<id>/ and leaves the built-ins alone");
-  const hostedTable = JSON.parse(readFileSync(join(output, "apps/hosted.json"), "utf8"));
+  const hostedTable = JSON.parse(readSource(join(output, "apps/hosted.json"), "utf8"));
   test.assert(hostedTable.hostedVersion === 1 && hostedTable.apps[0].windows[0]?.window && hostedTable.apps[0].capabilities.includes("state") && hostedTable.apps[0].source === "catalog",
     "apps/hosted.json carries the window and capability facts the desk's admission rows need");
-  const policies = JSON.parse(readFileSync(join(output, "apps/frame-policies.json"), "utf8")).apps;
+  const policies = JSON.parse(readSource(join(output, "apps/frame-policies.json"), "utf8")).apps;
   test.assert(HOSTED_POLICY === USER_APP_POLICY && policies["word-count"].csp === USER_APP_POLICY && policies["word-count"].sandboxed === true,
     "a hosted app gets the sandboxed policy the local desk sends for an installed app, word for word");
   test.assert(policies.doom?.csp.includes("frame-ancestors 'self'") && !policies.doom.sandboxed && policies._kit?.shared === true,
     "every built-in is in the framed-policy table with its lock policy, and the kit is marked shared");
 
   await hostCatalogApps({ output: join(work, "pages-2"), catalogPath, cacheDir: join(work, "cache"), fetchImpl: async () => { throw new Error("offline"); }, log: () => {} });
-  test.assert(downloads === 1 && existsSync(join(work, "pages-2/apps/word-count/app.manifest.json")),
+  test.assert(downloads === 1 && sourceExists(join(work, "pages-2/apps/word-count/app.manifest.json")),
     "a second build takes the verified zip from the hash-named cache, with no network");
 
   writeFileSync(catalogPath, JSON.stringify(entry("0".repeat(64))));
   const refused = await hostCatalogApps({ output: join(work, "pages-3"), catalogPath, cacheDir: join(work, "cache-3"), fetchImpl, log: () => {} }).then(() => "", (error) => String(error.message));
-  test.assert(/SHA-256/.test(refused) && !existsSync(join(work, "pages-3/apps/word-count")),
+  test.assert(/SHA-256/.test(refused) && !sourceExists(join(work, "pages-3/apps/word-count")),
     `a download that does not match the catalogue's hash stops the build and hosts nothing (${refused})`);
 
   // The Pages middleware stamps the table's policy over the blanket denial.
@@ -1073,7 +1081,7 @@ installTrBridge(ctx);;
   const intentContext = vm.createContext({ URLSearchParams })
 installTrBridge(intentContext);;
   intentContext.window = intentContext;
-  vm.runInContext(readFileSync(join(root, "apps/desktop/app/core/launch-intent.js"), "utf8"), intentContext);
+  runDeskModules(intentContext, "app/core/launch-intent.ts");
   const parsed = (search) => intentContext.AISystem6LaunchIntent.parse(search);
   test.assert(parsed("?launch=word-count").get === "word-count" && parsed("?launch=word-count").launch === null,
     "?launch=<id> for an app that is not built in is a get intent, not a launch command");

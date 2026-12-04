@@ -2,7 +2,7 @@
   "mutations": [
     {
       "id": "wensi-row-title-class",
-      "file": "apps/desktop/app/islands/desk-wensi-quanyong.js",
+      "file": "apps/desktop/app/windows/apps/wensi-quanyong.js",
       "from": "wensi-row-title",
       "to": "wensi-row-titlez",
       "test": "node tests/features/wensi-b-behavior.test.mjs",
@@ -10,7 +10,7 @@
     },
     {
       "id": "c7-file-per-all-sites",
-      "file": "apps/desktop/app/islands/desk-wensi-quanyong.js",
+      "file": "apps/desktop/app/windows/apps/wensi-quanyong.js",
       "all": true,
       "from": "file-per",
       "to": "file-perr",

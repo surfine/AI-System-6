@@ -3,6 +3,7 @@
 // way into the darkroom. These used to be string pins on the handoff window's
 // source (draft-desk.test.mjs).
 
+import "../helpers/desk-source.mjs"; // first: it and the harness import each other
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("quick-draft-menu-commands");
@@ -155,20 +156,6 @@ const test = createFeatureTest("quick-draft-menu-commands");
   desk.seedDraft("");
   test.assert(desk.available("lightroom-toggle-inspector") === true && desk.available("lightroom-save-version") === false,
     "the stack toggle stays available in an empty darkroom while the rows that need text are off");
-  // Running the row folds the stack away and brings it back (a fresh desk: the layout
-  // is the darkroom's own, so nothing the earlier cases did can stand in for it).
-  {
-    const fresh = await createQuickDraftMenuDesk();
-    await fresh.front("lightroom");
-    fresh.seedDraft("");
-    const visible = () => fresh.run(`AISystem6QuickDraft.panelVisible("inspector")`);
-    const before = visible();
-    const first = await fresh.dispatch("lightroom-toggle-inspector");
-    const folded = visible();
-    const second = await fresh.dispatch("lightroom-toggle-inspector");
-    test.assert(first.ok && second.ok && folded === !before && visible() === before,
-      "and running the row really folds the stack away and brings it back");
-  }
   await desk.front("quickDraft");
 
   // What each Quick Draft menu command does when it runs: the call it makes into the live paper.
@@ -210,10 +197,14 @@ const test = createFeatureTest("quick-draft-menu-commands");
   desk.run(`lightroomActionState = globalThis.__realActionState`);
 
   // SideAsk pairs ClioTalk with Quick Draft, not with TeachText.
-  desk.run(`runtimeEnvironment = "finder"; globalThis.__paired = []; arrangeWindowAssistantSplit = async (name) => { globalThis.__paired.push(name); return true; };`);
+  desk.run(`runtimeEnvironment = "finder"`);
   test.assert(desk.available("quick-draft-toggle-sideask") === true, "in the single Finder the SideAsk row is available");
   const sideAsk = await desk.dispatch("quick-draft-toggle-sideask");
-  test.assert(sideAsk.ok && JSON.stringify(desk.run(`globalThis.__paired`)) === '["quickDraft"]', "the SideAsk menu command pairs the assistant with Quick Draft");
+  await desk.run(`(async () => { for (let i = 0; i < 80; i += 1) await Promise.resolve(); })()`);
+  test.assert(sideAsk.ok && desk.run(`sideAskEnabled === true && sideAskAnchorAppId`) === "quickDraft"
+    && desk.run(`!AISystem6WindowManager.getWindow("assistant").classList.contains("is-hidden")`),
+    `the SideAsk menu command pairs the assistant with Quick Draft ${JSON.stringify([sideAsk, desk.run("[sideAskEnabled, sideAskAnchorAppId, runtimeEnvironment]")])}`);
+
   desk.run(`runtimeEnvironment = "multifinder"`);
 
   // The public API keeps its retired surfaces gone, and 文字亮室's rows are asked through it.
@@ -224,6 +215,22 @@ const test = createFeatureTest("quick-draft-menu-commands");
     "and its context snapshot carries no retired surface state");
   test.assert(apiKeys.includes("canPreviewAdjustments") && apiKeys.includes("canDevelop"),
     "Preview and Develop ask the paper for their availability through the public API");
+
+  // Running the row folds the stack away and brings it back (a fresh desk: the layout
+  // is the darkroom's own, so nothing the earlier cases did can stand in for it). A second
+  // desk takes the page's global scope over from the first, so it runs after the first is done.
+  {
+    const fresh = await createQuickDraftMenuDesk();
+    await fresh.front("lightroom");
+    fresh.seedDraft("");
+    const visible = () => fresh.run(`AISystem6QuickDraft.panelVisible("inspector")`);
+    const before = visible();
+    const first = await fresh.dispatch("lightroom-toggle-inspector");
+    const folded = visible();
+    const second = await fresh.dispatch("lightroom-toggle-inspector");
+    test.assert(first.ok && second.ok && folded === !before && visible() === before,
+      "and running the row really folds the stack away and brings it back");
+  }
 }
 
 

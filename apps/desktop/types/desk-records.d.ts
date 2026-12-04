@@ -169,7 +169,7 @@ declare global {
     name?: string;
     createdAt?: string;
     updatedAt?: string;
-    [field: string]: any;
+    [field: string]: unknown;
   }
 
   /** A trashed record: stored under its own `_storageId` (core/persistence-status.js deskRecordIdentity). */
@@ -248,12 +248,29 @@ declare global {
     [field: string]: unknown;
   }
 
-  /** A Project Hard Disk record (features/project-disk.js createProjectRecord). */
+  /** One writing surface's place on the route; a stored one may lack fields. */
+  interface ProjectWritingSurface {
+    type: string;
+    upstream?: string[];
+    downstream?: string[];
+    compactTeachText?: boolean;
+    [field: string]: unknown;
+  }
+
+  /** A Project Hard Disk record (features/project-disk.js createProjectRecord, ensureActiveProject). */
   interface ProjectRecord extends DeskRecord {
     id: string;
-    name?: string;
+    name: string;
     archived?: boolean;
     questionSheet?: string;
+    /** Section titles the Outline last committed (features/project-disk.js). */
+    outlineSections?: string[];
+    /** Each writing surface's place on the route (features/project-disk.js createWritingSurfaceState). */
+    writingSurfaces?: Record<string, ProjectWritingSurface>;
+    reviewComments?: unknown[];
+    sourceRegistry?: { allocations: Record<string, unknown>; nextN: number };
+    docMapCache?: unknown;
+    imageAttachments?: unknown[];
     /** Which of the Question Sheet's two views shows (the window, stack plan P3). */
     questionSheetView?: "page" | "cards";
     outline?: string;
@@ -262,15 +279,49 @@ declare global {
     /** [ISO day, character count] pairs (core/persistence-status.js noteProjectWritingDay). */
     writingDays?: [string, number][];
     manuscriptOwnsDraft?: boolean;
+    /** Linked manuscript scroll position (features/writing-flow.ts saveLinkedManuscriptScrollRatio). */
+    manuscriptViewState?: { scrollRatio?: number; scrollSource?: string; updatedAt?: string; [field: string]: unknown };
     flowState?: Record<string, boolean>;
     /** Where each card sits on the Outline's card board, by section id: view state only (Outline window). */
     outlineCardLayout?: Record<string, { x: number; y: number }>;
+    /** Active TDI tab id per window/instance key (reader, timeMachine, teachtext, docMap). */
+    activeDocumentTabIds?: Record<string, string | null>;
+    /** Project dictionary entries (windows/dictionary). */
+    dictionaryTerms?: Array<Record<string, unknown>>;
+    /** ClioProject plan record (core/clio-project.js). */
+    clioProject?: ClioProjectRecord;
+    /** Quick Draft workspace state (features/quick-draft.js). */
+    quickDraft?: Record<string, unknown>;
+    /** Explanation lens state (core/explanation-lens.js). */
+    explanationLens?: { enabled?: boolean; baselineKnowledge?: string; [field: string]: unknown };
+  }
+
+  /** One message inside a ClioTalk chat file (features/chat-files.js). */
+  interface ChatMessageRecord {
+    id?: string;
+    role: string;
+    content: string;
+    createdAt?: string;
+    citations?: unknown[];
+    toolCalls?: unknown[];
+    [field: string]: unknown;
   }
 
   /** A ClioTalk / TeachText document record in chatFiles (features/chat-files.js). */
   interface ChatFileRecord extends DeskRecord {
     body?: string;
-    messages?: any[];
+    messages?: ChatMessageRecord[];
+  }
+
+  /** What readChatCompletionStream resolves to (core/chat-messages.js). */
+  interface ChatCompletionResult {
+    content: string;
+    usage: unknown;
+    finishReason: string;
+    responseId: string;
+    responseApi: string;
+    servedModel: string;
+    toolCalls: unknown[];
   }
 }
 
@@ -305,7 +356,7 @@ declare global {
    * any of them absent on an older desk, and legacy fields from earlier
    * builds as unknown.
    */
-  type DeskSettings = Partial<ReturnType<typeof settingsSnapshotPayload>> & { [legacyField: string]: unknown };
+  type DeskSettings = Partial<ReturnType<typeof import("../app/core/persistence-status.ts").settingsSnapshotPayload>> & { [legacyField: string]: unknown };
 }
 
 declare global {
@@ -588,4 +639,105 @@ declare global {
 declare global {
   /** One collection's fingerprint cache, by record cache key (core/persistence-status.js). */
   type DeskFingerprints = Map<string, DeskFingerprintEntry>;
+}
+
+declare global {
+  /**
+   * A retrieval chunk in app.ts ragChunks: a File Floppy passage (app.ts
+   * importFilesToMountedTextDisk), a Project Reference passage
+   * (features/project-disk.ts getProjectReferenceChunks) or a derived-index
+   * passage (core/derived-index-queue.ts). `embedding` is null where the
+   * vector could not be made.
+   */
+  interface RagChunk {
+    id?: string;
+    projectId?: string | null;
+    source?: string;
+    content?: string;
+    chunkIndex?: number;
+    start?: number;
+    end?: number;
+    chunkHash?: string;
+    chunkingVersion?: unknown;
+    referenceId?: string;
+    referenceName?: string;
+    referenceChunkIndex?: number;
+    fromProjectReference?: boolean;
+    fromDerivedIndex?: boolean;
+    derivedSourceKey?: string;
+    embedding?: number[] | null;
+    lastQueryScore?: number;
+    [field: string]: unknown;
+  }
+
+  /** A Project CD item: addProjectCdItem and addProjectCdTextItem build one; app.ts projectCdItems holds them (features/export-import.ts). */
+  interface ProjectCdItem extends DeskRecord {
+    id: string;
+    projectId?: string | null;
+    format?: string;
+    body?: string;
+    sourceKind?: string;
+    sourceDocumentId?: string | null;
+    claimCheckId?: string;
+    burnedAt?: string;
+    metadata?: { reviewDeskComplete?: boolean; workflowState?: string; [field: string]: unknown };
+  }
+
+  /** The DocMap window's saved map as app.ts currentDocMap holds it (features/docmap.ts builds it). */
+  interface DocMapSourceMeta {
+    rangeMode?: string;
+    sourceId?: string;
+    fileName?: string;
+    [field: string]: unknown;
+  }
+  interface DocMapVideoHkrrLabel {
+    type?: string;
+    label?: string;
+    reason?: string;
+    facts?: unknown[];
+  }
+  interface DocMapNode {
+    id: string;
+    title: string;
+    summary: string;
+    kind: string;
+    quote: string;
+    cluster: string;
+    importance: number;
+    sourceLabel?: string;
+    timeStart?: string;
+    timeEnd?: string;
+    sourceId?: string;
+    function?: string;
+    claims?: string[];
+    notableLines?: string[];
+    hkrr?: DocMapVideoHkrrLabel[];
+  }
+  interface DocMapEdge {
+    id: string;
+    from: string;
+    to: string;
+    label: string;
+    type: string;
+  }
+  interface DocMap {
+    id: string;
+    title: string;
+    central: DocMapNode;
+    sourceLabel?: string;
+    sourceScope?: string;
+    sourceText?: string;
+    sourceMeta?: DocMapSourceMeta | null;
+    layout?: string;
+    status?: string;
+    traceability?: string;
+    createdAt?: string;
+    savedAt?: string;
+    markdown?: string;
+    nodes: DocMapNode[];
+    edges: DocMapEdge[];
+    clusters?: string[];
+    kind?: string;
+    hkrrOverlay?: { nodeId?: string; labels?: DocMapVideoHkrrLabel[] }[];
+  }
 }

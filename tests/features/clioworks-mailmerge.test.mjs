@@ -22,9 +22,10 @@
 //     — generation is file creation, not a manuscript edit.
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
-import { createQuireEditorVm } from "../helpers/quire-editor-vm.mjs";
+import { createQuireEditorVm, loadDeskScripts } from "../helpers/quire-editor-vm.mjs";
 
 const test = createFeatureTest("clioworks-mailmerge");
 process.env.TZ = "UTC"; // the codec reads local clock fields (zip stamps)
@@ -60,13 +61,13 @@ const deskCtx = makeContext();
 tStub(deskCtx);
 deskCtx.File = File;   // csvGrid reads a chosen File the way the picker hands one over
 deskCtx.escapeHtml = (value) => String(value == null ? "" : value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-loadScripts(deskCtx, [
+await loadDeskScripts(deskCtx, [
   "app/vendor/marked.umd.js",
   "app/core/markdown.js",
   "app/features/word-export.js",
   "app/features/clio-chart-csv.js",
   "app/features/clioworks-mailmerge.js",
-]);
+], loadScripts);
 const MM = deskCtx.AISystem6ClioworksMailMerge;
 test.assert(!!MM && Object.isFrozen(MM), "the merge engine installs a frozen API in a bare VM");
 test.assert(deskCtx.AISystem6ClioworksMailMergeLoaded === true, "the module sets its own loader mark");
@@ -130,13 +131,13 @@ test.assert(markdown.includes("| «姓名» | 两行/竖线 |") && markdown.incl
 test.assert(!markdown.includes("read-only object"), "blocks that are not paragraphs or tables stay out of the template");
 
 // --- 6. both data sources: a real workbook session, and a CSV File ----------
-const XLSX = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/budget-s11.xlsx")));
+const XLSX = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/budget-s11.xlsx")));
 const SHEET = "预算";
 {
   const ctx = makeContext();
   tStub(ctx);
   ctx.escapeHtml = deskCtx.escapeHtml;
-  loadScripts(ctx, ["app/vendor/clioworks-v3/ledger-adapter.js", "app/features/clio-chart-workbook.js", "app/features/clio-chart-csv.js", "app/features/clioworks-mailmerge.js"]);
+  await loadDeskScripts(ctx, ["app/vendor/clioworks-v3/ledger-adapter.js", "app/features/clio-chart-workbook.js", "app/features/clio-chart-csv.js", "app/features/clioworks-mailmerge.js"], loadScripts);
   ctx.__bytes = XLSX;
   const led = await vm.runInContext("ClioWorksLedgerAdapter.open(globalThis.__bytes, { name: '预算.xlsx' })", ctx);
   const session = ctx.AISystem6ClioChartWorkbook.createSession(led, { fileName: "预算.xlsx", mountedName: "预算.xlsx", host: null, confirmList: () => "cancel", alertFailure: () => {} });
@@ -211,7 +212,7 @@ test.assert(downloads.length === 2 && downloads.every((call) => call.fileName.st
 
 // --- 9. 合并到打印: the count is confirmed, one road, one stack -------------
 {
-  const v = await createQuireEditorVm({ docx: new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx"))) });
+  const v = await createQuireEditorVm({ docx: new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx"))) });
   const w = v.window;
   loadVmIntoEditor(v);
   const merge = w.AISystem6ClioworksMailMerge;
@@ -244,7 +245,7 @@ test.assert(downloads.length === 2 && downloads.every((call) => call.fileName.st
 
 // --- 10. the manuscript is never touched -------------------------------------
 {
-  const v = await createQuireEditorVm({ docx: new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx"))) });
+  const v = await createQuireEditorVm({ docx: new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx"))) });
   const w = v.window;
   loadVmIntoEditor(v);
   const api = w.AISystem6ClioWrite;
@@ -275,7 +276,7 @@ test.assert(downloads.length === 2 && downloads.every((call) => call.fileName.st
 
 // --- 11. the no-workbook state: the disabled radio is labelled, CSV default ---
 {
-  const v = await createQuireEditorVm({ docx: new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx"))) });
+  const v = await createQuireEditorVm({ docx: new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx"))) });
   const w = v.window;
   loadVmIntoEditor(v);
   v.load(["app/data/translations-zh.js"]);

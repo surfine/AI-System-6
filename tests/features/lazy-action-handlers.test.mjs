@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
 import { appModulePaths, lazyRuntimePaths } from "../../tooling/runtime-manifest.mjs";
 import { join } from "node:path";
@@ -26,7 +27,8 @@ const test = createFeatureTest("lazy-action-handlers");
 const actions = read("app/core/actions.js");
 const handlersStart = actions.indexOf("function getApplicationActionHandlers");
 test.assert(handlersStart !== -1, "actions.js declares getApplicationActionHandlers");
-const handlersBody = actions.slice(handlersStart, actions.indexOf("\nfunction ", handlersStart + 10));
+const handlersEndOffset = actions.slice(handlersStart + 10).search(/\n(?:export\s+)?(?:async\s+)?function\s+/);
+const handlersBody = actions.slice(handlersStart, handlersEndOffset === -1 ? actions.length : handlersStart + 10 + handlersEndOffset);
 
 // Only bare identifiers are at risk. An arrow or a function expression defers
 // the lookup to call time, which is exactly the fix, so they are skipped.
@@ -36,7 +38,7 @@ test.assert(bareHandlers.length > 0, "the registry still holds bare identifier h
 
 const sourceOf = (relativePath) => {
   try {
-    return readFileSync(join(root, "apps", "desktop", relativePath), "utf8");
+    return readSource(join(root, "apps", "desktop", relativePath), "utf8");
   } catch {
     return "";
   }
@@ -49,8 +51,8 @@ const eagerSources = [...appModulePaths, "app.js"].map(sourceOf);
 const lazySources = lazyRuntimePaths.map((path) => [path, sourceOf(path)]);
 
 const declares = (source, name) =>
-  new RegExp(`(?:^|\\n)\\s*(?:async\\s+)?function\\s+${name}\\s*\\(`).test(source)
-  || new RegExp(`(?:^|\\n)\\s*(?:const|let|var)\\s+${name}\\s*=`).test(source);
+  new RegExp(`(?:^|\\n)\\s*(?:export\\s+)?(?:async\\s+)?function\\s+${name}\\s*\\(`).test(source)
+  || new RegExp(`(?:^|\\n)\\s*(?:export\\s+)?(?:const|let|var)\\s+${name}\\s*=`).test(source);
 
 // The stubs are installed as `[ "a", "b" ].forEach((name) => installLazyFunctionStub(name, ensureX))`,
 // and occasionally one at a time. Both forms are read.

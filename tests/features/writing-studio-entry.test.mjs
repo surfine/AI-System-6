@@ -2,8 +2,7 @@
 // chat page. One centralized function owns the mapping; the desktop toggle and
 // menus reuse it, and ClioTalk stays summonable but is never the home surface.
 
-import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("writing-studio-entry");
@@ -24,15 +23,18 @@ test.assertIncludes(profile, '"sectionDrafts"', "a drafting project lands on Sec
 test.assertIncludes(profile, '"reviewDesk"', "a reviewing project lands on Review Desk");
 test.assertIncludes(profile, '"teachText"', "a completed project lands on the Manuscript");
 
-const source = profile;
-const context = vm.createContext({
-  window: {},
-  isProjectMounted: true,
-  teachTextWorkflowState: "",
-  getActiveProject: null,
-})
-installTrBridge(context);;
-vm.runInContext(source, context);
+const vmw = await createAppBoot();
+await vmw.settleBoot();
+
+const opened = [];
+const origWindowManager = globalThis.AISystem6WindowManager;
+globalThis.AISystem6WindowManager = Object.freeze({
+  ...origWindowManager,
+  openWindow: async (name, options) => {
+    opened.push(name);
+    return origWindowManager.openWindow(name, options);
+  },
+});
 
 const states = {
   fresh: { id: "p1", name: "P", questionSheet: "", outline: "", outlineSections: ["New Section"], drafts: [], flowState: {} },
@@ -42,16 +44,22 @@ const states = {
   completed: { id: "p5", name: "P", questionSheet: "Q", outline: "## A", outlineSections: ["A"], drafts: [{ id: "d", title: "A", body: "prose" }], flowState: { check: true } },
 };
 
-context.teachTextWorkflowState = "";
-test.assert(context.writingStudioDefaultEntry(states.fresh) === "questionSheet", "fresh project -> Question Sheet");
-test.assert(context.writingStudioDefaultEntry(states.outlined) === "outline", "outlined project -> Outline");
-test.assert(context.writingStudioDefaultEntry(states.drafting) === "sectionDrafts", "drafting project -> Section Drafts");
-test.assert(context.writingStudioDefaultEntry(states.reviewing) === "reviewDesk", "reviewing project -> Review Desk");
+async function entryFor(project, { mounted = true, workflow = "" } = {}) {
+  globalThis.projects.length = 0;
+  if (project) globalThis.projects.push(project);
+  globalThis.activeProjectId = project?.id || "";
+  globalThis.isProjectMounted = mounted;
+  globalThis.teachTextWorkflowState = workflow;
+  opened.length = 0;
+  await globalThis.openWritingStudio();
+  return opened[0];
+}
 
-context.teachTextWorkflowState = "final";
-test.assert(context.writingStudioDefaultEntry(states.completed) === "teachText", "completed project -> Manuscript");
-
-context.isProjectMounted = false;
-test.assert(context.writingStudioDefaultEntry(states.fresh) === "projects", "no mounted project -> Project Hard Disk");
+test.assert((await entryFor(states.fresh)) === "questionSheet", "fresh project -> Question Sheet");
+test.assert((await entryFor(states.outlined)) === "outline", "outlined project -> Outline");
+test.assert((await entryFor(states.drafting)) === "sectionDrafts", "drafting project -> Section Drafts");
+test.assert((await entryFor(states.reviewing)) === "reviewDesk", "reviewing project -> Review Desk");
+test.assert((await entryFor(states.completed, { workflow: "final" })) === "teachText", "completed project -> Manuscript");
+test.assert((await entryFor(states.fresh, { mounted: false })) === "projects", "no mounted project -> Project Hard Disk");
 
 test.finish();

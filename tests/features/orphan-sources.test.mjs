@@ -16,9 +16,11 @@
 // but it has to be declared here with the reason, so an orphan is always a
 // stated choice instead of an accident.
 
-import { globSync } from "node:fs";
+import { existsSync, globSync, readFileSync } from "node:fs";
+import { dirname, join, normalize } from "node:path";
 import { coreFiles, appModulePaths, lazyRuntimePaths, appRuntimePaths } from "../../tooling/runtime-manifest.mjs";
 import { SHARED_DISKS } from "../../tooling/lib/project-disk-integrity.mjs";
+import { headScripts } from "../../tooling/lib/head-scripts.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("orphan-sources");
@@ -26,18 +28,14 @@ const test = createFeatureTest("orphan-sources");
 // Files that ship no bytes through a manifest, each with the reason it is
 // reachable anyway. Adding a row here is a decision; leaving one out is a bug.
 const DECLARED_UNBUNDLED = {
+  "app/windows/windows/quick-draft/model.js":
+    "Quick Draft's handoff model, an empty module (`export {}`) kept beside window.ts as the place its pure half goes; no window imports it yet, so it builds into nothing. draft-desk-boundaries reads it as text with window.ts. It came over from packages/desk-islands in D7, where no gate looked at it.",
   "app/data/iphone-17e-demo-corpus.js":
-    "Evaluation fixture read only by tooling/eval-mingming-outline.mjs and its feature test. Never loaded by the app; it sits under app/data/ for historical reasons.",
-  "app/core/endfield-grounding.js":
-    "Endfield grounding core, loaded lazily through ensureLazySystemModule(\"app/core/endfield-grounding.js\", ...) from app/core/actions.js and app/core/chat-messages.js. It is not named by a createLazyModuleLoader in config.js or an index.html script tag, so the static manifest cannot list it; the runtime loader string is the only reachable path and must not be bundled.",
-  "app/shared/blog-rag-runtime.js":
-    "潮汐信笺's BM25 ranking runtime, shared with the desk server (apps/server/server/routes/aaron-blog.js requires it). In the browser it is loaded by app/features/extracted-apps.js (COMPANION_SCRIPTS.aaronBlog) beside the extracted reader window, host-side and never inside the frame; naming it in config.js would spend floppy bytes on a module only the reader needs.",
-  "app/core/aaron-blog-grounding.js":
-    "潮汐信笺 × SideAsk grounding adapter, loaded by app/features/extracted-apps.js (COMPANION_SCRIPTS.aaronBlog) when the extracted reader window opens, and registered in window.AISystem6SideAskAnchors; like the Endfield grounding core, the runtime loader string is its only path and it must not be bundled.",
+    "Evaluation fixture (app/data/iphone-17e-demo-corpus.ts) read only by tooling/eval-mingming-outline.mjs and its feature test. Never loaded by the app; it sits under app/data/ for historical reasons.",
   "app/shared/rule-packages.js":
-    "文思泉涌's rule-package interface (CONTRACTS「规则包」), pure and Node-requireable like blog-rag-runtime.js beside it: the desk server's /check route (P2) will require it, and the desk loads it through ensureLazySystemModule when the checks panel opens (P2). Nothing loads it until then, so a manifest row would spend floppy bytes on a module no window reaches yet.",
+    "文思泉涌's rule-package interface (CONTRACTS「规则包」), pure and Node-requireable like blog-rag-runtime.ts beside it (app/shared/rule-packages.ts): the desk server's /check route (P2) will require it, and the desk loads it through ensureLazySystemModule when the checks panel opens (P2). Nothing loads it until then, so a manifest row would spend floppy bytes on a module no window reaches yet.",
   "app/content/shared-disks-panel.js":
-    "The window and its list for the demonstration project disks. tooling/build-shared-project-disks.mjs appends this file to app/content/shared-project-disks-index.js, so the panel ships inside the generated list module the folder already fetches — reachable without a manifest row, and deliberately not in the boot bundle (it would spend floppy bytes on a window most boots never open).",
+    "The window and its list for the demonstration project disks. tooling/build-shared-project-disks.mjs appends this file (app/content/shared-disks-panel.ts) to app/content/shared-project-disks-index.ts, so the panel ships inside the generated list module the folder already fetches — reachable without a manifest row, and deliberately not in the boot bundle (it would spend floppy bytes on a window most boots never open).",
 };
 
 const listed = new Set(
@@ -48,8 +46,31 @@ const listed = new Set(
 const loaderText = read("app/core/config.js") + read("index.html");
 for (const match of loaderText.matchAll(/["'](app\/[\w./-]+\.js)(\?[^"']*)?["']/g)) listed.add(match[1]);
 
-const sources = globSync("apps/desktop/app/**/*.js")
-  .map((p) => p.replace("apps/desktop/", ""))
+// The head scripts index.html runs before the bundle are compiled one by one
+// from their .ts sources (tooling/lib/head-scripts.mjs); that list names them.
+for (const { source } of headScripts) listed.add(source.replace(/\.ts$/, ".js"));
+
+// A window module (app/windows, D7) is reached through the imports of a
+// window entry the manifest names (or a lazy feature entry that mounts it):
+// the entry and what it imports build as one.
+const windowQueue = [...listed].filter((p) => p.startsWith("app/windows/") || p.startsWith("app/features/"));
+while (windowQueue.length) {
+  const name = windowQueue.pop();
+  const base = join("apps/desktop", name.replace(/\.js$/, ""));
+  const file = [".ts", ".tsx"].map((ext) => base + ext).find((f) => existsSync(f));
+  if (!file) continue;
+  for (const m of readFileSync(file, "utf8").matchAll(/^(?:import|export)\s[^;]*?\sfrom\s*["'](\.[^"']+)["']/gm)) {
+    const target = normalize(join(dirname(file), m[1])).replace("apps/desktop/", "").replace(/\.tsx?$/, ".js");
+    if (!target.startsWith("app/windows/") || listed.has(target)) continue;
+    listed.add(target);
+    windowQueue.push(target);
+  }
+}
+
+// Desk modules are .ts beside the manifest's .js names; a .ts file stands for its module name.
+const sources = [...new Set(globSync("apps/desktop/app/**/*.{js,ts,tsx}")
+  .filter((p) => !p.endsWith(".d.ts"))
+  .map((p) => p.replace("apps/desktop/", "").replace(/\.tsx?$/, ".js")))]
   .filter((p) => !p.startsWith("app/vendor/"))
   .sort();
 

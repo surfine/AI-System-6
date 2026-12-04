@@ -16,6 +16,7 @@
 // realistic naming pattern or beyond the importer's real limits (the schema has
 // none per field: strings up to 32 MiB, arrays up to 100,000 items).
 
+import { readSource } from "../lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -331,7 +332,7 @@ function huge() {
 const builders = { worst, empty, one, huge };
 mkdirSync(outDir, { recursive: true });
 
-const check = new vm.Script(readFileSync(join(root, "apps/desktop/app/core/project-disk-backup.js"), "utf8"));
+const check = new vm.Script(readSource(join(root, "apps/desktop/app/core/project-disk-backup.js"), "utf8"));
 const sandbox = { window: {}, crypto: globalThis.crypto, TextEncoder, console };
 vm.createContext(sandbox);
 check.runInContext(sandbox);

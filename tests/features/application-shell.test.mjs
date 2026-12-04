@@ -60,8 +60,8 @@ test.assert(context.window.AISystem6ApplicationShell.createWindow({ windowName: 
 test.assertIncludes(manifest, '"app/core/application-shell.js"', "the shared shell loads before eager and lazy dynamic applications");
 
 for (const file of [
-  "packages/desk-islands/src/windows/side-ask-pad/window.ts",
-  "app/features/image-prompt-studio.js",
+  "apps/desktop/app/windows/windows/side-ask-pad/window.ts",
+  "apps/desktop/app/windows/windows/image-prompt-studio/window.ts",
   "app/features/extracted-apps.js",
 ]) {
   test.assertIncludes(read(file), "AISystem6ApplicationShell.createWindow", `${file} builds through the shared six-appearance shell`);

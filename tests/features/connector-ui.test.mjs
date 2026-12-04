@@ -4,16 +4,18 @@
 // writer's per-tool choices store, and what a question from the gateway does
 // to the run card. Rules the gateway enforces are in connector-gateway.test.mjs.
 
+import { readSource } from "../helpers/desk-source.mjs";
 import fs from "node:fs";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import path from "node:path";
 import vm from "node:vm";
+import { loadDeskModuleAlone } from "../helpers/desk-alone.mjs";
 
 import { createFeatureTest, root } from "../helpers/feature-test-harness.mjs";
 
 import { bootClioTalkAgentModel } from "../helpers/cliotalk-agent-desk.mjs";
 const test = createFeatureTest("connector-ui");
-const source = (file) => fs.readFileSync(path.join(root, file), "utf8");
+const source = (file) => readSource(path.join(root, file), "utf8");
 
 function loadDesk() {
   const window = { setTimeout, clearTimeout, AISystem6TranslationsEn: {}, AISystem6TranslationsZh: {} };
@@ -26,8 +28,8 @@ function loadDesk() {
     t: (key) => key,
   })
 installTrBridge(context);;
-  vm.runInContext(source("apps/desktop/app/core/guest-executor.js"), context);
-  vm.runInContext(source("apps/desktop/app/features/mcp-servers.js"), context);
+  loadDeskModuleAlone(context, "app/core/guest-executor.js");
+  loadDeskModuleAlone(context, "app/features/mcp-servers.js");
   return window;
 }
 

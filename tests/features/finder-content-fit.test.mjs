@@ -10,9 +10,9 @@ const liquid = read("styles/70-liquid-glass.css");
 const en = read("app/data/translations-en.js");
 const zh = read("app/data/translations-zh.js");
 
-test.assertIncludes(
+test.assertMatches(
   windowManager,
-  "function fitFinderWindowToContents(win, options = {})",
+  /(?:export\s+)?function fitFinderWindowToContents\(win\s*,\s*options\s*=\s*\{\}\)/,
   "Finder owns one content-aware opening-size calculation",
 );
 test.assertIncludes(
@@ -40,9 +40,9 @@ test.assertIncludes(
   ".window.is-finder-content-fit {",
   "content-fit geometry is class and token driven",
 );
-test.assertIncludes(
+test.assertMatches(
   frameBars,
-  "function installFinderContinuation(win, selector)",
+  /(?:export\s+)?function installFinderContinuation\(win\s*,\s*selector\s*\)/,
   "Finder overflow is measured from the production scroll surface",
 );
 test.assertIncludes(
@@ -77,9 +77,9 @@ test.assertIncludes(zh, 'finder_more_below: "下方还有项目"', "Chinese labe
 // window's own frame lane covers its Zoom and close boxes, so nothing inside
 // it can undo the size. Two rules keep the state out of reach — refuse to
 // pass such a frame on, and re-measure a window that is already wearing one.
-test.assertIncludes(
+test.assertMatches(
   windowManager,
-  "function finderFrameHasContentRoom(win, frame) {",
+  /(?:export\s+)?function finderFrameHasContentRoom\(win\s*,\s*frame\s*\)\s*\{/,
   "one predicate decides whether a frame leaves a Finder page room to show anything",
 );
 test.assertIncludes(
@@ -92,13 +92,13 @@ test.assertMatches(
   /isFinderContentWindow\(win\)\s*\n\s*&& !finderFrameHasContentRoom\(win, windowFrame\(win\)\)\s*\n\s*\) \{[\s\S]*?fitFinderWindowToContents\(win\);/,
   "opening the window again is the way back from a frame with no content area",
 );
-test.assertIncludes(
+test.assertMatches(
   windowManager,
   // Minimized windows joined the exclusion list with the NeXTSTEP dock: a
   // window that is put away is no more a source for a Finder page than a
   // collapsed one. The contract is about collapsed windows being excluded,
   // so the added state is allowed here rather than treated as a regression.
-  ':not(.is-minimized):not(.is-collapsed)"))',
+  /:not\(\.is-minimized\):not\(\.is-collapsed\)"\)\s*\)\)/,
   "a WindowShade stub is never the source a Finder page continues from",
 );
 

@@ -1,7 +1,10 @@
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("incremental-persistence");
-const persistence = read("app/core/persistence-status.js");
+// read() strips the TypeScript annotations to spaces; these checks read the
+// code as written without them.
+const untyped = (source) => source.replace(/ +(?=[,)])/g, "").replace(/ {2,}(?=[={])/g, " ");
+const persistence = untyped(read("app/core/persistence-status.js"));
 const importExport = read("app/features/export-import.js");
 
 // The write itself lives in runDeskCommit, which the lease holder runs for its
@@ -89,8 +92,8 @@ test.assertIncludes(saveSource, "setDeskRecordConflictStanding(true)", "a refusa
 test.assertIncludes(saveSource, "setDeskRecordConflictStanding(false)", "a later successful commit lowers it again");
 test.assertIncludes(persistence, "refreshTeachTextConflictSurfaces", "both edges refresh the saved-ness surfaces through one function");
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     projects.length = 0;
@@ -99,9 +102,9 @@ test.assertIncludes(persistence, "refreshTeachTextConflictSurfaces", "both edges
     isProjectMounted = true;
     openTeachTextManuscriptWindow({ focus: true });
     if (teachTextBodyInput) teachTextBodyInput.value = "preserved local copy";
-    // The setter is private to persistence-status.js; the flag it raises is the
-    // exposed accessor, and the refresh below is the same one the setter runs.
-    standingDeskRecordConflict = true;
+    // A commit that could not put its change back raises the standing
+    // conflict through the module's own door, and runs the same refresh.
+    noteUnwithdrawnDeskChanges([{ target: projects, id: "conflict-p", kind: "update" }]);
     setTeachTextStatus("saved");
     refreshTeachTextConflictSurfaces();
   `);

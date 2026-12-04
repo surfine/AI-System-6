@@ -1,5 +1,5 @@
 // ClioTalk's views, run on the shipped bundles (the Preact views in
-// packages/desk-islands/src/windows/cliotalk/view.tsx and cliotalk-shell/view.tsx)
+// apps/desktop/app/windows/windows/cliotalk/view.tsx and cliotalk-shell/view.tsx)
 // on the booted desk: 代理's strip, a run's card, the put-back window's two tabs
 // and its report, the web's file list, 借出文档…, the Chooser's 共享文件夹, and the
 // shell's recent list and the progress panel's questions. The other views

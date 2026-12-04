@@ -1,4 +1,4 @@
-// tooling/verify-imports.mjs reads the TypeScript windows (packages/desk-islands)
+// tooling/verify-imports.mjs reads the TypeScript windows (apps/desktop/app/windows)
 // as the JavaScript esbuild makes of them. Before 2026-11-28 it read them with a
 // comment-and-string stripping text pass: one regex literal holding a quote
 // blinded that pass for the rest of the file (liquid-cover's window.ts was blind

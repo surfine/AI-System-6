@@ -145,6 +145,12 @@ function commitCallbackViolations(source, filePath) {
       if (name && !STORE_COVERED_IDENTIFIERS.has(name)) {
         violations.push(`${filePath}: commit callback mutates ephemeral state ${name}`);
       }
+      if (isIdentifier(node.callee) && node.callee.name.startsWith("assign") && node.callee.name.length > 6) {
+        const assigned = node.callee.name[6].toLowerCase() + node.callee.name.slice(7);
+        if (EPHEMERAL_IDENTIFIERS.has(assigned) && !STORE_COVERED_IDENTIFIERS.has(assigned)) {
+          violations.push(`${filePath}: commit callback assigns ephemeral state ${assigned}`);
+        }
+      }
     }
     forEachAstChild(node, (child) => walk(child, inCommit));
   }
@@ -166,11 +172,11 @@ for (const file of appFiles) {
 }
 
 test.assert(
-  read("app/features/export-import.js").includes("selectedProjectCdItemId = item.id;"),
+  /assignSelectedProjectCdItemId\(\s*item\.id\s*\);/.test(read("app/features/export-import.js")),
   "Project CD selection moves after the commit resolves"
 );
 test.assert(
-  read("app/core/desktop-runtime.js").includes("activeProjectId = project.id;"),
+  /assignActiveProjectId\(\s*project\.id\s*\);/.test(read("app/core/desktop-runtime.js")),
   "project activation moves after the commit resolves"
 );
 test.assert(

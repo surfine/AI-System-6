@@ -6,20 +6,15 @@
 // object, one identity, Reader/Scrapbook/Finder are views of it), and thread
 // citations must live inside the allowed passages. Drives the REAL lazy
 // reading bridge with the REAL vendored contracts.
-import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import * as contracts from "../../apps/desktop/app/vendor/unified-spec/contracts.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("reading-bridge-p4");
-const bridgeSource = read("app/features/reading-bridge.js");
 
-const context = {
-  console, String, Number, JSON, Math, Array, Object, Error, Boolean, Promise,
-};
-context.globalThis = context; context.window = context;
-context.ClioWorksUnifiedContracts = { ...contracts };
-context.clioRunHash = (text) => {
+globalThis.window ??= globalThis;
+globalThis.ClioWorksUnifiedContracts = { ...contracts };
+globalThis.clioRunHash = (text) => {
   let hash = 0x811c9dc5;
   const text2 = String(text || "");
   for (let index = 0; index < text2.length; index += 1) {
@@ -28,10 +23,9 @@ context.clioRunHash = (text) => {
   }
   return hash.toString(36);
 };
-vm.createContext(context)
-installTrBridge(context);;
-vm.runInContext(bridgeSource, context, { filename: "reading-bridge.vm.js" });
-const bridge = context.window.AISystem6ReadingBridge;
+installTrBridge(globalThis);
+await import("../../apps/desktop/app/features/reading-bridge.ts");
+const bridge = globalThis.window.AISystem6ReadingBridge;
 test.assert(!!bridge && typeof bridge.snapshotFromReaderPage === "function"
   && typeof bridge.resolveRef === "function" && typeof bridge.attachToScrap === "function",
   "the reading bridge installs its full surface");

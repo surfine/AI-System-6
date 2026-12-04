@@ -4,6 +4,7 @@
 // artwork is a smooth SVG reconstruction of those objects plus the product's
 // documented semantic extensions. The 32 px and 16 px outputs receive separate
 // optical stroke/detail treatment for normal and Retina displays.
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -26,11 +27,11 @@ mkdirSync(draftDir, { recursive: true });
 // artwork file at the same stable runtime paths.
 await import("./build-classic-core-icons.mjs");
 
-const coreFamily = JSON.parse(readFileSync(join(assetDir, "classic-core-icon-family.json"), "utf8"));
+const coreFamily = JSON.parse(readSource(join(assetDir, "classic-core-icon-family.json"), "utf8"));
 const coreIds = new Set(Object.keys(coreFamily.icons));
-const continuity = JSON.parse(readFileSync(join(root, "apps/desktop/assets/themes/icon-system-continuity.json"), "utf8"));
+const continuity = JSON.parse(readSource(join(root, "apps/desktop/assets/themes/icon-system-continuity.json"), "utf8"));
 const runtimeSourcePath = join(root, "apps/desktop/app/core/system-icons.js");
-const runtimeSource = readFileSync(runtimeSourcePath, "utf8");
+const runtimeSource = readSource(runtimeSourcePath, "utf8");
 const sandbox = { window: { AISystem6Config: {} }, console };
 vm.createContext(sandbox);
 vm.runInContext(
@@ -376,7 +377,7 @@ for (const spec of ICON_SPECS) {
     && coreEvidence.sourceKind === "native-resource-replica";
   const vectorTransform = directlyTraced ? "translate(0 0)" : VECTOR_TRANSFORM;
   const nativeSvg = directlyTraced
-    ? readFileSync(join(assetDir, `${spec.id}-32.svg`), "utf8")
+    ? readSource(join(assetDir, `${spec.id}-32.svg`), "utf8")
     : null;
   const nativeInk = nativeSvg ? await svgInkPixels(nativeSvg, 32) : null;
   const classicHistoricalReviewStatus = semanticAnchor?.reviewStatusByEra?.classic || null;
@@ -499,9 +500,9 @@ async function contactSheet() {
     ctx.fillStyle = index % 2 ? "#ededed" : "#dedede";
     ctx.fillRect(x + 1, y + 1, cellWidth - 2, cellHeight - 2);
     const [large, small2x, small1x] = await Promise.all([
-      loadImage(Buffer.from(readFileSync(join(assetDir, `${id}-32.svg`), "utf8")
+      loadImage(Buffer.from(readSource(join(assetDir, `${id}-32.svg`), "utf8")
         .replace('width="32" height="32"', 'width="64" height="64"'))),
-      loadImage(Buffer.from(readFileSync(join(assetDir, `${id}-16.svg`), "utf8")
+      loadImage(Buffer.from(readSource(join(assetDir, `${id}-16.svg`), "utf8")
         .replace('width="16" height="16"', 'width="32" height="32"'))),
       loadImage(join(assetDir, `${id}-16.svg`)),
     ]);
@@ -523,13 +524,13 @@ await contactSheet();
 
 for (const id of ICON_IDS) {
   for (const size of [32, 16]) {
-    if (!existsSync(join(assetDir, `${id}-${size}.svg`)) || !existsSync(join(assetDir, `${id}-mask-${size}.svg`))) {
+    if (!sourceExists(join(assetDir, `${id}-${size}.svg`)) || !sourceExists(join(assetDir, `${id}-mask-${size}.svg`))) {
       throw new Error(`Classic ${id}/${size}: family output is incomplete`);
     }
   }
 }
 
-const familyHash = createHash("sha256").update(readFileSync(join(assetDir, "classic-icon-family.json"))).digest("hex");
+const familyHash = createHash("sha256").update(readSource(join(assetDir, "classic-icon-family.json"))).digest("hex");
 console.log(`OK  Classic family: ${ICON_IDS.length} objects × 32/16 px, no fallback (${familyHash.slice(0, 12)})`);
 
 // Reapply the supplemental applications after the historical 56-object build.

@@ -58,6 +58,7 @@
 // would not start; steps.json result "error"). step.expect() is a hard
 // assertion; step.observe() records a plan gap without failing the run.
 
+import { readSource } from "./lib/desk-source.mjs";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
@@ -627,7 +628,7 @@ class Recorder {
       for (let k = 0; k < total && !broken; k += 1) {
         const t = t0 + k / FPS;
         while (j + 1 < frames.length && frames[j + 1].t <= t) j += 1;
-        if (cache.file !== frames[j].file) { cache = { file: frames[j].file, buf: readFileSync(frames[j].file) }; distinct += 1; }
+        if (cache.file !== frames[j].file) { cache = { file: frames[j].file, buf: readSource(frames[j].file) }; distinct += 1; }
         if (!ff.stdin.write(cache.buf)) await Promise.race([new Promise((resolve) => ff.stdin.once("drain", resolve)), done]);
       }
       ff.stdin.end();
@@ -1571,7 +1572,7 @@ async function identifyServer(url) {
     if (res.ok) bundleSha256 = sha256(Buffer.from(await res.arrayBuffer()));
   } catch {}
   let localBundleSha256 = null;
-  try { localBundleSha256 = sha256(readFileSync(join(ROOT, "apps/desktop/app.bundle.js"))); } catch {}
+  try { localBundleSha256 = sha256(readSource(join(ROOT, "apps/desktop/app.bundle.js"))); } catch {}
   return { buildStamp, version, bundleSha256, localBundleSha256, matchesWorktree: Boolean(bundleSha256 && bundleSha256 === localBundleSha256) };
 }
 
@@ -1581,7 +1582,7 @@ async function main() {
   const scenario = SCENARIOS[args.scenario];
   if (args.help || !scenario) {
     if (!scenario) console.error(`unknown scenario "${args.scenario}"; known: ${Object.keys(SCENARIOS).join(", ")}`);
-    const head = readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(1);
+    const head = readSource(fileURLToPath(import.meta.url), "utf8").split("\n").slice(1);
     console.log(head.slice(0, head.findIndex((l) => !l.startsWith("//"))).map((l) => l.slice(3)).join("\n"));
     process.exit(scenario ? 0 : 2);
   }

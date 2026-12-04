@@ -2,7 +2,7 @@
 //
 //   node tests/e2e/ime-outline.spec.mjs        (npm run test:ime)
 //
-// The Outline's list view is a Preact island (packages/desk-islands); the
+// The Outline's list view is a Preact island (apps/desktop/app/windows); the
 // outline text beside it stays the phase's one editable owner, an uncontrolled
 // <textarea> the classic module keeps. The plan calls a window "migrated" only
 // when this holds in a real browser with a real input method:

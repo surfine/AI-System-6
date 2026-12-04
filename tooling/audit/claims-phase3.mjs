@@ -2,13 +2,14 @@
 // documents (phase 3). Same resolution rules as claims-phase2.mjs, plus a
 // record/live split: handoffs, closeouts, release notes and the changelog are
 // records, so only their references are checked, never their verdicts.
+import { readSource, sourceExists } from "../lib/desk-source.mjs";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
-const pkg = JSON.parse(readFileSync(`${root}/package.json`, "utf8"));
+const pkg = JSON.parse(readSource(`${root}/package.json`, "utf8"));
 const scripts = pkg.scripts ?? {};
 
 const docs = execFileSync("git", ["ls-files", "internal/agents", "internal/operations"], { cwd: root, encoding: "utf8" })
@@ -28,7 +29,7 @@ const anchors = ["", "apps/desktop/", "apps/desktop/app/", "apps/desktop/app/ven
 const isLedger = (path) => path === "internal/agents/DOC-CLAIM-AUDIT.md";
 
 function existsAny(candidates) {
-  return candidates.some((candidate) => candidate && existsSync(`${root}/${candidate}`));
+  return candidates.some((candidate) => candidate && sourceExists(`${root}/${candidate}`));
 }
 
 // Paths a document only ever means at run time, on a host, or inside a harness.
@@ -42,11 +43,11 @@ function resolvePath(doc, token) {
 }
 
 function lineCount(path) {
-  return readFileSync(`${root}/${path}`, "utf8").split("\n").length;
+  return readSource(`${root}/${path}`, "utf8").split("\n").length;
 }
 
 for (const doc of docs) {
-  const text = readFileSync(`${root}/${doc}`, "utf8");
+  const text = readSource(`${root}/${doc}`, "utf8");
   const kind = isRecord(doc) ? "record" : "live";
 
   for (const match of text.matchAll(/`([^`\n]+)`/g)) {
@@ -75,7 +76,7 @@ for (const doc of docs) {
     if (isLedger(doc)) continue;
     const [, path, line] = match;
     const target = [`${dirname(doc)}/${path}`, path, ...anchors.map((anchor) => `${anchor}${path}`)]
-      .find((candidate) => candidate && existsSync(`${root}/${candidate}`) && statSync(`${root}/${candidate}`).isFile());
+      .find((candidate) => candidate && sourceExists(`${root}/${candidate}`) && statSync(`${root}/${candidate}`).isFile());
     if (!target) {
       findings.badLineRef.push(`${doc}: ${path}:${line} (no such file)`);
     } else if (lineCount(target) < Number(line)) {
@@ -95,29 +96,29 @@ function claim(id, ok, detail) {
   findings.external.push({ id, ok, detail });
 }
 
-const runbook = readFileSync(`${root}/internal/operations/REPO-RUNBOOK.md`, "utf8");
-const release = readFileSync(`${root}/internal/operations/RELEASE.md`, "utf8");
-const lessons = readFileSync(`${root}/internal/agents/AGENT-LESSONS.md`, "utf8");
+const runbook = readSource(`${root}/internal/operations/REPO-RUNBOOK.md`, "utf8");
+const release = readSource(`${root}/internal/operations/RELEASE.md`, "utf8");
+const lessons = readSource(`${root}/internal/agents/AGENT-LESSONS.md`, "utf8");
 const contractCount = (spawnSync(process.execPath, ["tooling/verify-features.mjs", "--list"], { cwd: root, encoding: "utf8" }).stdout || "")
   .split("\n")
   .filter(Boolean).length;
 
 claim("REPO-RUNBOOK.md's publish-state.json names a runtime producer, not a tracked file",
-  /publish-state\.json/.test(runbook) && /publish-state/.test(readFileSync(`${root}/tooling/release-publish.mjs`, "utf8")),
+  /publish-state\.json/.test(runbook) && /publish-state/.test(readSource(`${root}/tooling/release-publish.mjs`, "utf8")),
   "tooling/release-publish.mjs writes it");
 claim("AGENT-LESSONS.md's icon-continuity-report.json names its generator",
   /icon-continuity-report\.json/.test(lessons)
     && /build:icon-continuity-board/.test(lessons)
-    && /icon-continuity-report/.test(readFileSync(`${root}/tooling/lib/generated-evidence.mjs`, "utf8")),
+    && /icon-continuity-report/.test(readSource(`${root}/tooling/lib/generated-evidence.mjs`, "utf8")),
   "git-ignored evidence with a documented command, listed in generated-evidence.mjs");
 claim("RELEASE.md's 253 contracts stays a historical clause",
   !/253 green executable-feature contracts/.test(release) || /once coexisted/.test(release),
   `runner lists ${contractCount} today`);
 claim("release-only artifacts stay described as produced",
-  /logs\/step-ledger\.json/.test(release) && /step-ledger/.test(readFileSync(`${root}/tooling/release-prepare.mjs`, "utf8")),
+  /logs\/step-ledger\.json/.test(release) && /step-ledger/.test(readSource(`${root}/tooling/release-prepare.mjs`, "utf8")),
   "tooling/release-prepare.mjs writes the ledger");
-const claudeFull = readFileSync(`${root}/internal/agents/CLAUDE.full.md`, "utf8");
-const manifestBudget = (readFileSync(`${root}/tooling/runtime-manifest.mjs`, "utf8").match(/floppyBudgetBytes = ([\d_]+)/) || [])[1]?.replaceAll("_", "");
+const claudeFull = readSource(`${root}/internal/agents/CLAUDE.full.md`, "utf8");
+const manifestBudget = (readSource(`${root}/tooling/runtime-manifest.mjs`, "utf8").match(/floppyBudgetBytes = ([\d_]+)/) || [])[1]?.replaceAll("_", "");
 claim("CLAUDE.full.md quotes the manifest's floppy budget and no stale 'current total'",
   claudeFull.includes(`**${Number(manifestBudget).toLocaleString("en-US")} bytes**`.replace(",", ","))
     && !/2,911,000/.test(claudeFull)

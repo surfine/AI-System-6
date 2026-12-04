@@ -2,7 +2,8 @@
 // extracted documents, File Floppy documents, and reader tabs, then sends
 // selected evidence into visible project objects.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import "../helpers/desk-source.mjs"; // first: it and the harness import each other
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read, readAppSurface } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("reader");
@@ -24,7 +25,7 @@ const zh = read("app/data/translations-zh.js");
 
 // --- Window behaviour (was packages/desk-islands/.../reader source pins) -----
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot({ stubbableExports: true });
   await vmw.settleBoot();
   vmw.run(`
     projects.length = 0;
@@ -271,12 +272,12 @@ const zh = read("app/data/translations-zh.js");
   );
 }
 
-test.assertIncludes(reader, "function openReaderDocumentTab(tabId)", "Reader documents are managed as project-scoped tabs");
+test.assertIncludes(reader, "function openReaderDocumentTab(tabId", "Reader documents are managed as project-scoped tabs");
 test.assertIncludes(reader, "readerFileTabDocument(tab)", "Reader can open File Floppy documents as reading material");
 test.assertIncludes(reader, "mountedTextDisk.projectId !== activeProjectId", "Reader refuses File Floppy documents from another project");
 
 test.assertIncludes(workingSession, "function captureReaderWorkingSession()", "ordinary refresh captures the active Reader page");
-test.assertIncludes(workingSession, "function restoreReaderWorkingSession(state = {})", "ordinary refresh restores the active Reader page");
+test.assertIncludes(workingSession, "function restoreReaderWorkingSession(state", "ordinary refresh restores the active Reader page");
 test.assertIncludes(workingSession, "currentReaderPage", "Reader resume stores document state rather than only a URL");
 
 test.assertIncludes(index, 'id="reader-clip-translate-button"', "Reader exposes clipping and translation controls as visible actions");
@@ -286,7 +287,7 @@ test.assertIncludes(foundation, "--reader-meta-divider:", "the document header c
 test.assertIncludes(liquid, "--reader-meta-divider: 1px solid rgba(16, 17, 20, 0.1)", "Liquid Glass replaces the Classic dotted metadata rule with a quiet solid divider");
 test.assertIncludes(styles, ".reader-document-header {\n  margin-bottom: 1.6em;\n  padding-bottom: 10px;\n  border-bottom: var(--reader-meta-divider);", "title and provenance line share one header and one rule");
 test.assertNotIncludes(`${foundation}\n${liquid}\n${styles}`, "--reader-section-marker", "Reader headings carry no side stripe");
-test.assertIncludes(reader, "function readerBodyMarkdown(page)", "a body that repeats the document title as its own # heading starts after it");
+test.assertIncludes(reader, "function readerBodyMarkdown(page", "a body that repeats the document title as its own # heading starts after it");
 test.assertIncludes(reader, 'meta.className = "reader-meta"', "one provenance line names site, author, date and length");
 test.assertIncludes(windowManager, "const activeOwnedControlEnabled", "Reader menu availability reads the toolbar's native state without self-locking on its mirrored class");
 test.assertIncludes(app, "clipReaderSelection", "Reader selections can become project evidence");

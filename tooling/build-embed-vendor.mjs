@@ -8,6 +8,7 @@
 // The output is committed, like every other app/vendor file, so a build only
 // needs network when the vendored file is missing or stale.
 
+import { readSource } from "./lib/desk-source.mjs";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { desktopRoot, repositoryRoot } from "./lib/paths.mjs";
@@ -27,7 +28,7 @@ const MARKER = "export{Fm as ASTFeatureExtractor";
 
 let source = "";
 try {
-  source = readFileSync(PACKAGE_PATH, "utf8");
+  source = readSource(PACKAGE_PATH, "utf8");
 } catch {
   console.log(`[embed-vendor] ${PACKAGE_PATH} not found; fetching v${VERSION} from jsdelivr`);
   const response = await fetch(URL);

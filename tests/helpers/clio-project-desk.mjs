@@ -2,12 +2,12 @@
 // boot bundle, the shipped lazy loader, the shipped islands bundle and the model file, the real
 // index.html. Contracts drive the plan through the window's own commands, buttons and events and
 // read what the writer would see (the DOM) and what the project record holds.
-import { createAppBootVm } from "./app-boot-vm.mjs";
+import { createAppBoot } from "./app-boot.mjs";
 
 export const OUTLINE = "# Title\n\n## One\n\nBody one.\n\n## Two {#b2e9d4}\n\nBody two.";
 
 export async function bootClioProjectDesk({ outline = OUTLINE, open = true } = {}) {
-  const vm = createAppBootVm();
+  const vm = await createAppBoot();
   await vm.settleBoot();
   const page = (code) => vm.run(code);
   page(`

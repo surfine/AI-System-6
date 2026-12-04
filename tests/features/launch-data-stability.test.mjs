@@ -18,7 +18,7 @@
 // the boot VM, and compare records as the JSON a fingerprint reads.
 
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("launch-data-stability");
 const saved = "2026-01-01T00:00:00.000Z";
@@ -47,7 +47,7 @@ const firstLaunchRecord = (() => {
 
 /** A launch: the desk's project record, then the screen where the record says it is. */
 async function launch(record) {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   vmw.run(projectSeed(record));
   await vmw.run("typeof ensureWritingFlowModule === 'function' ? AISystem6LazyLoader.ensureWritingFlowModule() : null");
   await vmw.run("typeof whenLanguageReady === 'function' ? whenLanguageReady() : null");

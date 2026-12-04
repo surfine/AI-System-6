@@ -11,30 +11,56 @@
 // The removed names are derived, not listed: every legacy name in
 // tooling/imports-budget.json that no desk source still defines as a global.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { createFeatureTest, root } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest, parseJsSource, root } from "../helpers/feature-test-harness.mjs";
 import { topLevelDeclarations, windowAssignments } from "../../tooling/lib/top-level-names.mjs";
 
 const test = createFeatureTest("removed-globals-stay-removed");
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 });
-const tracked = (...paths) => git("ls-files", ...paths).split("\n").filter(Boolean);
-const read = (path) => readFileSync(join(root, path), "utf8");
+// Tracked and still on disk: a file deleted in the working tree is not read.
+const tracked = (...paths) => git("ls-files", ...paths).split("\n").filter((path) => path && existsSync(join(root, path)));
+const read = (path) => readSource(join(root, path), "utf8");
 const escape = (name) => name.replace(/[$]/g, "\\$");
 
-const deskSources = tracked("apps/desktop/app", "apps/desktop/app.js").filter((path) => path.endsWith(".js") && !/\/(islands|vendor)\//.test(path));
+const deskSources = [...new Set(tracked("apps/desktop/app", "apps/desktop/app.js", "apps/desktop/app.ts")
+  .filter((path) => /\.(js|ts)$/.test(path) && !path.endsWith(".d.ts") && !/\/(islands|vendor)\//.test(path))
+  // a desk module is .ts; read() takes its module (.js) name and returns its module text
+  .map((path) => path.replace(/\.ts$/, ".js")))];
 const budget = JSON.parse(read("tooling/imports-budget.json"));
 const legacy = [...new Set(budget.seams.flatMap((seam) => seam.legacy || []))];
 // A name is still global when any desk source declares it at top level (a
 // classic script's top-level function, class, var, let and const are visible to
 // every later script) or assigns it to window. A module that wraps its body in
 // a function keeps the name private, which is what "removed" means.
+function moduleWindowAssignments(source) {
+  const names = [];
+  for (const node of parseJsSource(source).body) {
+    if (node.type !== "ExpressionStatement") continue;
+    let expression = node.expression;
+    while (expression.type === "AssignmentExpression" && expression.operator === "=") {
+      const left = expression.left;
+      if (left.type === "MemberExpression" && !left.computed && left.object.type === "Identifier" && left.object.name === "window") {
+        names.push(left.property.name);
+      }
+      expression = expression.right;
+    }
+  }
+  return names;
+}
+
 const globalNames = new Set();
 for (const path of deskSources) {
   const text = read(path);
-  for (const { name } of topLevelDeclarations(text)) globalNames.add(name);
-  for (const name of windowAssignments(text)) globalNames.add(name);
+  const isModule = existsSync(join(root, path.replace(/\.js$/, ".ts")));
+  if (isModule) {
+    for (const name of moduleWindowAssignments(text)) globalNames.add(name);
+  } else {
+    for (const { name } of topLevelDeclarations(text)) globalNames.add(name);
+    for (const name of windowAssignments(text)) globalNames.add(name);
+  }
 }
 const stillGlobal = (name) => globalNames.has(name);
 const removed = legacy.filter((name) => !stillGlobal(name));
@@ -46,7 +72,7 @@ test.assert(removed.includes("openWindow") && removed.includes("t") && removed.l
 const pageSources = [
   ...deskSources,
   "apps/desktop/index.html",
-  ...tracked("packages/desk-islands/src").filter((path) => /\.tsx?$/.test(path) && !path.endsWith(".d.ts")),
+  ...tracked("apps/desktop/app/windows").filter((path) => /\.tsx?$/.test(path) && !path.endsWith(".d.ts")),
   ...tracked("platform").filter((path) => path.endsWith(".js")),
   // The vendored writing editor's sources (built into app/vendor/writing-editor.js).
   ...tracked("tooling/vendor").filter((path) => /\.m?js$/.test(path)),

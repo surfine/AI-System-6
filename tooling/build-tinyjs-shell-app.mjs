@@ -19,6 +19,7 @@
 //   node tooling/build-tinyjs-shell-app.mjs [--arch arm64] [--dmg] [--production]
 //     [--config platform/macos/tinyjs/tinyjs.json] [--entitlements <plist>]
 
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -448,7 +449,7 @@ export function discoverBuiltApp(root, expectedName, { maxDepth = 6 } = {}) {
     for (const entry of entries) {
       if (entry.isDirectory() === false) continue;
       const full = join(dir, entry.name);
-      if (entry.name.endsWith(".app") && existsSync(join(full, "Contents", "Info.plist"))) {
+      if (entry.name.endsWith(".app") && sourceExists(join(full, "Contents", "Info.plist"))) {
         found.push(full);
         continue;
       }
@@ -567,7 +568,7 @@ function stageProject(plan) {
 
 function setBundleIconFile(appDir, iconName) {
   const infoPlist = join(appDir, "Contents", "Info.plist");
-  if (existsSync(infoPlist) === false) return;
+  if (sourceExists(infoPlist) === false) return;
   const replaced = spawnSync(
     "/usr/bin/plutil",
     ["-replace", "CFBundleIconFile", "-string", iconName, infoPlist],
@@ -579,7 +580,7 @@ function setBundleIconFile(appDir, iconName) {
 }
 
 function rebuildIcon(plan) {
-  if (existsSync(plan.icon.sourcePath) === false) {
+  if (sourceExists(plan.icon.sourcePath) === false) {
     console.warn("No icon source at " + plan.icon.sourcePath + "; keeping the TinyJS build icon.");
     return false;
   }
@@ -620,7 +621,7 @@ export function collectMachOFiles(root) {
       if (entry.isFile() && isMachOFile(full)) out.push(full);
     }
   };
-  if (existsSync(root)) walk(root);
+  if (sourceExists(root)) walk(root);
   return out;
 }
 
@@ -677,7 +678,7 @@ export function sha256Buffer(buffer) {
 }
 
 export function sha256File(filePath) {
-  return sha256Buffer(readFileSync(filePath));
+  return sha256Buffer(readSource(filePath));
 }
 
 /**
@@ -694,7 +695,7 @@ function embedHelperDylibs(helperPath, appDir) {
   const rpaths = parseLocalRpaths(loads.stdout);
   const frameworks = join(appDir, "Contents", "Frameworks");
   for (const name of parseRpathDylibs(listed.stdout)) {
-    const origin = rpaths.map((dir) => join(dir, name)).find((candidate) => existsSync(candidate));
+    const origin = rpaths.map((dir) => join(dir, name)).find((candidate) => sourceExists(candidate));
     if (!origin) throw new Error(basename(helperPath) + " needs @rpath/" + name + " but no toolchain rpath provides it.");
     mkdirSync(frameworks, { recursive: true });
     copyFileSync(origin, join(frameworks, name));
@@ -726,7 +727,7 @@ export function listResourceBundles(binDir) {
 function buildHelpers(plan) {
   const built = [];
   for (const helper of plan.helpers) {
-    const manifest = readFileSync(join(helper.packageDir, "Package.swift"), "utf8");
+    const manifest = readSource(join(helper.packageDir, "Package.swift"), "utf8");
     if (declaredHelperProducts(manifest).includes(helper.name) === false) {
       console.log("Helper " + helper.name + " skipped: product not declared in " + helper.packageRelativeDir + "/Package.swift.");
       continue;
@@ -738,7 +739,7 @@ function buildHelpers(plan) {
     if (commandFailed(binPath)) throw new Error("swift build --show-bin-path failed for " + helper.name);
     const binDir = String(binPath.stdout).trim();
     const source = join(binDir, helper.name);
-    if (existsSync(source) === false) throw new Error("swift build produced no " + source);
+    if (sourceExists(source) === false) throw new Error("swift build produced no " + source);
     mkdirSync(dirname(helper.destination), { recursive: true });
     copyFileSync(source, helper.destination);
     chmodSync(helper.destination, 0o755);
@@ -746,7 +747,7 @@ function buildHelpers(plan) {
     if (helper.resourceBundles) {
       const bundles = listResourceBundles(binDir);
       if (bundles.length === 0) throw new Error(helper.name + " needs its SwiftPM resource bundles but " + binDir + " has none.");
-      if (helper.name === INTELLIGENCE_HELPER_NAME && !bundles.some((bundle) => existsSync(join(binDir, bundle, "Contents/Resources/default.metallib")))) {
+      if (helper.name === INTELLIGENCE_HELPER_NAME && !bundles.some((bundle) => sourceExists(join(binDir, bundle, "Contents/Resources/default.metallib")))) {
         throw new Error(helper.name + " needs MLX's default.metallib in a resource bundle; the Swift toolchain did not produce it.");
       }
       mkdirSync(helper.resourcesDestination, { recursive: true });
@@ -769,21 +770,21 @@ function buildTinyjsApp(plan) {
     if (problems.length) throw new Error("Production signing is not ready:\n - " + problems.join("\n - "));
   }
   runChecked(process.execPath, [join(REPO_ROOT, "tooling/verify-tinyjs-baseline.mjs")], { label: "verify TinyJS baseline" });
-  if (existsSync(plan.cli.command) === false) {
+  if (sourceExists(plan.cli.command) === false) {
     throw new Error("Pinned TinyJS launcher not found: " + plan.cli.command + " (controller-owned vendor/tinyjs).");
   }
   const cliEntry = plan.cli.args[1];
-  if (existsSync(cliEntry) === false) {
+  if (sourceExists(cliEntry) === false) {
     throw new Error("Pinned TinyJS CLI not found: " + cliEntry + " (controller-owned vendor/tinyjs).");
   }
-  if (existsSync(plan.configFile) === false) {
+  if (sourceExists(plan.configFile) === false) {
     throw new Error("TinyJS config not found: " + plan.configFile + " (controller supplies platform/macos/tinyjs).");
   }
   const projectSrc = join(plan.projectDir, "src");
-  if (existsSync(projectSrc) === false) {
+  if (sourceExists(projectSrc) === false) {
     throw new Error("TinyJS src/ not found: " + projectSrc + " (controller supplies platform/macos/tinyjs).");
   }
-  if (existsSync(plan.serverPayloadDir) === false) {
+  if (sourceExists(plan.serverPayloadDir) === false) {
     throw new Error("Missing " + plan.serverPayloadDir + "; run node tooling/build-mac-server-payload.mjs first.");
   }
 
@@ -798,7 +799,7 @@ function buildTinyjsApp(plan) {
 
   copyTree(plan.serverPayloadDir, plan.serverResourcesDir);
   console.log("Embedded server payload at " + plan.serverResourcesDir);
-  const serverIdentity = JSON.parse(readFileSync(join(plan.serverResourcesDir, "apps/desktop/app/generated/build-info.json"), "utf8"));
+  const serverIdentity = JSON.parse(readSource(join(plan.serverResourcesDir, "apps/desktop/app/generated/build-info.json"), "utf8"));
   if (serverIdentity.version !== plan.identity.productVersion || serverIdentity.build !== plan.identity.productBuild
       || serverIdentity.sourceCommit !== plan.identity.sourceCommit || !/^[a-f0-9]{40}$/.test(plan.identity.sourceCommit)) {
     throw new Error("Server payload identity differs; build with AI_SYSTEM6_SOURCE_COMMIT before packaging");
@@ -810,9 +811,9 @@ function buildTinyjsApp(plan) {
   copyFileSync(join(nativeOutput, "libAISystem6Browser.dylib"), join(plan.appDir, "Contents/Resources/libAISystem6Browser.dylib"));
   copyFileSync(join(nativeOutput, "bridge.js"), join(plan.appDir, "Contents/Resources/app/bridge.js"));
   const builtHelpers = buildHelpers(plan);
-  const pin = JSON.parse(readFileSync(join(REPO_ROOT, "vendor/ubol/PIN.json"), "utf8"));
+  const pin = JSON.parse(readSource(join(REPO_ROOT, "vendor/ubol/PIN.json"), "utf8"));
   const extension = join(REPO_ROOT, ".cache/ubol", pin.version, "safari");
-  if (!existsSync(join(extension, "manifest.json"))) throw new Error("Pinned Safari ad blocker is missing; run browse:fetch-filters first");
+  if (!sourceExists(join(extension, "manifest.json"))) throw new Error("Pinned Safari ad blocker is missing; run browse:fetch-filters first");
   runChecked("/usr/bin/zip", ["-q", "-r", join(plan.appDir, "Contents/Resources/ubol-safari.zip"), "."], { cwd: extension });
   const plist = join(plan.appDir, "Contents/Info.plist");
   for (const [key, value] of [["LSMinimumSystemVersion", "15.0"], ["CFBundleShortVersionString", plan.identity.productVersion], ["CFBundleVersion", plan.identity.productBuild]]) {
@@ -830,7 +831,7 @@ function buildTinyjsApp(plan) {
     throw new Error("Refusing to package an invalid runtime:\n - " + runtime.reasons.join("\n - "));
   }
 
-  const baseline = JSON.parse(readFileSync(join(REPO_ROOT, "vendor/tinyjs/baselines.json"), "utf8"));
+  const baseline = JSON.parse(readSource(join(REPO_ROOT, "vendor/tinyjs/baselines.json"), "utf8"));
   const productIdentity = { ...plan.identity, tinyjsPin: baseline.commit, tinyjsVersion: baseline.version,
     txikiVersion: baseline.runtime, nodeVersion: runtime.node.version };
   writeFileSync(join(plan.appDir, "Contents/Resources/PRODUCT-IDENTITY.json"), JSON.stringify(productIdentity, null, 2) + "\n");
@@ -919,7 +920,7 @@ export function usage() {
 }
 
 function readJson(filePath) {
-  return JSON.parse(readFileSync(filePath, "utf8"));
+  return JSON.parse(readSource(filePath, "utf8"));
 }
 
 function gitHead(repoRoot) {
@@ -936,12 +937,12 @@ export function main({ argv = process.argv.slice(2), env: baseEnv = process.env,
     : baseEnv;
   if (options.help) { console.log(usage()); return null; }
   const configFile = options.config ? resolve(repoRoot, options.config) : join(repoRoot, TINYJS_CONFIG_FILE);
-  const config = existsSync(configFile) ? readJson(configFile) : {};
+  const config = sourceExists(configFile) ? readJson(configFile) : {};
   if (Object.keys(config).length === 0) {
     throw new Error("TinyJS config not found at " + configFile + "; the controller supplies platform/macos/tinyjs/tinyjs.json.");
   }
-  const pkg = existsSync(join(repoRoot, "package.json")) ? readJson(join(repoRoot, "package.json")) : {};
-  const buildInfo = existsSync(join(repoRoot, "build-info.json")) ? readJson(join(repoRoot, "build-info.json")) : {};
+  const pkg = sourceExists(join(repoRoot, "package.json")) ? readJson(join(repoRoot, "package.json")) : {};
+  const buildInfo = sourceExists(join(repoRoot, "build-info.json")) ? readJson(join(repoRoot, "build-info.json")) : {};
   const plan = planTinyjsPackaging({
     repoRoot,
     config,

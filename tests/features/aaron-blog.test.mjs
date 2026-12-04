@@ -39,7 +39,7 @@ test.assert(["state", "snapshot", "windows", "intents"].every((capability) => re
 test.assert(lock?.protocol === manifest.protocol && manifest.id === "tidal-letters", "the tree is pinned in apps.lock.json under the group's id");
 test.assert(admissionRows().aaronBlog?.extracted === "tidal-letters", "the admission row names the extracted group");
 test.assert(admissionRows().aaronBlog?.command === "open-aaron-blog", "the opener is declared in the admission row");
-test.assert(admissionRows().aaronBlog?.appIcon === "manuscript", "the Applications row and Dock share a real icon id");
+test.assert(admissionRows().aaronBlog?.appIcon === "aaronBlog", "the Applications row and Dock share a real icon id");
 test.assert(!!windowRegistryRecords().aaronBlog, "the window is derived from the admission row");
 test.assertNotIncludes(windowRegistry, "aaronBlog:", "the window is not hand-written in the registry a second time");
 for (const page of ["reader/index.html"]) {

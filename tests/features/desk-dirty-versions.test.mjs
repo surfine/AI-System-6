@@ -14,7 +14,7 @@
 // real IndexedDB path is covered in tests/e2e/incremental-persistence.spec.mjs.
 
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("desk-dirty-versions");
 
@@ -121,8 +121,8 @@ const fakeCommit = `
   });
 `;
 
-function bootDesk(records = "") {
-  const vmw = createAppBootVm();
+async function bootDesk(records = "") {
+  const vmw = await createAppBoot();
   vmw.run(seedDesk(records));
   vmw.run(fakeCommit);
   return vmw;
@@ -134,7 +134,7 @@ const diskBody = (vmw, key, id) => vmw.run(`disk.get(${JSON.stringify(`${key}:${
 // --- One record per trusted collection: only the frozen version is answered --
 
 for (const { key, array, record } of trustedCollections) {
-  const vmw = bootDesk(`${array}.push(${JSON.stringify(record)});`);
+  const vmw = await bootDesk(`${array}.push(${JSON.stringify(record)});`);
   const id = record.id;
   const outcome = await vmw.run(`
     (async () => {
@@ -189,7 +189,7 @@ for (const { key, array, record } of trustedCollections) {
 // --- A whole-collection mark may not be skipped, and may not be consumed -----
 
 for (const { key, array, record } of trustedCollections) {
-  const vmw = bootDesk(`${array}.push(${JSON.stringify(record)});`);
+  const vmw = await bootDesk(`${array}.push(${JSON.stringify(record)});`);
   const id = record.id;
   const outcome = await vmw.run(`
     (async () => {
@@ -233,7 +233,7 @@ for (const { key, array, record } of trustedCollections) {
 // --- A refused transaction keeps its reports, and a retry still writes them --
 
 {
-  const vmw = bootDesk(`scraps.push({ id: "s1", projectId: "p1", title: "S", body: "v0", tags: [] });`);
+  const vmw = await bootDesk(`scraps.push({ id: "s1", projectId: "p1", title: "S", body: "v0", tags: [] });`);
   const outcome = await vmw.run(`
     (async () => {
       await persistDeskState();
@@ -257,7 +257,7 @@ for (const { key, array, record } of trustedCollections) {
 // --- A delete racing a newer edit, and a record re-created behind a delete ---
 
 {
-  const vmw = bootDesk(`
+  const vmw = await bootDesk(`
     scraps.push({ id: "a1", projectId: "p1", title: "A", body: "a-v0", tags: [] });
     scraps.push({ id: "s1", projectId: "p1", title: "S", body: "v0", tags: [] });
   `);
@@ -296,7 +296,7 @@ for (const { key, array, record } of trustedCollections) {
 }
 
 {
-  const vmw = bootDesk(`scraps.push({ id: "s1", projectId: "p1", title: "S", body: "v0", tags: [] });`);
+  const vmw = await bootDesk(`scraps.push({ id: "s1", projectId: "p1", title: "S", body: "v0", tags: [] });`);
   const outcome = await vmw.run(`
     (async () => {
       await persistDeskState();

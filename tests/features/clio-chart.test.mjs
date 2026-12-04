@@ -1,54 +1,37 @@
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import vm from "node:vm";
 import { admittedApplicationGroup, createFeatureTest, read, windowApp } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clio-chart");
-// The window and its table model are TypeScript now (packages/desk-islands);
+// The window and its table model are TypeScript now (apps/desktop/app/windows);
 // this contract runs the shipped bundle and reads what it does, not its source.
 const bootstrap = read("app.js");
 
-// The module is an app module: it expects the desk's own translator and the
-// current language, and it loads from the shipped lazy bundles the way the desk
-// loads it (template §6: run it, not read it). The contract supplies the
-// smallest pair that keeps the placeholder labels readable instead of
-// undefined.
-const context = vm.createContext({
-  console,
-  TextDecoder,
-  AbortController,
-  setTimeout,
-  clearTimeout,
-  queueMicrotask,
-  location: { hash: "", pathname: "/", search: "" },
-  currentLanguage: "zh",
-  // The desk's translator fills placeholders; the contract's stand-in keeps the
-  // arguments visible so a message about a row can be asserted by its row.
-  t: (key, ...args) => (args.length ? `${key}: ${args.join(" ")}` : key),
-  btoa,
-  encodeURIComponent,
-  escapeHtml: (value) => String(value === null || value === undefined ? "" : value)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"),
-});
-context.window = context;
-context.structuredClone = structuredClone;
-installTrBridge(context);
-Object.assign(context, { TextEncoder, TextDecoder, atob });
-context.registerEditHistory = (name, entry) => { context.editHistories = { ...(context.editHistories || {}), [name]: entry }; };
-// The loader line: the Preact runtime, its own lazy bundle that holds the
-// window, then the module that installs it, then the drawing canvas.
-for (const file of [
-  "app/islands/desk-runtime.js",
-  "app/islands/desk-clio-chart.js",
-  "app/core/edit-history.js",
-  "app/core/edit-snap.js",
-  "app/core/edit-embeds.js",
-  "app/features/clio-chart.js",
-  "app/features/clio-diagram.js",
-]) {
-  vm.runInContext(read(file), context, { filename: file });
-}
+// ClioChart is a lazy module of the real desk: boot the desk the production way
+// and load the module with the desk's own loader (template section 6: run it,
+// not read it). The desk's own translator and language are used as they are.
+import { createAppBoot } from "../helpers/app-boot.mjs";
+// A Chinese desk: the drawing outlines and labels below are read in the language they were written for.
+// The booted desks here have no IndexedDB; a project's derived-index rebuild that boot
+// fires and forgets rejects with STORAGE_UNAVAILABLE, which a browser only logs.
+process.on("unhandledRejection", (reason) => { if (reason?.code !== "STORAGE_UNAVAILABLE") throw reason; });
+const mainBoot = await createAppBoot({ navigator: { userAgent: "node", platform: "MacIntel", language: "zh-CN", sendBeacon: () => false, clipboard: { writeText: async () => {} } } });
+await mainBoot.settleBoot();
+await mainBoot.run("AISystem6LazyLoader.ensureClioChartModule()");
+const context = mainBoot.context;
+// Every boot starts from a clean global object, so the names the first desk
+// published (the module's bare cross-module calls resolve through them) are
+// put back after each later boot below.
+const mainDeskGlobals = Object.getOwnPropertyDescriptors(globalThis);
+const restoreMainDesk = () => {
+  for (const [name, descriptor] of Object.entries(mainDeskGlobals)) {
+    if (!Object.getOwnPropertyDescriptor(globalThis, name) || globalThis[name] !== descriptor.value) {
+      try { Object.defineProperty(globalThis, name, descriptor); } catch {}
+    }
+  }
+};
 const chart = context.window.AISystem6ClioChart;
 const diagramApi = context.window.AISystem6ClioDiagram;
+const canvasState = { clioDiagramState: context.clioDiagramState };
+const teachTextHasChartableMarkdownTable = context.teachTextHasChartableMarkdownTable;
 
 test.assert(!!chart, "the module exposes window.AISystem6ClioChart");
 
@@ -162,7 +145,7 @@ test.assert(grown && grown.split("\n").length === REVIEW_TABLE.split("\n").lengt
 const grownTable = chart.parseTable(grown);
 const grownLabels = grownTable.rows.map((row) => row.label);
 test.assert(grownLabels[0] === "MacBook Pro 14 M5" && grownLabels[2] === "MacBook Air 15 M5", "the existing rows keep their order around the new one");
-test.assert(/clio_chart_template_object/.test(grownLabels[1]), "the new row is a labelled placeholder, not a plausible number");
+test.assert(/^对象/.test(grownLabels[1]), "the new row is a labelled placeholder, not a plausible number");
 test.assert(grownTable.rows[1].cells.every((cell) => cell.text === ""), "and every cell of it is empty, never a made-up figure");
 test.assert(grownTable.rows.every((row) => row.cells.length === grownTable.columns.length), "the new row keeps the table's width");
 test.assert(chart.serializeTable(chart.parseTable(grown)) === grown, "the rebuilt block is idempotent like any other table");
@@ -236,7 +219,7 @@ test.assert(!/width:NaN%/.test(zeroMax.markup) && !/width:-/.test(zeroMax.markup
 // The other four projections are markup too, so each one can be read back.
 const matrixMarkup = chart.matrixMarkup(parsed, { column: 0 });
 test.assert(matrixMarkup.includes("clio-chart-matrix") && matrixMarkup.includes("is-rollup"), "the matrix draws its grid and its computed rollup row");
-test.assert(matrixMarkup.includes("clio-chart-rollup-note") || matrixMarkup.includes("clio_chart_rollup_note"), "and says the rollup was computed, not measured");
+test.assert(matrixMarkup.includes("clio-chart-rollup-note") || matrixMarkup.includes("斜体行由上方各行计算得出，不是实测值。"), "and says the rollup was computed, not measured");
 test.assert(chart.traceMarkup(traceTable, {}).includes("clio-chart-trace-line"), "the trace draws its series as paths");
 test.assert(chart.traceMarkup(traceTable, {}).includes('class="clio-chart-axis"'), "with axes");
 const gridMarkup = chart.gridMarkup(parsed, { column: 0 });
@@ -431,8 +414,7 @@ test.assertIncludes(chatMessages, "window.AISystem6ClioChart?.open?.({ markdown:
   // rides as an embed, not a frozen snapshot. The stage module is marked loaded
   // (the page's own lazy-loader flag), so the handoff hands its payload to the
   // stage API this test reads instead of building the deck in the boot DOM.
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   await vmw.run("AISystem6LazyLoader.ensureClioChartModule()");
   const result = JSON.parse(await vmw.run(`(async () => {
@@ -474,6 +456,7 @@ test.assertIncludes(chatMessages, "window.AISystem6ClioChart?.open?.({ markdown:
       && !("chartSnapshot" in (result.payload || {})),
     "a chart page is an ordinary page now: no frozen-snapshot path in ClioStage",
   );
+  restoreMainDesk();
 }
 
 [
@@ -570,10 +553,9 @@ test.assertMatches(
 );
 // The check the desk runs: the TeachText window's built bundle, which needs
 // nothing but the Preact runtime to install its names (ClioChart stays unloaded).
-const tableAvailabilityContext = { setTimeout, clearTimeout, queueMicrotask };
-tableAvailabilityContext.window = tableAvailabilityContext;
-vm.runInNewContext(read("app/islands/desk-runtime.js"), tableAvailabilityContext);
-vm.runInNewContext(read("app/islands/desk-teachtext.js"), tableAvailabilityContext);
+// The check the desk runs: TeachText's own model module, which needs nothing
+// else to answer (ClioChart stays unloaded).
+const tableAvailabilityContext = { teachTextHasChartableMarkdownTable };
 test.assert(
   typeof tableAvailabilityContext.teachTextHasChartableMarkdownTable === "function",
   "TeachText owns a lightweight Markdown-table availability check without loading ClioChart",
@@ -591,8 +573,7 @@ test.assert(
   "a divider-looking fragment without a data row does not expose the chart action"
 );
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     projects.length = 0;
@@ -609,6 +590,7 @@ test.assert(
       || vmw.run('!document.getElementById("teachtext-see-as-chart")?.hidden'),
     "TeachText synchronizes the chart button whenever its document state refreshes",
   );
+  restoreMainDesk();
 }
 
 // Reverse Sort turns an order round. On a blank template there is no order,
@@ -771,7 +753,7 @@ test.assert(chart.serializeTable(chart.parseTable(chart.serializeTable(qualitati
 const compareSvg = chart.projectionSvg(qualitativeTable, "compare", { ink: "#000", tint: "#eee", paper: "#fff" }, { heading: "两件工具" });
 test.assert(compareSvg.startsWith("<svg") && compareSvg.includes("<circle") && !/https?:\/\/(?!www\.w3\.org)/.test(compareSvg),
   "the comparison drawing is a self-contained SVG with drawn marks");
-test.assertIncludes(chart.compareMarkup(qualitativeTable), "clio_chart_mark_full", "marks carry a spoken name for screen readers");
+test.assertIncludes(chart.compareMarkup(qualitativeTable), "有", "marks carry a spoken name for screen readers");
 
 const transposed = chart.orientForChart(chart.parseTable("| 指标 | 周报 | 月报 |\n|---|---|---|\n| 写作时间（小时） | 2 | 1 |\n| 协作请求（次/月） | 3 | 11 |"));
 test.assert(transposed.rows.map((row) => row.label).join(",") === "周报,月报" && transposed.columns[0].unit === "小时",
@@ -876,7 +858,9 @@ test.assert(diagramApi.fromSlidePage("## 只有一句", "columns", "") === null,
 
 // ---- The canvas's arrangement (edit kernel), run through the real module ----
 {
-  const run = (code) => vm.runInContext(code, context);
+  // The canvas state object of the desk the module was loaded into (a later boot
+  // clears the earlier desk's published names, the object itself stays live).
+  const { clioDiagramState } = canvasState;
   const same = (actual, expected, message) => test.assert(actual === expected, `${message} (got ${JSON.stringify(actual)})`);
   diagramApi.load({
     kind: "flow", title: "t", groups: [], edges: [{ id: "e1", from: "a", to: "b", label: "" }],
@@ -886,22 +870,22 @@ test.assert(diagramApi.fromSlidePage("## 只有一句", "columns", "") === null,
       { id: "c", label: "丙", quote: "丙", x: 700, y: 140, w: 110, locked: true },
     ],
   }, { temporary: true });
-  run('clioDiagramState.selection = ["a", "b", "c"]; clioDiagramState.keyId = "b";');
+  clioDiagramState.selection = ["a", "b", "c"]; clioDiagramState.keyId = "b";
   test.assert(diagramApi.arrange("align-top"), "Align runs on a selection of two or more unlocked boxes");
-  const ys = run("JSON.stringify(clioDiagramState.diagram.nodes.map((node) => node.y))");
+  const ys = JSON.stringify(clioDiagramState.diagram.nodes.map((node) => node.y));
   same(ys, "[90,90,140]", "Align Top lines the selection up to the box clicked last, and a locked box stays put");
   same(diagramApi.undoLabel(), "edit_step_align", "the whole alignment is one named step");
   diagramApi.undo();
-  same(run("clioDiagramState.diagram.nodes[0].y"), 40, "one undo puts every box back");
-  run('clioDiagramState.selection = ["a"];');
+  same(clioDiagramState.diagram.nodes[0].y, 40, "one undo puts every box back");
+  clioDiagramState.selection = ["a"];
   test.assert(!diagramApi.canArrange("align-left"), "Align needs two movable boxes");
   diagramApi.arrange("bring-front");
-  same(run("clioDiagramState.diagram.nodes.at(-1).id"), "a", "Bring to Front draws the box last");
-  run('clioDiagramState.diagram.nodes.find((node) => node.id === "b").hidden = true;');
+  same(clioDiagramState.diagram.nodes.at(-1).id, "a", "Bring to Front draws the box last");
+  clioDiagramState.diagram.nodes.find((node) => node.id === "b").hidden = true;
   const svg = diagramApi.svg(diagramApi.current());
   test.assert(!svg.includes("乙") && svg.includes("甲"), "a hidden box is left out of the drawing a slide carries");
   test.assertNotIncludes(diagramApi.markdown(diagramApi.current()), "乙", "and out of the Markdown outline");
-  test.assert(run("clioDiagramState.diagram.nodes.some((node) => node.id === 'b')"), "while it stays in the document");
+  test.assert(clioDiagramState.diagram.nodes.some((node) => node.id === "b"), "while it stays in the document");
 }
 
 // ---- A drawing's SVG carries the drawing (preserve editing) ------------------
@@ -943,14 +927,11 @@ test.assert(diagramApi.fromSlidePage("## 只有一句", "columns", "") === null,
 // stubs a name the real page lacks: the one page service replaced is the model
 // transport (fetchModelPayload), and ClioStage's open() where a deck would be
 // built.
-const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
 const deskJson = async (vmw, code) => JSON.parse(await vmw.run(`(async () => JSON.stringify(await (async () => { ${code} })()))()`));
 async function bootChartDesk({ load = true } = {}) {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
-  // The browser provides btoa and atob; the boot DOM does not.
-  vmw.context.btoa = (value) => btoa(String(value));
-  vmw.context.atob = (value) => atob(String(value));
+  // btoa and atob are the host's own (the desk runs on the real global object).
   if (load) await vmw.run("AISystem6LazyLoader.ensureClioChartModule()");
   return vmw;
 }
@@ -1312,7 +1293,7 @@ const winKey = (vmw, init) => vmw.run(`(() => {
 
 {
   // Prose to chart: the model proposes, the source decides. The one page service
-  // replaced here is the model transport (fetchModelPayload), recording what the
+  // replaced here is the model transport (the built-in model door of fetchModelPayload), recording what the
   // window sends and answering the way the provider's stream would.
   const PROSE_SRC = "我们测了三台机器。MacBook Air 的续航是 17.2 小时，售价 8,999 元。\nThinkPad X1 续航 14 小时，售价 12999 元。\nSurface Laptop 续航约 15 小时。";
   const dataCandidate = (title) => ({ kind: "quantitative", title, subject: "机型", columns: [{ text: "续航", unit: "小时" }],
@@ -1341,7 +1322,9 @@ const winKey = (vmw, init) => vmw.run(`(() => {
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const installTransport = (vmw, respond) => {
     const sent = [];
-    vmw.context.fetchModelPayload = async (body) => { sent.push(body); return respond(body); };
+    // fetchModelPayload is the desk's own function; its documented local-route seam is the
+    // built-in model, which receives the final payload and answers like a provider stream.
+    vmw.context.AISystem6BuiltInLocal = { active: true, canServe: () => true, chat: async (body) => { sent.push(body); return respond(body); } };
     return sent;
   };
   const paste = (vmw, text) => vmw.run(`(() => {

@@ -26,7 +26,11 @@
 // (repeatable). Exit is non-zero only for unacknowledged findings.
 //
 // Limitation: identity is by path; a rename across the merge is reported as
-// delete+add. Verify renames by hand.
+// delete+add. Verify renames by hand. One rename is known: the desk's move
+// from `x.js` to `x.ts` (2026-11/12). A `.js` both the result and the other
+// side deleted, whose `.ts` successor in the result differs from the other
+// side's, is treated like any content merge — the change was carried into
+// the successor. A successor the merge never touched is still a finding.
 
 import { execFileSync } from "node:child_process";
 
@@ -162,6 +166,11 @@ function checkMerge(merge) {
       const atOther = blobOf(side.other, path);
       if (atMerge === atOwn) continue; // this side's version survived
       if (atMerge !== atOther) continue; // a real content merge happened
+      if (atMerge === null && path.endsWith(".js")) {
+        const successor = `${path.slice(0, -3)}.ts`;
+        const successorAtMerge = blobOf(merge, successor);
+        if (successorAtMerge && successorAtMerge !== blobOf(side.other, successor)) continue;
+      }
       // The result is byte-identical to the OTHER parent while this side
       // changed the path: this side's change is not in the merge at all.
       report(side.label, path, `result kept ${side.other.slice(0, 8)}'s bytes`);

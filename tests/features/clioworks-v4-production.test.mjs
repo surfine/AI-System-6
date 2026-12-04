@@ -7,6 +7,7 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clioworks-v4-production");
@@ -55,7 +56,7 @@ const run = async () => {
   cues.attach("p2", "material", "creator-data.xlsx:D5");
 
   // A real reference captured from the fixture workbook rides row p3.
-  const bytes = readFileSync(resolveProjectPath("tests/fixtures/clioworks-v4/creator-data.xlsx"));
+  const bytes = readSource(resolveProjectPath("tests/fixtures/clioworks-v4/creator-data.xlsx"));
   context.__bytes = new Uint8Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
   const xlsx = await vm.runInContext("ClioWorksLedgerAdapter.open(globalThis.__bytes, { name: 'creator-data.xlsx' })", context);
   const reference = context.AISystem6DataReferences.captureRangeReference({ documentId: xlsx.documentId, generation: 1 }, xlsx, xlsx.sheets()[0].name, "D5");
@@ -100,7 +101,7 @@ const run = async () => {
   test.assert(empty === "CAPTION_TEXT", "empty caption text refuses");
 
   // 3. Speaker notes never mix into the audience-visible runs (real model).
-  const slidesBytes = readFileSync(resolveProjectPath("tests/fixtures/clioworks-v4/creator-slides.pptx"));
+  const slidesBytes = readSource(resolveProjectPath("tests/fixtures/clioworks-v4/creator-slides.pptx"));
   context.__slides = new Uint8Array(slidesBytes.buffer.slice(slidesBytes.byteOffset, slidesBytes.byteOffset + slidesBytes.byteLength));
   const deck = await vm.runInContext("ClioWorksLecternAdapter.open(globalThis.__slides, { name: 'creator-slides.pptx' })", context);
   const notes0 = deck.notes(0);

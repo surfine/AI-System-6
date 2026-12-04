@@ -8,7 +8,7 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("retrieval-chunk-golden");
-const retrieval = require("../../apps/desktop/app/shared/retrieval-runtime.js");
+const retrieval = require("../../apps/desktop/app/shared/retrieval-runtime.ts");
 
 // ---- GOLDEN ORACLE: chunkText before the short-text ruling (2026-11-27). ----
 // Frozen copy; do not edit to match the runtime. Only the stableHash and

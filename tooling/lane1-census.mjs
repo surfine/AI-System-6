@@ -1,5 +1,5 @@
 // Lane 1 census: count source-reading assertions against
-// packages/desk-islands/src/windows/<dir>/… in tests/features.
+// apps/desktop/app/windows/windows/<dir>/… in tests/features.
 //
 // A pin is an assertIncludes / assertMatches / assertNotIncludes (or a
 // callsIn helper) whose subject resolves to a desk-islands window source
@@ -15,7 +15,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const ISLAND_PREFIX = "packages/desk-islands/src/windows/";
+const ISLAND_PREFIX = "apps/desktop/app/windows/windows/";
 const ASSERT_NAMES = new Set(["assertIncludes", "assertMatches", "assertNotIncludes", "assertNotMatches"]);
 
 function repoRoot() {

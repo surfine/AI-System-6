@@ -3,7 +3,7 @@
 //
 // Two kinds of package:
 //   - the built-in generic package, judged in-process by the shared rule
-//     runtime (apps/desktop/app/shared/rule-packages.js — the same file the
+//     runtime (apps/desktop/app/shared/rule-packages.ts — the same file the
 //     desk's checks panel loads, so both sides judge identically);
 //   - a site's script package, each entry a fixed argv array run by the
 //     server's own command boundary: never a shell string, cwd pinned to the
@@ -17,7 +17,7 @@ const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const rulePackages = require("../../../../desktop/app/shared/rule-packages.js");
+const rulePackages = require("../../../../desktop/app/shared/rule-packages.ts");
 
 const SCRIPT_TIMEOUT_MS = 30_000;
 const OUTPUT_LIMIT = 256 * 1024;

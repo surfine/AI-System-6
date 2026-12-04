@@ -3,8 +3,6 @@
 // is only usable for analysis and is tagged as unverified; every task builds a
 // Context Manifest linked into the Run Record.
 
-import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("finder-label-context");
@@ -54,29 +52,28 @@ test.assertIncludes(chatMessages, "fallbackReason", "the run layer records the f
   );
 }
 
-// Behavioral check: the policy runs against a labeled file.
-const context = vm.createContext({
-  window: {},
-  chatFiles: [
-    { id: "blocked-1", projectId: "p1", name: "Secret", body: "never send", finderLabel: "blocked" },
-    { id: "verify-1", projectId: "p1", name: "Claim", body: "maybe", finderLabel: "verify" },
-  ],
-  isInActiveProject: () => true,
-})
-installTrBridge(context);;
-vm.runInContext(retrieval, context);
+// Behavioral check: the policy runs against labelled files on the booted desk
+// (context-retrieval is one of its boot modules; the seeded project is the
+// active one, so the real isInActiveProject answers).
+{
+  const { createFileInfoVm } = await import("../helpers/file-info-vm.mjs");
+  const vmw = await createFileInfoVm();
+  vmw.run(`chatFiles.push(
+    { id: "blocked-1", projectId: "fi-project", type: "text", name: "Secret", body: "never send", finderLabel: "blocked" },
+    { id: "verify-1", projectId: "fi-project", type: "text", name: "Claim", body: "maybe", finderLabel: "verify" },
+  )`);
+  const blockedPolicy = vmw.run('finderLabelContextPolicy({ id: "blocked-1" })');
+  test.assert(blockedPolicy.include === false && blockedPolicy.reason.includes("Blocked"), "a Blocked file is excluded from model input");
 
-const blockedPolicy = context.finderLabelContextPolicy({ id: "blocked-1" });
-test.assert(blockedPolicy.include === false && blockedPolicy.reason.includes("Blocked"), "a Blocked file is excluded from model input");
+  vmw.run('liftBlockedContextKey("blocked-1")');
+  const liftedPolicy = vmw.run('finderLabelContextPolicy({ id: "blocked-1" })');
+  test.assert(liftedPolicy.include === true && liftedPolicy.tag === "blocked-lifted", "lifting the block for the session re-includes the object");
 
-context.liftBlockedContextKey("blocked-1");
-const liftedPolicy = context.finderLabelContextPolicy({ id: "blocked-1" });
-test.assert(liftedPolicy.include === true && liftedPolicy.tag === "blocked-lifted", "lifting the block for the session re-includes the object");
-
-const verifyPolicy = context.finderLabelContextPolicy({ id: "verify-1" });
-test.assert(
-  verifyPolicy.include === true && verifyPolicy.tag === "unverified-material",
-  "To Verify content is analysis-only and tagged unverified"
-);
+  const verifyPolicy = vmw.run('finderLabelContextPolicy({ id: "verify-1" })');
+  test.assert(
+    verifyPolicy.include === true && verifyPolicy.tag === "unverified-material",
+    "To Verify content is analysis-only and tagged unverified"
+  );
+}
 
 test.finish();

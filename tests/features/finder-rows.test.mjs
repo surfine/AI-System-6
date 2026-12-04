@@ -4,27 +4,31 @@
 // Hard Disk and Documents windows actually consume it instead of growing a
 // seventh copy.
 
+import { loadDeskScripts } from "../helpers/desk-source.mjs"; // first: it and the harness import each other
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 import vm from "node:vm";
+import { windowSource } from "../helpers/desk-source.mjs";
 
 const test = createFeatureTest("finder-rows");
 
-const api = vm.runInContext(`
-  const selectedProjectRootItemId = "root-1";
-  const selectedDocumentFolderId = "folder-1";
-  const selectedChatFileId = "file-1";
-  const selectedProjectReferenceId = "ref-1";
-  const selectedDocumentItemKeys = new Set(["folder:folder-2", "file:file-2", "projectReference:ref-2"]);
-  const documentSelectionKey = (type, id) => type + ":" + id;
+// The module's own imports (the selection state, the select-then-open hint) are globals of this
+// world; the stubbed selection state is what the grammar is asked against.
+const hints = [];
+const world = vm.createContext({
+  selectedProjectRootItemId: "root-1",
+  selectedDocumentFolderId: "folder-1",
+  selectedChatFileId: "file-1",
+  selectedProjectReferenceId: "ref-1",
+  selectedDocumentItemKeys: new Set(["folder:folder-2", "file:file-2", "projectReference:ref-2"]),
+  documentSelectionKey: (type, id) => type + ":" + id,
   // Coarse pointer: the fine-pointer media query reports unmatched.
-  const window = { matchMedia: () => ({ matches: false }) };
-  const hints = [];
-  const revealSelectOpenTapHint = (el, options) => hints.push({ el, options });
-  ${read("app/shared/finder-rows.js")}
-  ;({ finderItemShape, finderItemSelected, stampFinderItemDataset, finderTapSelect, finderCoarsePointer, finderPrecisePointer, hints })
-`, vm.createContext({}));
+  window: { matchMedia: () => ({ matches: false }) },
+  revealSelectOpenTapHint: (el, options) => hints.push({ el, options }),
+});
+await loadDeskScripts(world, ["app/shared/finder-rows.js"]);
+const api = world;
 
-const { finderItemShape, finderItemSelected, stampFinderItemDataset, finderTapSelect, finderCoarsePointer, finderPrecisePointer, hints } = api;
+const { finderItemShape, finderItemSelected, stampFinderItemDataset, finderTapSelect, finderCoarsePointer, finderPrecisePointer } = api;
 
 test.assert(finderCoarsePointer() === true && finderPrecisePointer() === false, "with the fine-pointer query unmatched, the surface is coarse, not precise");
 
@@ -70,7 +74,7 @@ test.assert(hints.length === 1, "only the plain tap that selected gets the selec
 // And the vocabulary is really consumed: the manifest ships the module eager,
 // and both windows' builders call it instead of re-spelling the grammar.
 test.assert(read("tooling/runtime-manifest.mjs").includes('"app/shared/finder-rows.js"'), "the manifest ships finder-rows eager with its consumers");
-for (const [file, uses] of [["packages/desk-islands/src/windows/documents/window.ts", 4], ["packages/desk-islands/src/windows/project-disk/window.ts", 2]]) {
+for (const [file, uses] of [["apps/desktop/app/windows/windows/documents/window.ts", 4], ["apps/desktop/app/windows/windows/project-disk/window.ts", 2]]) {
   test.assert(
     (read(file).match(/finderTapSelect\(/g) || []).length >= uses,
     `${file} routes its rows through the shared tap grammar`,
@@ -81,8 +85,9 @@ for (const [file, uses] of [["packages/desk-islands/src/windows/documents/window
 // The File Floppy asks the shared pointer question: a coarse second tap opens
 // the selected file, a fine pointer's click only selects.
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  // stubbableExports: the one stand-in is the file opener (an exported function of the Finder module).
+  const vmw = await createAppBoot({ stubbableExports: true });
   await vmw.settleBoot();
   vmw.run(`
     isProjectMounted = true;
@@ -105,7 +110,7 @@ for (const [file, uses] of [["packages/desk-islands/src/windows/documents/window
   vmw.run("openMountedTextFile = window.__realOpenMounted;");
 
   // A fine pointer's second click only selects; it must not open the file.
-  const fine = await createAppBootVm();
+  const fine = await createAppBoot({ stubbableExports: true });
   await fine.settleBoot();
   fine.run(`
     isProjectMounted = true;
@@ -128,13 +133,16 @@ for (const [file, uses] of [["packages/desk-islands/src/windows/documents/window
     "File Floppy: a fine pointer's second click does not open the file",
   );
 }
-for (const file of ["app/core/wireup.js", "app/core/finder-drag.js", "app/features/export-import.js"]) {
+// export-import.js's Project CD rows moved into the Project CD window (M4),
+// which asks the same question through the shared tap grammar (finderTapSelect).
+const sourceOf = (file) => (file.startsWith("app/windows/") ? windowSource(file) : read(file));
+for (const file of ["app/core/wireup.js", "app/core/finder-drag.js", "app/windows/project-cd.js"]) {
   test.assert(
-    /finder(Coarse|Precise)Pointer\(/.test(read(file)),
+    /finder(Coarse|Precise)Pointer\(|finderTapSelect\(/.test(sourceOf(file)),
     `${file} asks the shared pointer helpers`,
   );
   test.assert(
-    !read(file).includes('(hover: hover) and (pointer: fine)'),
+    !sourceOf(file).includes('(hover: hover) and (pointer: fine)'),
     `${file} no longer spells the media query inline`,
   );
 }

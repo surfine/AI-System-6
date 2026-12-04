@@ -3,6 +3,7 @@
 // (fs.* in a temp folder, keychain.* in memory, net.open/read/cancel and dns.lookup in test mode
 // toward the upstream fixtures). The development loop for the route cases; the simulator run
 // (AISystem6ShellTests) is the acceptance.
+import { readSource, sourceExists } from "../lib/desk-source.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -24,13 +25,13 @@ export function createFakeBridge({ upstreamPort, storageDir, resourceList = [], 
   };
   const mapError = (e) => Object.assign(new Error(e.message), { code: e.code === "ENOENT" ? "ENOENT" : e.code || "EIO" });
   const ops = {
-    "fs.readFile": ({ path: p }) => { try { return { data: fs.readFileSync(file(p)).toString("base64") }; } catch (e) { throw mapError(e); } },
+    "fs.readFile": ({ path: p }) => { try { return { data: readSource(file(p)).toString("base64") }; } catch (e) { throw mapError(e); } },
     "fs.writeFile": ({ path: p, data }) => { const f = file(p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Buffer.from(data, "base64")); return {}; },
     "fs.mkdir": ({ path: p }) => { fs.mkdirSync(file(p), { recursive: true }); return {}; },
     "fs.readdir": ({ path: p }) => { try { return { names: fs.readdirSync(file(p)).sort() }; } catch (e) { throw mapError(e); } },
-    "fs.rm": ({ path: p, force }) => { const f = file(p); if (!fs.existsSync(f)) { if (force) return {}; throw Object.assign(new Error("No such file"), { code: "ENOENT" }); } fs.rmSync(f, { recursive: true, force: true }); return {}; },
+    "fs.rm": ({ path: p, force }) => { const f = file(p); if (!sourceExists(f)) { if (force) return {}; throw Object.assign(new Error("No such file"), { code: "ENOENT" }); } fs.rmSync(f, { recursive: true, force: true }); return {}; },
     "fs.rename": ({ from, to }) => { fs.renameSync(file(from), file(to)); return {}; },
-    "fs.stat": ({ path: p }) => { const f = file(p); if (!fs.existsSync(f)) throw Object.assign(new Error("No such file"), { code: "ENOENT" }); const s = fs.statSync(f); return { size: s.size, mtimeMs: s.mtimeMs, isFile: s.isFile() }; },
+    "fs.stat": ({ path: p }) => { const f = file(p); if (!sourceExists(f)) throw Object.assign(new Error("No such file"), { code: "ENOENT" }); const s = fs.statSync(f); return { size: s.size, mtimeMs: s.mtimeMs, isFile: s.isFile() }; },
     "keychain.get": ({ service, account }) => ({ value: keychain.has(`${service}\0${account}`) ? keychain.get(`${service}\0${account}`) : null }),
     "keychain.set": ({ service, account, value }) => { keychain.set(`${service}\0${account}`, value); return {}; },
     "keychain.delete": ({ service, account }) => { keychain.delete(`${service}\0${account}`); return {}; },
@@ -65,8 +66,8 @@ export function createFakeBridge({ upstreamPort, storageDir, resourceList = [], 
       if (!rel || rel.startsWith("..")) throw Object.assign(new Error("Not a bundle resource."), { code: "EACCES" });
       const allowed = rel.startsWith("apps/desktop/") || resourceList.includes(rel);
       const full = path.join(root, rel);
-      if (!allowed || !fs.existsSync(full) || !fs.statSync(full).isFile()) throw Object.assign(new Error("No such resource."), { code: "ENOENT" });
-      return { data: fs.readFileSync(full).toString("base64") };
+      if (!allowed || !sourceExists(full) || !fs.statSync(full).isFile()) throw Object.assign(new Error("No such resource."), { code: "ENOENT" });
+      return { data: readSource(full).toString("base64") };
     },
     ...natives,
   };
@@ -101,7 +102,7 @@ export function createPage({ bridge, env = {} }) {
 }
 
 export function loadBundle(ctx, bundlePath = path.join(root, "platform/ios/AISystem6Shell/Generated/ios-routes.js")) {
-  vm.runInContext(fs.readFileSync(bundlePath, "utf8"), ctx, { filename: "ios-routes.js" });
+  vm.runInContext(readSource(bundlePath, "utf8"), ctx, { filename: "ios-routes.js" });
   return ctx.AISystem6InProcessRoutes;
 }
 

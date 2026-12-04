@@ -7,12 +7,13 @@ import { createRequire } from "node:module";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { bootLiquidCoverDesk } from "../helpers/liquid-cover-desk.mjs";
 import { bootSideAskPadDesk } from "../helpers/side-ask-pad-desk.mjs";
-import { createFeatureTest, read, windowApp } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest, read, readImagePromptStudioWindow, windowApp } from "../helpers/feature-test-harness.mjs";
+import { windowEntryScript } from "../helpers/desk-source.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("image-prompt-studio");
 
-const runtime = require("../../apps/desktop/app/features/image-prompt-runtime.js");
+const runtime = require("../../apps/desktop/app/features/image-prompt-runtime.ts");
 
 {
   const messages = runtime.buildImagePromptMessages({
@@ -51,7 +52,7 @@ const runtime = require("../../apps/desktop/app/features/image-prompt-runtime.js
 }
 
 {
-  const studio = read("app/features/image-prompt-studio.js");
+  const studio = readImagePromptStudioWindow();
   const windowManager = read("app/core/window-manager.js");
   const chatMessages = read("app/core/chat-messages.js");
   const en = read("app/data/translations-en.js");
@@ -224,8 +225,13 @@ const runtime = require("../../apps/desktop/app/features/image-prompt-runtime.js
     },
   };
   ctx.window = ctx;
-  vm.createContext(ctx)
-installTrBridge(ctx);;
+  vm.createContext(ctx);
+  installTrBridge(ctx);
+  // The window translates through window.AISystem6I18n.t (the desk's one i18n
+  // door); the bridge installs the real table, and this records the keys asked.
+  ctx.AISystem6I18n = { ...ctx.AISystem6I18n, t: ctx.t };
+  // The window's bundle offers the installer; the lazy module installs it, as the loader runs them.
+  vm.runInContext(await windowEntryScript("app/windows/apps/image-prompt-studio.js"), ctx);
   vm.runInContext(read("app/features/image-prompt-studio.js"), ctx);
   ctx.AISystem6ImagePromptStudio.render();
 
@@ -321,13 +327,14 @@ installTrBridge(ctx);;
 
   // Source facts a DOM cannot show: the language sweep reaches both legends,
   // and SideAsk sits left of the spacer with the default button last.
-  const source = read("app/features/image-prompt-studio.js");
+  const source = readImagePromptStudioWindow();
+  const view = read("apps/desktop/app/windows/windows/image-prompt-studio/view.tsx");
   for (const key of ["ips_group_input", "ips_group_output", "ips_history"]) {
     test.assert(source.includes(`data-i18n="${key}"`), `the ${key} heading carries a key the language sweep can reach`);
   }
-  const order = ['id="ips-sideask"', 'class="spacer"', 'id="ips-cancel"', 'id="ips-go"'].map((needle) => source.indexOf(needle));
+  const order = ['id="ips-sideask"', 'class="spacer"', 'id="ips-cancel"', 'id="ips-go"'].map((needle) => view.indexOf(needle));
   test.assert(order.every((index, i) => index > 0 && (i === 0 || index > order[i - 1])), "SideAsk, the spacer, Cancel, then the default button last");
-  test.assert(/empty\.dataset\.i18n = "ips_history_empty"/.test(source), "the history empty row carries its key, so switching language reaches it");
+  test.assert(/<li[^>]*data-i18n="ips_history_empty"/.test(view), "the history empty row carries its key, so switching language reaches it");
   test.assert(
     read("styles/95-image-prompt-studio.css").includes(".ips-outputs-group:not(.is-filled) > .ips-outputs"),
     "the stylesheet hides the outputs until there is something in them",

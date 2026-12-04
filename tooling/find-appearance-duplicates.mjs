@@ -12,6 +12,7 @@
 //   3. A feature contract pins the literal text. A redundant declaration a test
 //      names is a commitment, not dead weight.
 
+import { readSource } from "./lib/desk-source.mjs";
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -56,7 +57,7 @@ function specificity(sel) {
 }
 
 const baseRules = [];
-for (const f of BASE) for (const rule of topLevelRules(strip(readFileSync(join(styles, `${f}.css`), "utf8"))))
+for (const f of BASE) for (const rule of topLevelRules(strip(readSource(join(styles, `${f}.css`), "utf8"))))
   for (const sel of rule.sel.split(",").map((s) => s.trim().replace(/\s+/g, " ")).filter(Boolean))
     for (const d of declarations(rule.body)) baseRules.push({ file: f, sel, spec: specificity(sel), ...d });
 
@@ -66,21 +67,21 @@ for (const r of baseRules) lastValue.set(`${r.sel}|${r.prop}`, r);
 // Ground already proven unsafe by measurement, so the finder never re-proposes
 // it. A guard can be sharpened forever; a measured refutation is final.
 const knownUnsafe = new Set(
-  JSON.parse(readFileSync(join(root, ".drain-known-unsafe.json"), "utf8"))
+  JSON.parse(readSource(join(root, ".drain-known-unsafe.json"), "utf8"))
     .entries.map((e) => `${e.selector}|${e.property}`)
 );
 
 // Every feature contract's text, so a pinned declaration is never proposed.
 const contracts = readdirSync(join(root, "tests/features"))
   .filter((n) => n.endsWith(".mjs"))
-  .map((n) => readFileSync(join(root, "tests/features", n), "utf8")).join("\n");
+  .map((n) => readSource(join(root, "tests/features", n), "utf8")).join("\n");
 
 const THEME_PREFIX = /^(body(?:\.use-liquid-glass)?(?:\[data-theme(?:-family)?=["'][a-z-]+["']\])?(?::not\([^)]*\))?|html(?:\[data-theme=["'][a-z-]+["']\])?(?::lang\([^)]*\))?(?::not\([^)]*\))?)\s+/;
 
 const hits = [];
 let scanned = 0;
 for (const file of APPEARANCE) {
-  for (const rule of topLevelRules(strip(readFileSync(join(styles, `${file}.css`), "utf8")))) {
+  for (const rule of topLevelRules(strip(readSource(join(styles, `${file}.css`), "utf8")))) {
     const sels = rule.sel.split(",").map((s) => s.trim().replace(/\s+/g, " ")).filter(Boolean);
     if (!sels.length) continue;
     for (const d of declarations(rule.body)) {

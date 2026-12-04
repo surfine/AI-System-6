@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 // Classic Mac OS discovery is progressive: OOBE offers two quiet clues,
 // startup settings explain Finder versus MultiFinder, and user-activated
 // Balloon Help identifies unfamiliar objects without replacing System Help.
@@ -5,17 +7,13 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import assert from "node:assert/strict";
-import { createFeatureTest, read, readAppBuild } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest, read, readAppBuild, readLightroomFrame } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("classic-help-discovery");
-// 文字亮室 builds its own window, so its markup is a block in draft-desk.js
-// rather than a section in index.html. Take that block only -- pulling in the
+// 文字亮室 builds its own window, so its markup is the frame in
+// windows/lightroom/view.tsx rather than a section in index.html. Take that block only -- pulling in the
 // whole module would let its code satisfy this file's markup assertions.
-const lightroomModuleSource = read("app/features/draft-desk.js");
-const lightroomWindowMarkup = lightroomModuleSource.slice(
-  lightroomModuleSource.indexOf("function installLightroomWindow"),
-  lightroomModuleSource.indexOf("installLightroomWindow();"),
-);
+const lightroomWindowMarkup = readLightroomFrame();
 const html = `${read("index.html")}\n${lightroomWindowMarkup}`;
 const app = read("app.js");
 const manifest = read("tooling/runtime-manifest.mjs");
@@ -46,8 +44,15 @@ test.assertIncludes(html, 'data-balloon-help="balloon_multifinder_switcher"', "t
 test.assertIncludes(html, 'data-balloon-help-disabled="balloon_clio_send_disabled"', "disabled AI controls can explain why they are unavailable");
 test.assertIncludes(html, 'data-balloon-help="balloon_finder_view_switch"', "the Finder icon/list view switch can identify itself");
 test.assertIncludes(html, 'data-balloon-help="balloon_docmap_fit_view"', "the DocMap fit-view control can identify itself");
-test.assertIncludes(html, 'data-balloon-help="balloon_soundscape_repeat"', "the icon-only Soundscape repeat control can identify itself");
-test.assertIncludes(html, 'data-balloon-help="balloon_soundscape_shuffle"', "the icon-only Soundscape shuffle control can identify itself");
+// Soundscape is an extracted app: desk Balloon Help does not reach into its
+// frame, so its icon-only keys carry their own label and title (as CMF Studio's
+// disabled controls carry their reason).
+const soundscapeDeck = readdirSync(new URL("../../apps/desktop/apps/soundscape/assets/", import.meta.url))
+  .filter((file) => /^soundscape-.+\.js$/.test(file))
+  .map((file) => readSource(new URL(`../../apps/desktop/apps/soundscape/assets/${file}`, import.meta.url), "utf8"))
+  .join("\n");
+test.assertMatches(soundscapeDeck, /"aria-label":[\w$]+\([\w$]+,[\w$]+\),"aria-pressed":[\w$]+!==`repeat_off`,title:[\w$]+\([\w$]+,[\w$]+\)/, "the icon-only Soundscape repeat control can identify itself");
+test.assertMatches(soundscapeDeck, /"aria-label":[\w$]+\(`shuffle`,[\w$]+\),"aria-pressed":[^,]+,title:[\w$]+\(`shuffle`,[\w$]+\)/, "the icon-only Soundscape shuffle control can identify itself");
 test.assertIncludes(html, 'data-balloon-help="balloon_theme_switcher"', "the Liquid Glass appearance switch can identify itself");
 test.assertIncludes(html, 'data-balloon-help="balloon_reader_find_related" data-balloon-help-disabled="balloon_reader_find_related_disabled"', "Reader's Find Related Sources explains itself and its disabled state");
 // The expanded balloon set covers the creative workbench (CMF Studio), the
@@ -107,7 +112,7 @@ for (const key of [
   test.assertIncludes(cmf ? read("packages/cmf-studio/src/strings/en.ts") : en, `${key}:`, `English balloon copy exists for ${key}`);
   test.assertIncludes(cmf ? read("packages/cmf-studio/src/strings/zh.ts") : zh, `${key}:`, `Chinese balloon copy exists for ${key}`);
 }
-test.assertMatches(balloon, /function balloonHelpKeyForImpl\(target\)[\s\S]*balloonHelpDisabled/, "balloon copy follows the target's live availability state");
+test.assertMatches(balloon, /function balloonHelpKeyForImpl\(target[\s\S]*balloonHelpDisabled/, "balloon copy follows the target's live availability state");
 test.assertIncludes(balloon, "function revealUnavailableControlWhy", "grey controls can explain once without Balloon Help mode");
 test.assertIncludes(balloon, "function installGrayAffordanceClicks", "one shared shell click path owns grey one-tap why");
 test.assertIncludes(balloon, "grayAffordanceExplained", "same window+reason does not nag a second balloon");
@@ -117,7 +122,7 @@ test.assertIncludes(balloon, 'matches?.(":popover-open")', "hiding a balloon als
 test.assertIncludes(balloon, 'event.pointerType !== "touch"', "touch inspection is distinct from pointer hover");
 test.assertMatches(balloon, /if \(!target\.closest\("\.menu-bar"\)\)[\s\S]*preventDefault\(\)/, "touch help inspects desktop objects without activating them while keeping the menu available");
 test.assertMatches(balloon, /if \(target === balloonHelpTarget\)[\s\S]*hideBalloonHelp\(\)[\s\S]*return;/, "a second tap on the inspected object lets its action through");
-test.assertMatches(balloon, /if \(balloonHelpTarget && !balloonHelpTarget\.contains\(event\.target\)\)[\s\S]*hideBalloonHelp\(\)/, "tapping away dismisses the old balloon before the next press lands");
+test.assertMatches(balloon, /if \(balloonHelpTarget && !balloonHelpTarget\.contains\(event\.target\s*\)\)[\s\S]*hideBalloonHelp\(\)/, "tapping away dismisses the old balloon before the next press lands");
 test.assertIncludes(balloon, 'const BALLOON_HELP_STORAGE_KEY', "the user's Balloon Help choice persists across sessions");
 test.assertIncludes(balloon, 'window.matchMedia("(hover: hover)")', "the discoverable default applies to hover-capable devices only");
 test.assertIncludes(balloon, "balloonHelpTouchedInspect", "the hover default never arms touch inspect mode");
@@ -136,7 +141,7 @@ test.assertIncludes(wireup, "syncWindowBalloonHelpTargets()", "window control he
 test.assertIncludes(app, "let multiFinderSwitcherHintSeen = false", "the post-enable switcher clue has a one-time state");
 test.assertIncludes(persistence, "multiFinderSwitcherHintSeen,", "the one-time MultiFinder clue uses the existing settings record");
 test.assertIncludes(persistence, "settings.multiFinderSwitcherHintSeen", "the one-time clue restores without a new storage boundary");
-test.assertMatches(desktopRuntime, /nextEnvironment === "multifinder"[\s\S]*multiFinderSwitcherHintSeen = false/, "choosing MultiFinder arms its switcher clue");
+test.assertMatches(desktopRuntime, /nextEnvironment === "multifinder"[\s\S]*assignMultiFinderSwitcherHintSeen\(\s*false\)/, "choosing MultiFinder arms its switcher clue");
 test.assertIncludes(boot, "revealMultiFinderSwitcherHint()", "the clue appears only after the desktop finishes booting");
 test.assertMatches(guide, /async function completeClioOnboarding\([\s\S]*requestAnimationFrame\(\(\) => revealMultiFinderSwitcherHint\(\)\)/, "finishing the Clio introduction can reveal an already-enabled MultiFinder switcher without another restart");
 test.assertMatches(balloon, /function revealMultiFinderSwitcherHint\(\)[\s\S]*!clioOnboardingCompleted[\s\S]*isMultiFinderMode\(\)[\s\S]*multifinder_switcher_discovery/, "the switcher clue waits for completed OOBE and an active MultiFinder environment");
@@ -226,7 +231,7 @@ const hitContext = vm.createContext({
   unavailableControlReasonKey: () => "unavailable",
 })
 installTrBridge(hitContext);;
-vm.runInContext(balloon.slice(balloon.indexOf("function unavailableControlFromEvent("), balloon.indexOf("function installGrayAffordanceClicks(")), hitContext);
+vm.runInContext(balloon.slice(balloon.indexOf("function unavailableControlFromEvent("), balloon.indexOf("function installGrayAffordanceClicks(")).replace(/^export\s+/gm, "").replace(/\bexport\s*$/, ""), hitContext);
 const hit = hitContext.unavailableControlFromEvent;
 const liveTab = { closest: (selector) => selector.includes("role='tab'") ? {} : null };
 assert.equal(hit({ target: liveTab, clientX: 10, clientY: 10 }), null);

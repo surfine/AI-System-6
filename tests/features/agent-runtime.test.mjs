@@ -7,8 +7,8 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("agent-runtime");
-const agent = require("../../apps/desktop/app/shared/writing-agent-runtime.js");
-const retrieval = require("../../apps/desktop/app/shared/retrieval-runtime.js");
+const agent = require("../../apps/desktop/app/shared/writing-agent-runtime.ts");
+const retrieval = require("../../apps/desktop/app/shared/retrieval-runtime.ts");
 
 const manifest = read("tooling/runtime-manifest.mjs");
 const coordinatorSource = read("app/core/writing-agent-coordinator.js");
@@ -257,7 +257,7 @@ test.assertNotIncludes(contextRetrieval, "chunk.updatedAt ||", "semantic rank ca
 
 test.assertMatches(
   chatMessages,
-  /async function sendToLmStudio\(userText, signal, options = \{\}\) \{\s*return runWritingTask\(/,
+  /(?:export\s+)?async function sendToLmStudio\(userText\s*,\s*signal\s*,\s*options\s*=\s*\{\}\)\s*\{\s*return (?:\(globalThis\s*\)\.)?runWritingTask\(/,
   "all legacy sendToLmStudio callers enter the Writing Agent coordinator"
 );
 test.assertIncludes(chatMessages, "retryOf: record.id", "explicit retries retain source-message lineage");
@@ -275,7 +275,7 @@ test.assertIncludes(coordinatorSource, "const combinedText = streamedPrefix + ro
 test.assertIncludes(coordinatorSource, "listener(streamedPrefix + String(snapshot || \"\"))", "each round's snapshots are reported on top of what already streamed");
 test.assertIncludes(
   coordinatorSource,
-  'error.partialContent = (streamedPrefix + roundPartial).replace(/\\s+$/, "");',
+  'partialContent = (streamedPrefix + roundPartial).replace(/\\s+$/, "");',
   "stopping mid-loop keeps every round the writer already read, not just the last one"
 );
 for (const toolName of [

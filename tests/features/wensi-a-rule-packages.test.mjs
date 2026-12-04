@@ -13,17 +13,18 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-a-rule-packages");
-const rulePackages = require("../../apps/desktop/app/shared/rule-packages.js");
-const runtime = require("../../apps/desktop/app/shared/blog-rag-runtime.js");
+const rulePackages = require("../../apps/desktop/app/shared/rule-packages.ts");
+const runtime = require("../../apps/desktop/app/shared/blog-rag-runtime.ts");
 
 // --- The module is pure and shaped like its sibling runtime ----------------
 
 test.assert(
-  read("app/shared/rule-packages.js").includes("(function exposeRulePackages(root, factory)"),
-  "the module installs the same UMD way blog-rag-runtime.js does, so Node requires it and the desk loads it by path",
+  /^export function runPackage\b/m.test(read("app/shared/rule-packages.ts")) &&
+    read("app/shared/rule-packages.ts").includes("root.AISystem6RulePackages = api"),
+  "the module exports its functions the same way blog-rag-runtime.ts does and publishes them on window, so Node requires it and the desk loads it by path",
 );
 test.assert(
-  !/document\.|window\.|localStorage/.test(read("app/shared/rule-packages.js").replace(/globalThis[^)]*\)\.window/g, "")),
+  !/document\.|window\.|localStorage/.test(read("app/shared/rule-packages.ts").replace(/globalThis[^)]*\)\.window/g, "")),
   "the module touches no DOM and no storage",
 );
 test.assert(

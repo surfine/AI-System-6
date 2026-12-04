@@ -3,12 +3,12 @@
 // before A's records arrive must still see B's darkroom marks: A's late answer
 // belongs to A and may not replace what B collected.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("project-peek-darkroom-race");
 
-const app = createAppBootVm();
+const app = await createAppBoot();
 await app.settleBoot();
 await app.run("windowRegistry.projectPeek.lazy.ensure()");
 

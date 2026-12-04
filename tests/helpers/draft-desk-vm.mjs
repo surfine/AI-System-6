@@ -3,7 +3,7 @@ import { webcrypto } from "node:crypto";
 import { read } from "./feature-test-harness.mjs";
 import { installDeskStateBridge } from "./desk-state-bridge.mjs";
 import { installTrBridge } from "./i18n-bridge.mjs";
-import { unwrapSeamModule } from "./seam-unwrap.mjs";
+import { deskModuleProgram, loadDeskModuleAlone, loadWindowBundle } from "./desk-alone.mjs";
 import { FakeElement, FakeText } from "./wensi-fake-dom.mjs";
 
 const sourcePaths = [
@@ -104,16 +104,18 @@ function paperElement(id) {
   return element;
 }
 
-export function createDraftDeskVm() {
+export async function createDraftDeskVm() {
   // The quick-draft-*.js paths are the shipped installers: they install the
   // TypeScript modules from the Quick Draft bundle (loaded below), exactly as the
   // page does, so a name an installer forgets is missing here too.
   // The Quick Draft modules keep their names private (P4 pre-B); this world
   // tests their private logic, so it evaluates each body at the top level.
-  const sources = sourcePaths.map((path) => unwrapSeamModule(read(path)));
+  // This world tests the modules' private logic, so each file runs alone in the
+  // world (tests/helpers/desk-alone.mjs): its imports are the world's globals, and
+  // every name the file declares is a live global of the world.
+  const coordinatorSource = deskModuleProgram("app/features/draft-desk.js").code;
   const promptRecords = JSON.parse(read("app/generated/ai-prompt-files.json"));
-  const coordinator = sources[sourcePaths.indexOf("app/features/draft-desk.js")];
-  const ids = [...coordinator.matchAll(/refs\.\w+ = \$\("([^"]+)"\)/g)].map((match) => match[1]);
+  const ids = [...coordinatorSource.matchAll(/refs\.\w+ = (?:\$|el)\("([^"]+)"\)/g)].map((match) => match[1]);
   const controls = new Map(ids.map((id) => [id, id === "quick-draft-preview" ? paperElement(id) : control(id)]));
   const form = controls.get("quick-draft-form");
   const draft = controls.get("quick-draft-draft");
@@ -256,6 +258,20 @@ export function createDraftDeskVm() {
       }
       return folder;
     },
+    // The desk writes a variable another module owns through its assign<Name> seam.
+    assignSelectedChatFileId: (value) => { context.selectedChatFileId = value; },
+    // The desk's one door to the global object (app/core/desk-globals.ts), aimed at
+    // this world's global: a module's listed names become live globals here.
+    exposeDeskGlobals: (surface) => {
+      const target = context.window;
+      for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(surface))) {
+        const existing = Object.getOwnPropertyDescriptor(target, name);
+        if (existing && !existing.configurable) continue;
+        const set = descriptor.set ?? ((value) => Object.defineProperty(target, name, { value, writable: true, configurable: true, enumerable: true }));
+        const get = descriptor.get ?? (() => descriptor.value);
+        Object.defineProperty(target, name, { get, set, configurable: true, enumerable: false });
+      }
+    },
     nextAvailableProjectFileName: (title) => title,
     isInActiveProject: (item) => item?.projectId === context.activeProjectId,
     openTextFile: () => {},
@@ -295,59 +311,6 @@ export function createDraftDeskVm() {
     parseJsonText: (text) => { try { return JSON.parse(text); } catch { return {}; } },
   };
 
-  const exports = `
-    window.__draftDeskTest = {
-      collectRefs,
-      requestQuickDraft,
-      captureWorkingSession,
-      restoreWorkingSession,
-      currentQuickDraftDisplayMode,
-      setQuickDraftDisplayMode,
-      updateAdjustmentLayer,
-      moveAdjustmentLayer,
-      protectSelectionFromTextarea,
-      scopeSelectionToLayer,
-      persistQuickDraftWorkspace,
-      commitQuickDraft,
-      commitQuickDraftForProject,
-      activeProjectQuickDraft,
-      projectQuickDraft,
-      renderQuickDraft,
-      commitQuickDraftProjectDocument,
-      saveQuickDraftAsProjectDocument,
-      transferQuickDraftToTeachText,
-      sendQuickDraftToReviewDesk,
-      requestQuickDraft,
-      requestMingmingQuickDraft,
-      applyAdjustmentLayers,
-      developAdjustmentLayers,
-      developDocument,
-      lightroomWriteDecision,
-      lightroomActionState,
-      lightroomNegativeReport,
-      lightroomReshoot,
-      lightroomApplyPreset,
-      lightroomCopySettingsTo,
-      lightroomLeaveDocument,
-      lightroomRunPlan,
-      lightroomCurrentSteps,
-      lightroomEditHistory,
-      lightroomPresets,
-      lightroomSavePreset,
-      lightroomSetBypass,
-      lightroomSetCompare,
-      lightroomSetSolo,
-      lightroomPreview,
-      lightroomDevelop,
-      restoreQuickDraftVersion,
-      saveLightroomVersion,
-      darkroomOf,
-      clearLightroomSubject,
-      createQuickDraftAsyncTask,
-      quickDraftContextSnapshot,
-      inferStrategySignals,
-    };
-  `;
   // On the page window is the global object; the Quick Draft bundle installs onto
   // window and the classic coordinator calls those names bare.
   Object.assign(vm.runInContext("globalThis", context), context.window);
@@ -363,9 +326,12 @@ export function createDraftDeskVm() {
   // The lazy loaders moved to a namespace (P4 pre-B); resolve them to this
   // world's own stubs (or a no-op) so a darkroom path can still run.
   context.window.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof context[key] === "function" ? context[key] : async () => undefined) });
-  vm.runInContext(read("app/islands/desk-runtime.js"), context, { filename: "app/islands/desk-runtime.js" });
-  vm.runInContext(read("app/islands/desk-quick-draft.js"), context, { filename: "app/islands/desk-quick-draft.js" });
-  vm.runInContext(`${sources.join("\n")}\n${exports}`, context);
+  // The window bundle first (it offers the installers), then each desk file in
+  // the order the page loads them.
+  await loadWindowBundle(context, "app/windows/apps/quick-draft.js", ["quick-draft", "quick-draft-ai", "quick-draft-composition", "quick-draft-editor", "quick-draft-intake", "quick-draft-listen", "quick-draft-tracks", "lightroom"]);
+  for (const path of sourcePaths) loadDeskModuleAlone(context, path);
+  // The names a contract reaches for, read live from the world.
+  context.window.__draftDeskTest = new Proxy({}, { get: (_, key) => context.window[key] });
   context.window.__draftDeskTest.collectRefs();
 
   function setActiveProject(id) {

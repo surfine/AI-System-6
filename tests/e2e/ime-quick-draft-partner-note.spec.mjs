@@ -10,7 +10,7 @@
 // input method, those repaints leave the note field the same element,
 // unwritten, focused, with text, caret and composition intact: the findings
 // redraw is held while the note composes and runs when it loses focus
-// (holdForComposition, packages/desk-islands/src/composition.ts).
+// (holdForComposition, apps/desktop/app/windows/composition.ts).
 
 import { bootApp, createProject, dismissGuide, enableMultiFinder, enterWritingStudio, openWindow } from "./helpers.mjs";
 import { composeThroughRepaint, runContract } from "./ime-contract.mjs";

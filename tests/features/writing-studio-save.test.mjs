@@ -2,13 +2,13 @@
 // durable storage, revision I/O and unrelated paint/window work are controlled.
 // A failed save may retain the edited document snapshot for retry, but it must
 // not claim durability, finalize the workflow, or overwrite a different tab.
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("writing-studio-save");
 
-function bootSaveDesk() {
-  const vmw = createAppBootVm();
+async function bootSaveDesk() {
+  const vmw = await createAppBoot({ stubbableExports: true });
   vmw.run(`
     projects.length = 0;
     chatFiles.length = 0;
@@ -151,7 +151,7 @@ function holdRevision(vmw) {
 
 // A real disk transaction failure must propagate through saveTextDocument.
 for (const mode of ["false", "throw"]) {
-  const vmw = bootSaveDesk();
+  const vmw = await bootSaveDesk();
   vmw.run(`window.__diskMode = ${JSON.stringify(mode)};`);
   const result = await vmw.run(`saveTextDocument({ promptForFolder: false }).then(
     (saved) => ({ saved }), (error) => ({ error: String(error) })
@@ -169,7 +169,7 @@ for (const mode of ["false", "throw"]) {
 // Finalization uses the same real save path; it cannot leave a persisted scene
 // or the original tab in Final merely because an in-memory snapshot changed.
 for (const mode of ["false", "throw"]) {
-  const vmw = bootSaveDesk();
+  const vmw = await bootSaveDesk();
   vmw.run(`window.__diskMode = ${JSON.stringify(mode)};`);
   await vmw.run(`setTeachTextFileLabel("final", { confirmed: true, persist: true }).catch(() => {})`);
   await settleStorage(vmw);
@@ -187,7 +187,7 @@ for (const mode of ["false", "throw"]) {
 // Carry source identities through the real awaited history call. Switching
 // projects and switching documents on the same project are separate cases.
 for (const switchProject of [true, false]) {
-  const vmw = bootSaveDesk();
+  const vmw = await bootSaveDesk();
   const label = switchProject ? "project switch" : "document switch";
   vmw.run(`
     if (${!switchProject}) {
@@ -245,7 +245,7 @@ for (const switchProject of [true, false]) {
 
 // A successful finalize reaches storage before it opens the Review Desk.
 {
-  const vmw = bootSaveDesk();
+  const vmw = await bootSaveDesk();
   vmw.run(`
     window.__storageHeld = false;
     window.__releaseStorage = null;
@@ -274,7 +274,7 @@ for (const switchProject of [true, false]) {
 // rollback/success must never borrow a newly active project or document tab.
 for (const switchProject of [true, false]) {
   for (const mode of ["success", "false"]) {
-    const vmw = bootSaveDesk();
+    const vmw = await bootSaveDesk();
     const label = `final ${mode}, ${switchProject ? "project switch" : "document switch"}`;
     prepareSecondDocument(vmw, switchProject);
     holdRevision(vmw);
@@ -313,7 +313,7 @@ for (const switchProject of [true, false]) {
 // Accepting it after a switch must neither finalize the replacement nor write
 // the original snapshot as though the author were still looking at it.
 for (const switchProject of [true, false]) {
-  const vmw = bootSaveDesk();
+  const vmw = await bootSaveDesk();
   const label = `confirmation ${switchProject ? "project switch" : "document switch"}`;
   prepareSecondDocument(vmw, switchProject);
   vmw.run(`
@@ -343,7 +343,7 @@ for (const [control, stateKey, latestValue] of [
   ["teachTextNameInput", "name", "A newer document title"],
   ["teachTextFolderInput", "folder", "A newer destination folder"],
 ]) {
-  const vmw = bootSaveDesk();
+  const vmw = await bootSaveDesk();
   const label = `new ${stateKey} input`;
   vmw.run(`
     window.__storageHeld = false;

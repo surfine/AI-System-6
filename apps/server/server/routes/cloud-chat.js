@@ -32,7 +32,7 @@ const { createChatFollowupBudget } = require("./chat.js");
 const { send, readJsonBody, requestSignal, withTimeoutSignal } = require("../lib/http.js");
 const { createSseJsonParser, postJsonWithFallback, proxyJsonStream } = require("../lib/fetch.js");
 const { applyChatTaskContract, modelContentFromChatData, assertFinalChatPayloadBudget } = require("../chat.js");
-const { taskContractForPayload } = require("../../../desktop/app/shared/model-task-runtime.js");
+const { taskContractForPayload } = require("../../../desktop/app/shared/model-task-runtime.ts");
 const {
   findHumanizerOutputHits,
   findHumanizerStyleDiagnostics,
@@ -50,9 +50,11 @@ const {
   normalizeCloudModelId,
   resolveCloudTarget,
   resolveCloudVisionModel,
+  sharedAnthropicModel,
+  sharedCloudProvider,
 } = require("../cloud.js");
 const { normalizeCloudVisionMessages } = require("../cloud-vision.js");
-const { isAnthropicUrl } = require("../anthropic-messages.js");
+const { ANTHROPIC_BASE_URL, isAnthropicUrl } = require("../anthropic-messages.js");
 const { handleCloudFileTokenMessages } = require("../cloud-files.js");
 const { isPublicDeployment } = require("../runtime-profile.js");
 const { resolveCloudCredential } = require("../credential-vault.js");
@@ -387,8 +389,11 @@ async function handleCloudChat(req, res) {
       ? String(raw._cloud_api_key || "").trim()
       : "";
     const usingSharedCloud = isPublicDeployment && !suppliedPublicApiKey;
+    // The shared allowance answers on the track the owner chose; a visitor's
+    // own key is a DeepSeek key and always goes to DeepSeek.
+    const sharedAnthropic = usingSharedCloud && sharedCloudProvider() === "anthropic";
     const requestedTargetBaseUrl = isPublicDeployment
-      ? DEEPSEEK_PUBLIC_BASE_URL
+      ? sharedAnthropic ? ANTHROPIC_BASE_URL : DEEPSEEK_PUBLIC_BASE_URL
       : raw._cloud_base_url || DEEPSEEK_BASE_URL_DEFAULT;
     const cloudTarget = await resolveCloudTarget(requestedTargetBaseUrl);
     const targetBaseUrl = cloudTarget.baseUrl;
@@ -408,6 +413,7 @@ async function handleCloudChat(req, res) {
     };
 
     if (raw._cloud_model) raw.model = normalizeCloudModelId(raw._cloud_model);
+    if (sharedAnthropic) raw.model = sharedAnthropicModel();
     delete raw._cloud_api_key;
     delete raw._cloud_credential_id;
     delete raw._cloud_model;
@@ -445,14 +451,14 @@ async function handleCloudChat(req, res) {
       payload.messages = files.messages;
     }
     if (vision.hasVision) {
-      if (!deepSeekTarget) {
+      if (!deepSeekTarget && !sharedAnthropic) {
         send(res, 400, JSON.stringify({
           error: "Cloud image input needs the DeepSeek vision endpoint",
           code: "cloud_vision_endpoint_required",
         }), { "Content-Type": "application/json" });
         return;
       }
-      payload.model = resolveCloudVisionModel(payload.model);
+      if (deepSeekTarget) payload.model = resolveCloudVisionModel(payload.model);
     }
     if (isAutoModelId(payload.model)) {
       if (!deepSeekTarget) {
@@ -467,6 +473,7 @@ async function handleCloudChat(req, res) {
     }
     if (
       isPublicDeployment
+      && !sharedAnthropic
       && !isDeepSeekCloudModelId(payload.model)
     ) {
       send(res, 400, JSON.stringify({
@@ -484,9 +491,13 @@ async function handleCloudChat(req, res) {
     const answerBudget = Number.isFinite(Number(payload.max_tokens))
       ? Math.max(1, Math.floor(Number(payload.max_tokens)))
       : policy.answerBudget;
+    // Claude thinks adaptively and cannot switch it off, so its thinking
+    // spends from max_tokens too: it gets the same headroom, at least 4000.
     const reasoningAllowance = isDeepSeekCloudModelId(payload.model)
       ? policy.reasoningAllowance
-      : 0;
+      : provider === "anthropic"
+        ? Math.max(policy.reasoningAllowance, 4000)
+        : 0;
 
     if (isPublicDeployment) {
       const publicAnswerBudget = Math.min(8192, answerBudget);
@@ -561,7 +572,8 @@ async function handleCloudChat(req, res) {
       // Claude thinks adaptively and cannot switch it off; effort is the only
       // lever, and its thinking spends from max_tokens as DeepSeek's does.
       payload.reasoning_effort = policy.thinking ? policy.effort : "low";
-      payload.max_tokens = answerBudget + Math.max(policy.reasoningAllowance, 4000);
+      // The public deployment already clamped and reserved max_tokens above.
+      if (!isPublicDeployment) payload.max_tokens = answerBudget + reasoningAllowance;
     }
     if (vision.hasVision) {
       payload.thinking = { type: "disabled" };

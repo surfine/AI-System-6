@@ -13,7 +13,7 @@
 
 "use strict";
 
-const { taskContractForPayload } = require("../../desktop/app/shared/model-task-runtime.js");
+const { taskContractForPayload } = require("../../desktop/app/shared/model-task-runtime.ts");
 
 // The DocMap prompt's own hard rules (apps/desktop/app/features/docmap.js,
 // docMapMindMapPrompt / docMapChildGuidance).

@@ -35,6 +35,7 @@
  * remaining occurrences of the old identity are printed, grouped that way.
  */
 
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
@@ -55,7 +56,7 @@ for (let index = 0; index < args.length; index += 1) {
   const arg = args[index];
   if (arg === "--dry-run") dryRun = true;
   else if (arg === "--help" || arg === "-h") {
-    console.log(readFileSync(fileURLToPath(import.meta.url), "utf8")
+    console.log(readSource(fileURLToPath(import.meta.url), "utf8")
       .split("\n").filter((line) => line.startsWith(" *") || line.startsWith("/**")).join("\n"));
     process.exit(0);
   } else if (arg === "--build") {
@@ -92,14 +93,14 @@ if (!nextVersion && !nextBuild) {
 const packagePath = join(root, "package.json");
 const buildInfoPath = join(root, "build-info.json");
 
-const packageText = readFileSync(packagePath, "utf8");
+const packageText = readSource(packagePath, "utf8");
 const currentVersion = (packageText.match(/^\s{2}"version":\s*"([^"]+)"/m) || [])[1];
 if (!currentVersion) {
   console.error("NO  package.json has no top-level version to read.");
   process.exit(1);
 }
-const currentBuild = existsSync(buildInfoPath)
-  ? (JSON.parse(readFileSync(buildInfoPath, "utf8")).build || "")
+const currentBuild = sourceExists(buildInfoPath)
+  ? (JSON.parse(readSource(buildInfoPath, "utf8")).build || "")
   : "";
 
 const targetVersion = nextVersion || currentVersion;
@@ -143,9 +144,9 @@ if (!dryRun) {
   // the stamp and NOTHING else, so a tree carrying a release-stamped commit
   // keeps it. Carry the existing value through when the environment is silent.
   const priorPath = join(desktopRoot, generatedJsonPath);
-  if (!process.env.AI_SYSTEM6_SOURCE_COMMIT && existsSync(priorPath)) {
+  if (!process.env.AI_SYSTEM6_SOURCE_COMMIT && sourceExists(priorPath)) {
     try {
-      const prior = JSON.parse(readFileSync(priorPath, "utf8")).sourceCommit;
+      const prior = JSON.parse(readSource(priorPath, "utf8")).sourceCommit;
       if (prior) process.env.AI_SYSTEM6_SOURCE_COMMIT = prior;
     } catch { /* an unreadable artifact is regenerated from scratch, not preserved */ }
   }
@@ -174,14 +175,14 @@ function stampedStylesheets() {
     .map((line) => line.trim())
     .filter((line) => line && !line.endsWith(".bundle.css"))
     .map((rel) => join(root, rel))
-    .filter((abs) => readFileSync(abs, "utf8").includes("?v="));
+    .filter((abs) => readSource(abs, "utf8").includes("?v="));
 }
 
 if (targetBuild !== currentBuild) {
   const sheets = stampedStylesheets();
   let changed = 0;
   for (const abs of sheets) {
-    const source = readFileSync(abs, "utf8");
+    const source = readSource(abs, "utf8");
     const next = source.replace(/\?v=[^"')\s]*/g, `?v=${targetBuild}`);
     if (next !== source) {
       changed += 1;
@@ -196,8 +197,8 @@ if (targetBuild !== currentBuild) {
 // carries that version as a token, so this page is the last place the literal
 // lives; moving it is what keeps site:check from refusing after a renumber.
 const siteIndexPath = join(root, "site", "index.html");
-if (targetVersion !== currentVersion && existsSync(siteIndexPath)) {
-  const source = readFileSync(siteIndexPath, "utf8");
+if (targetVersion !== currentVersion && sourceExists(siteIndexPath)) {
+  const source = readSource(siteIndexPath, "utf8");
   const mentions = source.split(currentVersion).length - 1;
   if (mentions > 0) {
     if (!dryRun) writeFileSync(siteIndexPath, source.split(currentVersion).join(targetVersion), "utf8");
@@ -229,8 +230,8 @@ if (dryRun) {
 // cannot leave it naming the previous beta.
 for (const [relative, chinese] of [["README.md", false], ["README.zh-CN.md", true]]) {
   const file = join(root, relative);
-  if (!existsSync(file)) continue;
-  const source = readFileSync(file, "utf8");
+  if (!sourceExists(file)) continue;
+  const source = readSource(file, "utf8");
   const next = replaceStatusLine(source, statusLine({ version: targetVersion, build: targetBuild, chinese }));
   if (next === null) {
     console.log(`  skipped  ${relative} (no <!-- status:start/end --> markers)`);

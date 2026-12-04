@@ -1,0 +1,16 @@
+[
+ "activeTeachTextAllows",
+ "buildContextGistPacket",
+ "chooseDocMapSourceCandidate",
+ "currentTimeMachinePage",
+ "dropletName",
+ "getScriptableCommand",
+ "handleDropToProject",
+ "handleDropToTrash",
+ "markdownOutlineTree",
+ "quickDraftContextSnapshot",
+ "runDropletDrop",
+ "runWritingTask",
+ "timeMachineProviderInput",
+ "titleFromBody"
+]

@@ -1,7 +1,7 @@
 // New windows preserve the user's spatial memory: existing frames never move.
 // A clear desktop slot wins; a diagonal cascade is the deterministic fallback.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("window-placement");
@@ -12,9 +12,17 @@ const windowManager = read("app/core/window-manager.js");
 function readFunction(source, name) {
   const start = source.indexOf(`function ${name}(`);
   if (start < 0) return null;
-  // The body opens at ") {": a default parameter such as `options = {}`
-  // would otherwise be taken for the body.
-  const bodyStart = source.indexOf(") {", start) + 2;
+  // The body opens at the first "{" after the parameter list closes: a
+  // default parameter such as `options = {}` would otherwise be taken for the
+  // body, and a stripped return type leaves spaces between ")" and "{".
+  let paren = 0;
+  let index = source.indexOf("(", start);
+  for (; index < source.length; index += 1) {
+    if (source[index] === "(") paren += 1;
+    if (source[index] === ")") paren -= 1;
+    if (paren === 0) break;
+  }
+  const bodyStart = source.indexOf("{", index);
   let depth = 0;
   for (let index = bodyStart; index < source.length; index += 1) {
     if (source[index] === "{") depth += 1;
@@ -33,9 +41,9 @@ for (const token of [
   test.assertIncludes(foundation, token, `${token} has one shared geometry source`);
 }
 
-test.assertIncludes(
+test.assertMatches(
   windowManager,
-  "function placeNewWindowAvoidingVisibleWindows(win)",
+  /function placeNewWindowAvoidingVisibleWindows\(win\s*\)/,
   "one desktop placement policy owns ordinary new windows",
 );
 test.assertMatches(
@@ -62,9 +70,11 @@ test.assertMatches(
   "when overlap is unavoidable the least-covered staircase frame wins",
 );
 // The desktop entry selects actual candidates and hands the whole group to
-// the shared WindowShade transaction. Geometry belongs to that engine.
+// the shared WindowShade transaction. Geometry belongs to that engine. The
+// desk's own predicates and lazy loader are replaced by name, so the desk is
+// booted with stubbableExports.
 {
-  const h = createAppBootVm();
+  const h = await createAppBoot({ stubbableExports: true });
   await h.settleBoot();
   h.document.querySelectorAll(".window[data-window]").forEach((win) => win.classList.add("is-hidden"));
   h.context.isNarrowViewport = () => false;
@@ -239,6 +249,47 @@ test.assert(
   narrowStyles.left === "0px" && Number.parseFloat(narrowStyles.height) <= 810,
   "a system-positioned full-width window is brought wholly on-screen after a wide-to-phone resize",
 );
+// A system-placed window that fits between the menu bar and the bottom moves
+// up rather than shrinking where it stands: a shrunken height stays in the
+// inline style, so a window reopened lower lost a strip on every open.
+{
+  const tallStyles = { left: "40px", top: "300px", height: "600px" };
+  const tallWindow = {
+    dataset: { userPositioned: "false" },
+    getBoundingClientRect: () => {
+      const top = Number.parseFloat(tallStyles.top);
+      const height = Number.parseFloat(tallStyles.height);
+      return { left: 40, right: 640, top, bottom: top + height, width: 600, height };
+    },
+  };
+  const tallRuntime = Function("environment", `
+    const { document, window, getComputedStyle, setInlineStyleValue } = environment;
+    ${viewportClampFunctions}
+    return { clampWindowToViewport };
+  `)({
+    document: {
+      documentElement: { clientWidth: 1280, clientHeight: 800 },
+      body: { classList: { contains: () => false } },
+      querySelector: (selector) => (selector === ".menu-bar" ? { getBoundingClientRect: () => ({ bottom: 22 }) } : null),
+      querySelectorAll: () => [tallWindow],
+    },
+    window: { innerWidth: 1280, innerHeight: 800 },
+    getComputedStyle: () => ({ getPropertyValue: () => "0px" }),
+    setInlineStyleValue: (_win, property, value) => { tallStyles[property] = value; },
+  });
+  tallRuntime.clampWindowToViewport(tallWindow);
+  test.assert(
+    tallStyles.height === "600px" && Number.parseFloat(tallStyles.top) + 600 <= 800 && Number.parseFloat(tallStyles.top) >= 22,
+    `a system-placed window that fits moves up instead of shrinking (${JSON.stringify(tallStyles)})`,
+  );
+  tallStyles.top = "100px";
+  tallStyles.height = "900px";
+  tallRuntime.clampWindowToViewport(tallWindow);
+  test.assert(
+    Number.parseFloat(tallStyles.top) === 22 && Number.parseFloat(tallStyles.height) <= 800 - 22,
+    `one too tall for the screen goes to the menu bar and only then shrinks (${JSON.stringify(tallStyles)})`,
+  );
+}
 const writesBeforeUserWindow = viewportWrites;
 const userWindow = {
   dataset: { userPositioned: "true" },

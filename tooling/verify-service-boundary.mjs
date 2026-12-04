@@ -18,10 +18,11 @@
 // Still out of reach by design: a route that arrives through a function call
 // or an import. Those need the call graph, not a file scan.
 
-import { readdir, readFile } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "acorn";
+import { readSource } from "./lib/desk-source.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const appRoot = join(root, "apps", "desktop", "app");
@@ -44,6 +45,10 @@ async function walk(dir) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) files.push(...await walk(full));
     else if (entry.isFile() && extname(entry.name) === ".js") files.push(full);
+    // A desk module converted to TypeScript is scanned through its `.js` name:
+    // readSource() hands back the module text acorn can parse, and the
+    // allowlist keeps the names it always had.
+    else if (entry.isFile() && /\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts")) files.push(full.replace(/\.tsx?$/, ".js"));
   }
   return files;
 }
@@ -143,7 +148,7 @@ for (const file of files) {
   const relative = `app/${file.slice(appRoot.length + 1)}`;
   if (allowed.has(relative)) continue;
   scanned += 1;
-  const source = await readFile(file, "utf8");
+  const source = readSource(file, "utf8");
   apiFetchLines(source).forEach((hit) => violations.push({ file: relative, ...hit }));
 }
 

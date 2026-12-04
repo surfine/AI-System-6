@@ -37,7 +37,7 @@
 // 768x1024, and reports which window actually holds the screen 2.5 s later.
 // This file is the fast, deterministic half of the same question.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read, readTeachTextWindow } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("phone-foreground-ownership");
@@ -52,8 +52,8 @@ const ROUTE_WINDOWS = ["questionSheet", "outline", "sectionDrafts", "reviewDesk"
 // to every media query and "" to every style, which would make the mobile
 // branch unreachable and every z-index read 0 — the two inputs this whole
 // decision is made of.
-function phoneVm({ landscape = false } = {}) {
-  const vmw = createAppBootVm();
+async function phoneVm({ landscape = false } = {}) {
+  const vmw = await createAppBoot();
   vmw.run(`
     window.matchMedia = (query) => ({
       matches: ${landscape ? "!/orientation:portrait/.test(query)" : "!/orientation:landscape/.test(query)"},
@@ -97,7 +97,7 @@ function foreground(vm) {
 // cannot be gated on placement. A companion open is an open of a window that is
 // usually already open, and openWindow does not place one of those.
 {
-  const vm = phoneVm();
+  const vm = await phoneVm();
   vm.raise("sectionDrafts");
   await vm.run(`window.AISystem6WindowManager.openWindow("teachText")`);
   test.assert(
@@ -122,7 +122,7 @@ function foreground(vm) {
 // promise reaches the window open. This is the instance fixed on main.
 {
   // Preparing without focus: behaviour below proves the window stays behind.
-  const vm = phoneVm();
+  const vm = await phoneVm();
   vm.raise("questionSheet");
   await vm.run(`window.AISystem6WindowManager.openWindow("teachText", { skipFocus: true })`);
   test.assert(
@@ -139,7 +139,7 @@ function foreground(vm) {
 // the screen — including when a pass that could not honour the request runs in
 // between, which is what an un-awaited companion open produces.
 {
-  const vm = phoneVm();
+  const vm = await phoneVm();
   vm.raise("sectionDrafts");
   vm.raise("teachText");
   vm.setRequest(true);
@@ -166,7 +166,7 @@ function foreground(vm) {
 // eligible for the foreground outside the review phase, and the writer who
 // asked for it is returned to Section Drafts.
 {
-  const vm = phoneVm();
+  const vm = await phoneVm();
   vm.seedProject();
   vm.raise("sectionDrafts");
   vm.setRequest(false);
@@ -183,7 +183,7 @@ function foreground(vm) {
 // Section 5: what bounds the request. Travelling to another route stop cancels
 // it, so it can never outlive the move that asked for it.
 {
-  const vm = phoneVm();
+  const vm = await phoneVm();
   vm.raise("teachText");
   vm.setRequest(true);
   await vm.run(`window.AISystem6WindowManager.openWindow("sectionDrafts")`);
@@ -199,7 +199,7 @@ function foreground(vm) {
 // windows are narrow-viewport work areas there too, so the same claim on the
 // screen is being made and the same rule has to hold.
 {
-  const vm = phoneVm({ landscape: true });
+  const vm = await phoneVm({ landscape: true });
   test.assert(vm.run("isNarrowViewport()") === true, "812x375 is a narrow viewport");
   test.assert(vm.run("mobileWritingForegroundOwnsRoute()") === true, "the phone foreground model owns the route in landscape too");
   vm.raise("sectionDrafts");
@@ -214,7 +214,7 @@ function foreground(vm) {
 // splits write inline geometry, and re-placing a window the writer positioned
 // is churn — so widening the foreground pass must not widen those.
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   vmw.run(`
     window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
     window.getComputedStyle = (element) => ({

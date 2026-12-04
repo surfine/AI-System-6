@@ -14,12 +14,12 @@
 // resolve every identifier, and is a candidate to retire that file once it
 // has run in CI for a while (see the backlog note in the harness report).
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, windowRegistryRecords } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("action-registry-dispatch");
 
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 const ctx = vmw.context;
 
 // Sanity: prove the harness actually loaded the real app rather than an

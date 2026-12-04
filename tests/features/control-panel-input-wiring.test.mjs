@@ -15,7 +15,7 @@
 // stale local-model connection, and the settings-autosave listener shared by
 // eight Control Panel fields.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("control-panel-input-wiring");
@@ -24,7 +24,7 @@ const test = createFeatureTest("control-panel-input-wiring");
 // live before — wireup.js's `invalidateLocalConnection`, wired to the
 // "input" event on #endpoint and #local-api-token.
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   const ctx = vmw.context;
   test.assert(
     vmw.run("window.AISystem6LocalLMStudioLoaded !== true"),
@@ -70,7 +70,7 @@ const test = createFeatureTest("control-panel-input-wiring");
 // timer stays inert, which is the harness's normal behavior.
 {
   let timerDepth = 0;
-  const vmw = createAppBootVm({
+  const vmw = await createAppBoot({
     setTimeout: (fn) => {
       if (timerDepth >= 8) return 1;
       timerDepth += 1;

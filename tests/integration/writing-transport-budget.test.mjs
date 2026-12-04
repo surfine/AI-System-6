@@ -5,7 +5,7 @@ import http from "node:http";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const runtimePath = require.resolve("../../apps/desktop/app/shared/model-task-runtime.js");
+const runtimePath = require.resolve("../../apps/desktop/app/shared/model-task-runtime.ts");
 const chatPath = require.resolve("../../apps/server/server/chat.js");
 const localRoutePath = require.resolve("../../apps/server/server/routes/chat.js");
 const cloudRoutePath = require.resolve("../../apps/server/server/routes/cloud-chat.js");

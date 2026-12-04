@@ -10,7 +10,7 @@
 // the field). In a real browser with a real input method, those repaints
 // leave the field the same element, unwritten, focused, with text, caret and
 // composition intact: timeMachineApplyTabControls leaves the address alone
-// while it composes (composingIn, packages/desk-islands/src/composition.ts),
+// while it composes (composingIn, apps/desktop/app/windows/composition.ts),
 // and what was typed is what the tab captures.
 //
 // Nothing is fetched: the page never navigates while the field composes.

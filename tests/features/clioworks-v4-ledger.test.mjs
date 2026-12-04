@@ -23,6 +23,7 @@ import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import AdmZip from "adm-zip";
@@ -100,7 +101,7 @@ const run = async () => {
   const L = context.L;
   test.assert(!!(L && L.xlsxRead && L.xlsxWrite && L.model), "the vendored Ledger codec loads in a bare vm context");
 
-  const original = readFileSync(resolveProjectPath(ORIGINAL));
+  const original = readSource(resolveProjectPath(ORIGINAL));
   const originalBytes = new Uint8Array(original.buffer.slice(original.byteOffset, original.byteOffset + original.byteLength));
 
   // 1. Open the fixture through the real codec.
@@ -175,7 +176,7 @@ zout.close()
   test.assert(synthetic.status === 1 && synthetic.report?.status === "failed",
     "the kit's synthetic sentinel still guards only its own pre-made candidate layer");
   const kitPair = runGuard("tooling/clioworks-v4/ooxml_guard.py", ORIGINAL,
-    (() => { const p = join(dir, "kit-candidate.xlsx"); writeFileSync(p, readFileSync(resolveProjectPath(`${FIXTURE_DIR}/creator-data-edited.xlsx`))); return p; })(),
+    (() => { const p = join(dir, "kit-candidate.xlsx"); writeFileSync(p, readSource(resolveProjectPath(`${FIXTURE_DIR}/creator-data-edited.xlsx`))); return p; })(),
     "--contract", SYNTHETIC_CONTRACT);
   test.assert(kitPair.status === 0 && kitPair.report?.status === "passed",
     "the synthetic sentinel still passes on the kit's own pre-made candidate pair");
@@ -190,7 +191,7 @@ zout.close()
 async function editPathGate(test) {
   const S = "预算";
   const DIR = "tests/fixtures/clioworks-s11";
-  const budget = new Uint8Array(readFileSync(resolveProjectPath(`${DIR}/budget-s11.xlsx`)));
+  const budget = new Uint8Array(readSource(resolveProjectPath(`${DIR}/budget-s11.xlsx`)));
   const asBytes = (out) => new Uint8Array(out.bytes);
   const partText = (bytes, name) => { const entry = new AdmZip(Buffer.from(bytes)).getEntry(name); return entry ? entry.getData().toString("utf8") : null; };
   const rawCell = (bytes, ref) => (partText(bytes, "xl/worksheets/sheet1.xml").match(new RegExp(`<c r="${ref}"(?:[^>]*/>|[^>]*>.*?</c>)`)) || [null])[0];
@@ -217,7 +218,7 @@ async function editPathGate(test) {
     const first = await buildEdited(base);
     const second = await buildEdited(buildBase());
     test.assert(sha256(first.bytes) === sha256(second.bytes), "rebuilding the round trip (1) file twice gives the same bytes (frozen clock, counting GUIDs)");
-    const committed = readFileSync(resolveProjectPath(`${DIR}/roundtrip-1/edited.xlsx`));
+    const committed = readSource(resolveProjectPath(`${DIR}/roundtrip-1/edited.xlsx`));
     test.assert(sha256(committed) === sha256(first.bytes),
       "roundtrip-1/edited.xlsx is what the current codec writes (rerun make-roundtrip.mjs and update the Excel/LibreOffice record when this fails)");
   }

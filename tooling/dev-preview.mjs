@@ -22,6 +22,7 @@
  * refresh away; neither is silent, since every rebuild prints which part ran.
  */
 
+import { sourceExists } from "./lib/desk-source.mjs";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, statSync, watch } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -42,7 +43,7 @@ const port = String(process.env.DEV_PORT || process.env.PORT || "4173");
 //
 // The manifests are the truth about which files become the served bundle and
 // which of them are loaded later, so the watch set is read from them rather than
-// guessed from directory names. `apps/desktop/app.js` is the case that motivated
+// guessed from directory names. `apps/desktop/app.ts` is the case that motivated
 // this: it is a boot input that lives beside the app directory, and a watch set
 // built from directories alone left it invisible — editing it changed nothing
 // until the next unrelated edit happened to rebuild.
@@ -99,7 +100,7 @@ function isBuildInput(path) {
     || isInside(path, join(desktopRoot, "app"))
     || isInside(path, join(desktopRoot, "styles"))
     || path === join(desktopRoot, "index.html")
-    || path === join(desktopRoot, "app.js");
+    || path === join(desktopRoot, "app.ts");
 }
 
 function isServerInput(path) {
@@ -246,7 +247,7 @@ function watchRoots() {
     ...serverRoots.map((path) => ({ path, recursive: true })),
     { path: desktopRoot, recursive: false },
     { path: root, recursive: false },
-  ].filter((entry) => existsSync(entry.path));
+  ].filter((entry) => sourceExists(entry.path));
 }
 
 function watchEverything() {

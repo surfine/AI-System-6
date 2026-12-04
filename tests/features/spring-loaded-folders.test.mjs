@@ -11,6 +11,7 @@ import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("spring-loaded-folders");
 const dragDrop = read("app/core/drag-drop.js");
@@ -19,6 +20,9 @@ const finderDrag = read("app/core/finder-drag.js");
 // handler calls into it, so the vm runs both, in bundle order.
 const externalDrop = read("app/core/external-drop.js");
 const manifest = read("tooling/runtime-manifest.mjs");
+// The real modules, each desk import outside the group a global the world supplies.
+const dragLayerRuntime = await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/shared/finder-rows.ts", "app/core/external-drop.ts", "app/core/drag-drop.ts"]);
+const finderDragRuntime = await compileDeskStubbedIife("app/core/finder-drag.ts");
 
 // ---- Structure contract ----------------------------------------------------
 test.assertIncludes(finderDrag, "springFolderDelayMs = 650", "the spring delay is a named 650ms constant");
@@ -221,6 +225,12 @@ installTrBridge(context);;
   // to this world's own stubs at call time.
   context.window.AISystem6DocumentsChat = new Proxy({}, { get: (_, key) => (...args) => (typeof context[key] === "function" ? context[key](...args) : undefined) });
 
+  // app.ts hands the desk's selection state out through assign* setters; here
+  // they write the world's own variables, which the modules read back live.
+  for (const name of ["selectedFolderId", "selectedChatFileId", "selectedDocumentFolderId", "selectedProjectRootItemId", "selectedMountedFile", "selectedDesktopIconEl"]) {
+    context[`assign${name[0].toUpperCase()}${name.slice(1)}`] = (value) => { context[name] = value; };
+  }
+
   context.openDocumentFolder = (folderId) => {
     state.opened.push(["doc", folderId]);
     context.selectedFolderId = folderId;
@@ -281,11 +291,9 @@ const foreignFileEl = makeFinderElement({ dragType: "file", id: "file-9", projec
 
 const clock = makeClock();
 const harness = buildContext(true, clock);
-vm.runInContext(read("app/shared/finder-rows.js"), harness.context);
-vm.runInContext(externalDrop, harness.context);
-vm.runInContext(dragDrop, harness.context);
+vm.runInContext(dragLayerRuntime, harness.context);
 harness.context.initDragAndDrop();
-vm.runInContext(finderDrag, harness.context);
+vm.runInContext(finderDragRuntime, harness.context);
 const handlers = harness.fakeDocument.handlers;
 const state = harness.state;
 const context = harness.context;
@@ -442,11 +450,9 @@ test.assert(
 // pointer: coarse never enables spring folders.
 const coarseClock = makeClock();
 const coarseHarness = buildContext(false, coarseClock);
-vm.runInContext(read("app/shared/finder-rows.js"), coarseHarness.context);
-vm.runInContext(externalDrop, coarseHarness.context);
-vm.runInContext(dragDrop, coarseHarness.context);
+vm.runInContext(dragLayerRuntime, coarseHarness.context);
 coarseHarness.context.initDragAndDrop();
-vm.runInContext(finderDrag, coarseHarness.context);
+vm.runInContext(finderDragRuntime, coarseHarness.context);
 const coarseHandlers = coarseHarness.fakeDocument.handlers;
 const coarseEngine = coarseHarness.context.window.AISystem6FinderDrag;
 test.assert(coarseEngine.beginSpringFolderSession(JSON.parse(filePayload)) === false, "a coarse pointer never opens a spring session");

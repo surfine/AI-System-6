@@ -13,6 +13,7 @@
 // Everything else a worktree needs is ordinary: npm install, and the embed
 // vendor, which the deploy staging (tooling/build-embed-assets.mjs) lays
 // down when a build asks for it.
+import { sourceExists } from "./lib/desk-source.mjs";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -41,7 +42,7 @@ if (pendingSubmodules.length) {
 
 const markmapSource = join(mainCheckout, "apps", "desktop", "app", "vendor", "markmap");
 const markmapTarget = join(root, "apps", "desktop", "app", "vendor", "markmap");
-const names = existsSync(markmapSource) ? readdirSync(markmapSource).filter((name) => name.endsWith(".js")) : [];
+const names = sourceExists(markmapSource) ? readdirSync(markmapSource).filter((name) => name.endsWith(".js")) : [];
 if (!names.length) {
   console.error(`NO  no markmap bundles to copy from ${markmapSource}`);
   process.exitCode = 1;

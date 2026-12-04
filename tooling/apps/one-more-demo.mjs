@@ -27,6 +27,7 @@
 // The server stamps no time into any body it sends, so none is normalised.
 // The tokens are opaque and the only thing they unlock is this fixture.
 
+import { readSource, sourceExists } from "../lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import crypto from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -45,7 +46,7 @@ export const CHALLENGE_ID = "1";
 // Take's credits line points at a Tune card, and the Take demo set has one.
 const TAKE_SET_NUMBER = 1;
 
-const readJson = (path) => JSON.parse(readFileSync(join(repo, path), "utf8"));
+const readJson = (path) => JSON.parse(readSource(join(repo, path), "utf8"));
 const pretty = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
 // ---- recording from the real routes ----------------------------------------
@@ -218,13 +219,13 @@ export async function buildDemo() {
     ["data/one-more-tune-deck.json", pretty(tune)],
     ["data/one-more-tune-evidence.json", pretty(tuneEvidence(tune.cards))],
     ["round.json", pretty(fixture)],
-    ["authority.js", readFileSync(join(here, "one-more-demo", "authority.js"), "utf8")],
+    ["authority.js", readSource(join(here, "one-more-demo", "authority.js"), "utf8")],
   ]);
   return { files, tune, recorded };
 }
 
 function listFiles(dir, base = dir) {
-  if (!existsSync(dir)) return [];
+  if (!sourceExists(dir)) return [];
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     return statSync(path).isDirectory() ? listFiles(path, base) : [relative(base, path).split("\\").join("/")];
@@ -251,8 +252,8 @@ async function main(argv) {
   const problems = [];
   for (const [name, text] of files) {
     const path = join(target, name);
-    if (!existsSync(path)) problems.push(`missing ${name}`);
-    else if (readFileSync(path, "utf8") !== text) problems.push(`differs ${name}`);
+    if (!sourceExists(path)) problems.push(`missing ${name}`);
+    else if (readSource(path, "utf8") !== text) problems.push(`differs ${name}`);
   }
   for (const extra of listFiles(target)) if (!files.has(extra)) problems.push(`unexpected ${extra}`);
   if (problems.length) {

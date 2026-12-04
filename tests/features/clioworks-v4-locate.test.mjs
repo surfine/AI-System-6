@@ -4,6 +4,7 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clioworks-v4-locate");
@@ -50,7 +51,7 @@ installTrBridge(context);;
 }
 
 async function openAdapter(context, adapterGlobal, file) {
-  const bytes = readFileSync(resolveProjectPath(`${FIXTURE_DIR}/${file}`));
+  const bytes = readSource(resolveProjectPath(`${FIXTURE_DIR}/${file}`));
   context.__bytes = new Uint8Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
   return vm.runInContext(`${adapterGlobal}.open(globalThis.__bytes, { name: ${JSON.stringify(file)}, documentId: 'loc:${file}', generation: 1 })`, context);
 }

@@ -24,7 +24,7 @@ test.assert(first.source === second.source, "the bundle is deterministic: the sa
 const ids = [...collectModules().keys()].sort();
 test.assert(
   JSON.stringify(ids) === JSON.stringify([
-    "apps/desktop/app/shared/model-task-runtime.js",
+    "apps/desktop/app/shared/model-task-runtime.ts",
     "apps/server/server/chat.js",
     "apps/server/server/device-model.js",
     "apps/server/server/device-output.js",

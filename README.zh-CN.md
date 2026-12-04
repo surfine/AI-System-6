@@ -1,5 +1,5 @@
 <!-- canonical-source: README.md -->
-<!-- source-sha256: 0d454c046a239ce8913353a7cd4ff0382e5ac70e21cfeeb934f2522e41149685 -->
+<!-- source-sha256: bbfa16096c1d178c93c6f01f198342647867278a8c348cf486b1c44aaa26c577 -->
 
 > 英文版为准 / 仅供人类参考
 
@@ -46,7 +46,7 @@
 
 ## 目录
 
-- [2.0.0-beta.4 有什么新东西](#200-beta4-有什么新东西)
+- [2.0.0-beta.5 有什么新东西](#200-beta5-有什么新东西)
 - [60 秒跑起来](#60-秒跑起来)
 - [它保护什么](#它保护什么)
 - [这里的 AI 不做什么](#这里的-ai-不做什么)
@@ -60,14 +60,17 @@
 - [参与贡献](#参与贡献)
 - [许可证](#许可证)
 
-## 2.0.0-beta.4 有什么新东西
+## 2.0.0-beta.5 有什么新东西
 
-- **统一存储端口。** 桌面改用 `storage-port.js`（网页端使用全新 `ai-system-6-store`，Apple 壳以原生文件存储为主）。
-- **独立 TypeScript + Vite 应用。** CMF Studio（`v1.4.0`）、Typecycle 与北京浮生记通过 app-kit 桥接独立运行。
-- **桌面 TypeScript + Preact 改造与 IME 保护。** 44 个窗口视图迁入 Preact 且 314 个桌面文件通过严格 `checkJs` 检查；写作路线、ClioWrite、ClioTalk、词典与重建流程在输入法组字期间不再重绘打断。
-- **更轻的启动与手机端修复。** 七个小窗口改为延迟加载＋空闲预载（软盘预算恢复约 20 KB 余量），embedding 下载延后至空闲触发，并修复手机端 CLS 抖动与 ClioChart 越界。
+- **手机打开桌面从 25 秒缩短到约 7 秒。** 在慢速移动网络上，桌面只下载你正在用的外观的图标，开机也不再等导入工具的状态检查。
+- **共享额度可以由 Claude 回答。** 公开网站的免费共享额度由 Claude 或 DeepSeek 回答，控制面板会写明你的文字交给哪一家。你自己填的密钥仍然交给 DeepSeek。
+- **切换项目硬盘时，旧项目的窗口会关闭。** 切换前，稿纸会问未保存的文字要不要保存，ClioChart、ClioStage 和文稿通过各自的关闭流程询问。按「取消」则保留当前硬盘。
+- **桌面改用 TypeScript 重写，窗口改用 Preact。** 外观和行为不变。NeXTSTEP 外观跟随 clio.css 2.0.3。
+- **较小的修正。** ClioTalk 在 8K 的本地模型上也能回答，控制面板会提示 16K 以上效果更好。窗口改为往上移而不是缩小，窄标题不再压到指示灯。所有窗口都关闭的应用可以从 Dock 格子重新打开。窗口标题、菜单、标签页和工具栏不再被当成文字选取。Soundscape 的浮动舞者站在透明舞台上（1.3.0），播放器先载入时菜单命令不再出错。还原压缩过的 ClioTalk 对话不再出错。
+- **配色工作台 1.5.0。** 分享卡片可以换上十二种外观中的任何一种，下载 USDZ 会带上你配的保护壳和钱包，视图条只留三个视图、其余收进「更多」，导出视图时保护壳和钱包不再画成黑色。
+- **对应年代的图标。** 控制条有了八个年代的图标，Liquid Glass、Big Sur 和 Aqua 的图标重新绘制。
 
-2.0.0-beta.3 及更早记录见 [docs/CHANGELOG.zh-CN.md](docs/CHANGELOG.zh-CN.md)；每个测试版也在 [GitHub Releases](https://github.com/surfine/AI-System-6/releases)。
+2.0.0-beta.4 及更早记录见 [docs/CHANGELOG.zh-CN.md](docs/CHANGELOG.zh-CN.md)；每个测试版也在 [GitHub Releases](https://github.com/surfine/AI-System-6/releases)。
 
 ## 60 秒跑起来
 

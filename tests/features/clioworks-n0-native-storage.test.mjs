@@ -15,12 +15,14 @@
 import vm from "node:vm";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
-import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { loadDeskScripts, loadVendorScripts } from "../helpers/desk-source.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("clioworks-n0-native-storage");
-const DOCX = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx")));
+const DOCX = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx")));
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -143,16 +145,15 @@ function fakeIndexedDB() {
 const config = read("app/core/config.js");
 const projectDisk = read("app/features/project-disk.js");
 // The storage port plus the project-reference helpers project-disk.js exposes.
-const storagePortSource = read("app/core/storage-port.js");
 const referenceHelpersSource = projectDisk.slice(
-  projectDisk.indexOf("async function getStoredProjectReferences"),
-  projectDisk.indexOf("// ----- the Basin's line-network plans"));
-const slice = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to));
+  projectDisk.indexOf("export async function getStoredProjectReferences"),
+  projectDisk.indexOf("// ----- the Basin's line-network plans")).replace(/^export\s+/gm, "");
+const slice = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to)).replace(/^export\s+/gm, "");
 // What the Project Hard Disk window lists is asked of the booted desk: the shipped
 // boot bundle with its Project Hard Disk island, holding the items and sources this
 // world's desk ended up with.
 async function projectDiskRootItems(ctx) {
-  const desk = createAppBootVm();
+  const desk = await createAppBoot();
   await desk.settleBoot();
   const plain = (value) => JSON.stringify(JSON.parse(JSON.stringify(value || [])));
   desk.run(`
@@ -167,12 +168,12 @@ async function projectDiskRootItems(ctx) {
   return JSON.parse(desk.run("JSON.stringify(getProjectRootFinderItems())"));
 }
 const purgeSource = slice(read("app/core/context-retrieval.js"), "function followOfficeDocuments(", "function contextPriority(");
-const restoreSource = slice(read("app/core/desktop-runtime.js"), "function restoreTrashItem(item)", "async function cleanupDeletedTrashItem(");
+const restoreSource = slice(read("app/core/desktop-runtime.js"), "function restoreTrashItem(", "async function cleanupDeletedTrashItem(");
 const storeNames = Object.fromEntries([...config.matchAll(/(\w+StoreName): "(\w+)"/g)].map((match) => [match[1], match[2]]));
 const dbVersion = Number(config.match(/indexedDbVersion: (\d+)/)[1]);
 const V7_STORES = ["projectReferences", "keyval", "projects", "scraps", "trashItems", "chatFolders", "chatFiles", "cities", "bonsaiCities", "imageAttachments", "transitPlans", "nativeDocuments"];
 
-function desk(idb, { files = [], trash = [] } = {}) {
+async function desk(idb, { files = [], trash = [] } = {}) {
   const ctx = makeContext();
   const log = { opened: [], status: [], receipts: [], finished: [], downloads: [], current: null, saveFails: false };
   Object.assign(ctx, {
@@ -204,6 +205,8 @@ function desk(idb, { files = [], trash = [] } = {}) {
     mountProjectReferenceChunks: () => { log.mounted = (log.mounted || 0) + 1; },
     // What the trash and Put Away paths read, besides the stores.
     ragChunks: [], excludedContextKeys: new Set(), attachedClipIds: new Set(), lastRetrievedContextItems: [],
+    // The desk's own setter for a name another module owns (the module exports an assign seam).
+    assignLastRetrievedContextItems: (value) => { ctx.lastRetrievedContextItems = value; },
     isContextSourceLive: () => true, scheduleRenderTasks: () => {},
     isInActiveProject: (item) => item && item.projectId === "p1",
     ensureNativeBinariesModule: async () => true,
@@ -235,7 +238,7 @@ function desk(idb, { files = [], trash = [] } = {}) {
     ]);
     return true;
   };
-  vm.runInContext(storagePortSource, ctx, { filename: "app/core/storage-port.js" });
+  await loadDeskScripts(ctx, ["app/core/storage-port.js"]);
   vm.runInContext(referenceHelpersSource, ctx, { filename: "project-disk.js#references" });
   ctx.idbRequest = (request) => new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
@@ -243,7 +246,7 @@ function desk(idb, { files = [], trash = [] } = {}) {
   });
   vm.runInContext(purgeSource, ctx, { filename: "context-retrieval.js#purgeContextForTrashedItems" });
   vm.runInContext(restoreSource, ctx, { filename: "desktop-runtime.js#restoreTrashItem" });
-  loadScripts(ctx, [
+  await loadDeskScripts(ctx, [
     "app/core/storage-transactions.js",
     "app/core/state-stores.js",
     "app/core/native-binaries.js",
@@ -281,7 +284,7 @@ const run = async () => {
   {
     test.assert(dbVersion === 1, "the storage port's schema is version 1");
     const idb = fakeIndexedDB();
-    const { ctx } = desk(idb);
+    const { ctx } = await desk(idb);
     const health = await ctx.AISystem6StoragePort.health();
     test.assert(health.stores.includes("nativeDocuments") && health.stores.length === V7_STORES.length, "a fresh profile creates every store, nativeDocuments included");
     test.assert(idb.databases.get("ai-system-6-store").stores.get("nativeDocuments").keyPath === "id", "nativeDocuments is keyed by id");
@@ -292,7 +295,7 @@ const run = async () => {
 
   const idb = fakeIndexedDB();
   seedStore(idb);
-  const first = desk(idb);
+  const first = await desk(idb);
   await claimFence(first.ctx);
 
   // 2. Floppy -> Project Hard Disk keeps the CURRENT bytes: an edit saved in the
@@ -331,7 +334,7 @@ const run = async () => {
 
   // A reload: a fresh desk over the same database, chatFiles read back from disk.
   const reloadFiles = () => [...idb.databases.get("ai-system-6-store").stores.get("chatFiles").records.values()].map((file) => structuredClone(file));
-  let second = desk(idb, { files: reloadFiles() });
+  let second = await desk(idb, { files: reloadFiles() });
   await claimFence(second.ctx);
   second.ctx.projectReferences.push(...await second.ctx.getStoredProjectReferences("p1"));
   const storedReference = (id) => idb.databases.get("ai-system-6-store").stores.get("projectReferences").records.get(id);
@@ -408,7 +411,7 @@ const run = async () => {
     const row = idb.databases.get("ai-system-6-store").stores.get("nativeDocuments").records.get(keptItem.nativeDocumentId);
     test.assert(!("aiText" in row) && Object.keys(row).join() === "id,projectId,format,bytes,byteLength,sha256,updatedAt",
       "the bytes row stays bytes: the ledger is not a field of it");
-    const reloaded = desk(idb, { files: reloadFiles() });
+    const reloaded = await desk(idb, { files: reloadFiles() });
     const reopened = await reloaded.store.openProjectDocument(keptItem.id);
     test.assert(JSON.stringify(reopened.aiText) === JSON.stringify(ledger), "after a reload the document opens with the ledger it was saved with");
 
@@ -416,7 +419,7 @@ const run = async () => {
     await host.saveNativeDocument(handle);
     test.assert(!("aiText" in storedItem()) && !("aiText" in ctx.chatFiles.find((file) => file.id === keptItem.id)),
       "a pruned (empty) ledger is saved too: the field goes");
-    const pruned = await desk(idb, { files: reloadFiles() }).store.openProjectDocument(keptItem.id);
+    const pruned = await (await desk(idb, { files: reloadFiles() })).store.openProjectDocument(keptItem.id);
     test.assert(Array.isArray(pruned.aiText) && pruned.aiText.length === 0, "and the next open has no AI 字");
 
     // Saved once more with the ledger, for the backup round trip below.
@@ -456,7 +459,7 @@ const run = async () => {
       "Save As to this computer hands the download one Blob with the docx MIME type and the name with its extension");
     const downloaded = new Uint8Array(await artifact.blob.arrayBuffer());
     const check = makeContext();
-    loadScripts(check, ["app/vendor/clioworks-v3/quire-adapter.js"]);
+    loadVendorScripts(check, ["app/vendor/clioworks-v3/quire-adapter.js"]);
     check.__bytes = downloaded.buffer;
     const readBack = await vm.runInContext("ClioWorksQuireAdapter.open(globalThis.__bytes, { name: '给房东.docx' })", check);
     test.assert(paragraph(readBack, "最后一段") === undefined && readBack.paragraphs().some((p) => p.text === "另存的版本。"),

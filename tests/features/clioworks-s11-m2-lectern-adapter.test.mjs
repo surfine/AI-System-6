@@ -9,27 +9,50 @@
 //   - comments, legacy p:cm and modern p188:cm: read, add, reply; unmodified comments keep their
 //     exact XML bytes; authors tables, part names, rels and content types are written;
 //   - exportReport() is the encode path's own loss list: nothing for an unedited deck.
-import vm from "node:vm";
 import AdmZip from "adm-zip";
-import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
-import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 
 const test = createFeatureTest("clioworks-s11-m2-lectern-adapter");
-const bytesFixture = (path) => new Uint8Array(readFileSync(resolveProjectPath(path)));
+const bytesFixture = (path) => new Uint8Array(readSource(resolveProjectPath(path)));
 const LEGACY = "tests/fixtures/clioworks-s11/slides-notes-comment-s11.pptx";
 const MODERN = "tests/fixtures/clioworks-s11/slides-modern-comment-s11.pptx";
 const PLAIN = "tests/fixtures/clioworks-v4/creator-slides.pptx";
 const OBJECTS = "tests/fixtures/clioworks-s11/slides-objects-s11.pptx";
 
-function session() {
-  const ctx = makeContext();
-  loadScripts(ctx, ["app/vendor/clioworks-v3/lectern-adapter.js"]);
-  return (bytes, meta = { name: "演示.pptx" }) => {
-    ctx.__bytes = bytes;
-    ctx.__meta = meta;
-    return vm.runInContext("ClioWorksLecternAdapter.open(globalThis.__bytes, globalThis.__meta)", ctx);
+async function session() {
+  globalThis.window ??= globalThis;
+  globalThis.navigator ??= { platform: "MacIntel", userAgent: "clioworks-s11-fixture" };
+  globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+  globalThis.location ??= { href: "http://localhost/" };
+  globalThis.Node ??= function Node() {};
+  const stub = (tag) => ({ tagName: tag, style: {}, setAttribute() {}, appendChild() {}, addEventListener() {}, children: [], dataset: {} });
+  globalThis.document ??= {
+    createElement: stub,
+    createElementNS: (ns, tag) => ({ ...stub(tag), namespaceURI: ns }),
+    createTextNode: (text) => ({ text }),
+    addEventListener() {},
+    body: { appendChild() {}, removeChild() {} },
+    documentElement: { style: { setProperty() {} } },
+    head: {
+      appendChild(el) {
+        queueMicrotask(async () => {
+          try {
+            await import(`../../apps/desktop/${el.src}`);
+            el.onload();
+          } catch (error) {
+            el.onerror(new Error(String((error && error.message) || error)));
+          }
+        });
+      },
+    },
   };
+  installDeskStateBridge(globalThis);
+  installTrBridge(globalThis);
+  await import("../../apps/desktop/app/vendor/clioworks-v3/lectern-adapter.js");
+  return (bytes, meta = { name: "演示.pptx" }) => globalThis.ClioWorksLecternAdapter.open(bytes, meta);
 }
 const zipOf = (bytes) => new AdmZip(Buffer.from(bytes));
 const part = (bytes, name) => { const e = zipOf(bytes).getEntry(name); return e ? e.getData().toString("utf8") : null; };
@@ -38,7 +61,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 const textRun = (a, slideId, index) => a.shapes(slideId).filter((s) => s.editable)[index].paragraphs[0].runs[0];
 
 const run = async () => {
-  const open = session();
+  const open = await session();
 
   // 1. Read face on the legacy-comment fixture.
   const a = await open(bytesFixture(LEGACY));

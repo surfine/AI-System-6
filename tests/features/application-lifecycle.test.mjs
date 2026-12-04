@@ -8,10 +8,12 @@
 // re-initialized, and that an application which declared no lifecycle behaves
 // exactly as it did before.
 
+import { loadDeskScripts } from "../helpers/desk-source.mjs"; // first: it and the harness import each other
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read, readAppBuild } from "../helpers/feature-test-harness.mjs";
+import { windowSource } from "../helpers/desk-source.mjs";
 
 const test = createFeatureTest("application-lifecycle");
 
@@ -37,18 +39,18 @@ test.assertNotIncludes(registrySource, "document.hidden", "the caller supplies p
 
 // --- the state machine ------------------------------------------------------
 
-function createLifecycleContext() {
+async function createLifecycleContext() {
   const context = vm.createContext({
     console: { warn() {}, error() {} },
     t: (key) => key,
     window: {},
   })
 installTrBridge(context);;
-  vm.runInContext(registrySource, context);
+  await loadDeskScripts(context, ["app/core/application-registry.js"]);
   return context.window.AISystem6ApplicationRegistry;
 }
 
-const registry = createLifecycleContext();
+const registry = await createLifecycleContext();
 
 // Optional: an app that registered nothing is never touched.
 test.assert(registry.getApplicationLifecycleState("teachText") === "", "an app with no lifecycle has no lifecycle state");
@@ -139,7 +141,7 @@ test.assertIncludes(windowManager, 'disposeApplication?.(appId, "quit")', "quitt
 // The real foreground selector drives the real lifecycle registry; class
 // transitions of two windows belonging to one app determine hook calls.
 {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   const changes = [];
   h.context.AISystem6ApplicationRegistry.registerApplicationLifecycle("lifecycleContract", {
@@ -195,7 +197,7 @@ test.assertIncludes(windowManager, 'disposeApplication?.(appId, "quit")', "quitt
 // lifecycle call is the generic host's job and is held further down.
 const MICROPOLIS_TREE = "apps/desktop/apps/micropolis";
 {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   const frames = new Map();
   let frameId = 0;
@@ -267,8 +269,8 @@ test.assertIncludes(extractedHost, "onDispose: () => each((name) => quit(name))"
 // starts active and follows suspend, resume and dispose. What its hooks do is held where each one is
 // measured: Soundscape above, ClioStage's cue clock above, Cover Glass in tests/e2e/lane1-tail-stickies-cover.spec.mjs.
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const desk = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const desk = await createAppBoot();
   await desk.settleBoot();
   const stateOf = (appId) => desk.run(`AISystem6ApplicationRegistry.getApplicationLifecycleState(${JSON.stringify(appId)})`);
   for (const appId of ["liquidCover", "clioStage", "soundscape"]) {
@@ -345,8 +347,8 @@ test.assertIncludes(read("packages/cmf-studio/src/app/controller.ts"), "studio.s
   // The cue clock is a real interval: suspend clears it, resume rebuilds it.
   // The layer page host uses shadow roots, which the boot DOM does not model;
   // the two-line shim is the browser API it is standing in for.
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   const clocks = await vmw.run(`(async () => {
     const probe = document.createElement("div");
@@ -437,9 +439,9 @@ for (const gameId of ["doom", "openttd", "micropolis"]) {
   test.assertNotIncludes(gamePage, "releaseScreenWakeLock", `${gameId}'s extracted page releases no screen wake lock either`);
 }
 // Reader wake lock: install lives in the desk-reader island bundle (not a
-// packages/desk-islands source pin; behaviour also covered by reader boot).
+// apps/desktop/app/windows source pin; behaviour also covered by reader boot).
 {
-  const deskReader = read("app/islands/desk-reader.js");
+  const deskReader = windowSource("app/windows/reader.js");
   test.assert(
     deskReader.includes('holdScreenWakeLock') && deskReader.includes('"reader"'),
     "reader can hold the screen awake",

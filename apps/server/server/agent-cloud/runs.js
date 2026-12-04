@@ -21,7 +21,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { isDeepSeekCloudModelId, normalizeCloudModelId } = require("../cloud.js");
-const { sharedCloudConfigured } = require("../shared-cloud-budget.js");
+const { sharedDeepSeekConfigured } = require("../shared-cloud-budget.js");
 const { EVENT_LOG_FULL, createEventBudget, doneEvent, translateUpdate } = require("../agent/acp-events.js");
 const { redact, withEnginePreamble } = require("../agent/engine-host.js");
 const { collectProposals } = require("../agent/proposals.js");
@@ -240,7 +240,7 @@ async function createRun(input) {
   if (allowance === "byok" && !BYOK_KEY_SHAPE.test(key)) {
     throw runError("agent_cloud_byok_key_invalid", "That does not look like a DeepSeek API key.", 400);
   }
-  if (allowance === "shared" && !sharedCloudConfigured()) {
+  if (allowance === "shared" && !sharedDeepSeekConfigured()) {
     throw runError("agent_cloud_shared_unavailable", "This site has no shared allowance; use your own API key.", 503);
   }
   const limits = caps[allowance];

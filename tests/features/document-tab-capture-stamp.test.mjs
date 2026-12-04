@@ -8,7 +8,7 @@
 // record is compared as the JSON a fingerprint reads, not as a flag.
 
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("document-tab-capture-stamp");
 const saved = "2026-01-01T00:00:00.000Z";
@@ -35,8 +35,8 @@ const seedDesk = `
 `;
 
 /** Boot the desk, then put the editor on the same screen the tab already holds. */
-function bootDesk() {
-  const vmw = createAppBootVm();
+async function bootDesk() {
+  const vmw = await createAppBoot();
   vmw.run(seedDesk);
   vmw.run(`
     // One projection pass, the way any read of the disk does it, then the
@@ -65,7 +65,7 @@ function bootDesk() {
 // screen it restored. Nothing the writer wrote has moved, so the project
 // record must serialize to the same bytes the fingerprint was taken from.
 {
-  const vmw = bootDesk();
+  const vmw = await bootDesk();
   const outcome = vmw.run(`
     (() => {
       const project = getActiveProject();
@@ -91,7 +91,7 @@ function bootDesk() {
 // The stamp still belongs to a real change: an edited body and a moved active
 // tab both move the record and stamp it.
 {
-  const vmw = bootDesk();
+  const vmw = await bootDesk();
   const outcome = vmw.run(`
     (() => {
       const project = getActiveProject();
@@ -112,7 +112,7 @@ function bootDesk() {
 // The upsert path merges the values it is handed, so an upsert that hands the
 // same values back is the same non-change.
 {
-  const vmw = bootDesk();
+  const vmw = await bootDesk();
   const outcome = vmw.run(`
     (() => {
       const project = getActiveProject();
@@ -130,7 +130,7 @@ function bootDesk() {
 // The reader's scroll position is part of its record: a real scroll still
 // stamps, an unchanged one does not.
 {
-  const vmw = bootDesk();
+  const vmw = await bootDesk();
   const outcome = vmw.run(`
     (() => {
       const project = getActiveProject();
@@ -153,7 +153,7 @@ function bootDesk() {
 // leaves the record byte-identical, and a real change is written and stamped.
 // (The TeachText and Reader captures are exercised above.)
 {
-  const vmw = bootDesk();
+  const vmw = await bootDesk();
   await vmw.run('window.AISystem6WindowManager.openWindow("timeMachine")');
   await vmw.run("AISystem6LazyLoader.ensureTimeMachineModule()");
   await vmw.settleBoot();
@@ -178,7 +178,7 @@ function bootDesk() {
   test.assert(outcome.address === "https://a.test/next" && outcome.stamp !== saved, "a Time Machine capture of a real change is written and stamped");
 }
 {
-  const vmw = bootDesk();
+  const vmw = await bootDesk();
   await vmw.run('window.AISystem6WindowManager.openWindow("docMap")');
   await vmw.settleBoot();
   const outcome = vmw.run(`

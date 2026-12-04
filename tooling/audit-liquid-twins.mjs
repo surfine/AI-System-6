@@ -21,6 +21,7 @@
 //   node tooling/audit-liquid-twins.mjs --full     (all categories listed)
 //   node tooling/audit-liquid-twins.mjs --json     (machine-readable)
 
+import { readSource } from "./lib/desk-source.mjs";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -244,7 +245,7 @@ function categorize(props) {
   return "other";
 }
 
-const text = readFileSync(join(root, LIQUID), "utf8");
+const text = readSource(join(root, LIQUID), "utf8");
 const rules = extractRules(text);
 
 const entries = [];

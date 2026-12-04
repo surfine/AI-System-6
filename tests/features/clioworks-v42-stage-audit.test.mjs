@@ -9,6 +9,7 @@ import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("clioworks-v42-stage-audit");
 
@@ -48,9 +49,14 @@ const run = async () => {
   const context = makeContext();
   // JSON clone keeps every object in the vm realm (workflows' plain() checks prototypes).
   vm.runInContext("globalThis.structuredClone = (v) => JSON.parse(JSON.stringify(v));", context);
-  for (const m of ["app/vendor/clioworks-v42/workflows.js", "app/features/clio-stage-audit.js"]) {
-    vm.runInContext(read(m), context, { filename: m });
-  }
+  vm.runInContext(read("app/vendor/clioworks-v42/workflows.js"), context, { filename: "app/vendor/clioworks-v42/workflows.js" });
+  // The stage audit is a real desk module: the booted desk loads it the way the Stage does.
+  // Its answers cross into the vendored codecs' realm as plain JSON.
+  const desk = await createAppBoot();
+  await desk.settleBoot();
+  await desk.run("ensureClioStageAuditModule()");
+  const stageAudit = await desk.run("window.AISystem6ClioStageAudit");
+  const intoVm = (value) => vm.runInContext(`(${JSON.stringify(value)})`, context);
   // The ESM adapter, stripped of export keywords inside the vm only (the
   // browser loads the untouched file via dynamic import).
   const adapterSource = read("app/vendor/clioworks-v42/audit-adapter.mjs").replace(/^export\s+/gm, "");
@@ -60,7 +66,7 @@ const run = async () => {
   test.assert(!!context.AuditAdapter && typeof context.AuditAdapter.normalizeAudit === "function",
     "the vendored v4.1 audit adapter loads (exports stripped for the vm only)");
 
-  const buildInput = context.AISystem6ClioStageAudit.buildAuditInput;
+  const buildInput = stageAudit.buildAuditInput;
   test.assert(typeof buildInput === "function", "the stage audit module installs with its pure builder");
 
   // 1. Byte identity of the vendored candidates.
@@ -77,12 +83,12 @@ const run = async () => {
     documentId: "doc:deck", generation: 1, editRevision: 0, pageId: "p1",
     layoutResultId: ${JSON.stringify("a".repeat(64))}, fontSetHash: ${JSON.stringify("b".repeat(64))},
   })`, context);
-  const boxes = vm.runInContext(`new Map(JSON.parse(${JSON.stringify(JSON.stringify([
+  const boxes = new Map(JSON.parse(JSON.stringify([
     [0, { box: { x: 100, y: 640, w: 400, h: 200 }, placed: true, fontFamily: "serif", fontSize: "24px", fontWeight: "400", textOverflowY: 0, textOverflowX: 0, images: [] }],
     [1, { box: { x: 700, y: 100, w: 300, h: 80 }, placed: true, fontFamily: "serif", fontSize: "24px", fontWeight: "400", textOverflowY: 26, textOverflowX: 0, images: [] }],
     [2, { box: { x: 1400, y: 800, w: 300, h: 150 }, placed: true, fontFamily: "serif", fontSize: "24px", fontWeight: "400", textOverflowY: 0, textOverflowX: 0, images: [] }],
     [3, { box: { x: 60, y: 60, w: 400, h: 300 }, placed: true, fontFamily: "serif", fontSize: "24px", fontWeight: "400", textOverflowY: 0, textOverflowX: 0, images: [{ naturalAR: 2, renderedAR: 1 }] }],
-  ]))}))`, context);
+  ])));
   const input = buildInput({ canvas: CANVAS, boxes, stamp, fontsReady: true, editable: true, pageIndex: 0 });
   const codes = input.findings.map((f) => f.code).sort();
   test.assert(JSON.stringify(codes) === JSON.stringify(["off_slide", "out_of_bounds", "picture_distorted", "text_overflow"]),
@@ -98,7 +104,7 @@ const run = async () => {
   test.assert(off && !off.suggest, "a block entirely off the page gets no geometry suggestion");
 
   // 3. The adapter accepts the builder's output and refuses stale repairs.
-  const report = context.AuditAdapter.normalizeAudit(input);
+  const report = context.AuditAdapter.normalizeAudit(intoVm(input));
   test.assert(report.schema === 1 && report.status === "needs_review" && report.findings.length === 4,
     "normalizeAudit accepts the measured input and reports needs_review");
   const proposal = context.AuditAdapter.prepareRepair(report, report.findings.find((f) => f.code === "out_of_bounds").id, stamp);
@@ -137,10 +143,10 @@ const run = async () => {
     { x: 75, y: 480, w: 300, h: 150 })`, "STALE_PREVIEW", "a preview from an older document version is refused");
 
   // 5. Overlap suggestion: the second block moves below the first.
-  const overlapBoxes = vm.runInContext(`new Map(JSON.parse(${JSON.stringify(JSON.stringify([
+  const overlapBoxes = new Map(JSON.parse(JSON.stringify([
     [0, { box: { x: 100, y: 100, w: 400, h: 200 }, placed: true, fontFamily: "s", fontSize: "24px", fontWeight: "400", textOverflowY: 0, textOverflowX: 0, images: [] }],
     [1, { box: { x: 200, y: 150, w: 400, h: 200 }, placed: true, fontFamily: "s", fontSize: "24px", fontWeight: "400", textOverflowY: 0, textOverflowX: 0, images: [] }],
-  ]))}))`, context);
+  ])));
   const overlapInput = buildInput({ canvas: CANVAS, boxes: overlapBoxes, stamp, fontsReady: true, editable: true, pageIndex: 0 });
   const overlap = overlapInput.findings.find((f) => f.code === "overlap");
   test.assert(!!overlap && overlap.els.length === 2 && overlap.suggest.box.y === toEmu(100 + 200 + 12),
@@ -168,7 +174,9 @@ const run = async () => {
       { at: 0, text: '第二页标题', box: { x: 64, y: 48, w: 600, h: 80 }, placed: true, fontSizePx: 44, fontWeight: '700', isHeading: true },
     ]},
   ])`, context);
-  context.__pres = context.AISystem6ClioStageAudit.buildPresentation(pages, CANVAS, "audit-fixture");
+  // The module reads the codec from the page's own global, as it does on the desk.
+  desk.window.L = vm.runInContext("L", context);
+  context.__pres = stageAudit.buildPresentation(JSON.parse(JSON.stringify(pages)), CANVAS, "audit-fixture");
   test.assert(context.__pres.slides.length === 2 && context.__pres.slides[0].shapes.length === 2,
     "the bridge builds a presentation with every measured block as a native shape");
   const out = await vm.runInContext("(async () => { const blob = await L.pptx.write(globalThis.__pres, { format: 'pptx' }); return new Uint8Array(await blob.arrayBuffer()); })()", context);

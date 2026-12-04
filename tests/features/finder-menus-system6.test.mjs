@@ -1,30 +1,36 @@
 // Contract: classic eras get the System 6.0.8 Finder menus (owner decision 10);
 // modern eras keep finderMenus. Item order, separators and key equivalents are pinned.
 import vm from "node:vm";
-import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("finder-menus-system6");
+const menusBundle = await compileDeskStubbedIife("app/data/menus.ts");
+const finderMenusBundle = await compileDeskStubbedIife("app/core/finder-menus.ts");
 const classicEra = { value: true };
 const ctx = {
-  window: { AISystem6Theme: { themes: [], getReleaseReadyThemes: () => [], hasCapability: () => false } },
+  AISystem6Theme: { themes: [], getReleaseReadyThemes: () => [], hasCapability: () => false },
   isClassicFinderEra: () => classicEra.value,
   activeAppId: "finder",
   menuOwnerAppId: "",
   t: (k) => k,
+  exposeDeskGlobals: () => {},
 };
 ctx.globalThis = ctx;
-vm.createContext(ctx)
-installTrBridge(ctx);;
+ctx.window = ctx;
+vm.createContext(ctx);
+installTrBridge(ctx);
 const asked = [];
 ctx.ensureFinderMenusModule = () => { asked.push(1); return new Promise(() => {}); };
-const api = vm.runInContext(`${unwrapSeamModule(read("app/data/menus.js"))}\n;({ applicationMenuSets, lazyApplicationMenuSets, menuSetIdForApp, menuSetForApp, finderMenus });`, ctx);
-test.assert(api.menuSetIdForApp("finder") === "finder" && asked.length === 1, "until finder-menus.js is in, a classic era keeps finderMenus and asks for the module once");
-api.menuSetIdForApp("finder");
+vm.runInContext(menusBundle, ctx);
+const menuSetForApp = (appId) => ctx.AISystem6MenuInternals.menuSetForApp(appId);
+const api = { lazyApplicationMenuSets: ctx.lazyApplicationMenuSets, finderMenus: ctx.finderMenus, menuSetForApp };
+test.assert(menuSetForApp("finder") === api.finderMenus && asked.length === 1, "until finder-menus.js is in, a classic era keeps finderMenus and asks for the module once");
+menuSetForApp("finder");
 test.assert(asked.length === 1, "the module is asked for only once");
 test.assert(!read("app/data/menus.js").includes("finderClassicMenus"), "the System 6 rows stay out of the boot bundle");
-vm.runInContext(read("app/core/finder-menus.js"), ctx);
+vm.runInContext(finderMenusBundle, ctx);
 
 const keys = read("app/core/actions.js");
 const shortcutDisplay = (id) => {
@@ -36,9 +42,9 @@ const byId = (set, id) => set.find((m) => m.id === id);
 
 const classic = api.lazyApplicationMenuSets.get("finderClassic");
 test.assert(Array.isArray(classic), "finderClassic is a registered menu set");
-test.assert(api.menuSetIdForApp("finder") === "finderClassic", "classic era selects finderClassic");
+test.assert(menuSetForApp("finder") === classic, "classic era selects finderClassic");
 classicEra.value = false;
-test.assert(api.menuSetIdForApp("finder") === "finder", "modern era keeps the finder set");
+test.assert(menuSetForApp("finder") === api.finderMenus, "modern era keeps the finder set");
 classicEra.value = true;
 
 test.assert(JSON.stringify(rows(byId(classic, "file"))) === JSON.stringify([

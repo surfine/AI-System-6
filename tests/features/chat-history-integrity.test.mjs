@@ -1,12 +1,11 @@
 // Unified spec (2026-10-10) C01 contract: the deterministic losses are gone.
-// Shape-checked against the real chat-messages.js plus a live vm run of the
-// two rewritten pure functions (uniqueMessages on ID, whole-history window).
-import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
+// Shape-checked against the real chat-messages.ts plus a live ESM run of
+// uniqueMessages on ID.
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("chat-history-integrity");
-const chat = read("app/core/chat-messages.js");
+const chat = read("app/core/chat-messages.ts");
 
 // --- 1. No arbitrary slice(-6) on the recent-context window ---
 test.assert(!/\.slice\(-6\)/.test(chat),
@@ -36,30 +35,25 @@ test.assert(chat.includes("function removeClioTalkMessageRecord"),
 test.assert(!/compressedConversationMemory[\s\S]{0,200}conversation\.splice/.test(chat),
   "compaction never splices the original history");
 
-// --- 5. Live behavior of the rewritten uniqueMessages (real vm) ---
-const context = { console, Map, Set, JSON, Math, Date, Intl, RegExp, Error, Object, Array, String, Number, Boolean, Promise, TextEncoder: globalThis.TextEncoder, TextDecoder: globalThis.TextDecoder };
-context.globalThis = context; context.window = context;
-vm.createContext(context)
-installTrBridge(context);;
-// Extract just the two functions under test with their dependency.
-const source = chat;
-const uniqueFn = source.slice(source.indexOf("function uniqueMessages"), source.indexOf("function slimMessagesForContinuity"));
-const identityFn = source.slice(source.indexOf("function modelMessageContentIdentity"), source.indexOf("\nfunction ", source.indexOf("function modelMessageContentIdentity")));
-vm.runInContext(`${identityFn}\n${uniqueFn}`, context, { filename: "unique.vm.js" });
-const dedup = vm.runInContext(`(function () {
+// --- 5. Live behavior of the rewritten uniqueMessages (real ESM) ---
+const boot = await createAppBoot();
+await boot.settleBoot();
+const { uniqueMessages } = boot.context;
+
+const dedup = (() => {
   const a = { id: "m1", role: "user", content: "同一句话" };
   const b = { id: "m2", role: "user", content: "同一句话" };
   const c = { id: "m3", role: "assistant", content: "好的" };
   const d = { id: "m4", role: "assistant", content: "好的" };
   const doubled = uniqueMessages([a, a, b, c, d]);
   return { kept: doubled.length, ids: doubled.map((m) => m.id) };
-})()`, context);
+})();
 test.assert(dedup.kept === 4 && JSON.stringify(dedup.ids) === JSON.stringify(["m1", "m2", "m3", "m4"]),
   `two messages saying the same thing at different places both survive (${JSON.stringify(dedup)})`);
-const dupObject = vm.runInContext(`(function () {
+const dupObject = (() => {
   const m = { id: "m1", role: "user", content: "x" };
   return uniqueMessages([m, m]).length;
-})()`, context);
+})();
 test.assert(dupObject === 1, "a literal double-insert of the same message still dedups");
 
 test.finish();

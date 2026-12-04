@@ -10,10 +10,10 @@
 // thing the shell's own onNotificationClick does.
 
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("web-notification-fallback");
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 
 const outcome = await vmw.run(`
   (function () {

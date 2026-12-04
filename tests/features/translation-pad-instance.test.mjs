@@ -8,11 +8,11 @@
 // API it exercises is the one the desk and the development preview both use.
 
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("translation-pad-instance");
 
-const vmw = createAppBootVm();
+const vmw = await createAppBoot({ stubbableExports: true });
 await vmw.settleBoot();
 await vmw.run("AISystem6LazyLoader.ensureTranslationPadModule()");
 await vmw.waitFor(() => vmw.run("!!window.AISystem6TranslationPad"));

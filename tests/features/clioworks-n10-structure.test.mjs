@@ -25,6 +25,7 @@
 //     reference the row delete breaks is reported (never silently dropped).
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import AdmZip from "adm-zip";
@@ -35,7 +36,7 @@ import { changedParts, CORPUS } from "../../tooling/clioworks-r1-corpus.mjs";
 const test = createFeatureTest("clioworks-n10-structure");
 process.env.TZ = "UTC"; // the codec reads local clock fields (zip stamps)
 
-const SAMPLE = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-n10/quire-n10.docx")));
+const SAMPLE = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-n10/quire-n10.docx")));
 const zipOf = (bytes) => new AdmZip(Buffer.from(bytes));
 const SOURCE_PNG = zipOf(SAMPLE).getEntry("word/media/image1.png").getData();
 
@@ -372,7 +373,7 @@ try {
 
   // ---- R1 real corpus (必跑): D08 takes one 插入行 through the 表格 menu command ----
   {
-    const bytes = new Uint8Array(readFileSync(join(CORPUS, "docx", "D08.docx")));
+    const bytes = new Uint8Array(readSource(join(CORPUS, "docx", "D08.docx")));
     v.modal.answers.length = 0;
     if (api.current()) { if (api.current().dirty) v.modal.answers.push("no"); await api.close(); }
     v.record.liveAdapter = await v.openAdapter(bytes, "D08.docx");
@@ -443,9 +444,9 @@ try {
       ctx.__bytes = rawBytes;
       return vm.runInContext(`ClioWorksQuireAdapter.open(globalThis.__bytes, { name: ${JSON.stringify(name)} })`, ctx);
     };
-    const baseline = JSON.parse(readFileSync(join(CORPUS, "baseline.json"), "utf8")).files;
+    const baseline = JSON.parse(readSource(join(CORPUS, "baseline.json"), "utf8")).files;
     for (const id of ["D04", "D08"]) {
-      const bytes = new Uint8Array(readFileSync(join(CORPUS, "docx", `${id}.docx`)));
+      const bytes = new Uint8Array(readSource(join(CORPUS, "docx", `${id}.docx`)));
       const d = await openBytes(bytes, `${id}.docx`);
       ctx.__a = d;
       // the caret's row, mirrored empty the way tableCommand composes it: spans and widths

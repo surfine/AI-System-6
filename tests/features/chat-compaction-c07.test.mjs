@@ -4,19 +4,13 @@
 // provider scope, model, context epoch and lease epoch are ALL still current;
 // any mismatch leaves the previous coverage standing. After a committed
 // compaction the native response chain is rebuilt from the new view.
-import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("chat-compaction-c07");
-const compactionSource = read("app/core/chat-compaction.js");
 
-const context = {
-  console, Map, Set, JSON, Math, Date, Intl, RegExp, Error, Object, Array, String, Number, Boolean, Promise,
-  TextEncoder: globalThis.TextEncoder, TextDecoder: globalThis.TextDecoder,
-};
-context.globalThis = context; context.window = context;
-context.clioRunHash = (text) => {
+globalThis.window ??= globalThis;
+globalThis.clioRunHash = (text) => {
   let hash = 0x811c9dc5;
   const text2 = String(text || "");
   for (let index = 0; index < text2.length; index += 1) {
@@ -25,10 +19,9 @@ context.clioRunHash = (text) => {
   }
   return hash.toString(36);
 };
-vm.createContext(context)
-installTrBridge(context);;
-vm.runInContext(compactionSource, context, { filename: "chat-compaction.vm.js" });
-const api = context.window.AISystem6ChatCompaction;
+installTrBridge(globalThis);
+await import("../../apps/desktop/app/core/chat-compaction.ts");
+const api = globalThis.window.AISystem6ChatCompaction;
 test.assert(!!api && typeof api.commitCompactionRecord === "function", "the lazy compaction module installs");
 
 const conversation = [
@@ -57,7 +50,7 @@ test.assert(!!candidate && candidate.committed === false, "the candidate is unco
 const environment = { projectId: "proj-1", chatId: "chat-1", branchId: "main",
   providerScope: "cloud:deepseek", model: "deepseek-chat", contextEpoch: 3, leaseEpoch: 5, cancelled: false };
 const committed = api.commitCompactionRecord(candidate, conversation, {
-  environment, commit: (record) => { context.committedRecord = record; },
+  environment, commit: (record) => { globalThis.committedRecord = record; },
 });
 test.assert(committed && committed.committed === true, "the commit lands when the environment matches");
 

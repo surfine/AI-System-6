@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readSource, replaceDeskModule } from "../helpers/desk-source.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
-const finder = readFileSync(new URL("../../apps/desktop/app/core/multi-finder.js", import.meta.url), "utf8");
-const browse = readFileSync(new URL("../../apps/desktop/app/features/window-browse.js", import.meta.url), "utf8");
-const entry = readFileSync(new URL("../../apps/desktop/app/core/windowshade-entry.js", import.meta.url), "utf8");
-const menus = readFileSync(new URL("../../apps/desktop/app/data/menus.js", import.meta.url), "utf8");
-const en = readFileSync(new URL("../../apps/desktop/app/data/translations-en.js", import.meta.url), "utf8");
-const zh = readFileSync(new URL("../../apps/desktop/app/data/translations-zh.js", import.meta.url), "utf8");
-const manifest = readFileSync(new URL("../../tooling/runtime-manifest.mjs", import.meta.url), "utf8");
+const finder = readSource(new URL("../../apps/desktop/app/core/multi-finder.js", import.meta.url), "utf8");
+const browse = readSource(new URL("../../apps/desktop/app/features/window-browse.js", import.meta.url), "utf8");
+const entry = readSource(new URL("../../apps/desktop/app/core/windowshade-entry.js", import.meta.url), "utf8");
+const menus = readSource(new URL("../../apps/desktop/app/data/menus.js", import.meta.url), "utf8");
+const en = readSource(new URL("../../apps/desktop/app/data/translations-en.js", import.meta.url), "utf8");
+const zh = readSource(new URL("../../apps/desktop/app/data/translations-zh.js", import.meta.url), "utf8");
+const manifest = readSource(new URL("../../tooling/runtime-manifest.mjs", import.meta.url), "utf8");
 
 test("the browse projection is one cross-application read of the real windows", () => {
   assert.match(finder, /function windowBrowseEntries\(/);
@@ -65,9 +67,9 @@ test("the Special menu exposes the discoverable row and the command loads on dem
   }
 });
 
-test("the surface module installs its API without touching the desk at load", () => {
+test("the surface module installs its API without touching the desk at load", async () => {
   const scope = { window: {}, document: {}, performance: { now: () => 0 } };
-  runInNewContext(browse, scope);
+  runInNewContext(await compileDeskStubbedIife("app/features/window-browse.ts"), scope);
   const api = scope.AISystem6WindowBrowse;
   assert.ok(api && typeof api.open === "function");
   assert.equal(typeof api.close, "function");
@@ -78,7 +80,7 @@ test("the surface module installs its API without touching the desk at load", ()
 // Execute the actual surface against the shared DOM harness. Its button click
 // is intentionally inert at boot, so supply the browser's click dispatch here.
 test("browse keeps the search caret, links real options, respects IME and commits only Enter", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   const create = h.document.createElement;
   h.document.createElement = (tag) => {
@@ -110,7 +112,7 @@ test("browse keeps the search caret, links real options, respects IME and commit
   const caller = create("input");
   h.document.body.append(caller);
   caller.focus();
-  h.run(browse);
+  await replaceDeskModule(h, "app/features/window-browse.ts", { clear: ["AISystem6WindowBrowse", "AISystem6WindowBrowseLoaded"] });
   const api = h.context.AISystem6WindowBrowse;
   api.open();
   const search = h.document.querySelector(".window-browse-search");
@@ -170,7 +172,7 @@ test("browse keeps the search caret, links real options, respects IME and commit
 
 
 test("Dock hover shows cards and leaves focus alone; the explicit list keeps search and Space; picker does not restore", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   const caller = h.document.createElement("input");
   h.document.body.append(caller);
@@ -186,7 +188,7 @@ test("Dock hover shows cards and leaves focus alone; the explicit list keeps sea
   h.context.windowBrowseEntries = () => entries;
   h.context.restoreWindowBrowseEntry = () => { throw Error("picker must not restore"); };
   h.context.AISystem6WindowPreview = { get: async () => ({ url: null, unavailable: true }) };
-  h.run(browse);
+  await replaceDeskModule(h, "app/features/window-browse.ts", { clear: ["AISystem6WindowBrowse", "AISystem6WindowBrowseLoaded"] });
   const api = h.context.AISystem6WindowBrowse;
   api.open({ appId: "a", hover: true, returnFocus: false, filterEntries: (entry) => entry.state === "open", onSelect: (name) => selected.push(name) });
   assert.equal(h.document.activeElement, caller);
@@ -219,7 +221,7 @@ test("Dock hover shows cards and leaves focus alone; the explicit list keeps sea
   api.close();
 });
 test("Dock hover includes a collapsed side slot and restores that same registered window", async () => {
-  const h = createAppBootVm(); await h.settleBoot();
+  const h = await createAppBoot(); await h.settleBoot();
   h.document.querySelectorAll('.window[data-window]').forEach(win => win.classList.add('is-hidden'));
   const win = h.document.createElement('section');
   win.className = 'window is-slide-hidden'; win.dataset.window = 'hover-side-contract'; win.dataset.app = 'quickDraft';
@@ -232,7 +234,7 @@ test("Dock hover includes a collapsed side slot and restores that same registere
     restored.push([target, hidden]); target.classList.remove('is-slide-hidden'); return { ok: true };
   } };
   h.context.getWindow = name => name === win.dataset.window ? win : null;
-  h.run(browse);
+  await replaceDeskModule(h, "app/features/window-browse.ts", { clear: ["AISystem6WindowBrowse", "AISystem6WindowBrowseLoaded"] });
   const api = h.context.AISystem6WindowBrowse;
   assert.equal(api.open({ appId: 'quickDraft', hover: true, anchor, returnFocus: false }), true);
   assert.equal(api.entries().length, 1);
@@ -247,7 +249,7 @@ test("Dock hover includes a collapsed side slot and restores that same registere
 });
 
 test("Dock hover bounds use panel geometry after async image load and preserve the 180ms transfer grace", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   h.context.innerWidth = 1024;
   h.context.innerHeight = 768;
@@ -277,7 +279,7 @@ test("Dock hover bounds use panel geometry after async image load and preserve t
     };
     return node;
   };
-  h.run(browse);
+  await replaceDeskModule(h, "app/features/window-browse.ts", { clear: ["AISystem6WindowBrowse", "AISystem6WindowBrowseLoaded"] });
   const api = h.context.AISystem6WindowBrowse;
   api.open({ appId: "app", hover: true, anchor, returnFocus: false });
   const host = h.document.querySelector(".window-browse-menu");

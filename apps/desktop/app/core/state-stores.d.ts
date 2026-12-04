@@ -3,16 +3,31 @@
  * state-stores.js reads. The bundle is concatenated classic scripts; these
  * names come from other modules and are intentionally global.
  */
-declare const projects: any[];
-declare const chatFiles: any[];
-declare const chatFolders: any[];
-declare const scraps: any[];
-declare const projectReferences: any[];
-declare const projectCdItems: any[];
-declare const trashItems: any[];
-declare const ragChunks: any[];
-declare const lastContextBudget: any;
-declare const lastRetrievedContextItems: any[];
+interface StateStoreRecord extends DeskRecord {
+  id?: string;
+  projectId?: string;
+  parentId?: string | null;
+  folderId?: string | null;
+  fileId?: string | null;
+  sourceId?: string | null;
+  referenceId?: string | null;
+  aliasTarget?: { id?: string } | null;
+  sourceIds?: string[];
+  originalLocation?: string;
+  title?: string;
+  name?: string;
+}
+
+declare const projects: ProjectRecord[];
+declare const chatFiles: StateStoreRecord[];
+declare const chatFolders: StateStoreRecord[];
+declare const scraps: StateStoreRecord[];
+declare const projectReferences: StateStoreRecord[];
+declare const projectCdItems: StateStoreRecord[];
+declare const trashItems: StateStoreRecord[];
+declare const ragChunks: StateStoreRecord[];
+declare const lastContextBudget: DeskRecord | null;
+declare const lastRetrievedContextItems: DeskRecord[];
 declare const activeProjectId: string;
 declare const activeTextFileId: string;
 declare const questionSheetBodyInput: HTMLTextAreaElement | null;
@@ -20,17 +35,17 @@ declare const teachTextBodyInput: HTMLTextAreaElement | null;
 declare let selectedChatFileId: string;
 declare const teachTextWorkflowState: string;
 declare const keyvalStoreName: string;
-declare const modelCatalog: any[];
+declare const modelCatalog: DeskRecord[];
 declare let runtimeEnvironment: string;
 declare const workspaceProfile: string;
 declare const modalScrim: HTMLElement;
-declare function getActiveProject(): any;
-declare function getProjectFiles(): any[];
+declare function getActiveProject(): ProjectRecord | null;
+declare function getProjectFiles(): DeskRecord[];
 declare function getLocalModelRequestName(): string;
 declare function isManualLocalModelMode(): boolean;
-declare function setSelectOptions(select: any, catalog: any[], previous: string): void;
+declare function setSelectOptions(select: HTMLSelectElement | null, catalog: DeskRecord[], previous: string): void;
 declare function setStatus(message: string): void;
-declare function pushSystemNotification(message: string, options?: any): string;
+declare function pushSystemNotification(message: string, options?: DeskRecord): string;
 declare function renderDocuments(): void;
 declare function renderProjectDisks(): void;
 declare function renderScraps(): void;
@@ -45,7 +60,7 @@ declare function updateMenuState(): void;
 // The menu bar caches its [data-action] rows. A feature that rebuilds rows
 // inside a popover has to say so, or the next pass greys yesterday's buttons.
 declare function invalidateMenuActionCache(): void;
-declare function createDocumentRevision(options: any): Promise<any>;
+declare function createDocumentRevision(options: DeskRecord): Promise<DeskRecord | null>;
 declare const crypto: Crypto;
 declare const structuredClone: typeof globalThis.structuredClone;
 declare const localStorage: Storage;
@@ -53,45 +68,74 @@ declare const localStorage: Storage;
 interface Window {
   // Installed by installLazyFunctionStub in config.js; a lazy stub until the
   // project-cd-print module replaces it with the real function.
-  openPageSetup?: () => void | Promise<any>;
-  lastTaskRunManifest?: any;
-  lastContextManifest?: any;
-  AISystem6StorageTransactions?: any;
+  openPageSetup?: () => void | Promise<unknown>;
+  lastTaskRunManifest?: DeskRecord | null;
+  lastContextManifest?: DeskRecord | null;
+  AISystem6StorageTransactions?: Record<string, unknown>;
   /** core/storage-port.js — the desk's only storage boundary (P1a). */
   AISystem6StoragePort?: {
-    get(store: string, key: IDBValidKey): Promise<any>;
-    getAll(store: string): Promise<any[]>;
-    put(store: string, value: any): Promise<void>;
-    putKeyed(store: string, value: any, key: IDBValidKey): Promise<void>;
+    get(store: string, key: IDBValidKey): Promise<unknown>;
+    getAll(store: string): Promise<unknown[]>;
+    put(store: string, value: unknown): Promise<void>;
+    putKeyed(store: string, value: unknown, key: IDBValidKey): Promise<void>;
     delete(store: string, key: IDBValidKey): Promise<void>;
     keys(store: string): Promise<IDBValidKey[]>;
-    readBatch(ops: Array<{ store: string, key: IDBValidKey }>): Promise<Array<{ op: any, ok: boolean, value?: any }>>;
-    readAllBatch(stores: string[]): Promise<Record<string, any[]>>;
-    readSnapshot(stores: string[]): Promise<Record<string, { values: any[], keys: IDBValidKey[] }>>;
-    writeBatch(ops: any[], options?: { expectFence?: any, abortIf?: () => Error | null }): Promise<void>;
-    mutateBatch(ops: any[], options?: { expectFence?: any, abortIf?: () => Error | null }): Promise<any[]>;
+    readBatch(
+      ops: Array<{ store: string; key: IDBValidKey }>,
+    ): Promise<Array<{ op: { store: string; key: IDBValidKey }; ok: boolean; value?: unknown }>>;
+    readAllBatch(stores: string[]): Promise<Record<string, unknown[]>>;
+    readSnapshot(stores: string[]): Promise<Record<string, { values: unknown[]; keys: IDBValidKey[] }>>;
+    writeBatch(ops: DeskRecord[], options?: { expectFence?: unknown; abortIf?: () => Error | null }): Promise<void>;
+    mutateBatch(
+      ops: DeskRecord[],
+      options?: { expectFence?: unknown; abortIf?: () => Error | null },
+    ): Promise<unknown[]>;
     schemaVersion?: number;
     available?(): boolean;
     appState?: {
-      get(groupId: string, key: string): Promise<any>;
-      getMany(groupId: string, keys: string[]): Promise<Record<string, any>>;
+      get(groupId: string, key: string): Promise<unknown>;
+      getMany(groupId: string, keys: string[]): Promise<Record<string, unknown>>;
       keys(groupId: string): Promise<string[]>;
-      put(groupId: string, key: string, value: any): Promise<void>;
-      putMany(groupId: string, entries: Array<{ key: string, value: any }>): Promise<void>;
+      put(groupId: string, key: string, value: unknown): Promise<void>;
+      putMany(groupId: string, entries: Array<{ key: string; value: unknown }>): Promise<void>;
       delete(groupId: string, key: string): Promise<void>;
     };
-    legacyAppRecord(source: { db: string, store: string, record: any }): Promise<any>;
+    legacyAppRecord(source: { db: string; store: string; record: unknown }): Promise<unknown>;
     legacyAppDatabaseExists(name: string): Promise<boolean>;
   };
-  AISystem6DerivedIndexQueue?: any;
-  AISystem6DesktopMaintenance?: any;
+  AISystem6DerivedIndexQueue?: {
+    getState?: () => {
+      schemaVersion?: number;
+      sources?: Record<string, { projectId?: string; products?: Record<string, { stale?: boolean }> }>;
+    };
+    enqueue?: (kind: string, options?: DeskRecord) => unknown;
+    rebuildProject?: (projectId: string, options?: DeskRecord) => unknown;
+    afterProjectCommit?: (options?: DeskRecord) => unknown;
+    [key: string]: unknown;
+  };
+  AISystem6DesktopMaintenance?: Record<string, unknown>;
   AISystem6DesktopMaintenanceLoaded?: boolean;
-  AISystem6ProjectDiskBackup?: any;
-  AISystem6ModelRoles?: any;
-  AISystem6ModelTaskRuntime?: any;
-  AISystem6DocumentRevisions?: any;
-  AISystem6StateStores?: any;
-  AISystem6ApplicationRegistry?: any;
-  AISystem6RunReceipts?: any;
-  AISystem6AssistantActivity?: any;
+  AISystem6ProjectDiskBackup?: Record<string, unknown>;
+  AISystem6ModelRoles?: {
+    roleForTaskKind?: (taskKind?: string) => string;
+    readSettings?: () => DeskRecord;
+    setRoleModel?: (role: string, modelId: string) => DeskRecord;
+    resolveForTask?: (taskKind: string, options?: DeskRecord) => { model: string; role: string; fallbackReason: string };
+    syncSelects?: (catalog?: DeskRecord[]) => void;
+    roleNames?: readonly string[];
+    require?: (...args: unknown[]) => unknown;
+    [key: string]: unknown;
+  };
+  AISystem6ModelTaskRuntime?: {
+    taskContractRegistry?: {
+      require(kind: string): { modelRole?: string } | null;
+    };
+    require?: (...args: unknown[]) => unknown;
+    [key: string]: unknown;
+  };
+  AISystem6DocumentRevisions?: Record<string, unknown>;
+  AISystem6StateStores?: Record<string, unknown>;
+  AISystem6ApplicationRegistry?: Record<string, unknown>;
+  AISystem6RunReceipts?: Record<string, unknown>;
+  AISystem6AssistantActivity?: Record<string, unknown>;
 }

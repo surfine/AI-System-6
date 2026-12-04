@@ -18,11 +18,14 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, read, resolveProjectPath, parseJsSource, forEachAstChild } from "../helpers/feature-test-harness.mjs";
-import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { loadDeskScripts, loadVendorScripts } from "../helpers/desk-source.mjs";
+import { windowEntryScript } from "../helpers/desk-source.mjs";
 
 const test = createFeatureTest("clioworks-s11-m1-workbook-surface");
-const fixture = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/budget-s11.xlsx")));
+const fixture = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/budget-s11.xlsx")));
 const SHEET = "预算";
 
 // The lane-L2 API on top of the real adapter, kept deliberately small: a revision
@@ -88,7 +91,7 @@ function withM1Api(led, { report } = {}) {
 async function openSurface({ report, host, adapterOnly = false } = {}) {
   const ctx = makeContext();
   ctx.t = (key, ...args) => (args.length ? `${key}:${args.join("|")}` : key);
-  loadScripts(ctx, ["app/vendor/clioworks-v3/ledger-adapter.js", "app/features/clio-chart-workbook.js"]);
+  await loadDeskScripts(ctx, ["app/vendor/clioworks-v3/ledger-adapter.js", "app/features/clio-chart-workbook.js"]);
   ctx.__bytes = fixture;
   const led = await vm.runInContext("ClioWorksLedgerAdapter.open(globalThis.__bytes, { name: 'budget-s11.xlsx' })", ctx);
   // adapterOnly: an adapter from before the M1 API (the feature-detect path), so the
@@ -190,7 +193,7 @@ const run = async () => {
   {
     const ctx = makeContext();
     ctx.t = (key, ...args) => (args.length ? `${key}:${args.join("|")}` : key);
-    loadScripts(ctx, ["app/vendor/clioworks-v3/ledger-adapter.js", "app/features/clio-chart-workbook.js"]);
+    await loadDeskScripts(ctx, ["app/vendor/clioworks-v3/ledger-adapter.js", "app/features/clio-chart-workbook.js"]);
     ctx.__bytes = fixture;
     const real = await vm.runInContext("ClioWorksLedgerAdapter.open(globalThis.__bytes, { name: 'budget-s11.xlsx' })", ctx);
     test.assert(typeof real.undo === "function", "the real ledger-adapter exposes the M1 undo bridge");
@@ -321,12 +324,11 @@ installTrBridge(chartVm);;
       chartVm.editHistories = { ...(chartVm.editHistories || {}), [name]: entry };
     };
     for (const file of [
-      "app/islands/desk-runtime.js",
-      "app/islands/desk-clio-chart.js",
+      "app/windows/apps/clio-chart.js",
       "app/core/edit-history.js",
       "app/features/clio-chart.js",
     ]) {
-      vm.runInContext(read(file), chartVm, { filename: file });
+      vm.runInContext(file.startsWith("app/windows/") ? await windowEntryScript(file) : read(file), chartVm, { filename: file });
     }
     const chart = chartVm.window.AISystem6ClioChart;
     test.assert(typeof chart?.state === "function", "the window publishes a reader for its own state");

@@ -9,6 +9,7 @@
 // relative `url()` paths. Moving the page one directory deeper is exactly the
 // edit that leaves those paths one level short.
 import { existsSync, readFileSync } from "node:fs";
+import { readSource, sourceExists } from "../helpers/desk-source.mjs";
 import path from "node:path";
 
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
@@ -25,7 +26,7 @@ function assertReferenceFiles(source, label) {
     if (seen.has(relative)) continue;
     seen.add(relative);
     test.assert(
-      existsSync(path.join(referenceRoot, relative)),
+      sourceExists(path.join(referenceRoot, relative)),
       `${label} names system.css-reference/${relative}, which exists under vendor/`
     );
   }
@@ -46,7 +47,7 @@ test.assertIncludes(
 // The film page is opened as a file, so its relative urls() are filesystem
 // paths, not server routes. Resolve them against the page itself.
 const filmPage = "docs/film/claude-pop/index.html";
-const filmSource = readFileSync(path.join(root, filmPage), "utf8");
+const filmSource = readSource(path.join(root, filmPage), "utf8");
 const filmDirectory = path.dirname(path.join(root, filmPage));
 const localUrls = [...filmSource.matchAll(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/g)]
   .map((match) => match[2].trim())
@@ -54,7 +55,7 @@ const localUrls = [...filmSource.matchAll(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/g)]
 test.assert(localUrls.length > 0, "the film page loads local assets");
 for (const url of localUrls) {
   const resolved = path.resolve(filmDirectory, url.split(/[?#]/)[0]);
-  test.assert(existsSync(resolved), `${filmPage} resolves ${url}`);
+  test.assert(sourceExists(resolved), `${filmPage} resolves ${url}`);
 }
 
 test.finish();

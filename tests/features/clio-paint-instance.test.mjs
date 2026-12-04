@@ -3,22 +3,14 @@
 // can be released and re-bound, and an answer that arrives after the picture
 // changed is not shown on the picture that replaced it.
 
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
-import vm from "node:vm";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
+import { bootClioPaintDesk } from "../helpers/clio-paint-desk.mjs";
 
 const test = createFeatureTest("clio-paint-instance");
 
-const vmw = createAppBootVm();
-const run = (code) => vmw.run(code);
-
-// The window registry loads this module lazily through a script tag, which the
-// headless harness does not execute; evaluating the real source installs it in
-// the same runtime the app uses.
-// The window is built with the shared application shell, which loads with it.
-["app/core/application-shell.js", "app/core/edit-history.js", "app/core/edit-snap.js", "app/core/edit-layers.js", "app/core/edit-assets.js", "app/islands/desk-runtime.js", "app/islands/desk-clio-paint.js", "app/features/clio-paint.js"].forEach((path) => {
-  vm.runInContext(read(path), vmw.context, { filename: path });
-});
+// The real desk, booted, with ClioPaint opened the way the writer opens it.
+const desk = await bootClioPaintDesk();
+const run = (code) => desk.vm.run(code);
 
 test.assert(
   run('typeof window.AISystem6ClioPaint?.dispose === "function"') === true,
@@ -87,41 +79,33 @@ test.assert(rebind.rebound > 0, "a window re-attached after a destroy binds agai
 test.assert(rebind.tool === "eraser", "and its toolbar answers again");
 
 // --- An answer that arrives after the picture changed is not shown ---------
-const lateAnswer = await run(`
-  (async () => {
-    const api = window.AISystem6ClioPaint;
-    window.__project = { id: "project-a", questionSheet: "", outline: "", drafts: [] };
-    getActiveProject = () => window.__project;
-    imageAttachmentById = () => null;
-    // A local read: no cloud provider is active, so clioPaintReadGoesToCloud()
-    // (module-private since the TS move) answers false from its own inputs.
-    globalThis.cloudConfig = { active: false };
-    validateGeneratedWritingOutline = (markdown) => markdown;
-    window.AISystem6RunReceipts = { createReceipt: async () => ({ ok: false }), finishReceipt: async () => ({ ok: true }) };
-    // The headless DOM has no canvas encoder; the guard under test is about
-    // identity, not about pixels.
-    document.querySelector('[data-window="clioPaint"] #clio-paint-canvas').toDataURL = () => "data:image/png;base64,AAA";
-
-    let releaseModel = null;
-    sendLocalModelTask = () => new Promise((resolve) => {
-      releaseModel = () => resolve({ text: "A prompt that describes the sketch." });
-    });
-
-    window.__resultPanel = document.querySelector('[data-window="clioPaint"] #clio-paint-result');
-    const pending = api.sketchToImagePrompt();
-    await Promise.resolve();
-    await Promise.resolve();
-    // The writer switches projects while the model is still working.
-    window.__project = { id: "project-b", questionSheet: "", outline: "", drafts: [] };
-    releaseModel();
-    await pending;
-    return {
-      hidden: window.__resultPanel.hidden === true,
-      lastResult: api.result(),
-      statusText: document.querySelector('[data-window="clioPaint"] #clio-paint-status-label')?.textContent || "",
-    };
-  })()
-`);
+// The model is the one outside thing: the local server's answer is held until
+// the test lets it go. Everything else (project, receipts, request building,
+// the answer's own check) is the desk's.
+// The desk's own provider seam (the built-in local route) is where the held answer waits.
+let releaseModel = null;
+desk.w.AISystem6BuiltInLocal.chat = () => new Promise((resolve) => {
+  releaseModel = () => resolve(new Response(
+    JSON.stringify({ choices: [{ message: { role: "assistant", content: "A prompt that describes the sketch." } }] }),
+    { status: 200, headers: { "content-type": "application/json" } },
+  ));
+});
+// The headless DOM has no canvas encoder; the guard under test is about
+// identity, not about pixels.
+desk.doc.querySelector('[data-window="clioPaint"] #clio-paint-canvas').toDataURL = () => "data:image/png;base64,AAA";
+const resultPanel = desk.doc.querySelector('[data-window="clioPaint"] #clio-paint-result');
+const pending = desk.api().sketchToImagePrompt();
+// Wait on the clock, not on a count of turns: the desk's own request building has timers in it.
+for (let i = 0; i < 2000 && !releaseModel; i += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+// The writer switches projects while the model is still working.
+run('projects.push({ id: "project-b", name: "B", questionSheet: "", outline: "", drafts: [] }); assignActiveProjectId("project-b");');
+releaseModel();
+await pending;
+const lateAnswer = {
+  hidden: resultPanel.hidden === true,
+  lastResult: desk.api().result(),
+  statusText: desk.doc.querySelector('[data-window="clioPaint"] #clio-paint-status-label')?.textContent || "",
+};
 test.assert(
   lateAnswer.hidden === true,
   "an answer for a picture that is no longer open is not rendered into the result panel"
@@ -411,22 +395,15 @@ const saveRun = await run(`
   (async () => {
     ${driver}
     if (typeof File === "undefined") globalThis.File = class { constructor(parts, name, options) { this.parts = parts; this.name = name; this.type = options?.type || ""; } };
-    window.__project = { id: "p1" };
-    getActiveProject = () => window.__project;
-    markDeskDirty = () => {};
-    saveDeskState = async () => true;
+    window.AISystem6DeskState = { saveDeskState: async () => true };
+    const projectId = getActiveProject().id;
     imageAttachments.length = 0;
-    let n = 0;
-    buildImageAttachments = async (files, options) => files.map((file) => ({
-      id: "rec-" + (n++), projectId: options.projectId, surface: options.surface, name: file.name, type: "image/png",
-      originalDataUrl: "data:" + file.name, previewDataUrl: "data:" + file.name, createdAt: new Date(1e12 + n).toISOString(),
-    }));
-    clioPaintCanvasBlob = async () => ({ composite: true });
-    clioPaintLayerBlob = async (layer) => ({ layer: layer.id });
-    const bitsByUrl = new Map();
-    const realLayerBlob = clioPaintLayerBlob;
-    clioPaintLayerBlob = async (layer) => { bitsByUrl.set("data:" + layer.name + ".png", layer.bits); return realLayerBlob(layer); };
-    clioPaintDecodeLayerBits = async (url) => bitsByUrl.get(url) || null;
+    clioPaintCanvasBlob = async () => new Blob([new Uint8Array([137, 80, 78, 71, 1])], { type: "image/png" });
+    // A layer's picture stands in as its own name, so the reader of a layer's
+    // data URL (which a headless page cannot decode) can hand the bits back.
+    const bitsByName = new Map();
+    clioPaintLayerBlob = async (layer) => { bitsByName.set(layer.name, layer.bits); return new Blob([layer.name], { type: "image/png" }); };
+    clioPaintDecodeLayerBits = async (url) => bitsByName.get(atob(String(url).split(",")[1] || "")) || null;
     globalThis.Image = class {
       set src(value) { this._src = value; Promise.resolve().then(() => this.onload && this.onload()); }
       get naturalWidth() { return window.__imageSize?.[0] || 480; }
@@ -444,7 +421,7 @@ const saveRun = await run(`
     const unsavedBefore = api.state().dirty;
     await api.save();
     const records = imageAttachments.map((r) => ({ id: r.id, role: r.role, status: r.status, group: r.group, order: r.order, layer: r.layer?.kind }));
-    const album = imageAttachmentsForProject("p1", { surface: "clioPaint" }).map((r) => r.id);
+    const album = imageAttachmentsForProject(projectId, { surface: "clioPaint" }).map((r) => r.id);
     const picture = api.state().attachmentId;
     const savedClean = api.state().dirty === false;
     // The picture, closed and reopened, from the store.
@@ -463,7 +440,7 @@ const saveRun = await run(`
     // A picture saved before layers existed: one PNG, no group.
     const legacyBits = new Uint8Array(Math.ceil(576 * 720 / 8));
     for (let y = 100; y < 120; y += 1) for (let x = 50; x < 90; x += 1) { const p = y * 576 + x; legacyBits[p >> 3] |= 128 >> (p & 7); }
-    imageAttachments.push({ id: "legacy-1", projectId: "p1", surface: "clioPaint", name: "ClioPaint.png", type: "image/png", originalDataUrl: "data:legacy", previewDataUrl: "data:legacy", createdAt: "2026-01-01T00:00:00.000Z" });
+    imageAttachments.push({ id: "legacy-1", projectId, surface: "clioPaint", name: "ClioPaint.png", type: "image/png", originalDataUrl: "data:legacy", previewDataUrl: "data:legacy", createdAt: "2026-01-01T00:00:00.000Z" });
     window.__imageSize = [576, 720];
     clioPaintPackImageData = () => legacyBits;
     await loadClioPaintRecord(imageAttachments.find((r) => r.id === "legacy-1"));

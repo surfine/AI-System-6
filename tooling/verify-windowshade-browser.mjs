@@ -1,11 +1,14 @@
 // Real browser adapter contracts, not a substitute for full-app/theme smoke.
 // Uses the same case data in Chromium and WebKit; does not require a server.
-import { readFile, mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
+import { readSource } from "./lib/desk-source.mjs";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const read = (path) => readFile(resolve(root, path), "utf8");
+// Desk modules are .ts since M1; readSource() gives the module text
+// (types stripped), resolving the old .js name.
+const read = async (path) => readSource(resolve(root, path), "utf8");
 const { chromium, webkit } = await import(process.env.WINDOWSHADE_PLAYWRIGHT_MODULE || "@playwright/test");
 const engineName = process.env.WINDOWSHADE_BROWSER || "chromium";
 if (!["chromium", "webkit"].includes(engineName)) throw new Error("WINDOWSHADE_BROWSER must be chromium or webkit");

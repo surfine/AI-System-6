@@ -6,11 +6,11 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("lazy-loader-stages");
 
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 
 // Drive the real loader with a script transport the test controls. The loader's
 // own helpers (loadClassicScriptOnce, removeLazyScriptNode) are private to
@@ -173,8 +173,9 @@ installTrBridge(context);;
   const config = read("app/core/config.js");
   // Keep the real source declarations; unrelated app admissions are not part
   // of a language load and have their own boot contracts above.
-  vm.runInContext(config.slice(config.indexOf("const lazyScriptPromises ="), config.indexOf("const ensureWritingFlowModule =")), context);
-  vm.runInContext(config.slice(config.indexOf("const ensureTranslationZh ="), config.indexOf("const ensureWritingFlowHelpData =")), context);
+  const declarations = (from, to) => config.slice(config.search(from), config.search(to)).replace(/^export\s+/gm, "");
+  vm.runInContext(declarations(/const lazyScriptPromises\b/, /const ensureWritingFlowModule\b/), context);
+  vm.runInContext(declarations(/const ensureTranslationZh\b/, /(?:export )?const ensureWritingFlowHelpData\b/), context);
   return {
     context, inserted, nodes,
     finish(node) { vm.runInContext(read(node.dataset.lazySrc), context); node.onload(); },

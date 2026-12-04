@@ -15,11 +15,11 @@
 // throw, or to observe whether a step ran).
 
 import vm from "node:vm";
-import { read } from "./feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "./esm-desk-host.mjs";
 import { installDeskStateBridge } from "./desk-state-bridge.mjs";
 import { installTrBridge } from "./i18n-bridge.mjs";
 
-const bootSource = read("app/core/boot.js");
+const bootSource = await compileDeskStubbedIife("app/core/boot.ts");
 
 const syncNoop = () => undefined;
 const asyncNoop = async () => undefined;
@@ -170,6 +170,7 @@ export function createBootContext(overrides = {}) {
     // persistence-status.js); the harness has no clock face to paint.
     startSystemClock: syncNoop,
     showBootFailure: syncNoop,
+    assignDeskPersistenceWritable: syncNoop,
     // Called as syncIconColumnDensity?.() — optional chaining only guards a
     // value that resolves to null/undefined, not an unbound identifier, so
     // this still needs a binding even though it is never called unguarded.

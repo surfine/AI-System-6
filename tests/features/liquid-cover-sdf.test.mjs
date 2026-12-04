@@ -7,10 +7,11 @@
 import assert from "node:assert/strict";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import vm from "node:vm";
 import { test } from "node:test";
 
-const load = (path) => readFileSync(new URL(`../../apps/desktop/app/${path}`, import.meta.url), "utf8");
+const load = (path) => readSource(new URL(`../../apps/desktop/app/${path}`, import.meta.url), "utf8");
 const sdfSource = load("features/liquid-cover-sdf.js");
 const pageContext = vm.createContext({})
 installTrBridge(pageContext);;

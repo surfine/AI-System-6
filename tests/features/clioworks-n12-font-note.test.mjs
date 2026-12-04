@@ -17,6 +17,7 @@
 //     exact translated copy and leaves the row out when the note is absent.
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 import { loadScripts, makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
@@ -47,7 +48,7 @@ const fonts = () => run("AISystem6ClioWriteFonts");
 
 // D01 names 宋体 / 黑体 / 方正小标宋简体 (WPS 公文); the injected availability
 // stands in for a machine without them but with the suite's stand-ins.
-const docxBytes = readFileSync(join(CORPUS, "docx", "D01.docx"));
+const docxBytes = readSource(join(CORPUS, "docx", "D01.docx"));
 ctx.__d01 = docxBytes;
 const availableSet = 'new Set(["Songti SC", "Times New Roman", "Arial", "PingFang SC", "Carlito"])';
 

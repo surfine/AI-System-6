@@ -16,12 +16,13 @@
 // context (same rule as the S11 contracts that share vm-context.mjs).
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
 
 const test = createFeatureTest("clioworks-odf-import");
 const DIR = "tests/fixtures/odf";
-const fixture = (name) => new Uint8Array(readFileSync(resolveProjectPath(`${DIR}/${name}`)));
+const fixture = (name) => new Uint8Array(readSource(resolveProjectPath(`${DIR}/${name}`)));
 
 /** One fresh context per kind: the module, then the desk adapter that will reopen the copy. */
 function session(adapterScript) {

@@ -1,3 +1,4 @@
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -8,7 +9,7 @@ import { compactArtwork } from "./lib/big-sur-compact-art.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const specPath = "tooling/icon-generation/big-sur-specs.json";
-const specs = JSON.parse(readFileSync(join(root, specPath))).icons;
+const specs = JSON.parse(readSource(join(root, specPath))).icons;
 const evidence = join(root, "internal/evidence/drafts/big-sur-icons");
 const target = join(root, "apps/desktop/assets/themes/big-sur");
 const sizes = [16, 32, 64, 128];
@@ -52,11 +53,11 @@ export async function normalizedMaster(file, size, spec) {
 export async function buildBigSurIcons({ partial=false }={}) {
   mkdirSync(join(target,"icons"),{recursive:true});mkdirSync(join(evidence,"optical-sources"),{recursive:true});
   const reviewPath=join(evidence,"historical-review.json");
-  const reviews=existsSync(reviewPath)?JSON.parse(readFileSync(reviewPath)):{};
+  const reviews=sourceExists(reviewPath)?JSON.parse(readSource(reviewPath)):{};
   const manifest={},icons={};
   for(const spec of specs) {
     const source=join(evidence,"masters",`${spec.id}.png`);
-    if(!existsSync(source)) {if(partial)continue;throw new Error(`Missing Big Sur master ${spec.id}`);}
+    if(!sourceExists(source)) {if(partial)continue;throw new Error(`Missing Big Sur master ${spec.id}`);}
     const sizeFiles={},hashes={};
     for(const size of sizes) {
       let png;
@@ -77,7 +78,7 @@ export async function buildBigSurIcons({ partial=false }={}) {
       historicalReviewStatus:reviews[spec.id]?.status||"pending",reviewStatus:"technically-clean",
       sourceNote:reviews[spec.id]?.note||"Original era adaptation; historical review has not been claimed.",
       sourceReferences:reviews[spec.id]?.sources||(spec.genre==="document"?[sources.documentHig]:[sources.appHig,sources.nativeCapture]),
-      sizes:sizeFiles,runtimeAsset:true,sourceSha256:hash(readFileSync(source)),runtimeSha256:hashes,
+      sizes:sizeFiles,runtimeAsset:true,sourceSha256:hash(readSource(source)),runtimeSha256:hashes,
       nativeSizePolicy:"16/32 independently simplified optical artwork; 64/128 uniformly normalized from retained generated master",
       intentionalAnachronism:spec.id==="fileFloppy",
     };

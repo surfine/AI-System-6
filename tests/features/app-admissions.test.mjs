@@ -16,7 +16,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { admissionRows, admittedWindowRecords, createFeatureTest, read, root, windowRegistryRecords } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("app-admissions");
 const source = read("app/core/app-admissions.js");
@@ -98,7 +98,7 @@ aliasEntries.forEach(({ command, load }) => {
 // 5. And the executed half: the runtime really has every one of them. The ids
 //    are joined inside the VM — a value that crosses realms is still an array,
 //    but building the set out here invites a host/realm mismatch instead.
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 const registered = new Set(vmw.run("AISystem6Runtime.listLazyCommands().join(',')").split(",").filter(Boolean));
 const missing = commands.filter((command) => !registered.has(command));
 test.assert(
@@ -206,7 +206,7 @@ test.assert(roles.microGrow && !roles.doomGrow, "frame flags stay per window: Mi
 // for it, and the Applications folder must draw it from the same row.
 const userAppsSource = read("app/features/user-apps.js");
 test.assertIncludes(source, "function admitUserAppEntries", "the eager table has one hook for the rows the lazy module builds");
-test.assertIncludes(userAppsSource, 'requestService?.("apps.installed")', "the lazy user-apps module reads the desk's own installed list through the service boundary");
+test.assertMatches(userAppsSource, /requestService\?\.\s*(?:<[^>]+>)?\s*\("apps\.installed"\)/, "the lazy user-apps module reads the desk's own installed list through the service boundary");
 test.assertIncludes(read("app/core/service-providers.js"), '"/api/apps/installed"', "the installed list stays one same-origin read in the service layer");
 test.assertIncludes(userAppsSource, "open-user-app:", "a user app has one generic opener");
 test.assertIncludes(userAppsSource, "appLabelText", "a user app's label is its manifest string, not a desk key");

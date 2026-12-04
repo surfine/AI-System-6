@@ -4,6 +4,7 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clioworks-v4-datarefs");
@@ -40,7 +41,7 @@ const run = async () => {
   const refs = context.AISystem6DataReferences;
   test.assert(!!refs, "data-references installs beside core/edit-embeds");
 
-  const bytes = readFileSync(resolveProjectPath("tests/fixtures/clioworks-v4/creator-data.xlsx"));
+  const bytes = readSource(resolveProjectPath("tests/fixtures/clioworks-v4/creator-data.xlsx"));
   context.__bytes = new Uint8Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
   const xlsx = await vm.runInContext("ClioWorksLedgerAdapter.open(globalThis.__bytes, { name: 'creator-data.xlsx', documentId: 'data:1', generation: 1 })", context);
   const sheets = xlsx.sheets();

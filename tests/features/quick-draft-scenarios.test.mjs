@@ -9,9 +9,8 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
-import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
+import { installDeskStateBridge, runDeskModules } from "../helpers/desk-state-bridge.mjs";
 
 const test = createFeatureTest("quick-draft-scenarios");
 
@@ -29,9 +28,7 @@ const sources = [
   "app/features/lightroom-develop.js",
   "app/features/quick-draft-ai.js",
   "app/features/quick-draft-handoff.js",
-// The Quick Draft modules keep their names private; these scenarios run the
-// real functions, so each body is evaluated at the top level of the world.
-].map((path) => unwrapSeamModule(read(path)));
+].map((path) => path.replace(/\.js$/, ".ts"));
 
 const documentStub = {
   getElementById: () => null,
@@ -87,9 +84,9 @@ const context = vm.createContext({
 installTrBridge(context);;
 installDeskStateBridge(context);
 
-// The browser runs these files as one concatenated bundle, so function
-// declarations hoist across files. Run the same combined script in the VM.
-vm.runInContext(sources.join("\n"), context);
+// The desk's modules import each other; in this bare world each import is a
+// global the world already holds, so the real modules run one after another.
+await runDeskModules(context, sources, { "app/features/draft-desk.ts": ["persistQuickDraftWorkspace"] });
 
 const workspaceTools = context.window.AISystem6QuickDraftRuntime;
 

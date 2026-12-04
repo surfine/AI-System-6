@@ -11,6 +11,7 @@
 // against the real module, not against a copy of it.
 
 import vm from "node:vm";
+import { loadDeskModuleAlone } from "../helpers/desk-alone.mjs";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
@@ -48,7 +49,7 @@ test.assertNotMatches(
 
 const context = vm.createContext({ window: {}, DOMParser })
 installTrBridge(context);;
-vm.runInContext(source, context);
+loadDeskModuleAlone(context, "app/core/paste-markdown.js");
 const api = context.window.AISystem6PasteMarkdown;
 test.assert(!!api, "the module installs window.AISystem6PasteMarkdown");
 
@@ -207,12 +208,12 @@ test.assertMatches(read("app/core/markdown-editor.js"), /mdeApply\(textarea, \{ 
 // the shared paste rule.
 {
   const { createDraftDeskVm } = await import("../helpers/draft-desk-vm.mjs");
-  const runtime = createDraftDeskVm();
+  const runtime = await createDraftDeskVm();
   const project = runtime.addProject("paste-probe", "one\ntwo\nthree\nfour", {
     protectedRanges: [{ start: 1, end: 1 }, { start: 3, end: 4 }],
     adjustmentLayers: [{ kind: "mingming", enabled: true, strength: 1, mask: [{ start: 3, end: 3 }] }],
   });
-  vm.runInContext(read("app/core/paste-markdown.js"), runtime.context);
+  loadDeskModuleAlone(runtime.context, "app/core/paste-markdown.js");
   const draft = runtime.controls.get("quick-draft-draft");
   const pasteApi = runtime.context.window.AISystem6PasteMarkdown;
   const shift = pasteApi.pasteLineShift("one\ntwo\nthree\nfour", { from: 4, to: 4, insert: "A\nB\nC" });

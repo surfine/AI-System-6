@@ -12,18 +12,25 @@ import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
-import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
-import { runAppBridgeHost } from "../helpers/app-bridge-host.mjs";
+import { compileDesk, installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
 
 const test = createFeatureTest("app-bridge");
-const clientSource = readFileSync(join(root, "packages", "app-kit", "ais6-bridge.js"), "utf8");
-const receiptsSource = read("app/core/run-receipts.js");
-const registrySource = read("app/core/application-registry.js");
-const lock = JSON.parse(readFileSync(join(root, "apps", "desktop", "apps.lock.json"), "utf8"));
-const kitTokens = JSON.parse(readFileSync(join(root, "packages", "app-kit", "kit-tokens.json"), "utf8")).tokens;
+const clientSource = readSource(join(root, "packages", "app-kit", "ais6-bridge.js"), "utf8");
+// The real modules: run receipts, the application registry and the bridge host
+// (host.ts and model.ts for real, every other desk import is the world's own
+// stub), compiled once and run in each desk world.
+const deskCode = await compileDesk([
+  "app/core/run-receipts.ts",
+  "app/core/application-registry.ts",
+  "app/windows/windows/app-bridge-host/host.ts",
+], {}, false, ["app/windows/windows/app-bridge-host/model.ts"]);
+const lock = JSON.parse(readSource(join(root, "apps", "desktop", "apps.lock.json"), "utf8"));
+const kitTokens = JSON.parse(readSource(join(root, "packages", "app-kit", "kit-tokens.json"), "utf8")).tokens;
 
+const codecSource = await compileDesk(["app/features/micropolis-cty-codec.ts"]);
 const ORIGIN = "http://desk.test";
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 const openPorts = [];
@@ -151,8 +158,6 @@ installTrBridge(context);;
     isReadOnly: () => lease.readOnly,
     on: (fn) => { lease.listeners.push(fn); return () => {}; },
   };
-  vm.runInContext(receiptsSource, context);
-  vm.runInContext(registrySource, context);
   const appState = new Map();
   const stateKey = (groupId, key) => `${groupId}\u0000${key}`;
   context.AISystem6StoragePort = {
@@ -171,7 +176,8 @@ installTrBridge(context);;
     legacyAppRecord: async () => undefined,
     legacyAppDatabaseExists: async () => false,
   };
-  runAppBridgeHost(context);
+  vm.runInContext(deskCode, context, { filename: "app-bridge-desk.js" });
+  context.installAppBridgeHost();
   const deliver = (event) => (listeners.get("message") || []).slice().forEach((fn) => fn(event));
   return {
     context,
@@ -923,7 +929,7 @@ test.assert(desk.host.capabilities.includes("wake"), "wake joins the host's clos
 // the Micropolis group's own state.
 {
   const deskCity = createDesk();
-  vm.runInContext(read("app/features/micropolis-cty-codec.js"), deskCity.context);
+  vm.runInContext(codecSource, deskCity.context);
   const asker = await connected(deskCity, { pickCity: async (cities) => cities[0].id });
   test.assert(await code(asker.bridge.call("files.pick", { kind: "micropolis-city" })) === "unavailable", "the micropolis-city kind is unavailable when the micropolis group is not admitted (the store build)");
   test.assert(await code(asker.bridge.call("files.pick", { kind: "no-such-kind" })) === "invalid", "an unknown file kind is refused as invalid");
@@ -1224,7 +1230,7 @@ test.assert(desk.host.capabilities.includes("wake"), "wake joins the host's clos
 // a one-time files.read grant, and refusals for every gate (plan 3.3 / 3.4).
 {
   const deskHand = createDesk();
-  vm.runInContext(read("app/features/micropolis-cty-codec.js"), deskHand.context);
+  vm.runInContext(codecSource, deskHand.context);
   deskHand.context.AISystem6Admissions = {
     windowRecord: (name) => {
       if (name === "micropolis") return { extracted: "micropolis" };
@@ -1330,7 +1336,7 @@ test.assert(desk.host.capabilities.includes("wake"), "wake joins the host's clos
     "intent.open with a bad micropolis-city item is invalid");
 
   const noBonsai = createDesk();
-  vm.runInContext(read("app/features/micropolis-cty-codec.js"), noBonsai.context);
+  vm.runInContext(codecSource, noBonsai.context);
   noBonsai.context.AISystem6Admissions = {
     windowRecord: (name) => (name === "micropolis" ? { extracted: "micropolis" } : null),
   };
@@ -1398,7 +1404,7 @@ test.assert(desk.host.capabilities.includes("wake"), "wake joins the host's clos
 // =========================================================================
 // 3.8 Desk services / 3.9 Published context.
 // Each assertion below answers unknown-method (or misses publishedContext)
-// on the host before this order; checked against HEAD's app-bridge-host.js (now the TypeScript host, packages/desk-islands/src/windows/app-bridge-host/).
+// on the host before this order; checked against HEAD's app-bridge-host.js (now the TypeScript host, apps/desktop/app/windows/windows/app-bridge-host/).
 
 {
   test.assert(desk.host.capabilities.includes("services") && desk.host.capabilities.includes("context"),
@@ -1430,7 +1436,7 @@ test.assert(desk.host.capabilities.includes("wake"), "wake joins the host's clos
 
   // bureaucracyMeme.captions: cloud branch builds modelRoute from desk settings;
   // the reply never carries credential id, key, base URL or endpoint.
-  const servicesSource = read("app/features/app-services.js");
+  const servicesSource = await compileDesk(["app/features/app-services.ts"]);
   const deskCap = createDesk();
   vm.runInContext(servicesSource, deskCap.context);
   const secretCredential = "cred-secret-xyz";
@@ -1783,6 +1789,26 @@ await stranger.session.dispose();
   test.assert(delays.includes(3000) && hung.session.status === "disposed", `Quit has the same bounded fallback: a dispose the app never answers is given up after 3 s and the frame still goes (${delays.join(",")})`);
   hung.bridge.close();
 }
+
+// Media capability (host audio hub for Pocket Player & Dancer)
+{
+  const mediaDesk = createDesk();
+  test.assert(mediaDesk.host.capabilities.includes("media"), "media joins the host's closed list of capabilities");
+  const denied = await connected(mediaDesk, { capabilities: ["state"] });
+  test.assert(await code(denied.bridge.call("media.snapshot")) === "not-permitted", "media.snapshot without media capability is not-permitted");
+  test.assert(await code(denied.bridge.call("media.command", { action: "toggle-play" })) === "not-permitted", "media.command without media capability is not-permitted");
+  denied.bridge.close();
+  await denied.session.dispose();
+
+  const allowed = await connected(mediaDesk, { capabilities: ["state", "media"] });
+  const snap = await allowed.bridge.call("media.snapshot");
+  test.assert(snap && typeof snap === "object" && "playing" in snap, "media.snapshot returns a media state object");
+  const beat = await allowed.bridge.call("media.beat");
+  test.assert(beat && typeof beat === "object" && "energy" in beat, "media.beat returns beat/energy telemetry");
+  allowed.bridge.close();
+  await allowed.session.dispose();
+}
+
 openPorts.forEach((port) => { try { port.close(); } catch { /* closed */ } });
 test.finish();
 process.exit(process.exitCode || 0);

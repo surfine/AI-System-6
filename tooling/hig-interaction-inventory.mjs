@@ -215,7 +215,8 @@ function listFilesRecursively(directory, predicate) {
 function releaseReadyAppearanceIds(registryPath) {
   let source;
   try {
-    source = readFileSync(registryPath, "utf8");
+    // The registry is a TypeScript head script; the audit parses its JavaScript.
+    source = stripTypeScriptTypes(readFileSync(registryPath, "utf8"));
   } catch (error) {
     return [];
   }
@@ -513,7 +514,7 @@ export function inspectJavaScriptSource(source, file = "fixture.js", importedBin
     // An admission row's `command` is registered by app-admissions.js itself
     // (registerLazyCommand(command, { ensure: load }) for every row), the only
     // handler an extracted app's open command has.
-    if (/app\/core\/app-admissions\.js$/.test(String(file)) && node.type === "Property"
+    if (/app\/core\/app-admissions\.(js|ts)$/.test(String(file)) && node.type === "Property"
       && (node.key?.name === "command" || node.key?.value === "command")) {
       const action = staticString(node.value);
       if (action) actionHandlers.push(Object.freeze({ action, handler: "admission row", location: sourceLocation(file, node) }));
@@ -784,15 +785,12 @@ export async function buildHigInteractionAudit({
   const htmlFile = join(absoluteRoot, "apps", "desktop", "index.html");
   const appDirectory = join(absoluteRoot, "apps", "desktop", "app");
   const registryFile = join(absoluteRoot, "tooling", "interface-guidelines-contract.mjs");
-  // app/islands/ holds generated, minified bundles: their identifiers are
-  // mangled, so a command registered there is invisible to this scan. The
-  // windows they are built from are read at their TypeScript sources instead
-  // (packages/desk-islands/src), types stripped in place so lines still match.
-  const islandsDirectory = join(appDirectory, "islands");
-  const islandSourceDirectory = join(absoluteRoot, "packages", "desk-islands", "src");
+  // The windows (app/windows) are TypeScript and TSX, types stripped in
+  // place so lines still match; the rest of app/ is .js and .ts.
+  const windowsDirectory = join(appDirectory, "windows");
   const javascriptFiles = [
-    ...listFilesRecursively(appDirectory, (path) => path.endsWith(".js") && !path.startsWith(islandsDirectory + sep)),
-    ...listFilesRecursively(islandSourceDirectory, (path) => /\.tsx?$/.test(path) && !path.endsWith(".d.ts")),
+    ...listFilesRecursively(appDirectory, (path) => /\.(js|ts)$/.test(path) && !path.endsWith(".d.ts") && !path.startsWith(windowsDirectory + sep)),
+    ...listFilesRecursively(windowsDirectory, (path) => /\.tsx?$/.test(path) && !path.endsWith(".d.ts")),
   ];
   const sourceFiles = [htmlFile, ...javascriptFiles, registryFile];
   const rel = (path) => relative(absoluteRoot, path).split(sep).join("/");
@@ -1032,7 +1030,7 @@ export async function buildHigInteractionAudit({
   // list is empty and every surfaced id is judged on its own, as before.
   const dynamicPrefixes = new Set(scans.flatMap(({ scan }) => (scan.dynamicActionFamilies || []).map((family) => family.prefix)));
   const actionFamilies = dynamicPrefixes.has("set-theme-")
-    ? [{ prefix: "set-theme-", ids: releaseReadyAppearanceIds(join(appDirectory, "core", "theme-registry.js")) }]
+    ? [{ prefix: "set-theme-", ids: releaseReadyAppearanceIds(join(appDirectory, "core", "theme-registry.ts")) }]
     : [];
 
   // An extracted app's menu rows (its app.manifest.json) are handled inside

@@ -3,6 +3,7 @@
 // entry, and each fault an app author could make is caught in its section.
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readSource, sourceExists } from "../helpers/desk-source.mjs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -16,14 +17,14 @@ const test = createFeatureTest("ais6-app");
 // TypeScript bundle and installer, loaded as the desk loads them).
 const hostWorld = vm.createContext({ console, setTimeout, clearTimeout });
 hostWorld.window = hostWorld;
-const frames = readFileSync(join(root, "apps/desktop/app/features/extracted-apps.js"), "utf8");
+const frames = readSource(join(root, "apps/desktop/app/features/extracted-apps.js"), "utf8");
 const hostCaps = [...(runAppBridgeHost(hostWorld)?.capabilities || [])];
 test.assert(JSON.stringify(hostCaps) === JSON.stringify(CAPABILITIES), "the checker's capabilities are exactly the bridge host's");
 const framePerms = /const FRAME_PERMISSIONS = Object\.freeze\(\[([^\]]+)\]\)/.exec(frames)?.[1].match(/"([a-z]+)"/g)?.map((name) => name.slice(1, -1)) || [];
 test.assert(JSON.stringify(framePerms) === JSON.stringify(FRAME_PERMISSIONS), "the checker's frame permissions are exactly the extracted-app host's");
 
 // Every pinned app passes, with the storage exceptions its lock entry grants.
-const lock = JSON.parse(readFileSync(join(root, "apps/desktop/apps.lock.json"), "utf8"));
+const lock = JSON.parse(readSource(join(root, "apps/desktop/apps.lock.json"), "utf8"));
 const failing = [];
 for (const entry of lock.apps) {
   const result = runCheck(join(root, "apps/desktop/apps", entry.id), { ownStorage: entry.ownStorage || [], engineFiles: entry.engineFiles || [] });
@@ -43,7 +44,7 @@ function faulty(name, change) {
 const sectionOf = (result, name) => result.sections.find((section) => section.name === name)?.problems || [];
 const editManifest = (dir, edit) => {
   const path = join(dir, "app.manifest.json");
-  const manifest = JSON.parse(readFileSync(path, "utf8"));
+  const manifest = JSON.parse(readSource(path, "utf8"));
   edit(manifest);
   writeFileSync(path, JSON.stringify(manifest));
 };
@@ -78,23 +79,23 @@ try {
   const fresh = runCheck(made.dir);
   test.assert(fresh.ok && fresh.sections.every((entry) => !(entry.warnings || []).length),
     `a new app from the template passes every check with no warning${fresh.ok ? "" : `: ${fresh.sections.flatMap((entry) => entry.problems).join("; ")}`}`);
-  const leftover = made.files.filter((file) => !/^public\/(ais6-bridge\.js|kit\.css)$/.test(file) && /__[A-Z_]+__/.test(readFileSync(join(made.dir, file), "utf8")));
-  const newManifest = JSON.parse(readFileSync(join(made.dir, "public/app.manifest.json"), "utf8"));
+  const leftover = made.files.filter((file) => !/^public\/(ais6-bridge\.js|kit\.css)$/.test(file) && /__[A-Z_]+__/.test(readSource(join(made.dir, file), "utf8")));
+  const newManifest = JSON.parse(readSource(join(made.dir, "public/app.manifest.json"), "utf8"));
   test.assert(leftover.length === 0 && made.files.includes(".gitignore") && newManifest.id === "word-count" && newManifest.windows[0].window === "wordCount" && newManifest.strings.zh.app_title === "字数便条"
-    && /APP_ID = "wordCount"/.test(readFileSync(join(made.dir, "src/bridge/bridge.ts"), "utf8")),
+    && /APP_ID = "wordCount"/.test(readSource(join(made.dir, "src/bridge/bridge.ts"), "utf8")),
     `the template is filled with the app's id, window name and titles${leftover.length ? ` (placeholders left in ${leftover.join(", ")})` : ""}`);
-  const kitSame = ["ais6-bridge.js", "kit.css"].every((file) => readFileSync(join(made.dir, "public", file), "utf8") === readFileSync(join(root, "packages/app-kit", file), "utf8"));
+  const kitSame = ["ais6-bridge.js", "kit.css"].every((file) => readSource(join(made.dir, "public", file), "utf8") === readSource(join(root, "packages/app-kit", file), "utf8"));
   test.assert(kitSame, "the template's kit files are the kit's own, byte for byte");
   let refusedId = "";
   let refusedFull = "";
   try { createApp(join(scratch, "Bad_Name")); } catch (error) { refusedId = error.message; }
   try { createApp(made.dir); } catch (error) { refusedFull = error.message; }
   test.assert(/not an app id/.test(refusedId) && /not empty/.test(refusedFull), "create refuses an id a desk would refuse and a folder that is not empty");
-  const shipped = JSON.parse(readFileSync(join(root, "packages/ais6-app/package.json"), "utf8")).files;
+  const shipped = JSON.parse(readSource(join(root, "packages/ais6-app/package.json"), "utf8")).files;
   test.assert(shipped.includes("template") && shipped.includes("skill"), "the npm package ships the template and the agent skill");
 
   // The agent skill (create-ais6-app) states the rules the checker enforces.
-  const skill = readFileSync(join(root, "packages/ais6-app/skill/SKILL.md"), "utf8");
+  const skill = readSource(join(root, "packages/ais6-app/skill/SKILL.md"), "utf8");
   const front = /^---\nname: ([a-z0-9-]+)\ndescription: (.+)\n---\n/.exec(skill);
   test.assert(front?.[1] === "create-ais6-app" && front[2].length <= 1024, "the skill has a name and a description an agent harness can read");
   const unnamed = CAPABILITIES.filter((cap) => !skill.includes(`\`${cap}\``));
@@ -104,16 +105,16 @@ try {
   // `ais6-app install` (plan step 6): build/check/send, and no confirm. The
   // command is run against a pinned tree with a dead desk, so the checks and
   // the zip happen for real and only the network hop is refused.
-  const pkg = JSON.parse(readFileSync(join(root, "packages/ais6-app/package.json"), "utf8"));
+  const pkg = JSON.parse(readSource(join(root, "packages/ais6-app/package.json"), "utf8"));
   test.assert(pkg.version === "0.4.0" && pkg.exports["./install"] === "./src/install.mjs", "the package is 0.4.0 and exports its installer");
-  const installSource = readFileSync(join(root, "packages/ais6-app/src/install.mjs"), "utf8");
+  const installSource = readSource(join(root, "packages/ais6-app/src/install.mjs"), "utf8");
   test.assertIncludes(installSource, "/api/apps/install", "the installer posts to the staging route");
   test.assert(!installSource.includes("/api/apps/install/confirm"), "the installer never confirms: the writer approves in the desk");
   const deadDesk = cli(["install", clean, "--desk", "http://127.0.0.1:9"]);
   test.assert(deadDesk.status === 1 && /^NO  /m.test(deadDesk.stderr) && /could not reach the desk/.test(deadDesk.stderr),
     `ais6-app install checks and then reports the unreachable desk (${deadDesk.status})`);
   const served = join(root, "site/sdk/SKILL.md");
-  test.assert(existsSync(served) && readFileSync(served, "utf8") === skill && /\/sdk\/SKILL\.md\)/.test(readFileSync(join(root, "site/sdk/llms.txt"), "utf8")),
+  test.assert(sourceExists(served) && readSource(served, "utf8") === skill && /\/sdk\/SKILL\.md\)/.test(readSource(join(root, "site/sdk/llms.txt"), "utf8")),
     "the site serves the same skill at /sdk/SKILL.md and llms.txt lists it");
 } finally {
   rmSync(scratch, { recursive: true, force: true });

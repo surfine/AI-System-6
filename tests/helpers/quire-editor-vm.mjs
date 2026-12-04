@@ -11,13 +11,47 @@
 // ahead of the editor's own listeners.
 import vm from "node:vm";
 import { installTrBridge } from "./i18n-bridge.mjs";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { compileDesk } from "./desk-state-bridge.mjs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseHTML } from "linkedom";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "apps", "desktop");
-const readApp = (path) => readFileSync(join(desktop, path), "utf8");
+const readVendor = (path) => readFileSync(join(desktop, path), "utf8");
+
+// Desk modules are compiled once per path and run in a world on request (the
+// compile is async, so a contract awaits the load).
+const compiled = new Map();
+const deskFile = (path) => {
+  for (const ext of [".ts", ".tsx"]) {
+    const candidate = path.replace(/\.js$/, ext);
+    if (path.endsWith(".js") && candidate.startsWith("app/") && existsSync(join(desktop, candidate))) return candidate;
+  }
+  return null;
+};
+// The windows' lazy installers ride their own bundle through the fixture's loader.
+const FIXTURE_LOADS = new Set(["app/features/clio-write.js", "app/features/clio-project-window.js", "app/features/cliotalk-agent.js", "app/features/cliotalk-shell.js", "app/features/cliotalk-agent-cloud.js"]);
+async function deskCode(path) {
+  const source = deskFile(path);
+  if (!source || source.startsWith("app/windows/") || FIXTURE_LOADS.has(path)) return null;
+  if (!compiled.has(path)) compiled.set(path, await compileDesk([source], {}, true));
+  return compiled.get(path);
+}
+
+/**
+ * Loads script paths into a vm world the way the lazy loader does: a desk
+ * module runs as itself (its desk imports are the world's globals, its
+ * exports are published on the world); anything else goes through
+ * `fallback(context, [path])`, the fixture's classic-script loader.
+ */
+export async function loadDeskScripts(context, paths, fallback) {
+  for (const path of paths) {
+    const code = await deskCode(path);
+    if (code === null) fallback(context, [path]);
+    else vm.runInContext(code, context, { filename: path });
+  }
+}
 
 export async function createQuireEditorVm({ docx, name = "写作.docx" }) {
   const { window: dom, document } = parseHTML("<!doctype html><html><head></head><body></body></html>");
@@ -132,7 +166,7 @@ export async function createQuireEditorVm({ docx, name = "写作.docx" }) {
   // Scripts load the way the browser loads them: through document.head.appendChild.
   document.head.appendChild = function appendChild(el) {
     queueMicrotask(() => {
-      try { vm.runInContext(readApp(el.getAttribute("src")), context, { filename: el.getAttribute("src") }); el.onload(); } catch (error) { el.onerror(new Error(String(error && error.message || error))); }
+      try { vm.runInContext(readVendor(el.getAttribute("src")), context, { filename: el.getAttribute("src") }); el.onload(); } catch (error) { el.onerror(new Error(String(error && error.message || error))); }
     });
     return el;
   };
@@ -172,7 +206,15 @@ export async function createQuireEditorVm({ docx, name = "写作.docx" }) {
     };
   };
 
-  const load = (paths) => { for (const path of paths) vm.runInContext(readApp(path), context, { filename: path }); };
+  // The desk modules a contract loads after the world is built (v.load) are
+  // compiled up front, since loading is synchronous.
+  const LOADABLE = ["app/core/markdown.js", "app/core/word-diff.js", "app/core/text-quote.js", "app/features/agent-projection.js",
+    "app/data/translations-zh.js", "app/features/clio-chart-csv.js", "app/features/clio-write-compare.js", "app/features/clio-write-fonts.js",
+    "app/features/clio-write-review.js", "app/features/clio-write-word-count.js", "app/features/clioworks-clipboard.js",
+    "app/features/clioworks-find.js", "app/features/clioworks-mailmerge.js", "app/features/word-export.js", "app/features/clio-write-agent-delivery.js"];
+  const loadable = new Map();
+  for (const path of LOADABLE) loadable.set(path, await deskCode(path));
+  const load = (paths) => { for (const path of paths) vm.runInContext(loadable.get(path) ?? readVendor(path), context, { filename: path }); };
   load(["app/vendor/clioworks-v3/quire-adapter.js", "app/vendor/clioworks-v3/native-host.js"]);
   let working = new Uint8Array(docx);
   const record = { id: "doc-1", fileName: name, mountedName: name, format: "docx", projectId: "" };
@@ -190,7 +232,13 @@ export async function createQuireEditorVm({ docx, name = "写作.docx" }) {
   // The ClioWrite window is TypeScript now: its loader line brings its own
   // bundle in before the installer, and the Preact runtime rides the boot
   // bundle (stack plan P3).
-  load(["app/islands/desk-runtime.js", "app/islands/desk-clio-write.js", "app/features/clioworks-rail.js", "app/features/clio-write.js"]);
+  const clioWriteDesk = await compileDesk([
+    "app/windows/apps/clio-write.ts",
+    "app/features/clio-write-fonts.ts",
+    "app/features/clioworks-rail.ts",
+    "app/features/clio-write.ts",
+  ], {}, true);
+  vm.runInContext(clioWriteDesk, context, { filename: "clio-write-desk.js" });
 
   /* -- events -- */
   const make = (type, props = {}) => ({ type, bubbles: true, cancelable: true, eventPhase: 0, defaultPrevented: false, isComposing: false, keyCode: 0, ...props });

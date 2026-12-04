@@ -8,16 +8,12 @@
 // declaration, the era gate, and the command ids all exist and agree.
 
 import vm from "node:vm";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("window-menu");
 const menus = read("app/data/menus.js");
-// menus.js keeps its names private now; the contracts below read the menu sets
-// and menuSetForApp themselves, so the module body runs at the top level of the
-// raw VM (unwrapSeamModule), the way a browser ran it before it was wrapped.
-const menusBody = unwrapSeamModule(menus);
 const entry = read("app/core/windowshade-entry.js");
 const windows = read("app/core/window-manager.js");
 const enText = read("app/data/translations-en.js");
@@ -28,12 +24,10 @@ const zhText = read("app/data/translations-zh.js");
 const registryWindow = {};
 vm.runInNewContext(read("app/core/theme-registry.js"), { window: registryWindow });
 const menuContext = { document: {}, activeAppId: "finder", window: registryWindow };
-vm.runInNewContext(
-  `${menusBody}\nglobalThis.__menuSets = applicationMenuSets; globalThis.__menuSetForApp = menuSetForApp;`,
-  menuContext,
-);
-const menuSets = menuContext.__menuSets;
-const menuSetForApp = menuContext.__menuSetForApp;
+// The real menus module: it hangs the sets and menuSetForApp off window.
+vm.runInNewContext(await compileDeskStubbedIife("app/data/menus.ts"), menuContext);
+const menuSets = registryWindow.applicationMenuSets;
+const menuSetForApp = registryWindow.AISystem6MenuInternals.menuSetForApp;
 const themeApi = registryWindow.AISystem6Theme;
 
 // --- (a) a conditional top-level Window menu --------------------------------
@@ -168,16 +162,23 @@ test.assertIncludes(
 );
 // Drive the real availability table and menu updater. Appearance is changed
 // through the real registry; only the viewport predicate is controlled.
-const h = createAppBootVm();
+const h = await createAppBoot();
 await h.settleBoot();
 h.document.querySelectorAll(".window[data-window]").forEach((win) => { win.classList.add("is-hidden"); win.classList.remove("is-active"); });
 const front = h.document.querySelector('[data-window="notepad"]') || h.document.querySelector(".window[data-window]");
 front.classList.remove("is-hidden");
 front.classList.add("is-active");
-h.context.isCenteredSystemWindow = () => false;
-h.context.canPinWindow = () => true;
+// The viewport is the one input this contract controls: the desk reads it
+// through matchMedia, so a phone-width query answers by the flag.
 let narrow = false;
-h.context.isNarrowViewport = () => narrow;
+const realMatchMedia = h.context.matchMedia;
+h.context.matchMedia = (query) => ({
+  ...(realMatchMedia ? realMatchMedia(query) : {}),
+  media: query,
+  matches: narrow && /max-width/.test(String(query)),
+  addEventListener() {},
+  removeEventListener() {},
+});
 h.context.queueMicrotask = (fn) => Promise.resolve().then(fn);
 for (const era of ["classic", "system-7", "platinum", "drawing-board", "aqua", "tiger", "snow-leopard", "lion", "yosemite", "big-sur", "liquid-glass"]) {
   await h.context.AISystem6Theme.applyTheme(era, { persist: false, announce: false });
@@ -276,10 +277,12 @@ test.assert(!commandRows["window-pin"].classList.contains("is-hidden") && comman
 
 front.classList.remove("is-collapsed");
 // Slot placement needs a growable window; recovery and shade do not.
-h.context.isResizableWindow = () => false;
+const frontWindowName = front.dataset.window;
+front.dataset.window = "saveChat";
 state = h.context.getActionAvailability();
 test.assert(["left", "right", "fill"].every((verb) => !state[`window-layout-${verb}`]), "fixed windows disable every resizing slot");
 test.assert(state["window-shade"] && state["window-layout-recover"], "fixed windows retain shade and recovery");
+front.dataset.window = frontWindowName;
 front.classList.add("is-minimized");
 front.classList.remove("is-active");
 state = h.context.getActionAvailability();

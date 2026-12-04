@@ -62,8 +62,11 @@ test.assertNotIncludes(manifest, "app/features/openttd.js", "the desk module is 
 test.assertIncludes(extractedHost, "AISystem6RegisterApplicationMenuSet", "the extracted host registers the manifest's menu set");
 test.assert(openttdWindow.menus.some((menu) => menu.id === "file" && menu.items.some((item) => item.action === "close-active-window")), "the manifest declares the File menu with Close");
 test.assertNotIncludes(menus, "const openttdMenus", "OpenTTD menu declarations stay off the startup floppy");
-test.assertNotIncludes(extractedHost, "\nimport ", "the host module is not an ES module");
-test.assertNotIncludes(extractedHost, "\nexport ", "the host module is not an ES module");
+const lazyBlock = manifest.slice(manifest.indexOf("export const lazyRuntimePaths"));
+test.assertIncludes(lazyBlock, '"app/features/extracted-apps.js"', "the host module stays lazy in lazyRuntimePaths");
+test.assertIncludes(extractedHost, "window.AISystem6AppFrames =", "the host module installs the AISystem6AppFrames surface");
+const shellJs = read("apps/desktop/apps/openttd/shell.js");
+test.assert(!shellJs.includes("\nimport ") && !shellJs.includes("\nexport "), "the iframe shell script is a classic script, not an ES module");
 
 // --- the game payload stays out of the boot path ---
 test.assertNotIncludes(index, "openttd.js", "index.html never references the wasm loader");

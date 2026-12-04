@@ -27,7 +27,7 @@ const test = createFeatureTest("writing-flow-linkage");
 
 const writingFlow = read("app/features/writing-flow.js");
 // Section Drafts window behaviour is proven by createAppBootVm below — do not
-// re-read packages/desk-islands/src/windows/section-drafts for lane-1 pins.
+// re-read apps/desktop/app/windows/windows/section-drafts for lane-1 pins.
 const documentsChat = read("app/features/documents-chat.js");
 const windowManager = read("app/core/window-manager.js");
 const wireup = read("app/core/wireup.js");
@@ -68,8 +68,8 @@ test.assertIncludes(documentsChat, "if (typeof applyManuscriptEditability === \"
 // --- Visible owner indicator (answers the silent-divergence complaint) ---
 test.assertIncludes(read("app/data/translations-en.js"), "teachtext_mode_readonly_draft", "read-only drafting manuscript shows a visible owner hint");
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     projects.length = 0;
@@ -98,8 +98,8 @@ test.assertIncludes(writingFlow, 'return manuscriptPhase() !== "drafting";', "ow
 test.assertIncludes(writingFlow, "function sectionDraftsAreLockedProjection", "a manuscript-owned document makes Section Drafts read-only, so there is never a second editable copy");
 test.assertIncludes(writingFlow, "const draftsOwnDocument = manuscriptPhase() === \"drafting\";", "a read-only draft holding focus cannot claim the pipeline source");
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     projects.length = 0;
@@ -231,7 +231,7 @@ test.assertIncludes(flowExportImport, 'spineBurnProjectCdButtonEl.dataset.action
 test.assertIncludes(flowExportImport, 'const labelKey = ready ? "burn_project_cd" : "project_cd";', "only the ready state shows the verb; otherwise the stop carries the object name");
 test.assertMatches(
   flowActions,
-  /function receiptProjectCdBurn\(item\)[\s\S]*?project_cd_burn_receipt[\s\S]*?windowName: "projectCd",/,
+  /function receiptProjectCdBurn\(item\s*\)[\s\S]*?project_cd_burn_receipt[\s\S]*?windowName: "projectCd",/,
   "every burn leaves a durable System Messages receipt with a way back"
 );
 // The receipt is durable, so it can sit in Notification Center across a

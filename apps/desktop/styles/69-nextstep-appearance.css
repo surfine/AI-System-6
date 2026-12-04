@@ -36,7 +36,6 @@ body[data-theme="nextstep"] {
   --window-frame-arrow-up-art-position: left 7px top 5px, left 6px top 6px, left 5px top 7px, left 4px top 8px;
   --window-frame-arrow-down-art-size: 7px 1px, 5px 1px, 3px 1px, 1px 1px;
   --window-frame-arrow-down-art-position: left 4px top 5px, left 5px top 6px, left 6px top 7px, left 7px top 8px;
-  --choice-checkmark-size: 12px 12px;
   --menu-button-active-shadow: none;
   --menu-item-active-shadow: none;
   /* Period tokens Platinum made shared (2026-09-25), answered with the values
@@ -144,15 +143,18 @@ body[data-theme="nextstep"] {
   --btn-fg: #000000;
   --btn-border-color: #000000;
   --btn-radius: 0px;
-  /* P31: no outer black ring; the bevel is three insets -- white top/left,
-     black, then #555555 (the 3.3 push button, native IB palette n01). */
-  --btn-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #000000, inset -2px -2px 0 #555555;
+  /* P31: no outer black ring; the bevel is three insets -- black bottom/right
+     on top, white top/left, then #555555 (clio.css --clio-bevel, measured on
+     NeXTStep 3.0: the black line owns the top-right and bottom-left corners). */
+  --btn-shadow: inset -1px -1px 0 #000000, inset 1px 1px 0 #ffffff, inset -2px -2px 0 #555555;
   --btn-hover-bg: #bbbbbb;
   --btn-hover-fg: #000000;
   --btn-hover-shadow: var(--btn-shadow);
   --btn-active-bg: #ffffff;
   --btn-active-fg: #000000;
-  --btn-active-shadow: var(--system-inset);
+  /* Held: the face goes white and the bevel turns over (clio.css
+     --clio-button-active-shadow). */
+  --btn-active-shadow: inset -1px -1px 0 #ffffff, inset 1px 1px 0 #000000;
   --btn-default-bg: #aaaaaa;
   --btn-default-fg: #000000;
   /* P31: the default button keeps the plain bevel, no extra black ring. */
@@ -166,11 +168,12 @@ body[data-theme="nextstep"] {
   --system-button-padding-y: 3px;
   --field-bg: #ffffff;
   --field-focus-bg: #ffffff;
-  /* P32: no border; the sunken well is three insets -- #555 top/left, white
-     then #aaa on the bottom/right (21px tall, native IB palette n01). */
+  /* P32: no border; the sunken well is #555 top/left, white then #aaa on the
+     bottom/right, in corner order: the top rows run to the right edge, the
+     bottom rows start at the left (clio.css --clio-field-shadow, measured). */
   --field-border: 0;
   --field-radius: 0px;
-  --field-shadow: inset 2px 2px 0 #555555, inset -1px -1px 0 #ffffff, inset -2px -2px 0 #aaaaaa;
+  --field-shadow: inset 0 1px 0 #555555, inset 0 -1px 0 #ffffff, inset 1px 0 0 #555555, inset -1px 0 0 #ffffff, inset 0 2px 0 #555555, inset 0 -2px 0 #aaaaaa, inset 2px 0 0 #555555, inset -2px 0 0 #aaaaaa;
   --field-focus-border: 0;
   --field-focus-ring: 0 0 0 1px #000000;
   --select-radius: 0px;
@@ -186,12 +189,13 @@ body[data-theme="nextstep"] {
   --system-select-option-active-bg: #ffffff;
   --system-select-option-active-fg: #000000;
   --choice-bg: #aaaaaa;
-  /* P38: a raised bevel square when off; #555 border with the white/black
-     bevel; a check when on (native IB palette n01). */
-  --choice-border: 1px solid #555555;
+  /* P38: the switch is a 15x15 raised square, the push button's bevel on the
+     face, and the check is drawn in it on the same face (clio.css
+     --clio-art-nx-switch / --clio-art-nx-check, measured). */
+  --choice-border: 0;
   --choice-radius: 0px;
-  --choice-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555;
-  --choice-checked-bg: #ffffff;
+  --choice-shadow: var(--btn-shadow);
+  --choice-checked-bg: #aaaaaa;
   /* P2 menu bar: NeXT 3.3 light-grey fill with a black key line under a
      white/dark side bevel — distinct from Platinum soft #dddddd inset and
      from System 7 lavender. Opaque; frost stays foundation. */
@@ -214,7 +218,7 @@ body[data-theme="nextstep"] {
   --menu-item-active-fg: #000000;
   --menu-item-disabled-fg: #555555;
   --menu-item-disabled-opacity: 1;
-  --menu-item-min-height: 24px;
+  --menu-item-min-height: 20px; /* clio.css --clio-menu-item-height: 20px per cell */
   --menu-separator-border-bottom: 1px solid #555555;
   --desktop-label-bg: #aaaaaa;
   --desktop-label-fg: #000000;
@@ -294,9 +298,10 @@ body[data-theme="nextstep"] {
   --btn-active-border-color: var(--ink);
   --btn-default-text-shadow: none;
   --choice-checked-bg-image: none;
-  /* P38: a black check on the raised white face (native IB palette n01). */
-  --choice-checkmark-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' d='M1 6h2v2H1zM2 7h2v2H2zM3 8h2v2H3zM4 7h2v2H4zM5 6h2v2H5zM6 5h2v2H6zM7 4h2v2H7zM8 3h2v2H8zM9 1h2v2H9z'/%3E%3C/svg%3E");
-  --choice-checked-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555;
+  /* P38: clio.css --clio-art-nx-check, the whole 15x15 switch with its check. */
+  --choice-checkmark-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' d='M14 0h1v1H14zM14 1h1v1H14zM14 2h1v1H14zM11 3h1v1H11zM14 3h1v1H14zM10 4h1v1H10zM14 4h1v1H14zM4 5h1v1H4zM9 5h1v1H9zM14 5h1v1H14zM4 6h1v1H4zM8 6h1v1H8zM14 6h1v1H14zM4 7h1v1H4zM7 7h1v1H7zM14 7h1v1H14zM6 8h1v1H6zM14 8h1v1H14zM5 9h1v1H5zM14 9h1v1H14zM4 10h1v1H4zM14 10h1v1H14zM3 11h1v1H3zM14 11h1v1H14zM14 12h1v1H14zM14 13h1v1H14zM0 14h15v1H0z'/%3E%3Cpath fill='%23555' d='M13 1h1v1H13zM13 2h1v1H13zM13 3h1v1H13zM11 4h1v1H11zM13 4h1v1H13zM10 5h1v1H10zM13 5h1v1H13zM9 6h1v1H9zM13 6h1v1H13zM5 7h1v1H5zM8 7h1v1H8zM13 7h1v1H13zM4 8h1v1H4zM7 8h1v1H7zM13 8h1v1H13zM6 9h1v1H6zM13 9h1v1H13zM5 10h1v1H5zM13 10h1v1H13zM4 11h1v1H4zM13 11h1v1H13zM13 12h1v1H13zM1 13h13v1H1z'/%3E%3Cpath fill='%23aaa' d='M1 1h12v1H1zM1 2h10v1H1zM12 2h1v1H12zM1 3h9v1H1zM12 3h1v1H12zM1 4h8v1H1zM12 4h1v1H12zM1 5h2v1H1zM5 5h3v1H5zM11 5h2v1H11zM1 6h2v1H1zM5 6h2v1H5zM10 6h3v1H10zM1 7h2v1H1zM9 7h4v1H9zM1 8h2v1H1zM8 8h5v1H8zM1 9h2v1H1zM7 9h6v1H7zM1 10h2v1H1zM6 10h7v1H6zM1 11h2v1H1zM5 11h8v1H5zM1 12h12v1H1z'/%3E%3Cpath fill='%23fff' d='M0 0h14v1H0zM0 1h1v1H0zM0 2h1v1H0zM11 2h1v1H11zM0 3h1v1H0zM10 3h1v1H10zM0 4h1v1H0zM9 4h1v1H9zM0 5h1v1H0zM3 5h1v1H3zM8 5h1v1H8zM0 6h1v1H0zM3 6h1v1H3zM7 6h1v1H7zM0 7h1v1H0zM3 7h1v1H3zM6 7h1v1H6zM0 8h1v1H0zM3 8h1v1H3zM5 8h1v1H5zM0 9h1v1H0zM3 9h2v1H3zM0 10h1v1H0zM3 10h1v1H3zM0 11h1v1H0zM0 12h1v1H0zM0 13h1v1H0z'/%3E%3C/svg%3E");
+  --choice-checkmark-size: 15px 15px;
+  --choice-checked-shadow: var(--btn-shadow);
   --clio-composer-control-radius: 0px;
   --clio-muted-copy: var(--shade-dark);
   --clio-said-rule: 3px solid var(--ink);
@@ -410,14 +415,12 @@ body[data-theme="nextstep"] {
   --progress-shadow: var(--system-shadow);
   --radio-bg: transparent;
   --radio-border: 0;
-  /* P38: a sunken circle -- dark ring top/left, light bottom/right; a filled
-     dark disc when on (native IB palette n01). */
-  --radio-checked-focus-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%23555' d='M4 1h4v1H4zM3 2h1v1H3zM8 2h1v1H8zM2 3h1v1H2zM9 3h1v1H9zM1 4h1v4H1zM10 4h1v4h-1zM2 8h1v1H2zM9 8h1v1H9zM3 9h1v1H3zM8 9h1v1H8zM4 10h4v1H4z'/%3E%3Cpath fill='%23fff' d='M9 9h1v1H9zM8 10h1v1H8zM9 8h1v1H9zM10 8h1v1h-1zM10 1h1v1h-1zM10 2h1v1h-1zM11 2h1v1h-1z'/%3E%3Ccircle cx='6' cy='6' r='2' fill='%23000'/%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%23555' d='M4 1h4v1H4zM3 2h1v1H3zM8 2h1v1H8zM2 3h1v1H2zM9 3h1v1H9zM1 4h1v4H1zM10 4h1v4h-1zM2 8h1v1H2zM9 8h1v1H9zM3 9h1v1H3zM8 9h1v1H8zM4 10h4v1H4z'/%3E%3Cpath fill='%23fff' d='M9 9h1v1H9zM8 10h1v1H8zM9 8h1v1H9zM10 8h1v1h-1z'/%3E%3C/svg%3E");
-  --radio-checked-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' shape-rendering='crispEdges'%3E%3Ccircle cx='6' cy='6' r='2' fill='%23000'/%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%23555' d='M4 1h4v1H4zM3 2h1v1H3zM8 2h1v1H8zM2 3h1v1H2zM9 3h1v1H9zM1 4h1v4H1zM10 4h1v4h-1zM2 8h1v1H2zM9 8h1v1H9zM3 9h1v1H3zM8 9h1v1H8zM4 10h4v1H4z'/%3E%3Cpath fill='%23fff' d='M9 9h1v1H9zM8 10h1v1H8zM9 8h1v1H9zM10 8h1v1h-1z'/%3E%3C/svg%3E");
-  --radio-focus-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%23555' d='M4 1h4v1H4zM3 2h1v1H3zM8 2h1v1H8zM2 3h1v1H2zM9 3h1v1H9zM1 4h1v4H1zM10 4h1v4h-1zM2 8h1v1H2zM9 8h1v1H9zM3 9h1v1H3zM8 9h1v1H8zM4 10h4v1H4z'/%3E%3Cpath fill='%23fff' d='M9 9h1v1H9zM8 10h1v1H8zM9 8h1v1H9zM10 8h1v1h-1z'/%3E%3C/svg%3E");
-  --radio-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%23555' d='M4 1h4v1H4zM3 2h1v1H3zM8 2h1v1H8zM2 3h1v1H2zM9 3h1v1H9zM1 4h1v4H1zM10 4h1v4h-1zM2 8h1v1H2zM9 8h1v1H9zM3 9h1v1H3zM8 9h1v1H8zM4 10h4v1H4z'/%3E%3Cpath fill='%23fff' d='M9 9h1v1H9zM8 10h1v1H8zM9 8h1v1H9zM10 8h1v1h-1z'/%3E%3C/svg%3E");
+  /* P38: a 15x15 sunken ring -- dark top/left, white bottom/right; a white
+     disc when on (clio.css --clio-art-nx-radio / -on, measured). */
+  --radio-checked-focus-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' d='M5 1h5v1H5zM3 2h2v1H3zM2 3h1v1H2zM2 4h1v1H2zM1 5h1v1H1zM1 6h1v1H1zM1 7h1v1H1zM1 8h1v1H1zM1 9h1v1H1z'/%3E%3Cpath fill='%23555' d='M5 0h5v1H5zM3 1h2v1H3zM10 1h2v1H10zM2 2h1v1H2zM10 2h1v1H10zM12 2h1v1H12zM1 3h1v1H1zM3 3h1v1H3zM1 4h1v1H1zM0 5h1v1H0zM0 6h1v1H0zM0 7h1v1H0zM0 8h1v1H0zM0 9h1v1H0zM1 10h2v1H1zM1 11h1v1H1zM2 12h1v1H2z'/%3E%3Cpath fill='%23aaa' d='M5 2h5v1H5zM4 3h2v1H4zM3 4h1v1H3zM2 5h2v1H2zM2 6h1v1H2zM2 7h1v1H2zM2 8h1v1H2zM2 9h1v1H2zM12 10h1v1H12zM12 11h1v1H12zM10 12h2v1H10z'/%3E%3Cpath fill='%23fff' d='M6 3h4v1H6zM4 4h8v1H4zM4 5h8v1H4zM14 5h1v1H14zM3 6h10v1H3zM14 6h1v1H14zM3 7h10v1H3zM14 7h1v1H14zM3 8h10v1H3zM14 8h1v1H14zM3 9h10v1H3zM14 9h1v1H14zM4 10h8v1H4zM13 10h1v1H13zM4 11h8v1H4zM13 11h1v1H13zM6 12h4v1H6zM12 12h1v1H12zM4 13h1v1H4zM10 13h2v1H10zM5 14h5v1H5z'/%3E%3C/svg%3E");
+  --radio-checked-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' d='M5 1h5v1H5zM3 2h2v1H3zM2 3h1v1H2zM2 4h1v1H2zM1 5h1v1H1zM1 6h1v1H1zM1 7h1v1H1zM1 8h1v1H1zM1 9h1v1H1z'/%3E%3Cpath fill='%23555' d='M5 0h5v1H5zM3 1h2v1H3zM10 1h2v1H10zM2 2h1v1H2zM10 2h1v1H10zM12 2h1v1H12zM1 3h1v1H1zM3 3h1v1H3zM1 4h1v1H1zM0 5h1v1H0zM0 6h1v1H0zM0 7h1v1H0zM0 8h1v1H0zM0 9h1v1H0zM1 10h2v1H1zM1 11h1v1H1zM2 12h1v1H2z'/%3E%3Cpath fill='%23aaa' d='M5 2h5v1H5zM4 3h2v1H4zM3 4h1v1H3zM2 5h2v1H2zM2 6h1v1H2zM2 7h1v1H2zM2 8h1v1H2zM2 9h1v1H2zM12 10h1v1H12zM12 11h1v1H12zM10 12h2v1H10z'/%3E%3Cpath fill='%23fff' d='M6 3h4v1H6zM4 4h8v1H4zM4 5h8v1H4zM14 5h1v1H14zM3 6h10v1H3zM14 6h1v1H14zM3 7h10v1H3zM14 7h1v1H14zM3 8h10v1H3zM14 8h1v1H14zM3 9h10v1H3zM14 9h1v1H14zM4 10h8v1H4zM13 10h1v1H13zM4 11h8v1H4zM13 11h1v1H13zM6 12h4v1H6zM12 12h1v1H12zM4 13h1v1H4zM10 13h2v1H10zM5 14h5v1H5z'/%3E%3C/svg%3E");
+  --radio-focus-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' d='M5 1h5v1H5zM3 2h2v1H3zM2 3h1v1H2zM2 4h1v1H2zM1 5h1v1H1zM1 6h1v1H1zM1 7h1v1H1zM1 8h1v1H1zM1 9h1v1H1z'/%3E%3Cpath fill='%23555' d='M5 0h5v1H5zM3 1h2v1H3zM10 1h2v1H10zM2 2h1v1H2zM12 2h1v1H12zM1 3h1v1H1zM3 3h1v1H3zM1 4h1v1H1zM0 5h1v1H0zM0 6h1v1H0zM0 7h1v1H0zM0 8h1v1H0zM0 9h1v1H0zM1 10h2v1H1zM1 11h1v1H1zM2 12h1v1H2z'/%3E%3Cpath fill='%23fff' d='M14 5h1v1H14zM14 6h1v1H14zM14 7h1v1H14zM14 8h1v1H14zM14 9h1v1H14zM13 10h1v1H13zM13 11h1v1H13zM12 12h1v1H12zM4 13h1v1H4zM10 13h2v1H10zM5 14h5v1H5z'/%3E%3C/svg%3E");
+  --radio-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' d='M5 1h5v1H5zM3 2h2v1H3zM2 3h1v1H2zM2 4h1v1H2zM1 5h1v1H1zM1 6h1v1H1zM1 7h1v1H1zM1 8h1v1H1zM1 9h1v1H1z'/%3E%3Cpath fill='%23555' d='M5 0h5v1H5zM3 1h2v1H3zM10 1h2v1H10zM2 2h1v1H2zM12 2h1v1H12zM1 3h1v1H1zM3 3h1v1H3zM1 4h1v1H1zM0 5h1v1H0zM0 6h1v1H0zM0 7h1v1H0zM0 8h1v1H0zM0 9h1v1H0zM1 10h2v1H1zM1 11h1v1H1zM2 12h1v1H2z'/%3E%3Cpath fill='%23fff' d='M14 5h1v1H14zM14 6h1v1H14zM14 7h1v1H14zM14 8h1v1H14zM14 9h1v1H14zM13 10h1v1H13zM13 11h1v1H13zM12 12h1v1H12zM4 13h1v1H4zM10 13h2v1H10zM5 14h5v1H5z'/%3E%3C/svg%3E");
   --radio-shadow: none;
   --scrap-list-bg: var(--paper);
   --scrap-list-border: var(--system-border);
@@ -446,7 +449,7 @@ body[data-theme="nextstep"] {
   --select-control-bg-position: right 5px center;
   --select-control-bg-size: 11px 8px;
   --select-control-font-weight: 400;
-  --select-control-min-height: 24px;
+  --select-control-min-height: 20px; /* clio.css --clio-popup-height */
   --select-control-padding: 3px 26px 3px 8px;
   --settings-scrollbar-lane-bg: var(--paper);
   --sidebar-bg-inactive: var(--panel);
@@ -455,17 +458,21 @@ body[data-theme="nextstep"] {
   /* NeXTSTEP 3.3 marks the button Return will press (NS04). The mark itself is
      drawn by the shared rule in 10-windows.css, and only inside a dialog whose
      Return key is really wired to its default button; this era names the
-     glyph. A token rather than a rule, so the choice costs no appearance
-     selector and any later era can decide for itself. */
-  --btn-default-return-mark: "\23CE";
+     mark. A token rather than a rule, so the choice costs no appearance
+     selector and any later era can decide for itself. The mark is the
+     measured 15x10 embossed arrow (clio.css --clio-art-nx-return), at full
+     strength. */
+  --btn-default-return-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='10' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' d='M10 0h4v1H10zM4 1h2v1H4zM10 1h1v1H10zM3 2h1v1H3zM10 2h1v1H10zM2 3h1v1H2zM6 3h5v1H6zM1 4h1v1H1zM0 5h1v1H0zM1 6h1v1H1zM2 7h1v1H2zM3 8h1v1H3zM4 9h1v1H4z'/%3E%3Cpath fill='%23555' d='M14 0h1v1H14zM4 2h2v1H4zM3 3h1v1H3zM5 3h1v1H5zM2 4h1v1H2zM1 5h1v1H1z'/%3E%3Cpath fill='%23aaa' d='M4 3h1v1H4z'/%3E%3Cpath fill='%23fff' d='M14 1h1v1H14zM14 2h1v1H14zM14 3h1v1H14zM14 4h1v1H14zM14 5h1v1H14zM14 6h1v1H14zM5 7h10v1H5zM5 8h1v1H5zM5 9h1v1H5z'/%3E%3C/svg%3E");
+  --btn-default-return-mark-opacity: 1;
   --system-button-mini-padding-x: 7px;
   --system-button-small-font-size: 11px;
   --system-button-small-height: 22px;
   --system-button-small-padding-x: 9px;
-  --system-check-size: 13px;
+  --system-check-size: 15px; /* clio.css --clio-check-size */
   --system-control-min-height: 26px;
   --system-menu-height: 24px;
-  --system-radio-size: 12px;
+  --system-radio-size: 15px; /* clio.css --clio-radio-size */
+  --radio-checked-size: 15px 15px;
   --system-select-arrow-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='8' shape-rendering='crispEdges'%3E%3Cpath fill='%23555' d='M9 2h2v4h-2zM2 6h9v2H2z'/%3E%3Cpath fill='%23000' d='M0 0h9v6H0z'/%3E%3Cpath fill='%23555' d='M0 0h8v5H0z'/%3E%3Cpath fill='%23fff' d='M0 0h8v1H0zM0 0h1v5H0z'/%3E%3Cpath fill='%23aaa' d='M1 1h6v3H1z'/%3E%3C/svg%3E");
   --system-select-arrow-height: 8px; /* P33: native 11x8 raised bar */
   --system-select-arrow-right: 5px;
@@ -779,7 +786,7 @@ body[data-theme="nextstep"] .nextstep-resize-strip {
   bottom: 0;
   height: 8px;
   display: grid;
-  grid-template-columns: 28px 1fr 28px;
+  grid-template-columns: 29px 1fr 28px; /* dividers #555555+white 28px in from the left, 29px from the right (clio.css resize bar) */
 }
 body[data-theme="nextstep"] .nextstep-resize-strip > button {
   padding: 0;

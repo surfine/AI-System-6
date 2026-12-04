@@ -68,7 +68,6 @@ const desktopEntryFiles = new Set([
   "styles.aqua.css",
   "styles.liquid-glass.css",
   "styles.nextstep.css",
-  "styles.soundscape.css",
   "styles.liquid-cover.css",
   "styles.image-prompt-studio.css",
   "styles.clioworks-native.css",
@@ -79,7 +78,7 @@ const desktopEntryFiles = new Set([
 export function resolveProjectPath(relativePath) {
   if (
     desktopEntryFiles.has(relativePath)
-    || /^(?:app|assets|data|styles)(?:\/|$)/.test(relativePath)
+    || /^(?:app|assets|chunks|data|styles)(?:\/|$)/.test(relativePath)
   ) {
     return join(desktopRoot, relativePath);
   }

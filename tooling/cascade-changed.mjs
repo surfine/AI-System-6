@@ -31,6 +31,7 @@
 // Exit: 1 on any flip or derived change, 2 on a failed run or a missing
 // baseline, else 0. Per-cell reports: dist/verification/cascade-changed/<theme>@<viewport>.json.
 
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -82,10 +83,10 @@ const show = (path) => {
   const result = spawnSync("git", ["show", `${BASE}:${path}`], { cwd: repositoryRoot, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   return result.status === 0 ? result.stdout : "";
 };
-const current = (path) => (existsSync(join(repositoryRoot, path)) ? readFileSync(join(repositoryRoot, path), "utf8") : "");
+const current = (path) => (sourceExists(join(repositoryRoot, path)) ? readSource(join(repositoryRoot, path), "utf8") : "");
 const sheets = cssPaths.map((path) => ({ file: path.slice("apps/desktop/".length), before: show(path), after: current(path) }));
 const allSheets = readdirSync(join(desktopRoot, "styles")).filter((name) => name.endsWith(".css"))
-  .map((name) => ({ file: `styles/${name}`, text: readFileSync(join(desktopRoot, "styles", name), "utf8") }));
+  .map((name) => ({ file: `styles/${name}`, text: readSource(join(desktopRoot, "styles", name), "utf8") }));
 
 const baselines = new Map();
 const baselineFile = (theme, viewport) => join(LEDGER_DIR, `${theme}@${viewport}.json`);
@@ -93,7 +94,7 @@ function baselineIndex(theme, viewport) {
   const key = `${theme}@${viewport}`;
   if (!baselines.has(key)) {
     const file = baselineFile(theme, viewport);
-    baselines.set(key, existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).windows || null : null);
+    baselines.set(key, sourceExists(file) ? JSON.parse(readSource(file, "utf8")).windows || null : null);
   }
   return baselines.get(key);
 }
@@ -128,7 +129,7 @@ for (const cell of work) {
 }
 if (PLAN_ONLY) process.exit(0);
 
-const missing = work.filter((cell) => !existsSync(baselineFile(cell.theme, cell.viewport)));
+const missing = work.filter((cell) => !sourceExists(baselineFile(cell.theme, cell.viewport)));
 if (missing.length) {
   console.error(`\nNo baseline for ${missing.map((cell) => `${cell.theme}@${cell.viewport}`).join(", ")}.`);
   console.error("Capture them on a clean tree: node tooling/cascade-ledger.mjs --update --themes <ids> --viewport <WxH>");

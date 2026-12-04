@@ -3,7 +3,7 @@
 // requested while a flush is running is left for the next frame.
 
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("desk-view-invalidation");
 
@@ -17,7 +17,7 @@ class FakeBroadcastChannel {
   postMessage() {}
   close() {}
 }
-const vmw = createAppBootVm({ BroadcastChannel: FakeBroadcastChannel });
+const vmw = await createAppBoot({ BroadcastChannel: FakeBroadcastChannel });
 const run = (code) => vmw.run(code);
 
 // Record what would be scheduled, and drive the flush by hand.

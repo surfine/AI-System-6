@@ -18,6 +18,7 @@
 // this number by exactly one, verified in the same commit.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readSource, sourceExists } from "../helpers/desk-source.mjs";
 import { dirname, join, resolve } from "node:path";
 import { createFeatureTest, forEachAstChild, parseJsSource, root } from "../helpers/feature-test-harness.mjs";
 
@@ -25,7 +26,7 @@ const test = createFeatureTest("static-contract-ratchet");
 
 const featureDir = join(root, "tests/features");
 const budgetPath = join(root, "tooling/static-contract-budget.json");
-const budget = JSON.parse(readFileSync(budgetPath, "utf8"));
+const budget = JSON.parse(readSource(budgetPath, "utf8"));
 
 // A file counts as "executing" if it reaches real app code through any of
 // the shared VM harnesses, or builds its own VM directly with node:vm — the
@@ -64,7 +65,7 @@ const budget = JSON.parse(readFileSync(budgetPath, "utf8"));
 // runs the shipped code, unlike the classic scripts a text `read()` only
 // spells. agent-runtime.test.mjs was executing two shared runtimes through
 // createRequire and counted as static because this signal could not see it.
-const executingSignal = /node:vm|boot-vm\.mjs|draft-desk-vm\.mjs|write-lease-vm\.mjs|backup-vm\.mjs|app-boot-vm\.mjs|^\.\.\/\.\.\/(?:functions\/(?:_lib|api)|workers|apps\/server|apps\/desktop\/app|packages\/ais6-app|platform\/macos\/tinyjs\/src\/node)\//;
+const executingSignal = /node:vm|boot-vm\.mjs|draft-desk-vm\.mjs|write-lease-vm\.mjs|backup-vm\.mjs|app-boot-vm\.mjs|(?:^|\/)(?:app-boot|esm-desk-host|desk-state-bridge)\.mjs$|^\.\.\/\.\.\/(?:functions\/(?:_lib|api)|workers|apps\/server|apps\/desktop\/app|packages\/ais6-app|platform\/macos\/tinyjs\/src\/node)\//;
 const suiteInfrastructure = new Set([
   "static-contract-ratchet.test.mjs",
   "gate-self-proof.test.mjs",
@@ -193,8 +194,8 @@ function importsVmRunningModule(source, fileDir) {
   return importSpecifiers(source).some((specifier) => {
     if (!specifier.startsWith(".")) return false;
     const target = resolve(fileDir, specifier);
-    if (!target.startsWith(join(root, "tests") + "/") || !existsSync(target)) return false;
-    const helper = readFileSync(target, "utf8");
+    if (!target.startsWith(join(root, "tests") + "/") || !sourceExists(target)) return false;
+    const helper = readSource(target, "utf8");
     return importSpecifiers(helper).includes("node:vm") && /\bvm\.(?:runInContext|runInNewContext|runInThisContext|Script)\b|new\s+vm\.Script\b/.test(helper);
   });
 }
@@ -224,9 +225,16 @@ test.assert(
     : `found only ${allTestFiles.length} feature test files — the scan looks broken, not the suite`
 );
 
-const staticOnlyFiles = allTestFiles.filter(
-  (relative) => !executesAppCode(readFileSync(join(featureDir, relative), "utf8"), dirname(join(featureDir, relative))),
-);
+// A feature file that does not parse cannot be shown to execute anything, so
+// it counts as static-only (the conservative side of the ratchet); the file's
+// own run fails loudly on the same syntax error.
+const staticOnlyFiles = allTestFiles.filter((relative) => {
+  try {
+    return !executesAppCode(readSource(join(featureDir, relative), "utf8"), dirname(join(featureDir, relative)));
+  } catch {
+    return true;
+  }
+});
 
 test.assert(
   typeof budget.staticOnlyFeatureContracts === "number",

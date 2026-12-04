@@ -1,6 +1,9 @@
 import { admittedApplicationGroup, createFeatureTest, read, windowApp } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("workspace-profile");
+// Booted desks here have no IndexedDB; boot's fire-and-forget index rebuild rejects with
+// STORAGE_UNAVAILABLE, which a browser only logs.
+process.on("unhandledRejection", (reason) => { if (reason?.code !== "STORAGE_UNAVAILABLE") throw reason; });
 const profile = read("app/core/workspace-profile.js");
 const manifest = read("tooling/runtime-manifest.mjs");
 const persistence = read("app/core/persistence-status.js");
@@ -41,7 +44,7 @@ test.assertMatches(
 );
 test.assertMatches(
   persistence,
-  /workspaceProfile = normalizeWorkspaceProfile\(settings\.workspaceProfile\);\s*\n\s*workspaceProfileTransientFrom = "";/,
+  /assignWorkspaceProfile\(\s*normalizeWorkspaceProfile\(settings\.workspaceProfile\)\);\s*\n\s*assignWorkspaceProfileTransientFrom\(\s*""\);/,
   "a restored profile is never reported through a visit left over from an earlier launch",
 );
 test.assertIncludes(profile, "workspaceCapabilityStudio", "classifies studio-only surfaces centrally");
@@ -94,7 +97,7 @@ test.assertNotMatches(profile, /writingStudioOwnedWindowNames = new Set\(\[[^\]]
 test.assertIncludes(multiFinder, 'writingStudio: "Writing Studio"', "MultiFinder recognizes Writing Studio as an application");
 test.assertIncludes(multiFinder, 'quickDraft: "Quick Draft"', "MultiFinder labels Quick Draft as its own application");
 test.assert(windowApp("quickDraft") === "quickDraft", "the Quick Draft window resolves to the independent application");
-test.assertMatches(windows, /mobileFullScreenAppIds = new Set\(\[[^\]]*"quickDraft"/, "Quick Draft retains a full-screen application shell on phones");
+test.assertMatches(windows, /mobileFullScreenAppIds\b[^=]*=\s*new Set\(\[[^\]]*"quickDraft"/, "Quick Draft retains a full-screen application shell on phones");
 test.assertNotIncludes(teachTextMenusBlock, 'menuItem("open-quick-draft"', "Writing Studio has no Quick Draft entrance");
 test.assertNotIncludes(teachTextMenusBlock, 'submenu("quick_draft_label"', "Writing Studio has no hidden Quick Draft command submenu");
 test.assertIncludes(quickDraftMenusBlock, 'menuItem("quick-draft-open-writing-studio", "enter_writing_studio")', "Quick Draft owns the one-way entrance into Writing Studio");
@@ -112,8 +115,8 @@ test.assertIncludes(actions, 'registerCommand?.("open-teachtext"', "TeachText en
 // command dispatched nothing at all. See the lazy-action-handlers gate.
 test.assertIncludes(actions, '"print-current": () => window.AISystem6CdPrint?.printCurrentTeachTextDocument?.()', "TeachText printing reuses the existing print pipeline");
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   test.assert(
     vmw.run('typeof openDesktopTeachTextWindow === "function"'),
@@ -157,7 +160,7 @@ test.assertIncludes(runtime, 'bootLocalModelEl?.classList.toggle("is-hidden", de
 test.assertNotIncludes(html, 'id="apple-running-apps"', "Apple menu does not duplicate the existing right-side MultiFinder");
 test.assertNotIncludes(multiFinder, "renderAppleRunningApps", "only the original MultiFinder owns the running-app list");
 test.assertIncludes(profile, '"about_finder"', "Desktop switches the existing About window to Finder copy");
-test.assertIncludes(persistence, 'workspaceProfile === workspaceProfileDesktop ? "workspace_desktop" : "workspace_writing"', "System Status names the active profile");
+test.assertIncludes(read("app/windows/windows/system-status/window.ts"), 'workspaceProfile === workspaceProfileDesktop ? "workspace_desktop" : "workspace_writing"', "System Status names the active profile");
 test.assertIncludes(html, 'data-drag-type="mounted-disk"', "the mounted File Floppy exposes the existing drag contract");
 test.assertMatches(read("app/core/finder-drag.js"), /data\.type === "mounted-disk"[\s\S]*ejectTextDisk\(\)/, "dragging the whole File Floppy to Trash reuses Eject (the Trash drop handler lives in finder-drag.js)");
 
@@ -192,8 +195,8 @@ test.assertMatches(
   "the check step reads whether the panel holds a real, non-placeholder result"
 );
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   test.assert(
     vmw.run(`["enterWriterMode","leaveWriterMode","isClioIntroductionActive","completeClioOnboarding","openAboutFirstTime","useThisWindowForClio","openModelSettings"].every((name) => typeof window.AISystem6WriterGuide?.[name] === "function")`),
@@ -219,7 +222,7 @@ test.assertMatches(
 // reach disk.
 {
   const { createDraftDeskVm } = await import("../helpers/draft-desk-vm.mjs");
-  const runtime = createDraftDeskVm();
+  const runtime = await createDraftDeskVm();
   runtime.addProject("multifinder-probe", "要保存的正文。");
   const finderCalls = [];
   const running = [];
@@ -245,19 +248,20 @@ test.assertMatches(
   const { createQuickDraftMenuDesk } = await import("../helpers/quick-draft-menu-desk.mjs");
   const desk = await createQuickDraftMenuDesk();
   desk.seedDraft("要带进写作室的正文。");
-  // The page's own functions: the desk-state write, and the transition itself.
+  // The desk's one write door answers as the test says; the transition itself
+  // is the real one, read back as the profile the desk is left in.
   desk.run(`globalThis.__trail = []; globalThis.__saveOk = true;
-    saveDeskState = async () => { __trail.push("save"); return __saveOk; };
-    openWritingStudio = async () => { __trail.push("open-studio"); return true; };`);
+    saveDeskState = async () => { __trail.push("save"); return __saveOk; };`);
+  test.assert(desk.run("workspaceProfile") === "desktop", "the desk starts on the Desktop profile");
   // An edit that has not been saved yet.
   desk.run(`saveQuickDraft({ workspace: { body: "刚改过还没存的正文。" } });`);
   const entered = await desk.dispatch("quick-draft-open-writing-studio");
-  test.assert(entered.ok && JSON.stringify(desk.run(`__trail`)) === '["save","open-studio"]',
+  test.assert(entered.ok && desk.run(`__trail[0]`) === "save" && desk.run("workspaceProfile") === "writing",
     "entering Writing Studio flushes pending Quick Draft changes first, then opens it");
-  desk.run(`__trail.length = 0; __saveOk = false;`);
+  desk.run(`__trail.length = 0; __saveOk = false; workspaceProfile = "desktop";`);
   desk.run(`saveQuickDraft({ workspace: { body: "又改了一次，这次存不下来。" } });`);
   await desk.dispatch("quick-draft-open-writing-studio");
-  test.assert(JSON.stringify(desk.run(`__trail`)) === '["save"]',
+  test.assert(JSON.stringify(desk.run(`__trail`)) === '["save"]' && desk.run("workspaceProfile") === "desktop",
     "a draft that cannot be saved keeps the writer where they are instead of entering Writing Studio");
   test.assert(desk.run(`document.getElementById("quick-draft-status").textContent`) === desk.run(`tr("quick_draft_save_failed")`),
     "and says why");

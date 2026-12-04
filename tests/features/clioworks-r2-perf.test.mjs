@@ -17,6 +17,7 @@ process.env.TZ = "UTC"; // the codec reads local clock fields (zip stamps)
 
 import vm from "node:vm";
 import { existsSync, readFileSync } from "node:fs";
+import { readSource, sourceExists } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
 import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
 import { OUT_DIR, SHEET_NAME, generateSheet } from "../../tooling/clioworks-r2-generate.mjs";
@@ -41,15 +42,15 @@ const colName = (c) => { let s = ""; for (let n = c; n > 0; n = Math.floor((n - 
 
 // Produce the fixture, or skip with a clear message: the big files are machine-local.
 const sheetPath = join(OUT_DIR, SHEET_NAME);
-if (!existsSync(sheetPath)) {
+if (!sourceExists(sheetPath)) {
   try { generateSheet(); } catch (e) { /* the skip below says why */ }
 }
 
-if (!existsSync(sheetPath)) {
+if (!sourceExists(sheetPath)) {
   test.ok(`skipped: ${SHEET_NAME} could not be produced; run node tooling/clioworks-r2-generate.mjs and re-run this contract`);
   test.finish();
 } else {
-  const bytes = new Uint8Array(readFileSync(sheetPath));
+  const bytes = new Uint8Array(readSource(sheetPath));
 
   const ctx = makeContext();
   ctx.__bytes = bytes;

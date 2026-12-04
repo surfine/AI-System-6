@@ -6,7 +6,7 @@ import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
+import { installDeskStateBridge, runDeskModules } from "../helpers/desk-state-bridge.mjs";
 
 const test = createFeatureTest("document-revisions");
 const revisions = read("app/core/document-revisions.js");
@@ -83,7 +83,7 @@ context.__failRevisionWrites = false;
 context.saveDeskState = async () => true;
 context.__saveResult = true;
 installDeskStateBridge(context);
-vm.runInContext(revisions, context);
+await runDeskModules(context, ["app/core/document-revisions.ts"]);
 
 const first = await context.createDocumentRevision({
   documentId: "doc-1",

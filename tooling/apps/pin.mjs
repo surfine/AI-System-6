@@ -19,6 +19,7 @@
 // A pin is refused when the manifest's id, protocol or kit range disagree
 // with the desk, or when the boundary scan finds anything.
 
+import { sourceExists } from "../lib/desk-source.mjs";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -60,7 +61,7 @@ let inPlace = false;
 
 if (fromDirIndex >= 0) {
   dist = resolve(args[fromDirIndex + 1] || "");
-  if (!existsSync(dist)) refuse(`${dist} does not exist`);
+  if (!sourceExists(dist)) refuse(`${dist} does not exist`);
   // Phase A keeps an app's source in its vendored tree (plan section 7): the
   // tree pins itself, unpublished, with no commit of its own to name.
   inPlace = dist === target;
@@ -78,15 +79,15 @@ if (fromDirIndex >= 0) {
   const checkout = join(scratch, "repo");
   run("git", ["clone", "--quiet", "--depth", "1", "--branch", tag, `https://github.com/${repo}.git`, checkout], scratch);
   commit = run("git", ["rev-parse", "HEAD"], checkout);
-  run("npm", [existsSync(join(checkout, "package-lock.json")) ? "ci" : "install", "--no-audit", "--no-fund"], checkout);
+  run("npm", [sourceExists(join(checkout, "package-lock.json")) ? "ci" : "install", "--no-audit", "--no-fund"], checkout);
   run("npm", ["run", "build"], checkout);
   dist = join(checkout, "dist");
-  if (!existsSync(dist)) refuse(`${repo}@${tag} built no dist/`);
+  if (!sourceExists(dist)) refuse(`${repo}@${tag} built no dist/`);
   source = "tag";
 }
 
 const manifestPath = join(dist, "app.manifest.json");
-if (!existsSync(manifestPath)) refuse("the build has no app.manifest.json");
+if (!sourceExists(manifestPath)) refuse("the build has no app.manifest.json");
 const manifest = readJson(manifestPath);
 if (manifest.id !== id) refuse(`manifest id ${manifest.id} is not ${id}`);
 if (!lock.protocols.includes(manifest.protocol)) refuse(`manifest protocol ${manifest.protocol} is not supported (${lock.protocols.join(", ")})`);
@@ -109,7 +110,7 @@ const engineFiles = engineFilesIndex >= 0
   ? String(args[engineFilesIndex + 1] || "").split(",").filter(Boolean)
   : previous?.engineFiles || [];
 if (engineFiles.length && !ownStorage.length) refuse("--engine-files is only for an app pinned with --own-storage");
-const missingEngine = engineFiles.filter((file) => !existsSync(join(dist, file)));
+const missingEngine = engineFiles.filter((file) => !sourceExists(join(dist, file)));
 if (missingEngine.length) refuse(`--engine-files names files the build does not have: ${missingEngine.join(", ")}`);
 const findings = scanAppTree(dist, { ownStorage, engineFiles });
 if (findings.length) {

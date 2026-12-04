@@ -11,11 +11,11 @@
 // covered end to end in tests/e2e/web-search-stream-integrity.spec.mjs.
 
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("web-search-stream-integrity");
 const encoder = new TextEncoder();
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 // The reader reports a cancellation as an AbortError; the shim does not carry the
 // browser class, and the reader must not silently degrade without it.
 vmw.context.DOMException = DOMException;

@@ -1,7 +1,7 @@
 // ClioCode page client (M9.6) — executable contract.
 //
 // Runs the shipped lazy module (app/features/code.js, which installs the
-// window from the islands bundle, packages/desk-islands/src/windows/clio-code)
+// window from the islands bundle, apps/desktop/app/windows/windows/clio-code)
 // in a VM against a fake agent.harness service and drives what decides what the writer's answers
 // do to the real folder:
 //
@@ -17,6 +17,7 @@
 //      /api/agent/folders (a `change` grant) on the agent.harness service,
 //      runs through same-origin fetch so the eager service table is untouched.
 
+import { readSource } from "../helpers/desk-source.mjs";
 import fs from "node:fs";
 import { installHttpApiOrigin } from "../helpers/api-origin-port.mjs";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
@@ -24,6 +25,7 @@ import path from "node:path";
 import vm from "node:vm";
 
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
+import { windowEntryScript } from "../helpers/desk-source.mjs";
 
 const test = createFeatureTest("cliocode-client");
 
@@ -49,7 +51,7 @@ const service = { requestService: (name, input) => transport(name, input.path, i
 // The module's loader line, in order: the islands bundle needs the Preact
 // runtime (boot code on the desk) before it, and code.js installs the window
 // from it. The context is its own window, as a page's global object is.
-function load() {
+async function load() {
   const context = vm.createContext({
     console, TextEncoder, TextDecoder, AbortController, setTimeout, clearTimeout, queueMicrotask,
     fetch: (path, init) => transport("fetch", path, init),
@@ -60,13 +62,13 @@ function load() {
   });
   context.window = context;
   installHttpApiOrigin(context);
-  for (const file of ["app/islands/desk-runtime.js", "app/islands/desk-islands.js", "app/features/code.js"]) {
-    vm.runInContext(fs.readFileSync(path.join(root, "apps/desktop", file), "utf8"), context, { filename: file });
+  for (const file of ["app/windows/index.js", "app/features/code.js"]) {
+    vm.runInContext(file.startsWith("app/windows/") ? await windowEntryScript(file) : readSource(path.join(root, "apps/desktop", file), "utf8"), context, { filename: file });
   }
   return context.window.AISystem6ClioCode;
 }
 
-const cc = load();
+const cc = await load();
 test.assert(cc && typeof cc.answerPermission === "function" && typeof cc.rewind === "function", "the lazy module installs AISystem6ClioCode without touching the DOM at load");
 test.assert(!cc.modes.includes("bypass") && cc.modes.join() === "manual,acceptEdits,plan,auto", "Bypass is never offered: the writer's Mac is not an isolated environment");
 
@@ -162,7 +164,7 @@ test.assert(calls.filter((call) => call.path.startsWith("/api/cliocode/")).every
 test.assert(!read("app/core/service-providers.js").includes("cliocode"), "the eager service table does not know ClioCode (boot budget)");
 
 // 6. Wiring
-test.assertIncludes(read("app/core/config.js"), '["app/islands/desk-islands.js", "app/islands/desk-cliotalk-agent.js", "app/features/cliotalk-agent.js", "app/features/code.js"]', "the ClioTalk agent loader names the ClioCode client, with the islands bundle that holds its window ahead of it and the agent's own bundle before the agent (one path, no loader of its own: boot budget)");
+test.assertIncludes(read("app/core/config.js"), '["app/windows/index.js", "app/windows/apps/cliotalk-agent.js", "app/features/cliotalk-agent.js", "app/features/code.js"]', "the ClioTalk agent loader names the ClioCode client, with the islands bundle that holds its window ahead of it and the agent's own bundle before the agent (one path, no loader of its own: boot budget)");
 {
   // The Chooser's shared-folders section, on the booted desk once the agent module (which carries
   // the ClioCode client in its loader) is in: its ClioCode button opens the ClioCode window.
@@ -185,8 +187,8 @@ test.assertIncludes(read("app/features/code.js"), "window.AISystem6DeskIslands.i
 {
   // The shell's parts are the window's cards: permission renders the shell's
   // own permission card (three choices, group semantics), plan its plan card.
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   // ClioCode's File and Edit menus register when its module loads, not at boot:
   // before it the bar is the bare system menu, after it File, Edit and Special.

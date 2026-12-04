@@ -5,17 +5,19 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
+import { deskModuleScript } from "../helpers/desk-source.mjs";
 
 const test = createFeatureTest("sample-corpus");
-const corpusSource = read("app/data/evergreen-demo-corpus.js");
+const corpusSource = await deskModuleScript("app/data/evergreen-demo-corpus.js");
 const conceptsSource = read("app/data/system-concepts.js");
 const rebuildSource = read("app/content/rebuild-samples.js");
 
-const corpusContext = vm.createContext({ module: { exports: {} } })
+const corpusContext = vm.createContext({})
 installTrBridge(corpusContext);;
 corpusContext.globalThis = corpusContext;
 vm.runInContext(corpusSource, corpusContext);
-const corpus = corpusContext.module.exports;
+const corpus = corpusContext.AISystem6EvergreenDemoCorpus;
 
 test.assert(corpus.id === "ai-system6-development-story" && corpus.version === 1, "corpus has a stable id and explicit version");
 for (const language of ["zh", "en"]) {
@@ -52,7 +54,7 @@ const conceptsContext = vm.createContext({
 installTrBridge(conceptsContext);;
 conceptsContext.window = conceptsContext;
 conceptsContext.AISystem6DocMap = { parseDocMapMarkdown: conceptsContext.parseDocMapMarkdown, makeDocMapFromPicture: conceptsContext.makeDocMapFromPicture };
-vm.runInContext(conceptsSource, conceptsContext);
+vm.runInContext(await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/data/system-concepts.ts"]), conceptsContext);
 const concepts = conceptsContext.AISystem6SystemConceptsData;
 const map = await concepts.buildDocMap("en");
 const deck = await concepts.buildSlides("zh");

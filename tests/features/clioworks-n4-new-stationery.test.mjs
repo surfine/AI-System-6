@@ -20,7 +20,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("clioworks-n4-new-stationery");
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -145,7 +146,7 @@ const projectDisk = read("app/features/project-disk.js");
 const storagePortSource = read("app/core/storage-port.js");
 const referenceHelpersSource = projectDisk.slice(
   projectDisk.indexOf("async function getStoredProjectReferences"),
-  projectDisk.indexOf("// ----- the Basin's line-network plans"));
+  projectDisk.indexOf("// ----- the Basin's line-network plans")).replace(/^export /gm, "");
 const storeNames = Object.fromEntries([...config.matchAll(/(\w+StoreName): "(\w+)"/g)].map((match) => [match[1], match[2]]));
 const dbVersion = Number(config.match(/indexedDbVersion: (\d+)/)[1]);
 const STORES = ["projectReferences", "keyval", "projects", "scraps", "trashItems", "chatFolders", "chatFiles", "cities", "bonsaiCities", "imageAttachments", "transitPlans", "nativeDocuments"];
@@ -229,18 +230,37 @@ function desk(idb) {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
+  return { ctx, log };
+}
+
+/** The desk's own TypeScript modules, run in the world with their imports read from its globals. */
+async function loadDeskModules(ctx, rels) {
+  for (const rel of rels) {
+    // A name the module imports has to exist when it loads for later assignments to be seen.
+    const source = readFileSync(resolveProjectPath(`apps/desktop/${rel}`), "utf8");
+    for (const match of source.matchAll(/^import\s+(?!type\b)\{([^}]*)\}\s+from/gm)) {
+      for (const part of match[1].split(",")) {
+        const name = part.trim().replace(/^type\s+.*/, "").split(/\s+as\s+/)[0].trim();
+        if (!name || name in ctx) continue;
+        // The desk's assign<Name> seam writes the variable the name stands for.
+        const assigns = /^assign([A-Z]\w*)$/.exec(name);
+        ctx[name] = assigns ? (value) => { ctx[assigns[1][0].toLowerCase() + assigns[1].slice(1)] = value; return value; } : undefined;
+      }
+    }
+    vm.runInContext(await compileDeskStubbedIife(rel), ctx, { filename: rel });
+  }
+}
+
+async function loadWorld(ctx) {
+  await loadDeskModules(ctx, ["app/core/storage-transactions.ts", "app/core/state-stores.ts", "app/core/native-binaries.ts"]);
   loadScripts(ctx, [
-    "app/core/storage-transactions.js",
-    "app/core/state-stores.js",
-    "app/core/native-binaries.js",
     "app/vendor/clioworks-v3/quire-adapter.js",
     "app/vendor/clioworks-v3/ledger-adapter.js",
     "app/vendor/clioworks-v3/lectern-adapter.js",
     "app/vendor/clioworks-v3/native-host.js",
-    "app/features/finder-objects.js",
-    "app/features/office-new.js",
   ]);
-  return { ctx, log, api: ctx.AISystem6OfficeNew, store: ctx.AISystem6NativeBinaries };
+  await loadDeskModules(ctx, ["app/features/finder-objects.ts", "app/features/office-new.ts"]);
+  return { api: ctx.AISystem6OfficeNew, store: ctx.AISystem6NativeBinaries };
 }
 
 /** Claim the durable write fence the way a writing window does. */
@@ -259,7 +279,8 @@ async function partText(ctx, handle, name) {
 const contract = async () => {
   const idb = fakeIndexedDB();
   seedDb(idb);
-  const { ctx, log, api, store } = desk(idb);
+  const { ctx, log } = desk(idb);
+  const { api, store } = await loadWorld(ctx);
   await claimFence(ctx);
   const rows = () => idb.databases.get("ai-system-6-store").stores.get("nativeDocuments").records;
 
@@ -425,7 +446,7 @@ const contract = async () => {
   // 8. ⌘N scopes through the real boot bundle: the three editors get the new
   //    command; Finder, TeachText, Quick Draft and ClioTalk keep their own.
   {
-    const boot = createAppBootVm();
+    const boot = await createAppBoot();
     const scopeOf = (id) => boot.run(`keyboardShortcutRegistry.find((entry) => entry.id === ${JSON.stringify(id)})?.scope`);
     test.assert(JSON.stringify(scopeOf("new-document")) === JSON.stringify(["teachText", "quickDraft"])
       && JSON.stringify(scopeOf("start-new-clio-chat")) === JSON.stringify(["clioTalk"]),

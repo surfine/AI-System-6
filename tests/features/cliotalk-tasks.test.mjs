@@ -19,7 +19,16 @@
 // and, where a check watches a call, a recorder that calls the desk's own
 // function through.
 
+// A booted desk loads the shared vendor modules from the page's own origin ("/app/vendor/...");
+// under node those URLs do not exist, and only that failure is let go.
+process.on("unhandledRejection", (reason) => {
+  if (reason?.code === "ERR_MODULE_NOT_FOUND" && String(reason.url || "").startsWith("file:///app/vendor/")) return;
+  throw reason;
+});
+// The booted desk makes timers inert for the whole process; this file's own waits keep the real one.
+const realSetTimeout = globalThis.setTimeout;
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { join } from "node:path";
 import vm from "node:vm";
@@ -28,8 +37,8 @@ import { codeOnly, createFeatureTest, forEachAstChild, parseJsSource, read, root
 
 const test = createFeatureTest("cliotalk-tasks");
 const css = read("styles/99-cliotalk-shell.css");
-const fixture = JSON.parse(readFileSync(join(root, "tests/fixtures/cliotalk-tasks.json"), "utf8"));
-const SHELL_BUNDLE = "app/islands/desk-cliotalk-shell.js";
+const fixture = JSON.parse(readSource(join(root, "tests/fixtures/cliotalk-tasks.json"), "utf8"));
+const SHELL_BUNDLE = "app/windows/apps/cliotalk-shell.js";
 
 const snapshot = (name) => JSON.parse(JSON.stringify(fixture.snapshots[name]));
 const proposal = (name, id) => snapshot(name).turns.flatMap((turn) => turn.result.proposals).find((entry) => entry.id === id);
@@ -208,11 +217,7 @@ async function boot(theme = "liquid-glass", { matchMedia, overrides = {}, before
   await desk.settle();
   world.flushObservers();
   world.dropTimers();
-  // syncClioTalkSendButton is the desk's own (chat-messages.js); this counts the
-  // shell's calls on the way through.
-  const env = { desk, page, world, document: page.document, sendResyncs: 0 };
-  const syncSend = page.window.syncClioTalkSendButton;
-  page.window.syncClioTalkSendButton = (...args) => { env.sendResyncs += 1; return syncSend(...args); };
+  const env = { desk, page, world, document: page.document };
   const Event = page.window.Event;
   Object.assign(env, {
     shell: page.window.AISystem6ClioTalkShell,
@@ -274,13 +279,16 @@ const kinds = (view) => [...view.children].map((el) => (el.matches(".cl-task-sta
   : el.matches(".cl-deliver") ? "summary"
     : String(el.className.match(/\bis-(plan|question|permission)\b/)?.[1])));
 
-// The desk's composer took a message the shell left alone: it went to the
-// chat road (submitUserText), recorded on the way through.
+// The desk's composer took a message the shell left alone: it went to the chat road
+// (submitUserText), which records the message in the conversation it keeps. The view reads
+// that conversation live: the texts the writer sent since the watch began.
 function watchComposer(env) {
-  const sent = [];
-  const submitUserText = env.page.window.submitUserText;
-  env.page.window.submitUserText = (text, ...rest) => { sent.push(text); return submitUserText(text, ...rest); };
-  return sent;
+  // The chat road asks for a connected model before it takes a message: the built-in local
+  // module is the connected one, and it answers nothing.
+  env.page.window.AISystem6BuiltInLocal = { active: true, canServe: () => true, chat: async () => { throw new Error("offline"); } };
+  const users = () => env.page.run("conversation").slice(start).filter((record) => record.role === "user").map((record) => record.content);
+  const start = env.page.run("conversation").length;
+  return { get length() { return users().length; }, join: (separator) => users().join(separator) };
 }
 
 // --- 1. A connected task, from its plan to what it hands over ---------------
@@ -339,12 +347,12 @@ function watchComposer(env) {
   const link = transport();
   tasks.connect(link.api);
   prompt.value = "  先做图，再读表  ";
-  env.sendResyncs = 0;
+  send.disabled = false;
   const revised = env.submit();
   test.assert(revised.defaultPrevented && !chatRoad.length, "with a plan waiting, what the writer sends revises the plan instead of starting a chat turn");
   same(link.last(), call("revisePlan", "awaiting_plan", "p-plan-1", { text: "先做图，再读表" }), "the transport gets the plan and the writer's words");
   same(prompt.value, "", "the composer empties");
-  test.assert(env.sendResyncs > 0, "and the Send button is told it did");
+  test.assert(send.disabled, "and the Send button is told it did");
   test.assert(approve.disabled && revise.disabled, "the plan's buttons dim while Clio has the revision");
   await env.tick();
   test.assert(approve.disabled, "and stay dim until the next snapshot says what became of it");
@@ -1116,7 +1124,7 @@ async function revisedDocument(review, docId) {
   async function until(check, label, ms = 8000) {
     const limit = Date.now() + ms;
     while (!check() && Date.now() < limit) {
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      await new Promise((resolve) => realSetTimeout(resolve, 5));
       env.flushTimers();
       await env.tick();
     }
@@ -1126,7 +1134,7 @@ async function revisedDocument(review, docId) {
   const docFolder = (cwd) => path.join(cwd, ".ais6-documents", fs.readdirSync(path.join(cwd, ".ais6-documents"))[0], "正文.md");
   const edit = (cwd, edits) => {
     const file = docFolder(cwd);
-    const text = fs.readFileSync(file, "utf8").split("\n").map((line) => {
+    const text = readSource(file, "utf8").split("\n").map((line) => {
       const mark = /^\{#¶\d+\} ?/.exec(line);
       const body = mark ? line.slice(mark[0].length) : line;
       return mark && edits[body] != null ? mark[0] + edits[body] : line;
@@ -1421,7 +1429,7 @@ async function revisedDocument(review, docId) {
   const doneButton = env.$(".cl-task-done");
   test.assert(doneButton && !doneButton.hidden, "a delivered task shows 收好 / Done");
   env.press(doneButton);
-  for (let i = 0; i < 400 && !gateRuns.length; i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+  for (let i = 0; i < 400 && !gateRuns.length; i += 1) await new Promise((resolve) => realSetTimeout(resolve, 5));
   test.assert(calls.some((entry) => entry.route === "/api/agent/tasks/task-q1/settle") && gateRuns.length === 1, "pressing Done settles the task through its route and runs the gate once");
   doneLink.close();
 }

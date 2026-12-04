@@ -13,7 +13,7 @@
 // name (Zoom and WindowShade, both of which keep their other homes), the era
 // gate on the era's own verbs, and the deliberate deviations that stay put.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("nextstep-menus");
@@ -94,7 +94,7 @@ test.assert(
 );
 
 // --- (d) the palette that really renders ------------------------------------
-const h = createAppBootVm();
+const h = await createAppBoot();
 await h.settleBoot();
 h.run(`
   if (typeof document.createComment !== "function") document.createComment = (text) => Object.assign(document.createElement("#comment"), { textContent: text });

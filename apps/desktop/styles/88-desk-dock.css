@@ -743,7 +743,9 @@ body:is([data-theme-family="aqua"], [data-theme-family="liquid-glass"]) .title-b
 }
 
 body[data-theme="liquid-glass"] .title-bar:has(> .resize-box) {
-  grid-template-columns: var(--titlebar-gutter) minmax(0, 1fr) var(--titlebar-gutter);
+  /* Centred while there is room; in a narrow window the empty right track
+     gives way first (see 68-big-sur-appearance.css). */
+  grid-template-columns: minmax(var(--titlebar-gutter), 1fr) minmax(0, max-content) minmax(0, 1fr);
 }
 
 /* The one rule that paints a lamp. The element is the hit target; the crop is

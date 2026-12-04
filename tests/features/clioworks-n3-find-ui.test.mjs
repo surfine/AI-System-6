@@ -19,15 +19,16 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
-import { createQuireEditorVm } from "../helpers/quire-editor-vm.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createQuireEditorVm, loadDeskScripts } from "../helpers/quire-editor-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("clioworks-n3-find-ui");
 const FIND_MODULE = "app/features/clioworks-find.js";
 const ENGINE = "app/vendor/clioworks-v3/find-replace.js";
-const fixture = (p) => new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/" + p)));
+const fixture = (p) => new Uint8Array(readSource(resolveProjectPath("tests/fixtures/" + p)));
 
 /** One editor-shaped context, as features/*-*.js hand them to the windoid. */
 function officeContext(appId, kind, name, adapter) {
@@ -44,7 +45,7 @@ const run = async () => {
   /* ------------------------------------------------ the search state, pure */
   {
     const uiCtx = makeContext();
-    loadScripts(uiCtx, [FIND_MODULE]);
+    await loadDeskScripts(uiCtx, [FIND_MODULE], loadScripts);
     test.assert(vm.runInContext("AISystem6ClioWorksFindLoaded === true", uiCtx), "the find windoid module loads alone and sets its loaded flag");
     const find = vm.runInContext("AISystem6ClioWorksFind", uiCtx);
     test.assert(!!find && typeof find.open === "function" && typeof find.next === "function" && typeof find.close === "function",
@@ -122,13 +123,13 @@ const run = async () => {
   /* --------------------------------- 「全部打开的文件」 over the real documents */
   {
     const ctx = makeContext();
-    loadScripts(ctx, [
+    await loadDeskScripts(ctx, [
       "app/vendor/clioworks-v3/quire-adapter.js",
       "app/vendor/clioworks-v3/ledger-adapter.js",
       "app/vendor/clioworks-v3/lectern-adapter.js",
       ENGINE,
       FIND_MODULE,
-    ]);
+    ], loadScripts);
     // The three codecs write the SAME names on the shared L, and the writers
     // read them at call time — exactly what the native host solves with
     // ownCodec (native-host.js: snapshot a format's world when its codec has
@@ -241,24 +242,24 @@ const run = async () => {
     // Each editor registers its own ⌘F / ⌘G in its own scope.
     const seeded = () => {
       const ctx = makeContext();
-      vm.runInContext("const keyboardShortcutRegistry = [];", ctx);
+      ctx.keyboardShortcutRegistry = [];
       return ctx;
     };
     const cwCtx = seeded();
-    loadScripts(cwCtx, ["app/features/clio-write.js"]);
+    await loadDeskScripts(cwCtx, ["app/features/clio-write.js"], loadScripts);
     const cwRows = vm.runInContext("keyboardShortcutRegistry.filter((e) => e.key === 'f' || e.key === 'g')", cwCtx);
     test.assert(cwRows.some((e) => e.id === "clio-write-find" && e.action === "clio-write-find" && e.key === "f" && JSON.stringify(e.scope) === '["clioWrite"]' && e.dispatch === false),
       "ClioWrite registers ⌘F in its own scope only (shown in the menus, taken by its surface)");
     test.assert(cwRows.some((e) => e.id === "clio-write-find-next" && e.key === "g" && JSON.stringify(e.scope) === '["clioWrite"]'),
       "ClioWrite registers ⌘G in its own scope only");
     const cwkCtx = seeded();
-    loadScripts(cwkCtx, ["app/features/clio-chart-workbook.js"]);
+    await loadDeskScripts(cwkCtx, ["app/features/clio-chart-workbook.js"], loadScripts);
     const cwkRows = vm.runInContext("keyboardShortcutRegistry.filter((e) => e.key === 'f' || e.key === 'g')", cwkCtx);
     test.assert(cwkRows.some((e) => e.id === "clio-chart-workbook-find" && e.key === "f" && JSON.stringify(e.scope) === '["clioChart"]')
       && cwkRows.some((e) => e.id === "clio-chart-workbook-find-next" && e.key === "g" && JSON.stringify(e.scope) === '["clioChart"]'),
       "the workbook registers ⌘F / ⌘G in its own scope only");
     const csnCtx = seeded();
-    loadScripts(csnCtx, ["app/features/clio-stage-native.js"]);
+    await loadDeskScripts(csnCtx, ["app/features/clio-stage-native.js"], loadScripts);
     const csnRows = vm.runInContext("keyboardShortcutRegistry.filter((e) => e.key === 'f' || e.key === 'g')", csnCtx);
     test.assert(csnRows.some((e) => e.id === "clio-stage-native-find" && e.key === "f" && JSON.stringify(e.scope) === '["clioStage"]')
       && csnRows.some((e) => e.id === "clio-stage-native-find-next" && e.key === "g" && JSON.stringify(e.scope) === '["clioStage"]'),
@@ -312,7 +313,7 @@ installTrBridge(context);;
       "both rows are live while a document is mounted");
     // The workbook's Edit menu is data the app registers for ClioChart: the
     // 查找 / 替换… row must be there, gated to a mounted workbook (cwk-on).
-    const app = createAppBootVm();
+    const app = await createAppBoot();
     await app.settleBoot();
     app.run(`
       window.__chartEditMenu = null;
@@ -337,7 +338,7 @@ installTrBridge(context);;
     // ClioWrite maps the engine's steps into its Edit menu's words (workbook and
     // deck carry the same mapping beside their own step tables).
     const cwCtx = makeContext();
-    loadScripts(cwCtx, ["app/features/clio-write.js"]);
+    await loadDeskScripts(cwCtx, ["app/features/clio-write.js"], loadScripts);
     test.assert(vm.runInContext("AISystem6ClioWrite.stepKey('替换')", cwCtx) === "clio_write_step_replace"
       && vm.runInContext("AISystem6ClioWrite.stepKey('全部替换 3 处')", cwCtx) === "clio_write_step_replace_all",
       "ClioWrite names the replace steps in the Edit menu's words");

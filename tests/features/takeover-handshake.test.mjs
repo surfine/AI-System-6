@@ -12,6 +12,7 @@
 // save. The old behaviour stopped every second window with a modal before the
 // writer had typed anything, which is how a permission prompt stops being read.
 
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 import { connectWriteLeaseChannels, createWriteLeaseInstance } from "../helpers/write-lease-vm.mjs";
 
@@ -253,7 +254,7 @@ const test = createFeatureTest("takeover-handshake");
 
 // --- The handover is silent unless a person must decide ---
 {
-  const leaseSource = (await import("node:fs")).readFileSync(
+  const leaseSource = readSource(
     new URL("../../apps/desktop/app/core/write-lease.js", import.meta.url), "utf8");
   test.assertIncludes(leaseSource, "async function takeOverSilentlyOrAsk", "one path decides between a silent handover and a question");
   test.assertMatches(

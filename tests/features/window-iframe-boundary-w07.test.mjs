@@ -29,12 +29,12 @@ test.assert(wireup.includes('bar.addEventListener("lostpointercapture", stopMove
 const messageFiles = {
   // DOOM and OpenTTD are frames of the generic bridge host: their messages
   // reach the desk only through its one listener, which gates on the frame's
-  // window. The host is TypeScript now (packages/desk-islands, P4 pre batch
+  // window. The host is TypeScript now (apps/desktop/app/windows, P4 pre batch
   // 10), and that gate is run rather than read: tests/features/app-bridge.test.mjs
   // sends hellos from a foreign origin, a frame the desk did not create and a
   // sandboxed stranger, and none is welcomed.
   "app/features/time-machine.js": read("app/features/time-machine.js"),
-  "packages/desk-islands/src/windows/soundscape/window.ts": read("packages/desk-islands/src/windows/soundscape/window.ts"),
+  "apps/desktop/app/windows/windows/soundscape/window.ts": read("apps/desktop/app/windows/windows/soundscape/window.ts"),
   "app/features/time-machine-engine.js": read("app/features/time-machine-engine.js"),
   // CMF Studio left the desk; the cross-document listener it still owns is the
   // folding phone's scene adapter, which answers only its parent frame.

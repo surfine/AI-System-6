@@ -10,7 +10,18 @@
 
 import { parse, tokenizer } from "acorn";
 
-const parseScript = (source) => parse(source, { ecmaVersion: "latest", sourceType: "script", allowHashBang: true });
+// Desk sources are ES modules now (readSource strips types and keeps the
+// imports); a text with import or export syntax parses as a module, where no
+// top-level binding is global.
+const parseScript = (source) => {
+  try {
+    return parse(source, { ecmaVersion: "latest", sourceType: "script", allowHashBang: true });
+  } catch (error) {
+    const program = parse(source, { ecmaVersion: "latest", sourceType: "module", allowHashBang: true });
+    program.isModule = true;
+    return program;
+  }
+};
 
 /**
  * @param {string} source JavaScript text of one classic script
@@ -18,7 +29,9 @@ const parseScript = (source) => parse(source, { ecmaVersion: "latest", sourceTyp
  */
 export function topLevelDeclarations(source) {
   const found = [];
-  for (const node of parseScript(source).body) {
+  const program = parseScript(source);
+  if (program.isModule) return found;
+  for (const node of program.body) {
     if (node.type === "FunctionDeclaration") found.push({ name: node.id.name, kind: "function" });
     else if (node.type === "ClassDeclaration") found.push({ name: node.id.name, kind: "class" });
     else if (node.type === "VariableDeclaration") {

@@ -3,7 +3,7 @@
 //   node tests/e2e/ime-note-pad.spec.mjs   (npm run test:ime runs it with the others)
 //
 // The Note Pad window is TypeScript now, in the lazy small-windows bundle
-// (app/islands/desk-small-windows.js); features/teachtext-accessories.js keeps the
+// (app/windows/small-windows.js); features/teachtext-accessories.js keeps the
 // shared helpers and the application registration. The pad's slip textarea is
 // a typing surface the window may read and write but never renders, re-keys or
 // replaces. In a real browser with a real input method:

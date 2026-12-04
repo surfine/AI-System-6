@@ -46,8 +46,8 @@ test.assertIncludes(en, 'review_mingming_handoff: "How a Listener Would Receive 
 test.assertIncludes(en, 'review_mingming_handoff_backstage: "Backstage Handoff Review"', "English copy names the backstage review");
 
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   test.assert(
     vmw.run('typeof runReviewDeskMingmingHandoffReview === "function"'),
@@ -65,10 +65,13 @@ test.assertIncludes(en, 'review_mingming_handoff_backstage: "Backstage Handoff R
     if (typeof setTeachTextWorkflowState === "function") setTeachTextWorkflowState("final");
     if (teachTextBodyInput) teachTextBodyInput.value = "Final manuscript for handoff review.";
     if (reviewDeskBodyInput) reviewDeskBodyInput.value = teachTextBodyInput.value;
-    ensureLazyModuleForUserAction = async (label, loader) => {
-      runMingmingHandoffReview = (opts) => { window.__mingmingModes.push({ ...opts }); };
-    };
   `);
+  // The runner loads the real lazy module through its own loader (an import
+  // inside review-desk), then calls the runner by the name the module
+  // exposes. Load it first, then stand in for that runner to read the mode
+  // each command asks for.
+  await vmw.run("ensureMingmingHandoffReviewModule()");
+  vmw.run("runMingmingHandoffReview = (opts) => { window.__mingmingModes.push({ ...opts }); };");
   vmw.run("runReviewDeskMingmingHandoffReview()");
   for (let turn = 0; turn < 40; turn += 1) await Promise.resolve();
   vmw.run(`
@@ -154,8 +157,8 @@ test.assertNotIncludes(mingmingLens, "先给足情绪价值，再给事实护栏
 // The Review Desk's cleared panel keeps the shared next-step note: the note is
 // built as elements, not markup (ticket 5 lane 2).
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run('window.AISystem6WindowManager.openWindow("reviewDesk"); clearReviewFeedbackSlot("facts", "A note")');
   for (let turn = 0; turn < 100; turn += 1) await Promise.resolve();

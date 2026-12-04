@@ -25,6 +25,7 @@ import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import AdmZip from "adm-zip";
@@ -105,7 +106,7 @@ const run = async () => {
   const adapterFactory = context.ClioWorksQuireAdapter;
   test.assert(!!adapterFactory, "the vendored Quire adapter installs itself");
 
-  const original = readFileSync(resolveProjectPath(ORIGINAL));
+  const original = readSource(resolveProjectPath(ORIGINAL));
   const originalBytes = new Uint8Array(original.buffer.slice(original.byteOffset, original.byteOffset + original.byteLength));
   context.__originalBytes = originalBytes;
 
@@ -199,13 +200,13 @@ zout.close()
   test.assert(synthetic.status === 1 && synthetic.report?.status === "failed",
     "the kit's synthetic sentinel still guards only its own pre-made candidate layer");
   const kitPair = runGuard("tooling/clioworks-v4/ooxml_guard.py", ORIGINAL,
-    (() => { const p = join(dir, "kit-candidate.docx"); writeFileSync(p, readFileSync(resolveProjectPath(`${FIXTURE_DIR}/creator-script-edited.docx`))); return p; })(),
+    (() => { const p = join(dir, "kit-candidate.docx"); writeFileSync(p, readSource(resolveProjectPath(`${FIXTURE_DIR}/creator-script-edited.docx`))); return p; })(),
     "--contract", SYNTHETIC_CONTRACT);
   test.assert(kitPair.status === 0 && kitPair.report?.status === "passed",
     "the synthetic sentinel still passes on the kit's own pre-made candidate pair");
 
   // 6-8. S11 M3 extension over the frozen quire-s11.docx, through the same adapter and context.
-  const S11 = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx")));
+  const S11 = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx")));
   const openBytes = async (bytes, name = "quire-s11.docx") => {
     context.__s11 = bytes;
     return vm.runInContext(`ClioWorksQuireAdapter.open(globalThis.__s11, { name: ${JSON.stringify(name)} })`, context);

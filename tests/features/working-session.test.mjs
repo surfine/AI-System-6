@@ -10,9 +10,11 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("working-session");
 const source = read("app/core/working-session.js");
+const workingSessionRuntime = await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/core/working-session.ts"]);
 const switchProjectSource = read("app/core/desktop-runtime.js");
 const exportImportSource = read("app/features/export-import.js") + "\n" + read("app/features/project-backup-export-data.js");
 const bootSource = read("app/core/boot.js");
@@ -102,9 +104,22 @@ function createWorkingSessionVm({ failWrites = false, booted = true } = {}) {
     cascadeOffset: 0,
     windowLayerMaxZ: 100,
     writerMode: false,
+    // Names the module reads through its imports. A name has to exist on the
+    // world when the module loads (the import binds to it then); a block that
+    // wants a different value assigns it later and the module sees that.
+    conversation: [],
+    activeChatFileId: "",
+    promptInput: null,
+    clioTalkTemporaryMode: false,
+    sideAskClioTalkSession: null,
+    isSideAskClioTalkActive: () => false,
+    compressedConversationMemory: null,
+    lastAssistantText: "",
+    lastUserText: "",
+    messagesEl: null,
   })
 installTrBridge(context);;
-  vm.runInContext(source, context);
+  vm.runInContext(workingSessionRuntime, context);
   if (booted) context.settleWorkingSessionRestore();
   return {
     context,
@@ -500,7 +515,7 @@ test.assertNotIncludes(
   "no single global scene key survives the migration"
 );
 
-const migrationBlock = source.match(/async function migrateWorkingSessionStorage\(\)[\s\S]*?\n\}\n/)?.[0] || "";
+const migrationBlock = source.match(/async function migrateWorkingSessionStorage\(\)[^{]*\{[\s\S]*?\n\}\n/)?.[0] || "";
 test.assert(
   migrationBlock.indexOf("isValidWorkingSessionSnapshot(value)") < migrationBlock.indexOf("mutateBatch"),
   "every migrated scene is validated before the write"
@@ -526,7 +541,7 @@ test.assertIncludes(
   "flushPendingQuickDraftCommit",
   "switchProject still flushes the Draft Desk document first"
 );
-const switchBlock = switchProjectSource.match(/async function switchProject\(projectId, options = \{\}\)[\s\S]*?\n\}\n/)?.[0] || "";
+const switchBlock = switchProjectSource.match(/async function switchProject\([^)]*\)[^{]*\{[\s\S]*?\n\}\n/)?.[0] || "";
 test.assert(
   switchBlock.indexOf("flushWorkingSessionCommit") < switchBlock.indexOf("parkConversationInProject"),
   "the Working Session flush precedes the conversation park and ownership switch"

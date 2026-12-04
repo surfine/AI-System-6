@@ -57,6 +57,13 @@ function sharedCloudBudgetConfig() {
 }
 
 function sharedCloudConfigured() {
+  // Lazy so this module loads without cloud.js; the choice is cloud.js's.
+  return !!require("./cloud.js").sharedCloudProviderFromEnv();
+}
+
+// The cloud agent sandbox runs DeepSeek models only, so its shared allowance
+// needs the DeepSeek key whichever track answers the shared chat.
+function sharedDeepSeekConfigured() {
   return !!String(process.env.DEEPSEEK_API_KEY || "").trim();
 }
 
@@ -526,4 +533,5 @@ module.exports = {
   sharedCloudBudgetConfig,
   sharedCloudBudgetSummary,
   sharedCloudConfigured,
+  sharedDeepSeekConfigured,
 };

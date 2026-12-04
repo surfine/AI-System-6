@@ -7,7 +7,8 @@
 // production code; the wrapper behaviour below is app/core/config.js itself.
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest, read, readDictationPad } from "../helpers/feature-test-harness.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("dictation-clean");
 const context = vm.createContext({ window: {}, TextEncoder, setTimeout, clearTimeout })
@@ -210,23 +211,15 @@ function harness() {
 // C13 — the shared wrapper's defaults are unchanged, and dictation asks for
 // less without losing the integrity boundary.
 {
-  const configContext = vm.createContext({
-    window: {},
-    document: { documentElement: { classList: { add() {}, remove() {} } } },
-    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-    navigator: {},
-    console,
-    setTimeout,
-    clearTimeout,
-    TextEncoder,
-  })
-installTrBridge(configContext);;
-  vm.runInContext(read("app/core/config.js"), configContext);
+  // The wrapper is config.ts itself, on the booted desk.
+  const configDesk = await createAppBoot();
+  await configDesk.settleBoot();
+  const configContext = { window: configDesk.window, withMarkdownModelMessages: (...args) => configDesk.window.withMarkdownModelMessages(...args) };
   const integrity = { hasIntegrityInstruction: () => false, instruction: () => "INTEGRITY" };
   const humanizer = { hasHumanizerInstruction: () => false, instruction: () => "HUMANIZER" };
   configContext.window.AISystem6SystemIntegrity = integrity;
   configContext.window.AISystem6Humanizer = humanizer;
-  const wrapper = configContext.window.withMarkdownModelMessages;
+  const wrapper = configContext.withMarkdownModelMessages;
   const plain = wrapper([{ role: "user", content: "x" }]).map((message) => message.content).join("|");
   test.assert(plain.includes("Markdown"), "C13: the default call keeps the Markdown instruction");
   test.assert(plain.includes("HUMANIZER"), "C13: the default call keeps the Humanizer");
@@ -236,7 +229,7 @@ installTrBridge(configContext);;
   test.assert(!dictation.includes("HUMANIZER"), "C13: dictation asks for no Humanizer");
   test.assert(!dictation.includes("Markdown"), "C13: dictation asks for no Markdown-only rule");
   test.assert(dictation.includes("INTEGRITY"), "C13: dictation keeps the integrity boundary");
-  const pad = read("app/features/dictation-pad.js");
+  const pad = readDictationPad();
   test.assert(/withMarkdownModelMessages\(messages, \{ markdown: false, humanizer: false \}\)/.test(pad),
     "C13: the pad is the caller that asks for it");
   // The task's own budget, front and back: a long transcript is not pressed

@@ -14,7 +14,7 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
-import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
+import { installDeskStateBridge, runDeskModules } from "../helpers/desk-state-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("desktop-maintenance");
@@ -93,12 +93,6 @@ test.assertIncludes(translations, "view_repair_report", "the notification offers
 test.assertIncludes(maintenance, 'actionLabelKey: "view_repair_report",', "the repair notification labels its button from a key");
 test.assertNotMatches(maintenance, /actionLabel: t\(/, "no repair notification freezes a rendered button label");
 
-const runDesktopMaintenanceDeclarations = maintenance.match(/^async function runDesktopMaintenance\s*\(/gm) || [];
-test.assert(
-  runDesktopMaintenanceDeclarations.length === 1,
-  "desktop-maintenance.js declares runDesktopMaintenance exactly once (shared top-level scope)"
-);
-
 test.assertIncludes(config, "function scheduleDesktopMaintenance", "one invisible scheduler loads the lazy engine");
 test.assertIncludes(boot, 'scheduleDesktopMaintenance("boot")', "boot schedules a deferred sweep after the app is ready");
 test.assertIncludes(desktopRuntime, 'scheduleDesktopMaintenance("project")', "project switches trigger a quiet sweep");
@@ -115,7 +109,7 @@ const projectId = "project-1";
 const snapshotKey = "desktopMaintenanceSnapshots:v1";
 const repairKey = "desktopMaintenanceRepairs:v1";
 
-function createMaintenanceHarness(state = {}) {
+async function createMaintenanceHarness(state = {}) {
   const keyval = new Map();
   const keyvalWriteOrder = [];
   const failedWriteKeys = new Set();
@@ -170,7 +164,7 @@ installTrBridge(context);;
   collectionNames.forEach((name) => {
     context[name] = (state[name] || []).map((record) => structuredClone(record));
   });
-  vm.runInContext(maintenance, context);
+  await runDeskModules(context, ["app/core/desktop-maintenance.ts"]);
   return {
     context,
     keyval,
@@ -190,8 +184,8 @@ installTrBridge(context);;
   };
 }
 
-function reloadFrom(harness) {
-  const next = createMaintenanceHarness(harness.persistedDesk);
+async function reloadFrom(harness) {
+  const next = await createMaintenanceHarness(harness.persistedDesk);
   for (const [key, value] of harness.keyval) next.keyval.set(key, structuredClone(value));
   return next;
 }
@@ -222,7 +216,7 @@ function brokenDeskState() {
 
 // ---- Runtime: runNow repairs a broken desk through the public facade -------
 
-const brokenHarness = createMaintenanceHarness(brokenDeskState());
+const brokenHarness = await createMaintenanceHarness(brokenDeskState());
 const brokenContext = brokenHarness.context;
 const brokenCalls = brokenHarness.calls;
 await brokenHarness.runNow();
@@ -296,7 +290,7 @@ test.assert(
   "a successful repair run notifies through the Notification Center"
 );
 
-const secondRunHarness = reloadFrom(brokenHarness);
+const secondRunHarness = await reloadFrom(brokenHarness);
 await secondRunHarness.runNow();
 test.assert(
   secondRunHarness.calls.saves === 0,
@@ -335,7 +329,7 @@ const typedState = {
   trashItems: [],
 };
 
-const typedHarness = createMaintenanceHarness(typedState);
+const typedHarness = await createMaintenanceHarness(typedState);
 const typedContext = typedHarness.context;
 const typedPlan = typedContext.window.AISystem6DesktopMaintenance.plan(projectId);
 test.assert(
@@ -409,7 +403,7 @@ test.assert(
 // ---- Runtime: snapshot / persist / record failure semantics ----------------
 
 // (a) Snapshot write failure: nothing may be repaired or saved.
-const snapshotFailHarness = createMaintenanceHarness(brokenDeskState());
+const snapshotFailHarness = await createMaintenanceHarness(brokenDeskState());
 snapshotFailHarness.failWriteKey(snapshotKey);
 await snapshotFailHarness.runNow();
 test.assert(
@@ -428,7 +422,7 @@ test.assert(
 );
 
 // (b) Desk-state write failure: the in-memory apply must be rolled back.
-const saveFailHarness = createMaintenanceHarness(brokenDeskState());
+const saveFailHarness = await createMaintenanceHarness(brokenDeskState());
 saveFailHarness.failNextSave();
 await saveFailHarness.runNow();
 const saveFailedFile = saveFailHarness.context.chatFiles.find((entry) => entry.id === "file-1");
@@ -452,7 +446,7 @@ test.assert(
 
 // (c) Repair Record write failure: the saved project stays, an error
 // notification is left, and no fake success is claimed.
-const recordFailHarness = createMaintenanceHarness(brokenDeskState());
+const recordFailHarness = await createMaintenanceHarness(brokenDeskState());
 recordFailHarness.failWriteKey(repairKey);
 await recordFailHarness.runNow();
 const recordFailedFile = recordFailHarness.context.chatFiles.find((entry) => entry.id === "file-1");
@@ -475,7 +469,7 @@ test.assert(
 
 // (c2) Pre-repair revision write failure: the repair must abort before any
 // repair is applied, and the user sees a failure notification.
-const revisionFailHarness = createMaintenanceHarness(brokenDeskState());
+const revisionFailHarness = await createMaintenanceHarness(brokenDeskState());
 revisionFailHarness.context.createDocumentRevision = async () => {
   throw new Error("forced revision write failure");
 };
@@ -495,7 +489,7 @@ test.assert(
 );
 
 // (d) Restore with a failed save: returns false and never notifies.
-const restoreFailHarness = createMaintenanceHarness(brokenDeskState());
+const restoreFailHarness = await createMaintenanceHarness(brokenDeskState());
 await restoreFailHarness.runNow();
 const restoredSnapshotId = restoreFailHarness.keyval.get(snapshotKey)[0].id;
 restoreFailHarness.failNextSave();
@@ -510,12 +504,12 @@ test.assert(
 );
 
 // (e) Reload persistence for restore: the restored content survives a reload.
-const restoreHarness = createMaintenanceHarness(brokenDeskState());
+const restoreHarness = await createMaintenanceHarness(brokenDeskState());
 await restoreHarness.runNow();
 const snapshotId = restoreHarness.keyval.get(snapshotKey)[0].id;
 const restored = await restoreHarness.restoreSnapshot(snapshotId);
 test.assert(restored === true, "a successful restore returns true");
-const restoredReload = reloadFrom(restoreHarness);
+const restoredReload = await reloadFrom(restoreHarness);
 test.assert(
   restoredReload.context.chatFiles.find((entry) => entry.id === "file-1").sourceDocumentId === "file-gone",
   "after a reload the restored snapshot content is still there"
@@ -523,7 +517,7 @@ test.assert(
 
 // ---- Receipt cap + dedupe --------------------------------------------------
 
-const capHarness = createMaintenanceHarness();
+const capHarness = await createMaintenanceHarness();
 const capRecord = {};
 for (let index = 0; index < 20; index += 1) {
   capHarness.context.appendRepairReceipt(capRecord, {

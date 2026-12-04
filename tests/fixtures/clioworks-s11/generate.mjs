@@ -6,6 +6,7 @@
 // byte-stable across runs on the same adm-zip version.
 import AdmZip from "adm-zip";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readSource } from "../../helpers/desk-source.mjs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -108,7 +109,7 @@ for (const [file, entries] of [["budget-s11.xlsx", xlsxEntries()], ["lossless-ne
 // ------------------------------------------------- slides-notes-comment-s11.pptx
 // Derived from the v4 creator-slides.pptx (speaker notes on both slides) by adding
 // one legacy comment on slide 1 (+ commentAuthors). Nothing else changes.
-const src = new AdmZip(readFileSync(join(root, "tests/fixtures/clioworks-v4/creator-slides.pptx")));
+const src = new AdmZip(readSource(join(root, "tests/fixtures/clioworks-v4/creator-slides.pptx")));
 const out = [];
 for (const e of src.getEntries()) {
   let data = e.getData();

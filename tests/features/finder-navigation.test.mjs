@@ -3,6 +3,7 @@
 // menu; it is not a decorative breadcrumb or a second mobile-only filesystem.
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { windowSource } from "../helpers/desk-source.mjs";
 
 const test = createFeatureTest("finder-navigation");
 const index = read("index.html");
@@ -29,18 +30,18 @@ const desktopIconColumn = index.match(/<section class="icon-column"[\s\S]*?<\/se
 const applicationsWindow = index.match(/<section class="window finder-window applications-window[\s\S]*?<\/section>/)?.[0] || "";
 const writingFlowPanel = index.match(/<section class="writing-spine-panel"[\s\S]*?<\/section>\s*<\/section>/)?.[0] || "";
 
-test.assertIncludes(windowManager, "const finderParentWindowNames = new Map([", "static Finder locations declare their real parents");
-test.assertIncludes(windowManager, "function finderFolderTrail(folderId)", "folder breadcrumbs retain real folder ids");
-test.assertIncludes(windowManager, "function navigateFinderFolderLocation(windowName, folderId", "path clicks drive the production folder selection");
-test.assertIncludes(windowManager, 'selectedFolderId = folderId || "all";', "the path bar shares Finder's canonical current-directory state");
+test.assertMatches(windowManager, /const finderParentWindowNames\b[^=\n]*= new Map\(\[/, "static Finder locations declare their real parents");
+test.assertMatches(windowManager, /function finderFolderTrail\(folderId\b/, "folder breadcrumbs retain real folder ids");
+test.assertMatches(windowManager, /function navigateFinderFolderLocation\(windowName\b[^,)]*, folderId\b/, "path clicks drive the production folder selection");
+test.assertMatches(windowManager, /assignSelectedFolderId\(\s*folderId \|\| "all"\)/, "the path bar shares Finder's canonical current-directory state");
 test.assertIncludes(windowManager, "folder.parentId || \"\"", "Back moves to the real parent folder before leaving the window");
-test.assertIncludes(windowManager, "async function navigateFinderUp(windowName)", "every Finder page has one parent-navigation path");
-test.assertIncludes(app, "const systemFolderPathDefinitions = new Map([", "System Folder subfolders are a declared tree, not a hidden mode flag");
+test.assertMatches(windowManager, /async function navigateFinderUp\(windowName\b/, "every Finder page has one parent-navigation path");
+test.assertMatches(app, /const systemFolderPathDefinitions\b[^=\n]*= new Map\b[^(\n]*\(\[/, "System Folder subfolders are a declared tree, not a hidden mode flag");
 test.assertIncludes(app, 'parentPath: "ai-prompts"', "each System Folder subfolder names its real parent");
-test.assertIncludes(app, "function systemFolderPathTrail(path = systemFinderPath)", "the System Folder path bar walks the same tree the user walked in");
+test.assertMatches(app, /function systemFolderPathTrail\(path\b[^)]*= systemFinderPath\)/, "the System Folder path bar walks the same tree the user walked in");
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run('window.AISystem6WindowManager.openWindow("finder"); navigateSystemFolderPath("");');
   for (let turn = 0; turn < 80; turn += 1) await Promise.resolve();
@@ -66,23 +67,23 @@ test.assertIncludes(app, "function systemFolderPathTrail(path = systemFinderPath
 }
 test.assertIncludes(windowManager, "navigateSystemFolderPath(definition.parentPath", "Back leaves a System Folder subfolder before leaving the window");
 test.assertIncludes(windowManager, "systemFolderPath: entry.path", "System Folder path segments carry a real directory, not a label");
-test.assertIncludes(windowManager, "function renderFinderNavigationBar(winOrName)", "all Finder windows reuse one navigation component");
+test.assertMatches(windowManager, /function renderFinderNavigationBar\(winOrName\b/, "all Finder windows reuse one navigation component");
 test.assertIncludes(windowManager, 'current.setAttribute("aria-current", "page")', "the current path segment is exposed accessibly");
-test.assertIncludes(windowManager, "const finderVolumeDefinitions = new Map([", "Finder owns one capability registry for every mounted volume");
+test.assertMatches(windowManager, /const finderVolumeDefinitions\b[^=\n]*= new Map\(\[/, "Finder owns one capability registry for every mounted volume");
 test.assertIncludes(windowManager, '["projects", {', "Project Hard Disk is registered as a Finder volume");
 test.assertIncludes(windowManager, '["textDisk", {', "File Floppy is registered as a Finder volume");
 test.assertIncludes(windowManager, '["projectCd", {', "Project CD is registered as a Finder volume");
-test.assertIncludes(windowManager, "function getFinderVolumeSelectedItem(windowName)", "volume items share one Finder selection adapter");
-test.assertIncludes(windowManager, "function getFinderVolumeCapabilities(windowName)", "File-menu availability comes from the current volume");
+test.assertMatches(windowManager, /function getFinderVolumeSelectedItem\(windowName\b/, "volume items share one Finder selection adapter");
+test.assertMatches(windowManager, /function getFinderVolumeCapabilities\(windowName\b/, "File-menu availability comes from the current volume");
 test.assertIncludes(windowManager, 'win.dataset.finderVolume = volume.kind;', "volume windows expose their real Finder semantics");
-test.assertIncludes(windowManager, "function replaceVisibleFinderLocation(targetWindowName)", "Finder navigation reuses one browser window");
+test.assertMatches(windowManager, /function replaceVisibleFinderLocation\(targetWindowName\b/, "Finder navigation reuses one browser window");
 test.assertIncludes(windowManager, 'win.classList.add("is-hidden");', "opening another Finder location retires the previous location");
 test.assertIncludes(windowManager, "placeWindowForExplicitLayout(win, finderReplacementFrame)", "desktop navigation preserves the current Finder frame");
 test.assertNotIncludes(writingStudioOwnerBlock, '"projects"', "Writing Studio cannot take Project Hard Disk ownership from Finder");
 test.assertNotIncludes(writingStudioOwnerBlock, '"projectCd"', "Writing Studio cannot take Project CD ownership from Finder");
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     chatFolders.push({ id: "pd-nav", name: "Chapter One", parentId: null, projectId: activeProjectId });
@@ -100,8 +101,8 @@ test.assertNotIncludes(writingStudioOwnerBlock, '"projectCd"', "Writing Studio c
   );
 }
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     projects.length = 0;
@@ -128,8 +129,8 @@ test.assertIncludes(app, 'action: "open-text-disk"', "the File Floppy entry open
 test.assertNotIncludes(startupDiskBlock, 'action: "open-documents"', "Startup Disk does not duplicate Project Hard Disk through a Documents alias");
 test.assertNotIncludes(startupDiskBlock, 'action: "open-import-utility"', "Startup Disk keeps file import as a Project Hard Disk command, not a second app");
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     const now = "2026-11-20T00:00:00.000Z";
@@ -155,26 +156,30 @@ test.assertNotIncludes(startupDiskBlock, 'action: "open-import-utility"', "Start
 test.assertNotIncludes(projectDisk, "function getProjectSystemFinderItems()", "Project Hard Disk no longer injects virtual media and ClioTalk folder substitutes");
 {
   // Mounting and ejecting both repaint the Finder root that shows the volume.
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
+  // The Finder root is redrawn when the floppy comes and goes: every node of the window is marked,
+  // and a redraw shows as nodes nobody marked.
+  vmw.run(`window.AISystem6WindowManager.getWindow("disk").classList.remove("is-hidden"); renderStaticFinderWindow("disk");`);
+  const markRoot = () => vmw.run('window.AISystem6WindowManager.getWindow("disk").querySelectorAll("*").forEach((node) => { node.__probe = 1; })');
+  const redrawn = () => vmw.run('[...window.AISystem6WindowManager.getWindow("disk").querySelectorAll("*")].filter((node) => !node.__probe).length > 0');
+  markRoot();
+  test.assert(redrawn() === false, "the Finder root stands as it is until something changes");
   vmw.run(`
-    window.AISystem6WindowManager.getWindow("disk").classList.remove("is-hidden");
-    window.__finderRefreshes = [];
-    window.__realRenderStaticFinderWindow = renderStaticFinderWindow;
-    renderStaticFinderWindow = (name) => { window.__finderRefreshes.push(String(name)); return window.__realRenderStaticFinderWindow(name); };
     isProjectMounted = true;
     Object.assign(mountedTextDisk, { projectId: activeProjectId, files: ["notes.md"], fileBodies: { "notes.md": "plain notes" } });
     ragChunks.push({ id: "c-nav", projectId: activeProjectId, source: "notes.md", text: "plain notes", fromProjectReference: false });
     renderMountedTextDisk();
   `);
   test.assert(
-    vmw.run('window.__finderRefreshes.includes("disk")') === true,
+    redrawn() === true,
     "mounting a floppy refreshes the same Finder root",
   );
-  vmw.run("window.__finderRefreshes.length = 0; AISystem6Floppy.ejectTextDisk();");
+  markRoot();
+  vmw.run("AISystem6Floppy.ejectTextDisk();");
   test.assert(
-    vmw.run('window.__finderRefreshes.includes("disk")') === true
+    redrawn() === true
       && vmw.run("mountedTextDiskEl.hidden") === true,
     "ejecting a floppy refreshes the same Finder root",
   );
@@ -184,8 +189,8 @@ test.assertMatches(desktopRuntime, /if \(activeName === "textDisk"\)[\s\S]*eject
 {
   // Print Directory prints a mounted File Floppy and the Project CD, not only folders. Driven on the
   // booted desk through its own entry point with each volume in front.
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   await vmw.run("AISystem6LazyLoader.ensurePrintDirectoryModule()");
   vmw.run(`
@@ -252,13 +257,14 @@ test.assertIncludes(zh, 'print_directory: "打印目录",', "Chinese Print Direc
     "the File Floppy carries its write-through verb",
   );
   // A verb that cannot act is genuinely disabled, not just dimmed.
-  vmw.run('window.__realAvailability = getActionAvailability; getActionAvailability = () => ({ "add-text-disk-project": false });');
+  // (with nothing from the floppy in the project's index, the desk does not allow the action)
+  vmw.run("isProjectMounted = true; mountedTextDisk.projectId = null; ragChunks.length = 0;");
   await showTextDisk(vmw, null);
   test.assert(verbs()[0][2] === true, "a Get Info verb that cannot act is genuinely disabled, not just dimmed");
-  vmw.run('getActionAvailability = () => ({ "add-text-disk-project": true });');
+  vmw.run(`mountedTextDisk.projectId = activeProjectId; ragChunks.push({ id: "c-verb", projectId: activeProjectId, source: "notes.md", text: "mounted body", fromProjectReference: false });`);
   await showTextDisk(vmw, null);
   test.assert(verbs()[0][2] === false, "and it is live when the desk allows the action");
-  vmw.run("getActionAvailability = window.__realAvailability;");
+  vmw.run("ragChunks.length = 0;");
   await showProjectCd(vmw);
   const cdVerbs = verbs();
   test.assert(cdVerbs.length === 4, "a burned Project CD item declares exactly its four verbs");
@@ -289,7 +295,7 @@ test.assertMatches(actions, /"print-project-cd-item": \(\) => (?:window\.AISyste
 // The Trash is a Finder object: Get Info must answer for it and for what is
 // inside it, and must never call a thrown-away file "Saved on Project Hard Disk".
 test.assertIncludes(desktopRuntime, "function getTrashRootFinderItem()", "the Trash itself is a Get Info object");
-test.assertIncludes(desktopRuntime, "function getTrashItemFinderItem(item)", "a trashed object is a Get Info object");
+test.assertMatches(desktopRuntime, /function getTrashItemFinderItem\(item\b/, "a trashed object is a Get Info object");
 test.assertIncludes(desktopRuntime, 'name === "trash"', "Get Info reads the Trash window's own selection");
 test.assertIncludes(desktopRuntime, 'kindLabel: tr("kind_in_trash", originalKind)', "a trashed object keeps its original kind");
 test.assertIncludes(en, 'durable_trash: "In Trash, not yet removed"', "English states the Trash durability honestly");
@@ -318,10 +324,10 @@ test.assertIncludes(desktopIconColumn, 'id="active-project-drop-target"', "the m
 test.assertIncludes(desktopIconColumn, 'id="desktop-project-cd"', "a burned Project CD can join the current desktop working set");
 test.assertMatches(projectDisk, /currentProjectIcon\?\.classList\.remove\("is-hidden"\)[\s\S]*project[\s\S]*currentProjectIcon\.dataset\.dropTarget = "project"[\s\S]*delete currentProjectIcon\.dataset\.dropTarget/, "one Project Hard Disk icon stays visible and becomes a drop target only while mounted");
 test.assertIncludes(projectDisk, "scheduleWorkingSessionSave();", "shading Writing Flow updates the resumable session");
-test.assertIncludes(exportImport, "desktopProjectCdEl.hidden = !hasVisibleItems;", "Project CD media state remains independent from workspace visibility");
+test.assertIncludes(windowSource("app/windows/project-cd.js"), "desktopProjectCdEl.hidden = !hasVisibleItems;", "Project CD media state remains independent from workspace visibility");
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     isProjectMounted = true;
@@ -354,8 +360,8 @@ test.assertIncludes(writingFlowPanel, 'data-action="open-text-disk"', "the inser
   // Before a floppy is mounted Writing Flow offers the insertion action; once
   // it is mounted the desktop volume is the one door and the action steps
   // aside. Driven through the window's own render, not the assignment line.
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     isProjectMounted = false;

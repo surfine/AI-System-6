@@ -13,6 +13,7 @@
 // decrease-only ratchet, like the liquid-glass twins: the debt here is real and
 // pre-existing, and the gate exists so it can only get smaller.
 import { readdirSync, readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
 import { createFeatureTest, desktopRoot, read } from "../helpers/feature-test-harness.mjs";
 
@@ -21,7 +22,7 @@ const html = read("index.html");
 const styleDir = join(desktopRoot, "styles");
 const css = readdirSync(styleDir)
   .filter((name) => name.endsWith(".css"))
-  .map((name) => readFileSync(join(styleDir, name), "utf8"))
+  .map((name) => readSource(join(styleDir, name), "utf8"))
   .join("\n");
 
 const hiddenClasses = new Set();

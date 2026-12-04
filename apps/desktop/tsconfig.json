@@ -1,0 +1,40 @@
+{
+  "//": [
+    "The desk as a TypeScript project (internal/plans/DESK-TS-PREACT-MIGRATION-2026-12-02.md).",
+    "strict and noUncheckedIndexedAccess as before. noImplicitAny is off for now: as JavaScript under checkJs the desk was never asked for parameter types, and turning it on reports ~3,000 implicit anys that M3 removes file by file (then it goes on).",
+    "Errors are held by tooling/desk-ts/verify-desk-tsc.mjs: a per-file ledger that only falls; a file at 0 stays at 0."
+  ],
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": [
+      "DOM",
+      "DOM.Iterable",
+      "ES2023"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "strict": true,
+    "noImplicitAny": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "types": [],
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "exactOptionalPropertyTypes": false,
+    "noImplicitOverride": false,
+    "verbatimModuleSyntax": false,
+    "isolatedModules": false
+  },
+  "include": [
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    "app.ts",
+    "types/**/*.d.ts"
+  ],
+  "exclude": [
+    "app/vendor/**",
+    "chunks/**"
+  ]
+}

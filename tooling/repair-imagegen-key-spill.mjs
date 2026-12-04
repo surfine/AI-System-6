@@ -14,6 +14,7 @@
 // mass sits inside the subject, while every spill pixel touches transparency.
 // So a key-green run that borders the alpha edge is spill and is repainted
 // from its own neighbourhood; interior green is never touched.
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,7 +61,7 @@ function neighbourColor(data, width, height, x, y) {
 }
 
 async function repairFile(path) {
-  const image = await loadImage(readFileSync(path));
+  const image = await loadImage(readSource(path));
   const { width, height } = image;
   const canvas = createCanvas(width, height);
   const context = canvas.getContext("2d");
@@ -91,7 +92,7 @@ let pixels = 0;
 const offenders = [];
 for (const target of TARGETS) {
   const directory = join(root, target);
-  if (!existsSync(directory)) continue;
+  if (!sourceExists(directory)) continue;
   for (const name of readdirSync(directory).filter((entry) => entry.endsWith(".png"))) {
     const repaired = await repairFile(join(directory, name));
     if (!repaired) continue;

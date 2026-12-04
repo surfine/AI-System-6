@@ -5,6 +5,7 @@
 // keeps its semantic identity while every appearance owns an era translation.
 // Runtime coverage and historical review are intentionally shown as separate
 // facts; technically accepted artwork may still be historically pending.
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,7 +16,7 @@ const require = createRequire(import.meta.url);
 const { createCanvas, loadImage } = require("canvas");
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const desktopRoot = join(root, "apps", "desktop");
-const continuity = JSON.parse(readFileSync(join(root, "apps/desktop/assets/themes/icon-system-continuity.json"), "utf8"));
+const continuity = JSON.parse(readSource(join(root, "apps/desktop/assets/themes/icon-system-continuity.json"), "utf8"));
 const draftDir = join(root, "internal/evidence/drafts/era-icons");
 mkdirSync(draftDir, { recursive: true });
 
@@ -40,7 +41,7 @@ const familyCache = new Map();
 function family(theme) {
   if (!familyCache.has(theme.id)) {
     const path = join(root, "apps/desktop/assets/themes", theme.dir, theme.family);
-    familyCache.set(theme.id, existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null);
+    familyCache.set(theme.id, sourceExists(path) ? JSON.parse(readSource(path, "utf8")) : null);
   }
   return familyCache.get(theme.id);
 }
@@ -54,21 +55,21 @@ function resolve(theme, id) {
   const familyFile = entry?.sizes?.[32] || entry?.sizes?.["32"];
   if (familyFile) {
     const relative = ["assets/themes", theme.dir, theme.familyBase, familyFile].filter(Boolean).join("/");
-    if (existsSync(join(desktopRoot, relative))) return { path: relative, runtimeMapped, historicalStatus };
+    if (sourceExists(join(desktopRoot, relative))) return { path: relative, runtimeMapped, historicalStatus };
   }
   for (const size of theme.sizes) {
     if (runtimeMapped) {
       // Liquid Glass writes one file per appearance; the board shows Default.
       const appearance = `assets/themes/${theme.dir}/icons/${id}-${size}-default.png`;
-      if (existsSync(join(desktopRoot, appearance))) return { path: appearance, runtimeMapped: true, historicalStatus };
+      if (sourceExists(join(desktopRoot, appearance))) return { path: appearance, runtimeMapped: true, historicalStatus };
       const png = `assets/themes/${theme.dir}/icons/${id}-${size}.png`;
-      if (existsSync(join(desktopRoot, png))) return { path: png, runtimeMapped: true, historicalStatus };
+      if (sourceExists(join(desktopRoot, png))) return { path: png, runtimeMapped: true, historicalStatus };
       const svg = `assets/themes/${theme.dir}/icons/${id}-${size}.svg`;
-      if (existsSync(join(desktopRoot, svg))) return { path: svg, runtimeMapped: true, historicalStatus };
+      if (sourceExists(join(desktopRoot, svg))) return { path: svg, runtimeMapped: true, historicalStatus };
     }
     const stem = FALLBACK_STEMS[id]?.[theme.id] || id;
     const fallback = `assets/themes/${theme.dir}/${stem}-${size}.svg`;
-    if (existsSync(join(desktopRoot, fallback))) return { path: fallback, runtimeMapped: false, historicalStatus: "pending" };
+    if (sourceExists(join(desktopRoot, fallback))) return { path: fallback, runtimeMapped: false, historicalStatus: "pending" };
   }
   return null;
 }

@@ -21,13 +21,14 @@
 // block asserts that path and that such a row adopts nothing.
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { loadScripts, makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
-import { createQuireEditorVm } from "../helpers/quire-editor-vm.mjs";
+import { createQuireEditorVm, loadDeskScripts } from "../helpers/quire-editor-vm.mjs";
 
 const test = createFeatureTest("clioworks-genoffice-compare");
 process.env.TZ = "UTC"; // the codec reads local clock fields (zip stamps)
-const DOCX = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx")));
+const DOCX = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx")));
 
 /* Two documents the vendored codec itself writes (n13a's buildSample road):
  * paragraphs, one 2×2 table with one-paragraph cells, everything a compare
@@ -65,13 +66,13 @@ const run = async () => {
   {
     const ctx = makeContext();
     ctx.t = (key, ...args) => (args.length ? `${key}:${args.join("|")}` : key);
-    loadScripts(ctx, [
+    await loadDeskScripts(ctx, [
       "app/vendor/clioworks-v3/quire-adapter.js",
       "app/vendor/clioworks-v3/quire-review.js",
       "app/core/word-diff.js",
       "app/features/clio-write-compare.js",
       "app/features/clio-write.js",
-    ]);
+    ], loadScripts);
     const compare = ctx.AISystem6ClioWriteCompare;
     const review = ctx.ClioWorksQuireReview;
     const bytes = await vm.runInContext(BUILD_TWO, ctx);

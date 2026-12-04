@@ -6,7 +6,8 @@
  * Surfaces covered:
  *   - package.json version (npm identity)
  *   - build-info.json build stamp
- *   - app/generated/build-info.js (browser runtime global)
+ *   - app/generated/build-info.ts (browser runtime global; the build compiles
+ *     it to chunks/head/build-info.js, the script index.html loads)
  *   - app/generated/build-info.json (server /api/version + native shell)
  *   - index.html ?v= cache-busters (CSS/JS/build-info assets)
  *   - app/core/config.js fallback discipline (no invented release numbers)
@@ -25,6 +26,7 @@
  *   node tooling/verify-version-consistency.mjs [--root DIR] [--no-server]
  */
 
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -62,13 +64,13 @@ function warn(message) {
 }
 
 function assertFile(relativePath) {
-  if (existsSync(join(root, relativePath))) ok(`${relativePath} present`);
+  if (sourceExists(join(root, relativePath))) ok(`${relativePath} present`);
   else fail(`${relativePath} missing`);
 }
 
 function readJson(relativePath) {
   try {
-    return JSON.parse(readFileSync(join(root, relativePath), "utf8"));
+    return JSON.parse(readSource(join(root, relativePath), "utf8"));
   } catch (error) {
     fail(`could not read ${relativePath}: ${error.message}`);
     return {};
@@ -77,7 +79,7 @@ function readJson(relativePath) {
 
 function readText(relativePath) {
   try {
-    return readFileSync(join(root, relativePath), "utf8");
+    return readSource(join(root, relativePath), "utf8");
   } catch (error) {
     fail(`could not read ${relativePath}: ${error.message}`);
     return "";
@@ -122,11 +124,11 @@ async function fetchJson(url, timeoutMs = 15000) {
 }
 
 const generatedJson = readJson("apps/desktop/app/generated/build-info.json");
-const generatedJs = readText("apps/desktop/app/generated/build-info.js");
+const generatedJs = readText("apps/desktop/app/generated/build-info.ts");
 const pkg = readJson("package.json");
 const buildInfo = readJson("build-info.json");
 
-assertFile("apps/desktop/app/generated/build-info.js");
+assertFile("apps/desktop/app/generated/build-info.ts");
 assertFile("apps/desktop/app/generated/build-info.json");
 assertFile("apps/desktop/index.html");
 assertFile("apps/desktop/app/core/config.js");
@@ -186,11 +188,11 @@ if (buildInfo.build && generatedJson.build === buildInfo.build) {
 // a stale line is worse than none, so the gate refuses any remnant.
 for (const relative of ["README.md", "README.zh-CN.md"]) {
   const file = join(root, relative);
-  if (!existsSync(file)) {
+  if (!sourceExists(file)) {
     fail(`${relative} is missing`);
     continue;
   }
-  const leftover = findStatusLine(readFileSync(file, "utf8"));
+  const leftover = findStatusLine(readSource(file, "utf8"));
   if (leftover === null) {
     ok(`${relative} carries no status line (retired; the shields row names the release)`);
   } else {
@@ -216,8 +218,8 @@ if (pipelineSourceCommit) {
 }
 
 const indexSource = readText("apps/desktop/index.html");
-const buildInfoTag = `<script src="app/generated/build-info.js?v=${generatedJson.build}"`;
-const bundleTag = `<script src="app.bundle.js?v=${generatedJson.build}"`;
+const buildInfoTag = `<script src="chunks/head/build-info.js?v=${generatedJson.build}"`;
+const bundleTag = `<script type="module" src="app.bundle.js?v=${generatedJson.build}"`;
 const cssTag = `<link rel="stylesheet" href="styles.bundle.css?v=${generatedJson.build}"`;
 if (
   indexSource.includes(buildInfoTag) &&
@@ -240,7 +242,7 @@ if (
 ) {
   ok("index.html loads build-info.js before app.bundle.js");
 } else {
-  fail("index.html must load app/generated/build-info.js before app.bundle.js");
+  fail("index.html must load chunks/head/build-info.js before app.bundle.js");
 }
 
 const strayCacheBusters = [...indexSource.matchAll(/\?v=[^"'\\s]+/g)]
@@ -296,10 +298,10 @@ if (!pkg.macPackagedAssets) {
   // The public source snapshot intentionally drops the packaging surface;
   // the pkg asset contract only applies to a tree that packages.
   ok("no mac packaging surface in this tree");
-} else if (pkgAssets.has("apps/desktop/app/generated/*.js")) {
-  ok("packaged assets include apps/desktop/app/generated/*.js");
+} else if (pkgAssets.has("apps/desktop/chunks/**/*")) {
+  ok("packaged assets include apps/desktop/chunks/**/* (the desk chunks and the head scripts, build-info among them)");
 } else {
-  fail("packaged assets missing apps/desktop/app/generated/*.js (packaged app would 404 build-info)");
+  fail("packaged assets missing apps/desktop/chunks/**/* (packaged app would 404 the desk chunks and build-info)");
 }
 
 if (!skipServerCheck) {

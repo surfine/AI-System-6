@@ -57,7 +57,7 @@ test.assertMatches(
 );
 test.assertMatches(
   persistence,
-  /function broadcastWorkingText\(project\)[\s\S]*?questionSheet[\s\S]*?outline[\s\S]*?drafts/,
+  /function broadcastWorkingText\(project\s*\)[\s\S]*?questionSheet[\s\S]*?outline[\s\S]*?drafts/,
   "the payload carries the whole working text, not one surface",
 );
 // The bug this cost an hour: a channel opened by the first send leaves exactly
@@ -83,7 +83,7 @@ test.assertIncludes(persistence, "applyingMirroredText", "the repaint's own inpu
 // committed never becomes a version at all.
 test.assertMatches(
   persistence,
-  /function applyMirroredWorkingText\(message\) \{[\s\S]{0,500}?applyDeskRecordChanges\(\{ changes: \[\{ key: "projects", id: project\.id \}\], deletes: \[\] \}\)/,
+  /function applyMirroredWorkingText\(message\s*\)\s*\{[\s\S]{0,500}?applyDeskRecordChanges\(\{ changes: \[\{ key: "projects", id: project\.id \}\], deletes: \[\] \}\)/,
   "the mirror refreshes from the stored record instead of assigning the message's text",
 );
 test.assertNotMatches(

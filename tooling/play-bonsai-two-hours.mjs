@@ -28,6 +28,7 @@
 //        [--compare] [--json <path>] [--quiet]
 // Exit 0 when every check holds, 1 otherwise. No browser, no DOM.
 
+import { readSource } from "./lib/desk-source.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -44,7 +45,7 @@ export function loadSim() {
   const previous = globalThis.window;
   globalThis.window = {};
   try {
-    (0, eval)(fs.readFileSync(path.join(root, "apps/desktop/apps/bonsai-city/shared/bonsai-city-sim.js"), "utf8"));
+    (0, eval)(readSource(path.join(root, "apps/desktop/apps/bonsai-city/shared/bonsai-city-sim.js"), "utf8"));
     return globalThis.window.BonsaiSim;
   } finally {
     if (previous === undefined) delete globalThis.window; else globalThis.window = previous;
@@ -52,7 +53,7 @@ export function loadSim() {
 }
 export function loadSimInVm() {
   const context = vm.createContext({ window: {}, crypto: webcrypto, TextEncoder });
-  vm.runInContext(fs.readFileSync(path.join(root, "apps/desktop/apps/bonsai-city/shared/bonsai-city-sim.js"), "utf8"), context);
+  vm.runInContext(readSource(path.join(root, "apps/desktop/apps/bonsai-city/shared/bonsai-city-sim.js"), "utf8"), context);
   return context.window.BonsaiSim;
 }
 

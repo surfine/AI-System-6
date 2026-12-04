@@ -11,7 +11,7 @@
 // the field the same element, unwritten, focused, with text, caret and
 // composition intact: the info pane's rebuild (renderClioProjectInfo,
 // info.replaceChildren) is held while a field in it composes and runs when it
-// loses focus (holdForComposition, packages/desk-islands/src/composition.ts).
+// loses focus (holdForComposition, apps/desktop/app/windows/composition.ts).
 
 import { bootApp, createProject, dismissGuide, openWindow } from "./helpers.mjs";
 import { composeThroughRepaint, runContract } from "./ime-contract.mjs";

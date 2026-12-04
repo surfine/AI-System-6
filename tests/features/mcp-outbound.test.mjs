@@ -13,6 +13,7 @@
 //                answer into results, and every answer's landing place is
 //                the File Floppy.
 
+import { loadDeskScripts } from "../helpers/desk-source.mjs"; // first: it and the harness import each other
 import http from "node:http";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import net from "node:net";
@@ -184,9 +185,9 @@ try {
 const source = read("apps/desktop/app/features/mcp-servers.js");
 const context = { window: {}, t: (key, ...args) => `${key}:${args.join(",")}`, document: { getElementById: () => null } };
 context.window = context;
-vm.createContext(context)
-installTrBridge(context);;
-vm.runInContext(source, context, { filename: "mcp-servers.js" });
+vm.createContext(context);
+installTrBridge(context);
+await loadDeskScripts(context, ["app/features/mcp-servers.js"]);
 const page = context.window.AISystem6McpServers;
 test.assert(typeof page?.searchArgumentsFor === "function", "the outbound module installs without a DOM");
 
@@ -208,7 +209,7 @@ test.assert(page.serverNameFromProvider("mcp:Local tools") === "Local tools" && 
 // --- Wiring -----------------------------------------------------------------
 
 test.assertIncludes(read("tooling/runtime-manifest.mjs"), '"app/features/mcp-servers.js"', "the outbound module is in the manifest");
-test.assertIncludes(read("apps/desktop/app/core/config.js"), 'createLazyModuleLoader("AISystem6McpServers", ["app/islands/desk-islands.js", "app/features/mcp-servers.js", "app/features/chooser-book.js"], false, ["styles.chooser-book.css"])', "a loader names it");
+test.assertIncludes(read("apps/desktop/app/core/config.js"), 'createLazyModuleLoader("AISystem6McpServers", ["app/windows/index.js", "app/features/mcp-servers.js", "app/features/chooser-book.js"], false, ["styles.chooser-book.css"])', "a loader names it");
 test.assertIncludes(read("apps/desktop/app/core/window-registry.js"), "ensureMcpServersModule()", "Chooser loads it");
 const html = read("apps/desktop/index.html");
 // Chooser server list / add server: behaviour in chooser-book.test.mjs.

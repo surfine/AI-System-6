@@ -14,7 +14,8 @@
 // counts word-boundary references, so it can over-count a same-named local
 // variable; the budget absorbs that until a migration clears it.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readSource } from "./lib/desk-source.mjs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { transformSync } from "esbuild";
 import { repositoryRoot } from "./lib/paths.mjs";
@@ -23,7 +24,7 @@ import { countBareReferences, countFreeReferences, namespaceMembers, topLevelDec
 const APP_ROOT = join(repositoryRoot, "apps", "desktop", "app");
 const BUDGET_FILE = join(repositoryRoot, "tooling", "imports-budget.json");
 
-const budget = JSON.parse(readFileSync(BUDGET_FILE, "utf8"));
+const budget = JSON.parse(readSource(BUDGET_FILE, "utf8"));
 const seams = Array.isArray(budget.seams) ? budget.seams : [];
 const allowlist = Array.isArray(budget.allowlist) ? budget.allowlist : [];
 
@@ -80,7 +81,7 @@ function countName(source, name) {
   return (source.match(pattern) || []).length;
 }
 
-// The TypeScript window sources (packages/desk-islands) are read as the
+// The TypeScript window sources (apps/desktop/app/windows) are read as the
 // JavaScript esbuild makes of them, so the token count and the namespace
 // parse below see them the way they see a classic script: types gone, JSX as
 // calls, every name where the bundle will have it.
@@ -93,17 +94,17 @@ function relative(path) {
   return path.slice(repositoryRoot.length + 1);
 }
 
-const files = walk(APP_ROOT).map((path) => ({ path, raw: readFileSync(path, "utf8"), text: stripNoise(readFileSync(path, "utf8")) }));
+const files = walk(APP_ROOT).map((path) => ({ path, raw: readSource(path, "utf8"), text: stripNoise(readSource(path, "utf8")) }));
 // A seam may declare extra source roots (the TypeScript island sources count
 // their own t() call sites; the generated island bundles stay out of the gate).
 const sourceFiles = (scan) => scan.flatMap((dir) => walk(join(repositoryRoot, dir), [], [".js", ".ts", ".tsx"]))
-  .map((path) => ({ path, raw: scriptOf(path, readFileSync(path, "utf8")), text: stripNoise(readFileSync(path, "utf8")) }));
+  .map((path) => ({ path, raw: scriptOf(path, readSource(path, "utf8")), text: stripNoise(readSource(path, "utf8")) }));
 // The desk entry point is a classic script outside app/ and calls the same
 // coordination seams; it is part of the surface this gate counts.
 files.push({
   path: join(repositoryRoot, "apps", "desktop", "app.js"),
-  raw: readFileSync(join(repositoryRoot, "apps", "desktop", "app.js"), "utf8"),
-  text: stripNoise(readFileSync(join(repositoryRoot, "apps", "desktop", "app.js"), "utf8")),
+  raw: readSource(join(repositoryRoot, "apps", "desktop", "app.js"), "utf8"),
+  text: stripNoise(readSource(join(repositoryRoot, "apps", "desktop", "app.js"), "utf8")),
 });
 const defining = (path) => relative(path);
 
@@ -114,8 +115,8 @@ let totalAllow = 0;
 
 for (const seam of seams) {
   const filePath = join(repositoryRoot, seam.file);
-  const raw = readFileSync(filePath, "utf8");
-  const namespacePattern = new RegExp(String.raw`(?:window|global|\(window\))\.${seam.namespace}\s*=`, "g");
+  const raw = readSource(filePath, "utf8");
+  const namespacePattern = new RegExp(String.raw`(?:window|global|\(window\s*\))\.${seam.namespace}\s*=`, "g");
   const definitions = (raw.match(namespacePattern) || []).length;
   if (definitions !== 1) {
     failures.push(`${seam.id}: window.${seam.namespace} must be defined exactly once in ${seam.file} (found ${definitions})`);
@@ -142,10 +143,13 @@ for (const seam of seams) {
   // `window` or declares it at top level (a classic script's top-level function,
   // class, var, let and const are visible to every later script): the module
   // keeps it private by wrapping its body, and only the namespace is public.
-  // A seam whose namespace is defined in TypeScript (packages/desk-islands)
+  // A seam whose namespace is defined in TypeScript (apps/desktop/app/windows)
   // has no classic top level: its bundle is an IIFE, so only the namespace
   // assignment is public.
-  const declaredAtTopLevel = seam.file.endsWith(".ts") ? 0 : topLevelDeclarations(raw).filter(({ name }) => (seam.legacy || []).includes(name)).length;
+  // A desk `.js` path whose `.ts` file now stands beside it is an ES module too
+  // (its top level is module scope, not the page's global scope).
+  const isModule = seam.file.endsWith(".ts") || (seam.file.endsWith(".js") && existsSync(`${filePath.slice(0, -3)}.ts`));
+  const declaredAtTopLevel = isModule ? 0 : topLevelDeclarations(raw).filter(({ name }) => (seam.legacy || []).includes(name)).length;
   const pendingRemoval = declaredAtTopLevel + (seam.legacy || []).reduce((total, name) => {
     const assignments = stripNoise(raw).match(new RegExp(`window\\.${name}\\s*=`, "g")) || [];
     return total + assignments.length;
@@ -173,16 +177,16 @@ for (const seam of seams) {
     .map((seam) => {
       const path = join(repositoryRoot, seam.file);
       const module = /\.tsx?$/.test(seam.file);
-      return [seam.namespace, namespaceMembers(scriptOf(path, readFileSync(path, "utf8")), seam.namespace, { module })];
+      return [seam.namespace, namespaceMembers(scriptOf(path, readSource(path, "utf8")), seam.namespace, { module })];
     }));
   const readers = [
     ...walk(APP_ROOT),
     join(repositoryRoot, "apps", "desktop", "app.js"),
-    ...sourceFiles(["packages/desk-islands/src"]).map((file) => file.path),
+    ...sourceFiles(["apps/desktop/app/windows"]).map((file) => file.path),
     ...sourceFiles(["tooling", "tests/e2e"]).map((file) => file.path),
   ];
   for (const path of readers) {
-    const text = readFileSync(path, "utf8");
+    const text = readSource(path, "utf8");
     for (const match of text.replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, "").matchAll(/(?:window|root|globalThis|self)\??\.(AISystem6\w+)\??\.(\w+)/g)) {
       const members = memberMap.get(match[1]);
       if (members && members.size && !members.has("*") && !members.has(match[2])) {

@@ -1,3 +1,4 @@
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,20 +18,37 @@ const failures = [];
 
 for (const path of coreFiles) {
   const absolutePath = resolveProjectPath(path);
-  if (!existsSync(absolutePath)) {
+  if (!sourceExists(absolutePath)) {
     failures.push(`${path} is missing`);
     continue;
   }
   // The shell page is measured as it ships (apps/server/server/lib/shell-html.js),
   // not as it is written: the indentation and comments never reach a browser.
   const bytes = path === "index.html"
-    ? Buffer.byteLength(shipShellHtml(readFileSync(absolutePath, "utf8")))
+    ? Buffer.byteLength(shipShellHtml(readSource(absolutePath, "utf8")))
     : statSync(absolutePath).size;
   total += bytes;
   rows.push({ path, bytes });
 }
 
-const indexSource = readFileSync(join(root, "apps/desktop/index.html"), "utf8");
+// app.bundle.js is the entry of the Vite build; the boot downloads the
+// chunks it imports too (the build lists them in chunks/boot-assets.js), and
+// every one of their bytes is boot cost.
+{
+  const assetsPath = resolveProjectPath("chunks/boot-assets.js");
+  if (!existsSync(assetsPath)) failures.push("chunks/boot-assets.js is missing (run npm run build:app)");
+  else {
+    const sandbox = {};
+    new Function("self", readFileSync(assetsPath, "utf8"))(sandbox);
+    for (const file of sandbox.AISystem6BootChunks?.boot || []) {
+      const bytes = statSync(resolveProjectPath(file)).size;
+      total += bytes;
+      rows.push({ path: file, bytes });
+    }
+  }
+}
+
+const indexSource = readSource(join(root, "apps/desktop/index.html"), "utf8");
 lazyStartupExclusions.forEach((src) => {
   if (indexSource.includes(src)) failures.push(`${src} must be lazy-loaded, not loaded by index.html`);
 });
@@ -40,7 +58,7 @@ rows.forEach(({ path, bytes }) => {
 });
 console.log("top app modules");
 appRuntimePaths
-  .map((path) => ({ path, bytes: statSync(resolveProjectPath(path)).size }))
+  .map((path) => ({ path, bytes: Buffer.byteLength(readSource(resolveProjectPath(path), "utf8")) }))
   .sort((a, b) => b.bytes - a.bytes)
   .slice(0, 10)
   .forEach(({ path, bytes }) => {
@@ -51,7 +69,7 @@ appRuntimePaths
 // so the size can never quietly grow out of sight.
 lazyStyleBundles.forEach(({ output }) => {
   const absolutePath = resolveProjectPath(output);
-  if (!existsSync(absolutePath)) {
+  if (!sourceExists(absolutePath)) {
     failures.push(`${output} is missing`);
     return;
   }
@@ -88,7 +106,7 @@ const receiptPath = join(receiptDir, "floppy-budget.json");
 mkdirSync(receiptDir, { recursive: true });
 let previousReceipt = null;
 try {
-  previousReceipt = JSON.parse(readFileSync(receiptPath, "utf8"));
+  previousReceipt = JSON.parse(readSource(receiptPath, "utf8"));
 } catch {}
 const receiptFacts = {
   bytes: total,
@@ -105,7 +123,7 @@ const receipt = {
   ...receiptFacts,
 };
 const serializedReceipt = `${JSON.stringify(receipt, null, 2)}\n`;
-if (!existsSync(receiptPath) || readFileSync(receiptPath, "utf8") !== serializedReceipt) {
+if (!sourceExists(receiptPath) || readSource(receiptPath, "utf8") !== serializedReceipt) {
   writeFileSync(receiptPath, serializedReceipt);
 }
 

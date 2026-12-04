@@ -341,7 +341,7 @@ async function sweep(options) {
     const names = options.windows || await (async () => {
       const { context, page } = await newPage(browser, "classic", WIDTHS[0]);
       await boot(page, server.url, "classic", options.profile);
-      const list = await page.evaluate(() => Object.keys(windowRegistry));
+      const list = await page.evaluate(() => window.AISystem6WindowRegistry.names());
       await context.close();
       return list;
     })();

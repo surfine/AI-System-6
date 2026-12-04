@@ -8,30 +8,19 @@
 // painter and reads the hrefs it produces back off the disk.
 
 import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { existsSync } from "node:fs";
+import { loadDeskScripts, sourceExists } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
-import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest, root } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("icon-assets");
-const painter = read("app/core/system-icons.js");
 
-const sandbox = {
-  console,
-  window: { AISystem6Config: { getAppBuildInfo: () => ({ build: "20260917.2" }) } },
-};
-vm.createContext(sandbox)
-installTrBridge(sandbox);;
-vm.runInContext(
-  `${painter}
-globalThis.__probe = {
+const world = vm.createContext({ window: { AISystem6Config: { getAppBuildInfo: () => ({ build: "20260917.2" }) } } });
+await loadDeskScripts(world, ["app/core/system-icons.js"]);
+const { completeEraSystemIconIds, systemIconSvg } = world;
+const probe = {
   eraIds: [...completeEraSystemIconIds],
   svg: (id, sourceSize) => systemIconSvg(id, { sourceSize, displaySize: 32 }),
-};`,
-  sandbox,
-  { filename: "system-icons.js" }
-);
-const probe = sandbox.__probe;
+};
 
 test.assert(probe.eraIds.length > 50, "the painter still publishes the era vocabulary");
 test.assert(["clioPaint", "clioProject", "oneMoreTune"].every((id) => probe.eraIds.includes(id)), "the three new apps join the era vocabulary");
@@ -55,7 +44,7 @@ for (const id of probe.eraIds) {
   }
   for (const href of wanted) {
     const path = join(root, "apps", "desktop", href);
-    if (!existsSync(path)) missing.push(`${id}: ${href}`);
+    if (!sourceExists(path)) missing.push(`${id}: ${href}`);
   }
 }
 
@@ -71,7 +60,7 @@ for (const id of probe.eraIds) {
   for (const href of hrefsFor(id, 32)) referenced.add(href);
 }
 test.assert(
-  [...referenced].every((href) => existsSync(join(root, "apps", "desktop", href))),
+  [...referenced].every((href) => sourceExists(join(root, "apps", "desktop", href))),
   "the 32 px pass references only files that exist"
 );
 

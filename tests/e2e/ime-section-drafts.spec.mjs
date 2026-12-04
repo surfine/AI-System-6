@@ -3,7 +3,7 @@
 //   node tests/e2e/ime-section-drafts.spec.mjs   (npm run test:ime runs it with the Outline's)
 //
 // The section picker's options are a Preact island (draftSectionOptions,
-// packages/desk-islands); the draft body beside it stays the phase's one
+// apps/desktop/app/windows); the draft body beside it stays the phase's one
 // editable owner, the writing editor over #draft-body that the classic module
 // keeps. In a real browser with a real input method:
 //

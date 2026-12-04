@@ -14,6 +14,7 @@
 // `system.css-reference/` request failure during a capture as a hard error
 // rather than a swallowed console line.
 
+import { sourceExists } from "./desk-source.mjs";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { repositoryRoot } from "./paths.mjs";
@@ -54,7 +55,7 @@ const FIX_COMMAND = "git submodule update --init --recursive";
  * @returns {{ok: boolean, missingFonts: string[], missingIcons: string[]}}
  */
 export function inspectReferenceAssets(root = repositoryRoot) {
-  const absent = (relative) => !existsSync(join(root, REFERENCE_SUBMODULE, relative));
+  const absent = (relative) => !sourceExists(join(root, REFERENCE_SUBMODULE, relative));
   const missingFonts = REQUIRED_REFERENCE_FONTS.filter(absent);
   const missingIcons = REQUIRED_REFERENCE_ICONS.filter(absent);
   return { ok: !missingFonts.length && !missingIcons.length, missingFonts, missingIcons };

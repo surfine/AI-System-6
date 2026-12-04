@@ -15,7 +15,7 @@
 //   2. a repaint that would redraw the grid (another folder lands in the
 //      project) does the same: renderDocuments and renderProjectDisks hold
 //      the grid while the rename composes and redraw when the label loses
-//      focus (holdForComposition, packages/desk-islands/src/composition.ts).
+//      focus (holdForComposition, apps/desktop/app/windows/composition.ts).
 
 import { bootApp, createProject, dismissGuide, openWindow } from "./helpers.mjs";
 import { composeThroughRepaint, runContract } from "./ime-contract.mjs";

@@ -2,11 +2,7 @@
   display: block;
   width: 100%;
   height: 100%;
-  overflow: visible;
-  color: currentColor;
-  /* The memory-card glyphs are stroke line-art, not 1-bit pixel runs; smooth
-     anti-aliasing reads as a modern surface instead of a bitmapped one. */
-  shape-rendering: auto;
+  object-fit: contain;
 }
 
 .scrapbook-icon::before {

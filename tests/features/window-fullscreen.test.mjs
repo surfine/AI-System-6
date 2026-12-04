@@ -9,11 +9,11 @@
 // lamp at the left and has a separate full-screen button at the right); and the behaviour leaking into an era whose button
 // really is Zoom.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("window-fullscreen");
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 vmw.run(`
   if (typeof document.createComment !== "function") {
     document.createComment = (text) => Object.assign(document.createElement("#comment"), { textContent: text });

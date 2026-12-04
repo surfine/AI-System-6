@@ -1,14 +1,12 @@
+import { loadDeskScripts } from "../helpers/desk-source.mjs"; // first: it and the harness import each other
 import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
-// The edit kernel: the shared history every editor on the desk records into,
-// run as written in a bare context.
+// The edit kernel: the shared history every editor on the desk records into.
 const test = createFeatureTest("edit-kernel");
-const context = vm.createContext({ window: {}, TextEncoder, TextDecoder, atob, btoa })
-installTrBridge(context);;
-vm.runInContext(read("app/core/edit-history.js"), context);
-const { createEditHistory } = context.window.AISystem6EditHistory;
+globalThis.window ??= {};
+await import("../../apps/desktop/app/core/edit-history.ts");
+const { createEditHistory } = globalThis.window.AISystem6EditHistory;
 const eq = (actual, expected, message) => test.assert(JSON.stringify(actual) === JSON.stringify(expected), `${message} (got ${JSON.stringify(actual)})`);
 
 // A document is a frozen object; a change makes a new one.
@@ -106,8 +104,8 @@ eq(selection, ["a"], "undo restores the selection the step was made with");
 eq(selecting.size().redo, 1, "a change fired from inside write is not recorded");
 
 // ---- Snapping, alignment and distribution (app/core/edit-snap.js) ----------
-vm.runInContext(read("app/core/edit-snap.js"), context);
-const { createSnapper, alignRects, distributeRects } = context.window.AISystem6EditSnap;
+await import("../../apps/desktop/app/core/edit-snap.ts");
+const { createSnapper, alignRects, distributeRects } = globalThis.window.AISystem6EditSnap;
 const boxes = [
   { id: "a", x: 0, y: 0, w: 100, h: 40 },
   { id: "b", x: 140, y: 0, w: 100, h: 40 },
@@ -142,8 +140,8 @@ eq(distributeRects(row, "x").map((rect) => rect.x), [0, 40, 100], "distribute sp
 eq(distributeRects(row, "x", "centers").map((rect) => rect.x), [0, 43, 100], "distribute centres evens the centres");
 
 // ---- Word diff (app/core/word-diff.js) --------------------------------------
-vm.runInContext(read("app/core/word-diff.js"), context);
-const { wordDiff, wordDiffSummary } = context.window.AISystem6WordDiff;
+await import("../../apps/desktop/app/core/word-diff.ts");
+const { wordDiff, wordDiffSummary } = globalThis.window.AISystem6WordDiff;
 const slices = (a, b, hunks) => hunks.map((hunk) => [hunk.kind, a.slice(hunk.before.start, hunk.before.end), b.slice(hunk.after.start, hunk.after.end)]);
 let A = "The quick brown fox jumps over the lazy dog.";
 let B = "The quick red fox leaps over the dog.";
@@ -163,8 +161,9 @@ eq(long.hunks.length, 200, "every changed paragraph is found in a long text");
 test.assert(long.hunks.every((hunk) => longA.slice(hunk.before.start, hunk.before.end) === "旧" && longB.slice(hunk.after.start, hunk.after.end) === "新"), "and each hunk is still the exact word that changed");
 
 // ---- Working pictures in the one picture store (app/core/edit-assets.js) ----
-vm.runInContext(read("app/core/edit-assets.js"), context);
-const assets = context.window.AISystem6EditAssets;
+const assetContext = vm.createContext({ window: {}, TextEncoder, TextDecoder, atob, btoa });
+await loadDeskScripts(assetContext, ["app/core/edit-assets.js"]);
+const assets = assetContext.window.AISystem6EditAssets;
 const plain = { id: "p1", projectId: "d", dataUrl: "x" };
 const staged = assets.stageAsset({ id: "s1", projectId: "d" }, { app: "liquidCover", group: "cover-1", role: "cover-subject", order: 1 });
 const stagedBg = assets.stageAsset({ id: "s0", projectId: "d" }, { app: "liquidCover", group: "cover-1", role: "cover-background", order: 0 });
@@ -180,8 +179,8 @@ test.assertIncludes(read("app/core/image-attachments.js"), '(item.status !== "st
 test.assertIncludes(read("app/features/project-backup-export-data.js"), 'entry.status !== "staged"', "a disk backup leaves staged pictures out");
 
 // ---- The embed envelope (app/core/edit-embeds.js) ---------------------------
-vm.runInContext(read("app/core/edit-embeds.js"), context);
-const embedsKit = context.window.AISystem6EditEmbeds;
+await loadDeskScripts(assetContext, ["app/core/edit-embeds.js"]);
+const embedsKit = assetContext.window.AISystem6EditEmbeds;
 const diagramData = { kind: "flow", nodes: [{ id: "n1", label: "提问" }], edges: [], groups: [] };
 const sourceLink = { app: "docMap", fileId: "f1", ref: "branch-2", rev: embedsKit.contentRev({ a: 1 }) };
 const block = embedsKit.embedMarkdown({ kind: "diagram", alt: "流程", svg: "<svg>流程</svg>", data: diagramData, source: sourceLink });
@@ -215,11 +214,11 @@ test.assert(embedsKit.parseEmbeds("<!-- clio-embed diagram: !!!notbase64 -->").l
 // Wiring: the Edit menu asks the window's registered history.
 const windowManager = read("app/core/window-manager.js");
 const editRouting = read("app/features/documents-chat.js");
-test.assertIncludes(windowManager, "function registerEditHistory(windowName, history)", "windows register their history by name");
+test.assertIncludes(windowManager, "function registerEditHistory(windowName", "windows register their history by name");
 test.assertIncludes(windowManager, '"undo": hasEditableFocus || isTeachText || isAssistant || !!editHistoryFor(winName)?.canUndo()', "Undo is live while the window's history has a step");
 test.assertIncludes(editRouting, "editHistoryFor()", "Edit > Undo / Redo reach the registered history when no field is the target");
 test.assertIncludes(windowManager, "tr(`${command}_step`, tr(step, ...args))", "the menu names the step it would take back");
-for (const file of ["packages/desk-islands/src/windows/clio-stage/window.ts", "packages/desk-islands/src/windows/clio-chart/window.ts"]) {
+for (const file of ["apps/desktop/app/windows/windows/clio-stage/window.ts", "apps/desktop/app/windows/windows/clio-chart/window.ts"]) {
   test.assertIncludes(read(file), "registerEditHistory(", `${file} registers its history`);
 }
 // Every embed kind has an editor on ClioStage, and every original an embed can

@@ -20,7 +20,7 @@
 
 import assert from "node:assert/strict";
 import nodeTest from "node:test";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("document-tab-window-dimension");
@@ -39,8 +39,8 @@ function readBack(h, expression) {
 }
 
 // A desk with one project whose tabs are whatever the case needs.
-function seedDeskTabs(tabs, active) {
-  const h = createAppBootVm();
+async function seedDeskTabs(tabs, active) {
+  const h = await createAppBoot();
   h.run(`
     projects.length = 0;
     projects.push({
@@ -72,7 +72,7 @@ for (const [kind, windowName, railId, render] of [
 ]) {
   nodeTest(`the ${kind} rail renders one window's set and stops rendering a tab another window holds`, async () => {
     const own = { id: "own", app: kind, role: "scratch_file", title: "Own tab", backing: { type: "scratch", id: "f1" }, state: {}, createdAt: saved, updatedAt: saved, order: 0 };
-    const h = seedDeskTabs([own], { reader: null, teachText: null, docMap: null, timeMachine: null, [kind]: "own" });
+    const h = await seedDeskTabs([own], { reader: null, teachText: null, docMap: null, timeMachine: null, [kind]: "own" });
     await h.run(`window.AISystem6WindowManager.openWindow("${windowName}")`);
     await h.run("AISystem6LazyLoader.ensureDeskIslandsModule()");
     await h.settleBoot();
@@ -94,8 +94,8 @@ for (const [kind, windowName, railId, render] of [
   });
 }
 
-nodeTest("a project written before the field maps every tab to the main instance", () => {
-  const h = seedDeskTabs(
+nodeTest("a project written before the field maps every tab to the main instance", async () => {
+  const h = await seedDeskTabs(
     [readerTab("r1", "https://a.example", 0), readerTab("r2", "https://b.example", 1)],
     { reader: "r2", teachText: null, docMap: null, timeMachine: null },
   );
@@ -118,8 +118,8 @@ nodeTest("a project written before the field maps every tab to the main instance
   assert.equal(h.run('getActiveDocumentTab("reader", getActiveProject(), "view-1")'), null, "the empty window has no active tab");
 });
 
-nodeTest("a tab opened in a second window belongs to it, and the two sets stay apart", () => {
-  const h = seedDeskTabs([readerTab("r1", "https://a.example", 0)], { reader: "r1", teachText: null, docMap: null, timeMachine: null });
+nodeTest("a tab opened in a second window belongs to it, and the two sets stay apart", async () => {
+  const h = await seedDeskTabs([readerTab("r1", "https://a.example", 0)], { reader: "r1", teachText: null, docMap: null, timeMachine: null });
   // What Move Tab to New Window will do in the next step: open the tab in a
   // window that is not main.
   h.run(`upsertDocumentTab("reader", "source_view", {
@@ -143,8 +143,8 @@ nodeTest("a tab opened in a second window belongs to it, and the two sets stay a
   assert.equal(state.kindCount, 2, "the kind still holds both tabs — the dimension splits them, it does not hide them");
 });
 
-nodeTest("removing a second window's tab leaves the main window exactly as it was", () => {
-  const h = seedDeskTabs([readerTab("r1", "https://a.example", 0)], { reader: "r1", teachText: null, docMap: null, timeMachine: null });
+nodeTest("removing a second window's tab leaves the main window exactly as it was", async () => {
+  const h = await seedDeskTabs([readerTab("r1", "https://a.example", 0)], { reader: "r1", teachText: null, docMap: null, timeMachine: null });
   h.run(`upsertDocumentTab("reader", "source_view", {
     backing: { type: "web", url: "https://moved.example" }, title: "Moved", instance: "view-1",
   }, getActiveProject())`);
@@ -170,7 +170,7 @@ nodeTest("removing a second window's tab leaves the main window exactly as it wa
 });
 
 nodeTest("a main window's rail stops rendering a tab another window holds", async () => {
-  const h = seedDeskTabs([readerTab("r1", "https://a.example", 0)], { reader: "r1", teachText: null, docMap: null, timeMachine: null });
+  const h = await seedDeskTabs([readerTab("r1", "https://a.example", 0)], { reader: "r1", teachText: null, docMap: null, timeMachine: null });
   // The rail's rows are the tdiTabs Preact island, a lazy bundle the desk
   // brings in on the first rail paint; wait for it the way the desk does.
   await h.run("AISystem6LazyLoader.ensureDeskIslandsModule()");
@@ -191,16 +191,18 @@ nodeTest("a main window's rail stops rendering a tab another window holds", asyn
 });
 
 // Four kinds, one rule: a window that holds nothing answers an empty set and no
-// active tab for every kind, never the main window's.
-{
-  const h = seedDeskTabs([readerTab("r1", "https://a.example", 0)], { reader: "r1", teachText: null, docMap: null, timeMachine: null });
+// active tab for every kind, never the main window's. A node test like the
+// cases above, so its desk boots after theirs rather than beside them (one
+// desk owns the process's globals at a time).
+nodeTest("a window that holds nothing answers no tabs for every kind", async () => {
+  const h = await seedDeskTabs([readerTab("r1", "https://a.example", 0)], { reader: "r1", teachText: null, docMap: null, timeMachine: null });
   for (const kind of ["reader", "teachText", "docMap", "timeMachine"]) {
-    test.assert(
-      h.run(`getWindowDocumentTabs("${kind}", getActiveProject(), "view-9").length`) === 0
-        && h.run(`getActiveDocumentTab("${kind}", getActiveProject(), "view-9")`) === null,
-      `a window that holds no ${kind} tab answers an empty set and no active tab`,
-    );
+    const empty = h.run(`getWindowDocumentTabs("${kind}", getActiveProject(), "view-9").length`) === 0
+      && h.run(`getActiveDocumentTab("${kind}", getActiveProject(), "view-9")`) === null;
+    // test.assert prints and counts the check; assert.ok fails this node test.
+    test.assert(empty, `a window that holds no ${kind} tab answers an empty set and no active tab`);
+    assert.ok(empty, `a window that holds no ${kind} tab answers an empty set and no active tab`);
   }
-}
+});
 
 test.finish();

@@ -1,9 +1,11 @@
 // Walk intake preserves the writer's words and requires an explicit File
 // Floppy confirmation. Exercise the actual pure helpers and intake function.
+import "../helpers/desk-source.mjs"; // first: it and the harness import each other
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFakeIndexedDB } from "../helpers/fake-idb.mjs";
+import { installWriterDialogs } from "../helpers/clio-stage-desk.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 const test = createFeatureTest("quick-draft-walk");
 const source = read("app/core/walk-transcript.js");
@@ -32,10 +34,10 @@ test.assert(walk.walkFileName({ now: new Date(2026, 8, 25, 17, 2), prefix: "Walk
 // Back from a walk, on the booted desk: the shipped boot bundle, the Quick Draft
 // bundle through its lazy loader, the window open, a disk (the fake IndexedDB,
 // which answers on real timers) under File Floppy. What stands in is the writer:
-// the page's own showInputDialog and showSystemModal answer with what the writer
+// the page's own input dialog and system modal answer with what the writer
 // typed and pressed, and record what they were asked. File is a browser global the
 // Node page world lacks; Node's own is the same class.
-const walkDesk = createAppBootVm({ indexedDB: createFakeIndexedDB().indexedDB, File });
+const walkDesk = await createAppBoot({ indexedDB: createFakeIndexedDB().indexedDB, File });
 await walkDesk.settleBoot();
 const realTurn = async () => { await new Promise((resolve) => setTimeout(resolve, 10)); await walkDesk.settleBoot(); };
 for (let turn = 0; turn < 100 && walkDesk.window.AISystem6WriteLease.isReadOnly(); turn += 1) await realTurn();
@@ -45,11 +47,9 @@ walkDesk.run(`{
   const project = { id: "walk-1", name: "walk", documentTabs: [], activeDocumentTabIds: {}, quickDraft: normalizeQuickDraftRecord({ stage: "brief", workspace: { ...blankQuickDraftWorkspace() } }) };
   projects.push(project); activeProjectId = project.id; isProjectMounted = true;
   AISystem6DraftDesk.renderQuickDraft(project.quickDraft);
-  globalThis.__walk = { input: null, answer: "yes", asked: [] };
-  showInputDialog = async (options) => { __walk.asked.push(options.title, options.message, options.placeholder); return __walk.input; };
-  showSystemModal = async (message, kind, options) => { __walk.asked.push(message, tr(options.confirmKey)); return __walk.answer; };
 }`);
-const walkSay = (field, value) => walkDesk.run(`__walk[${JSON.stringify(field)}] = ${JSON.stringify(value)}`);
+const writer = installWriterDialogs(walkDesk, { answer: "yes", input: null });
+const walkSay = (field, value) => writer.say(field, value);
 const floppyFiles = () => JSON.parse(walkDesk.run("JSON.stringify(mountedTextDisk.files)"));
 const sourceMap = () => String(walkDesk.run('document.getElementById("quick-draft-source-map").textContent'));
 const walkStatus = () => String(walkDesk.run('document.getElementById("quick-draft-status").textContent'));
@@ -70,7 +70,7 @@ test.assert(await returnFromWalk() === true && floppyFiles().length === 1 && sou
   `confirmed import refreshes sources after a real mount (the material shelf shows ${JSON.stringify(sourceMap())})`);
 const walkFile = floppyFiles()[0];
 test.assert(walkFile === "Walk 2026-09-25 17.02.txt" && !walkDesk.window.AISystem6WindowManager.isOpen("textDisk") && walkDesk.window.AISystem6WindowManager.isOpen("quickDraft"),
-  "import stays in File Floppy without opening another editor");
+  `import stays in File Floppy without opening another editor ${JSON.stringify([walkFile, walkDesk.window.AISystem6WindowManager.isOpen("textDisk"), walkDesk.window.AISystem6WindowManager.isOpen("quickDraft")])}`);
 test.assert(String(walkDesk.run(`mountedTextDisk.fileBodies[${JSON.stringify(walkFile)}]`)).endsWith(body), "the actual imported File contains the complete original transcript");
 test.assert(walkStatus() === walkTr("quick_draft_walk_done", walkFile, 2), "the desk says what was added and how many marks it kept");
 walkSay("input", "【散步】2026-09-25");
@@ -120,13 +120,14 @@ walkDesk.run("activeProjectId = __walkProject; isProjectMounted = true;");
 // placeholder, the confirmation and its button, the status), in both languages,
 // is a translated line.
 for (const lang of ["zh", "en"]) {
-  await walkDesk.run(`(async () => { currentLanguage = ${JSON.stringify(lang)}; await ensureLanguageFor(${JSON.stringify(lang)}); __walk.asked.length = 0; })()`);
+  await walkDesk.run(`(async () => { currentLanguage = ${JSON.stringify(lang)}; await ensureLanguageFor(${JSON.stringify(lang)}); })()`);
+  writer.asked.length = 0;
   walkSay("input", `【Walk】2026-09-25 17:02\n${body}`);
   walkSay("answer", "no");
   await returnFromWalk();
   walkSay("input", "【散步】2026-09-25");
   await returnFromWalk();
-  const shown = [...JSON.parse(walkDesk.run("JSON.stringify(__walk.asked)")), walkStatus()];
+  const shown = [...writer.asked, walkStatus()];
   test.assert(shown.length === 9 && shown.every((line) => line && !/quick_draft_walk_/.test(line)), `the walk's dialogs and status read as ${lang} lines, not keys (${JSON.stringify(shown)})`);
 }
 

@@ -85,7 +85,7 @@ export async function openConformanceWindow(page, { withhold = [] } = {}) {
     const before = await dbFacts();
     // The host is TypeScript (its own lazy bundle) with a classic installer,
     // loaded in that order as ensureAppHost loads them.
-    await loadClassicScriptOnce("app/islands/desk-app-bridge-host.js");
+    await loadClassicScriptOnce("app/windows/apps/app-bridge-host.js");
     await ensureLazySystemModule("app/features/app-bridge-host.js", "AISystem6AppBridgeHostLoaded");
     const host = window.AISystem6AppBridgeHost;
     const win = window.AISystem6ApplicationShell.createWindow({

@@ -9,6 +9,7 @@
 //   node tooling/theme-lab-painter-contract.mjs --update    # write region baselines
 //   node tooling/theme-lab-painter-contract.mjs --computed-only
 
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { createRequire } from "node:module";
 import {
   copyFileSync,
@@ -26,8 +27,8 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const require = createRequire(import.meta.url);
 const { createCanvas, loadImage } = require("canvas");
 
-const LAB_CSS = readFileSync(join(root, "apps/desktop/styles/66-theme-lab.css"), "utf8");
-const THEME_REGISTRY = readFileSync(
+const LAB_CSS = readSource(join(root, "apps/desktop/styles/66-theme-lab.css"), "utf8");
+const THEME_REGISTRY = readSource(
   join(root, "apps/desktop/app/core/theme-registry.js"),
   "utf8",
 );
@@ -166,7 +167,7 @@ function chromeExecutablePath() {
     process.env.CHROME_PATH,
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   ].filter(Boolean);
-  return candidates.find((path) => existsSync(path));
+  return candidates.find((path) => sourceExists(path));
 }
 
 function parseRadius(value) {
@@ -436,7 +437,7 @@ try {
         if (mode === "update") {
           copyFileSync(currentPath, baselinePath);
           console.log(`OK  wrote region baseline ${era.shot.id}`);
-        } else if (!existsSync(baselinePath)) {
+        } else if (!sourceExists(baselinePath)) {
           failures.push(`${era.shot.id}: missing baseline ${baselinePath} (run with --update)`);
         } else {
           const diff = await comparePng(baselinePath, currentPath);

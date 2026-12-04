@@ -1,10 +1,10 @@
 // One booted desk for the Searcher window's contracts: the desk really boots,
-// the window arrives through its own lazy loader (app/islands/desk-islands.js
+// the window arrives through its own lazy loader (app/windows/index.js
 // first, then features/findpath.js), and the tests drive the installed names.
-import { createAppBootVm } from "./app-boot-vm.mjs";
+import { createAppBoot } from "./app-boot.mjs";
 
 export async function createFindPathVm() {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot({ stubbableExports: true });
   await vmw.settleBoot();
   await vmw.run("AISystem6LazyLoader.ensureFindPathModule()");
   await vmw.waitFor(() => vmw.run("typeof renderFindPathResults === 'function'"));

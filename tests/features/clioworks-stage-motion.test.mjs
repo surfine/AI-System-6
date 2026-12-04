@@ -4,13 +4,15 @@
 import vm from "node:vm";
 import AdmZip from "adm-zip";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
-import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { loadDeskScripts, loadVendorScripts } from "../helpers/desk-source.mjs";
 
 const test = createFeatureTest("clioworks-stage-motion");
-const P10 = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/real-corpus/pptx/P10.pptx")));
+const P10 = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/real-corpus/pptx/P10.pptx")));
 const ctx = makeContext();
-loadScripts(ctx, ["app/vendor/clioworks-v3/lectern-adapter.js"]);
+loadVendorScripts(ctx, ["app/vendor/clioworks-v3/lectern-adapter.js"]);
 const open = (bytes) => { ctx.__bytes = bytes; return vm.runInContext("ClioWorksLecternAdapter.open(globalThis.__bytes, { name: 'P10.pptx' })", ctx); };
 const entries = (bytes) => new Map(new AdmZip(Buffer.from(bytes)).getEntries().map((e) => [e.entryName, e.getData()]));
 
@@ -57,8 +59,7 @@ const run = async () => {
 
   // Handout plan.
   ctx.window = ctx;
-  const native = loadScripts(ctx, ["app/features/clio-stage-native.js"]);
-  void native;
+  await loadDeskScripts(ctx, ["app/features/clio-stage-native.js"]);
   const plan = vm.runInContext("AISystem6ClioStageNative.handoutPages", ctx);
   const pages = (n, layout) => plan(n, layout).length;
   test.assert([1, 2, 3, 4, 6, 9].map((k) => pages(4, { perPage: k })).join() === "4,2,2,1,1,1", "P10's four slides need 4, 2, 2, 1, 1, 1 handout pages");

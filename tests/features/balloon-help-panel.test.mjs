@@ -12,12 +12,10 @@
 // at, the native select behind it, and a label wrapping the whole control. This
 // contract runs the real module against a DOM stub and asks for each.
 
-import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("balloon-help-panel");
-const source = read("app/core/balloon-help.js");
 
 /** One element, with the four lookups the panel search actually uses. */
 function makeElement(tag = "div", classes = []) {
@@ -77,10 +75,9 @@ function makeElement(tag = "div", classes = []) {
   return element;
 }
 
-const context = vm.createContext({ window: {}, document: {} })
-installTrBridge(context);;
-vm.runInContext(source, context);
-const { balloonHelpOwnedPanel, balloonHelpOwnedPanelIsOpen } = context;
+const boot = await createAppBoot();
+await boot.settleBoot();
+const { balloonHelpOwnedPanel, balloonHelpOwnedPanelIsOpen } = boot.context;
 test.assert(typeof balloonHelpOwnedPanel === "function", "the module still answers which panel an object owns");
 test.assert(typeof balloonHelpOwnedPanelIsOpen === "function", "the module still asks whether that panel is open");
 

@@ -1,22 +1,16 @@
 // ClioWorks v4 (V4-03) contract: creation-side cue fields hang beside the one
 // narration body; making fields never enter the narration; deleted paragraphs
 // land in the unlocated area; cue edits undo on their own stack.
-import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clioworks-v4-cues");
 
 const run = async () => {
-  const context = {
-    console, Map, Set, JSON, Math, Date, Intl, RegExp, Error, Promise,
-  };
-  context.globalThis = context;
-  context.window = context;
-  vm.createContext(context)
-installTrBridge(context);;
-  vm.runInContext(read("app/vendor/clioworks-v3/creator-cues.js"), context, { filename: "creator-cues.js" });
-  const { createCueStore } = context.AISystem6CreatorCues;
+  globalThis.window ??= globalThis;
+  installTrBridge(globalThis);
+  await import("../../apps/desktop/app/vendor/clioworks-v3/creator-cues.js");
+  const { createCueStore } = globalThis.AISystem6CreatorCues;
   test.assert(typeof createCueStore === "function", "creator-cues installs bare");
 
   const body = [

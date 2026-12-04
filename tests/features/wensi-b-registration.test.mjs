@@ -12,17 +12,17 @@ import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { admissionRows, createFeatureTest, desktopRoot, read, windowRegistryRecords } from "../helpers/feature-test-harness.mjs";
 import { lazyRuntimePaths } from "../../tooling/runtime-manifest.mjs";
 import { lazyStyleBundles, styleLayerByPath } from "../../tooling/style-manifest.mjs";
+import { windowEntryScript } from "../helpers/desk-source.mjs";
 
 const test = createFeatureTest("wensi-b-registration");
 // The studio is the shipped lazy bundle, run the way the page loads it: the
 // islands runtime (Preact), the window's bundle, then its installer.
-const bundleFiles = ["app/islands/desk-runtime.js", "app/islands/desk-wensi-quanyong.js"];
+const bundleFiles = ["app/windows/apps/wensi-quanyong.js"];
+const bundleCode = await Promise.all(bundleFiles.map((file) => windowEntryScript(file)));
 const runBundles = (context) => {
-  for (const file of bundleFiles) {
-    vm.runInContext(read(`apps/desktop/${file}`), context, { filename: file, timeout: 5000 });
-    // The bundle names Preact as a page global; this stub's window is a plain object.
-    if (context.window.AISystem6Preact) context.AISystem6Preact = context.window.AISystem6Preact;
-  }
+  bundleFiles.forEach((file, index) => {
+    vm.runInContext(bundleCode[index], context, { filename: file, timeout: 5000 });
+  });
   context.window.AISystem6DeskApps.installWensiQuanyongModule();
 };
 const config = read("app/core/config.js");
@@ -35,7 +35,7 @@ const staticSource = read("apps/server/server/static.js");
 test.assert(lazyRuntimePaths.includes("app/features/wensi-quanyong.js"), "the studio module is lazy, not boot payload");
 test.assertIncludes(
   config,
-  'createLazyModuleLoader("AISystem6WensiQuanyongLoaded", ["app/islands/desk-wensi-quanyong.js", "app/core/application-shell.js", "app/features/wensi-quanyong.js"], false, ["styles.wensi-quanyong.css"])',
+  'createLazyModuleLoader("AISystem6WensiQuanyongLoaded", ["app/windows/apps/wensi-quanyong.js", "app/core/application-shell.js", "app/features/wensi-quanyong.js"], false, ["styles.wensi-quanyong.css"])',
   "the loader names the shell helper, module and stylesheet together",
 );
 
@@ -44,7 +44,7 @@ test.assert(row?.command === "open-wensi-quanyong", "the opener is declared in t
 test.assert(row?.app === "wensiQuanyong", "the row names its owning application");
 test.assert(row?.applicationGroup === "extras", "the Applications folder lists the studio under extras");
 test.assert(row?.appLabel === "wensi_quanyong_label", "the Applications row resolves its label key");
-test.assert(row?.appIcon === "rebuildArticle", "the Applications row and Dock share a real icon id");
+test.assert(row?.appIcon === "wensiQuanyong", "the Applications row and Dock share a real icon id");
 test.assert(row?.appDesc === "app_desc_wensi_quanyong", "the Applications row carries a description key");
 test.assert(row?.api === "AISystem6WensiQuanyong", "the window record derives from the module's global");
 test.assert(row?.width === 1080, "the studio opens at its declared width");

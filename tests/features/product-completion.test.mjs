@@ -1,8 +1,6 @@
 // Product-completion contract: first success, recovery, Web distribution,
 // durable storage, and final delivery stay simpler than the full feature set.
 
-import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { bootSideAskPadDesk } from "../helpers/side-ask-pad-desk.mjs";
 import { createFeatureTest, read, windowApp, readTeachTextWindow } from "../helpers/feature-test-harness.mjs";
 
@@ -62,8 +60,8 @@ test.assertIncludes(html, '<button data-workspace-capability="studio" data-actio
 const declaredActions = [...new Set([...html.matchAll(/data-action="([a-z0-9-]+)"/g)].map((m) => m[1]))];
 // Quick Draft registers its commands when its module installs the window: boot the module and ask the
 // runtime which of the shell's declared actions it really answers (a declared id with no handler is absent).
-const { createAppBootVm: bootForQuickDraft } = await import("../helpers/app-boot-vm.mjs");
-const quickDraftDesk = bootForQuickDraft();
+const { createAppBoot: bootForQuickDraft } = await import("../helpers/app-boot.mjs");
+const quickDraftDesk = await bootForQuickDraft();
 await quickDraftDesk.settleBoot();
 await quickDraftDesk.run("AISystem6LazyLoader.ensureQuickDraftModule()");
 await quickDraftDesk.settleBoot();
@@ -116,6 +114,7 @@ answeredActions.add("open-time-machine");
 answeredActions.add("open-dictionary");
 answeredActions.add("open-system-help");
 answeredActions.add("open-soundscape");
+answeredActions.add("open-pocket-player");
 answeredActions.add("open-cmf-studio");
 answeredActions.add("open-openttd");
 answeredActions.add("open-doom");
@@ -149,7 +148,7 @@ for (const action of declaredActions) {
 test.assertIncludes(desktop, 'data-action="open-quick-draft"', "the short-draft route stays on the desktop");
 test.assertIncludes(quickDraft, 'id="quick-draft-no-project"', "Draft Desk owns a no-project empty state");
 test.assertIncludes(quickDraft, "data-quick-draft-create-project", "one action creates the required project");
-test.assertMatches(desktopRuntime, /createDefaultProjectForDraftDesk[\s\S]*createProjectRecord[\s\S]*isProjectMounted = true[\s\S]*AISystem6QuickDraft\?\.open/, "the one action creates, mounts, and returns to Draft Desk");
+test.assertMatches(desktopRuntime, /createDefaultProjectForDraftDesk[\s\S]*createProjectRecord[\s\S]*assignIsProjectMounted\( true\)[\s\S]*AISystem6QuickDraft\?\.open/, "the one action creates, mounts, and returns to Draft Desk");
 
 test.assertIncludes(desktop, 'data-system-icon="startupDisk"', "the desktop retains one Startup Disk");
 test.assertIncludes(desktop, 'id="active-project-drop-target"', "the desktop retains one Project Hard Disk entry");
@@ -187,12 +186,10 @@ for (const protectedState of ["projects", "chatFiles", "scraps", "mountedTextDis
 }
 test.assertIncludes(cloud, 'AISystem6UserRecoveryMessages?.text?.("cloudConnection")', "cloud errors include a recovery action instead of HTTP details");
 
-const timeoutSource = boot.slice(boot.indexOf("function startupTaskWithTimeout"), boot.indexOf("\n\nasync function boot()"));
-const context = vm.createContext({ console: { warn() {} }, setTimeout, clearTimeout, Promise })
-installTrBridge(context);;
-vm.runInContext(`${timeoutSource}\nthis.startupTaskWithTimeout = startupTaskWithTimeout;`, context);
-const invalidLocalResult = await context.startupTaskWithTimeout(Promise.reject(new Error("missing local model")), "local", 20);
-const invalidCloudResult = await context.startupTaskWithTimeout(Promise.reject(new Error("invalid cloud provider")), "cloud", 20);
+// The booted desk's own boot-step guard (exported by core/boot).
+const { startupTaskWithTimeout } = quickDraftDesk.context;
+const invalidLocalResult = await startupTaskWithTimeout(Promise.reject(new Error("missing local model")), "local", 20);
+const invalidCloudResult = await startupTaskWithTimeout(Promise.reject(new Error("invalid cloud provider")), "cloud", 20);
 test.assert(invalidLocalResult === null, "an invalid local model resolves as unavailable instead of breaking boot");
 test.assert(invalidCloudResult === null, "an invalid cloud provider resolves as unavailable instead of breaking boot");
 test.assertMatches(boot, /document\.body\.dataset\.appReady = "ready"[\s\S]*startLocalModelMonitor\(\)/, "desktop readiness is established before ongoing model monitoring");
@@ -217,8 +214,8 @@ test.assertIncludes(html, 'id="status-project-storage"', "persistent storage sta
   // reminder is two keys (message, button) so it reads in the language current when it is drawn, and
   // it comes only after the draft is really saved. Driven on the booted desk through Quick Draft's
   // own hand-off; the desk save is made to fail, then to land.
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const desk = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const desk = await createAppBoot();
   await desk.settleBoot();
   await desk.run(`(async () => { await AISystem6LazyLoader.ensureQuickDraftModule(); projects.push({ id: "first-work", name: "first-work" }); })()`);
   await desk.settleBoot();
@@ -286,10 +283,12 @@ for (const document of ["docs/ARCHITECTURE.md", "docs/design/DESIGN.md", "docs/d
 // system menu, floating over the work rather than replacing it, and honest that
 // its reply is not saved. A pad that displaced the window it reads would be
 // useless, and that is exactly what it did before it was registered as one.
-const windows = read("app/core/window-manager.js");
 test.assertIncludes(html, 'data-action="open-sideask-pad"', "SideAsk is summonable from the system-wide Apple menu");
 test.assert(windowApp("sideAskPad") === "accessories", "SideAsk is a Desk Accessory, so summoning it does not displace the front window");
-test.assertMatches(windows, /isDeskAccessorySidecar[\s\S]{0,200}sideAskPad/, "SideAsk sits beside the work as a sidecar, like Dictation and Translation Pad");
+{
+  const { isDeskAccessorySidecar } = quickDraftDesk.context;
+  test.assert(["sideAskPad", "dictation", "translationPad"].every((name) => isDeskAccessorySidecar(name) === true) && isDeskAccessorySidecar("calculator") === false, "SideAsk sits beside the work as a sidecar, like Dictation and Translation Pad");
+}
 {
   // The pad, booted: asked a question about the work in front, then handed over to ClioTalk.
   const pad = await bootSideAskPadDesk();

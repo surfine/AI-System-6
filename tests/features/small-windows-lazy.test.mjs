@@ -1,15 +1,22 @@
 // The seven small windows (Calculator, Writing Bell, Puzzle, Note Pad,
 // Clipboard, Project Info, Notification Center) ride one lazy bundle,
-// app/islands/desk-small-windows.js, preloaded when the desk goes idle (owner
+// app/windows/small-windows.js, preloaded when the desk goes idle (owner
 // ruling 3, 2026-11-27). The desk-islands contract holds where the bundle sits
 // and each window's own gestures; this one holds the lazy life cycle on the
 // booted desk. It has its own file because the desk-islands contract already
 // holds as many booted desks as one process's heap allows.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("small-windows-lazy");
+
+const countSmallWindowFetches = `(() => {
+  window.__smallWindowFetches = 0;
+  const modules = window.AISystem6LazyModules;
+  const load = modules["app/windows/small-windows.js"];
+  modules["app/windows/small-windows.js"] = (...args) => { window.__smallWindowFetches += 1; return load(...args); };
+})()`;
 
 // Run on the booted desk, not read from source: before the bundle arrives none
 // of their names exist and the saved bell and puzzle survive a save; the idle
@@ -17,18 +24,12 @@ const test = createFeatureTest("small-windows-lazy");
 // opening every one of the seven fetches nothing more and draws each window;
 // and a language switch redraws their text in the new language.
 {
-  const app = createAppBootVm();
+  const app = await createAppBoot();
   await app.settleBoot();
-  // Every lazy fetch is a <script> the loader appends to <head>; count the
-  // ones for this bundle.
-  app.run(`(() => {
-    window.__smallWindowFetches = 0;
-    const append = document.head.append.bind(document.head);
-    document.head.append = (...nodes) => {
-      for (const node of nodes) if (String(node?.dataset?.lazySrc || node?.src || "").includes("desk-small-windows")) window.__smallWindowFetches += 1;
-      return append(...nodes);
-    };
-  })()`);
+  // Every lazy fetch is the bundle's code-split chunk, imported through the
+  // desk's lazy module map (one dynamic import per fetch); count the imports
+  // of this bundle.
+  app.run(countSmallWindowFetches);
   const names = ["renderCalculator", "renderWritingBell", "renderPuzzle", "renderNotificationCenter", "renderNotePadPage", "renderClipboard"];
   const before = app.run(`(() => ({
     missing: ${JSON.stringify(names)}.filter((name) => typeof window[name] !== "function"),
@@ -139,16 +140,9 @@ const test = createFeatureTest("small-windows-lazy");
 // and the window appears drawn; a bell that was running when the desk was
 // saved cannot wait for idle, so restoring it brings the bundle in at once.
 {
-  const app = createAppBootVm();
+  const app = await createAppBoot();
   await app.settleBoot();
-  app.run(`(() => {
-    window.__smallWindowFetches = 0;
-    const append = document.head.append.bind(document.head);
-    document.head.append = (...nodes) => {
-      for (const node of nodes) if (String(node?.dataset?.lazySrc || "").includes("desk-small-windows")) window.__smallWindowFetches += 1;
-      return append(...nodes);
-    };
-  })()`);
+  app.run(countSmallWindowFetches);
   test.assert(app.run("typeof renderPuzzle") === "undefined", "the cold desk has no Puzzle yet");
   await app.run('window.AISystem6WindowManager.openWindow("puzzle")');
   const cold = app.run(`(() => ({
@@ -162,7 +156,7 @@ const test = createFeatureTest("small-windows-lazy");
   );
 }
 {
-  const app = createAppBootVm();
+  const app = await createAppBoot();
   await app.settleBoot();
   await app.run(`(async () => {
     const settings = { writingBell: { mode: "work", durations: { work: 1500, break: 300 }, remaining: 900, running: true, endsAt: Date.now() + 900000 } };

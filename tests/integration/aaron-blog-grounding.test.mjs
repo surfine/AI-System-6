@@ -5,7 +5,8 @@
 // order, and chips that route back to a paragraph in the reader.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
+import { deskModuleScript } from "../helpers/desk-source.mjs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
@@ -13,9 +14,10 @@ import { fileURLToPath } from "node:url";
 
 const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
 const require = createRequire(import.meta.url);
-const runtime = require("../../apps/desktop/app/shared/blog-rag-runtime.js");
+const runtime = require("../../apps/desktop/app/shared/blog-rag-runtime.ts");
 import { fixturePack } from "../helpers/aaron-blog-rag-fixture.mjs";
 
+const groundingScript = await deskModuleScript("app/core/aaron-blog-grounding.js");
 function loadAdapter(overrides = {}) {
   const opened = [];
   const sandbox = {
@@ -31,10 +33,12 @@ function loadAdapter(overrides = {}) {
   // raw world has none, so the bridge gives it `tr`, and `t` reads the
   // product's own Simplified Chinese table — the labels asserted below are the
   // ones that ship, not a stub in this file.
-  vm.runInContext(readFileSync(`${repoRoot}apps/desktop/app/data/translations-zh.js`, "utf8"), sandbox);
+  vm.runInContext(readSource(`${repoRoot}apps/desktop/app/data/translations-zh.js`, "utf8"), sandbox);
   sandbox.t = (key) => sandbox.window.AISystem6TranslationsZh?.[key] ?? String(key);
   installTrBridge(sandbox);
-  vm.runInContext(readFileSync(`${repoRoot}apps/desktop/app/core/aaron-blog-grounding.js`, "utf8"), sandbox);
+  // The adapter imports tr and the window-manager helpers; they are read from
+  // this sandbox.
+  vm.runInContext(groundingScript, sandbox);
   return { api: sandbox.window.AISystem6AaronBlogGrounding, sandbox, opened };
 }
 

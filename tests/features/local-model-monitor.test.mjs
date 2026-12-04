@@ -6,14 +6,17 @@
 // checked exactly rather than by waiting.
 
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("local-model-monitor");
 
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 // Boot now survives a missing IndexedDB and keeps running its later steps;
 // let it park before the test seeds the desk it will assert on.
 await vmw.settleBoot();
+// The desk runs in this process's own global scope, so the stubbed timers
+// below are the test's too: keep the real one for the test's own waits.
+const realSetTimeout = globalThis.setTimeout;
 vmw.run(`
   window.__visibility = "visible";
   Object.defineProperty(document, "visibilityState", {
@@ -23,11 +26,20 @@ vmw.run(`
   window.__timerQueue = [];
   window.__listModelsCalls = 0;
   window.__pendingListModels = null;
-  setTimeout = (fn, delay) => {
+  // Only the monitor's own schedule is queued; the rest of the desk (the
+  // boot steps, the clock) keeps the timers it had, since it runs in this
+  // same global scope and would otherwise land in the queue under test.
+  const deskSetTimeout = setTimeout;
+  const deskClearTimeout = clearTimeout;
+  setTimeout = (fn, delay, ...rest) => {
+    if (fn !== runLocalModelMonitorTick) return deskSetTimeout(fn, delay, ...rest);
     window.__timerQueue.push({ fn, delay });
     return window.__timerQueue.length;
   };
-  clearTimeout = (id) => { if (id > 0) window.__timerQueue[id - 1] = null; };
+  clearTimeout = (id) => {
+    if (typeof id !== "number") return deskClearTimeout(id);
+    if (id > 0) window.__timerQueue[id - 1] = null;
+  };
   window.__fireTimers = () => {
     const queued = window.__timerQueue.filter(Boolean);
     window.__timerQueue = [];
@@ -70,49 +82,49 @@ const fireTimers = () => vmw.run(`
 `);
 
 vmw.run("startLocalModelMonitor()");
-await new Promise((resolve) => setTimeout(resolve, 20));
+await new Promise((resolve) => realSetTimeout(resolve, 20));
 test.assert(calls() === 1, "the monitor asks once when it starts");
 
 // A slow request must not be joined by a second one from the schedule: the
 // next check is only planned after this one settles.
 fireTimers();
-await new Promise((resolve) => setTimeout(resolve, 20));
+await new Promise((resolve) => realSetTimeout(resolve, 20));
 test.assert(calls() === 1, "a tick while a request is in flight does not start a second request");
 test.assert(pendingDelays().length === 0, "and it does not schedule ahead of the running request");
 
 vmw.run("window.__settleListModels(true, { chatModels: [], embeddingModels: [] })");
-await new Promise((resolve) => setTimeout(resolve, 30));
+await new Promise((resolve) => realSetTimeout(resolve, 30));
 test.assert(pendingDelays().length === 1, "the next check is scheduled once the previous one settles");
 test.assert(pendingDelays()[0] === 5000, "a reachable endpoint keeps the normal five-second cadence");
 
 // Unreachable: the schedule backs off instead of hammering the same endpoint.
 fireTimers();
-await new Promise((resolve) => setTimeout(resolve, 20));
+await new Promise((resolve) => realSetTimeout(resolve, 20));
 vmw.run("window.__settleListModels(false)");
-await new Promise((resolve) => setTimeout(resolve, 30));
+await new Promise((resolve) => realSetTimeout(resolve, 30));
 test.assert(pendingDelays()[0] === 10000, "a failed check backs the next one off to ten seconds");
 
 fireTimers();
-await new Promise((resolve) => setTimeout(resolve, 20));
+await new Promise((resolve) => realSetTimeout(resolve, 20));
 vmw.run("window.__settleListModels(false)");
-await new Promise((resolve) => setTimeout(resolve, 30));
+await new Promise((resolve) => realSetTimeout(resolve, 30));
 test.assert(pendingDelays()[0] === 20000, "and it keeps backing off while the endpoint stays down");
 
 // Hidden: no requests and no schedule until the writer comes back.
 vmw.run("window.__setVisibility('hidden')");
-await new Promise((resolve) => setTimeout(resolve, 20));
+await new Promise((resolve) => realSetTimeout(resolve, 20));
 const callsWhileHidden = calls();
-await new Promise((resolve) => setTimeout(resolve, 30));
+await new Promise((resolve) => realSetTimeout(resolve, 30));
 test.assert(calls() === callsWhileHidden, "a hidden page does not poll the local endpoint");
 test.assert(pendingDelays().length === 0, "and it leaves no timer running in the background");
 
 vmw.run("window.__setVisibility('visible')");
-await new Promise((resolve) => setTimeout(resolve, 20));
+await new Promise((resolve) => realSetTimeout(resolve, 20));
 test.assert(calls() === callsWhileHidden + 1, "coming back to the tab refreshes once");
 test.assert(pendingDelays().length === 0, "and that refresh waits for its own answer before scheduling again");
 
 vmw.run("window.__settleListModels(true, { chatModels: [], embeddingModels: [] })");
-await new Promise((resolve) => setTimeout(resolve, 30));
+await new Promise((resolve) => realSetTimeout(resolve, 30));
 test.assert(pendingDelays()[0] === 5000, "the normal cadence is restored after a successful refresh");
 
 // A model LM Studio already holds is addressed at the length it was loaded

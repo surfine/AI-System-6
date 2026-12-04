@@ -60,8 +60,8 @@ test.assert(blocked.document.body.dataset.colorMode === "dark", "storage denial 
 const restarted = boot([...desk.values]);
 test.assert(restarted.api.getColorMode() === "system", "color preference survives restart independently of preview");
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   await vmw.run('window.AISystem6WindowManager.openWindow("themeLab")');
   for (let turn = 0; turn < 400; turn += 1) await Promise.resolve();

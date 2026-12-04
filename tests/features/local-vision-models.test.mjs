@@ -1,7 +1,7 @@
 // Local vision support is a capability route, not a hard binding to one
 // concrete model id. Qwen and Gemma local VLMs share the same image path.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("local-vision-models");
@@ -45,7 +45,7 @@ test.assertNotIncludes(persistence, "|| \"qwen/qwen3-vl-4b\"", "client setup dis
 test.assertIncludes(imageAttachments, "AISystem6ModelTaskRuntime.buildVisionMessages", "the shared image module builds the browser vision request");
 test.assertIncludes(imageAttachments, "sendLocalModelTask", "the shared image module calls the selected model directly");
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run('openTeachTextManuscriptWindow({ focus: true }); window.AISystem6WindowManager.openWindow("imageManager");');
   const analyzeSrc = String(vmw.run("String(analyzeTeachTextImageAttachment)"));

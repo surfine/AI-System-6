@@ -1,3 +1,4 @@
+import { readSource } from "./lib/desk-source.mjs";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { desktopRoot, repositoryRoot } from "./lib/paths.mjs";
@@ -7,8 +8,8 @@ const packagePath = join(root, "node_modules", "stream-markdown-parser", "packag
 const sourcePath = join(root, "node_modules", "stream-markdown-parser", "dist", "index.cjs");
 const outputPath = join(desktopRoot, "app", "vendor", "stream-markdown-parser.global.js");
 
-const packageInfo = JSON.parse(readFileSync(packagePath, "utf8"));
-const source = readFileSync(sourcePath, "utf8").replace(/\/\/# sourceMappingURL=.*\n?$/u, "");
+const packageInfo = JSON.parse(readSource(packagePath, "utf8"));
+const source = readSource(sourcePath, "utf8").replace(/\/\/# sourceMappingURL=.*\n?$/u, "");
 
 const output = [
   `/*! stream-markdown-parser v${packageInfo.version} | MIT License | ${packageInfo.homepage || packageInfo.repository?.url || ""} */`,

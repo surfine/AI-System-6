@@ -53,8 +53,8 @@ test.assertIncludes(finderObjects, "copy.stationery = false", "the copy is a nor
 test.assertMatches(finderObjects, /stationeryResetFields[\s\S]*"parentChatId"[\s\S]*"sourceFileId"/, "stationery copies drop source relationships");
 test.assertIncludes(documentsChat, "openProjectFileWithStationery(file)", "documents-window open routes stationery files through the copy helper");
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     const now = "2026-11-20T00:00:00.000Z";

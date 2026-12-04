@@ -14,7 +14,7 @@
 
 import assert from "node:assert/strict";
 import nodeTest from "node:test";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { codeOnly, createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("window-tabs");
@@ -120,7 +120,7 @@ nodeTest("every row resolves to a callable command, registered before any load",
 // A strip the desk really draws is exercised for real: a window with a TDI
 // strip and two tab buttons, each recording its own activation.
 async function tabHarness() {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/features/window-tabs.js", "AISystem6WinTabs")`);
   const win = h.document.createElement("section");
@@ -204,7 +204,7 @@ nodeTest("toggle-tab-bar flips the strip's visibility marker", async () => {
 
 // --- (c) ⌘W closes the current tab when the bar is shown (§7B) --------------
 nodeTest("⌘W with a shown tab bar closes the current tab, never the window", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/features/window-tabs.js", "AISystem6WinTabs")`);
   const win = h.document.createElement("section");
@@ -264,7 +264,7 @@ nodeTest("a disabled tab close button leaves ⌘W meaning close-window", async (
   // but it can be DISABLED (a document that may not be closed). Clicking a dead
   // key would do nothing at all and leave ⌘W inert for that window; the desk's
   // own close, with its save prompt, is the honest route.
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/features/window-tabs.js", "AISystem6WinTabs")`);
   const win = h.document.createElement("section");
@@ -303,7 +303,7 @@ nodeTest("a disabled tab close button leaves ⌘W meaning close-window", async (
 });
 
 nodeTest("⌘W closes the window when the bar is hidden or the capability absent", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/features/window-tabs.js", "AISystem6WinTabs")`);
   const win = h.document.createElement("section");
@@ -332,7 +332,7 @@ nodeTest("⌘W closes the window when the bar is hidden or the capability absent
 });
 
 nodeTest("⌃⇥ and ⌃⇧⇥ walk the strip through the same commands", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/features/window-tabs.js", "AISystem6WinTabs")`);
   const { strip, opened, addTab } = await (async () => {
@@ -408,8 +408,8 @@ nodeTest("⌃⇥ and ⌃⇧⇥ walk the strip through the same commands", async 
 // holding two tabs, the real identity layer opening the second window, and the
 // real rails redrawing. What these cases are for is the thing a source contract
 // cannot see — that the tab is in exactly ONE window at any moment.
-function docMapDesk() {
-  const h = createAppBootVm();
+async function docMapDesk() {
+  const h = await createAppBoot();
   h.run(`
     projects.length = 0;
     projects.push({
@@ -438,7 +438,7 @@ const ownerSets = (h) => JSON.parse(h.run(`JSON.stringify({
 })`));
 
 nodeTest("Move Tab to New Window hands the key window's tab to a window of its own", async () => {
-  const h = docMapDesk();
+  const h = await docMapDesk();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/features/window-tabs.js", "AISystem6WinTabs")`);
   await h.run(`window.AISystem6WindowManager.openWindow("docMap")`);
@@ -461,7 +461,7 @@ nodeTest("Move Tab to New Window hands the key window's tab to a window of its o
 });
 
 nodeTest("Merge All Windows brings a second window's tabs back and closes it", async () => {
-  const h = docMapDesk();
+  const h = await docMapDesk();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/features/window-tabs.js", "AISystem6WinTabs")`);
   await h.run(`window.AISystem6WindowManager.openWindow("docMap")`);
@@ -479,7 +479,7 @@ nodeTest("Merge All Windows brings a second window's tabs back and closes it", a
 });
 
 nodeTest("closing a second window drops the tabs it held — Merge is the way back", async () => {
-  const h = docMapDesk();
+  const h = await docMapDesk();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
   await h.run(`ensureLazySystemModule("app/features/window-tabs.js", "AISystem6WinTabs")`);
@@ -508,7 +508,7 @@ nodeTest("closing a second window drops the tabs it held — Merge is the way ba
 // document-level listeners see it: on the element for the rail's own handler,
 // on the document for the preview's.
 nodeTest("dragging a tab out of the rail previews a window and writes nothing", async () => {
-  const h = docMapDesk();
+  const h = await docMapDesk();
   await h.settleBoot();
   await h.run(`window.AISystem6WindowManager.openWindow("docMap")`);
   await h.run(`window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("docMap"))`);
@@ -575,7 +575,7 @@ nodeTest("dragging a tab out of the rail previews a window and writes nothing", 
 // was carrying into a window of its own — and letting go ON the rail still
 // reorders, which is the landing the preview refused to take.
 nodeTest("letting go outside the rail moves the dragged tab into a window of its own", async () => {
-  const h = docMapDesk();
+  const h = await docMapDesk();
   await h.settleBoot();
   await h.run(`window.AISystem6WindowManager.openWindow("docMap")`);
   await h.run(`window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("docMap"))`);
@@ -607,7 +607,7 @@ nodeTest("letting go outside the rail moves the dragged tab into a window of its
 });
 
 nodeTest("letting go on the rail still reorders, and opens nothing", async () => {
-  const h = docMapDesk();
+  const h = await docMapDesk();
   await h.settleBoot();
   await h.run(`window.AISystem6WindowManager.openWindow("docMap")`);
   await h.run(`window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("docMap"))`);

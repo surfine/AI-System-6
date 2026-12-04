@@ -4,9 +4,9 @@
 // with no silent fallback. Theme independence is asserted so system
 // semantics never learn about Appearance.
 
-import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
+import { build } from "esbuild";
+import { desktopRoot } from "../helpers/feature-test-harness.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("application-registry");
@@ -63,18 +63,37 @@ test.assertIncludes(registrySource, "function resolveApplicationForItem", "objec
 test.assertIncludes(registrySource, "async function dispatchApplicationIntent", "one dispatcher owns intent dispatch");
 test.assertIncludes(registrySource, "async function openProjectObject", "openers can use the project-object convenience entry");
 
+// The REAL application-registry module, bundled with its desk collaborators
+// (app.ts state, config, project-disk, documents-chat, the chat-file window)
+// replaced by recorders. The registry only routes, so what matters is its own
+// code; each context is a fresh bundle run over its own window object.
+const registryPath = `${desktopRoot}/app/core/application-registry.ts`;
+const stubbedNames = [...registrySource.matchAll(/^import \{([^}]+)\} from "[^"]+";/gm)]
+  .flatMap((match) => match[1].split(",").map((name) => name.trim()).filter(Boolean));
+const collaborators = {
+  name: "stub-collaborators",
+  setup(b) {
+    b.onResolve({ filter: /^\.\.?\// }, (args) => {
+      const resolved = new URL(args.path, `file://${args.importer}`).pathname;
+      return resolved === registryPath ? null : { path: resolved, namespace: "stub" };
+    });
+    b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({
+      contents: stubbedNames.map((name) => `export const ${name} = typeof __stub.${name} === "function" ? (...args) => __stub.${name}(...args) : __stub.${name};`).join("\n"),
+      loader: "js",
+    }));
+  },
+};
+const registryBundle = (await build({ entryPoints: [registryPath], bundle: true, write: false, format: "iife", platform: "browser", target: "es2022", plugins: [collaborators] })).outputFiles[0].text;
 function createRegistryContext(overrides = {}) {
   const statusCalls = [];
   const receiptCalls = [];
   const activityCalls = [];
-  const context = vm.createContext({
-    console,
-    crypto: webcrypto,
+  const stub = {
+    tr: (key) => key,
     isExportedDocMapMarkdown: (text) => /DOCMAP-FIXTURE/.test(String(text || "")),
-    t: (key) => key,
     setStatus: (message) => statusCalls.push(String(message)),
     // The registry reports dispatch failures through the shared
-    // friendlyErrorDetail helper from persistence-status.js; this isolated
+    // friendlyErrorDetail helper from persistence-status; this isolated
     // context only tests routing, so a pass-through stub is enough.
     friendlyErrorDetail: (error) => String(error?.message || error),
     getActiveProject: () => ({ id: "project-1" }),
@@ -82,30 +101,30 @@ function createRegistryContext(overrides = {}) {
     chatFiles: overrides.chatFiles || [],
     isInActiveProject: (file) => file?.projectId === "project-1",
     ensureFinderObjectsModule: async () => {},
-    window: {
-      AISystem6FinderObjects: overrides.finderObjects || null,
-      AISystem6RunReceipts: {
-        createReceipt: async (input) => {
-          receiptCalls.push(["create", input]);
-          return { ok: true, receiptId: "receipt-1" };
-        },
-        finishReceipt: async (receiptId, patch) => {
-          receiptCalls.push(["finish", receiptId, patch]);
-          return { ok: true };
-        },
+  };
+  for (const name of stubbedNames) if (!(name in stub)) stub[name] = () => undefined;
+  const win = {
+    AISystem6FinderObjects: overrides.finderObjects || null,
+    AISystem6RunReceipts: {
+      createReceipt: async (input) => {
+        receiptCalls.push(["create", input]);
+        return { ok: true, receiptId: "receipt-1" };
       },
-      AISystem6AssistantActivity: {
-        beginOperation: (meta) => {
-          activityCalls.push(["begin", meta]);
-          return { runId: meta.runId || "op-1" };
-        },
-        endOperation: (handle, result) => activityCalls.push(["end", handle, result]),
+      finishReceipt: async (receiptId, patch) => {
+        receiptCalls.push(["finish", receiptId, patch]);
+        return { ok: true };
       },
     },
-  })
-installTrBridge(context);;
-  vm.runInContext(registrySource, context);
-  return { context, statusCalls, receiptCalls, activityCalls };
+    AISystem6AssistantActivity: {
+      beginOperation: (meta) => {
+        activityCalls.push(["begin", meta]);
+        return { runId: meta.runId || "op-1" };
+      },
+      endOperation: (handle, result) => activityCalls.push(["end", handle, result]),
+    },
+  };
+  new Function("window", "__stub", "crypto", registryBundle)(win, stub, webcrypto);
+  return { context: { window: win }, statusCalls, receiptCalls, activityCalls };
 }
 
 const { context, statusCalls } = createRegistryContext();

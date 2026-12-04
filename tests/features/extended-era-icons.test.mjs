@@ -1,19 +1,20 @@
 import vm from "node:vm";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { loadDeskScripts, readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, exists, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("extended-era-icons");
 const renderer = read("app/core/system-icons.js");
-const sandbox = { window: {} };
-vm.runInNewContext(renderer, sandbox);
+const sandbox = vm.createContext({ window: {} });
+await loadDeskScripts(sandbox, ["app/core/system-icons.js"]);
 const extensions = [
   ["lightroom", "lightroom-icon-extension.json", "文字亮室"],
   ["imagePromptStudio", "image-prompt-studio-icon-extension.json", "Image Prompt Studio"],
 ];
 
 function fileSha256(path) {
-  return createHash("sha256").update(readFileSync(resolveProjectPath(path))).digest("hex");
+  return createHash("sha256").update(readSource(resolveProjectPath(path))).digest("hex");
 }
 
 for (const [iconId, manifestName, label] of extensions) {

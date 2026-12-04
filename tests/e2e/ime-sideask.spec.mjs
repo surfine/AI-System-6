@@ -3,7 +3,7 @@
 //   node tests/e2e/ime-sideask.spec.mjs   (npm run test:ime runs it with the others)
 //
 // The pad's window is TypeScript now, in the lazy islands bundle
-// (app/islands/desk-islands.js); features/sideask-pad.js installs it and
+// (app/windows/index.js); features/sideask-pad.js installs it and
 // registers the application. The pad builds its own window and draws an origin
 // row, a status line and four buttons; its question is an ordinary <textarea>
 // it may read and write but never renders, re-keys or replaces. In a real

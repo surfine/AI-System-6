@@ -14,16 +14,17 @@
 //     it still minimizes;
 //   - the close box and switchProject ask about unsaved edits, and Cancel aborts.
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("clioworks-s11-m1-desk-glue");
-const fixture = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/budget-s11.xlsx")));
+const fixture = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/budget-s11.xlsx")));
 
 const isShimNode = (value) => !!value && typeof value === "object" && (typeof value.tagName === "string" || typeof value.nodeType === "number");
 
 async function bootDesk() {
-  const vm = createAppBootVm({ location: { href: "http://localhost/", reload: () => {}, search: "" } });
+  const vm = await createAppBoot({ location: { href: "http://localhost/", reload: () => {}, search: "" } });
   Object.defineProperty(vm.window.Node, Symbol.hasInstance, { value: isShimNode });
   const createElement = vm.document.createElement;
   vm.document.createElement = (tag) => {

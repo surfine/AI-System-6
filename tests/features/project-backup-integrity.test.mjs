@@ -1,7 +1,9 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 import { webcrypto } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
@@ -19,11 +21,11 @@ const context = vm.createContext({
   window: {},
 })
 installTrBridge(context);;
-vm.runInContext(backupSource, context);
+vm.runInContext(await compileDeskStubbedIife("app/core/project-disk-backup.ts"), context);
 const backup = context.window.AISystem6ProjectDiskBackup;
 
 const v2Fixture = JSON.parse(
-  readFileSync(new URL("../fixtures/project-disk-backup-v2.json", import.meta.url), "utf8")
+  readSource(new URL("../fixtures/project-disk-backup-v2.json", import.meta.url), "utf8")
 );
 
 const legacyBundle = {
@@ -559,7 +561,8 @@ const receiptsContext = vm.createContext({
   window: {},
 })
 installTrBridge(receiptsContext);;
-vm.runInContext(read("app/core/run-receipts.js"), receiptsContext);
+vm.runInContext(await compileDeskStubbedIife("app/core/desk-globals.ts"), receiptsContext);
+vm.runInContext(await compileDeskStubbedIife("app/core/run-receipts.ts"), receiptsContext);
 const receiptsApi = receiptsContext.window.AISystem6RunReceipts;
 const repeatPayloads = [];
 receiptsContext.window.AISystem6ApplicationRegistry = {
@@ -748,8 +751,8 @@ test.assertIncludes(
   "workingSessionScopeKey(imported.project.id)",
   "an imported scene lands under the imported project's own scope key"
 );
-const commitStart = exportImportSource.indexOf("async function commitImportedProjectAtomically(imported)");
-const commitBlock = exportImportSource.slice(commitStart, exportImportSource.indexOf("async function importProjectBackupAsNewProject()", commitStart));
+const commitStart = exportImportSource.indexOf("async function commitImportedProjectAtomically(");
+const commitBlock = exportImportSource.slice(commitStart, exportImportSource.indexOf("async function importProjectBackupAsNewProject(", commitStart));
 test.assertIncludes(
   commitBlock,
   "workingSessionScopeKey",
@@ -766,9 +769,9 @@ test.assertIncludes(
   "file.size > window.AISystem6ProjectDiskBackup.maxBackupBytes",
   "backup files are size-checked before file.text()"
 );
-test.assertIncludes(
+test.assertMatches(
   exportImportSource,
-  "async function commitImportedProjectAtomically(imported)",
+  /async function commitImportedProjectAtomically\(imported\s*\)/,
   "backup import has one explicit atomic repository operation"
 );
 // Located by name, not by an exact signature: the function grew a parameter
@@ -894,9 +897,9 @@ test.assertIncludes(
   "readCollection(source.getDarkroomRecords, projectId)",
   "the single assembler reads the darkroom like every other durable collection"
 );
-test.assertIncludes(
+test.assertMatches(
   exportImportSource,
-  "async function collectProjectDarkroomRecords(projectId)",
+  /async function collectProjectDarkroomRecords\(projectId\s*\)/,
   "the export reads the darkroom records out of keyval"
 );
 test.assertIncludes(

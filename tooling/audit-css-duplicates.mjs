@@ -30,6 +30,7 @@
 //   node tooling/audit-css-duplicates.mjs --full     (all categories listed)
 //   node tooling/audit-css-duplicates.mjs --json     (machine-readable)
 
+import { readSource } from "./lib/desk-source.mjs";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -286,12 +287,12 @@ function classifyResponsiveRule(rule, baseCascade) {
 // --- main ---
 
 const baseRules = BASE_FILES.flatMap((f) =>
-  extractTopLevelRules(readFileSync(join(root, f), "utf8"), f)
+  extractTopLevelRules(readSource(join(root, f), "utf8"), f)
 );
 const baseCascade = buildBaseCascade(baseRules);
 
 const responsiveRules = extractTopLevelRules(
-  readFileSync(join(root, RESPONSIVE_FILE), "utf8"),
+  readSource(join(root, RESPONSIVE_FILE), "utf8"),
   RESPONSIVE_FILE
 );
 

@@ -1,6 +1,7 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 // Desk-level Undo: labelled inverses for Trash and reply discards, one step per
 // selection, the Finder joining as a provider, and the wiring that offers the
@@ -15,7 +16,8 @@ const context = vm.createContext({
   finishTrashPutAway: (item) => { trashItems.splice(trashItems.indexOf(item), 1); },
 })
 installTrBridge(context);;
-vm.runInContext(read("app/core/desk-undo.js"), context);
+// The real module; the desk names it imports from other modules are this world's stubs.
+vm.runInContext(await compileDeskStubbedIife("app/core/desk-undo.ts"), context);
 const desk = context.window.AISystem6DeskUndo;
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const trash = (title) => { const item = { title }; trashItems.unshift(item); return item; };

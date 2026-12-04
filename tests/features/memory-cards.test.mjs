@@ -1,8 +1,8 @@
 // Memory Cards is a direct matching game: the face carries only color and a
 // recognizable object glyph. The visible shell stays at the original minimum.
 
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createFeatureTest, exists, read } from "../helpers/feature-test-harness.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("memory-cards");
 const html = read("index.html");
@@ -13,7 +13,6 @@ const surfaces = read("styles/30-surfaces.css");
 const icons = read("styles/40-icons.css");
 const responsive = read("styles/60-responsive.css");
 const liquid = read("styles/70-liquid-glass.css");
-const sprite = read("assets/icons/memory-cards.svg");
 
 test.assertNotIncludes(html, "memory-cards-scoreboard", "moves and time need no extra score container");
 test.assertNotIncludes(html, "memory-cards-stat-separator", "moves and time need no decorative separators");
@@ -34,7 +33,7 @@ test.assertIncludes(windowManager, "pauseMemoryCardsGame();", "closing the windo
 // The window as the desk ships it: the real boot, the real lazy loader, the real islands bundle and
 // installer, driven through the board's own listeners (click, keydown) and read back from the DOM.
 const BEST_KEY = "ai-system-6-memory-cards-best";
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 await vmw.settleBoot();
 vmw.run("windowRegistry.memoryCards.lazy.ensure()");
 await vmw.settleBoot();
@@ -61,7 +60,7 @@ const press = (card, key) => {
   board().dispatchEvent(event);
   return event;
 };
-const iconOf = (card) => card.querySelector("use").getAttribute("href");
+const iconOf = (card) => card.querySelector(".memory-card-glyph").src;
 const pairsByIcon = () => {
   const groups = new Map();
   cards().forEach((card) => groups.set(iconOf(card), [...(groups.get(iconOf(card)) || []), card]));
@@ -88,20 +87,22 @@ page(`document.querySelector("#memory-cards-board").replaceChildren()`);
 page("renderMemoryCards()");
 test.assert(cards().length === deck.length && cards()[0] !== deck[0], "a board that lost its cards is dealt again by the next render");
 
-// -- faces: one redrawn glyph from the sprite, no assembled parts, no platform-symbol fallback, no inline geometry.
+// -- faces: a single packaged image per card, with the button owning the accessible label.
 page("newMemoryCardsGame()");
 const faces = cards();
 test.assert(
   faces.every((card) => {
-    const use = card.querySelectorAll("use");
     const face = card.querySelector(".memory-card-face");
-    const href = use.length === 1 ? use[0].getAttribute("href") : "";
-    return /^assets\/icons\/memory-cards\.svg#memory-card-[a-z0-9-]+$/.test(href)
-      && sprite.includes(`id="${href.split("#")[1]}"`)
+    const images = face.querySelectorAll("img");
+    const image = images[0];
+    return images.length === 1
+      && /^assets\/icons\/memory-cards\/[a-z0-9-]+\.png$/.test(image.src)
+      && exists(image.src)
+      && image.alt === ""
       && face.textContent === ""
-      && face.querySelectorAll("*").length === 3;
+      && face.querySelectorAll("*").length === 2;
   }),
-  "each face is a single sprite glyph that exists in the sprite, with no text and no assembled parts",
+  "each face loads a single packaged image with empty alt text",
 );
 test.assert(faces.every((card) => !card.getAttribute("style") && !card.style["--card-tilt"]), "card geometry stays in CSS: no card carries an inline tilt");
 
@@ -204,7 +205,7 @@ const glyphIds = [
   "pippin",
 ];
 for (const glyph of glyphIds) {
-  test.assertIncludes(sprite, `id="memory-card-${glyph}"`, `${glyph} has a redrawn glyph`);
+  test.assert(exists(`assets/icons/memory-cards/${glyph}.png`), `${glyph} has a generated face`);
 }
 test.assertIncludes(icons, ".memory-card-glyph", "the shared icon stylesheet owns glyph rendering");
 test.assertIncludes(foundation, "--memory-card-back-bg:", "card material starts from shared tokens");

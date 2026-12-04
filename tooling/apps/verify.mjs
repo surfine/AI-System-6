@@ -7,6 +7,7 @@
 // the host-side census has not risen; the vhost snippet is current.
 // `unpublished` entries are reported; with --release they fail.
 
+import { readSource, sourceExists } from "../lib/desk-source.mjs";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -46,13 +47,13 @@ for (const entry of lock.apps) {
   if (!lock.protocols.includes(entry.protocol)) fail(`${label}: protocol ${entry.protocol} is not one the desk supports`);
   if (entry.kit !== lock.kit) fail(`${label}: kit ${entry.kit} is not the lock's kit ${lock.kit}`);
   const dir = join(appsRoot, entry.id);
-  if (!existsSync(dir)) { fail(`${label}: apps/desktop/apps/${entry.id}/ is missing`); continue; }
+  if (!sourceExists(dir)) { fail(`${label}: apps/desktop/apps/${entry.id}/ is missing`); continue; }
   const tree = treeHash(dir);
   if (tree.treeSha256 !== entry.treeSha256 || tree.files !== entry.files || tree.bytes !== entry.bytes) {
     fail(`${label}: vendored bytes do not match the lock (${tree.files} files, ${tree.bytes} bytes, ${tree.treeSha256.slice(0, 12)})`);
   }
   const manifestPath = join(dir, "app.manifest.json");
-  if (!existsSync(manifestPath)) { fail(`${label}: app.manifest.json is missing`); continue; }
+  if (!sourceExists(manifestPath)) { fail(`${label}: app.manifest.json is missing`); continue; }
   const manifest = readJson(manifestPath);
   if (manifest.id !== entry.id) fail(`${label}: manifest id is ${manifest.id}`);
   if (manifest.protocol !== entry.protocol) fail(`${label}: manifest protocol ${manifest.protocol} disagrees with the lock`);
@@ -69,7 +70,7 @@ for (const entry of lock.apps) {
 }
 
 // Nothing vendored without a lock entry.
-if (existsSync(appsRoot)) {
+if (sourceExists(appsRoot)) {
   for (const name of readdirSync(appsRoot)) {
     if (!statSync(join(appsRoot, name)).isDirectory()) continue;
     if (!RESERVED_IDS.includes(name) && !seen.has(name)) fail(`apps/desktop/apps/${name}/ has no lock entry`);
@@ -80,19 +81,19 @@ if (existsSync(appsRoot)) {
 for (const file of KIT_FILES) {
   const source = join(kitSourceRoot, file);
   const served = join(kitServedRoot, file);
-  if (!existsSync(served) || !existsSync(source) || !readFileSync(served).equals(readFileSync(source))) {
+  if (!sourceExists(served) || !sourceExists(source) || !readSource(served).equals(readSource(source))) {
     fail(`apps/desktop/apps/_kit/${file} differs from packages/app-kit/${file}; run npm run apps:pin -- --kit`);
   }
 }
 
 // The conformance page obeys the same boundary as any app.
 const conformance = join(appsRoot, "_conformance");
-if (existsSync(conformance)) {
+if (sourceExists(conformance)) {
   scanAppTree(conformance).forEach((finding) => fail(`_conformance: ${finding.file}:${finding.line} names ${finding.rule}`));
 }
 
 // Admitted windows marked extracted need a pin.
-const admissions = readFileSync(join(desktopRoot, "app", "core", "app-admissions.js"), "utf8");
+const admissions = readSource(join(desktopRoot, "app", "core", "app-admissions.js"), "utf8");
 for (const match of admissions.matchAll(/\bextracted:\s*["']([^"']+)["']/g)) {
   if (!seen.has(match[1])) fail(`app-admissions.js admits extracted group ${match[1]} with no lock entry`);
 }

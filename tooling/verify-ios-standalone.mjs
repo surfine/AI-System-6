@@ -66,6 +66,7 @@
 // `xcrun devicectl list devices` shows Reality=physical; phone and Mac on the
 // same LAN (or USB tethering); `--lan-url` or an explicit non-loopback `--url`.
 
+import { sourceExists } from "./lib/desk-source.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -232,7 +233,7 @@ function serverReady(url) {
 }
 
 async function servedBuild(url) {
-  const response = await fetch(new URL("/app/generated/build-info.js", url)).catch(() => null);
+  const response = await fetch(new URL("/chunks/head/build-info.js", url)).catch(() => null);
   if (!response?.ok) return "";
   const body = await response.text();
   return (body.match(/"build"\s*:\s*"([^"]+)"/) || [])[1] || "";
@@ -268,7 +269,7 @@ function safariBrowserUrl(urlString) {
 
 async function ensureServer(url, keepServer, extraEnv = null) {
   if (serverReady(url)) return { child: null, started: false, env: null };
-  if (!existsSync(join(root, "apps", "desktop", "app.bundle.js"))) {
+  if (!sourceExists(join(root, "apps", "desktop", "app.bundle.js"))) {
     throw new Error("apps/desktop/app.bundle.js is missing — run `npm run build:app` first");
   }
   const port = new URL(url).port || "80";
@@ -306,7 +307,7 @@ function findWebClip(udid, url) {
     homedir(), "Library", "Developer", "CoreSimulator", "Devices", udid,
     "data", "Containers", "Bundle", "Application",
   );
-  if (existsSync(applications)) {
+  if (sourceExists(applications)) {
     for (const container of readdirSync(applications)) {
       const bundleRoot = join(applications, container);
       let entries = [];
@@ -318,7 +319,7 @@ function findWebClip(udid, url) {
       const app = entries.find((entry) => entry.endsWith(".app"));
       if (!app) continue;
       const plist = join(bundleRoot, app, "Info.plist");
-      if (!existsSync(plist)) continue;
+      if (!sourceExists(plist)) continue;
       const printed = run("plutil", ["-p", plist]);
       if (!printed.ok) continue;
       const bundleId = printed.stdout.match(/"CFBundleIdentifier"\s*=>\s*"(com\.apple\.WebKit\.PushBundle\.[0-9A-Fa-f]+)"/);
@@ -337,11 +338,11 @@ function findWebClip(udid, url) {
     homedir(), "Library", "Developer", "CoreSimulator", "Devices", udid,
     "data", "Library", "WebClips",
   );
-  if (!existsSync(webClips)) return null;
+  if (!sourceExists(webClips)) return null;
   for (const entry of readdirSync(webClips)) {
     if (!entry.endsWith(".webclip")) continue;
     const plist = join(webClips, entry, "Info.plist");
-    if (!existsSync(plist)) continue;
+    if (!sourceExists(plist)) continue;
     const printed = run("plutil", ["-p", plist]);
     if (!printed.ok) continue;
     const clipUrl = printed.stdout.match(/"URL"\s*=>\s*"([^"]+)"/);
@@ -367,14 +368,14 @@ function clearWebKitState(udid) {
     homedir(), "Library", "Developer", "CoreSimulator", "Devices", udid,
     "data", "Containers", "Data", "Application",
   );
-  if (!existsSync(containers)) return 0;
+  if (!sourceExists(containers)) return 0;
   let cleared = 0;
   for (const container of readdirSync(containers)) {
     const store = join(containers, container, "Library", "WebKit");
-    if (!existsSync(store)) continue;
+    if (!sourceExists(store)) continue;
     for (const service of readdirSync(store)) {
       const data = join(store, service, "WebsiteData");
-      if (existsSync(data)) {
+      if (sourceExists(data)) {
         rmSync(data, { recursive: true, force: true });
         cleared += 1;
       }
@@ -444,7 +445,7 @@ function captureSurfaceKind(tree, pixels, screen, { allowSafariBrowser = false }
 
 function readTree(udid, file) {
   const described = run("baguette", ["describe-ui", "--udid", udid, "-o", file]);
-  if (!described.ok || !existsSync(file)) return null;
+  if (!described.ok || !sourceExists(file)) return null;
   try {
     return JSON.parse(execFileSync("cat", [file], { encoding: "utf8" }));
   } catch {
@@ -461,7 +462,7 @@ function hitTestAt(udid, x, y, file) {
     "--x", String(x), "--y", String(y),
     "-o", file,
   ]);
-  if (!described.ok || !existsSync(file)) return null;
+  if (!described.ok || !sourceExists(file)) return null;
   try {
     return JSON.parse(execFileSync("cat", [file], { encoding: "utf8" }));
   } catch {
@@ -1716,7 +1717,7 @@ function composerRow(pixels, screen) {
 
 async function capture(udid, path) {
   run("baguette", ["screenshot", "--udid", udid, "--output", path]);
-  if (!existsSync(path)) return null;
+  if (!sourceExists(path)) return null;
   return pixelsOf(path).catch(() => null);
 }
 

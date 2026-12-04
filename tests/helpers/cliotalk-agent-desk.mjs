@@ -10,7 +10,7 @@
 // answers the routes the windows call), and AISystem6PublicAccess.getCapabilities answers which
 // engine the desk is served (the server's /api/public/capabilities). Nothing is added to the page
 // world that it lacks.
-import { createAppBootVm } from "./app-boot-vm.mjs";
+import { createAppBoot } from "./app-boot.mjs";
 
 export const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => body, body: null });
 
@@ -39,7 +39,7 @@ export async function bootClioTalkAgentDesk({ events = [], project = { id: "p1",
   // so this one is a Map with the same getItem/setItem/removeItem.
   const store = new Map(Object.entries(session));
   const sessionStorage = { getItem: (key) => (store.has(key) ? store.get(key) : null), setItem: (key, value) => store.set(key, String(value)), removeItem: (key) => store.delete(key) };
-  const vm = createAppBootVm({ sessionStorage, ...overrides });
+  const vm = await createAppBoot({ sessionStorage, ...overrides });
   for (const [key, value] of Object.entries(local)) vm.storageMap.set(key, String(value));
   await vm.settleBoot();
   // <dialog>.showModal()/close() are the browser's own; the shim's elements lack them, so each

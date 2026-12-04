@@ -28,7 +28,7 @@ test.assertNotMatches(`${iconStyles}\n${foundationStyles}`, /\.sys-icon-svg (?:p
 test.assertIncludes(liquidStyles, "--system-icon-stroke-width: 1.8", "Liquid Glass retains its independent rounded stroke weight");
 test.assertMatches(liquidStyles, /body\[data-theme="liquid-glass"\] \.sys-icon-liquid path:not\(\.classic-ink\)[\s\S]*vector-effect: non-scaling-stroke;/, "Liquid Glass retains non-scaling outline rendering");
 
-test.assertIncludes(app, "function withStaticFinderMetadata(items, location)", "one helper owns static Finder metadata");
+test.assertMatches(app, /function withStaticFinderMetadata\(\s*items\b[^)]*\blocation\b[^)]*\)/, "one helper owns static Finder metadata");
 for (const name of ["System", "Finder", "MultiFinder", "DA Handler"]) {
   test.assertIncludes(app, `name: "${name}"`, `System Folder includes ${name}`);
 }
@@ -51,8 +51,8 @@ test.assertIncludes(index, 'data-action="open-demo-disks"', "the Startup Disk's 
 test.assertIncludes(app, 'sizeLabel: item.sizeLabel || tr("built_in")', "virtual objects use an honest built-in size label");
 test.assertIncludes(app, "staticFinderBuildDate()", "modified dates derive from the real build stamp");
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run('window.AISystem6WindowManager.openWindow("applications")');
   for (let turn = 0; turn < 100; turn += 1) await Promise.resolve();
@@ -63,8 +63,8 @@ test.assertIncludes(app, "staticFinderBuildDate()", "modified dates derive from 
   );
 }
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   // A fixed build stamp: the built-in applications are dated by the build that
   // shipped them, 5 March 2024 for a 20240305 build.

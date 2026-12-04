@@ -5,23 +5,19 @@
 // remote joins the base URL with credentials. A missing in-process route is a
 // 404, not a silent fetch. Routing is METHOD + PATH.
 
-import vm from "node:vm";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { readFileSync } from "node:fs";
+import { transformSync } from "esbuild";
+import { createFeatureTest, desktopRoot } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("api-origin");
 
+// The real api-origin module (types stripped), evaluated fresh per shell over a
+// bare window: it has no imports and publishes window.AISystem6ApiOrigin.
+const code = transformSync(readFileSync(`${desktopRoot}/app/core/api-origin.ts`, "utf8"), { loader: "ts" }).code;
 const portWith = (shell, { base = "", fetchStub, routes } = {}) => {
-  const runtime = createAppBootVm();
-  const w = runtime.context.window;
-  Object.assign(runtime.context, { Request, Response, Headers, URL, Blob, FormData, URLSearchParams });
-  w.location.href = "ais6://desk/index.html";
-  w.AISystem6Shell = shell;
-  w.AISystem6ApiBaseUrl = base;
-  if (fetchStub) w.fetch = fetchStub;
+  const w = { Response, fetch: fetchStub, location: { href: "ais6://desk/index.html" }, AISystem6Shell: shell, AISystem6ApiBaseUrl: base };
   if (routes) w.AISystem6InProcessRoutes = routes;
-  delete w.AISystem6ApiOrigin;
-  vm.runInContext(read("app/core/api-origin.js"), runtime.context);
+  new Function("window", `with (window) { ${code} }`)(w);
   return w.AISystem6ApiOrigin;
 };
 

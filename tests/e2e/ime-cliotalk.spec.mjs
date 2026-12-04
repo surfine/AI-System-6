@@ -20,54 +20,101 @@
 // Agent mode (代理) and the cloud engine are not drawn: both need the engine
 // host's capabilities from a server, and add no text field of their own.
 
-import { bootApp, dismissGuide, openWindow } from "./helpers.mjs";
+import { bootApp, connectFakeModel, dismissGuide, openWindow } from "./helpers.mjs";
 import { composeThroughRepaint, runContract } from "./ime-contract.mjs";
+import { createFakeModelServer } from "./fake-model.mjs";
 
-const conversationRepaint = () => {
+// Since stack plan M1 the conversation's render functions are module code, not
+// page globals, so the repaints run the way the writer causes them: a reply
+// that streams in (the model answers from the fake LM Studio below), the
+// ClioTalk shell's own refresh and panel, ClioWork, and the language switch
+// (switchLanguage), which redraws the welcome, the run assembly line, the file
+// bar and tally, the translation and web-search buttons, the placeholder.
+const fake = createFakeModelServer();
+fake.setScenario("stream");
+const fakePort = await fake.listen();
+
+// The model's answer can be held at the door and let go from inside a
+// repaint, so the reply streams in while the writer is composing the next
+// message (the composer stays open while a reply generates).
+let holdModel = false;
+let releaseModel = () => {};
+let modelGate = Promise.resolve();
+const holdNextReply = () => { holdModel = true; modelGate = new Promise((resolve) => { releaseModel = resolve; }); };
+const installModelGate = async (page) => {
+  await page.exposeFunction("__releaseModel", () => { holdModel = false; releaseModel(); });
+  // The page reaches the model through the app's own relay (/api/local-model).
+  await page.route("**/api/local-model**", async (route) => {
+    if (holdModel && route.request().method() === "POST") await modelGate;
+    await route.continue();
+  });
+  // Page side: lets the held reply go and resolves when it is no longer pending.
+  await page.addInitScript(() => {
+    window.__settleReply = () => new Promise((resolve) => {
+      window.__releaseModel();
+      const started = Date.now();
+      const poll = () => {
+        if (!document.querySelector("#messages .message.pending") || Date.now() - started > 15_000) resolve(true);
+        else setTimeout(poll, 50);
+      };
+      poll();
+    });
+  });
+};
+// The writer sends a message; the reply is held until a repaint lets it go.
+const sendAndHold = async (page, text) => {
+  holdNextReply();
+  await page.fill("#prompt", text);
+  await page.click("#send");
+  await page.waitForFunction(() => document.querySelector("#messages .message.pending"), undefined, { timeout: 15_000 });
+};
+const conversationRepaint = async () => {
   const drawn = {};
   const win = document.querySelector('[data-window="assistant"]');
   const size = () => win.innerHTML.length;
-  // renderCurrentClioTalkConversation (documents-chat.js) is not reachable by
-  // name from the page (the boot bundle renames it); its body, as written:
-  document.getElementById("messages").replaceChildren();
-  conversation.forEach((item, index) => addMessage(item.role, item.content, { messageRecord: item, messageIndex: index }));
-  renderClioTalkFileBar(); renderClioTalkTally();
-  drawn.conversation = document.querySelectorAll("#messages > *").length;
-  renderClioTalkWelcome(); drawn.welcome = size();
-  addMessage("assistant", "又一条回复。"); drawn.message = document.querySelectorAll("#messages > *").length;
-  const pending = createPendingMessage();
-  updatePendingMessage(pending, "正在想");
-  updatePendingStreamContent(pending, "流式的一段");
-  resolvePendingMessage(pending, "想好了。");
-  drawn.streamed = size();
-  renderClioTalkRunAssembly(); drawn.assembly = size();
+  // The held reply is let go: the pending message, its streamed text and its
+  // resolution draw while the composer holds a composition.
+  drawn.pending = document.querySelectorAll("#messages .message.pending").length;
+  const settled = window.__settleReply();
   syncClioTalkSendButton(); drawn.send = size();
   setComposerSubmitMode(true); setComposerSubmitMode(false); drawn.submitMode = size();
-  refreshMessageTranslationButtons(); drawn.translation = size();
-  refreshClioTalkWebSearchToggle(); drawn.webSearch = size();
   renderAttachedClips(); drawn.clips = size();
   syncPromptPlaceholder(); drawn.placeholder = size();
   updateMenuState(); drawn.menus = size();
   const shell = window.AISystem6ClioTalkShell;
   shell.refresh(); drawn.shell = size();
   shell.togglePanel(); shell.togglePanel(); drawn.panel = size();
+  await settled;
+  drawn.conversation = document.querySelectorAll("#messages > *").length;
+  // The welcome, the run assembly line, the file bar and tally, the
+  // translation and web-search buttons come back with the language.
+  await window.AISystem6Actions.handleAction("switch-language");
+  await window.AISystem6Actions.handleAction("switch-language");
+  drawn.language = size();
   // The shell redraws its recent list and empty state from a #messages
   // observer: let those land too.
-  return new Promise((resolve) => setTimeout(() => resolve(drawn), 300));
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  return drawn;
 };
 
+try {
 await runContract("ime-cliotalk", async (harness) => {
   const { page, report } = harness;
+  await installModelGate(page);
   await bootApp(page);
   await dismissGuide(page);
   await openWindow(page, "assistant");
   await page.waitForFunction(() => !!window.AISystem6ClioTalkShell && !!document.querySelector('[data-window="assistant"] .clio-main #prompt'), undefined, { timeout: 20_000 });
-  await page.evaluate(() => {
-    conversation.push({ role: "user", content: "你好。" }, { role: "assistant", content: "在。" });
-    conversation.forEach((item, index) => addMessage(item.role, item.content, { messageRecord: item, messageIndex: index }));
-  });
+  // A real first turn: the writer types, sends, and the fake model answers.
+  await connectFakeModel(page, { port: fakePort });
+  await openWindow(page, "assistant");
+  await page.fill("#prompt", "你好。");
+  await page.waitForFunction(() => !document.querySelector("#send")?.disabled, undefined, { timeout: 30_000 });
+  await page.click("#send");
+  await page.waitForFunction(() => document.querySelectorAll("#messages .message").length >= 2 && !document.querySelector("#messages .message.pending"), undefined, { timeout: 30_000 });
   report.check(await page.evaluate(() => document.querySelectorAll("#messages > *").length >= 2), "the conversation view draws the messages");
 
+  await sendAndHold(page, "再问一句。");
   await composeThroughRepaint(harness, {
     label: "composer",
     locate: () => ({ field: document.querySelector("#prompt"), window: document.querySelector('[data-window="assistant"]') }),
@@ -79,6 +126,8 @@ await runContract("ime-cliotalk", async (harness) => {
     },
   });
 
+  // A reply is on its way (held) while the writer turns to ClioWork.
+  await sendAndHold(page, "再来一条。");
   await page.evaluate(() => window.AISystem6ClioTalkShell.work.show());
   report.check(await page.evaluate(() => window.AISystem6ClioTalkShell.work.page() === "work" && !!document.querySelector(".clio-work textarea.cw-prompt")), "ClioWork's page shows its prompt");
   await composeThroughRepaint(harness, {
@@ -90,7 +139,7 @@ await runContract("ime-cliotalk", async (harness) => {
       const shell = window.AISystem6ClioTalkShell;
       shell.work.show(); drawn.work = win.innerHTML.length;
       shell.refresh(); drawn.shell = win.innerHTML.length;
-      renderClioTalkRunAssembly(); syncClioTalkSendButton(); updateMenuState(); drawn.chrome = win.innerHTML.length;
+      syncClioTalkSendButton(); updateMenuState(); drawn.chrome = win.innerHTML.length;
       return new Promise((resolve) => setTimeout(() => resolve(drawn), 300));
     },
     committed: ({ typed }) => {
@@ -103,14 +152,19 @@ await runContract("ime-cliotalk", async (harness) => {
     // to the chat page only when another conversation comes forward).
     label: "ClioWork prompt, a reply arrives",
     locate: () => ({ field: document.querySelector(".clio-work textarea.cw-prompt"), window: document.querySelector('[data-window="assistant"]') }),
-    repaint: () => {
-      addMessage("assistant", "回复到了。");
-      return new Promise((resolve) => setTimeout(() => resolve({ reply: document.querySelectorAll("#messages > *").length, workPage: window.AISystem6ClioTalkShell.work.page() === "work" ? 1 : "chat" }), 300));
+    repaint: async () => {
+      // The held reply is let go: it streams in and resolves.
+      await window.__settleReply();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return { reply: document.querySelectorAll("#messages > *").length, workPage: window.AISystem6ClioTalkShell.work.page() === "work" ? 1 : "chat" };
     },
   });
 
+  // Back to the conversation the way the writer does: New chat.
+  await page.click('[data-window="assistant"] [data-action="start-new-clio-chat"]');
+  await page.waitForSelector("#prompt", { state: "visible", timeout: 10_000 });
+  await sendAndHold(page, "最后问一句。");
   await page.evaluate(() => {
-    window.AISystem6ClioTalkShell.work.page() === "work" && document.querySelector('[data-window="assistant"] [data-page-target="chat"], .cl-new')?.click?.();
     window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("assistant"));
     window.AISystem6ClioTalkShell.search();
   });
@@ -133,12 +187,11 @@ await runContract("ime-cliotalk", async (harness) => {
   // its prompt; 代理's bar, strip and run card around the composer. What
   // stands in is data: the task snapshots, the project's Office files, and
   // the engine host's answers (as tests/helpers/cliotalk-agent-desk.mjs does).
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     document.querySelector('[data-window="assistant"] .cl-search input')?.blur();
     // A new message in the conversation brings the chat page forward.
     if (window.AISystem6ClioTalkShell.work.page() === "work") {
-      conversation.push({ role: "assistant", content: "回到对话。" });
-      addMessage("assistant", "回到对话。");
+      await window.submitUserText("回到对话。");
     }
     const pid = getActiveProject().id;
     chatFiles.push(
@@ -217,8 +270,7 @@ await runContract("ime-cliotalk", async (harness) => {
     window.AISystem6PublicAccess = { ...(window.AISystem6PublicAccess || {}), getCapabilities: async () => ({ features: { agent_harness: true } }) };
     window.AISystem6ClioTalkShell.tasks.apply({ task: null });
     if (window.AISystem6ClioTalkShell.work.page() === "work") {
-      conversation.push({ role: "assistant", content: "回到对话。" });
-      addMessage("assistant", "回到对话。");
+      await window.submitUserText("回到对话。");
     }
     await window.AISystem6LazyLoader.ensureClioTalkAgentModule();
     await window.AISystem6ClioTalkAgent.setMode(true);
@@ -241,3 +293,6 @@ await runContract("ime-cliotalk", async (harness) => {
     });
   }
 });
+} finally {
+  await fake.close();
+}

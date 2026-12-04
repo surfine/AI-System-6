@@ -5,11 +5,13 @@
 import vm from "node:vm";
 import { installTrBridge } from "./i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
-import { read } from "./feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "./esm-desk-host.mjs";
 
-const backupSource = read("app/core/project-disk-backup.js");
-const assemblerSource = read("app/core/project-backup-assembler.js");
-const recoverySource = read("app/core/recovery-storage.js");
+const backupCombined = await compileDeskStubbedIife([
+  "app/core/project-disk-backup.ts",
+  "app/core/project-backup-assembler.ts",
+  "app/core/recovery-storage.ts",
+]);
 
 export function createBackupVm(seed = {}) {
   const keyval = { ...(seed.keyval || {}) };
@@ -76,11 +78,9 @@ export function createBackupVm(seed = {}) {
     },
   });
   installTrBridge(context);
-  vm.runInContext(backupSource, context);
-context.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof context[key] === "function" ? context[key] : async () => undefined) });
-context.window.AISystem6LazyLoader = context.AISystem6LazyLoader;
-  vm.runInContext(assemblerSource, context);
-  vm.runInContext(recoverySource, context);
+  context.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof context[key] === "function" ? context[key] : async () => undefined) });
+  context.window.AISystem6LazyLoader = context.AISystem6LazyLoader;
+  vm.runInContext(backupCombined, context);
   return {
     context,
     keyval,

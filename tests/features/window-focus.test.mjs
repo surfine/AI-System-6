@@ -12,10 +12,10 @@
 // that the person did not ask for. This runs the real boot: the VM's DOM shim
 // tracks activeElement through focus()/blur() exactly as the browser does.
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("window-focus");
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 
 const active = () => vmw.run(`(() => {
   const node = document.activeElement;

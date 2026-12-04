@@ -9,11 +9,12 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read, codeOnly } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 import { lazyRuntimePaths } from "../../tooling/runtime-manifest.mjs";
 import { lazyStyleBundles, styleRuntimePaths } from "../../tooling/style-manifest.mjs";
 
 const test = createFeatureTest("duo-pocket-desk");
-const moduleSource = read("app/features/duo-pocket-desk.js");
+const moduleSource = await compileDeskStubbedIife("app/features/duo-pocket-desk.ts");
 const windowManager = codeOnly(read("app/core/window-manager.js"));
 const sheet = read("styles/62-duo-pocket-desk.css");
 const indexMarkup = read("index.html");

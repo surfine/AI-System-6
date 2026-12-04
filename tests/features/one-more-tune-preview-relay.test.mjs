@@ -10,6 +10,7 @@
 
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
@@ -18,7 +19,7 @@ const test = createFeatureTest("one-more-tune-preview-relay");
 const route = require("../../apps/server/server/routes/one-more-tune.js");
 const deck = require("../../apps/server/server/one-more-tune.js");
 
-const deckJson = JSON.parse(readFileSync(new URL("../../apps/desktop/data/one-more-tune-deck.json", import.meta.url), "utf8"));
+const deckJson = JSON.parse(readSource(new URL("../../apps/desktop/data/one-more-tune-deck.json", import.meta.url), "utf8"));
 const cards = Array.isArray(deckJson) ? deckJson : (deckJson.cards || deckJson.deck || []);
 const pinned = cards
   .map((card) => String(card?.questionSound?.url || ""))

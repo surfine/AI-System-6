@@ -1,3 +1,4 @@
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,11 +19,11 @@ function fail(message) {
 }
 
 function read(path) {
-  return readFileSync(resolveProjectPath(path), "utf8");
+  return readSource(resolveProjectPath(path), "utf8");
 }
 
 function assertFile(path) {
-  if (existsSync(resolveProjectPath(path))) ok(path);
+  if (sourceExists(resolveProjectPath(path))) ok(path);
   else fail(`${path} missing`);
 }
 
@@ -46,22 +47,27 @@ const appData = [
 const appDictionary = read("app/data/system-dictionary.js");
 const appContent = read("app/content/rebuild-samples.js");
 const appBundle = read("app.bundle.js");
-// The windows P3 moved are TypeScript under packages/desk-islands/src; the
+// The windows P3 moved are TypeScript under apps/desktop/app/windows; the
 // desk loads their built islands, and their declarations live in the sources.
 function deskIslandSources() {
-  const base = resolveProjectPath("packages/desk-islands/src");
+  const base = resolveProjectPath("apps/desktop/app/windows");
   const out = [];
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) walk(path);
-      else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts")) out.push(readFileSync(path, "utf8"));
+      else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts")) out.push(readSource(path, "utf8"));
     }
   };
   walk(base);
   return out.join("\n");
 }
-const app = [...appRuntimePaths, ...lazyRuntimePaths, "app.bundle.js"].map(read).join("\n") + "\n" + deskIslandSources();
+// The sources, not the built bundle: app.bundle.js is a minified Vite build
+// now, and the minifier folds a deliberately split token back together
+// (`["Demo", "Project"].join(" ")` becomes the old name), so the built text
+// would report terms the source never writes. Every boot and lazy module is
+// read here already.
+const app = [...appRuntimePaths, ...lazyRuntimePaths].map(read).join("\n") + "\n" + deskIslandSources();
 const styles = ["styles.css", ...allStylePaths].map(read).join("\n");
 const claudeDoc = read("CLAUDE.md");
 const terminologySurface = [
@@ -132,10 +138,16 @@ if (
   fail("index.html should load only app.bundle.js for runtime app code");
 }
 
-if (appBundle.includes("app/core/config.js") && appBundle.includes("app/features/reader.js") && appBundle.includes("app.js")) {
-  ok("app bundle source sections");
+// The concatenated bundle carried a `// Sources:` section per file. The Vite
+// build (DESK-TS-PREACT-MIGRATION D5/D6) links every boot module into one
+// chunk that app.bundle.js imports: the entry must name a chunk that exists,
+// and that chunk must carry app.ts's own load guard (the last boot module,
+// linked after config). Every manifest module's source is asserted above.
+const bootChunk = readFileSync(resolveProjectPath("app.bundle.js"), "utf8").match(/import\s*"\.\/(chunks\/desk-[^"]+\.js)"/)?.[1];
+if (bootChunk && existsSync(resolveProjectPath(bootChunk)) && appBundle.includes("app/core/config.js must load before app.js")) {
+  ok(`app bundle links the boot modules (${bootChunk})`);
 } else {
-  fail("app bundle is missing source sections");
+  fail("app bundle does not import a boot chunk that links the desk's boot modules");
 }
 
 if (
@@ -268,7 +280,7 @@ if (
   [".claude/rules/code-style.md", ["translations-zh.js", "marked.parse", "apps/desktop/app/core/strings.js"]],
   [".claude/rules/writing-route-internals.md", ["document.activeElement", "writing-flow-linkage.test.mjs"]],
 ].forEach(([path, tokens]) => {
-  if (!existsSync(join(root, path))) {
+  if (!sourceExists(join(root, path))) {
     fail(`path-scoped rule missing: ${path}`);
     return;
   }

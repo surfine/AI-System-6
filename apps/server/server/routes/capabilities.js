@@ -22,6 +22,7 @@ const {
   sharedCloudBudgetConfig,
   sharedCloudConfigured,
 } = require("../shared-cloud-budget.js");
+const { sharedAnthropicModel, sharedCloudProvider } = require("../cloud.js");
 const { embeddingsRelayConfig } = require("../embeddings-relay.js");
 const { browseConfig } = require("../browse/relay-node.js");
 const { agentCloudEnabled } = require("../agent-cloud/config.js");
@@ -70,6 +71,9 @@ function handleCapabilities(_req, res) {
       session_ttl_seconds: isPublicDeployment ? SESSION_TTL_SECONDS : 0,
       shared_cloud: {
         available: sharedCloud,
+        // Which track answers, so the page names who receives the text.
+        provider: sharedCloud ? sharedCloudProvider() : "",
+        model: sharedCloud && sharedCloudProvider() === "anthropic" ? sharedAnthropicModel() : "",
         daily_request_limit: sharedCloud ? sharedCloudBudget.dailyRequestLimit : 0,
         session_request_limit: sharedCloud ? sharedCloudBudget.sessionRequestLimit : 0,
         max_input_tokens: sharedCloud ? sharedCloudBudget.maxInputTokens : 0,

@@ -1,8 +1,9 @@
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import assert from "node:assert/strict";
 
-const source = readFileSync(new URL("../../apps/desktop/app/core/theme-registry.js", import.meta.url), "utf8");
+const source = readSource(new URL("../../apps/desktop/app/core/theme-registry.js", import.meta.url), "utf8");
 function fixture() {
   const storage = new Map();
   const links = [];

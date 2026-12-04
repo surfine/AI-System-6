@@ -1,5 +1,5 @@
 <!-- canonical-source: packages/app-kit/sdk/manifest.md -->
-<!-- source-sha256: 7a2c38079bf68c99dbfe68330bcf882dc28374e08fb8c2ce53b9b6c79841ad0f -->
+<!-- source-sha256: 54997ecc1cd251b43d356b191ba26973846e66dbb31ec4c126b22db81f644fd8 -->
 
 > 英文版为准；本说明仅供人类参考。
 
@@ -38,4 +38,4 @@
 
 ## 能力
 
-`state`、`files`、`receipts`、`intents`、`snapshot`、`model`、`windows`、`appearance`、`access`、`wake`、`services`、`context`。只列窗口用得到的；其他一律回 `not-permitted`。桌面可能只授予其中一部分（`welcome.capabilities` 会说明）。
+`state`、`files`、`receipts`、`intents`、`snapshot`、`model`、`windows`、`appearance`、`access`、`wake`、`services`、`context`、`media`。只列窗口用得到的；其他一律回 `not-permitted`。桌面可能只授予其中一部分（`welcome.capabilities` 会说明）。

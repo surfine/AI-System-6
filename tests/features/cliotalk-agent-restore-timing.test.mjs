@@ -1,26 +1,24 @@
 // ClioTalk's 代理 restore belongs to the agent module's load, not the islands
 // bundle's. The classic cliotalk-agent.js restored the writer's stored mode
 // when ensureClioTalkAgentModule reached it. The agent's code now arrives in a
-// bundle (app/islands/desk-cliotalk-agent.js, and before the per-application
+// bundle (app/windows/apps/cliotalk-agent.js, and before the per-application
 // split in the shared islands bundle Outline and the rest load); a restore when
 // a bundle is evaluated asks for capabilities, finds no engine on a desk the
 // writer has not opened ClioTalk on yet, rewrites the stored mode to 对话 and
 // sets a status line before the agent's strings are merged.
 
-import vm from "node:vm";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("cliotalk-agent-restore-timing");
 const MODE_KEY = "ai-system6-cliotalk-mode";
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-const agentVm = createAppBootVm();
+const agentVm = await createAppBoot();
 let asked = 0;
 agentVm.context.AISystem6PublicAccess = { getCapabilities: () => { asked += 1; return Promise.resolve({ features: {} }); } };
 agentVm.context.localStorage.setItem(MODE_KEY, "agent");
-vm.runInContext(read("app/islands/desk-runtime.js"), agentVm.context, { filename: "app/islands/desk-runtime.js" });
-vm.runInContext(read("app/islands/desk-cliotalk-agent.js"), agentVm.context, { filename: "app/islands/desk-cliotalk-agent.js" });
+await agentVm.run('window.AISystem6LazyModules["app/windows/apps/cliotalk-agent.js"]()');
 await tick();
 await tick();
 test.assert(

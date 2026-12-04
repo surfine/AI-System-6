@@ -6,6 +6,7 @@
 import vm from "node:vm";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
+import { readSource } from "../../helpers/desk-source.mjs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import AdmZip from "adm-zip";
@@ -14,7 +15,7 @@ import { makeContext, loadScripts } from "./vm-context.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const sha = (buf) => createHash("sha256").update(buf).digest("hex");
 const FILES = ["budget-s11.xlsx", "lossless-negative-s11.xlsx", "slides-notes-comment-s11.pptx", "quire-s11.docx"];
-const bytesOf = (name) => readFileSync(join(here, name));
+const bytesOf = (name) => readSource(join(here, name));
 
 async function ledgerReadout(name) {
   const ctx = makeContext();

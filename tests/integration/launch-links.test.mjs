@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import vm from "node:vm";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
 
 function parseLaunch(search) {
-  const source = readFileSync(`${repoRoot}apps/desktop/app/core/launch-intent.js`, "utf8");
+  const source = readSource(`${repoRoot}apps/desktop/app/core/launch-intent.js`, "utf8");
   const sandbox = { window: {} };
   vm.runInNewContext(source, sandbox);
   return sandbox.window.AISystem6LaunchIntent.parse(search);

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -14,9 +15,9 @@ const require = createRequire(import.meta.url);
 const { createCanvas, loadImage } = require("canvas");
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ledgerPath = join(root, "tooling/icon-generation/accepted-generated-icons.json");
-const ledger = JSON.parse(readFileSync(ledgerPath, "utf8"));
+const ledger = JSON.parse(readSource(ledgerPath, "utf8"));
 const specs = Object.fromEntries(ICON_SPECS.map((entry) => [entry.id, entry]));
-const continuity = JSON.parse(readFileSync(join(root, "apps/desktop/assets/themes/icon-system-continuity.json"), "utf8"));
+const continuity = JSON.parse(readSource(join(root, "apps/desktop/assets/themes/icon-system-continuity.json"), "utf8"));
 const priorityCore16 = new Set(continuity.priorityCore16);
 
 function historicalMetadata(iconId, eraId) {
@@ -71,9 +72,9 @@ export async function buildAcceptedGeneratedIcons(requestedEras = Object.keys(le
     const familyPath = join(themeDir, `${eraId}-icon-family.json`);
     const manifestPath = join(themeDir, `${eraId}-icon-manifest.json`);
     const acceptedSourceDir = join(themeDir, "icons", "imagegen-source");
-    if (!existsSync(familyPath) || !existsSync(manifestPath)) throw new Error(`${eraId}: build the broad icon family before applying accepted generated art`);
-    const family = JSON.parse(readFileSync(familyPath, "utf8"));
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    if (!sourceExists(familyPath) || !sourceExists(manifestPath)) throw new Error(`${eraId}: build the broad icon family before applying accepted generated art`);
+    const family = JSON.parse(readSource(familyPath, "utf8"));
+    const manifest = JSON.parse(readSource(manifestPath, "utf8"));
     const acceptedIds = Object.keys(era.icons);
     const recoveredCore = ledger.recoveredCoreBatch?.[eraId] || [];
     const expectedIds = eraId === "aqua"
@@ -89,8 +90,8 @@ export async function buildAcceptedGeneratedIcons(requestedEras = Object.keys(le
         const relative = `icons/${iconId}-${size}.png`;
         const absolute = join(themeDir, relative);
         const source = join(acceptedSourceDir, `${iconId}-${size}.png`);
-        if (!existsSync(source)) throw new Error(`${eraId}/${iconId}/${size}: checked-in accepted Image Gen source is missing`);
-        const buffer = readFileSync(source);
+        if (!sourceExists(source)) throw new Error(`${eraId}/${iconId}/${size}: checked-in accepted Image Gen source is missing`);
+        const buffer = readSource(source);
         assertPng(buffer, size, `${eraId}/${iconId}/${size}`);
         const expectedHash = era.icons[iconId][size];
         const actualHash = sha256(buffer);

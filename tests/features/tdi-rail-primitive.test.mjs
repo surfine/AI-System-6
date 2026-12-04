@@ -24,8 +24,8 @@ test.assertIncludes(projectDisk, "renderCompactStack: renderTdiDocumentStack", "
 // No consumer keeps a private copy of row markup.
 // Reader / TeachText: behaviour in reader.test.mjs / teachtext.test.mjs (+ grouping VM below).
 for (const [file, label] of [
-  [read("packages/desk-islands/src/windows/doc-map/window.ts"), "DocMap"],
-  [read("packages/desk-islands/src/windows/time-machine/window.ts"), "Time Machine"],
+  [read("apps/desktop/app/windows/windows/doc-map/window.ts"), "DocMap"],
+  [read("apps/desktop/app/windows/windows/time-machine/window.ts"), "Time Machine"],
 ]) {
   test.assertIncludes(file, "renderTdiTabStrip(", `${label} renders its rail through the one shared builder`);
 }
@@ -38,8 +38,8 @@ test.assertIncludes(projectDisk, "groupLabelFor = (group) => group,", "renderTdi
 // The rows are drawn by the tdiTabs Preact island; run the shared builder and
 // read what it drew.
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const h = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const h = await createAppBoot();
   await h.run("AISystem6LazyLoader.ensureDeskIslandsModule()");
   h.run(`
     window.__rail = document.createElement("div");
@@ -87,8 +87,8 @@ test.assertIncludes(projectDisk, "groupLabelFor = (group) => group,", "renderTdi
   test.assert(rail.dataset.tabCount === "3" && !rail.classList.contains("is-hidden"), "the rail keeps its own count and visibility");
 }
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     projects.length = 0;

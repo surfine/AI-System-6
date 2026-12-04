@@ -9,6 +9,19 @@
 
 "use strict";
 
+// The server loads a few desk files that are TypeScript ES modules (Node
+// strips the types and require() loads them). The repository's package.json
+// names no module type, so Node prints one MODULE_TYPELESS_PACKAGE_JSON
+// notice per file as it reparses it; the modules are ES modules on purpose,
+// so that notice is dropped and every other warning passes through.
+const emitWarning = process.emitWarning;
+process.emitWarning = /** @type {typeof process.emitWarning} */ ((warning, ...rest) => {
+  const first = rest[0];
+  const code = typeof first === "object" && first ? first.code : rest[1];
+  if (code === "MODULE_TYPELESS_PACKAGE_JSON") return undefined;
+  return /** @type {(...args: unknown[]) => void} */ (emitWarning).call(process, warning, ...rest);
+});
+
 const http = require("node:http");
 const crypto = require("node:crypto");
 const { sendJson } = require("./server/lib/http.js");

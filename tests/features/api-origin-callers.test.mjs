@@ -7,12 +7,14 @@
 
 import vm from "node:vm";
 import { readdirSync, readFileSync, statSync } from "node:fs";
+import { loadDeskScripts, readSource } from "../helpers/desk-source.mjs";
 import { join, relative } from "node:path";
 import { codeOnly, createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
+import { windowSource } from "../helpers/desk-source.mjs";
 
 const test = createFeatureTest("api-origin-callers");
 
-const trees = ["apps/desktop/app/core", "apps/desktop/app/features", "apps/desktop/app/shared", "packages/desk-islands/src"];
+const trees = ["apps/desktop/app/core", "apps/desktop/app/features", "apps/desktop/app/shared", "apps/desktop/app/windows"];
 const files = [];
 const walk = (dir) => {
   for (const name of readdirSync(dir)) {
@@ -26,7 +28,7 @@ files.push(join(root, "apps/desktop/app.js"));
 
 // A bare fetch whose first argument is a /api literal, or the wensi API constant.
 const direct = /(?<![\w.$])fetch\(\s*(?:[`'"]\/api\/|`\$\{API\})/;
-const offenders = files.filter((file) => direct.test(codeOnly(readFileSync(file, "utf8"))))
+const offenders = files.filter((file) => direct.test(codeOnly(readSource(file, "utf8"))))
   .map((file) => relative(root, file));
 test.assert(files.length > 300 && offenders.length === 0,
   `no desk source calls fetch("/api…") directly (found: ${offenders.join(", ") || "none"})`);
@@ -45,9 +47,9 @@ const viaPort = [
 const missing = viaPort.filter(([file, needle]) => needle && !read(file.replace(/^apps\/desktop\//, "")).includes(needle));
 test.assert(missing.length === 0, `the variable-URL callers use the port (${missing.map(([f, n]) => `${f}: ${n}`).join("; ") || "all"})`);
 
-// The built islands carry the same change as their sources (npm run build:islands ran).
-const islands = ["app/islands/desk-wensi-quanyong.js", "app/islands/desk-islands.js"];
-test.assert(islands.every((file) => read(file).includes("AISystem6ApiOrigin.fetch(")),
+// The window entries (with the window modules they bring) route their /api calls through the port too.
+const islands = ["app/windows/apps/wensi-quanyong.js", "app/windows/index.js"];
+test.assert(islands.every((file) => windowSource(file).includes("AISystem6ApiOrigin.fetch(")),
   "the generated islands bundles route their /api calls through the port too");
 
 // Behaviour: a provider registered by service-providers.js asks the port, not window.fetch.
@@ -66,7 +68,7 @@ test.assert(islands.every((file) => read(file).includes("AISystem6ApiOrigin.fetc
     setCapability() {}, getCapability: () => ({}),
   };
   vm.createContext(context);
-  vm.runInContext(read("app/core/service-providers.js"), context);
+  await loadDeskScripts(context, ["app/core/service-providers.js"]);
   const init = { method: "POST", body: "{}" };
   await providers.get("cloud.status").request({ init });
   await providers.get("reader.remote").request({ url: "https://example.com/a" });

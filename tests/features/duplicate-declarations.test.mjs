@@ -78,7 +78,8 @@ function analyzeTopLevelFunctions(source) {
   return { duplicates, names };
 }
 
-const appFiles = [...walkFiles("app", ".js"), "app.js"];
+// Desk modules are .ts; read() takes their module (.js) name and returns its module text.
+const appFiles = [...new Set([...walkFiles("app", ".js"), ...walkFiles("app", ".ts").map((file) => file.replace(/\.ts$/, ".js")), "app.js"])].sort();
 const analyses = new Map(
   appFiles.map((relativePath) => [relativePath, analyzeTopLevelFunctions(read(relativePath))])
 );
@@ -118,7 +119,7 @@ for (const name of guardedNames) {
 // Core store commit facade: exactly five stores, each with a single commit
 // entry, so no store silently ends up with two conflicting commit paths.
 const storeSource = read("app/core/state-stores.js");
-const commitDefinitions = storeSource.match(/commit\(updater\)/g) || [];
+const commitDefinitions = storeSource.match(/commit\(updater\s*\)\s*\{/g) || [];
 test.assert(
   commitDefinitions.length === 5,
   `state-stores.js defines exactly five store commits (found ${commitDefinitions.length})`

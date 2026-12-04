@@ -18,6 +18,7 @@ import { admissionRows, createFeatureTest, read, windowRegistryRecords } from ".
 import { lazyRuntimePaths } from "../../tooling/runtime-manifest.mjs";
 import { lazyStyleBundles } from "../../tooling/style-manifest.mjs";
 import { windowInterfaceRegistry } from "../../tooling/interface-guidelines-contract.mjs";
+import { windowEntryScript } from "../helpers/desk-source.mjs";
 
 const test = createFeatureTest("clio-paint");
 
@@ -54,8 +55,8 @@ const moduleContext = vm.createContext({
 })
 installTrBridge(moduleContext);;
 moduleContext.window = moduleContext;
-for (const file of ["app/islands/desk-runtime.js", "app/islands/desk-clio-paint.js", "app/core/edit-history.js", "app/features/clio-paint.js"]) {
-  vm.runInContext(read(file), moduleContext, { filename: file });
+for (const file of ["app/windows/apps/clio-paint.js", "app/core/edit-history.js", "app/features/clio-paint.js"]) {
+  vm.runInContext(file.startsWith("app/windows/") ? await windowEntryScript(file) : read(file), moduleContext, { filename: file });
 }
 const config = read("app/core/config.js");
 const html = read("index.html");
@@ -68,7 +69,7 @@ const zh = read("app/data/translations-zh.js");
 test.assert(lazyRuntimePaths.includes("app/features/clio-paint.js"), "the module is a lazy runtime file, not a boot cost");
 test.assertIncludes(
   config,
-  'createLazyModuleLoader("AISystem6ClioPaintLoaded", ["app/islands/desk-clio-paint.js", "app/core/application-shell.js", "app/core/edit-history.js", "app/core/edit-snap.js", "app/core/edit-layers.js", "app/core/edit-assets.js", "app/core/edit-embeds.js", "app/features/clio-paint.js"], false, ["styles.clio-paint.css", "styles.edit-kernel.css"])',
+  'createLazyModuleLoader("AISystem6ClioPaintLoaded", ["app/windows/apps/clio-paint.js", "app/core/application-shell.js", "app/core/edit-history.js", "app/core/edit-snap.js", "app/core/edit-layers.js", "app/core/edit-assets.js", "app/core/edit-embeds.js", "app/features/clio-paint.js"], false, ["styles.clio-paint.css", "styles.edit-kernel.css"])',
   "one loader names the shell, the module, and its stylesheet together"
 );
 test.assertIncludes(read("app/core/app-admissions.js"), '"open-clio-paint"', "the opener is admitted with its loader, so the first click loads the module");
@@ -510,18 +511,20 @@ const answerOutline = (text) => async () => ({ text });
   test.assert(opened.every((name) => name === "ai-system-6-store"), `no new IndexedDB store is introduced (opened: ${opened.join(",") || "none"})`);
 }
 {
-  // Loading goes through the existing per-project reader.
+  // Loading goes through the existing per-project reader: the project's newest ClioPaint picture comes back.
   const d = await bootClioPaintDesk();
-  const asked = [];
-  const real = d.w.imageAttachmentsForProject;
-  d.w.imageAttachmentsForProject = (...args) => { asked.push(args); return real(...args); };
-  d.vm.run(`getActiveProject().id = getActiveProject().id`);
-  await d.w.autoLoadClioPaintForProject?.();
-  await d.api().state();
+  await d.drag([10, 10], [30, 10]);
+  await d.api().save();
+  const first = d.api().state().attachmentId;
+  await d.api().newPicture({ skipConfirm: true });
+  await d.drag([40, 40], [60, 40]);
+  await d.api().save();
+  const second = d.api().state().attachmentId;
+  test.assert(!!first && !!second && first !== second && d.attachments().length === 2, "two pictures are saved on the project's own attachment store");
   d.api().dispose();
   d.w.AISystem6WindowManager.openWindow("clioPaint");
   await d.settle(300);
-  test.assert(asked.some(([id, options]) => id === d.project().id && options.surface === "clioPaint" && options.limit === 1), "loading reuses the existing per-project reader, asking for this project's newest ClioPaint picture");
+  test.assert(d.w.AISystem6ClioPaint.state().attachmentId === second, "loading reuses the existing per-project reader, asking for this project's newest ClioPaint picture");
 }
 {
   // A saved picture opens at its own size, not the canvas it found.
@@ -563,32 +566,37 @@ const answerOutline = (text) => async () => ({ text });
     createReceipt: async (input) => { receipts.push({ created: input }); return { ok: true, receiptId: `r${receipts.length}` }; },
     finishReceipt: async (id, outcome) => { receipts.push({ finished: id, outcome }); return { ok: true }; },
   };
-  const calls = [];
-  w.sendLocalModelTask = async (options) => { calls.push(options); return { text: "## Setup\n## Payoff\nCould not read: the bottom-left corner" }; };
+  // The model answers through the desk's own built-in local route; the request path above it runs for real.
+  const calls = d.model.calls;
+  d.model.answer("## Setup\n## Payoff\nCould not read: the bottom-left corner");
   test.assert(!w.AISystem6OutlineClaimLoaded, "the Outline's module is not loaded before a read needs it");
   await d.drag([10, 10], [30, 10]);
   await api.sketchToOutline();
   await d.settle(300);
   test.assert(w.AISystem6OutlineClaimLoaded === true, "the Outline's own lazy module is ensured before its entry points are called");
-  // From here the Outline's two entry points are watched; they stay the Outline's own functions.
-  let validated = 0;
-  const realValidate = w.validateGeneratedWritingOutline;
-  w.validateGeneratedWritingOutline = (markdown) => { validated += 1; return realValidate(markdown); };
-  const applied = [];
-  w.confirmAndApplyAiOutline = async (...args) => { applied.push(args); return true; };
   const result = d.doc.querySelector("#clio-paint-result");
   const record = d.attachments()[0];
   test.assert(calls.length === 1 && JSON.stringify(calls[0].payload.messages).includes(record.originalDataUrl), "a sketch read uses the lossless original of the saved picture, not the compressed preview or a fresh canvas export");
-  await api.sketchToOutline();
-  await d.settle(300);
-  test.assert(validated === 1 && result.hidden === false && d.doc.querySelector("#clio-paint-result-markdown").textContent === "## Setup\n## Payoff", "the model's answer is checked by the Outline's own guardrail, not a new one, and shown without the unread line");
+  test.assert(result.hidden === false && d.doc.querySelector("#clio-paint-result-markdown").textContent === "## Setup\n## Payoff", "the model's answer is checked by the Outline's own guardrail, not a new one, and shown without the unread line");
   test.assert(d.doc.querySelector("#clio-paint-result-unread").textContent === `${d.tr("clio_paint_unread_label")}: the bottom-left corner`, "the unreadable part is acknowledged on its own line");
-  test.assert(receipts[0]?.created?.sourceAppId === "clioPaint" && receipts[1]?.outcome?.status === "completed" && receipts[1].finished === "r1" && receipts.length === 4, "a sketch read opens a run receipt and a successful read closes it as completed");
-  test.assert(applied.length === 0, "nothing reaches into the writing route on its own: the read never applies the outline");
-  await d.w.AISystem6Actions.handleAction("clio-paint-result-apply");
+  test.assert(receipts[0]?.created?.sourceAppId === "clioPaint" && receipts[1]?.outcome?.status === "completed" && receipts[1].finished === "r1" && receipts.length === 2, "a sketch read opens a run receipt and a successful read closes it as completed");
+  const outlineBefore = d.vm.run("getActiveProject().outline || ''");
+  test.assert(!outlineBefore.includes("Payoff") && result.hidden === false, "nothing reaches into the writing route on its own: the read shows the outline and applies nothing");
+  // The Outline's apply reads the writing route's target, which the writing-flow module provides; the route has loaded it by the time anyone applies.
+  await d.w.AISystem6LazyLoader.ensureWritingFlowModule();
+  const declined = d.w.AISystem6Actions.handleAction("clio-paint-result-apply");
   await d.settle(50);
-  test.assert(applied.length === 1 && applied[0][0] === "## Setup\n## Payoff", "applying is one explicit command, through the Outline's own confirm-and-apply entry point, with the validated outline");
-  test.assert(result.hidden === true, "an applied result closes its panel");
+  test.assert(d.question().open && d.question().message.includes("## Setup") && d.question().message.includes("## Payoff"), "applying asks first, through the Outline's own confirm-and-apply entry point, showing the validated outline");
+  await d.question().answer("no");
+  await declined;
+  await d.settle(50);
+  test.assert(result.hidden === false && !String(d.vm.run("getActiveProject().outline || ''")).includes("Payoff"), "declining applies nothing and leaves the panel for another look");
+  const applying = d.w.AISystem6Actions.handleAction("clio-paint-result-apply");
+  await d.settle(50);
+  await d.question().answer("yes");
+  await applying;
+  await d.settle(50);
+  test.assert(result.hidden === true, "applying is one explicit command, and an applied result closes its panel");
 
   // The sketch is never written back; the panel is dismissible.
   const before = [api.pixel(10, 10), api.pixel(20, 10), api.state().undoDepth].join();
@@ -598,15 +606,21 @@ const answerOutline = (text) => async () => ({ text });
   await d.w.AISystem6Actions.handleAction("clio-paint-result-dismiss");
   test.assert(result.hidden === true && [api.pixel(10, 10), api.pixel(20, 10), api.state().undoDepth].join() === before, "the result panel is dismissible, and a read never writes back to the sketch");
 
+  // The Outline's guardrail refuses an answer that is a work list, not a writable outline.
+  d.model.answer("## Output Rules\n- keep it short");
+  await api.sketchToOutline();
+  await d.settle(300);
+  test.assert(result.hidden === true, "an answer the Outline's guardrail refuses is never shown as an outline");
+
   // "Nothing unreadable" is still said out loud.
-  w.sendLocalModelTask = async () => ({ text: "## Setup\n## Payoff\nCould not read: none" });
+  d.model.answer("## Setup\n## Payoff\nCould not read: none");
   await api.sketchToOutline();
   await d.settle(300);
   test.assert(d.doc.querySelector("#clio-paint-result-unread").textContent === d.tr("clio_paint_unread_empty"), "the unreadable-parts note renders even when nothing was flagged");
 
   // A failed read closes its receipt honestly instead of leaving it running.
   const before2 = receipts.length;
-  w.sendLocalModelTask = async () => { throw new Error("model unreachable"); };
+  d.model.fail("model unreachable");
   await api.sketchToOutline();
   await d.settle(300);
   const finished = receipts.slice(before2).find((entry) => entry.finished);
@@ -616,13 +630,12 @@ const answerOutline = (text) => async () => ({ text });
   // The prompt tells the model to under-produce rather than invent, in both languages.
   for (const [language, needle] of [["en", /Do not output more sections than you can clearly make out/], ["zh", /章节数不要超过图里能看清的方框数/]]) {
     const d = await bootClioPaintDesk({ language });
-    await d.w.ensureOutlineClaimModule();
-    const calls = [];
-    d.w.sendLocalModelTask = async (options) => { calls.push(options); return { text: "## A" }; };
+    await d.vm.run("ensureOutlineClaimModule()");
+    d.model.answer("## A");
     await d.drag([10, 10], [30, 10]);
     await d.api().sketchToOutline();
     await d.settle(300);
-    test.assert(calls.length === 1 && needle.test(JSON.stringify(calls[0].payload.messages)), `the ${language} prompt carries the instruction to under-produce rather than invent`);
+    test.assert(d.model.calls.length === 1 && needle.test(JSON.stringify(d.model.calls[0].payload.messages)), `the ${language} prompt carries the instruction to under-produce rather than invent`);
   }
 }
 

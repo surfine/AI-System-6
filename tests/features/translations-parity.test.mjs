@@ -4,6 +4,7 @@
 // key is user-visible because t() falls back to the raw identifier.
 
 import { readdirSync, readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { join, relative } from "node:path";
 import vm from "node:vm";
@@ -20,8 +21,8 @@ import {
 const test = createFeatureTest("translations-parity");
 const enPath = join(desktopRoot, "app/data/translations-en.js");
 const zhPath = join(desktopRoot, "app/data/translations-zh.js");
-const enSource = readFileSync(enPath, "utf8");
-const zhSource = readFileSync(zhPath, "utf8");
+const enSource = readSource(enPath, "utf8");
+const zhSource = readSource(zhPath, "utf8");
 
 function evaluateTable(source, globalName) {
   const context = vm.createContext({ window: {}, t: (key) => key })
@@ -81,18 +82,19 @@ test.assert(
 function walkFiles(directory) {
   const rows = [];
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    // app/islands/*.js are build output: one IIFE concatenating independent
-    // windows, whose data-i18n keys some of them add to the tables at run time.
-    // The desk's static markup and classic source are what this scan owns.
-    if (["generated", "vendor", "warfarin-missions-lines", "islands"].includes(entry.name)) continue;
+    // app/windows (TypeScript and TSX windows) is scanned on its own below,
+    // as source; the desk's static markup and classic source are what this
+    // walk owns.
+    if (["generated", "vendor", "warfarin-missions-lines", "windows"].includes(entry.name)) continue;
     const full = join(directory, entry.name);
     if (entry.isDirectory()) rows.push(...walkFiles(full));
-    else if (entry.isFile() && entry.name.endsWith(".js")) rows.push(full);
+    // A desk module is .ts; readSource() takes its module (.js) name and returns its module text.
+    else if (entry.isFile() && /\.(js|ts)$/.test(entry.name) && !entry.name.endsWith(".d.ts")) rows.push(full.replace(/\.ts$/, ".js"));
   }
   return rows;
 }
 
-const appFiles = [join(desktopRoot, "app.js"), ...walkFiles(join(desktopRoot, "app"))]
+const appFiles = [...new Set([join(desktopRoot, "app.js"), ...walkFiles(join(desktopRoot, "app"))])]
   .filter((path) => !/translations-(?:en|zh)\.js$/.test(path));
 const referenced = new Map();
 
@@ -114,7 +116,7 @@ function walkAst(node, path) {
   forEachAstChild(node, (child) => walkAst(child, path));
 }
 
-// The windows moved into packages/desk-islands/src carry their keys in TS.
+// The windows moved into apps/desktop/app/windows carry their keys in TS.
 // The generated bundle is skipped above, so its sources are scanned here:
 // types are stripped (JSX becomes h() calls) for the t()/tr() walk, and the
 // attribute scans read the source as written, where JSX keeps data-i18n="...".
@@ -127,7 +129,7 @@ function walkIslandSources(directory) {
   }
   return rows;
 }
-const islandFiles = walkIslandSources(join(root, "packages", "desk-islands", "src"));
+const islandFiles = walkIslandSources(join(root, "apps", "desktop", "app", "windows"));
 function scriptOf(path, source) {
   if (!/\.tsx?$/.test(path)) return source;
   return transformSync(source, {
@@ -140,7 +142,7 @@ function scriptOf(path, source) {
 }
 
 for (const path of [...appFiles, ...islandFiles]) {
-  const source = readFileSync(path, "utf8");
+  const source = readSource(path, "utf8");
   walkAst(parseJsSource(scriptOf(path, source)), path);
   for (const match of source.matchAll(/(?:data-i18n(?:-aria-label|-placeholder|-title|-count|-drop-label)?|data-status-key)=["']([A-Za-z0-9_-]+)["']/g)) {
     record(match[1], path, "data-i18n");
@@ -151,7 +153,7 @@ for (const path of [...appFiles, ...islandFiles]) {
 }
 
 const htmlPath = join(desktopRoot, "index.html");
-const html = readFileSync(htmlPath, "utf8");
+const html = readSource(htmlPath, "utf8");
 for (const match of html.matchAll(/(?:data-i18n(?:-aria-label|-placeholder|-title|-count|-drop-label)?|data-status-key)="([A-Za-z0-9_-]+)"/g)) {
   record(match[1], htmlPath, "data-i18n");
 }
@@ -161,7 +163,7 @@ for (const match of html.matchAll(/data-balloon-help(?:-disabled)?="([A-Za-z0-9_
 
 // Control Strip modules derive balloon_${labelKey} at runtime.
 const controlStripPath = join(desktopRoot, "app/features/control-strip-modules.js");
-const controlStrip = readFileSync(controlStripPath, "utf8");
+const controlStrip = readSource(controlStripPath, "utf8");
 if (controlStrip.includes("balloon_${descriptor.labelKey}")) {
   for (const match of controlStrip.matchAll(/labelKey:\s*"([A-Za-z0-9_-]+)"/g)) {
     record(`balloon_${match[1]}`, controlStripPath, "dynamic Balloon Help");
@@ -173,7 +175,7 @@ if (controlStrip.includes("balloon_${descriptor.labelKey}")) {
 // proves the two language maps carry the same keys.
 const localTranslationKeys = new Set();
 for (const path of appFiles) {
-  const source = readFileSync(path, "utf8");
+  const source = readSource(path, "utf8");
   const start = source.indexOf("const LOCAL_STRINGS");
   if (start < 0) continue;
   const end = source.indexOf("const language =", start);
@@ -183,7 +185,7 @@ for (const path of appFiles) {
 // A TS window names its table <APP>_LOCAL_STRINGS (Chooser) and lists the
 // same two language maps; read only that object literal's keys.
 for (const path of islandFiles) {
-  const ast = parseJsSource(scriptOf(path, readFileSync(path, "utf8")));
+  const ast = parseJsSource(scriptOf(path, readSource(path, "utf8")));
   const visit = (node) => {
     if (node.type === "VariableDeclarator"
       && /(?:^|_)LOCAL_STRINGS$/.test(node.id?.name || "")
@@ -229,7 +231,7 @@ const INLINE_UI_STRING_BUDGET = 0;
 
 const inlineUiStrings = [];
 for (const path of [...appFiles, ...islandFiles]) {
-  const lines = readFileSync(path, "utf8").split("\n");
+  const lines = readSource(path, "utf8").split("\n");
   lines.forEach((line, index) => {
     if (!READER_FACING_SINK.test(line) || !LANGUAGE_TERNARY.test(line)) return;
     inlineUiStrings.push(`${relative(desktopRoot, path)}:${index + 1}`);
@@ -248,7 +250,7 @@ test.assert(
 // bar -- which is exactly what Cover Glass did the first time it built its own
 // window. The literal beside the key is only a pre-i18n default, so it cannot
 // cover for a key that resolves to nothing.
-// The windows moved whole into packages/desk-islands/src keep their title key
+// The windows moved whole into apps/desktop/app/windows keep their title key
 // there; read those sources too, never the generated bundles.
 function walkDeskWindowSources(directory) {
   const rows = [];
@@ -261,11 +263,11 @@ function walkDeskWindowSources(directory) {
 }
 const titleSources = [
   ...appFiles,
-  ...walkDeskWindowSources(join(root, "packages", "desk-islands", "src", "windows")),
+  ...walkDeskWindowSources(join(root, "apps", "desktop", "app", "windows", "windows")),
 ];
 const titleKeys = [];
 for (const path of titleSources) {
-  const source = readFileSync(path, "utf8");
+  const source = readSource(path, "utf8");
   for (const match of source.matchAll(/titleKey:\s*"([^"]+)"/g)) {
     titleKeys.push({ key: match[1], where: relative(root, path) });
   }

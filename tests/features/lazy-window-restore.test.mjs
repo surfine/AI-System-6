@@ -13,7 +13,8 @@
 // and fails when a newly added lazy window forgets to register.
 
 import { existsSync, readFileSync } from "node:fs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { readSource, sourceExists } from "../helpers/desk-source.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read, resolveProjectPath, windowRegistryRecords } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("lazy-window-restore");
@@ -34,7 +35,7 @@ const lazyBlock = manifest.slice(
 );
 const lazyModules = [...lazyBlock.matchAll(/"(app\/[a-z0-9/-]+\.js)"/g)]
   .map((match) => match[1])
-  .filter((path) => existsSync(resolveProjectPath(path)));
+  .filter((path) => sourceExists(resolveProjectPath(path)));
 
 test.assert(lazyModules.length > 0, "the runtime manifest declares lazy modules");
 
@@ -59,7 +60,7 @@ test.assert(windowSections.length > 10, "index.html declares the window sections
 const allModules = [...new Set([
   ...[...manifest.matchAll(/"(app\/[a-z0-9/-]+\.js)"/g)].map((match) => match[1]),
   ...lazyModules,
-])].filter((path) => existsSync(resolveProjectPath(path)));
+])].filter((path) => sourceExists(resolveProjectPath(path)));
 
 // Index each module's literal #id selectors once. The previous implementation
 // rescanned every module source for every id in every window, which made this
@@ -67,7 +68,7 @@ const allModules = [...new Set([
 // This preserves the exact single/double-quoted selector rule while making
 // ownership scoring a set intersection instead of repeated full-text scans.
 const moduleSelectorIds = new Map(allModules.map((path) => {
-  const source = readFileSync(resolveProjectPath(path), "utf8");
+  const source = readSource(resolveProjectPath(path), "utf8");
   const selectorIds = new Set(
     [...source.matchAll(/(["'])#([a-z0-9-]+)\1/g)].map((match) => match[2])
   );
@@ -155,8 +156,8 @@ ownership.forEach(({ name, owner, hits }) => {
 // Windows that render on attach must expose one, or a restored window shows an
 // empty pane until the user pokes it.
 [
-  ["clioChart", "packages/desk-islands/src/windows/clio-chart/window.ts", "attachClioChart"],
-  ["clioStage", "packages/desk-islands/src/windows/clio-stage/window.ts", "attachClioStage"],
+  ["clioChart", "apps/desktop/app/windows/windows/clio-chart/window.ts", "attachClioChart"],
+  ["clioStage", "apps/desktop/app/windows/windows/clio-stage/window.ts", "attachClioStage"],
 ].forEach(([name, path, fn]) => {
   const source = read(path);
   test.assertIncludes(source, `function ${fn}(`, `${path} defines ${fn}()`);
@@ -284,7 +285,7 @@ test.assertMatches(
 // restore that only reopened windows already in the DOM dropped every game and
 // lab from the scene once their markup left index.html. Run the product's own
 // restore with openWindow recorded rather than performed.
-const restoreVm = createAppBootVm();
+const restoreVm = await createAppBoot();
 const reopened = await restoreVm.run(`(async () => {
   const calls = [];
   const __realManager = window.AISystem6WindowManager;

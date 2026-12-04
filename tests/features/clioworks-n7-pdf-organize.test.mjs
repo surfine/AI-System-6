@@ -5,6 +5,7 @@
 // guard the lazy wiring those runs depend on.
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
 
@@ -37,7 +38,7 @@ test.assert(config.includes("styles.reader-organize.css") === false, "no second 
 // --- the vendored pdf-lib -------------------------------------------------------
 const PDF_LIB_VERSION = "2.11.1";
 const PDF_LIB_SHA256 = "2294a0bb8742d8948ae2d49a60cb6a3600c0b5deae6de198e57fb368d1b79ba9";
-const pdfLibBytes = readFileSync(resolveProjectPath("app/vendor/pdf-lib/pdf-lib.min.js"));
+const pdfLibBytes = readSource(resolveProjectPath("app/vendor/pdf-lib/pdf-lib.min.js"));
 const pdfLibHash = createHash("sha256").update(pdfLibBytes).digest("hex");
 test.assert(pdfLibBytes.length > 500000, "the vendored pdf-lib build is present");
 test.assert(pdfLibHash === PDF_LIB_SHA256, `the vendored bytes are @cantoo/pdf-lib ${PDF_LIB_VERSION} exactly as recorded`);
@@ -66,7 +67,7 @@ const PDFLib = sandbox.PDFLib;
 const M = sandbox.AISystem6PdfOrganize;
 test.assert(typeof M.assemblePdf === "function" && typeof M.inferTable === "function", "the model installs in a bare vm realm");
 
-const corpus = (id) => new Uint8Array(readFileSync(resolveProjectPath(`tests/fixtures/real-corpus/pdf/${id}.pdf`)));
+const corpus = (id) => new Uint8Array(readSource(resolveProjectPath(`tests/fixtures/real-corpus/pdf/${id}.pdf`)));
 const pageCountOf = async (bytes) => (await PDFLib.PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true })).getPageCount();
 const rotationOfFirstPage = async (bytes) => {
   const doc = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true });
@@ -142,7 +143,7 @@ history.redo();
 test.assert(live.entries[1].rotation === 90, "and redo turns it again");
 
 // --- the table inference on recorded text items ------------------------------------
-const fixture = JSON.parse(readFileSync(resolveProjectPath("tests/fixtures/real-corpus/pdf/F03-text-items.json"), "utf8"));
+const fixture = JSON.parse(readSource(resolveProjectPath("tests/fixtures/real-corpus/pdf/F03-text-items.json"), "utf8"));
 // F03's cover (the literal page 1) carries five title lines and no table.
 const cover = M.inferTable(fixture.page1, { x: 0, y: 0, width: 595.35, height: 842 });
 test.assert(cover.columns === 1 && cover.rows.length === 5 && cover.rows.every((cells) => cells.length === 1 && cells[0]), "the cover reads as five single-cell rows");
@@ -185,7 +186,7 @@ test.assert(pages.includes('tr("reader_pages_table_extract")') && pages.includes
 test.assert(reader === read("app/features/reader.js") && !reader.includes("AISystem6ReaderPdfSource"), "Reader itself carries no organize cost; the lazy module reaches the session map in the shared scope");
 test.assert(organize.includes("readerPdfSources.set(`\${activeProjectId}::\${s.fileName}`, file)"), "存储 swaps the Reader session's File in place, still never stored");
 test.assert(read("app.js").includes("readerPdfSources.set(`${importProjectId}::${mountedName}`, file)"), "the N1 floppy-import line is untouched");
-test.assert(organize.includes("AISystem6EditHistory.createEditHistory"), "the organize view builds its history on the shared edit kernel");
+test.assert(/AISystem6EditHistory[\s!]*\.\s*createEditHistory/.test(organize), "the organize view builds its history on the shared edit kernel");
 test.assert(organize.includes('registerEditHistory("reader"'), "the grid's history is the Reader window's editor while it is open");
 test.assert(organize.includes('makeFromSource') && organize.includes('tableToCsv'), "在 ClioChart 打开 goes through the registry's makeFromSource path with the CSV");
 test.assert(organize.includes("insertFilesIntoFileFloppy") && organize.includes("getMountedTextDiskChunks"), "a mounted File Floppy is offered the copy through the dropped-file import path");

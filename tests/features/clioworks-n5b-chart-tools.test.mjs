@@ -10,11 +10,13 @@
 // the cells it cannot read counted and unchanged, Chinese dates included.
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
-import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { loadDeskScripts, loadVendorScripts } from "../helpers/desk-source.mjs";
 
 const test = createFeatureTest("clioworks-n5b-chart-tools");
-const X07 = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/real-corpus/xlsx/X07.xlsx")));
+const X07 = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/real-corpus/xlsx/X07.xlsx")));
 
 // One context per group: the codec loads through the adapter, the evaluator
 // and the tools ride loadScripts like the browser's own lazy loaders do.
@@ -33,16 +35,16 @@ const EVALUATOR = [
   "app/vendor/vibeoffice/ledger/fn-eng.js",
 ];
 
-function session(language = "zh") {
+async function session(language = "zh") {
   const ctx = makeContext();
   ctx.currentLanguage = language;
-  loadScripts(ctx, ["app/vendor/clioworks-v3/ledger-adapter.js", "app/vendor/clioworks-v3/ledger-structure.js"]);
+  loadVendorScripts(ctx, ["app/vendor/clioworks-v3/ledger-adapter.js", "app/vendor/clioworks-v3/ledger-structure.js"]);
   ctx.t = (key, ...args) => {
     const table = language === "en" ? ctx.AISystem6TranslationsEn : ctx.AISystem6TranslationsZh;
     const value = table ? table[key] : key;
     return typeof value === "function" ? value(...args) : value == null ? key : value;
   };
-  loadScripts(ctx, CODEC);
+  await loadDeskScripts(ctx, CODEC);
   const open = async (bytes, meta = { name: "n5b.xlsx" }) => {
     ctx.__bytes = bytes;
     ctx.__meta = meta;
@@ -57,7 +59,7 @@ const put = (sh, r, c, cell) => { sh.rowObj(r).cells[c] = cell; if (r > sh.maxR)
 const run = async () => {
   /* ------------------------------- 1. insert a chart from a real corpus range */
   {
-    const { ctx, open, tools } = session();
+    const { ctx, open, tools } = await session();
     const T = tools();
     const a = await open(X07, { name: "X07.xlsx" });
     const sh = a.workbook().sheets[0];
@@ -91,7 +93,7 @@ const run = async () => {
     })()`, ctx);
     test.assert(chartXml.includes("<c:barChart>") && chartXml.includes("Sheet1!$C$2:$C$6") && chartXml.includes("测试图表"), "the chart XML is a real bar chart over the series references");
 
-    const reopen = session("zh");
+    const reopen = await session("zh");
     const b = await reopen.open(new Uint8Array(saved.bytes), { name: "reopened.xlsx" });
     const bsh = b.workbook().sheets[0];
     test.assert(bsh.drawings.length === 1 && bsh.drawings[0].kind === "chart", "the saved package reopens with the chart");
@@ -110,7 +112,7 @@ const run = async () => {
 
   /* ------------------------ 1b. a date column is a category, never a series */
   {
-    const { open, tools } = session();
+    const { open, tools } = await session();
     const T = tools();
     const a = await open(X07, { name: "X07.xlsx" });
     const sh = a.workbook().sheets[0];
@@ -144,7 +146,7 @@ const run = async () => {
 
   /* ------------------------------------------- 2. applyModelStep refuses cleanly */
   {
-    const { open, tools } = session();
+    const { open, tools } = await session();
     const T = tools();
     const a = await open(X07, { name: "X07.xlsx" });
     const drawing = T.buildChartDrawing(a.workbook().sheets[0], { r1: 0, c1: 0, r2: 2, c2: 2 }, { kind: "bar", stacked: false, byRows: null, title: "", legend: false });
@@ -155,7 +157,7 @@ const run = async () => {
 
   /* ---------------------------------------------- 3. column type conversion */
   {
-    const { ctx, open, tools } = session("zh");
+    const { ctx, open, tools } = await session("zh");
     const T = tools();
     // A small synthetic sheet: text numbers, a stray word, Chinese and ISO
     // dates, the slash form, a real number, and a formula that reads one.
@@ -213,9 +215,9 @@ const run = async () => {
 
   /* --------------------------------------------------- 4. Paste Function */
   {
-    const { ctx, open, tools } = session("zh");
+    const { ctx, open, tools } = await session("zh");
     await vm.runInContext("ClioWorksLedgerAdapter.loadCodec()", ctx);
-    loadScripts(ctx, EVALUATOR);
+    loadVendorScripts(ctx, EVALUATOR);
     const T = tools();
     const fns = T.enumerateFunctions();
     test.assert(fns.length >= 300, `the engine's own registry enumerates ${fns.length} functions (at least 300)`);
@@ -237,10 +239,10 @@ const run = async () => {
 
   /* --------------------------------------- 5. live values and the renderer */
   {
-    const { ctx, open, tools } = session("zh");
+    const { ctx, open, tools } = await session("zh");
     const T = tools();
     const a = await open(X07, { name: "X07.xlsx" });
-    loadScripts(ctx, EVALUATOR);
+    loadVendorScripts(ctx, EVALUATOR);
     const sh = a.workbook().sheets[0];
     const drawing = T.buildChartDrawing(sh, { r1: 0, c1: 0, r2: 5, c2: 2 }, { kind: "col", stacked: false, byRows: false, title: "", legend: true });
     const chart = drawing.chart;
@@ -313,8 +315,8 @@ const run = async () => {
       return typeof value === "function" ? value(...args) : value == null ? key : value;
     };
 
-    loadScripts(ctx, ["app/vendor/clioworks-v3/ledger-adapter.js", "app/vendor/clioworks-v3/ledger-structure.js"]);
-    loadScripts(ctx, [
+    loadVendorScripts(ctx, ["app/vendor/clioworks-v3/ledger-adapter.js", "app/vendor/clioworks-v3/ledger-structure.js"]);
+    await loadDeskScripts(ctx, [
       "app/vendor/vibeoffice/common/core.js",
       "app/data/translations-en.js",
       "app/data/translations-zh.js",

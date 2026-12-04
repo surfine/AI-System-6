@@ -36,9 +36,17 @@ test.assertNotMatches(deskSource, /Math\.random|Date\.now|performance\.now|fetch
 // Ruling G3: each game carries its own copy under its own licence; the tree's
 // has the GPL line, and otherwise the two differ only by the global's name.
 test.assertIncludes(source, "// SPDX-License-Identifier: GPL-3.0-or-later", "the tree's copy is marked with the repository's licence");
+const normalizeCodecSource = (text) => text
+  .replace(/[^\S\n]+/g, " ")
+  .replace(/ ([),:;])/g, "$1")
+  .replace(/ ?\n/g, "\n")
+  .replace(/\n+/g, "\n")
+  .trim();
 test.assert(
-  source.replace(/^\/\/ SPDX-License-Identifier: GPL-3\.0-or-later\n/, "").replace(/window\.MicropolisCtyCodec/g, "window.AISystem6MicropolisCtyCodec") === deskSource,
-  "the tree's codec and the desk's codec are the same source apart from the licence line and the global's and flag's names",
+  normalizeCodecSource(
+    source.replace(/^\/\/ SPDX-License-Identifier: GPL-3\.0-or-later\n/, "").replace(/window\.MicropolisCtyCodec/g, "window.AISystem6MicropolisCtyCodec"),
+  ) === normalizeCodecSource(deskSource),
+  "the tree's codec and the desk's codec are the same source apart from the licence line, TypeScript annotations, and the global's and flag's names",
 );
 
 const context = vm.createContext({ window: {}, TextEncoder })

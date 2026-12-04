@@ -4,7 +4,7 @@
 //
 // TeachText's desk-strip cells (mode, source, selection, export) are drawn with
 // Preact by the TeachText window itself (TypeScript since stack plan P3), from
-// its own eager bundle (app/islands/desk-teachtext.js, inside the boot bundle);
+// its own eager bundle (app/windows/teachtext.js, inside the boot bundle);
 // the island bundle stays lazy. Those cells change while the writer types, so
 // they are the chrome an input method has to survive. The page itself stays the one
 // editable owner, the writing editor over #teachtext-body. In a real browser

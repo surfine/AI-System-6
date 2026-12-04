@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
-const source = readFileSync(new URL("../../apps/desktop/app/core/window-pin-controls.js", import.meta.url), "utf8");
+// The real module; the wider desk it imports is left to the context's globals.
+const source = await compileDeskStubbedIife("app/core/window-pin-controls.ts");
 function harness() {
   const windows = [];
   const pending = [];

@@ -8,6 +8,7 @@
 // Construction rules and the measured reference board live in
 // assets/themes/snow-leopard/icons/src/snow-leopard-core-icons.json. Historical
 // Apple artwork is evidence only: nothing here embeds, traces, or crops it.
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -25,8 +26,8 @@ const assetDir = join(themeDir, "icons");
 const acceptedImagegenSourceDir = join(assetDir, "imagegen-source");
 const sourceFile = join(assetDir, "src/snow-leopard-core-icons.json");
 const draftDir = join(root, "internal/evidence/drafts/era-icons");
-if (!existsSync(sourceFile)) throw new Error(`Missing Snow Leopard core-icon source ledger: ${sourceFile}`);
-const source = JSON.parse(readFileSync(sourceFile, "utf8"));
+if (!sourceExists(sourceFile)) throw new Error(`Missing Snow Leopard core-icon source ledger: ${sourceFile}`);
+const source = JSON.parse(readSource(sourceFile, "utf8"));
 const ids = Object.keys(source.icons);
 const sizes = [512, 128, 32, 16];
 
@@ -1475,7 +1476,7 @@ for (const id of ids) {
     let rendered;
     if (acceptedImagegenCoreIds.has(id)) {
       const source = join(acceptedImagegenSourceDir, `${id}-${size}.png`);
-      if (!existsSync(source)) throw new Error(`Snow Leopard ${id}/${size}: missing checked-in accepted Image Gen source ${source}`);
+      if (!sourceExists(source)) throw new Error(`Snow Leopard ${id}/${size}: missing checked-in accepted Image Gen source ${source}`);
       const image = await loadImage(source);
       const canvas = createCanvas(size, size);
       const ctx = canvas.getContext("2d");
@@ -1516,7 +1517,7 @@ writeFileSync(join(assetDir, "snow-leopard-core-icon-family.json"), `${JSON.stri
 writeFileSync(join(assetDir, "snow-leopard-core-icon-manifest.json"), `${JSON.stringify(runtimeCore, null, 2)}\n`);
 
 const familyFile = join(themeDir, "snow-leopard-icon-family.json");
-const eraFamily = JSON.parse(readFileSync(familyFile, "utf8"));
+const eraFamily = JSON.parse(readSource(familyFile, "utf8"));
 eraFamily.runtimeSize = "contextual";
 eraFamily.runtimeSizesByContext = { compactMenuList: 16, ordinary: 32, desktopLargeRetina: 128 };
 eraFamily.reviewedCore = ids;
@@ -1539,7 +1540,7 @@ assertDocMapMetaphor(eraFamily.icons.docMap.metaphorMetrics, "snow-leopard/docMa
 writeFileSync(familyFile, `${JSON.stringify(eraFamily, null, 2)}\n`);
 
 const manifestFile = join(themeDir, "snow-leopard-icon-manifest.json");
-const eraManifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+const eraManifest = JSON.parse(readSource(manifestFile, "utf8"));
 for (const id of ids) eraManifest[id] = runtimeCore[id];
 writeFileSync(manifestFile, `${JSON.stringify(eraManifest, null, 2)}\n`);
 
@@ -1648,5 +1649,5 @@ await contactSheet();
 await referenceBoard();
 await comparisonBoard();
 
-if (!existsSync(join(assetDir, "finderApp-512.png"))) throw new Error("Snow Leopard core build produced no artwork");
+if (!sourceExists(join(assetDir, "finderApp-512.png"))) throw new Error("Snow Leopard core build produced no artwork");
 console.log(`OK  Snow Leopard core: ${ids.length} objects × ${sizes.join("/")} px, sprite and boards rebuilt`);

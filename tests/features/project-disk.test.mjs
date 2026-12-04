@@ -35,14 +35,33 @@ test.assertIncludes(app, "export_project_backup: \"导出备份…\"", "Chinese 
 
 test.assertIncludes(projectDisk, "function createProjectRecord", "new Project Hard Disks are created through a single record factory");
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot({ stubbableExports: true });
   await vmw.settleBoot();
   vmw.run('window.AISystem6WindowManager.openWindow("projects"); renderProjectDisks()');
   for (let turn = 0; turn < 120; turn += 1) await Promise.resolve();
   test.assert(
     vmw.run('document.querySelector("#project-disk-grid button")?.textContent') === vmw.run('tr("project_disk_empty_title")'),
     "an empty Project Hard Disk renders a visible empty-state object",
+  );
+  // Every path that moves the mount persists it before it returns. Creating a
+  // disk was the one that did not: projects.commit() saves while
+  // activeProjectId still names the *previous* disk, so the settings record
+  // kept the old mount until some later, unrelated save happened to correct
+  // it. Drive the real create action and watch what each desk save sees.
+  vmw.run(`
+    window.__mountSaves = [];
+    persistDeskState = async () => true;
+    globalThis.saveDeskState = async () => { window.__mountSaves.push(activeProjectId); return true; };
+    projectDiskNameInput.value = "Fresh Disk";
+  `);
+  const created = await vmw.run(`createProjectFromInput().then(() => {
+    const project = projects.find((item) => item.name === "Fresh Disk");
+    return { id: project?.id || null, active: activeProjectId, saves: window.__mountSaves.slice() };
+  })`);
+  test.assert(
+    created.id && created.active === created.id && created.saves.at(-1) === created.id,
+    `creating a Project Hard Disk records the new mount before the action ends (${JSON.stringify(created)})`,
   );
 }
 test.assertIncludes(app, 'project_disk_empty_title: "This disk is still empty"', "English names the empty Project Hard Disk");
@@ -51,16 +70,6 @@ test.assertIncludes(indexHtml, 'id="new-project-disk-modal"', "New Project Hard 
 test.assertNotIncludes(desktopRuntime, "window.prompt(tr(\"new_project_prompt\")", "new project naming never falls back to a native browser prompt");
 test.assertIncludes(app, 'new_project_disk_create: "Create"', "English UI names the create action");
 test.assertIncludes(app, 'new_project_disk_create: "创建"', "Chinese UI names the create action");
-// Every path that moves the mount persists it before it returns. Creating a
-// disk was the one that did not: projects.commit() saves through
-// saveDeskState() while activeProjectId still names the *previous* disk, so the
-// settings record kept the old mount until some later, unrelated save happened
-// to correct it. The mount is not left to an accident of timing.
-test.assertMatches(
-  desktopRuntime,
-  /async function createProjectFromInput\(\)[\s\S]*?activeProjectId = project\.id[\s\S]*?await saveDRt\(\);[\s\S]*?\n\}/,
-  "creating a Project Hard Disk records the new mount before the action ends"
-);
 test.assertMatches(
   desktopRuntime,
   /async function switchProject\([\s\S]*?saveDRt\(\);[\s\S]*?\n\}/,
@@ -73,7 +82,7 @@ test.assertMatches(desktopRuntime, /async function eraseSelectedProjectDisk\(\)[
 test.assertMatches(desktopRuntime, /async function eraseSelectedProjectDisk\(\)[\s\S]*clearWorkingSession\(\{ projectId \}\)/, "Erase Disk clears the erased project's transient session");
 
 test.assertIncludes(app, 'format: "ai-system-6-project-disk"', "Project Disk export uses the documented bundle format");
-test.assertIncludes(app, "function remapProjectDiskBackup(bundle)", "Project Disk import remaps IDs instead of overwriting existing projects");
+test.assertMatches(app, /function remapProjectDiskBackup\(bundle\s*\)/, "Project Disk import remaps IDs instead of overwriting existing projects");
 test.assertIncludes(app, "getProjectNameConflict(base) ? uniqueProjectName(", "an imported disk keeps its own name; the Restored suffix is added only when the desk already has that name");
 test.assertIncludes(projectBackup, "const newProjectId = suppliedUuid ? suppliedUuid() : crypto.randomUUID()", "Project Disk import creates a fresh project identity");
 test.assertIncludes(app, "projects.unshift(imported.project)", "Project Disk import adds a new project rather than mutating an old one");

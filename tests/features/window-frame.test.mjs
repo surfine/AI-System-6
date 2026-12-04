@@ -205,7 +205,7 @@ test.assertMatches(
   /var\(--drag-outline-dashes-y\) calc\(100% - var\(--outline-lane, 0px\)\) bottom \/\s*var\(--drag-outline-unit\) calc\(100% - var\(--outline-titlebar, 0px\)\)/,
   "The ghost's vertical lane does not cut through the title bar"
 );
-test.assertIncludes(windowManager, "function createWindowOutline(rect, win = null)", "Resize can draw a prospective frame");
+test.assertMatches(windowManager, /(?:export )?function createWindowOutline\(\s*rect\s*,\s*win\s*=\s*null\s*\)/, "Resize can draw a prospective frame");
 test.assertMatches(
   windowManager,
   /outline\.className = win \? "window-outline is-frame" : "window-outline"/,
@@ -300,7 +300,7 @@ test.assertIncludes(foundation, "--system-titlebar-control-focus-outline: 0", "C
 test.assertIncludes(foundation, "--system-titlebar-control-focus-shadow: none", "Classic title-bar focus does not manufacture a second oversized frame");
 test.assertIncludes(windows, "--system-titlebar-control-art-offset-x: var(--system-titlebar-close-art-offset-x)", "The close box sits at the native leading inset while retaining its larger hit target");
 test.assertIncludes(windows, "--system-titlebar-control-art-offset-x: var(--system-titlebar-resize-art-offset-x)", "The zoom box sits at the native trailing inset while retaining its larger hit target");
-test.assertMatches(wireup, /bar\.addEventListener\("dblclick"[\s\S]*const win = bar\.closest\("\.window"\);\s*if \(win\) toggleCollapsed\(win, true\);/, "Double-clicking an ordinary title bar keeps the separate WindowShade action");
+test.assertMatches(wireup, /bar\.addEventListener\("dblclick"[\s\S]*const win = bar\.closest\s*\("\.window"\);\s*if \(win\) toggleCollapsed\(win, true\);/, "Double-clicking an ordinary title bar keeps the separate WindowShade action");
 test.assertMatches(wireup, /win\.querySelector\("\.resize-box"\)\?\.addEventListener\("click", \(\) => \{\s*zoomWindow\(win\);/, "The right-side title-bar box invokes Zoom, not WindowShade");
 
 // Platinum collapse box: one shared DOM control, hidden by default, opened
@@ -353,7 +353,9 @@ for (const [theme, scope] of [["aqua", 'data-theme="aqua"'], ["snow-leopard", 'd
 }
 // Big Sur states the column through the base tokens (the geometry budget keeps
 // placement in the base sheet), and the base rules below consume them.
-test.assertMatches(bigSur, /body\[data-theme="big-sur"\] \.window > \.title-bar \{[^}]*grid-template-columns: var\(--titlebar-gutter\) minmax\(0, 1fr\) var\(--titlebar-gutter\);[^}]*--titlebar-close-column: 1;[^}]*--titlebar-zoom-column: 1;[^}]*--titlebar-zoom-justify: start;/, "big-sur keeps Close and the green lamp together at the left");
+// The lamps' column keeps its width; the empty right one gives way in a
+// narrow window, so a title moves right of the lamps instead of truncating.
+test.assertMatches(bigSur, /body\[data-theme="big-sur"\] \.window > \.title-bar \{[^}]*grid-template-columns: minmax\(var\(--titlebar-gutter\), 1fr\) minmax\(0, max-content\) minmax\(0, 1fr\);[^}]*--titlebar-close-column: 1;[^}]*--titlebar-zoom-column: 1;[^}]*--titlebar-zoom-justify: start;/, "big-sur keeps Close and the green lamp together at the left");
 test.assertNotIncludes(bigSur, "minimize-box", "Big Sur paints no minimize lamp and opens no slot for one");
 // Liquid Glass keeps its own 18px end cells; the three-lamp bar widens them (88-desk-dock.css).
 test.assertMatches(liquid, /body\[data-theme="liquid-glass"\] \.title-bar \{[^}]*grid-template-columns: 18px minmax\(0, 1fr\) 18px;/, "liquid-glass keeps two end cells around the title");
@@ -392,7 +394,7 @@ test.assert(!/--traffic-light-minimize-bg/.test(themes), "no era adds a third sp
 test.assertNotIncludes(themes, "radial-gradient(circle at 36% 30%", "Yosemite title-bar lamps never add a synthetic specular highlight");
 test.assertMatches(deskDock, /\.title-bar:has\(> :is\(\.close-box, \.minimize-box, \.resize-box\):is\(:hover, :focus-visible\)\) > :is\(\.close-box, \.minimize-box, \.resize-box\):not\(:disabled\)::after \{\s*opacity: 1;/, "Pointer or keyboard on any lamp shows all three glyphs");
 test.assertNotIncludes(zoomWindowContract, "toggleCollapsed", "Zoom never falls back to WindowShade on a narrow or fixed-size window");
-test.assertMatches(windowManager, /function isZoomableWindow\(win\) \{[\s\S]*\.resize-box:not\(\[disabled\]\)/, "Zoom capability follows the title-bar Zoom box instead of the grow-box allowlist");
+test.assertMatches(windowManager, /(?:export )?function isZoomableWindow\(\s*win\s*\) \{[\s\S]*\.resize-box:not\(\[disabled\]\)/, "Zoom capability follows the title-bar Zoom box instead of the grow-box allowlist");
 test.assertIncludes(html, 'aria-label="Zoom"', "Title-bar Zoom boxes expose their actual semantic name");
 test.assertNotIncludes(html, 'aria-label="Resize"', "No Zoom box is announced as the separate grow/resize action");
 test.assertIncludes(foundation, "--window-border: 1px solid var(--ink)", "Classic window frames keep the native one-pixel outer hairline");
@@ -480,7 +482,7 @@ for (const dialog of ["pageSetup", "printDirectory", "importUtility", "findPath"
 
 // The lanes belong to the window: the content region and everything below it —
 // a composer, an ask row — leaves room for them.
-test.assertIncludes(frameBars, "function markFrameReserve(scroller, win)", "Reserve is marked per window region, not just on the scroller");
+test.assertMatches(frameBars, /(?:export )?function markFrameReserve\(\s*scroller\s*,\s*win\s*\)/, "Reserve is marked per window region, not just on the scroller");
 test.assertMatches(
   windows,
   /\.window \.is-frame-margin \{\s*border-right: var\(--window-frame-reserve\) solid transparent/,
@@ -506,7 +508,7 @@ test.assertIncludes(html, 'class="window-pane messages window-frame-scroller"', 
 // A split window's lanes belong to its bottom-right region, and some of those
 // regions are rebuilt at runtime — so they are named here, not in the markup,
 // and the bars re-resolve them instead of holding a stale reference.
-test.assertIncludes(frameBars, "const frameHostSelectors = {", "Rebuilt surfaces name their frame region in one table");
+test.assertMatches(frameBars, /(?:export )?const frameHostSelectors\s*=\s*\{/, "Rebuilt surfaces name their frame region in one table");
 for (const [win, selector] of [
   ["teachText", ".teachtext-editor-container"],
   ["reader", "#reader-content"],
@@ -589,7 +591,7 @@ test.assertIncludes(
 );
 test.assertMatches(
   windowManager,
-  /function toggleCollapsed\(win, animate = false\) \{[\s\S]*getBoundingClientRect\(\)[\s\S]*setInlineStyleValue\(win, "--window-shade-width", `\$\{width\}px`\)[\s\S]*classList\.add\("is-collapsed"\)/,
+  /(?:export )?function toggleCollapsed\(\s*win\s*,\s*animate\s*=\s*false\s*\) \{[\s\S]*getBoundingClientRect\(\)[\s\S]*setInlineStyleValue\(win, "--window-shade-width", `\$\{width\}px`\)[\s\S]*classList\.add\("is-collapsed"\)/,
   "WindowShade captures the rendered frame before hiding the window body"
 );
 // The shade rolls up and down in place. A centring transform, or a compact
@@ -598,12 +600,12 @@ test.assertMatches(
 // then missed it and the shade could not be unrolled.
 test.assertMatches(
   windowManager,
-  /function toggleCollapsed\(win, animate = false\) \{[\s\S]*keepWindowCornerAfterShade\(win, before\)/,
+  /(?:export )?function toggleCollapsed\(\s*win\s*,\s*animate\s*=\s*false\s*\) \{[\s\S]*keepWindowCornerAfterShade\(win, before\)/,
   "WindowShade restores the window corner it was rolled from"
 );
 test.assertMatches(
   windowManager,
-  /function keepWindowCornerAfterShade\(win, before\) \{[\s\S]*win\.style\.transform = "none"/,
+  /(?:export )?function keepWindowCornerAfterShade\(\s*win\s*,\s*before\s*\) \{[\s\S]*win\.style\.transform = "none"/,
   "the shade corner is held in the window's own positioning context"
 );
 // Expand, the orphan release and reopening a shaded window share one restore
@@ -617,7 +619,7 @@ test.assertMatches(
 );
 test.assertMatches(
   windowManager,
-  /function restoreWindowShadeDimensions\(win\) \{[\s\S]*?setInlineStyleValue\(win, "--window-shade-width", ""\)/,
+  /(?:export )?function restoreWindowShadeDimensions\(\s*win\s*\) \{[\s\S]*?setInlineStyleValue\(win, "--window-shade-width", ""\)/,
   "the shared shade restore is what releases the captured width"
 );
 

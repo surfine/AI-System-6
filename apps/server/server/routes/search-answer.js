@@ -88,6 +88,7 @@ async function handleSearchAnswer(req, res) {
         model: "deepseek-flash",
         payload,
         req,
+        deepSeekOnly: true,
       });
       apiKey = cloud.apiKey;
       userId = String(cloud.payload.user_id || "");

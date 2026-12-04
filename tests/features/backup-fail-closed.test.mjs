@@ -4,17 +4,12 @@
 
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
+import { installDeskStateBridge, runDeskModules } from "../helpers/desk-state-bridge.mjs";
 import { webcrypto } from "node:crypto";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("backup-fail-closed");
-const backupSource = read("app/core/project-disk-backup.js");
-const assemblerSource = read("app/core/project-backup-assembler.js");
-const exportImportSource = unwrapSeamModule(read("app/features/export-import.js")) + "\n" + read("app/features/project-backup-export-data.js");
-
-function makeContext({ readRevisionsFails = false } = {}) {
+async function makeContext({ readRevisionsFails = false } = {}) {
   const keyval = new Map();
   const state = { opened: 0 };
   const context = vm.createContext({
@@ -83,15 +78,18 @@ context.window.AISystem6LazyLoader = context.AISystem6LazyLoader;
     readBatch: async (ops) => ops.map((op) => ({ op, ok: true, value: keyval.get(op.key) })),
   };
   installDeskStateBridge(context);
-  vm.runInContext(backupSource, context);
-  vm.runInContext(assemblerSource, context);
-  vm.runInContext(exportImportSource, context);
+  await runDeskModules(context, [
+    "app/core/project-disk-backup.ts",
+    "app/core/project-backup-assembler.ts",
+    "app/features/export-import.ts",
+    "app/features/project-backup-export-data.ts",
+  ]);
   return { context, state, keyval };
 }
 
 {
   // Version history read fails -> the whole export fails, no bundle produced.
-  const { context, state } = makeContext({ readRevisionsFails: true });
+  const { context, state } = await makeContext({ readRevisionsFails: true });
   const result = await context.buildProjectDiskExport(context.getActiveProject()).then(
     (bundle) => ({ ok: true, bundle }),
     (error) => ({ ok: false, code: error?.code, name: error?.name })
@@ -109,7 +107,7 @@ context.window.AISystem6LazyLoader = context.AISystem6LazyLoader;
 
 {
   // Healthy reads -> the bundle carries the revisions and passes integrity.
-  const { context, keyval } = makeContext();
+  const { context, keyval } = await makeContext();
   keyval.set("documentRevisions:p1:doc-1", [
     { id: "rev-1", projectId: "p1", documentId: "doc-1", body: "v1", contentHash: "a", operation: "save", origin: "user", parentRevisionId: "", phase: "draft", createdAt: "2026-08-08T00:00:00.000Z" },
     { id: "rev-2", projectId: "p1", documentId: "doc-1", body: "v2", contentHash: "b", operation: "save", origin: "user", parentRevisionId: "rev-1", phase: "final", createdAt: "2026-08-08T00:01:00.000Z" },
@@ -130,7 +128,7 @@ context.window.AISystem6LazyLoader = context.AISystem6LazyLoader;
   // separately on purpose: that a record can be WRITTEN was verified in a
   // browser on a cold desk, because no contract could see a module that never
   // loaded; that a written record REACHES the backup is verified here.
-  const { context, keyval } = makeContext();
+  const { context, keyval } = await makeContext();
   keyval.set("darkroom:p1:doc-1", {
     schemaVersion: 1,
     negative: "The sentence as the writer first wrote it.",

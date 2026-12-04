@@ -26,7 +26,7 @@
 // Neither patch replaces app code: the adapter, frame session, strip and the
 // ClioChart engine below are the real vendored and feature modules.
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { appRuntimePaths, lazyRuntimePaths } from "../../tooling/runtime-manifest.mjs";
 
 const test = createFeatureTest("clioworks-chart-context-boot");
@@ -70,7 +70,7 @@ test.assertIncludes(read("app/features/clio-chart.js"), "installClioChartWindow(
 const isShimNode = (value) => !!value && typeof value === "object" && (typeof value.tagName === "string" || typeof value.nodeType === "number");
 
 async function bootDesk(search = "") {
-  const vm = createAppBootVm({ location: { href: `http://localhost/${search}`, reload: () => {}, search } });
+  const vm = await createAppBoot({ location: { href: `http://localhost/${search}`, reload: () => {}, search } });
   Object.defineProperty(vm.window.Node, Symbol.hasInstance, { value: isShimNode });
   const createElement = vm.document.createElement;
   vm.document.createElement = (tag) => {
@@ -86,6 +86,14 @@ async function bootDesk(search = "") {
     });
     return headAppend.apply(vm.document.head, nodes);
   };
+  // A TypeScript lazy module arrives as a dynamic import keyed by the path the
+  // loader asks for (config.ts loadClassicScriptOnce), not as a <script>; it
+  // is recorded in the same list when the loader asks for it.
+  const lazyModules = vm.window.AISystem6LazyModules || {};
+  for (const [path, importModule] of Object.entries(lazyModules)) {
+    if (typeof importModule !== "function") continue;
+    lazyModules[path] = () => { loaded.push(path); return importModule(); };
+  }
   await vm.settleBoot();
   return { vm, loaded };
 }

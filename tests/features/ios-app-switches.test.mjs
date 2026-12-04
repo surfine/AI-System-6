@@ -7,7 +7,10 @@
 import vm from "node:vm";
 import { parseHTML } from "linkedom";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
+
+const switchesBundle = await compileDeskStubbedIife("app/features/ios-app-switches.ts");
 
 const test = createFeatureTest("ios-app-switches");
 
@@ -53,7 +56,8 @@ function load({ server, copy }) {
   };
   context.window = context;
   vm.createContext(context);
-  vm.runInContext(read("app/features/ios-app-switches.js"), context);
+  context.exposeDeskGlobals = () => {};
+  vm.runInContext(switchesBundle, context);
   context.AISystem6IosAppSwitches.restart = () => restarts.push(local.map.get("ais6.appSwitches.v1"));
   return { context, document, posts, restarts, local };
 }
@@ -102,12 +106,12 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 
 // The desk at load: on iOS a switched-off app is not on the desk; on the web the copy means nothing.
 {
-  const commands = (platform) => {
+  const commands = async (platform) => {
     const local = storage({ "ais6.appSwitches.v1": JSON.stringify({ off: ["typecycle"] }) });
-    const vmw = createAppBootVm({ localStorage: local, AISystem6NativeShell: Object.freeze({ platform, version: "0", build: "0", bridge: 1, excludedApps: Object.freeze([]) }) });
+    const vmw = await createAppBoot({ localStorage: local, AISystem6NativeShell: Object.freeze({ platform, version: "0", build: "0", bridge: 1, excludedApps: Object.freeze([]) }) });
     return new Set(vmw.run("AISystem6Runtime.listLazyCommands().join(',')").split(","));
   };
-  const ios = commands("ios"), web = commands("web");
+  const ios = await commands("ios"), web = await commands("web");
   test.assert(!ios.has("open-typecycle") && ios.has("open-bonsai-city") && web.has("open-typecycle"),
     "on iOS an app switched off leaves the desk at load; elsewhere the switches change nothing");
 }

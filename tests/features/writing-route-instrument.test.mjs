@@ -26,7 +26,8 @@ const windowManager = read("app/core/window-manager.js");
 const persistenceStatus = read("app/core/persistence-status.js");
 const wireup = read("app/core/wireup.js");
 const menus = read("app/data/menus.js");
-const findChange = read("app/features/find-change.js");
+// Find / Change moved whole into TypeScript (windows/find-change); its source is the pin target now.
+const findChange = read("apps/desktop/app/windows/windows/find-change/window.ts");
 const config = read("app/core/config.js");
 const manifest = read("tooling/runtime-manifest.mjs");
 const surfaces = read("styles/30-surfaces.css");
@@ -42,7 +43,7 @@ test.assertIncludes(persistenceStatus, "function syncStatusHost", "the status el
 test.assertIncludes(persistenceStatus, "host.append(statusEl)", "there is one #status element, moved - two elements would be two truths");
 test.assertMatches(
   persistenceStatus,
-  /function setStatus\(text, options = \{\}\) \{[\s\S]*?syncStatusHost\(\);/,
+  /(?:export )?function setStatus\(\s*text\s*,\s*options\s*=\s*\{\}\s*\) \{[\s\S]*?syncStatusHost\(\);/,
   "every message re-homes the status line before writing it",
 );
 test.assertIncludes(windowManager, 'if (typeof syncStatusHost === "function") syncStatusHost();', "activating a window brings the status line with it");
@@ -187,7 +188,7 @@ test.assertIncludes(windowManager, "function arrangeSoloWritingWindow", "a phase
 // literal went red on a change that moved no behaviour at all.
 test.assert(
   ["questionSheet", "outline", "sectionDrafts", "reviewDesk", "teachText"].every((stop) => {
-    const declaration = windowManager.match(/const writingLayoutWindowNames = new Set\(\[(.*?)\]\)/s)?.[1] || "";
+    const declaration = windowManager.match(/const writingLayoutWindowNames\s*=\s*new Set\(\[(.*?)\]\)/s)?.[1] || "";
     return declaration.includes(`"${stop}"`);
   }),
   "the Question Sheet is arranged like every other stop",

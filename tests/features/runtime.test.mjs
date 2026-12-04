@@ -2,33 +2,44 @@
 // slice: applications register, commands fail loudly, render tasks coalesce,
 // and the application lifecycle is idempotent and retryable without a DOM.
 
-import vm from "node:vm";
+import { readFileSync } from "node:fs";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("runtime");
-const runtimeSource = read("app/core/runtime.js");
+const runtimeSource = readFileSync(resolveProjectPath("app/core/runtime.ts"), "utf8");
 
-function createRuntimeContext() {
+const originalWarn = console.warn;
+const originalError = console.error;
+let activeWarnCalls = null;
+let activeErrorCalls = null;
+let contextSeq = 0;
+
+console.warn = (...args) => {
+  if (activeWarnCalls) activeWarnCalls.push(args.map(String).join(" "));
+  else originalWarn(...args);
+};
+console.error = (...args) => {
+  if (activeErrorCalls && !(typeof args[0] === "string" && args[0].includes("NO  runtime:"))) {
+    activeErrorCalls.push(args.map(String).join(" "));
+  } else {
+    originalError(...args);
+  }
+};
+
+async function createRuntimeContext() {
   const errorCalls = [];
   const warnCalls = [];
-  const context = vm.createContext({
-    console: {
-      warn: (...args) => warnCalls.push(args.map(String).join(" ")),
-      error: (...args) => errorCalls.push(args.map(String).join(" ")),
-    },
-    setTimeout,
-    window: {
-      AISystem6WriteLease: {
-        canMutate: () => false,
-      },
-    },
-  })
-installTrBridge(context);;
-  vm.runInContext(runtimeSource, context);
+  activeErrorCalls = errorCalls;
+  activeWarnCalls = warnCalls;
+  globalThis.window ??= globalThis;
+  globalThis.window.AISystem6WriteLease = {
+    canMutate: () => false,
+  };
+  installTrBridge(globalThis);
+  await import(`../../apps/desktop/app/core/runtime.ts?ctx=${++contextSeq}`);
   return {
-    context,
-    runtime: context.window.AISystem6Runtime,
+    runtime: globalThis.window.AISystem6Runtime,
     errorCalls,
     warnCalls,
   };
@@ -47,7 +58,7 @@ test.assertNotIncludes(runtimeSource, "indexedDB", "the runtime does not own per
 
 // Commands fail explicitly instead of silently disappearing.
 {
-  const { runtime } = createRuntimeContext();
+  const { runtime } = await createRuntimeContext();
   runtime.registerLazyCommand("reader.lazy", { ensure: () => {} });
   test.assert(runtime.hasLazyCommand("reader.lazy"), "a lazy command can be registered before its module loads");
 
@@ -71,7 +82,7 @@ test.assertNotIncludes(runtimeSource, "indexedDB", "the runtime does not own per
 
 // A command can be registered and dispatched through the explicit runtime.
 {
-  const { runtime } = createRuntimeContext();
+  const { runtime } = await createRuntimeContext();
   const calls = [];
   runtime.registerCommand("reader.open", { handler: () => calls.push("open") });
   const result = await runtime.dispatchCommand("reader.open", {});
@@ -80,7 +91,7 @@ test.assertNotIncludes(runtimeSource, "indexedDB", "the runtime does not own per
 
 // An application can declare commands and a mount/restore lifecycle.
 {
-  const { runtime } = createRuntimeContext();
+  const { runtime } = await createRuntimeContext();
   const calls = [];
   runtime.registerApplication({
     id: "reader",
@@ -102,7 +113,7 @@ test.assertNotIncludes(runtimeSource, "indexedDB", "the runtime does not own per
 
 // Render tasks coalesce within a frame and unknown tasks are loud in dev.
 {
-  const { runtime, errorCalls } = createRuntimeContext();
+  const { runtime, errorCalls } = await createRuntimeContext();
   let documentsRenders = 0;
   runtime.registerRenderTask("documents", () => { documentsRenders += 1; });
   runtime.scheduleRenderTask("documents");
@@ -115,5 +126,10 @@ test.assertNotIncludes(runtimeSource, "indexedDB", "the runtime does not own per
   runtime.flushRenderTasks();
   test.assert(errorCalls.length > 0, "an unknown render task reports an error");
 }
+
+activeWarnCalls = null;
+activeErrorCalls = null;
+console.warn = originalWarn;
+console.error = originalError;
 
 test.finish();

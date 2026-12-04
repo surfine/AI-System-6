@@ -1,19 +1,19 @@
 // The lazy applications that moved into TypeScript (P3 steps 2-9: ClioChart,
 // ClioStage, ClioPaint, Cover Glass, 文思泉涌, ClioWrite, ClioProject, ClioTalk,
-// Quick Draft) are one bundle each (packages/desk-islands/bundles.mjs). They
-// used to ride the shared islands bundle, which grew to 1.5 MB, so opening any
-// lazy window -- Outline included -- parsed all of them. This contract keeps
-// them apart: each application's bundle is current, rides only its own lazy
-// loader ahead of its installer, offers its installers on
-// window.AISystem6DeskApps and runs nothing else when it loads, and the islands
-// bundle no longer carries any of them.
+// Quick Draft) are one entry each (apps/desktop/app/windows/apps/*.ts), a lazy
+// chunk of the desk build since D7. They used to ride the shared islands
+// bundle, which grew to 1.5 MB, so opening any lazy window -- Outline included
+// -- parsed all of them. This contract keeps them apart: each application's
+// entry rides only its own lazy loader ahead of its installer, offers its
+// installers on window.AISystem6DeskApps and runs nothing else when it loads,
+// and the islands entry no longer carries any of them.
 
-import { readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
+import { windowEntryScript } from "../helpers/desk-source.mjs";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { join } from "node:path";
 import vm from "node:vm";
-import { DESK_BUNDLES } from "../../packages/desk-islands/bundles.mjs";
-import { sourceHash } from "../../packages/desk-islands/scripts/stamp.mjs";
+import { transformSync } from "esbuild";
 import { appRuntimePaths, lazyRuntimePaths } from "../../tooling/runtime-manifest.mjs";
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
 
@@ -23,37 +23,36 @@ const config = read("app/core/config.js");
 // Which lazy loader each application bundle belongs to, the classic installer
 // files it must precede there, and the installers it offers.
 const APPS = {
-  "desk-clio-chart.js": { loader: "ensureClioChartModule", installers: ["clio-chart.js"], offers: ["installClioChartWindow"] },
-  "desk-clio-stage.js": { loader: "ensureClioStageModule", installers: ["clio-stage.js"], offers: ["installClioStageWindow"] },
-  "desk-clio-paint.js": { loader: "ensureClioPaintModule", installers: ["clio-paint.js"], offers: ["installClioPaintModule"] },
-  "desk-liquid-cover.js": { loader: "ensureLiquidCoverModule", installers: ["liquid-cover.js"], offers: ["installLiquidCoverModule"] },
-  "desk-wensi-quanyong.js": { loader: "ensureWensiQuanyongModule", installers: ["wensi-quanyong.js"], offers: ["installWensiQuanyongModule"] },
-  "desk-clio-write.js": { loader: "ensureClioWriteModule", installers: ["clio-write.js"], offers: ["installClioWriteModule"] },
-  "desk-clio-project.js": { loader: "ensureClioProjectModule", installers: ["clio-project-window.js"], offers: ["installClioProjectWindowModule"] },
-  "desk-cliotalk-agent.js": { loader: "ensureClioTalkAgentModule", installers: ["cliotalk-agent.js"], offers: ["installClioTalkAgentModule"] },
-  "desk-cliotalk-shell.js": { loader: "ensureClioTalkShellModule", installers: ["cliotalk-shell.js"], offers: ["installClioTalkShellModule"] },
-  "desk-cliotalk-cloud.js": { loader: "ensureAgentCloudModule", installers: ["cliotalk-agent-cloud.js"], offers: ["installClioTalkCloudModule"] },
-  "desk-quick-draft.js": {
+  "clio-chart.js": { loader: "ensureClioChartModule", installers: ["clio-chart.js"], offers: ["installClioChartWindow"] },
+  "clio-stage.js": { loader: "ensureClioStageModule", installers: ["clio-stage.js"], offers: ["installClioStageWindow"] },
+  "clio-paint.js": { loader: "ensureClioPaintModule", installers: ["clio-paint.js"], offers: ["installClioPaintModule"] },
+  "image-prompt-studio.js": { loader: "ensureImagePromptStudioModule", installers: ["image-prompt-studio.js"], offers: ["installImagePromptStudioModule"] },
+  "liquid-cover.js": { loader: "ensureLiquidCoverModule", installers: ["liquid-cover.js"], offers: ["installLiquidCoverModule"] },
+  "wensi-quanyong.js": { loader: "ensureWensiQuanyongModule", installers: ["wensi-quanyong.js"], offers: ["installWensiQuanyongModule"] },
+  "clio-write.js": { loader: "ensureClioWriteModule", installers: ["clio-write.js"], offers: ["installClioWriteModule"] },
+  "clio-project.js": { loader: "ensureClioProjectModule", installers: ["clio-project-window.js"], offers: ["installClioProjectWindowModule"] },
+  "cliotalk-agent.js": { loader: "ensureClioTalkAgentModule", installers: ["cliotalk-agent.js"], offers: ["installClioTalkAgentModule"] },
+  "cliotalk-shell.js": { loader: "ensureClioTalkShellModule", installers: ["cliotalk-shell.js"], offers: ["installClioTalkShellModule"] },
+  "cliotalk-cloud.js": { loader: "ensureAgentCloudModule", installers: ["cliotalk-agent-cloud.js"], offers: ["installClioTalkCloudModule"] },
+  "quick-draft.js": {
     loader: "ensureQuickDraftModule",
-    installers: ["quick-draft-intake.js", "quick-draft-editor.js", "quick-draft-composition.js", "quick-draft-ai.js", "quick-draft-tracks.js", "quick-draft-listen.js", "quick-draft-handoff.js"],
-    offers: ["installQuickDraftHandoffModule", "installQuickDraftEditorModule", "installQuickDraftAIModule", "installQuickDraftIntakeModule", "installQuickDraftListenModule", "installQuickDraftCompositionModule", "installQuickDraftTracksModule"],
+    installers: ["draft-desk.js", "quick-draft-intake.js", "quick-draft-editor.js", "quick-draft-composition.js", "quick-draft-ai.js", "quick-draft-tracks.js", "quick-draft-listen.js", "quick-draft-handoff.js"],
+    offers: ["installLightroomWindow", "installQuickDraftHandoffModule", "installQuickDraftEditorModule", "installQuickDraftAIModule", "installQuickDraftIntakeModule", "installQuickDraftListenModule", "installQuickDraftCompositionModule", "installQuickDraftTracksModule"],
   },
   // Not a window: the extracted-app bridge host (P4 pre batch 10), the seam
   // between the desk and every framed app.
-  "desk-app-bridge-host.js": { loader: "ensureAppHost", installers: ["app-bridge-host.js"], offers: ["installAppBridgeHost"] },
+  "app-bridge-host.js": { loader: "ensureAppHost", installers: ["app-bridge-host.js"], offers: ["installAppBridgeHost"] },
 };
 const ALL_OFFERS = Object.values(APPS).flatMap((app) => app.offers);
 
-// 1. Every bundle the package builds is current. (The islands contract lists a
-//    subset; this reads the package's own table, so a new bundle cannot skip it.)
-const STAMP = /^\/\/ Generated by packages\/desk-islands \(npm run build:islands\) from sources sha256:([0-9a-f]{64})\. Do not edit\.\n/;
-const sources = sourceHash(join(root, "packages/desk-islands"));
-for (const { file } of DESK_BUNDLES) {
-  const stamp = read(`app/islands/${file}`).match(STAMP);
-  test.assert(stamp?.[1] === sources, `app/islands/${file} carries its header and was built from the current sources`);
-}
-const appEntries = DESK_BUNDLES.filter((bundle) => bundle.entry.startsWith("src/apps/")).map((bundle) => bundle.file).sort();
-test.assert(JSON.stringify(appEntries) === JSON.stringify(Object.keys(APPS).sort()), `the package builds one bundle per lazy application (${appEntries.join(", ")})`);
+// 1. One entry per lazy application. (The islands contract lists the boot
+//    windows; this reads the entries on disk, so a new application cannot
+//    skip it. registry.ts is the table the entries share, not an entry.)
+const appEntries = readdirSync(join(root, "apps/desktop/app/windows/apps"))
+  .filter((name) => name.endsWith(".ts") && name !== "registry.ts")
+  .map((name) => name.replace(/\.ts$/, ".js"))
+  .sort();
+test.assert(JSON.stringify(appEntries) === JSON.stringify(Object.keys(APPS).sort()), `one entry per lazy application (${appEntries.join(", ")})`);
 
 // 2. Each application bundle is lazy, rides its own loader only, ahead of its
 //    installers, and that loader no longer brings the islands bundle (ClioTalk's
@@ -63,23 +62,25 @@ for (const match of config.matchAll(/const (\w+) = createLazyModuleLoader\(\s*"[
   loaders.set(match[1], [...match[2].matchAll(/"([^"]+)"/g)].map((entry) => entry[1]));
 }
 for (const [file, app] of Object.entries(APPS)) {
-  const path = `app/islands/${file}`;
+  const path = `app/windows/apps/${file}`;
   test.assert(lazyRuntimePaths.includes(path) && !appRuntimePaths.includes(path), `${file} is a lazy runtime path and not boot code`);
   const naming = [...loaders].filter(([, list]) => list.includes(path)).map(([name]) => name);
   test.assert(JSON.stringify(naming) === JSON.stringify([app.loader]), `${file} rides ${app.loader} and no other loader (${naming.join(", ") || "none"})`);
   const list = loaders.get(app.loader) || [];
   const at = list.indexOf(path);
   test.assert(app.installers.every((name) => list.indexOf(`app/features/${name}`) > at), `${app.loader} brings ${file} in before ${app.installers.join(", ")}`);
-  const keepsIslands = list.includes("app/islands/desk-islands.js");
+  const keepsIslands = list.includes("app/windows/index.js");
   test.assert(keepsIslands === list.includes("app/features/code.js"), `${app.loader} ${keepsIslands ? "keeps the islands bundle for ClioCode" : "no longer brings the islands bundle"}`);
 }
 
 // 3. The islands bundle carries none of the applications.
-const islands = read("app/islands/desk-islands.js");
+const islands = await windowEntryScript("app/windows/index.js");
 const leftover = ALL_OFFERS.filter((name) => islands.includes(name));
 test.assert(leftover.length === 0, `the islands bundle offers none of the applications' installers${leftover.length ? ` (still: ${leftover.join(", ")})` : ""}`);
 test.assert(islands.includes("installClioCodeWindow"), "and still holds the windows that stayed (ClioCode)");
-const islandsBytes = Buffer.byteLength(islands);
+// Measured minified, as the build ships it (windowEntryScript() hands back the
+// entry and its modules unminified, with Preact inside).
+const islandsBytes = Buffer.byteLength(transformSync(islands, { minify: true }).code);
 test.assert(islandsBytes < 520_000, `the islands bundle is back to its own windows (${islandsBytes} bytes; it was 1,526,595 with the applications inside)`);
 
 // 4. Loading an application bundle offers its installers and does nothing else:
@@ -89,13 +90,10 @@ for (const [file, app] of Object.entries(APPS)) {
   const context = vm.createContext({ console, setTimeout, clearTimeout, queueMicrotask })
 installTrBridge(context);;
   context.window = context;
-  // The Preact runtime is boot code (template §5), on the page before any lazy
-  // bundle: an application whose views are Preact (ClioChart, ClioStage) takes
-  // it from window.AISystem6Preact at load, so it is there first here too.
-  vm.runInContext(read("app/islands/desk-runtime.js"), context, { filename: "desk-runtime.js" });
   const before = new Set(Object.keys(context));
-  vm.runInContext(readFileSync(join(root, "apps/desktop/app/islands", file), "utf8"), context, { filename: file });
-  const added = Object.keys(context).filter((key) => !before.has(key));
+  vm.runInContext(await windowEntryScript(`app/windows/apps/${file}`), context, { filename: file });
+  // __deskModule is the contracts' vm host (the entry's exports), not the page's
+  const added = Object.keys(context).filter((key) => !before.has(key) && key !== "__deskModule");
   const offered = Object.keys(context.AISystem6DeskApps || {}).sort();
   test.assert(
     JSON.stringify(added) === JSON.stringify(["AISystem6DeskApps"]) && JSON.stringify(offered) === JSON.stringify([...app.offers].sort()) && Object.isFrozen(context.AISystem6DeskApps),
@@ -107,9 +105,7 @@ installTrBridge(context);;
   const context = vm.createContext({ console, setTimeout, clearTimeout, queueMicrotask })
 installTrBridge(context);;
   context.window = context;
-  // The Preact runtime first, as on the page: ClioTalk's views are Preact too.
-  vm.runInContext(read("app/islands/desk-runtime.js"), context, { filename: "desk-runtime.js" });
-  for (const file of ["desk-cliotalk-agent.js", "desk-cliotalk-shell.js"]) vm.runInContext(read(`app/islands/${file}`), context, { filename: file });
+  for (const file of ["cliotalk-agent.js", "cliotalk-shell.js"]) vm.runInContext(await windowEntryScript(`app/windows/apps/${file}`), context, { filename: file });
   test.assert(
     typeof context.AISystem6DeskApps.installClioTalkAgentModule === "function" && typeof context.AISystem6DeskApps.installClioTalkShellModule === "function",
     "a second application bundle adds to AISystem6DeskApps instead of replacing the first one's installers",

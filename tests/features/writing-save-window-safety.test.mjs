@@ -12,12 +12,12 @@
 // flushes the save and reads the desk back. It also proves the save still did
 // its job (the manuscript was prepared), so it cannot pass by doing nothing.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("writing-save-window-safety");
 
-const app = createAppBootVm();
+const app = await createAppBoot();
 await app.settleBoot();
 await app.run("AISystem6LazyLoader.ensureWritingFlowModule()");
 

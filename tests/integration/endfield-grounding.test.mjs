@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
@@ -9,7 +9,7 @@ const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
 function loadModule(windowOverrides = {}) {
   const sandbox = { window: {} };
   vm.createContext(sandbox);
-  vm.runInContext(readFileSync(`${repoRoot}apps/desktop/app/core/endfield-grounding.js`, "utf8"), sandbox);
+  vm.runInContext(readSource(`${repoRoot}apps/desktop/app/core/endfield-grounding.js`, "utf8"), sandbox);
   const api = sandbox.window.AISystem6EndfieldGrounding;
   if (windowOverrides.capabilities) sandbox.window.AISystem6Capabilities = windowOverrides.capabilities;
   // The terminal's last answer is published bridge state on the extracted app,

@@ -35,7 +35,7 @@
 
 const { send, readJsonBody, requestSignal, respondIfClientError } = require("../lib/http.js");
 const { proxyJsonStream } = require("../lib/fetch.js");
-const { taskContractForPayload } = require("../../../desktop/app/shared/model-task-runtime.js");
+const { taskContractForPayload } = require("../../../desktop/app/shared/model-task-runtime.ts");
 const { sameModelName } = require("../lib/lmstudio-models.js");
 const { getLocalUrls } = require("../lib/local-urls.js");
 const {

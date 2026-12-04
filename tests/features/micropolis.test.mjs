@@ -7,6 +7,7 @@
 import { createHash } from "node:crypto";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { existsSync, readFileSync } from "node:fs";
+import { readSource, sourceExists } from "../helpers/desk-source.mjs";
 import vm from "node:vm";
 import { admissionRows, createFeatureTest, exists, read, resolveProjectPath, windowApp, windowRegistryRecords } from "../helpers/feature-test-harness.mjs";
 
@@ -330,7 +331,7 @@ test.assert(menuItem("view", "micropolis-zoom-in")?.labelKey === "micropolis_zoo
 
 test.assertNotIncludes(manifest, "app/vendor/micropolis", "the engine no longer lives in the desk's vendor directory or its lazy runtime list");
 test.assertIncludes(pageHtml, '<script src="engine/micropolis-engine.js"></script>', "the GPL engine ships inside the app tree and the page loads it from there");
-test.assert(!existsSync(resolveProjectPath("app/vendor/micropolis")), "the desk's old vendor directory is gone");
+test.assert(!sourceExists(resolveProjectPath("app/vendor/micropolis")), "the desk's old vendor directory is gone");
 test.assertNotMatches(manifest, /appModulePaths = \[[^\]]*micropolis/,
   "no Micropolis file enters the boot bundle");
 test.assertIncludes(engineSource, "GNU GPL v3", "the built engine bundle carries its license banner");
@@ -360,7 +361,7 @@ test.assertNotIncludes(packageJson, "styles.micropolis.css", "packaging lists no
 // the logical tile stays 16px. These checks pin the whole geometry contract.
 
 function pngSize(path) {
-  const buffer = readFileSync(resolveProjectPath(path));
+  const buffer = readSource(resolveProjectPath(path));
   return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
 }
 

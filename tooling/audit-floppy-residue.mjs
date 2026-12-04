@@ -1,3 +1,4 @@
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { appRuntimePaths, coreFiles, floppyBudgetBytes, lazyRuntimePaths } from "./runtime-manifest.mjs";
 import { resolveProjectPath } from "./lib/paths.mjs";
@@ -11,7 +12,7 @@ const sourcePaths = [
 ];
 
 function read(path) {
-  return readFileSync(resolveProjectPath(path), "utf8");
+  return readSource(resolveProjectPath(path), "utf8");
 }
 
 function unique(values) {
@@ -34,7 +35,7 @@ function printList(title, rows, limit = 40) {
 
 function sourceCorpus(paths = sourcePaths) {
   return paths
-    .filter((path) => existsSync(resolveProjectPath(path)))
+    .filter((path) => sourceExists(resolveProjectPath(path)))
     .map((path) => read(path))
     .join("\n");
 }

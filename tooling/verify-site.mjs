@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { deskScriptPath, readSource, sourceExists } from "./lib/desk-source.mjs";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
@@ -65,7 +66,7 @@ const required = [
   "img/frames/liquid-glass.webp",
 ];
 for (const relative of required) {
-  if (existsSync(path.join(siteRoot, relative))) ok(`site/${relative}`);
+  if (sourceExists(path.join(siteRoot, relative))) ok(`site/${relative}`);
   else fail(`site/${relative} is missing`);
 }
 
@@ -77,7 +78,7 @@ for (const file of jsFiles) {
 if (!failures.length) ok(`${jsFiles.length} site modules parse`);
 
 const siteTextFiles = walk(siteRoot, (candidate) => /\.(?:html|css|js)$/i.test(candidate));
-const siteText = new Map(siteTextFiles.map((file) => [file, readFileSync(file, "utf8")]));
+const siteText = new Map(siteTextFiles.map((file) => [file, readSource(file, "utf8")]));
 const allSiteText = [...siteText.values()].join("\n");
 const references = [];
 for (const file of siteTextFiles) {
@@ -101,7 +102,7 @@ for (const reference of references) {
   // check follows the same rule the host does, or a correct link reads as
   // broken for a file that is right there.
   const cleanUrlTarget = `${reference.target}.html`;
-  const resolves = existsSync(reference.target) || existsSync(cleanUrlTarget);
+  const resolves = sourceExists(reference.target) || sourceExists(cleanUrlTarget);
   // "../" from a page one folder down is the site root itself, which is a
   // page (index.html), not an escape from the site.
   const insideSite = reference.target === siteRoot || reference.target.startsWith(`${siteRoot}${path.sep}`);
@@ -169,21 +170,21 @@ if (process.env.AI_SYSTEM6_CLOUD_LANE === "1") {
 // by chat apps and social sites at 1200×630.
 for (const card of ["og-poster.png", "og-history.png", "og-history-zh.png"]) {
   const file = path.join(siteRoot, "img", card);
-  if (!existsSync(file)) {
+  if (!sourceExists(file)) {
     fail(`site/img/${card} is missing; run npm run site:render-og`);
     continue;
   }
-  const png = readFileSync(file);
+  const png = readSource(file);
   const width = png.readUInt32BE(16);
   const height = png.readUInt32BE(20);
   if (width === 1200 && height === 630) ok(`share card ${card} is 1200×630`);
   else fail(`share card ${card} is ${width}×${height}; expected 1200×630`);
 }
 
-const index = readFileSync(path.join(siteRoot, "index.html"), "utf8");
-const zhIndex = readFileSync(path.join(siteRoot, "zh-CN.html"), "utf8");
-const argument = readFileSync(path.join(siteRoot, "js", "argument.js"), "utf8");
-const quickTime = readFileSync(path.join(siteRoot, "js", "quicktime.js"), "utf8");
+const index = readSource(path.join(siteRoot, "index.html"), "utf8");
+const zhIndex = readSource(path.join(siteRoot, "zh-CN.html"), "utf8");
+const argument = readSource(path.join(siteRoot, "js", "argument.js"), "utf8");
+const quickTime = readSource(path.join(siteRoot, "js", "quicktime.js"), "utf8");
 for (const needle of [
   // The public story leads with writer ownership. Historical appearances are
   // supporting evidence after the route, temporary-output rule, and chat
@@ -255,7 +256,7 @@ const disciplineBuild = spawnSync(process.execPath, [path.join(siteRoot, "build-
 if (disciplineBuild.status === 0) ok("Discipline pages match their one section source");
 else fail((disciplineBuild.stderr || disciplineBuild.stdout || "Discipline pages are stale").trim());
 
-const publicNarrative = [index, zhIndex, ...jsFiles.map((file) => readFileSync(file, "utf8"))].join("\n");
+const publicNarrative = [index, zhIndex, ...jsFiles.map((file) => readSource(file, "utf8"))].join("\n");
 for (const forbidden of [
   "THE AI HAS A DESKTOP NOW",
   "No account and no upload",
@@ -277,10 +278,10 @@ for (const requiredClaim of [
 }
 // The route section must show real captures, not a diagram of itself.
 {
-  const routeModule = readFileSync(path.join(siteRoot, "js", "route.js"), "utf8");
+  const routeModule = readSource(path.join(siteRoot, "js", "route.js"), "utf8");
   const routeShots = ["question-sheet", "outline", "section-drafts", "teachtext"];
   const missingShots = routeShots.filter((id) =>
-    !routeModule.includes(`"${id}"`) || !existsSync(path.join(siteRoot, "img", "route", `${id}.webp`)));
+    !routeModule.includes(`"${id}"`) || !sourceExists(path.join(siteRoot, "img", "route", `${id}.webp`)));
   if (!missingShots.length) ok(`${routeShots.length} writing-route stops carry a real capture`);
   else fail(`writing-route captures are missing: ${missingShots.join(", ")}`);
 }
@@ -306,7 +307,7 @@ if (index.includes('id="hero-dissolve"') && !index.includes('id="era-strip"')) {
 // but it is not a stop on the 1988-2026 line: it must stay out of ERAS, which
 // the dissolve and the cycle walk, and it sits in its own menu group.
 {
-  const registry = readFileSync(path.join(root, "apps", "desktop", "app", "core", "theme-registry.js"), "utf8");
+  const registry = readSource(path.join(root, "apps", "desktop", "app", "core", "theme-registry.js"), "utf8");
   const released = [];
   let pendingId = null;
   // [a-z0-9-]: an id with a digit ("system-7") must not be skipped, or its
@@ -323,7 +324,7 @@ if (index.includes('id="hero-dissolve"') && !index.includes('id="era-strip"')) {
   } else {
     fail(`the appearance menu and the registry's released set disagree — missing ${missing.join(", ") || "nothing"}; unexpected ${extra.join(", ") || "nothing"}`);
   }
-  const erasSource = readFileSync(path.join(siteRoot, "js", "eras.js"), "utf8");
+  const erasSource = readSource(path.join(siteRoot, "js", "eras.js"), "utf8");
   const lineSource = erasSource.slice(erasSource.indexOf("export const ERAS"), erasSource.indexOf("export const BRANCHES"));
   const branchSource = erasSource.slice(erasSource.indexOf("export const BRANCHES"));
   const branches = [...branchSource.matchAll(/\bid:\s*"([a-z0-9-]+)"/g)].map((match) => match[1]).filter((id) => released.includes(id));
@@ -346,7 +347,7 @@ if (index.includes('id="hero-dissolve"') && !index.includes('id="era-strip"')) {
 // module the app's own folder loads — rather than from the sources, so the
 // number here is the published one.
 {
-  const diskIndex = readFileSync(path.join(root, "apps", "desktop", "app", "content", "shared-project-disks-index.js"), "utf8");
+  const diskIndex = readSource(path.join(root, "apps", "desktop", "app", "content", "shared-project-disks-index.js"), "utf8");
   // One `exportedAt` per disk: the module is a single object literal keyed by
   // route, so `route: "…"` never appears.
   const shipped = Number((diskIndex.match(/"exportedAt"/g) || []).length);
@@ -380,7 +381,7 @@ if (quickTime.includes("https://player.bilibili.com/player.html?bvid=BV1gYph6hEE
 } else {
   fail("Bilibili film embed is missing or eagerly loaded");
 }
-if (!existsSync(path.join(siteRoot, "img", "hero-desktop.mp4"))) {
+if (!sourceExists(path.join(siteRoot, "img", "hero-desktop.mp4"))) {
   ok("the site does not duplicate the film in its public payload");
 } else {
   fail("site/img/hero-desktop.mp4 duplicates the Bilibili film");
@@ -396,7 +397,7 @@ if (!existsSync(path.join(siteRoot, "img", "hero-desktop.mp4"))) {
 // tiny redirect home that carries nothing of what used to be there.
 for (const slug of ["safufuruarua"]) {
   const page = path.join(siteRoot, slug, "index.html");
-  const html = existsSync(page) ? readFileSync(page, "utf8") : "";
+  const html = sourceExists(page) ? readSource(page, "utf8") : "";
   if (html && /http-equiv="refresh"/.test(html) && !/crypto\.subtle|<script/i.test(html) && html.length < 1024) {
     ok(`retired unlisted page /${slug} is a bare redirect`);
   } else {
@@ -405,11 +406,11 @@ for (const slug of ["safufuruarua"]) {
 }
 for (const slug of ["safufu"]) {
   const page = path.join(siteRoot, slug, "index.html");
-  if (!existsSync(page)) {
+  if (!sourceExists(page)) {
     fail(`site/${slug}/index.html is missing; the unlisted page is live and must ship with every deploy`);
     continue;
   }
-  const html = readFileSync(page, "utf8");
+  const html = readSource(page, "utf8");
   if (/<meta name="robots" content="[^"]*noindex/.test(html)) ok(`unlisted page /${slug} asks not to be indexed`);
   else fail(`unlisted page /${slug} lost its noindex`);
   const linkers = siteTextFiles.filter((file) => file !== page && siteText.get(file).includes(slug));
@@ -442,7 +443,7 @@ const isShippedSiteFile = (file) => {
 // eating the site's, and must match its Markdown source.
 const sdkRoot = path.join(siteRoot, "sdk");
 const isSdkFile = (file) => file === sdkRoot || file.startsWith(`${sdkRoot}${path.sep}`);
-const sdkFiles = existsSync(sdkRoot) ? walk(sdkRoot, isShippedSiteFile) : [];
+const sdkFiles = sourceExists(sdkRoot) ? walk(sdkRoot, isShippedSiteFile) : [];
 const sdkBytes = sdkFiles.reduce((sum, file) => sum + statSync(file).size, 0);
 const sdkBudget = 400 * 1024;
 if (sdkBytes <= sdkBudget) ok(`app SDK pages ${(sdkBytes / 1024).toFixed(0)} KiB within their own 400 KiB budget`);
@@ -466,7 +467,7 @@ if (siteBytes <= sitePayloadBudget) {
 // full face draws but the subset dropped would fall back to another font
 // without anyone noticing, so new site text that needs one fails here.
 {
-  const record = JSON.parse(readFileSync(path.join(root, "tooling/site-font-subset.json"), "utf8"));
+  const record = JSON.parse(readSource(path.join(root, "tooling/site-font-subset.json"), "utf8"));
   const drawable = new Set(record.sourceCodePoints);
   const kept = new Set(record.keptCodePoints);
   const dropped = new Set();
@@ -498,11 +499,11 @@ if (siteBytes <= sitePayloadBudget) {
 // it at runtime); a README that quoted it needed a sync commit on every build.
 {
   const receiptPath = path.join(siteRoot, "data", "floppy-budget.json");
-  if (!existsSync(receiptPath)) {
+  if (!sourceExists(receiptPath)) {
     fail("site/data/floppy-budget.json is missing; run npm run verify:floppy");
   } else {
-    const receipt = JSON.parse(readFileSync(receiptPath, "utf8"));
-    const readme = readFileSync(path.join(root, "README.md"), "utf8");
+    const receipt = JSON.parse(readSource(receiptPath, "utf8"));
+    const readme = readSource(path.join(root, "README.md"), "utf8");
     const budgetQuoted = receipt.budgetBytes.toLocaleString("en-US");
     if (readme.includes(budgetQuoted)) ok(`README states the System Floppy Budget (${budgetQuoted} bytes)`);
     else fail(`README must state the System Floppy Budget ${budgetQuoted} bytes (the measured payload is not quoted in prose)`);
@@ -516,15 +517,17 @@ if (siteBytes <= sitePayloadBudget) {
   const { renderAboutChapters, aboutChaptersOutput, aboutChapterIds } = await import("../site/build-about-chapters.mjs");
   const generated = renderAboutChapters();
   let current = "";
-  try { current = readFileSync(aboutChaptersOutput, "utf8"); } catch {}
+  try { current = readSource(aboutChaptersOutput, "utf8"); } catch {}
   if (current === generated) ok("About chapters match the official site (node site/build-about-chapters.mjs)");
   else fail("apps/desktop/app/content/about-chapters.js is stale; run node site/build-about-chapters.mjs");
   const sandbox = {};
   new Function("window", generated)(sandbox);
   const chapters = sandbox.AISystem6AboutChapters.chapters;
   const appRoot = path.join(root, "apps", "desktop", "app");
-  const sources = walk(appRoot, (file) => file.endsWith(".js") && !/[\\/](vendor|generated|content)[\\/]/.test(file))
-    .map((file) => ({ file, text: readFileSync(file, "utf8") }));
+  // Desk modules are TypeScript; each is read through its `.js` name.
+  const sources = walk(appRoot, (file) => Boolean(deskScriptPath(file)) && !/[\\/](vendor|generated|content)[\\/]/.test(file))
+    .map((file) => deskScriptPath(file))
+    .map((file) => ({ file, text: readSource(file, "utf8") }));
   const registers = (id) => sources.some(({ file, text }) => text.includes(`"${id}"`)
     && (/registerCommand|registerApplication/.test(text) || /app-admissions\.js$|actions\.js$/.test(file)));
   for (const id of aboutChapterIds) {

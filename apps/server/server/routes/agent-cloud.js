@@ -24,7 +24,7 @@ const { readJsonBody, sendJson } = require("../lib/http.js");
 const { isPublicDeployment } = require("../runtime-profile.js");
 const { clientIp, sessionFromRequest } = require("../security/public-session.js");
 const { isLoopbackHostname } = require("../security/local-request.js");
-const { sharedCloudConfigured } = require("../shared-cloud-budget.js");
+const { sharedDeepSeekConfigured } = require("../shared-cloud-budget.js");
 const { agentCloudCaps, agentCloudEnabled } = require("../agent-cloud/config.js");
 const { agentAllowanceSummary } = require("../agent-cloud/allowance.js");
 
@@ -117,7 +117,7 @@ async function handleAgentCloudStatus(req, res) {
     sendJson(res, 200, {
       available: readiness.ready,
       reason: readiness.reason,
-      shared: sharedCloudConfigured(),
+      shared: sharedDeepSeekConfigured(),
       byok: true,
       models: ["deepseek-v4-flash", "deepseek-v4-pro"],
       caps: { shared: view(caps.shared), byok: view(caps.byok), max_prompt_chars: caps.maxPromptChars },

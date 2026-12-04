@@ -132,8 +132,8 @@ const labCss = read("styles/66-theme-lab.css");
 // shared structure plus the Classic-owned art tiers and evidence statement.
 const labStrings = read("app/data/translations-en.js");
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   await vmw.run('window.AISystem6WindowManager.openWindow("themeLab")');
   for (let turn = 0; turn < 400; turn += 1) await Promise.resolve();

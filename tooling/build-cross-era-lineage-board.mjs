@@ -12,6 +12,7 @@
 // common size, and it puts the product icons next to real period Apple artwork
 // held in internal/evidence so the column can be judged against evidence
 // rather than memory.
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -90,7 +91,7 @@ const familyCache = new Map();
 function family(theme) {
   if (!familyCache.has(theme.id)) {
     const path = join(root, "apps/desktop/assets/themes", theme.dir, theme.family);
-    familyCache.set(theme.id, existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null);
+    familyCache.set(theme.id, sourceExists(path) ? JSON.parse(readSource(path, "utf8")) : null);
   }
   return familyCache.get(theme.id);
 }
@@ -106,7 +107,7 @@ function resolve(theme, id) {
       `assets/themes/${theme.dir}/icons/${id}-${size}.svg`,
     ].filter(Boolean);
     for (const candidate of candidates) {
-      if (existsSync(join(desktopRoot, candidate))) return candidate;
+      if (sourceExists(join(desktopRoot, candidate))) return candidate;
     }
   }
   return null;
@@ -199,7 +200,7 @@ async function buildMixedBoard() {
       for (const [slot, entry] of [["Apple", nativePath], ["ours", oursPath]].entries()) {
         const [tag, source] = entry;
         const x = baseX + slot * cell;
-        if (!source || (tag === "Apple" && !existsSync(source))) {
+        if (!source || (tag === "Apple" && !sourceExists(source))) {
           ctx.fillStyle = "#c0483a";
           ctx.font = "12px sans-serif";
           ctx.fillText("missing", x + 8, y + cell / 2);

@@ -8,16 +8,17 @@
 // holds the ORDER: the command asks first and writes afterwards, so a writer
 // who says no is exactly where they were.
 //
-// It boots the real app (tests/helpers/app-boot-vm.mjs) and drives the real
-// commands with the real modal replaced by a recording stub. A source-reading
+// It boots the real app (tests/helpers/app-boot.mjs) and drives the real
+// commands, answering the desk's own dialog by closing it. A source-reading
 // contract is refused here on purpose: the source has said the right thing
 // about ownership all along -- .claude/rules/writing-route-internals.md spells
 // out that a refused edit writes NOTHING AT ALL -- and the product still ate
 // the text.
 
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, root } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("route-command-write-order");
@@ -33,12 +34,14 @@ const STALE_OUTLINE = "## New Section\n\n";
 // first, the way config.js's loader orders them: the outline renderer calls
 // into that parse/serialise half. The Preact island bundle comes next, as the
 // loader also orders it: the Outline's list view is drawn by it.
-function bootRoute() {
-  const vmw = createAppBootVm();
-  vmw.run(readFileSync(join(root, "apps/desktop/app/core/markdown-outline.js"), "utf8"));
-  vmw.run(readFileSync(join(root, "apps/desktop/app/islands/desk-runtime.js"), "utf8"));
-  vmw.run(readFileSync(join(root, "apps/desktop/app/islands/desk-islands.js"), "utf8"));
-  vmw.run(readFileSync(join(root, "apps/desktop/app/features/writing-flow.js"), "utf8"));
+async function bootRoute() {
+  const vmw = await createAppBoot();
+  await vmw.settleBoot();
+  // The write spies go in first: the route module takes its save function from
+  // the desk-state object when it loads.
+  installRecorder(vmw);
+  // The desk's own loader brings in the window runtime and then the route.
+  await vmw.run("AISystem6LazyLoader.ensureWritingFlowModule()");
   return vmw;
 }
 
@@ -68,50 +71,45 @@ function seedReporterState(vmw, { body = WRITING, outline = STALE_OUTLINE } = {}
   `);
 }
 
-// Records every dialog and every durable write, in the order the engine really
-// makes them, and answers the dialog with `answer`. saveDeskState is the write
-// that reaches the project record; createDocumentRevision is the way back.
-function installRecorder(vmw, answer) {
+// Records every durable write, in the order the engine really makes them, by
+// wrapping the storage port the desk writes through (the project record, the
+// revision history). The real dialog is left alone: the command opens the
+// desk's own system modal and `driveCommand` answers it the way a writer does,
+// by pressing a button. The revision history is kept in a map instead of
+// IndexedDB (no IndexedDB in this harness), so the real keying, the real
+// duplicate-suppression and the real rollback-on-failure stay under test.
+function installRecorder(vmw) {
   vmw.run(`
     window.__routeLog = [];
-    // No IndexedDB in this harness (a deliberate exclusion -- see
-    // app-boot-vm.mjs). Standing in for the store, rather than for
-    // createDocumentRevision itself, keeps the real keying, the real
-    // duplicate-suppression and the real rollback-on-failure under test: the
-    // revision has to reach a store to count as a way back.
     window.__revisionStore = new Map();
-    persistRevisions = async function stubPersist(projectId, documentId) {
-      window.__revisionStore.set(documentRevisionStorageKey(projectId, documentId),
-        JSON.parse(JSON.stringify(cachedRevisions(projectId, documentId))));
-    };
-    readStoredRevisions = async function stubRead() {};
-    showSystemModal = function stubModal(message, type) {
-      window.__routeLog.push({ event: "dialog", type: String(type || "") });
-      return Promise.resolve(${JSON.stringify(answer)});
-    };
     (() => {
-      // saveDeskState is private to its module now; the desk reaches it through
-      // AISystem6DeskState, which asks a replacement on globalThis first. The spy
-      // steps aside while the real call runs so it is not asked again.
-      const realSave = window.AISystem6DeskState.saveDeskState;
-      globalThis.saveDeskState = function spySave(...args) {
-        window.__routeLog.push({
-          event: "saveDeskState",
-          outline: getActiveProject()?.outline || "",
-          body: teachTextBodyInput?.value || "",
-        });
-        const self = globalThis.saveDeskState;
-        delete globalThis.saveDeskState;
-        try { return realSave(...args); } finally { globalThis.saveDeskState = self; }
+      const realPort = window.AISystem6StoragePort;
+      // The real port is frozen: the stand-in is a copy with the writes wrapped.
+      const wrapped = { ...realPort };
+      for (const name of Object.keys(realPort)) {
+        if (typeof realPort[name] !== "function") continue;
+        wrapped[name] = (...args) => realPort[name](...args);
+      }
+      wrapped.get = async (_store, key) => window.__revisionStore.get(key);
+      wrapped.putKeyed = async (_store, value, key) => {
+        window.__routeLog.push({ event: "revisionWrite", key });
+        window.__revisionStore.set(key, JSON.parse(JSON.stringify(value)));
       };
-      const realRevision = createDocumentRevision;
-      createDocumentRevision = function spyRevision(...args) {
-        window.__routeLog.push({
-          event: "createDocumentRevision",
-          operation: args[0]?.operation || "",
-          body: typeof args[0]?.body === "string" ? args[0].body : (teachTextBodyInput?.value || ""),
-        });
-        return realRevision(...args);
+      for (const name of Object.keys(realPort)) {
+        if (!/^(put|mutate|delete|write|set)/i.test(name) || name === "putKeyed" || typeof realPort[name] !== "function") continue;
+        wrapped[name] = (...args) => {
+          window.__routeLog.push({ event: "saveDeskState", port: name, outline: getActiveProject()?.outline || "", body: teachTextBodyInput?.value || "" });
+          return realPort[name](...args);
+        };
+      }
+      window.AISystem6StoragePort = wrapped;
+      const realState = window.AISystem6DeskState;
+      window.AISystem6DeskState = {
+        ...realState,
+        saveDeskState: (...args) => {
+          window.__routeLog.push({ event: "saveDeskState", outline: getActiveProject()?.outline || "", body: teachTextBodyInput?.value || "" });
+          return realState.saveDeskState(...args);
+        },
       };
     })();
   `);
@@ -131,26 +129,38 @@ function snapshot(vmw) {
   })`));
 }
 
-async function runCommand(vmw, name) {
-  try {
-    await vmw.context[name]();
-    return null;
-  } catch (error) {
-    return String(error?.message || error);
+// Runs a route command the way the menu does. When the command asks, the
+// desk's own dialog is on screen: its text is logged, the state of the paper
+// and the record at that moment is captured, and the dialog is answered by
+// closing it with the button `answer` stands for.
+async function driveCommand(vmw, name, answer) {
+  let threw = null;
+  let settled = false;
+  const done = Promise.resolve(vmw.context[name]()).catch((error) => { threw = String(error?.message || error); }).then(() => { settled = true; });
+  let asked = false;
+  for (let turn = 0; turn < 400 && !settled; turn += 1) {
+    if (!asked && vmw.run("document.body.classList.contains('has-system-modal')")) {
+      asked = true;
+      vmw.run(`window.__routeLog.push({ event: "dialog", message: document.getElementById("system-modal-message")?.textContent || "" })`);
+      var atDialog = snapshot(vmw);
+      vmw.run(`document.getElementById("system-modal").close(${JSON.stringify(answer)})`);
+    }
+    await new Promise((resolve) => setImmediate(resolve));
   }
+  await done;
+  return { threw, atDialog: atDialog || null };
 }
 
 // --- To Review, cancelled --------------------------------------------------
 // The writer says no. Everything they can see, and everything the project
 // record holds, must be exactly what it was before they reached for the menu.
 {
-  const vmw = bootRoute();
+  const vmw = await bootRoute();
   seedReporterState(vmw);
-  installRecorder(vmw, "no");
   const before = snapshot(vmw);
   test.assert(before.body === WRITING, "the writer's 98 words are on the paper before the command");
 
-  const threw = await runCommand(vmw, "advanceManuscriptToReview");
+  const { threw, atDialog } = await driveCommand(vmw, "advanceManuscriptToReview", "cancel");
   const after = snapshot(vmw);
   const log = readLog(vmw);
 
@@ -169,6 +179,10 @@ async function runCommand(vmw, name) {
 
   const dialogIndex = log.findIndex((entry) => entry.event === "dialog");
   const firstWriteIndex = log.findIndex((entry) => entry.event === "saveDeskState");
+  test.assert(
+    JSON.stringify(atDialog) === JSON.stringify(before),
+    "the paper, the project record and the drafts are untouched while the dialog is on screen",
+  );
   test.assert(dialogIndex >= 0, `To Review really asked before finalizing (log: ${JSON.stringify(log.map((e) => e.event))})`);
   test.assert(
     firstWriteIndex === -1 || dialogIndex < firstWriteIndex,
@@ -183,12 +197,11 @@ async function runCommand(vmw, name) {
 // replaces must be recoverable, and the way back has to exist as a record --
 // not as a keystroke the writer is expected to guess.
 {
-  const vmw = bootRoute();
+  const vmw = await bootRoute();
   seedReporterState(vmw);
-  installRecorder(vmw, "yes");
   const before = snapshot(vmw);
 
-  await runCommand(vmw, "advanceManuscriptToReview");
+  await driveCommand(vmw, "advanceManuscriptToReview", "yes");
   const log = readLog(vmw);
 
   // The call is not the guarantee. createDocumentRevision returns null when it
@@ -220,7 +233,7 @@ async function runCommand(vmw, name) {
 // must reach the record. Driven from a blurred editor, because that is what a
 // menu command really does.
 {
-  const vmw = bootRoute();
+  const vmw = await bootRoute();
   seedReporterState(vmw, { outline: "# Untitled\n\n## A section {#aaa}\n\n" });
   vmw.run(`
     getActiveProject().drafts = [{ id: "d1", title: "A section", sectionTitle: "A section", body: "", sourceOutlineIndex: 0 }];
@@ -229,9 +242,8 @@ async function runCommand(vmw, name) {
     AISystem6WritingFlow.noteWritingSurfaceEdit("draft");
     document.activeElement = null;
   `);
-  installRecorder(vmw, "yes");
 
-  await runCommand(vmw, "advanceDraftsToManuscript");
+  await driveCommand(vmw, "advanceDraftsToManuscript", "yes");
   const after = snapshot(vmw);
   test.assert(
     after.outline.includes("word98"),
@@ -248,7 +260,7 @@ async function runCommand(vmw, name) {
 // the resolver used to answer "outline" then, rebuilding the record from the
 // projection and discarding what the manuscript held.
 {
-  const vmw = bootRoute();
+  const vmw = await bootRoute();
   seedReporterState(vmw, { body: WRITING, outline: "# Untitled\n\n## A section {#aaa}\n\n" });
   vmw.run(`
     getActiveProject().manuscriptOwnsDraft = true;
@@ -259,9 +271,8 @@ async function runCommand(vmw, name) {
     AISystem6WritingFlow.noteWritingSurfaceEdit(null);
     document.activeElement = null;
   `);
-  installRecorder(vmw, "yes");
 
-  await runCommand(vmw, "returnDocumentToSectionDrafts");
+  await driveCommand(vmw, "returnDocumentToSectionDrafts", "yes");
   const after = snapshot(vmw);
   test.assert(
     after.outline.includes("word98"),

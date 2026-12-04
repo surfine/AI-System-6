@@ -17,6 +17,7 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("section-identity");
 
@@ -24,9 +25,9 @@ const markdown = read("app/core/markdown.js");
 const projectDisk = read("app/features/project-disk.js");
 const writingFlow = read("app/features/writing-flow.js");
 
-const context = vm.createContext({ window: {}, Math, globalThis: {} })
+const context = vm.createContext({ window: {}, Math })
 installTrBridge(context);;
-vm.runInContext(markdown, context);
+vm.runInContext(await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/core/strings.ts", "app/core/markdown.ts"]), context);
 
 // --- Reading an id -------------------------------------------------------
 
@@ -109,7 +110,7 @@ test.assertMatches(
   /\|\| reusableDrafts\.find\(\(draft\) => free\(draft\)\s*\n\s*&& Number\(draft\.sourceOutlineIndex\) === sourceIndex/,
   "title and position stay as the fallback for sections written before ids existed",
 );
-test.assertIncludes(writingFlow, "const claimed = new Set();", "one section, one record");
+test.assertMatches(writingFlow, /const claimed = new Set\s*(?:<[^>]*>)?\s*\(\);/, "one section, one record");
 test.assertIncludes(writingFlow, "if (reusable) claimed.add(reusable);", "so a record already claimed cannot be claimed again by a later block's title");
 test.assertIncludes(writingFlow, 'draft.sectionId = blockId || draft.sectionId || "";', "and the record keeps its section's id");
 

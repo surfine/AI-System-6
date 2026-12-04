@@ -12,14 +12,14 @@ const ANTHROPIC_BASE_URL = "https://api.anthropic.com";
 const ANTHROPIC_VERSION = "2023-06-01";
 const ANTHROPIC_FALLBACK_BETA = "server-side-fallback-2026-07-01";
 const ANTHROPIC_DEFAULT_MODEL = "claude-opus-5-5";
-const FALLBACK_MODELS = Object.freeze(["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-1"]);
+const FALLBACK_MODELS = Object.freeze(["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1"]);
 const EFFORTS = Object.freeze({ none: "low", minimal: "low", low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" });
 
 const ANTHROPIC_MODELS = Object.freeze([
   Object.freeze({ id: "claude-opus-5-5", name: "Claude Opus 5.5", context_length: 1000000 }),
   Object.freeze({ id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", context_length: 1000000 }),
   Object.freeze({ id: "claude-haiku-5-5", name: "Claude Haiku 5.5", context_length: 1000000 }),
-  Object.freeze({ id: "claude-fable-5-1", name: "Claude Fable 5.1", context_length: 1000000 }),
+  Object.freeze({ id: "claude-fable-5-2", name: "Claude Fable 5.2", context_length: 1000000 }),
 ]);
 
 /**

@@ -7,8 +7,9 @@ import fs from "node:fs";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import path from "node:path";
 import vm from "node:vm";
+import { loadDeskModuleAlone } from "../helpers/desk-alone.mjs";
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
 import { bootClioTalkAgentDesk } from "../helpers/cliotalk-agent-desk.mjs";
 
@@ -16,7 +17,7 @@ const test = createFeatureTest("refusal-grammar");
 
 // --- 1. ⌘5 (Review Desk) in the desktop workspace, three times -------------------
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   vmw.run(read("app/data/translations-zh.js"));
   vmw.run(`
     translations = { zh: window.AISystem6TranslationsZh, en: window.AISystem6TranslationsZh };
@@ -120,7 +121,7 @@ for (const file of ["translations-zh.js", "translations-en.js"]) {
 installTrBridge(context);;
   context.window = context;
   vm.runInContext(read("app/vendor/clioworks-v3/manuscript-roundtrip.js"), context);
-  vm.runInContext(read("app/features/manuscript-roundtrip.js"), context);
+  loadDeskModuleAlone(context, "app/features/manuscript-roundtrip.js");
   const opened = [];
   const result = await context.AISystem6ManuscriptRoundTripUI.explainReturn(
     { id: "r1", projectId: "p1", name: "访谈安排-回稿-第2轮.docx", createdAt: "2026-11-04T08:00:00Z" },

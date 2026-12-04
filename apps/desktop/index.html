@@ -12,21 +12,21 @@
          below keep the menu bar and the desk clear of the clock. -->
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#000000" />
-    <link rel="icon" href="assets/app-icon/favicon.ico?v=20261121.1" sizes="32x32" />
-    <link rel="icon" type="image/svg+xml" href="assets/app-icon/favicon.svg?v=20261121.1" />
-    <link rel="apple-touch-icon" href="assets/app-icon/app-icon-180.png?v=20261121.1" />
-    <link rel="icon" type="image/png" sizes="192x192" href="assets/app-icon/app-icon-192.png?v=20261121.1" />
-    <link rel="manifest" href="assets/app-icon/manifest.json?v=20261121.1" />
-    <script src="app/core/theme-registry.js?v=20261121.1"></script>
-    <link rel="stylesheet" href="styles.bundle.css?v=20261121.1" />
+    <link rel="icon" href="assets/app-icon/favicon.ico?v=20261204.1" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="assets/app-icon/favicon.svg?v=20261204.1" />
+    <link rel="apple-touch-icon" href="assets/app-icon/app-icon-180.png?v=20261204.1" />
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/app-icon/app-icon-192.png?v=20261204.1" />
+    <link rel="manifest" href="assets/app-icon/manifest.json?v=20261204.1" />
+    <script src="chunks/head/theme-registry.js?v=20261204.1"></script>
+    <link rel="stylesheet" href="styles.bundle.css?v=20261204.1" />
     <!-- Preload the application while parsing the desktop. -->
-    <link rel="preload" as="script" href="app.bundle.js?v=20261121.1" />
+    <link rel="modulepreload" href="app.bundle.js?v=20261204.1" />
   </head>
   <body class="is-booting">
     <pre id="cw3-log" style="position:fixed;left:8px;bottom:8px;z-index:9999;max-width:46vw;max-height:38vh;overflow:auto;margin:0;padding:8px;background:rgba(0,0,0,.72);color:#7CFC9B;font:11px/1.4 ui-monospace,Menlo,monospace;border-radius:6px;white-space:pre-wrap;" hidden></pre>
-    <script src="app/core/theme-body-init.js?v=20261121.1"></script>
+    <script src="chunks/head/theme-body-init.js?v=20261204.1"></script>
     <!-- Register crash recovery before the application bundle. -->
-    <script src="app/core/boot-safety-net.js?v=20261121.1"></script>
+    <script src="chunks/head/boot-safety-net.js?v=20261204.1"></script>
     <header class="menu-bar" aria-label="System menu" data-i18n-aria-label="system_menu">
       <div class="menu">
         <button class="apple" aria-label="Apple menu" data-i18n-aria-label="apple_menu" data-balloon-help="balloon_apple_menu">
@@ -75,6 +75,7 @@
               <button data-action="open-clipboard" data-i18n="clipboard">Clipboard</button>
               <button data-action="open-writing-bell" data-i18n="writing_bell">Writing Bell</button>
               <button data-action="open-alarm-clock" data-i18n="alarm_clock">Alarm Clock</button>
+              <button data-action="open-pocket-player" data-i18n="pocket_player_label">Pocket Player</button>
               <button data-action="open-calculator" data-i18n="calculator">Calculator</button>
               <button data-action="open-chooser" data-i18n="chooser">Chooser</button>
               <button data-action="open-find-file" data-shortcut-id="find-desk" data-i18n="find_file">Find…</button>
@@ -111,6 +112,13 @@
           <span id="cloud-model-label">None</span>
         </button>
         <div id="cloud-model-popover" class="menu-popover cloud-model-popover" role="menu"></div>
+      </div>
+      <div class="menu now-playing-menu" data-control-strip-counterpart="nowPlaying">
+        <button id="now-playing-indicator" class="now-playing-indicator is-hidden" type="button" aria-haspopup="menu" aria-label="Now Playing" data-i18n-aria-label="control_strip_now_playing">
+          <span class="now-playing-icon sys-icon" data-system-icon="soundscape" aria-hidden="true"></span>
+          <span id="now-playing-label"></span>
+        </button>
+        <div id="now-playing-popover" class="menu-popover now-playing-popover" role="menu"></div>
       </div>
       <div class="menu project-switcher-menu" data-control-strip-counterpart="projectDisk">
         <button id="project-switcher-button" class="project-switcher-button" type="button" aria-haspopup="menu" aria-label="Switch Project Hard Disk" data-i18n-aria-label="project_switcher" data-balloon-help="balloon_project_switcher">
@@ -682,6 +690,7 @@
                   </div>
                 </div>
               </label>
+              <p class="hint" id="context-length-small-hint" data-i18n="context_length_small_hint" hidden>Below 16K, ClioTalk uses its short guardrails and has less room for sources and replies. 16K or more works better.</p>
 
               <button class="btn control-wide-button" type="button" id="load-model" data-i18n="load_model" data-balloon-help-disabled="balloon_load_model_needs_lm_studio">Load Model</button>
               <p class="hint control-status" id="load-model-status" data-i18n="load_model_hint"></p>
@@ -1292,173 +1301,6 @@
         </div>
       </section>
 
-      <section class="window soundscape-window is-hidden" data-window="soundscape" aria-labelledby="soundscape-title">
-        <div class="title-bar" data-standard-controls>
-          <h2 id="soundscape-title" data-i18n="soundscape_title">Soundscape</h2>
-        </div>
-        <div class="details-bar soundscape-status-bar">
-          <span id="soundscape-status" data-i18n="soundscape_ready">Ready to listen.</span>
-          <span id="soundscape-source" data-i18n="soundscape_no_source">No source</span>
-        </div>
-        <div class="window-pane soundscape-pane">
-          <main class="soundscape-deck" aria-labelledby="soundscape-now-title">
-            <div id="soundscape-artwork" class="soundscape-artwork" aria-hidden="true">
-              <img id="soundscape-artwork-image" alt="" hidden />
-              <span class="sys-icon" data-system-icon="soundscape"></span>
-            </div>
-            <div class="soundscape-now-copy">
-              <h3 id="soundscape-now-title" data-i18n="soundscape_waiting">Waiting for music</h3>
-              <p id="soundscape-now-artist" class="soundscape-now-artist" data-i18n="soundscape_pick_source"></p>
-            </div>
-            <div class="soundscape-position">
-              <time id="soundscape-current-time">0:00</time>
-              <div id="soundscape-progress" class="system-track" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-disabled="true" data-i18n-aria-label="soundscape_position" aria-label="Position">
-                <span class="system-track-fill"></span>
-                <span class="system-track-thumb"></span>
-              </div>
-              <time id="soundscape-duration">0:00</time>
-            </div>
-            <div class="soundscape-transport" data-i18n-aria-label="soundscape_playback" aria-label="Playback">
-              <button class="btn soundscape-key" type="button" id="soundscape-shuffle" aria-pressed="false" data-i18n-aria-label="soundscape_shuffle" aria-label="Shuffle" data-balloon-help="balloon_soundscape_shuffle">
-                <span class="sys-icon" data-system-icon="shuffleTracks" aria-hidden="true"></span>
-              </button>
-              <button class="btn soundscape-key" type="button" id="soundscape-previous" data-i18n-aria-label="soundscape_previous_track" aria-label="Previous Track">
-                <span class="sys-icon" data-system-icon="previousTrack" aria-hidden="true"></span>
-              </button>
-              <button class="btn soundscape-key soundscape-key-wide" type="button" id="soundscape-toggle-play" data-i18n-aria-label="play" aria-label="Play">
-                <span class="sys-icon" id="soundscape-play-glyph" data-system-icon="play" aria-hidden="true"></span>
-              </button>
-              <button class="btn soundscape-key" type="button" id="soundscape-next" data-i18n-aria-label="soundscape_next_track" aria-label="Next Track">
-                <span class="sys-icon" data-system-icon="nextTrack" aria-hidden="true"></span>
-              </button>
-              <button class="btn soundscape-key" type="button" id="soundscape-repeat" aria-pressed="false" data-repeat="off" data-i18n-aria-label="soundscape_repeat_off" aria-label="Repeat off" data-balloon-help="balloon_soundscape_repeat">
-                <span class="sys-icon" data-system-icon="repeatTracks" aria-hidden="true"></span>
-                <small id="soundscape-repeat-badge" aria-hidden="true"></small>
-              </button>
-            </div>
-            <div class="soundscape-level">
-              <button class="btn soundscape-key" type="button" id="soundscape-mute" aria-pressed="false" data-i18n-aria-label="soundscape_mute" aria-label="Mute">
-                <span class="sys-icon" data-system-icon="speaker" aria-hidden="true"></span>
-              </button>
-              <span class="soundscape-control-label" data-i18n="soundscape_volume">Volume</span>
-              <div id="soundscape-volume" class="system-segments" role="slider" tabindex="0" data-segments="12" aria-valuemin="0" aria-valuemax="100" aria-valuenow="32" data-i18n-aria-label="soundscape_volume" aria-label="Volume"></div>
-            </div>
-            <button class="btn default soundscape-save-moment" type="button" id="soundscape-save-moment" disabled data-i18n="soundscape_save_moment" data-balloon-help-disabled="balloon_soundscape_save_disabled">Save This Moment</button>
-          </main>
-
-          <section class="soundscape-workbench" data-i18n-aria-label="soundscape_controls" aria-label="Soundscape controls">
-            <div class="soundscape-switch">
-              <nav class="soundscape-mode-switch" role="tablist" data-i18n-aria-label="soundscape_controls" aria-label="Soundscape controls">
-                <button type="button" id="soundscape-tab-queue" role="tab" aria-controls="soundscape-panel-queue" aria-selected="true" data-soundscape-panel-target="queue">
-                  <span data-i18n="soundscape_up_next">Up Next</span>
-                  <small id="soundscape-queue-count">0</small>
-                </button>
-                <button type="button" id="soundscape-tab-style" role="tab" aria-controls="soundscape-panel-style" aria-selected="false" data-soundscape-panel-target="style" tabindex="-1">
-                  <span data-i18n="soundscape_style">Style</span>
-                </button>
-                <button type="button" id="soundscape-tab-saved" role="tab" aria-controls="soundscape-panel-saved" aria-selected="false" data-soundscape-panel-target="saved" tabindex="-1">
-                  <span data-i18n="soundscape_saved">Saved</span>
-                  <small id="soundscape-saved-count">0</small>
-                </button>
-              </nav>
-              <div class="soundscape-switch-action">
-                <button class="btn mini-btn" type="button" id="soundscape-clear-queue" data-soundscape-action-for="queue" data-i18n="soundscape_clear_queue">Clear Queue</button>
-                <button class="btn mini-btn" type="button" id="soundscape-reset-style" data-soundscape-action-for="style" hidden data-i18n="reset">Reset</button>
-                <button class="btn mini-btn" type="button" id="soundscape-restore-project" data-soundscape-action-for="saved" hidden data-i18n="soundscape_restore_project">Restore Project Soundscape</button>
-              </div>
-            </div>
-
-            <div class="soundscape-drawer">
-              <section class="soundscape-panel soundscape-queue-panel" id="soundscape-panel-queue" role="tabpanel" aria-labelledby="soundscape-tab-queue" data-soundscape-panel="queue">
-                <div class="soundscape-group-heading">
-                  <h3 data-i18n="soundscape_source_group">Source</h3>
-                  <p data-i18n="soundscape_system_music_note"></p>
-                </div>
-                <div class="soundscape-source-actions">
-                  <button class="btn default" type="button" id="soundscape-connect-apple" data-i18n="soundscape_connect_apple">Use Music on This Mac</button>
-                  <button class="btn" type="button" id="soundscape-open-music" data-i18n="soundscape_open_music">Open Music</button>
-                  <button class="btn" type="button" id="soundscape-choose-local" data-i18n="soundscape_choose_local">Choose Music</button>
-                </div>
-                <div class="soundscape-group-heading">
-                  <h3 data-i18n="soundscape_gamdl_group">Apple Music Link</h3>
-                  <p data-i18n="soundscape_gamdl_note"></p>
-                </div>
-                <form id="soundscape-gamdl-form" class="soundscape-search-form">
-                  <label class="sr-only" for="soundscape-gamdl-input" data-i18n="soundscape_gamdl_label">Apple Music link</label>
-                  <input id="soundscape-gamdl-input" type="url" autocomplete="off" data-i18n-placeholder="soundscape_gamdl_placeholder" placeholder="https://music.apple.com/..." />
-                  <button class="btn mini-btn" type="submit" id="soundscape-gamdl-submit" data-i18n="soundscape_gamdl_download">Download</button>
-                </form>
-                <div class="soundscape-group-heading">
-                  <h3 data-i18n="soundscape_tracks_group">Tracks</h3>
-                  <p data-i18n="soundscape_search_hint"></p>
-                </div>
-                <form id="soundscape-search-form" class="soundscape-search-form">
-                  <label class="sr-only" for="soundscape-search-input" data-i18n="soundscape_search_label">Find in your Music library</label>
-                  <input id="soundscape-search-input" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" data-i18n-placeholder="soundscape_search_placeholder" placeholder="Song, artist, album" />
-                  <button class="btn mini-btn" type="submit" data-i18n="search">Search</button>
-                </form>
-                <div id="soundscape-search-results" class="soundscape-list soundscape-search-results" aria-live="polite" hidden></div>
-                <div id="soundscape-queue" class="soundscape-list soundscape-queue window-frame-scroller"></div>
-              </section>
-
-              <section class="soundscape-panel soundscape-style-panel" id="soundscape-panel-style" role="tabpanel" aria-labelledby="soundscape-tab-style" data-soundscape-panel="style" hidden>
-                <div class="soundscape-field-shell">
-                  <span class="soundscape-axis soundscape-axis-top" data-i18n="soundscape_tension">Tension</span>
-                  <span class="soundscape-axis soundscape-axis-left" data-i18n="soundscape_cold">Cold</span>
-                  <div id="soundscape-style-field" class="soundscape-style-field" role="application" tabindex="0" aria-labelledby="soundscape-tab-style" aria-describedby="soundscape-style-summary">
-                    <span class="soundscape-style-grid" aria-hidden="true"></span>
-                    <span id="soundscape-style-puck" class="soundscape-style-puck" aria-hidden="true"></span>
-                  </div>
-                  <span class="soundscape-axis soundscape-axis-right" data-i18n="soundscape_warm">Warm</span>
-                  <span class="soundscape-axis soundscape-axis-bottom" data-i18n="soundscape_calm">Calm</span>
-                </div>
-                <div class="soundscape-style-side">
-                  <div id="soundscape-style-strip" class="soundscape-style-strip" role="group" data-i18n-aria-label="soundscape_style" aria-label="Style">
-                    <button class="btn" type="button" data-soundscape-style="standard" data-i18n="soundscape_style_standard">Standard</button>
-                    <button class="btn" type="button" data-soundscape-style="coldMist" data-i18n="soundscape_style_cold_mist">Cold Mist</button>
-                    <button class="btn" type="button" data-soundscape-style="warmWood" data-i18n="soundscape_style_warm_wood">Warm Wood</button>
-                    <button class="btn" type="button" data-soundscape-style="nightSail" data-i18n="soundscape_style_night_sail">Night Sail</button>
-                    <button class="btn" type="button" data-soundscape-style="sunlight" data-i18n="soundscape_style_sunlight">Sunlight</button>
-                    <button class="btn" type="button" data-soundscape-style="pulse" data-i18n="soundscape_style_pulse">Pulse</button>
-                  </div>
-                  <div class="soundscape-intensity-control">
-                    <span class="soundscape-control-label" data-i18n="soundscape_enter_scene">Enter Scene</span>
-                    <div id="soundscape-intensity" class="system-segments" role="slider" tabindex="0" data-segments="12" aria-valuemin="0" aria-valuemax="100" aria-valuenow="24" data-i18n-aria-label="soundscape_enter_scene" aria-label="Enter Scene"></div>
-                  </div>
-                  <output id="soundscape-style-summary" class="soundscape-style-summary" aria-live="polite">
-                    <small data-i18n="soundscape_style_readout">This moment</small>
-                    <span id="soundscape-style-words">Neutral / Focused / Whisper</span>
-                  </output>
-                  <div class="soundscape-style-actions">
-                    <button class="btn mini-btn" type="button" id="soundscape-style-note-toggle" aria-expanded="false" aria-controls="soundscape-style-note" data-i18n="soundscape_add_sentence">Add one sentence</button>
-                    <button class="btn mini-btn" type="button" id="soundscape-apply-style" data-i18n="soundscape_use_style">Use This Style</button>
-                  </div>
-                  <div id="soundscape-style-note" class="soundscape-style-note" hidden>
-                    <input id="soundscape-style-name" type="text" data-i18n-placeholder="soundscape_style_name_placeholder" placeholder="Name this atmosphere" />
-                    <textarea id="soundscape-style-sentence" rows="2" data-i18n-placeholder="soundscape_style_sentence_placeholder" placeholder="What does it feel like?"></textarea>
-                  </div>
-                  <p class="soundscape-hint" data-i18n="soundscape_enter_scene_note"></p>
-                </div>
-              </section>
-
-              <section class="soundscape-panel soundscape-saved-pane" id="soundscape-panel-saved" role="tabpanel" aria-labelledby="soundscape-tab-saved" data-soundscape-panel="saved" hidden>
-                <div class="soundscape-group-heading">
-                  <h3 data-i18n="soundscape_saved">Saved</h3>
-                  <p data-i18n="soundscape_saved_hint"></p>
-                </div>
-                <div id="soundscape-saved-list" class="soundscape-list soundscape-saved-list window-frame-scroller"></div>
-                <div class="soundscape-saved-actions">
-                  <button class="btn default" type="button" id="soundscape-restore" disabled data-i18n="soundscape_restore" data-balloon-help-disabled="balloon_soundscape_moment_needs_selection">Return to Moment</button>
-                  <button class="btn" type="button" id="soundscape-link-project" disabled data-i18n="soundscape_add_project" data-balloon-help-disabled="balloon_soundscape_moment_needs_selection">Add to Current Project</button>
-                  <button class="btn" type="button" id="soundscape-recover-moment" disabled data-i18n="soundscape_find_again" data-balloon-help-disabled="balloon_soundscape_moment_needs_selection">Find It Again</button>
-                  <button class="btn" type="button" id="soundscape-rename-moment" disabled data-i18n="soundscape_rename_moment" data-balloon-help-disabled="balloon_soundscape_moment_needs_selection">Rename…</button>
-                  <button class="btn" type="button" id="soundscape-delete-moment" disabled data-i18n="soundscape_delete_moment" data-balloon-help-disabled="balloon_soundscape_moment_needs_selection">Remove</button>
-                </div>
-              </section>
-            </div>
-          </section>
-        </div>
-      </section>
 
       <section class="window disk-window is-hidden" data-window="disk" aria-labelledby="disk-title">
         <div class="title-bar" data-standard-controls>
@@ -3272,10 +3114,10 @@
       </section>
     </main>
 
-    <script src="app/generated/build-info.js?v=20261121.1"></script>
+    <script src="chunks/head/build-info.js?v=20261204.1"></script>
     <template id="standard-window-controls"><button class="close-box" aria-label="Close" data-i18n-aria-label="close"></button><button class="resize-box" aria-label="Zoom" data-i18n-aria-label="zoom"></button><button class="shade-box" aria-label="Collapse" data-i18n-aria-label="collapse"></button></template>
-    <script src="app.bundle.js?v=20261121.1"></script>
-    <script src="app/vendor/clioworks-v3/fixture.js?v=20261121.1"></script>
+    <script type="module" src="app.bundle.js?v=20261204.1"></script>
+    <script defer src="app/vendor/clioworks-v3/fixture.js?v=20261204.1"></script>
 
   </body>
 </html>

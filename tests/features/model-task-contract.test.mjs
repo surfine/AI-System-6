@@ -6,7 +6,7 @@ import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("model-task-contract");
-const runtime = require("../../apps/desktop/app/shared/model-task-runtime.js");
+const runtime = require("../../apps/desktop/app/shared/model-task-runtime.ts");
 const {
   applyChatTaskContract,
   enforceMarkdownOnlyChatPayload,

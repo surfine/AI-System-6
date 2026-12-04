@@ -19,11 +19,11 @@
 //      remain, and every running application is still reachable -- pinned
 //      applications included, because nothing may strand.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("nextstep-dock-regions");
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 
 // An empty region must not paint a stray band: the region keeps its place in
 // the structure and the stylesheet takes it out of the picture.
@@ -265,26 +265,6 @@ test.assert(
   "the Dock's fixed icons are the pinned applications, as before",
 );
 
-// ---- Backward compatibility and storage failure -----------------------------
-//
-// The pins still live under the old key, read as-is -- but `pins` is read once
-// when the module loads, so a fresh boot is what proves the key. This second VM
-// seeds the old key before the NeXTSTEP dock module ever runs.
-const compat = createAppBootVm();
-compat.run(`
-  if (typeof document.createComment !== "function") {
-    document.createComment = (text) => Object.assign(document.createElement("#comment"), { textContent: text });
-  }
-  if (typeof queueMicrotask !== "function") queueMicrotask = (fn) => Promise.resolve().then(fn);
-  localStorage.setItem("ai-system-6-nextstep-dock", JSON.stringify(["teachText"]));
-`);
-await compat.context.AISystem6Theme.applyTheme("nextstep", { persist: false });
-await compat.waitFor(() => compat.run('!!window.AISystem6NextstepDock && !!document.querySelector(".nextstep-dock")'));
-test.assert(
-  compat.run('!document.querySelector(\'.nextstep-dock-fixed [data-dock-key="app:finder"]\')')
-    && compat.run('document.querySelector(\'.nextstep-dock-fixed [data-dock-key="app:teachText"]\') !== null'),
-  "the old key ai-system-6-nextstep-dock is honored: its pins are read as-is, with no finder the default list would have added",
-);
 
 // A storage that throws must leave the Dock visible by default, and must not
 // throw out of the preference functions.
@@ -352,5 +332,27 @@ test.assert(vmw.run('!document.querySelector("#balloon-help").classList.contains
 test.assert(vmw.run('balloonHelpEnabled === false'), "name fallback does not switch the global Help preference on");
 vmw.run(`window.__focusNameIcon.dispatchEvent({type:'blur', target:window.__focusNameIcon})`);
 test.assert(vmw.run('document.querySelector("#balloon-help").classList.contains("is-hidden") && !window.__focusNameIcon.hasAttribute("aria-describedby")'), "blur clears the shared name balloon and its accessible description");
+
+// ---- Backward compatibility and storage failure -----------------------------
+//
+// The pins still live under the old key, read as-is -- but `pins` is read once
+// when the module loads, so a fresh boot is what proves the key. This second desk
+// seeds the old key before the NeXTSTEP dock module ever runs. It boots last:
+// a new desk replaces the first one's globals in this process.
+const compat = await createAppBoot();
+compat.run(`
+  if (typeof document.createComment !== "function") {
+    document.createComment = (text) => Object.assign(document.createElement("#comment"), { textContent: text });
+  }
+  if (typeof queueMicrotask !== "function") queueMicrotask = (fn) => Promise.resolve().then(fn);
+  localStorage.setItem("ai-system-6-nextstep-dock", JSON.stringify(["teachText"]));
+`);
+await compat.context.AISystem6Theme.applyTheme("nextstep", { persist: false });
+await compat.waitFor(() => compat.run('!!window.AISystem6NextstepDock && !!document.querySelector(".nextstep-dock")'));
+test.assert(
+  compat.run('!document.querySelector(\'.nextstep-dock-fixed [data-dock-key="app:finder"]\')')
+    && compat.run('document.querySelector(\'.nextstep-dock-fixed [data-dock-key="app:teachText"]\') !== null'),
+  "the old key ai-system-6-nextstep-dock is honored: its pins are read as-is, with no finder the default list would have added",
+);
 
 test.finish();

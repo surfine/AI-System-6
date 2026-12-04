@@ -16,6 +16,7 @@
 // proved that tree came from the tag named beside it, so this stays offline
 // and deterministic while still being the tag's manifest.
 
+import { readSource, sourceExists } from "../lib/desk-source.mjs";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -32,7 +33,7 @@ const ID_PATTERN = /^[a-z][a-z0-9-]{1,40}$/;
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
 
 function readJson(path) {
-  return JSON.parse(readFileSync(path, "utf8"));
+  return JSON.parse(readSource(path, "utf8"));
 }
 
 function refuse(message) {
@@ -113,8 +114,8 @@ export function buildCatalog(options = {}) {
       const named = String(source.manifest || "");
       if (!named || /^(?:[a-z]+:|\/)/i.test(named) || named.includes("..")) refuse(`${id}: a catalogue-only app must name its manifest as a path in this repository`);
       manifestPath = join(options.root || root, named);
-      if (!existsSync(manifestPath)) refuse(`${id}: no manifest at ${named}`);
-    } else if (!existsSync(manifestPath)) {
+      if (!sourceExists(manifestPath)) refuse(`${id}: no manifest at ${named}`);
+    } else if (!sourceExists(manifestPath)) {
       refuse(`${id}: no pinned tree at apps/desktop/apps/${id}/app.manifest.json`);
     }
     const manifest = readJson(manifestPath);
@@ -156,7 +157,7 @@ function main() {
   try {
     const text = catalogText();
     if (process.argv.includes("--check")) {
-      if (!existsSync(outputPath) || readFileSync(outputPath, "utf8") !== text) {
+      if (!sourceExists(outputPath) || readSource(outputPath, "utf8") !== text) {
         console.log("NO  site/sdk/catalog.json is stale. Run node tooling/sdk/build-catalog.mjs");
         process.exitCode = 1;
         return;

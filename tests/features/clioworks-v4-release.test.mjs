@@ -3,37 +3,26 @@
 // present, verified, digest-carried and privacy-checked before the receipt
 // exists; public receipts carry identity, never private body text; later edits
 // make old artifacts stale instead of silently re-packaging them.
-import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clioworks-v4-release");
 
-function makeContext() {
-  const context = { console, setTimeout, clearTimeout, queueMicrotask };
-  context.globalThis = context;
-  context.window = context;
-  vm.createContext(context)
-installTrBridge(context);;
-  vm.runInContext(read("app/vendor/clioworks-v3/creator-integration.js"), context, { filename: "creator-integration.js" });
-  return context;
-}
+globalThis.window ??= globalThis;
+installTrBridge(globalThis);
+const { default: I } = await import("../../apps/desktop/app/vendor/clioworks-v3/creator-integration.js");
 
 const run = async () => {
-  const context = makeContext();
-  const I = context.ClioWorksIntegration;
   test.assert(typeof I.buildRelease === "function", "the vendored release policy is available");
 
-  const mk = vm.runInContext(`({
-    documents: [
-      { id: "doc:script", scope: "proj", generation: 2, revision: 5, body: { text: "口播正文（私有内容）。" } },
-      { id: "doc:slides", scope: "proj", generation: 1, revision: 9, body: { slides: ["页1"] } },
-    ],
-    artifact: (over) => Object.assign({ path: "deliver/script.docx", documentId: "doc:script", generation: 2, revision: 5,
-      status: "verified", sha256: "a".repeat(64), privateContent: false }, over),
-  })`, context);
-  const documents = mk.documents;
-  const artifact = mk.artifact;
+  const documents = [
+    { id: "doc:script", scope: "proj", generation: 2, revision: 5, body: { text: "口播正文（私有内容）。" } },
+    { id: "doc:slides", scope: "proj", generation: 1, revision: 9, body: { slides: ["页1"] } },
+  ];
+  const artifact = (over) => Object.assign({
+    path: "deliver/script.docx", documentId: "doc:script", generation: 2, revision: 5,
+    status: "verified", sha256: "a".repeat(64), privateContent: false,
+  }, over);
 
   // 1. A review-profile release with fixed inputs.
   const release = I.buildRelease({
@@ -74,11 +63,10 @@ const run = async () => {
 
   // 4. New edits do not pollute the old package: a document that moved on
   //    makes its old artifact stale — the old receipt cannot be rebuilt.
-  context.__documents = documents;
-  const movedOn = vm.runInContext(`([
-    Object.assign({}, globalThis.__documents[0], { revision: 6, body: { text: "新的正文。" } }),
-    globalThis.__documents[1],
-  ])`, context);
+  const movedOn = [
+    Object.assign({}, documents[0], { revision: 6, body: { text: "新的正文。" } }),
+    documents[1],
+  ];
   let stale = "";
   try { I.buildRelease({ releaseId: "rel-1", documents: movedOn, selectedIds: ["doc:script", "doc:slides"], artifacts: [artifact(), Object.assign(artifact({ path: "deliver/slides.pptx", documentId: "doc:slides", generation: 1, revision: 9, sha256: "b".repeat(64) }))], profile: "review", capturedAt: "2026-10-10T12:00:00.000Z" }); } catch (e) { stale = e.code; }
   test.assert(stale === "STALE_ARTIFACT", "an edited document invalidates its old artifacts instead of re-packaging them (新编辑不污染旧包)");

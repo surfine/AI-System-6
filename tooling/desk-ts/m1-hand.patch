@@ -1,0 +1,52 @@
+--- a/apps/desktop/app/core/config.ts
++++ b/apps/desktop/app/core/config.ts
+@@ -432,6 +432,19 @@
+ function loadClassicScriptOnce(src: any): any {
+   const resolvedSrc = resolveClassicScriptSource(src);
+   if (lazyScriptPromises.has(resolvedSrc)) return lazyScriptPromises.get(resolvedSrc);
++  // A desk module is a code-split chunk of the Vite build (D6): its loader is
++  // a dynamic import keyed by the path asked for. A failed import is not
++  // re-evaluated by the browser, so a failure drops the promise and the next
++  // call asks again, as the script path does.
++  const importModule = window.AISystem6LazyModules?.[resolvedSrc];
++  if (importModule) {
++    const loaded = importModule().then(() => true, (error: unknown) => {
++      lazyScriptPromises.delete(resolvedSrc);
++      throw error;
++    });
++    lazyScriptPromises.set(resolvedSrc, loaded);
++    return loaded;
++  }
+   const promise = new Promise((resolve: any, reject: any) => {
+     const existing = (document.querySelector(`script[data-lazy-src="${CSS.escape(resolvedSrc)}"]`) as any);
+     if (existing?.dataset.loaded === "true") {
+diff --git a/apps/desktop/app.ts b/apps/desktop/app.ts
+index 080f67b2e..01ea83d86 100644
+--- a/apps/desktop/app.ts
++++ b/apps/desktop/app.ts
+@@ -2628,7 +2628,6 @@ export async function importFilesToMountedTextDisk(files: any, options: any = {}
+   // import module (features/legacy-formats.js, riding the ODF import loader) —
+   // ONE alert names every old-format file with what to do instead, the entries
+   // land in `failures`, and the flagged files leave this very array.
+-  // @ts-expect-error the ODF gate line is pinned by the import contract
+   await ensureOdf().then(m=>m.gate(files,tr,failures));
+ 
+   for (let fileIndex = 0; fileIndex < files.length; fileIndex += 1) {
+@@ -2979,14 +2978,15 @@ export function dropEffectForFilesOrMountedFiles(event: any): any {
+ }
+ 
+ export async function makeDocMapFromMountedFileDrop(fileNames: any = []): Promise<any> {
+-  const names = Array.from(new Set(fileNames)).filter((name: any) => mountedTextDisk.files.includes(name));
++  const names = Array.from(new Set<string>(fileNames)).filter((name) => mountedTextDisk.files.includes(name));
+   if (!names.length) return false;
+   selectedMountedFileNames.clear();
+   names.forEach((name: any) => selectedMountedFileNames.add(name));
+   selectedMountedFile = names[0] || null;
+   renderMountedTextDisk();
+   window.AISystem6WindowManager.openWindow("docMap");
+-  const videoDocMapSource = names.length === 1 ? docMapSourceFromVideoTranscript(names[0]) : null;
++  const onlyName = names.length === 1 ? names[0] : undefined;
++  const videoDocMapSource = onlyName ? docMapSourceFromVideoTranscript(onlyName) : null;
+   await makeDocMapFromCurrentSource((videoDocMapSource || docMapSourceFromFileFloppy() as any));
+   return true;
+ }

@@ -20,8 +20,8 @@ test.assertIncludes(wireup, "ArrowUp", "ArrowUp is handled in the shared keydown
 test.assertIncludes(wireup, "ArrowRight", "ArrowRight is handled in the shared keydown path");
 test.assertIncludes(wireup, "ArrowLeft", "ArrowLeft is handled in the shared keydown path");
 test.assertIncludes(wireup, '"Home", "End"', "Home and End jump to the ends of an open menu");
-test.assertIncludes(wireup, "function handleMenuArrowKey(event)", "the arrow handler is a named, testable helper");
-test.assertIncludes(wireup, "function menuPopoverButtons(popover)", "menu items are enumerated through one helper");
+test.assertMatches(wireup, /\bfunction handleMenuArrowKey\(event\s*\)/, "the arrow handler is a named, testable helper");
+test.assertMatches(wireup, /\bfunction menuPopoverButtons\(popover\s*\)/, "menu items are enumerated through one helper");
 test.assertIncludes(wireup, "menu-submenu-trigger", "submenu triggers participate in the walk and open with ArrowRight");
 test.assertIncludes(wireup, "toggleMenuSubItem(item)", "ArrowRight reuses the same submenu open/close path as hover and click");
 test.assertIncludes(wireup, "item.classList.remove(\"is-open\")", "ArrowLeft closes the submenu");

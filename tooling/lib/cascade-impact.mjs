@@ -36,6 +36,7 @@
 // sheet, a stylesheet outside the bundles, or (in tooling/cascade-changed.mjs)
 // a change to the app's scripts or markup.
 
+import { readSource } from "./desk-source.mjs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import vm from "node:vm";
@@ -462,7 +463,7 @@ export function themeProjections() {
   const document = { documentElement: html, body, addEventListener() {}, querySelector: () => null };
   const win = { localStorage: storage, matchMedia: () => ({ matches: false, addEventListener() {} }), document, dispatchEvent() {}, CustomEvent: class {} };
   win.window = win;
-  vm.runInNewContext(readFileSync(join(desktopRoot, "app/core/theme-registry.js"), "utf8"), { window: win, ...win });
+  vm.runInNewContext(readSource(join(desktopRoot, "app/core/theme-registry.js"), "utf8"), { window: win, ...win });
   const api = win.AISystem6Theme;
   const projections = new Map();
   for (const theme of api.themes) {
@@ -552,7 +553,7 @@ export function sheetThemes(file, projections = themeProjections(), { windowLoad
 
 /** Lazy sheets a window's module loader requests (app/core/config.js). */
 export function windowLoadedSheets() {
-  const text = readFileSync(join(desktopRoot, "app/core/config.js"), "utf8");
+  const text = readSource(join(desktopRoot, "app/core/config.js"), "utf8");
   const found = new Set();
   for (const match of text.matchAll(/createLazyModuleLoader\([^\n]*?\[([^\]]*)\]\s*\)/g)) {
     for (const name of match[1].matchAll(/"(styles\.[\w-]+\.css)"/g)) found.add(name[1]);

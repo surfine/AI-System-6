@@ -16,11 +16,11 @@
 // modules, and two browser primitives they reach for are not in the shim's DOM.
 // Declared here, next to the contract that boots them.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("nextstep-writing-flow-panel");
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 
 vmw.run(`
   if (typeof document.createComment !== "function") {

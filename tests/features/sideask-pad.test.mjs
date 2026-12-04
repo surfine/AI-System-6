@@ -9,7 +9,7 @@
 // every other model call, without letting it grow into a second ClioTalk.
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("sideask-pad");
 
@@ -65,7 +65,7 @@ test.assertNotMatches(
 // through the runtime's command dispatch (what the buttons and shortcuts reach). The model is the one
 // thing replaced: runWritingTask, the writing agent's entry, is a recorder the test settles by hand.
 
-const boot = createAppBootVm();
+const boot = await createAppBoot();
 await boot.settleBoot();
 await boot.run("windowRegistry.sideAskPad.lazy.ensure()");
 await boot.settleBoot();

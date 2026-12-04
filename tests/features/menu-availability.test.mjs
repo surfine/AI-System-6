@@ -11,7 +11,7 @@
 // grey itself is the information. So the default here is "gate it", and every
 // exception has to be written down in ALWAYS_AVAILABLE with a reason.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read, readAppBuild } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("menu-availability");
@@ -107,7 +107,7 @@ test.assert(!!availabilityBlock, "window-manager declares getActionAvailability(
 // loads. The command names are read from the booted desk's own registry after
 // those modules have loaded, not from the window sources, so a verb that stops
 // registering (or registers under another name) drops out of the gate.
-const boot = createAppBootVm();
+const boot = await createAppBoot();
 await boot.settleBoot();
 // Scrapbook registers with the boot bundle; the rest load through the page's
 // own lazy loader (the registry's lazy.ensure where the window has one).
@@ -388,8 +388,8 @@ test.assertIncludes(
   "the rebuild source minimum is one shared constant"
 );
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   await vmw.run("AISystem6LazyLoader.ensureWritingFlowModule()");
   for (let turn = 0; turn < 80; turn += 1) await Promise.resolve();

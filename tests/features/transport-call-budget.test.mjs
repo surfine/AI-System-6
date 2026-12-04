@@ -3,6 +3,8 @@ import { installHttpApiOrigin } from "../helpers/api-origin-port.mjs";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
 import { createFeatureTest, parseJsSource, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
+import { deskModuleScript } from "../helpers/desk-source.mjs";
 const test = createFeatureTest("transport-call-budget");
 function functions(source, names) {
   const nodes = parseJsSource(source).body.filter((node) => node.type === "FunctionDeclaration");
@@ -105,6 +107,7 @@ assert.equal(localRepairBudget.metrics().repair_attempts, 1);
 
 // The real browser client retries native endpoint discovery through its post
 // gate. Exhaustion keeps the budget error, never reclassifies it as offline.
+const lmStudioClientRuntime = await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/core/strings.ts", "app/core/local-lmstudio-client.ts"]);
 function browserClient(fetch) {
   const sandbox = vm.createContext({
     window: { location: { protocol: "https:", hostname: "fixture.invalid", href: "https://fixture.invalid/" } },
@@ -114,7 +117,7 @@ function browserClient(fetch) {
   })
 installTrBridge(sandbox);;
   installHttpApiOrigin(sandbox);
-  vm.runInContext(read("app/core/local-lmstudio-client.js"), sandbox);
+  vm.runInContext(lmStudioClientRuntime, sandbox);
   return sandbox.window.AISystem6LocalLMStudio;
 }
 let nativePosts = 0;
@@ -135,8 +138,25 @@ assert.equal(ratePosts, 1);
 // dispatches; these counters do not claim a price or a token spend.
 const app = vm.createContext({ window: {}, activeProjectId: "project-A", console })
 installTrBridge(app);;
-vm.runInContext(read("app/shared/writing-agent-runtime.js"), app);
-vm.runInContext(functions(read("app/core/chat-messages.js"), ["clioTaskSnapshot", "updateClioTaskInvocation", "modelMessageText", "chargeClioServerModelCalls"]), app);
+vm.runInContext(await deskModuleScript("app/shared/writing-agent-runtime.js"), app);
+const chatMessagesRuntime = await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/core/chat-messages.ts"]);
+Object.assign(app, {
+  cloudConfig: { active: true, model: "fixture", provider: "deepseek" },
+  cloudCredentialReady: () => true, cloudPayloadCarriesImage: () => false,
+  deepSeekCloudDefaults: () => ({}), isDeepSeekCloudModelName: () => false,
+  sanitizeCloudChatPayload: (payload) => payload, cloudCredentialTransportFields: () => ({}),
+  getChatCompletionsEndpoint: () => "https://controlled.invalid/api/chat",
+  clioCloudRouteActive: () => true, classifyLmStudioError: () => "",
+  serviceErrorDetail: (status, text) => text,
+  renderAttachedClips: noop,
+});
+installHttpApiOrigin(app);
+app.ensureChatCompactionModule = async () => {};
+// chat-messages.ts reads the desk-state door at load.
+app.window.AISystem6DeskState = { saveDeskState: noop };
+// A cloud turn leaves through the capability port; its wire is this world's fetch.
+app.window.AISystem6Capabilities = { requestService: (service, { init } = {}) => (service === "cloud.chat" ? app.fetch("cloud.chat", init) : Promise.resolve(Response.json({}))) };
+vm.runInContext(chatMessagesRuntime, app);
 const parent = { id: "parent", projectId: "project-A", callBudget: app.window.AISystem6WritingAgentRuntime.createWritingCallBudget(), runManifest: null, activeProvider: "cloud" };
 app.window.AISystem6WritingAgentRuntime.reserveWritingModelCall(parent.callBudget);
 app.chargeClioServerModelCalls({ choices: [{ message: { content: "Result" } }], ai_system6_metrics: { provider_calls: 3, repair_attempts: 1, thinking_fallback_attempts: 1 } }, parent);
@@ -145,24 +165,6 @@ assert.equal(parent.callBudget.repairs, 1);
 assert.equal(parent.runManifest.serverModelCalls.provider_calls, 3);
 // The real browser cloud dispatch writes remaining parent allowances only
 // after reserving its initial call, then refuses quota failover.
-Object.assign(app, {
-  cloudConfig: { active: true, model: "fixture", provider: "deepseek" },
-  cloudCredentialReady: () => true, cloudPayloadCarriesImage: () => false,
-  deepSeekCloudDefaults: () => ({}), isDeepSeekCloudModelName: () => false,
-  sanitizeCloudChatPayload: (payload) => payload, cloudCredentialTransportFields: () => ({}),
-  getChatCompletionsEndpoint: () => "https://controlled.invalid/api/chat",
-  assertClioTaskInvocationActive: noop, clioCloudRouteActive: () => true,
-  clioBackupRecoverable: () => true, clioBackupAvailable: () => true,
-  serviceErrorDetail: (status, text) => text, classifyLmStudioError: () => "",
-  clioPayloadCarriesFileToken: (messages) => messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === "file")),
-  clioInlineFallbackPayload: (payload) => ({ ...payload, messages: payload.messages.map((message) => ({ ...message, content: Array.isArray(message.content) ? message.content.map((part) => part.type === "file" ? { type: "image_url", image_url: { url: "data:image/png;base64,fixture" } } : part) : message.content })) }),
-  invalidateClioImageFileTokens: noop,
-});
-installHttpApiOrigin(app);
-vm.runInContext(functions(read("app/core/chat-messages.js"), ["fetchModelPayload", "throwModelResponseError", "retryCloudFilePayloadInline", "requestModelResponse"]), app);
-// C04: the prepared-request snapshot now lives in the lazy chat-compaction
-// module; the transport test does not exercise it. Stub the optional call.
-server.ensureChatCompactionModule = async () => {};
 let cloudDispatches = 0;
 let sentParentLimits;
 app.fetch = async (url, options) => {
@@ -178,6 +180,9 @@ assert.equal(sentParentLimits.ai_system6_max_repair_calls, 1);
 assert.equal(cloudParent.callBudget.stopped, true);
 // An expired attachment can retry inline, but consumes this invocation's same
 // allowance and cannot dispatch after its project is no longer active.
+// The attached image the expired token stood for: the real inline fallback swaps the
+// token for the data URL the desk kept beside it.
+app.activeClioImageInputs.set("img-1", { fileToken: "expired", inlineDataUrl: "data:image/png;base64,fixture" });
 const filePayload = { model: "fixture", messages: [{ role: "user", content: [{ type: "file", file_id: "expired" }] }] };
 const fileParent = { id: "file-parent", projectId: "project-A", callBudget: app.window.AISystem6WritingAgentRuntime.createWritingCallBudget({ maxRequests: 2 }) };
 cloudDispatches = 0;
@@ -192,13 +197,19 @@ app.fetch = async (_url, options) => {
 assert.equal((await app.requestModelResponse(filePayload, null, { invocation: fileParent })).response.ok, true);
 assert.equal(cloudDispatches, 2);
 assert.equal(fileParent.callBudget.requests, 2);
+// The first retry spent the attachment's token (the desk now treats it as inline); a fresh one stands for the next turn.
+app.activeClioImageInputs.set("img-1", { fileToken: "expired", inlineDataUrl: "data:image/png;base64,fixture" });
 const oneCall = { id: "file-one", projectId: "project-A", callBudget: app.window.AISystem6WritingAgentRuntime.createWritingCallBudget({ maxRequests: 1 }) };
 cloudDispatches = 0;
 await assert.rejects(app.requestModelResponse(filePayload, null, { invocation: oneCall }), { code: "writing_call_budget_exhausted" });
 assert.equal(cloudDispatches, 1);
-app.assertClioTaskInvocationActive = (invocation) => { if (invocation.projectId !== app.activeProjectId) throw new Error("invocation-stale"); };
 app.activeProjectId = "project-B";
-await assert.rejects(app.retryCloudFilePayloadInline(Response.json({ code: "cloud_file_expired" }, { status: 400 }), filePayload, null, { invocation: fileParent }), /invocation-stale/);
+// The retry honours the task's stop signal (the desk aborts it when the writer
+// leaves the project), and the project-match check itself refuses a stale invocation.
+const stopped = new AbortController();
+stopped.abort();
+await assert.rejects(app.retryCloudFilePayloadInline(Response.json({ code: "cloud_file_expired" }, { status: 400 }), filePayload, stopped.signal, { invocation: fileParent }), { name: "AbortError" });
+assert.throws(() => app.assertClioTaskInvocationActive(fileParent, null, true), { name: "AbortError" });
 assert.equal(cloudDispatches, 1);
 test.assert(true, "actual browser/server dispatch gates enforce parent bounds, preserve quota-stopped candidates, and keep standalone APIs compatible");
 test.finish();

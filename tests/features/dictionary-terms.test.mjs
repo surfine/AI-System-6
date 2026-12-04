@@ -10,11 +10,9 @@
 // whole into TypeScript (stack plan P3), so the behaviour runs through the real
 // lazy loader and the installed names, not a bare source read.
 
-import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("dictionary-terms");
 const indexHtml = read("index.html");
@@ -52,7 +50,7 @@ test.assertIncludes(projectDisk, "dictionaryTerms: []", "a new project still sta
 
 // ---- The record -------------------------------------------------------------
 
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 await vmw.settleBoot();
 await vmw.run("AISystem6LazyLoader.ensureDictionaryHelpModule()");
 await vmw.waitFor(() => vmw.run("!!window.AISystem6DictionaryHelpLoaded"));
@@ -62,14 +60,11 @@ test.assert(
   "the loaded module installs the names the window's actions call",
 );
 
-// A project the writer owns, and spies for the two side effects the record
-// contract names: one desk save per keep, and the status line's last message.
+// A project the writer owns, one counter for the desk save the record contract
+// names (one per keep), and the status line itself for the last message.
 vmw.run(`(() => {
-  window.__dictStatuses = [];
   window.__dictSaves = 0;
-  const realSetStatus = setStatus;
-  setStatus = (message) => { window.__dictStatuses.push(String(message)); realSetStatus(message); };
-  saveDeskState = () => { window.__dictSaves += 1; return Promise.resolve(true); };
+  window.AISystem6DeskState = { saveDeskState: () => { window.__dictSaves += 1; return Promise.resolve(true); } };
   const project = {
     id: "p1",
     name: "Dictionary Terms",
@@ -79,8 +74,9 @@ vmw.run(`(() => {
   };
   projects.length = 0;
   projects.push(project);
-  activeProjectId = "p1";
-  selectedProjectId = "p1";
+  assignIsProjectMounted(true);
+  assignActiveProjectId("p1");
+  assignSelectedProjectId("p1");
 })()`);
 
 vmw.run('document.querySelector("#dictionary-query").value = "aunt-voice";');
@@ -122,7 +118,7 @@ test.assert(vmw.run("getActiveProject().dictionaryTerms[0].definition") === "the
   && !vmw.run("getActiveProject().dictionaryTerms.some((term) => /handover/.test(JSON.stringify(term)))"),
   "a refused keep leaves the kept entry as it was and adds nothing");
 test.assert(
-  vmw.run("window.__dictStatuses[window.__dictStatuses.length - 1] === tr(\"dictionary_keep_needs_definition\")"),
+  vmw.run("statusEl.textContent.includes(tr(\"dictionary_keep_needs_definition\"))"),
   "the window says what is missing rather than failing in silence",
 );
 
@@ -147,17 +143,10 @@ const formatterSource = chatMessages.slice(
   chatMessages.indexOf("function formatProjectDictionaryTermsForContext"),
   chatMessages.indexOf("function sideAskAnswerStyleInstruction"),
 );
-const formatterContext = vm.createContext({
-  currentLanguage: "en",
-  clipContextContent: (text) => text,
-  getActiveProject: () => null,
-})
-installTrBridge(formatterContext);;
-vm.runInContext(formatterSource, formatterContext);
-
-const line = formatterContext.formatProjectDictionaryTermsForContext({
+vmw.run('assignCurrentLanguage("en")');
+const line = vmw.run(`formatProjectDictionaryTermsForContext({
   dictionaryTerms: [{ term: "aunt-voice", kind: "phrase", definition: "the flat way she talks about money.", avoid: ["heartfelt", "journey"] }],
-});
+})`);
 test.assertIncludes(line, "[T1] aunt-voice (phrase): the flat way she talks about money.", "the writer's word and sense reach the model context");
 test.assertIncludes(line, "never use: heartfelt, journey", "the writer's ban list travels with the word that owns it");
 test.assertIncludes(

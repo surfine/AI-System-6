@@ -37,8 +37,8 @@ test.assertIncludes(read("app/core/config.js"), 'createLazyModuleLoader("AISyste
 test.assertIncludes(read("tooling/runtime-manifest.mjs"), '"app/features/get-more.js"', "Get More's module is a lazy runtime file");
 test.assertIncludes(read("tooling/style-manifest.mjs"), '"styles/97-get-more.css"', "Get More's sheet is a lazy style bundle");
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run('window.AISystem6WindowManager.openWindow("applications"); navigateApplicationsFolderPath("getMore")');
   for (let turn = 0; turn < 100; turn += 1) await Promise.resolve();
@@ -119,8 +119,8 @@ test.assertIncludes(translationsZh, 'applications_after_hours: "下班后"', "zh
 test.assertIncludes(app, "function applicationsFolderPathTrail", "Applications exposes its folder trail");
 test.assertIncludes(app, "function applicationsFolderCurrentLabel", "Applications can name the folder it is showing");
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   const title = 'window.AISystem6WindowManager.getWindow("applications")?.querySelector(":scope > .title-bar h2")?.textContent';
   vmw.run('window.AISystem6WindowManager.openWindow("applications")');

@@ -2,7 +2,7 @@
 // every root.X / window.X it assigned. Other desk scripts, the ClioWorks
 // adapters and the shell then call those names bare (draft-desk.js calls
 // askClioTalk, stage-adapter.js calls hostWindow.setClioStageMode). When a
-// window moves into packages/desk-islands its module scope is private, so each
+// window moves into apps/desktop/app/windows its module scope is private, so each
 // of those names has to be put back on window by the window's installer, or the
 // caller throws a ReferenceError (or, behind a typeof guard, silently does
 // nothing).
@@ -20,7 +20,7 @@ import { transformSync } from "esbuild";
 import { createFeatureTest, forEachAstChild, parseJsSource, root } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("desk-islands-classic-names");
-const windowsRoot = join(root, "packages", "desk-islands", "src", "windows");
+const windowsRoot = join(root, "apps", "desktop", "app", "windows", "windows");
 const fixture = JSON.parse(readFileSync(join(root, "tests", "fixtures", "p3-classic-window-names.json"), "utf8"));
 
 function patternNames(pattern, out) {

@@ -7,7 +7,7 @@
 // functions; the window is driven through its controls and its public bridge.
 
 import { bootApp, dismissGuide } from "./helpers.mjs";
-import { PRESETS } from "../../packages/desk-islands/src/windows/liquid-cover/model.ts";
+import { PRESETS } from "../../apps/desktop/app/windows/windows/liquid-cover/model.ts";
 
 const AQUA_FONT = 'Georgia, "Songti SC", "Songti TC", STSong, "Times New Roman", serif';
 const SDF_SETTLE_MS = 180;

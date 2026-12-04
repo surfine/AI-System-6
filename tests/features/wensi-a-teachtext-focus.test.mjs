@@ -11,12 +11,14 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("wensi-a-teachtext-focus");
 const actions = read("app/core/actions.js");
 const menus = read("app/data/menus.js");
 const windowManager = read("app/core/window-manager.js");
 const editor = read("app/core/markdown-editor.js");
+const editorRuntime = await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/core/input-guard.ts", "app/core/markdown-editor.ts"]);
 const translationsEn = read("app/data/translations-en.js");
 const translationsZh = read("app/data/translations-zh.js");
 
@@ -132,7 +134,7 @@ function createFocusDom() {
   context.globalThis = context;
   vm.createContext(context)
 installTrBridge(context);;
-  vm.runInContext(`${read("app/core/input-guard.js")}\n;\n${editor}`, context);
+  vm.runInContext(editorRuntime, context);
   const flush = () => frames.splice(0, frames.length).forEach((fn) => fn());
   return { context, body, store, flush, Element, HTMLTextAreaElement };
 }

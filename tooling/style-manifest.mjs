@@ -177,15 +177,6 @@ export const lazyStyleBundles = [
     sources: ["styles/93-extracted-apps.css"],
   },
 
-  // Soundscape is a summoned player whose module was already lazy. Its shared
-  // level controls moved to styles/30-surfaces.css first, so every selector
-  // left in the sheet is scoped to the window it dresses.
-  {
-    id: "soundscape",
-    output: "styles.soundscape.css",
-    loader: "app/core/config.js",
-    sources: ["styles/88-soundscape.css"],
-  },
   // Cover Glass is a creative lab whose module was already lazy, and every
   // selector in its sheet is scoped to .lc-* - including the Liquid Glass
   // twins, which are all `body[data-theme="liquid-glass"] .lc-…`.
@@ -371,7 +362,6 @@ export const styleLayerByPath = Object.freeze({
   "styles/84-clio-stage-native.css": "clio-stage-native",
   "styles/84-clio-write.css": "clio-write",
   "styles/84-clio-stage-show.css": "clio-stage-show",
-  "styles/88-soundscape.css": "soundscape",
   "styles/89-control-strip.css": "control-strip",
   "styles/89-finder-spatial.css": "finder-spatial",
   "styles/91-draft-desk.css": "draft-desk",

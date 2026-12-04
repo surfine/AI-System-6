@@ -7,6 +7,7 @@
 //
 // Idempotent: existing files are kept unless --force is passed.
 
+import { sourceExists } from "./lib/desk-source.mjs";
 import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -52,12 +53,12 @@ async function copyWasm() {
   await mkdir(wasmDir, { recursive: true });
   for (const file of WASM_FILES) {
     const target = join(wasmDir, file);
-    if (existsSync(target) && !force) {
+    if (sourceExists(target) && !force) {
       console.log(`  keep ${file}`);
       continue;
     }
     const source = join(onnxRuntimeDist, file);
-    if (existsSync(source)) {
+    if (sourceExists(source)) {
       await copyFile(source, target);
       console.log(`  ${file}: ${(await stat(target)).size} bytes (node_modules)`);
     } else {
@@ -75,7 +76,7 @@ async function stageModel() {
   const base = `https://huggingface.co/${MODEL_ID}/resolve/main`;
   for (const file of MODEL_FILES) {
     const target = join(modelDir, file);
-    if (existsSync(target) && !force) {
+    if (sourceExists(target) && !force) {
       console.log(`  keep ${file}`);
       continue;
     }

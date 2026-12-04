@@ -6,7 +6,9 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
+import { readFileSync } from "node:fs";
+import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("writing-demo-teaser");
 const writingDemo = read("app/features/writing-demo.js");
@@ -61,9 +63,12 @@ test.assertIncludes(writingDemo, "writingDemoRunPreflight", "the full demo still
 // without new windows).
 const persistenceStatus = read("app/core/persistence-status.js");
 const coordinator = read("app/core/writing-agent-coordinator.js");
-test.assertIncludes(persistenceStatus, "renderAssistantActivityRow", "System Status renders the assistant activity row");
-test.assertIncludes(persistenceStatus, "renderSystemRecentRuns", "System Status renders recent runs");
-test.assertIncludes(persistenceStatus, "dataset.assistantState", "System Status exposes the semantic activity hook");
+// System Status is TypeScript + Preact now (apps/desktop/app/windows/windows/system-status/).
+const systemStatusWindow = read("app/windows/windows/system-status/window.ts");
+const systemStatusView = read("app/windows/windows/system-status/view.tsx");
+test.assertIncludes(systemStatusWindow, "renderAssistantActivityRow", "System Status renders the assistant activity row");
+test.assertIncludes(systemStatusWindow, "renderSystemRecentRuns", "System Status renders recent runs");
+test.assertIncludes(systemStatusView, "data-assistant-state", "System Status exposes the semantic activity hook");
 // Get Info's produced-by block, run through the booted desk. The repeat call
 // is spied on the page's own AISystem6RunReceipts service.
 {
@@ -181,7 +186,7 @@ function assertDurableEqual(test, label, before, after) {
   );
 }
 
-function createTeaserRuntime(options = {}) {
+async function createTeaserRuntime(options = {}) {
   const mounted = options.mounted !== false;
   const realProject = { id: "real-project", name: "Real Project", createdAt: "2026-01-01T00:00:00.000Z", teaserDemo: undefined };
   const realFile = { id: "real-file", projectId: "real-project", name: "A.md", body: "A", artifactKind: "text" };
@@ -351,7 +356,52 @@ installTrBridge(context);;
   // own stubs at call time.
   context.window.AISystem6FinderObjects = new Proxy({}, { get: (_, key) => (...args) => (typeof context[key] === "function" ? context[key](...args) : undefined) });
 
-  vm.runInContext(writingDemo, context);
+  // The window modules the teaser pulls in import Preact and its signals as
+  // packages; the loader leaves package imports to the world's globals.
+  const { signal, computed, effect, batch } = await import("@preact/signals");
+  const { h } = await import("preact");
+  Object.assign(context, { signal, computed, effect, batch, h });
+  // A desk variable another module owns is written through its assign<Name>
+  // setter (the desk's own seam); here that setter writes the world's variable.
+  for (const key of Object.keys(context)) {
+    if (/^[a-z]/.test(key)) context[`assign${key[0].toUpperCase()}${key.slice(1)}`] = (value) => { context[key] = value; };
+  }
+  Object.assign(context, {
+    getSelectedFolder: () => null,
+    assignSelectedChatFileId: (value) => { context.selectedChatFileId = value; },
+    assignSelectedDocumentFolderId: (value) => { context.selectedDocumentFolderId = value; },
+    assignSelectedProjectRootItemId: (value) => { context.selectedProjectRootItemId = value; },
+    assignSelectedFolderId: (value) => { context.selectedFolderId = value; },
+    assignSelectedProjectId: (value) => { context.selectedProjectId = value; },
+    assignActiveTextFileId: (value) => { context.activeTextFileId = value; },
+  });
+  // The teaser is loaded as itself: every other desk module it imports is read from this world's
+  // own names (the world's stand-ins above, and the redraws and stores it only asks to refresh).
+  // A name must exist when the module loads for the world's later assignments to be seen.
+  {
+    const teaserSource = readFileSync(resolveProjectPath("apps/desktop/app/features/writing-demo.ts"), "utf8");
+    for (const match of teaserSource.matchAll(/^import\s+(?!type\b)\{([^}]*)\}\s+from\s+["']\./gm)) {
+      for (const part of match[1].split(",")) {
+        if (/^\s*type\s/.test(part)) continue;
+        const name = part.trim().split(/\s+as\s+/).pop().trim();
+        // loadClassicScriptOnce stays undefined: the teaser then plays its own fallback corpus.
+        if (name && !(name in context)) context[name] = name === "loadClassicScriptOnce" ? undefined : () => undefined;
+      }
+    }
+  }
+  // The module's top level names a few desk functions (its action table) that
+  // the desk's other modules own; a name the world does not define is given an
+  // inert function and the load goes again, so the teaser itself is the real file.
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    try {
+      vm.runInContext(await compileDeskStubbedIife("app/features/writing-demo.ts"), context, { filename: "app/features/writing-demo.ts" });
+      break;
+    } catch (error) {
+      const missing = /^(\w+) is not defined$/.exec(String(error?.message))?.[1];
+      if (!missing || attempt === 199) throw error;
+      context[missing] = () => undefined;
+    }
+  }
   return {
     context,
     window: context.window,
@@ -400,7 +450,7 @@ async function runTeaser(runtime, { stopWhen = null } = {}) {
 
 // Case A: an existing mounted project with files and scraps stays untouched.
 {
-  const runtime = createTeaserRuntime({ mounted: true });
+  const runtime = await createTeaserRuntime({ mounted: true });
   const before = durableSnapshot(runtime);
   await runTeaser(runtime);
   const after = durableSnapshot(runtime);
@@ -409,7 +459,7 @@ async function runTeaser(runtime, { stopWhen = null } = {}) {
 
 // Case B: no mounted project stays unmounted and no demo project is created.
 {
-  const runtime = createTeaserRuntime({ mounted: false });
+  const runtime = await createTeaserRuntime({ mounted: false });
   const before = durableSnapshot(runtime);
   test.assert(before.isProjectMounted === false, "Case B fixture starts unmounted");
   await runTeaser(runtime);
@@ -424,7 +474,7 @@ async function runTeaser(runtime, { stopWhen = null } = {}) {
 
 // Case C: stopping mid-run (scene 2) still rolls back every durable write.
 {
-  const runtime = createTeaserRuntime({ mounted: true, cancellable: true });
+  const runtime = await createTeaserRuntime({ mounted: true, cancellable: true });
   const before = durableSnapshot(runtime);
   const sawClipping = (r) => r.chatFiles.some((file) => file.artifactKind === "clipping" && file.projectId !== "real-project");
   await runTeaser(runtime, { stopWhen: sawClipping });
@@ -436,7 +486,7 @@ async function runTeaser(runtime, { stopWhen = null } = {}) {
 
 // Case D: a scene error still rolls back in finally.
 {
-  const runtime = createTeaserRuntime({ mounted: true, failClipping: true });
+  const runtime = await createTeaserRuntime({ mounted: true, failClipping: true });
   const before = durableSnapshot(runtime);
   await runTeaser(runtime);
   const after = durableSnapshot(runtime);

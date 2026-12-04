@@ -11,6 +11,7 @@ import vm from "node:vm";
 import AdmZip from "adm-zip";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readSource, sourceExists } from "../../../helpers/desk-source.mjs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeContext, loadScripts } from "../vm-context.mjs";
@@ -23,7 +24,7 @@ export const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex"
 
 /** base.docx is the frozen fixture, byte for byte. */
 export function buildBase() {
-  return new Uint8Array(readFileSync(FIXTURE));
+  return new Uint8Array(readSource(FIXTURE));
 }
 
 export const EDITS = {
@@ -192,7 +193,7 @@ if (mode !== "import") {
     let bad = 0;
     for (const [name, data] of Object.entries(targets)) {
       const path = join(here, name);
-      const same = existsSync(path) && sha256(readFileSync(path)) === sha256(data);
+      const same = sourceExists(path) && sha256(readSource(path)) === sha256(data);
       console.log(`${same ? "same " : "DIFF "} ${name}`);
       if (!same) bad += 1;
     }

@@ -8,6 +8,7 @@ import { runAppBridgeHost } from "../helpers/app-bridge-host.mjs";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createRequire } from "node:module";
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { bundleDeskModule, loadDeskScripts, readSource, sourceExists } from "../helpers/desk-source.mjs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
@@ -19,6 +20,12 @@ import { classifyVerificationImpact } from "../../tooling/verification-impact.mj
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("extracted-app-host");
+// The desk's extracted-app loader, the real ES module: compiled once, run in each world with
+// the desk's other modules left to the names the world supplies.
+const extractedAppsCode = await Promise.all(["app/core/desk-globals.ts", "app/features/extracted-apps.ts"].map(async (path) => [path, `${await bundleDeskModule(path)}\nObject.assign(globalThis, __deskModule);`]));
+function runExtractedApps(context) {
+  for (const [path, code] of extractedAppsCode) vm.runInContext(code, context, { filename: path });
+}
 const staticServer = require("../../apps/server/server/static.js");
 const apps = require("../../apps/server/server/lib/extracted-apps.js");
 
@@ -69,7 +76,7 @@ test.assert(/media-src 'self' https:\/\/audio-ssl\.itunes\.apple\.com/.test(exte
 test.assert(!extended.includes("evil.test") && /frame-ancestors 'self'(;|$)/.test(extended) && !extended.includes("javascript:"), "no lock entry can add a script host the desk does not grant, loosen frame-ancestors, or add a non-URL source");
 const scripted = apps.cspFor({ csp: { "script-src": ["https://www.youtube.com", "https://challenges.cloudflare.com"] } });
 test.assert(/script-src 'self' 'wasm-unsafe-eval' https:\/\/www\.youtube\.com(;|$)/.test(scripted) && !scripted.includes("challenges.cloudflare.com"), "a script host enters a lock entry only if it is on the desk's own short list (One More's YouTube player)");
-const deskPolicy = readFileSync(join(root, "apps", "server", "server", "security", "local-request.js"), "utf8");
+const deskPolicy = readSource(join(root, "apps", "server", "server", "security", "local-request.js"), "utf8");
 test.assert(apps.SCRIPT_SOURCES.every((source) => deskPolicy.includes(source)), "every script host a lock entry may add is one the desk's own policy already grants");
 const oneMore = readLock().apps.find((entry) => entry.id === "one-more-thing");
 if (oneMore) {
@@ -108,7 +115,7 @@ const snippet = vhostSnippet();
 test.assert(snippet.includes("location ^~ /apps/_kit/") && snippet.includes("location ^~ /apps/_conformance/") && /location \^~ \/apps\/ \{\n {4}return 404;/.test(snippet), "the vhost snippet frames the served trees and 404s every other /apps/ path");
 test.assert(snippet.includes(`add_header Content-Security-Policy "${apps.BASE_POLICY}" always;`), "the vhost snippet sends the same CSP as the static server");
 test.assert(vhostIsCurrent(), "platform/web/apps-locations.generated.conf is current with the lock");
-test.assert(readFileSync(join(root, "platform", "web", "system6.aaronlau.me.nginx.conf"), "utf8").includes("include /etc/nginx/snippets/ai-system6-apps-locations.conf;"), "the public vhost includes the generated snippet");
+test.assert(readSource(join(root, "platform", "web", "system6.aaronlau.me.nginx.conf"), "utf8").includes("include /etc/nginx/snippets/ai-system6-apps-locations.conf;"), "the public vhost includes the generated snippet");
 
 // --- the app-side boundary --------------------------------------------------
 
@@ -127,7 +134,7 @@ test.assert(readFileSync(join(root, "platform", "web", "system6.aaronlau.me.ngin
   const rules = new Set(scanAppTree(dir).map((finding) => finding.rule));
   test.assert(["parent-or-top", "desk-global", "localStorage", "indexedDB", "BroadcastChannel", "cookie"].every((rule) => rules.has(rule)), "the scan names parent/top reach-through, desk globals, origin storage, broadcast and cookies");
   rmSync(join(dir, "bad.js"));
-  writeFileSync(join(dir, "ais6-bridge.js"), `${readFileSync(join(dir, "ais6-bridge.js"), "utf8")}\nlocalStorage.clear();\n`);
+  writeFileSync(join(dir, "ais6-bridge.js"), `${readSource(join(dir, "ais6-bridge.js"), "utf8")}\nlocalStorage.clear();\n`);
   test.assert(scanAppTree(dir).some((finding) => finding.file === "ais6-bridge.js"), "a modified copy of ais6-bridge.js loses its allow-listing");
   rmSync(dir, { recursive: true, force: true });
 }
@@ -135,9 +142,9 @@ test.assert(scanAppTree(join(root, "apps", "desktop", "apps", "_conformance")).l
 
 // --- the kit ---------------------------------------------------------------
 
-const kitTokens = JSON.parse(readFileSync(join(root, "packages", "app-kit", "kit-tokens.json"), "utf8"));
-const kitCss = readFileSync(join(root, "packages", "app-kit", "kit.css"), "utf8");
-const foundation = readFileSync(join(root, "apps", "desktop", "styles", "00-foundation.css"), "utf8");
+const kitTokens = JSON.parse(readSource(join(root, "packages", "app-kit", "kit-tokens.json"), "utf8"));
+const kitCss = readSource(join(root, "packages", "app-kit", "kit.css"), "utf8");
+const foundation = readSource(join(root, "apps", "desktop", "styles", "00-foundation.css"), "utf8");
 const tokenNames = new Set(kitTokens.tokens.map((entry) => entry.name));
 const used = new Set([...kitCss.matchAll(/var\((--kit-[a-z0-9-]+)/g)].map((match) => match[1]));
 test.assert(kitTokens.kit === 1 && kitTokens.tokens.length > 0 && kitTokens.tokens.length <= 160, "the kit's closed token list is versioned and at most 160 tokens");
@@ -149,12 +156,12 @@ test.assert(kitTokens.tokens.every((entry) => Boolean(entry.from) !== Boolean(en
 test.assert(kitTokens.tokens.filter((entry) => entry.specimen).every((entry) => /^[a-z]+(\.[a-z][a-z0-9-]*)*(>[a-z]+(\.[a-z][a-z0-9-]*)*)*$/.test(entry.specimen) && /\./.test(entry.specimen) && /^[a-z-]+$/.test(entry.property || "")), "a specimen token names a desk control (tag.class) and the CSS property read from it");
 test.assert(!/\[data-(appearance|theme)/.test(kitCss), "kit.css has no appearance selector: era differences arrive as token values");
 for (const file of ["ais6-bridge.js", "kit.css", "kit-tokens.json"]) {
-  test.assert(readFileSync(join(root, "apps", "desktop", "apps", "_kit", file)).equals(readFileSync(join(root, "packages", "app-kit", file))), `the served kit's ${file} is the kit source, byte for byte`);
+  test.assert(readSource(join(root, "apps", "desktop", "apps", "_kit", file)).equals(readSource(join(root, "packages", "app-kit", file))), `the served kit's ${file} is the kit source, byte for byte`);
 }
 
 // --- never admitted --------------------------------------------------------
 
-const manifest = JSON.parse(readFileSync(join(root, "apps", "desktop", "apps", "_conformance", "app.manifest.json"), "utf8"));
+const manifest = JSON.parse(readSource(join(root, "apps", "desktop", "apps", "_conformance", "app.manifest.json"), "utf8"));
 const conformanceWindows = manifest.windows.map((entry) => entry.window);
 const admitted = Object.entries(admissionRows());
 test.assert(admitted.length > 0 && !admitted.some(([windowName, row]) => conformanceWindows.includes(windowName) || conformanceWindows.includes(row.app) || /conformance/i.test(String(row.command || ""))), "the conformance window is never admitted to the desk");
@@ -164,7 +171,6 @@ test.assert(manifest.id === "_conformance" && !lock.apps.some((entry) => entry.i
 
 {
   const vm = await import("node:vm");
-  const peekSource = readFileSync(join(root, "apps", "desktop", "app", "core", "window-peek.js"), "utf8");
   const makeStyle = () => {
     const values = new Map();
     return { cssText: "", getPropertyValue: (name) => values.get(name) || "", setProperty: (name, value) => values.set(name, value), removeProperty: (name) => values.delete(name) };
@@ -199,7 +205,7 @@ test.assert(manifest.id === "_conformance" && !lock.apps.some((entry) => entry.i
 installTrBridge(context);;
   context.window = context;
   context.addEventListener = () => {};
-  vm.runInContext(peekSource, context);
+  await loadDeskScripts(context, "app/core/window-peek.js");
   const peek = context.AISystem6WindowPeek;
   const doom = makeWindow({ frame: { style: makeStyle() } });
   test.assert(peek.canPeekWindow(doom) === false, "a window holding an iframe does not peek when no bridge host is loaded (DOOM, OpenTTD)");
@@ -224,8 +230,8 @@ installTrBridge(context);;
 // --- the desk's Window menu (phase 3A) -----------------------------------------
 
 {
-  const hostSource = readFileSync(join(root, "apps", "desktop", "app", "features", "extracted-apps.js"), "utf8");
-  const manifests = ["tidal-letters", "one-more-thing", "plaintext"].map((id) => JSON.parse(readFileSync(join(root, "apps", "desktop", "apps", id, "app.manifest.json"), "utf8")));
+  const hostSource = readSource(join(root, "apps", "desktop", "app", "features", "extracted-apps.js"), "utf8");
+  const manifests = ["tidal-letters", "one-more-thing", "plaintext"].map((id) => JSON.parse(readSource(join(root, "apps", "desktop", "apps", id, "app.manifest.json"), "utf8")));
   const hostMenus = (manifest) => manifest.windows.flatMap((entry) => (entry.menus || []).filter((menu) => menu.hostMenu).map((menu) => `${entry.window}:${menu.hostMenu}`));
   test.assert(JSON.stringify(hostMenus(manifests[0])) === JSON.stringify(["aaronBlog:window"]), "the reader's manifest places the desk's Window menu (it had one before extraction)");
   test.assert(hostMenus(manifests[1]).length === 0 && hostMenus(manifests[2]).length === 0, "One More's windows and 明文 declare no host menu: they never had a Window menu and gain none");
@@ -238,7 +244,7 @@ const impact = classifyVerificationImpact(["apps/desktop/apps/_conformance/confo
 const quick = impact.checks.find((check) => check.id === "verify-quick-scoped");
 test.assert(impact.mode === "scoped" && impact.checks.some((check) => check.id === "verify-apps"), "a change under /apps/ or the kit runs verify:apps");
 test.assert(quick?.args.join(" ").includes("--feature app-bridge") && quick.args.join(" ").includes("--feature extracted-app-host"), "a change under /apps/ or the kit runs both bridge contracts");
-test.assert(existsSync(join(root, "tooling", "apps", "boundary-baseline.json")), "the host-side census baseline is committed");
+test.assert(sourceExists(join(root, "tooling", "apps", "boundary-baseline.json")), "the host-side census baseline is committed");
 
 // Storage an app owns by exception (owner ruling G1): a compiled engine's own
 // file system. The lock grants it, entry by entry, and it excuses one rule.
@@ -277,11 +283,11 @@ test.assert((await get("/assets/doom/index.html")).headers["Content-Security-Pol
   test.assert(allowProblems(manifest([{ window: "w", allow: "fullscreen; camera" }])).length === 1, "pin and verify refuse a permission outside the closed list (camera)");
   test.assert(allowProblems(manifest([{ window: "w", allow: "fullscreen https://evil.test" }])).length === 1 && allowProblems(manifest([{ window: "w", allow: ["fullscreen"] }])).length === 1, "a permission with an origin, or a non-string allow, is refused");
   test.assert(allowProblems(manifest([{ window: "w", statusClass: "x\"><script>" }])).length === 1, "statusClass is class names only");
-  const mainSource = readFileSync(join(root, "apps", "desktop", "app", "features", "extracted-apps.js"), "utf8");
+  const mainSource = readSource(join(root, "apps", "desktop", "app", "features", "extracted-apps.js"), "utf8");
   test.assert(new RegExp(`FRAME_PERMISSIONS = Object.freeze\\(${JSON.stringify(FRAME_PERMISSIONS).replace(/,/g, ", ")
     .replace(/[[\]()]/g, "\\$&")}\\)`).test(mainSource), "the host's list of frame permissions is the tooling's list");
   for (const id of ["doom", "openttd", "micropolis"]) {
-    const m = JSON.parse(readFileSync(join(root, "apps", "desktop", "apps", id, "app.manifest.json"), "utf8"));
+    const m = JSON.parse(readSource(join(root, "apps", "desktop", "apps", id, "app.manifest.json"), "utf8"));
     test.assert(allowProblems(m).length === 0, `${id}: the shipped manifest passes the permission and status checks`);
   }
 }
@@ -290,7 +296,7 @@ test.assert((await get("/assets/doom/index.html")).headers["Content-Security-Pol
 // suspend and resume on every way a window leaves and returns, and the close
 // paths waiting for the app.
 {
-  const source = readFileSync(join(root, "apps", "desktop", "app", "features", "extracted-apps.js"), "utf8");
+  const source = readSource(join(root, "apps", "desktop", "app", "features", "extracted-apps.js"), "utf8");
   const element = (tag) => {
     const el = {
       tag, attrs: {}, children: [], classes: new Set(), style: { setProperty() {} }, textContent: "", className: "",
@@ -350,7 +356,7 @@ installTrBridge(ctx);;
       return session;
     },
   };
-  vm.runInContext(source, ctx);
+  runExtractedApps(ctx);
   const frames = ctx.AISystem6AppFrames;
   await frames.ensure("game");
   test.assert(createdWith[0].statusClass === "openttd-details-bar extracted-app-status" && /data-extracted-status/.test(createdWith[0].statusHtml), "a manifest statusClass gives the window its details bar, with the generic class the desk styles");
@@ -434,7 +440,7 @@ installTrBridge(ctx);;
 // Capability wake: hold and release on the same ready / suspend / resume /
 // dispose edges, balanced per window, never without the capability.
 {
-  const source = readFileSync(join(root, "apps", "desktop", "app", "features", "extracted-apps.js"), "utf8");
+  const source = readSource(join(root, "apps", "desktop", "app", "features", "extracted-apps.js"), "utf8");
   const observers = new Map();
   const wakeHarness = (windowName, capabilities, { failBeforeReady = false } = {}) => {
     const wakeLog = [];
@@ -504,7 +510,7 @@ installTrBridge(ctx);;
         };
       },
     };
-    vm.runInContext(source, ctx);
+    runExtractedApps(ctx);
     return { frames: ctx.AISystem6AppFrames, win, wakeLog, holders, fire: () => observers.get(win)?.() };
   };
 
@@ -592,7 +598,7 @@ installTrBridge(twin);;
       };
     },
   };
-  vm.runInContext(source, twin);
+  runExtractedApps(twin);
   await twin.AISystem6AppFrames.ensure("wakeA");
   await twin.AISystem6AppFrames.ensure("wakeB");
   winA.classes.delete("is-hidden"); observers.get(winA)?.();
@@ -620,7 +626,7 @@ installTrBridge(twin);;
 // window.open launch: a sibling already open hears launch.changed (plan 5.5);
 // first-open puts launch on welcome; a failed open clears the pending launch.
 {
-  const source = readFileSync(join(root, "apps", "desktop", "app", "features", "extracted-apps.js"), "utf8");
+  const source = readSource(join(root, "apps", "desktop", "app", "features", "extracted-apps.js"), "utf8");
   const launches = [];
   const welcomes = [];
   let openFromBonsai = null;
@@ -730,7 +736,7 @@ installTrBridge(ctx);;
       return session;
     },
   };
-  vm.runInContext(source, ctx);
+  runExtractedApps(ctx);
   test.assert(ctx.AISystem6AppFrames.legacySources["bonsai-city"]["joyride:letters-queue"]
     && !ctx.AISystem6AppFrames.legacySources["bonsai-city"]["joyride:letters"],
     "LEGACY_SOURCES for bonsai-city maps ai-system6-joyride-letters to joyride:letters-queue only");
@@ -797,7 +803,7 @@ installTrBridge(ctx);;
 
 // legacyImport is copy-once across both tables: sources then stores, one `_import`.
 {
-  const appsSource = readFileSync(join(root, "apps", "desktop", "app", "features", "extracted-apps.js"), "utf8");
+  const appsSource = readSource(join(root, "apps", "desktop", "app", "features", "extracted-apps.js"), "utf8");
   const databases = new Map();
   const keyOf = (key) => JSON.stringify(key);
   const compare = (a, b) => {
@@ -909,7 +915,7 @@ installTrBridge(ctx);;
   };
   runAppBridgeHost(ctx);
 
-  vm.runInContext(appsSource, ctx);
+  runExtractedApps(ctx);
   const tables = ctx.AISystem6AppFrames;
   test.assert(Boolean(tables.legacySources["bonsai-city"]) && !("legacyStores" in tables),
     "the host exposes the real LEGACY_SOURCES table and carries no legacy store copy");
@@ -933,7 +939,7 @@ installTrBridge(ctx);;
 
 // Manifest `services` list is handed to the bridge host on attach (plan 3.8).
 {
-  const source = readFileSync(join(root, "apps", "desktop", "app", "features", "extracted-apps.js"), "utf8");
+  const source = readSource(join(root, "apps", "desktop", "app", "features", "extracted-apps.js"), "utf8");
   const element = (tag = "div") => {
     const el = {
       tag, children: [], parent: null, attrs: {}, classes: new Set(),
@@ -1007,7 +1013,7 @@ installTrBridge(ctx);;
       };
     },
   };
-  vm.runInContext(source, ctx);
+  runExtractedApps(ctx);
   await ctx.AISystem6AppFrames.ensure("meme");
   win.classes.delete("is-hidden");
   observer?.();
@@ -1027,8 +1033,8 @@ installTrBridge(ctx);;
 // current. Its manifest marks the three View rows checkable, and the host draws
 // a check only where the frame's last menu.state put one.
 {
-  const source = readFileSync(join(root, "apps", "desktop", "app", "features", "extracted-apps.js"), "utf8");
-  const manifest = JSON.parse(readFileSync(join(root, "apps", "desktop", "apps", "cmf-studio", "app.manifest.json"), "utf8"));
+  const source = readSource(join(root, "apps", "desktop", "app", "features", "extracted-apps.js"), "utf8");
+  const manifest = JSON.parse(readSource(join(root, "apps", "desktop", "apps", "cmf-studio", "app.manifest.json"), "utf8"));
   const viewRows = manifest.windows[0].menus.flatMap((menu) => menu.items || []).filter((item) => item.checkable).map((item) => item.action);
   test.assert(JSON.stringify(viewRows) === JSON.stringify(["cmf-view-front", "cmf-view-back", "cmf-view-side"]), "CMF Studio's manifest marks its three View rows checkable");
   const element = () => {
@@ -1064,7 +1070,7 @@ installTrBridge(ctx);;
       commandChecked: (action) => menuCache.checked[action] === true, command: async () => ({ handled: true }),
     }),
   };
-  vm.runInContext(source, ctx);
+  runExtractedApps(ctx);
   await ctx.AISystem6AppFrames.ensure("cmfStudio");
   win.classes.delete("is-hidden");
   shown();

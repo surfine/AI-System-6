@@ -50,16 +50,19 @@ try {
   await createProject(page);
 
   // ---- Soundscape ----
+  // Soundscape is an extracted app: its buttons live in the window's frame, and
+  // the desk's player opens the file picker on the page.
   await openWindow(page, "soundscape");
+  const app = page.frameLocator('[data-window="soundscape"] iframe');
   const chooser = page.waitForEvent("filechooser");
-  await page.locator("#soundscape-choose-local").click();
+  await app.locator(".ss-sources .ss-btn", { hasText: /Choose Music|选择本地音乐/ }).click();
   await (await chooser).setFiles({ name: "tone.wav", mimeType: "audio/wav", buffer: wavBytes() });
   await page.waitForFunction(() => window.__audios.some((a) => a.src.startsWith("blob:") && !a.paused && a.currentTime > 0.05), undefined, { timeout: 15_000 });
   check(true, "soundscape: the browser's audio element plays the chosen file");
   check(await page.evaluate(() => navigator.mediaSession.playbackState) === "playing", "soundscape: the media session says playing");
-  await page.locator("#soundscape-toggle-play").click();
+  await app.locator(".ss-play").click();
   await page.waitForFunction(() => window.__audios.some((a) => a.src.startsWith("blob:") && a.paused), undefined, { timeout: 5_000 });
-  const paused = await page.evaluate(() => ({ session: navigator.mediaSession.playbackState, status: document.querySelector("#soundscape-status")?.textContent }));
+  const paused = await page.evaluate(() => ({ session: navigator.mediaSession.playbackState }));
   check(paused.session === "paused", "soundscape: pausing pauses the audio element and the media session");
   await page.evaluate(() => window.AISystem6WindowManager.closeWindow("soundscape", true));
   check(await page.locator('[data-window="soundscape"]').evaluate((el) => el.classList.contains("is-hidden")), "soundscape: the window closes");

@@ -674,7 +674,7 @@
         "t"
       ],
       "scan": [
-        "packages/desk-islands/src"
+        "apps/desktop/app/windows"
       ],
       "budget": 0,
       "done": true
@@ -682,7 +682,7 @@
     {
       "id": "app-bridge-host",
       "namespace": "AISystem6AppBridgeHost",
-      "file": "packages/desk-islands/src/windows/app-bridge-host/host.ts",
+      "file": "apps/desktop/app/windows/windows/app-bridge-host/host.ts",
       "legacy": [],
       "budget": 0,
       "done": true

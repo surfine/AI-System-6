@@ -1,5 +1,5 @@
 // ClioWrite's chrome around the document, run on the shipped bundle (the
-// Preact views in packages/desk-islands/src/windows/clio-write/view.tsx): the
+// Preact views in apps/desktop/app/windows/windows/clio-write/view.tsx): the
 // pop-up labels, the page strip's two buttons, a pop-up row's reason, the
 // first-save list's keys and choice, and the 字体 panel and note. The document
 // itself (the Quire layout root and its composition path) is not drawn by these

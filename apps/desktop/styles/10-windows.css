@@ -3745,7 +3745,8 @@ button.btn {
       empty box that cannot widen the button or move its label.
 
    The glyph itself is a token: an appearance that marks its buttons sets
-   --btn-default-return-mark, and this rule never learns which appearance did. */
+   --btn-default-return-mark (a glyph or a picture) and, for a picture, its
+   strength, and this rule never learns which appearance did. */
 dialog[data-enter-default-wired="true"] .btn.default:not([data-loading="true"])::after {
   content: var(--btn-default-return-mark, "");
   position: absolute;
@@ -3754,7 +3755,7 @@ dialog[data-enter-default-wired="true"] .btn.default:not([data-loading="true"]):
   transform: translateY(-50%);
   font-size: 0.85em;
   line-height: 1;
-  opacity: 0.8;
+  opacity: var(--btn-default-return-mark-opacity);
   pointer-events: none;
 }
 

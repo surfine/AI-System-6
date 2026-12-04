@@ -1,4 +1,4 @@
-// A window moved into packages/desk-islands/src installs its names on window
+// A window moved into apps/desktop/app/windows installs its names on window
 // (Object.assign(window, <the window's object>)). The desk is one concatenated
 // classic script, so a classic module that still declares the same top-level
 // name is hoisted, then silently replaced by the island: two owners, one of
@@ -7,6 +7,7 @@
 // module under apps/desktop still declares it.
 
 import { readdirSync, readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { join, relative } from "node:path";
 import { transformSync } from "esbuild";
 import {
@@ -31,8 +32,8 @@ function walk(directory, pattern, skip = []) {
 }
 
 const installed = new Map();
-for (const path of walk(join(root, "packages", "desk-islands", "src"), /\.tsx?$/)) {
-  const code = transformSync(readFileSync(path, "utf8"), {
+for (const path of walk(join(root, "apps", "desktop", "app", "windows"), /\.tsx?$/)) {
+  const code = transformSync(readSource(path, "utf8"), {
     loader: path.endsWith(".tsx") ? "tsx" : "ts",
     jsx: "transform",
     jsxFactory: "h",
@@ -78,7 +79,7 @@ const classicFiles = [
 ];
 const collisions = [];
 for (const path of classicFiles) {
-  const ast = parseJsSource(readFileSync(path, "utf8"));
+  const ast = parseJsSource(readSource(path, "utf8"));
   for (const statement of ast.body) {
     const names = [];
     if (statement.type === "FunctionDeclaration") names.push(statement.id.name);

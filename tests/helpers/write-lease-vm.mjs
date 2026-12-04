@@ -3,11 +3,11 @@
 
 import vm from "node:vm";
 import { webcrypto } from "node:crypto";
-import { read } from "./feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "./esm-desk-host.mjs";
 import { installDeskStateBridge } from "./desk-state-bridge.mjs";
 import { installTrBridge } from "./i18n-bridge.mjs";
 
-const leaseSource = read("app/core/write-lease.js");
+const leaseSource = await compileDeskStubbedIife("app/core/write-lease.ts");
 
 export function createWriteLeaseInstance(storage, options = {}) {
   const windowStub = {

@@ -6,10 +6,10 @@
 // The model is the one thing replaced: `runWritingTask`, the writing agent's entry, is a recorder the
 // test settles by hand (resolve with a reply, fail, or let the pad abort it through its signal), and
 // `fetchModelPayload` refuses, so a pad that went around the agent would show.
-import { createAppBootVm } from "./app-boot-vm.mjs";
+import { createAppBoot } from "./app-boot.mjs";
 
 export async function bootSideAskPadDesk() {
-  const vm = createAppBootVm();
+  const vm = await createAppBoot();
   await vm.settleBoot();
   await vm.run("windowRegistry.sideAskPad.lazy.ensure()");
   await vm.settleBoot();

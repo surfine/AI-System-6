@@ -10,6 +10,7 @@
 import { createHash, webcrypto } from "node:crypto";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
 import vm from "node:vm";
 import { admissionRows, admittedApplicationGroup, createFeatureTest, desktopRoot, exists, read, readAppSurface, windowApp } from "../helpers/feature-test-harness.mjs";
@@ -129,7 +130,7 @@ if (enginePresent) {
     "apps/desktop/apps/doom/chocolate-doom.wasm",
   ]) test.assertFile(asset, `${asset} exists`);
   const wasmPath = join(desktopRoot, "apps/doom/chocolate-doom.wasm");
-  const wasmHeader = readFileSync(wasmPath).subarray(0, 4).toString("hex");
+  const wasmHeader = readSource(wasmPath).subarray(0, 4).toString("hex");
   test.assert(wasmHeader === "0061736d", "the engine asset has the WebAssembly magic header");
   test.assert(statSync(wasmPath).size > 1_000_000, "the engine asset is a substantive build, not a placeholder");
 } else if (snapshotManifest) {

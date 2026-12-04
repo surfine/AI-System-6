@@ -26,7 +26,7 @@
 //
 // Break either half and a named assertion below goes red.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("drafting-ownership");
@@ -35,7 +35,7 @@ const OUTLINE = "# Paper\n\n## Alpha\n\nalpha body\n\n## Beta\n\nbeta body\n";
 
 // One seeded project, in the drafting phase, with section one selected.
 async function draftingDesk() {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   vmw.run(`
     isProjectMounted = true;
     projects.length = 0;

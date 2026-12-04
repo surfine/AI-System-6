@@ -42,8 +42,8 @@ const lightRepaint = () => {
   clioStageSyncDeckHealth(); drawn.health = size();
   clioStageRefreshRail(); drawn.rail = document.querySelectorAll('[data-window="clioStage"] .clio-stage-rail *').length || size();
   clioStageSyncEditControls(); drawn.editControls = size();
-  refreshAskBars(); drawn.askBar = size();
-  updateMenuState(); drawn.menus = size();
+  // The menu-state pass ends in refreshAskBars (module code since stack plan M1).
+  updateMenuState(); drawn.askBar = size();
   // The session's typing-pause commit (600 ms after an input event) lands
   // while the composition is still open: let it run.
   return new Promise((resolve) => setTimeout(() => resolve(drawn), 900));
@@ -101,7 +101,7 @@ await runContract("ime-clio-stage", async (harness) => {
     },
   });
 
-  await page.evaluate(() => { clioStageEndSession(); refreshAskBars(); });
+  await page.evaluate(() => { clioStageEndSession(); updateMenuState(); });
   report.check(await page.evaluate(() => !document.querySelector("#clio-stage-question").disabled), "an open deck enables the ask field");
   await composeThroughRepaint(harness, {
     label: "ask field",
@@ -113,7 +113,7 @@ await runContract("ime-clio-stage", async (harness) => {
       for (const mode of ["source", "document", "cue", "slide"]) { setClioStageMode(mode); drawn[mode] = size(); }
       showClioStageSlide(1); showClioStageSlide(0); drawn.slides = size();
       refitClioStage(); syncClioStageControls(); clioStageSyncDeckHealth(); clioStageRefreshRail(); clioStageSyncEditControls(); drawn.chrome = size();
-      refreshAskBars(); updateMenuState(); drawn.askBar = size();
+      updateMenuState(); drawn.askBar = size();
       await window.AISystem6WindowManager.openWindow("clioStage"); drawn.reattached = size();
       return drawn;
     },

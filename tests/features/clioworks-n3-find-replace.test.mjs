@@ -26,13 +26,14 @@
 import vm from "node:vm";
 import AdmZip from "adm-zip";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
 import { changedParts } from "../../tooling/clioworks-r1-corpus.mjs";
 
 const test = createFeatureTest("clioworks-n3-find-replace");
 const ENGINE = "app/vendor/clioworks-v3/find-replace.js";
-const fixture = (p) => new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/" + p)));
+const fixture = (p) => new Uint8Array(readSource(resolveProjectPath("tests/fixtures/" + p)));
 
 function session(adapterFile, globalName) {
   const ctx = makeContext();

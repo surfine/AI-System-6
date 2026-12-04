@@ -29,6 +29,7 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 import { lazyStyleBundles, styleRuntimePaths } from "../../tooling/style-manifest.mjs";
 import { SHOWCASE_THEMES, WIDTHS } from "../appearance-snapshot-manifest.mjs";
 
@@ -43,7 +44,7 @@ const test = createFeatureTest("editor-ink-visible");
 // descriptor on the instance. A shim that stores `value` as a plain data
 // property makes the guard a silent no-op and the test green for the wrong
 // reason, so this DOM reproduces the prototype accessor instead.
-function createEditorDom() {
+async function createEditorDom() {
   const frames = [];
 
   class Element {
@@ -168,10 +169,10 @@ function createEditorDom() {
   context.globalThis = context;
   vm.createContext(context)
 installTrBridge(context);;
-  vm.runInContext(
-    `${read("app/core/input-guard.js")}\n;\n${read("app/core/markdown-editor.js")}`,
-    context,
-  );
+  // The real modules; the desk names they import from other modules are this world's globals, and the
+  // desk's one publisher is a plain copy onto the global.
+  context.exposeDeskGlobals = (surface) => Object.defineProperties(context, Object.getOwnPropertyDescriptors(surface));
+  vm.runInContext(await compileDeskStubbedIife(["app/core/input-guard.ts", "app/core/markdown-editor.ts"]), context);
 
   const flush = () => {
     // paint() clears its own frame handle, so one drain is enough per beat.
@@ -182,7 +183,7 @@ installTrBridge(context);;
   return { context, body, flush, Element, HTMLTextAreaElement };
 }
 
-const dom = createEditorDom();
+const dom = await createEditorDom();
 const pane = new dom.Element("div");
 dom.body.append(pane);
 const textarea = new dom.HTMLTextAreaElement("textarea");

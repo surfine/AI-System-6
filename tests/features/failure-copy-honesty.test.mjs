@@ -27,12 +27,13 @@
 //    Both must now surface the failure instead.
 
 import { readFileSync } from "node:fs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { readSource } from "../helpers/desk-source.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("failure-copy-honesty");
 
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 const ctx = vmw.context;
 
 // Sanity: prove the harness actually loaded the real app.
@@ -73,13 +74,13 @@ test.assert(ctx.friendlyErrorDetail({ message: humanMessage }) === humanMessage,
 // raw English under zh, and must not be misread as a generic connection error.
 ctx.currentLanguage = "en";
 const budgetEn = ctx.friendlyErrorDetail({
-  message: "Final chat payload exceeds context budget: 20436 > 8192 (conservative-utf8-bytes-v1)",
+  message: "Final chat payload exceeds context budget: 20436 > 8192 (conservative-chars-v2)",
   code: "context-budget-exceeded",
 });
 test.assert(/context/i.test(budgetEn) && !/connection did not respond/i.test(budgetEn), `EN context-budget detail names context (got "${budgetEn}")`);
 ctx.currentLanguage = "zh";
 const budgetZh = ctx.friendlyErrorDetail({
-  message: "Final chat payload exceeds context budget: 20436 > 8192 (conservative-utf8-bytes-v1)",
+  message: "Final chat payload exceeds context budget: 20436 > 8192 (conservative-chars-v2)",
   code: "context-budget-exceeded",
 });
 test.assert(/上下文/.test(budgetZh) && !budgetZh.includes("Final chat payload"), `ZH context-budget detail is localized (got "${budgetZh}")`);
@@ -134,8 +135,8 @@ ctx.currentLanguage = "zh";
 // a model refusal, which made census see silence + console.error. Both paths
 // must keep the receipt when reportedFailure is set.
 {
-  const writingFlow = readFileSync(new URL("../../apps/desktop/app/features/writing-flow.js", import.meta.url), "utf8");
-  const outlineClaim = readFileSync(new URL("../../apps/desktop/app/features/outline-claim.js", import.meta.url), "utf8");
+  const writingFlow = readSource(new URL("../../apps/desktop/app/features/writing-flow.js", import.meta.url), "utf8");
+  const outlineClaim = readSource(new URL("../../apps/desktop/app/features/outline-claim.js", import.meta.url), "utf8");
   test.assertIncludes(writingFlow, "let reportedFailure = false", "AI Draft tracks whether a model refusal was already reported");
   test.assertIncludes(writingFlow, "if (!reportedFailure) clearStatus()", "AI Draft does not wipe an honest failure receipt");
   test.assertNotIncludes(writingFlow, 'console.error("Drafting failed"', "AI Draft does not console.error expected model refusals");
@@ -146,7 +147,7 @@ ctx.currentLanguage = "zh";
 
 // --- 3. a held thought is only reported caught when the desk can keep it ---
 {
-  const heldPlaceSource = readFileSync(new URL("../../apps/desktop/app/core/held-place.js", import.meta.url), "utf8");
+  const heldPlaceSource = readSource(new URL("../../apps/desktop/app/core/held-place.js", import.meta.url), "utf8");
   test.assertIncludes(
     heldPlaceSource,
     'setStatus(tr(deskPersistenceWritable ? "held_thought_caught" : "held_thought_save_failed", position.title));',

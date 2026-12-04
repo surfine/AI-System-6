@@ -1,14 +1,14 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("theme-icon-additions");
 const sandbox = { window: {}, document: { body: null, querySelectorAll: () => [] } };
 vm.createContext(sandbox)
 installTrBridge(sandbox);;
-vm.runInContext(read("app/core/theme-registry.js"), sandbox);
-vm.runInContext(read("app/core/system-icons.js"), sandbox);
+vm.runInContext(await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/core/theme-registry.js", "app/core/system-icons.ts"]), sandbox);
 const api = sandbox.window.AISystem6Theme;
 const svg = (id, size = 32) => sandbox.systemIconSvg(id, { modernSourceSize: size, platinumSourceSize: size, sourceSize: size });
 const select = (id) => api.applyTheme(id, { announce: false, persist: false, experimental: id === "nextstep" });
@@ -51,7 +51,7 @@ test.assertNotIncludes(item.innerHTML, "nextstep/icons/", "restoring Classic rem
 // The inspector's own artOf() now lives in the TypeScript window. Run the
 // window through the desk's real lazy loader and call the installed helper;
 // the authoring table it reads is the boot VM's real one.
-const labApp = createAppBootVm();
+const labApp = await createAppBoot();
 await labApp.settleBoot();
 await labApp.run("AISystem6LazyLoader.ensureThemeLabModule()");
 await labApp.run('window.AISystem6WindowManager.openWindow("themeLab")');

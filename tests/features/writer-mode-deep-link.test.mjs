@@ -13,12 +13,12 @@
 // front of the handler, so the test runs the real handler,
 // applyBootLaunchIntent, itself, after loading the launch-intent module the
 // way boot does. What is asserted is the desk the writer gets.
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("writer-mode-deep-link");
 
-const desk = createAppBootVm({ location: { href: "http://localhost/?tour=writing", reload: () => {}, search: "?tour=writing" } });
+const desk = await createAppBoot({ location: { href: "http://localhost/?tour=writing", reload: () => {}, search: "?tour=writing" } });
 await desk.settleBoot();
 const shownWindows = () => JSON.parse(desk.run('JSON.stringify([...document.querySelectorAll(".window:not(.is-hidden)")].map((element) => element.dataset.window))'));
 

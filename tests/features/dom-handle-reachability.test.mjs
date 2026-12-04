@@ -20,8 +20,9 @@
 // writes it into markup (a module-built window creates its own controls).
 
 import { readFileSync, readdirSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, parseJsSource, forEachAstChild, read, root } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("dom-handle-reachability");
@@ -46,7 +47,7 @@ const html = read("index.html");
 // by a module into markup it builds.
 const creatableIds = new Set([...html.matchAll(/id="([^"]+)"/g)].map((match) => match[1]));
 for (const file of moduleFiles) {
-  const source = readFileSync(file, "utf8");
+  const source = readSource(file, "utf8");
   for (const match of source.matchAll(/id=\\?["'`]([A-Za-z0-9_-]+)/g)) creatableIds.add(match[1]);
   for (const match of source.matchAll(/\.id\s*=\s*["'`]([A-Za-z0-9_-]+)/g)) creatableIds.add(match[1]);
   for (const match of source.matchAll(/setAttribute\(\s*["']id["']\s*,\s*["'`]([A-Za-z0-9_-]+)/g)) creatableIds.add(match[1]);
@@ -65,7 +66,7 @@ const declarationCounts = new Map();
 const countName = (name) => declarationCounts.set(name, (declarationCounts.get(name) || 0) + 1);
 const parsedFiles = new Map();
 for (const file of moduleFiles) {
-  const source = readFileSync(file, "utf8");
+  const source = readSource(file, "utf8");
   let ast;
   try {
     ast = parseJsSource(source);
@@ -160,7 +161,7 @@ function identifiersIn(node) {
 
 const unguarded = [];
 for (const file of moduleFiles) {
-  const source = readFileSync(file, "utf8");
+  const source = readSource(file, "utf8");
   // Cheap skip: a file that never names one of the handles cannot use one.
   if (![...nullHandles.keys()].some((name) => source.includes(name))) continue;
   let ast;
@@ -214,7 +215,7 @@ test.assert(
 // properties of the global object, so they cannot be read from outside — the
 // id is what can be asked, and it is the same claim.)
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   const found = [];
   for (const [name, at] of nullHandles) {
     if (vmw.context.document.querySelector(`#${at.id}`)) found.push(`${name} (#${at.id})`);

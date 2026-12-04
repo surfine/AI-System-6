@@ -7,6 +7,7 @@ import { spawn } from "node:child_process";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readSource, sourceExists } from "../helpers/desk-source.mjs";
 import http from "node:http";
 import net from "node:net";
 import { tmpdir } from "node:os";
@@ -14,6 +15,7 @@ import { join } from "node:path";
 import vm from "node:vm";
 
 import { createFeatureTest, read, root, readAppBuild } from "../helpers/feature-test-harness.mjs";
+import { deskModuleScript } from "../helpers/desk-source.mjs";
 import { fixturePack } from "../helpers/aaron-blog-rag-fixture.mjs";
 
 const test = createFeatureTest("aaron-blog-sideask-grounding");
@@ -78,13 +80,18 @@ function writePack(dir, { tamper = false } = {}) {
   writeFileSync(join(dir, "manifest.json"), JSON.stringify({ schema: 1, contentHash: "fixture", rag: { schema: 1, path: "rag.json", sha256 } }));
 }
 
+// The runtime and the adapter as scripts for a bare vm: each module's own
+// code, its desk imports (tr, the window-manager helpers) read from the sandbox.
+const blogRagRuntimeScript = await deskModuleScript("app/shared/blog-rag-runtime.js");
+const groundingScript = await deskModuleScript("app/core/aaron-blog-grounding.js");
 function loadAdapter() {
   const sandbox = { window: {}, URLSearchParams };
   vm.createContext(sandbox)
 installTrBridge(sandbox);;
   // The reader loads the runtime first; the adapter's rules and citation URLs come from it.
-  vm.runInContext(read("app/shared/blog-rag-runtime.js"), sandbox);
-  vm.runInContext(read("app/core/aaron-blog-grounding.js"), sandbox);
+  vm.runInContext(blogRagRuntimeScript, sandbox);
+  // The adapter imports tr and the window-manager helpers; they are read from this sandbox.
+  vm.runInContext(groundingScript, sandbox);
   return sandbox.window.AISystem6AaronBlogGrounding;
 }
 
@@ -92,14 +99,18 @@ installTrBridge(sandbox);;
 const chatSource = read("app/core/chat-messages.js");
 test.assert(chatSource.includes("window.AISystem6SideAskAnchors?.[id]") && chatSource.includes("await anchorHook()?.prepare(userText, requestAbortController.signal)"), "SideAsk prepares the registered anchor's evidence for the current question");
 test.assert(chatSource.includes("...(anchorGrounding?.sources || [])") && chatSource.includes("hook.context(currentLanguage)"), "the reply grounding and the prompt context both read the anchor's per-question evidence");
-test.assert(chatSource.includes("window.AISystem6SideAskAnchors?.[source?.kind]") && chatSource.includes("anchor.reveal(source)"), "a chip of a registered kind routes back to its app");
+test.assert(chatSource.includes("window.AISystem6SideAskAnchors?.[String(source?.kind)]") && chatSource.includes("anchor.reveal(source)"), "a chip of a registered kind routes back to its app");
 const windowManager = read("app/core/window-manager.js");
 test.assert(windowManager.includes('aaronBlog: "aaronBlog"') && windowManager.includes("window.AISystem6SideAskAnchors?.[appId]"), "the pair focuses and names 潮汐信笺");
 const adapterSource = read("app/core/aaron-blog-grounding.js");
 test.assert(adapterSource.includes("window.AISystem6SideAskAnchors = Object.assign(") && adapterSource.includes("aaronBlog: Object.freeze({"), "the adapter registers 潮汐信笺 as an anchor");
 const manifest = await import("../../tooling/runtime-manifest.mjs");
-const bootPaths = [...manifest.appModulePaths, ...manifest.lazyRuntimePaths];
-test.assert(!bootPaths.includes("app/shared/blog-rag-runtime.js") && !bootPaths.includes("app/core/aaron-blog-grounding.js"), "runtime and adapter cost the boot floppy nothing; the reader loads them");
+// Both are lazy desk modules (one chunk each, named in lazyRuntimePaths so the
+// host's path load resolves through the lazy table); neither is in the eager boot list.
+test.assert(
+  !manifest.appModulePaths.includes("app/shared/blog-rag-runtime.js") && !manifest.appModulePaths.includes("app/core/aaron-blog-grounding.js")
+    && manifest.lazyRuntimePaths.includes("app/shared/blog-rag-runtime.js") && manifest.lazyRuntimePaths.includes("app/core/aaron-blog-grounding.js"),
+  "runtime and adapter cost the boot floppy nothing; the reader loads them");
 // The reader is an extracted app, so the host (not the frame) loads the runtime
 // and the adapter beside its window, and reaches it only through the bridge.
 const hostSource = read("app/features/extracted-apps.js");
@@ -113,16 +124,16 @@ test.assert(reader.includes('"data-blog-ask":`post`') && reader.includes('"data-
 test.assert(reader.includes("querySelectorAll(`.is-cited`)") && reader.includes("classList.remove(`is-cited`)") && /\w+\(this,`rag`,\{force:!0\}\)/.test(reader) && reader.includes("`pack:${"),
   "the reader marks a cited paragraph and keeps the index for offline questions under pack:rag");
 test.assert(reader.includes("call(`intent.dispatch`,{intent:`ask`,appId:`sideAsk`,source:") && !reader.includes("arrangeWindowAssistantSplit"), "the reader asks through the assistant dispatch; pairing the windows is the host's");
-test.assert(adapterSource.includes("session.deliverIntent({ intent: \"reveal\"") && adapterSource.includes("ask: async (source = {}"),
+test.assert(adapterSource.includes("session.deliverIntent({ intent: \"reveal\"") && /\bask: async \(\s*source\b/.test(adapterSource),
   "the adapter delivers reveal to the app and answers its ask, pairing the windows on the desk");
 test.assert(adapterSource.includes('readPack("tidal-letters", "pack:rag")'), "the offline index is read from the reader's bridge state, where the app keeps it");
 test.assert(!/clio-basis-chip|message-grounding/.test(readAppBuild("tidal-letters", "css")), "chips keep ClioTalk's own styles; the reader adds no chip CSS");
 
 // ---- The blog's own build, when present ------------------------------------
 const distAi6 = join(root, "internal/design-proposals/aaronlau-me/dist/ai6");
-if (existsSync(join(distAi6, "rag.json")) && existsSync(join(distAi6, "manifest.json"))) {
-  const text = readFileSync(join(distAi6, "rag.json"), "utf8");
-  const manifest = JSON.parse(readFileSync(join(distAi6, "manifest.json"), "utf8"));
+if (sourceExists(join(distAi6, "rag.json")) && sourceExists(join(distAi6, "manifest.json"))) {
+  const text = readSource(join(distAi6, "rag.json"), "utf8");
+  const manifest = JSON.parse(readSource(join(distAi6, "manifest.json"), "utf8"));
   test.assert(createHash("sha256").update(text).digest("hex") === manifest.rag?.sha256, "the built pack matches the SHA-256 its manifest names");
   const pack = JSON.parse(text);
   test.assert(pack.chunks.length > 1000 && pack.chunks.every((chunk) => Number.isInteger(chunk.p)), `the built pack is chunked by block (${pack.chunks.length} chunks)`);
@@ -161,7 +172,7 @@ if (port) {
     test.assert(none.results.length === 0 && adapter.toSideAskContext("特斯拉", none.results).includes("博客里没有写过"), "a question the blog never covered gets the no-evidence instruction");
     const served = await request(port, "/api/aaron-blog/rag");
     test.assert(served.status === 200 && JSON.parse(served.body).kind === "aaronlau-rag", "the reader can fetch the same verified index for offline use");
-    test.assert(existsSync(join(cacheDir, "rag.json")), "the verified index is kept on disk");
+    test.assert(sourceExists(join(cacheDir, "rag.json")), "the verified index is kept on disk");
   } finally {
     await stopServer(server.child);
   }

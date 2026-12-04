@@ -178,8 +178,8 @@ try {
 
 // --- the desk side ----------------------------------------------------------
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   vmw.run('cloudConfig = { provider: "claude-subscription", model: "default", active: true, baseUrl: "subscription-cli://claude" };');
   test.assert(vmw.run("cloudCredentialReady()") === true && vmw.run("cloudCredentialMode()") === "subscription", "a subscription provider is ready without any key on this Mac");
   vmw.run('document.documentElement.dataset.deploymentProfile = "public";');
@@ -191,7 +191,8 @@ try {
   // model-user-errors.js loads with the rest of the desk; run it alone here.
   const vm = await import("node:vm");
   const sandbox = { window: {}, console };
-  vm.runInNewContext(read("app/core/model-user-errors.js"), sandbox);
+  const { compileDeskStubbedIife } = await import("../helpers/esm-desk-host.mjs");
+  vm.runInNewContext(await compileDeskStubbedIife("app/core/model-user-errors.ts"), sandbox);
   const errors = sandbox.window.AISystem6ModelUserErrors;
   const classify = (code) => errors.classify(Object.assign(new Error(`${code}: Cloud API returned 401`), { code, status: 401 }), { kind: "cloud" });
   test.assert(classify("subscription_cli_auth") === "subscriptionUnavailable", "a signed-out CLI reads as a switch prompt, not a bad key");

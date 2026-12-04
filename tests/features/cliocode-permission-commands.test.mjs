@@ -310,8 +310,8 @@ function handler(mode, answers = [], extra = {}) {
 // requestAnimationFrame is a real asynchronous one here (the harness's runs the
 // callback inline, which pins ClioCode's repaint frame).
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   const cardTexts = JSON.parse(await vmw.run(`(async () => {
     window.requestAnimationFrame = (callback) => { Promise.resolve().then(callback); return 1; };

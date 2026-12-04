@@ -7,69 +7,55 @@
 // fetch that refuses, which is exactly the "route not deployed yet" path the
 // product takes.
 
-import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { FakeElement, FakeText, buildShell } from "../helpers/wensi-fake-dom.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("wensi-b-behavior");
 
-// ---- A DOM stub just wide enough for the studio ---------------------------
-// dataset and data-* attributes interconvert (a Proxy on dataset), closest()
-// walks real parent links, and listeners are recorded so the contracts can
-// drive them. The element and text-node stubs live in
-// tests/helpers/wensi-fake-dom.mjs: innerHTML serializes a drawn tree, so
-// the list a component draws is asserted as markup.
+// ---- Boot the real desk and load the 文思泉涌 lazy studio ---------------------
+// The demo server is simulated by an API fetch that refuses, which is exactly
+// the "route not deployed yet" path the product takes.
 
-const shell = buildShell();
-const document = {
-  documentElement: { lang: "zh" },
-  createElement: (tagName) => new FakeElement(tagName),
-  createElementNS: (namespace, tagName) => new FakeElement(tagName, namespace),
-  createTextNode: (data) => new FakeText(data),
-  querySelector: (selector) => (shell.win.matches(selector) ? shell.win : shell.win.querySelector(selector)),
-};
-
-// The studio is the shipped lazy bundle, run the way the page loads it: the
-// islands runtime, the window's bundle, then the lazy module that installs it.
-// `window` is the context's own global object, as in a browser.
-const context = vm.createContext({
-  document,
-  console,
-  // The studio's own demo client never touches the network; this refusal is
-  // for the /sites probe — the "lane C not deployed" path.
+const vmw = await createAppBoot({
   fetch: () => Promise.reject(new Error("unreachable")),
-  setTimeout,
-  clearTimeout,
 });
-context.window = context;
-for (const file of ["app/islands/desk-runtime.js", "app/islands/desk-wensi-quanyong.js", "app/features/wensi-quanyong.js"]) {
-  vm.runInContext(read(`apps/desktop/${file}`), context, { filename: file, timeout: 5000 });
-}
-const api = context.window.AISystem6WensiQuanyong;
+await vmw.settleBoot();
+vmw.document.documentElement.lang = "zh";
+globalThis.AISystem6ApiOrigin = Object.freeze({
+  ...globalThis.AISystem6ApiOrigin,
+  fetch: () => Promise.reject(new Error("unreachable")),
+});
+await vmw.window.AISystem6LazyLoader.ensureWensiQuanyongModule();
+const api = vmw.window.AISystem6WensiQuanyong;
+const win = vmw.windowElement("wensiQuanyong");
 
-function fire(selector, type, event) {
-  const node = shell.win.querySelector(selector);
-  if (!node) throw new Error(`stub DOM has no ${selector}`);
-  node.fire(type, event);
+function fire(selector, type, event = {}) {
+  const node = win.querySelector(selector);
+  if (!node) throw new Error(`DOM has no ${selector}`);
+  node.dispatchEvent({ type, target: node, ...event });
   return node;
 }
 
 // Delegated listeners live on a container; run them with the real target.
 function fireDelegated(containerSelector, type, target, event = {}) {
-  const container = shell.win.querySelector(containerSelector);
-  if (!container) throw new Error(`stub DOM has no ${containerSelector}`);
-  for (const handler of container.listeners.get(type) || []) handler({ target, ...event });
+  const container = win.querySelector(containerSelector);
+  if (!container) throw new Error(`DOM has no ${containerSelector}`);
+  container.dispatchEvent({ type, target, ...event });
   return container;
 }
 
+// The library is drawn as a tree (a Preact view), so it is read as the text
+// a person sees in it, not as a markup string.
+function listText() {
+  return win.querySelector("[data-wensi-list]").textContent;
+}
+
 function inspectorChildren() {
-  return shell.win.querySelectorAll(".wensi-fields .wensi-field");
+  return win.querySelectorAll(".wensi-fields .wensi-field");
 }
 
 function fieldControlOf(key) {
-  return shell.win.querySelector(`[data-wensi-field="${key}"]`);
+  return win.querySelector(`[data-wensi-field="${key}"]`);
 }
 
 // ---- Pure helpers ---------------------------------------------------------
@@ -145,13 +131,29 @@ test.assert(api.newArticleFilename(site, "daily", { date: "2026-03-04", slug: ""
 
 // ---- The window: demo fallback, three panes -------------------------------
 
+// Without a focus-mode interface the focus button hides. The booted desk has
+// those interfaces (the writing editor, wireup's focus cycle, the Markdown
+// editor's own), so they step aside while the studio attaches.
+const focusInterfaces = ["AISystem6WritingEditor", "AISystem6WritingFocus", "mdeCycleFocusMode"]
+  .map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
+for (const [name] of focusInterfaces) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: undefined });
 api.attach();
-const win = shell.win;
+// The window's own parts, as index.html declares them.
+const shell = {
+  win,
+  title: win.querySelector("#wensi-quanyong-title"),
+  siteNode: win.querySelector("[data-wensi-site]"),
+  saveNode: win.querySelector("[data-wensi-save-state]"),
+};
 test.assert(!!win.querySelector(".wensi-shell"), "attach fills the stub shell with the three-pane studio");
 const shellNode = win.querySelector(".wensi-shell");
 test.assert(shellNode.children.length === 3, "the studio is library, writing surface, inspector");
 test.assert(win.querySelector(".wensi-editor-host [data-wensi-body]")?.id === "wensi-body", "the body textarea carries the Format-surface id");
 test.assert(win.querySelector("[data-wensi-focus]").hidden === true, "without a focus-mode interface the button hides (lane A lands it)");
+for (const [name, descriptor] of focusInterfaces) {
+  if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+  else delete globalThis[name];
+}
 
 await api.open();
 test.assert(api.state().demoMode === true, "a refusing server boots the studio into demo mode");
@@ -159,17 +161,17 @@ test.assert(api.state().siteId === "demo", "the demo site is selected");
 test.assert(shell.siteNode.textContent.includes("演示"), "the status bar says 演示 explicitly");
 test.assert(win.querySelector(".wensi-site-select").children[0].textContent === "Demo", "the site select lists the demo site");
 
-const listHtml = win.querySelector("[data-wensi-list]").innerHTML;
+const listHtml = listText();
 test.assert(listHtml.includes("日更") && listHtml.includes("笔记"), "the library groups by the description's content types");
 test.assert(listHtml.includes("把博客搬回本机的第一周") && listHtml.includes("定时发布为什么这么难") && listHtml.includes("写给未来自己的三行备忘"), "the three demo articles list");
 test.assert(listHtml.includes("草稿") && listHtml.includes("已发布"), "rows carry their derived status");
-test.assert(listHtml.includes("wensi-dirty"), "the dirty article shows its unsaved-push mark");
+test.assert(Boolean(win.querySelector("[data-wensi-list] .wensi-dirty")), "the dirty article shows its unsaved-push mark");
 
 // ---- Open, inspector, readonly, tags, URL preview -------------------------
 
 await api.openArticle("daily", "/demo/posts/2026-11-05-back-to-local-first-week.md");
 test.assert(win.querySelector(".wensi-editor-host [data-wensi-body]").value.startsWith("把博客搬回本机的第一周，最大的感受"), "opening an article puts its body in the writing surface");
-test.assert(shell.titleBar.children[0].textContent === "把博客搬回本机的第一周", "the window title follows the open article");
+test.assert(shell.title.textContent === "把博客搬回本机的第一周", "the window title follows the open article");
 test.assert(api.state().draft.status === "published" && Array.isArray(api.state().draft.opaqueKeys) && api.state().draft.opaqueKeys.includes("voice"), "the article payload's status and opaque keys ride the draft (lane C's shape)");
 test.assert(inspectorChildren().length === api.demoSite().contentTypes.daily.fields.length, "the inspector generates one row per described field");
 test.assert(fieldControlOf("voice").tagName === "OUTPUT", "a readonly field renders as read-only output, not an input");
@@ -208,7 +210,7 @@ test.assert(win.querySelector("[data-wensi-save-note]").textContent.includes("�
 await api.flushSave();
 test.assert(api.state().saveState === "saved" && api.state().dirty === false, "the pause saves and settles");
 test.assert(api.state().savedAt !== "", "the save note carries the time");
-test.assert(win.querySelector("[data-wensi-list]").innerHTML.includes("改过的标题"), "the library row follows the saved title");
+test.assert(listText().includes("改过的标题"), "the library row follows the saved title");
 test.assert([...win.querySelectorAll("[data-wensi-list] .wensi-row-title")].some((el) => el.textContent === "改过的标题"),
   "the row's title wears the wensi-row-title class the styles key on (P076: the renamed-class mutation used to survive)");
 
@@ -221,19 +223,19 @@ test.assert(Array.isArray(contested.warnings) && contested.warnings.length > 0, 
 
 const searchNode = win.querySelector("[data-wensi-search]");
 searchNode.value = "备忘";
-searchNode.fire("input");
-test.assert(win.querySelector("[data-wensi-list]").innerHTML.includes("三行备忘"), "search narrows the library");
-test.assert(!win.querySelector("[data-wensi-list]").innerHTML.includes("定时发布"), "the filtered-out group leaves the list");
+searchNode.dispatchEvent({ type: "input", target: searchNode });
+test.assert(listText().includes("三行备忘"), "search narrows the library");
+test.assert(!listText().includes("定时发布"), "the filtered-out group leaves the list");
 searchNode.value = "重建";
-searchNode.fire("input");
-test.assert(win.querySelector("[data-wensi-list]").innerHTML.includes("定时发布"), "search reaches the demo bodies");
+searchNode.dispatchEvent({ type: "input", target: searchNode });
+test.assert(listText().includes("定时发布"), "search reaches the demo bodies");
 searchNode.value = "";
-searchNode.fire("input");
+searchNode.dispatchEvent({ type: "input", target: searchNode });
 
 const draftFilter = win.querySelectorAll("[data-wensi-filter]").find((button) => button.getAttribute("data-wensi-filter") === "draft");
 fireDelegated(".wensi-filters", "click", draftFilter);
 test.assert(draftFilter.getAttribute("aria-pressed") === "true", "the pressed filter marks itself");
-test.assert(win.querySelector("[data-wensi-list]").innerHTML.includes("定时发布") && !win.querySelector("[data-wensi-list]").innerHTML.includes("把博客搬回本机的第一周"), "the draft filter holds only the held post");
+test.assert(listText().includes("定时发布") && !listText().includes("把博客搬回本机的第一周"), "the draft filter holds only the held post");
 fireDelegated(".wensi-filters", "click", win.querySelectorAll("[data-wensi-filter]").find((button) => button.getAttribute("data-wensi-filter") === "all"));
 
 // ---- Required-missing hint on a new draft ---------------------------------
@@ -254,7 +256,7 @@ const ruleName = api.newArticleFilename(site, "daily", { date: newMatter.date, s
 test.assert(api.state().draft.isNew === true && /^\d{4}-\d{2}-\d{2}-.+\.md$/.test(ruleName), "before its first save the draft is new and the storage rule names a dated file");
 await api.flushSave();
 test.assert(api.state().draft.isNew === false && api.state().draft.path === `/demo/posts/${ruleName}`, "the first save files the new draft under its storage rule");
-test.assert(win.querySelector("[data-wensi-list]").innerHTML.includes("借来的新稿"), "the saved new draft joins the library");
+test.assert(listText().includes("借来的新稿"), "the saved new draft joins the library");
 
 // ---- The publish door ------------------------------------------------------
 
@@ -267,5 +269,3 @@ await api.flushSave();
 test.assert(api.state().saveState === "saved", "the handover saves like any draft");
 
 test.finish();
-
-installTrBridge(context);

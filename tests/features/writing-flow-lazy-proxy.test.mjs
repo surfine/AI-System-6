@@ -12,11 +12,11 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 const test = createFeatureTest("writing-flow-lazy-proxy");
 const config = read("app/core/config.js");
 
-test.assertIncludes(config, "installLazyNamespaceProxy(name)", "the namespace proxy factory exists");
+test.assertMatches(config, /function installLazyNamespaceProxy\(name\s*\)/, "the namespace proxy factory exists");
 test.assertIncludes(config, 'installLazyNamespaceProxy("AISystem6WritingFlow")', "the writing flow namespace is the proxied one");
 
-const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-const vmw = createAppBootVm();
+const { createAppBoot } = await import("../helpers/app-boot.mjs");
+const vmw = await createAppBoot();
 await vmw.settleBoot();
 
 const before = await vmw.run(`(() => {

@@ -227,6 +227,29 @@ function humanizerModelInstruction(taskKind = "", messages = []) {
   return HUMANIZER_INSTRUCTION;
 }
 
+const COMPACT_HUMANIZER_INSTRUCTION = [
+  `${HUMANIZER_MARKER}: write concrete, plain prose and keep the writer's own voice.`,
+  "Language priority: explicit task language > source language > default language. Never force Taiwan phrasing from Traditional characters alone.",
+  "Preserve facts, uncertainty, attribution, quotes, code, links, numbers, and names (keep one consistent name per entity). Never invent experience or sources.",
+  "AI System 6 is a local-first desktop for writing, research, conversation, creative tools, and play — never an intelligent system framework or self-optimizing engine.",
+  "Avoid AI-flavored filler, inflated significance, rule-of-three padding, chatbot residue, decorative metaphors, performative casualness (别急/当然啦/所以啊), flip-flop framing (不是……而是/看似……实则), conclusion colons (核心是：/一句话总结：), and rotated synonyms.",
+  "Respect translation/review/extraction contracts first. Never mention this guardrail.",
+].join("\n");
+
+/**
+ * @param {string} [model]
+ * @param {string} [taskKind]
+ * @param {any[]} [messages]
+ * @returns {string}
+ */
+function humanizerModelInstructionForModel(model = "", taskKind = "", messages = []) {
+  if (!shouldApplyHumanizer(taskKind)) return "";
+  if (hasHumanizerInstruction(messages)) return "";
+  return /bonsai/i.test(String(model || ""))
+    ? COMPACT_HUMANIZER_INSTRUCTION
+    : HUMANIZER_INSTRUCTION;
+}
+
 /**
  * @param {string} text
  * @returns {string[]}
@@ -325,6 +348,7 @@ module.exports = {
   findHumanizerOutputHits,
   findHumanizerStyleDiagnostics,
   humanizerModelInstruction,
+  humanizerModelInstructionForModel,
   isHumanizerRepairMetaResponse,
   shouldApplyHumanizer,
   shouldLintHumanizerOutput,

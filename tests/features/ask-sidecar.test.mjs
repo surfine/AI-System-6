@@ -1,9 +1,10 @@
 // Ask forms enter SideAsk semantics: the current app becomes the SideAsk
 // anchor, and Finder single-task mode permits only that app plus ClioTalk.
 
+import "../helpers/desk-source.mjs"; // first: it and the harness import each other
 import { createFeatureTest, read, readAppSurface } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
-import { bootClioStageDesk } from "../helpers/clio-stage-desk.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
+import { bootClioStageDesk, installWriterDialogs } from "../helpers/clio-stage-desk.mjs";
 
 const test = createFeatureTest("ask-sidecar");
 const windowManager = read("app/core/window-manager.js");
@@ -43,11 +44,11 @@ test.assertIncludes(windowManager, "if (sideAskEnabled && !isSideAskPairApp(appI
 test.assertIncludes(windowManager, "function updateSideAskSourceChrome()", "SideAsk updates paired app chrome");
 test.assertIncludes(windowManager, "function focusSideAskSource()", "SideAsk source link returns focus to the paired app");
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   const focused = JSON.parse(await vmw.run(`(function () {
     sideAskEnabled = true;
-    isMultiFinderMode = () => false;
+    runtimeEnvironment = "finder";
     const reader = window.AISystem6WindowManager.getWindow("reader");
     const teach = window.AISystem6WindowManager.getWindow("teachText");
     reader.classList.remove("is-hidden", "is-app-hidden");
@@ -61,7 +62,7 @@ test.assertIncludes(windowManager, "function focusSideAskSource()", "SideAsk sou
     "SideAsk source focus resolves the current anchor window");
 }
 
-test.assertIncludes(windowManager, "function saveSideAskRestoreFrame(win)", "SideAsk saves the paired windows' pre-split frames");
+test.assertIncludes(windowManager, "function saveSideAskRestoreFrame(win", "SideAsk saves the paired windows' pre-split frames");
 test.assertIncludes(windowManager, "function restoreSideAskFrames()", "leaving SideAsk restores only windows moved by the SideAsk pair");
 test.assertIncludes(windowManager, "saveSideAskRestoreFrame(sourceWindow)", "Ask split saves the source window before moving it");
 test.assertIncludes(windowManager, "saveSideAskRestoreFrame(refreshedAssistant)", "Ask split saves ClioTalk before moving it");
@@ -119,7 +120,7 @@ test.assertMatches(app, /await arrangeScrapbookAssistantSplit\(\)[\s\S]*if \(!pa
 test.assertMatches(app, /await arrangeDocMapAssistantSplit\(\);[\s\S]*if \(!paired\) return;[\s\S]*docMapQuestionInput\.value = ""/, "DocMap keeps the question intact when SideAsk pairing is cancelled");
 // Banned wording is a product rule, scanned over every source Ask: the three classic windows and
 // ClioStage's TypeScript window, whole, exactly as before (the sent prompt is also read below).
-const appWithStage = `${app}\n${read("packages/desk-islands/src/windows/clio-stage/window.ts")}`;
+const appWithStage = `${app}\n${read("apps/desktop/app/windows/windows/clio-stage/window.ts")}`;
 test.assertNotIncludes(appWithStage, "先给结论", "source Ask prompts no longer force conclusion-first report language");
 test.assertNotIncludes(appWithStage, "只根据下面", "source Ask prompts no longer make RAG a source-only prison");
 test.assertNotIncludes(appWithStage, "Answer only from", "English source Ask prompts no longer make RAG a source-only prison");
@@ -129,14 +130,15 @@ for (const prompt of ["clio-stage-source-question.md", "clio-stage-source-questi
 }
 
 // --- ClioStage's Ask, on the booted desk ------------------------------------------------
-// The one stand-in: submitUserText, which would need a model. The page's own name is
-// replaced by a recorder so the prompt and options the window sends can be read.
+// The one stand-in: a connected built-in local model whose route refuses at once, so
+// the prompt and options the window sends are read from the question ClioTalk records.
 {
   const desk = await bootClioStageDesk();
   const { w: dw, doc: ddoc, vm: dvm } = desk;
   await desk.openDeck();
   desk.refreshMenus();
-  dvm.run("globalThis.__sent = []; submitUserText = async (text, options) => { __sent.push({ text, options }); }");
+  dw.AISystem6BuiltInLocal = { active: true, canServe: () => true, chat: async () => { throw new Error("no model in this contract"); } };
+  const sentRecords = () => JSON.parse(dvm.run(`JSON.stringify(conversation.filter((m) => m.role === "user").map((m) => ({ text: m.content, options: { ...m.requestOptions, taskKind: m.taskKind } })))`));
   const form = ddoc.querySelector("#clio-stage-ask-form");
   const question = ddoc.querySelector("#clio-stage-question");
   const assistantHidden = () => ddoc.querySelector('[data-window="assistant"]').classList.contains("is-hidden");
@@ -149,7 +151,7 @@ for (const prompt of ["clio-stage-source-question.md", "clio-stage-source-questi
   test.assert(assistantHidden(), "(setup) ClioTalk starts closed");
   await ask("What is slide two about?");
   test.assert(!assistantHidden(), "ClioStage Ask opens ClioTalk as a sidecar");
-  const sent = JSON.parse(dvm.run("JSON.stringify(__sent)"));
+  const sent = sentRecords();
   test.assert(sent.length === 1, "and sends exactly one question");
   test.assert(sent[0].options.taskKind === "clio-stage" && sent[0].options.skipContext === true, "as a ClioStage source question that brings its own context");
   test.assert(sent[0].options.displayText === `${trNow("clio_stage_label")}: What is slide two about?`, "shown in the chat as the writer's own question");
@@ -164,7 +166,7 @@ for (const prompt of ["clio-stage-source-question.md", "clio-stage-source-questi
   for (const banned of ["先给结论", "只根据下面", "Answer only from"]) test.assertNotIncludes(prompt, banned, `the English prompt as sent never says "${banned}"`);
   await dvm.run("switchLanguage()");
   await ask("第二页讲什么？");
-  const zhPrompt = JSON.parse(dvm.run("JSON.stringify(__sent)"))[1].text;
+  const zhPrompt = sentRecords()[1].text;
   test.assertIncludes(zhPrompt, dvm.run('ragGroundingInstruction("幻灯片")'), "the Chinese prompt carries the RAG contract in Chinese");
   test.assertIncludes(zhPrompt, "用户问题:\n第二页讲什么？", "and the question under its Chinese label");
   for (const banned of ["先给结论", "只根据下面", "Answer only from"]) test.assertNotIncludes(zhPrompt, banned, `the Chinese prompt as sent never says "${banned}"`);
@@ -172,23 +174,23 @@ for (const prompt of ["clio-stage-source-question.md", "clio-stage-source-questi
 
   // Finder mode: asking from ClioStage asks to save an unsaved TeachText first; Cancel
   // cancels the whole SideAsk and the writer's question is still in the box.
-  dvm.run("globalThis.__asked = []; globalThis.__answer = 'cancel'; showSystemModal = async (message, kind) => { __asked.push([message, kind]); return __answer; }");
-  dvm.run("isMultiFinderMode = () => false");
+  const writer = installWriterDialogs(dvm, { answer: "cancel" });
+  dvm.run('runtimeEnvironment = "finder"');
   dvm.run('window.AISystem6WindowManager.openWindow("teachText")');
   dvm.run('setTeachTextStatus("modified")');
   dvm.run('window.AISystem6WindowManager.openWindow("clioStage")');
   ddoc.querySelector('[data-window="teachText"]').classList.remove("is-hidden");
   ddoc.querySelector('[data-window="assistant"]').classList.add("is-hidden");
-  const sentBefore = dvm.run("__sent.length");
+  const wasAsked = () => sentRecords().some((record) => record.text.includes("keep this question"));
   await ask("keep this question");
-  test.assert(dvm.run("__asked.length") === 1 && dvm.run("__asked[0][1]") === "save", "(setup) the unsaved TeachText asks to be saved first");
+  test.assert(writer.asked.length === 2, "(setup) the unsaved TeachText asks to be saved first");
   test.assert(question.value === "keep this question", "ClioStage keeps the question intact when SideAsk pairing is cancelled");
-  test.assert(dvm.run("__sent.length") === sentBefore && assistantHidden(), "and nothing was sent and ClioTalk did not open");
-  dvm.run("__answer = 'no'");
+  test.assert(!wasAsked() && assistantHidden(), "and nothing was sent and ClioTalk did not open");
+  writer.say("answer", "no");
   ddoc.querySelector('[data-window="teachText"]').classList.remove("is-hidden");
   dvm.run('setTeachTextStatus("modified")');
   await ask("keep this question");
-  test.assert(dvm.run("__sent.length") === sentBefore + 1 && question.value === "" && !assistantHidden(), "when the writer lets TeachText go, the same question goes through and the box is emptied");
+  test.assert(wasAsked() && question.value === "" && !assistantHidden(), "when the writer lets TeachText go, the same question goes through and the box is emptied");
 }
 
 test.finish();

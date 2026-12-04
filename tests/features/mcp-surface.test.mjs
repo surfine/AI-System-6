@@ -22,10 +22,11 @@ import vm from "node:vm";
 import { createRequire } from "node:module";
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { deskModuleScript } from "../helpers/desk-source.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("mcp-surface");
-const surface = require("../../apps/desktop/app/core/mcp-surface.js");
+const surface = require("../../apps/desktop/app/core/mcp-surface.ts");
 const tools = require("../../apps/server/server/mcp-tools.js");
 
 // --- 1. Coverage: every registered application declares an MCP face ----------
@@ -112,7 +113,7 @@ const pageContext = { window: {}, crypto: { randomUUID }, t: (key) => key, docum
 pageContext.window = pageContext;
 vm.createContext(pageContext)
 installTrBridge(pageContext);;
-vm.runInContext(read("app/core/mcp-surface.js"), pageContext, { filename: "mcp-surface.js" });
+vm.runInContext(await deskModuleScript("app/core/mcp-surface.js"), pageContext, { filename: "mcp-surface.js" });
 const pageSurface = pageContext.window.AISystem6McpSurface;
 test.assert(typeof pageSurface?.toolsForPrivilege === "function", "the surface installs itself in the page bundle without touching the DOM");
 test.assert(pageSurface.MCP_TOOLS.map((tool) => tool.name).join(",") === surface.MCP_TOOLS.map((tool) => tool.name).join(","), "the page bundle executes the same table the server serves");

@@ -2,7 +2,7 @@
 // Session, while explicit Save still turns drafts into durable Project Disk
 // documents.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read, readAppSurface } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("teachtext");
@@ -21,7 +21,7 @@ const sectionDraftCommands = index.match(/aria-label="Section Draft commands"[\s
 
 // --- Window behaviour (was packages/desk-islands/.../teachtext source pins) --
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     projects.length = 0;
@@ -137,10 +137,25 @@ const sectionDraftCommands = index.match(/aria-label="Section Draft commands"[\s
   })()`);
   test.assert(albumRows.read === true, "Project Picture Album exposes a Read image action");
   test.assert(albumRows.ocr === true, "Project Picture Album exposes an OCR action");
+  // An ordinary refresh keeps unsaved TeachText work: the working session
+  // captures the editor as it stands, and restoring that capture into an
+  // emptied editor brings the words, the name and the unsaved status back.
+  const refresh = vmw.run(`(() => {
+    teachTextNameInput.value = "Refresh Note";
+    teachTextBodyInput.value = "words typed and never saved";
+    teachTextStatusEl.dataset.statusKey = "modified";
+    const captured = structuredClone(captureTeachTextWorkingSession());
+    teachTextNameInput.value = "";
+    teachTextBodyInput.value = "";
+    const restored = restoreTeachTextWorkingSession(captured);
+    return { captured: captured.body, restored, body: teachTextBodyInput.value, name: teachTextNameInput.value, status: teachTextStatusEl.dataset.statusKey };
+  })()`);
+  test.assert(refresh.captured === "words typed and never saved", "ordinary refresh captures unsaved TeachText work");
+  test.assert(
+    refresh.restored !== false && refresh.body === "words typed and never saved" && refresh.name === "Refresh Note" && refresh.status === "modified",
+    `ordinary refresh restores unsaved TeachText work (${JSON.stringify(refresh)})`,
+  );
 }
-
-test.assertIncludes(workingSession, "function captureTeachTextWorkingSession()", "ordinary refresh captures unsaved TeachText work");
-test.assertIncludes(workingSession, "function restoreTeachTextWorkingSession(state = {})", "ordinary refresh restores unsaved TeachText work");
 test.assertIncludes(workingSession, "teachTextBodyInput.value", "Working Session includes the unsaved manuscript body");
 test.assertIncludes(workingSession, "setTeachTextStatus", "restore rehydrates the visible dirty/saved state");
 

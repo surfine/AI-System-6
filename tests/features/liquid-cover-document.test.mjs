@@ -6,14 +6,13 @@
 import assert from "node:assert/strict";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
+import { loadDeskScripts } from "../helpers/desk-source.mjs";
 import vm from "node:vm";
 import { test } from "node:test";
 
-const load = (path) => readFileSync(new URL(`../../apps/desktop/app/${path}`, import.meta.url), "utf8");
 const context = vm.createContext({})
 installTrBridge(context);;
-vm.runInContext(load("features/liquid-cover-model.js"), context);
-vm.runInContext(load("core/edit-assets.js"), context);
+await loadDeskScripts(context, ["app/features/liquid-cover-model.js", "app/core/edit-assets.js"]);
 const M = context.AISystem6CoverModel;
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const check = { deepEqual: (actual, expected, message) => assert.deepStrictEqual(plain(actual), plain(expected), message) };
@@ -183,7 +182,7 @@ test("saving keeps the cover's staged pictures; closing without saving clears th
 // The page's policy refuses huggingface.co, so the model arrives as files the
 // writer chose. The import is all or nothing, and the answer to "can I cut out
 // now?" is always stated, never guessed.
-function cutoutFixture() {
+async function cutoutFixture() {
   const stored = new Map();
   const cache = {
     put: async (url, response) => { stored.set(url, response); },
@@ -199,20 +198,20 @@ function cutoutFixture() {
   };
   const ctx = vm.createContext(sandbox)
 installTrBridge(ctx);;
-  vm.runInContext(load("features/liquid-cover-cutout.js"), ctx);
+  await loadDeskScripts(ctx, ["app/features/liquid-cover-cutout.js"]);
   return { api: sandbox.window.AISystem6CoverCutout, stored, ctx };
 }
 const modelFile = (name, size = 4) => new File([new Uint8Array(size)], name);
 
 test("with no model files the cut-out says plainly what is missing", async () => {
-  const { api } = cutoutFixture();
+  const { api } = await cutoutFixture();
   const status = await api.status();
   assert.equal(status.ready, false);
   check.deepEqual(status.missing, ["config.json", "preprocessor_config.json", "onnx/model_quantized.onnx"]);
 });
 
 test("a partial set of model files is refused and nothing is kept", async () => {
-  const { api, stored } = cutoutFixture();
+  const { api, stored } = await cutoutFixture();
   const result = await api.importFiles([modelFile("config.json"), modelFile("model_quantized.onnx")]);
   assert.equal(result.ok, false);
   check.deepEqual(result.missing, ["preprocessor_config.json"]);
@@ -220,7 +219,7 @@ test("a partial set of model files is refused and nothing is kept", async () => 
 });
 
 test("the complete set is kept, and then a cut-out can run from it", async () => {
-  const { api, stored } = cutoutFixture();
+  const { api, stored } = await cutoutFixture();
   const result = await api.importFiles([modelFile("config.json"), modelFile("preprocessor_config.json"), modelFile("model_quantized.onnx", 64)]);
   assert.equal(result.ok, true);
   assert.equal(stored.size, 3);

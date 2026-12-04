@@ -5,8 +5,9 @@
 // the Soundscape subscription bridge, and the shared Classic/Liquid DOM.
 // Real-browser behavior is covered by tests/e2e/control-strip.spec.mjs.
 
+import "../helpers/desk-source.mjs"; // first: it and the harness import each other
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { bootSoundscapeDesk } from "../helpers/soundscape-desk.mjs";
 
 const test = createFeatureTest("control-strip");
@@ -112,8 +113,8 @@ test.assertNotMatches(modules, /submenu|subMenu/, "one flat menu per module, nev
 test.assertNotMatches(modules, /已连接|Connected/, "network status never claims a model connection");
 
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   await vmw.run("AISystem6LazyLoader.ensureControlStripModule()");
   await vmw.waitFor(() => vmw.run("!!window.AISystem6ControlStrip"));
@@ -123,8 +124,24 @@ test.assertNotMatches(modules, /已连接|Connected/, "network status never clai
 
   const snap = vmw.run(`(() => {
     const api = window.AISystem6ControlStrip;
-    const sounds = [];
-    window.playSystemSound = function (name) { sounds.push(name); };
+    // The shared sound engine plays through an AudioContext. This one records each play (the
+    // engine reads currentTime once per play) as the tone frequencies it was given; a sound
+    // is named by the real tone table, so "sounds" lists the names the writer would hear.
+    const plays = [];
+    window.AudioContext = class {
+      constructor() { this.state = "running"; this.destination = {}; }
+      get currentTime() { plays.push([]); return 0; }
+      createOscillator() {
+        return { frequency: { setValueAtTime: (f) => plays[plays.length - 1].push(f), linearRampToValueAtTime() {} }, connect() {}, start() {}, stop() {} };
+      }
+      createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; }
+      resume() { return Promise.resolve(); }
+    };
+    soundEffectsInput.checked = true;
+    systemSoundEngine.unlock();
+    const toneTable = window.AISystem6SystemSounds.SYSTEM_SOUND_TONES;
+    const soundNamed = (frequencies) => Object.keys(toneTable).find((name) => toneTable[name].map((tone) => tone.f).join() === frequencies.join());
+    const sounds = { set length(_) { plays.length = 0; }, slice: () => plays.map(soundNamed) };
 
     const modulesOnStrip = [...document.querySelectorAll(".control-strip [data-control-strip-module]")];
     const balloons = modulesOnStrip.map((el) => el.dataset.balloonHelp).filter(Boolean);
@@ -280,10 +297,10 @@ test.assertNotMatches(modules, /已连接|Connected/, "network status never clai
     const withOwner = api.listModules().find((descriptor) => descriptor.id === "projectDisk" && descriptor.openOwner)
       || api.listModules().find((descriptor) => descriptor.openOwner);
     if (withOwner) api.openModuleOwner(withOwner.id);
-    let infoStatus = null;
-    window.setStatus = function (message) { infoStatus = message; };
+    statusEl.textContent = "";
     const withoutOwner = api.listModules().find((descriptor) => !descriptor.openOwner);
     if (withoutOwner) api.openModuleOwner(withoutOwner.id);
+    const infoStatus = statusEl.textContent || null;
 
     api.renderSettings();
     const settingsRows = [...document.querySelectorAll("#control-strip-module-list [data-control-strip-settings-module]")];
@@ -406,7 +423,7 @@ test.assertIncludes(modules, "run: () => applyTheme(theme.id)", "the appearance 
 test.assertIncludes(modules, "setBalloonHelpEnabled(", "the Balloon Help tile sets Balloon Help directly");
 test.assertIncludes(modules, 'menuClass: "project-switcher-popover"', "the disk tile adopts the menu-bar project switcher styling");
 test.assertIncludes(modules, "renderProjectSwitcher(popover)", "the disk tile reuses the menu-bar project renderer");
-test.assertIncludes(projectDisk, "renderProjectSwitcher(targetPopover = projectSwitcherPopoverEl)", "the project switcher renderer accepts an adapted host");
+test.assertMatches(projectDisk, /renderProjectSwitcher\(targetPopover\s*=\s*projectSwitcherPopoverEl\)/, "the project switcher renderer accepts an adapted host");
 test.assertIncludes(modules, 'menuClass: "cloud-model-popover"', "the model tile adopts the menu-bar model styling");
 test.assertIncludes(modules, "window.renderCloudModelPopover?.(popover)", "the model tile reuses the menu-bar model renderer");
 test.assertIncludes(cloudModel, "targetPopover || document.querySelector(\"#cloud-model-popover\")", "the model renderer keeps its menu-bar host as the default");
@@ -415,7 +432,7 @@ test.assertIncludes(multiFinder, "async function setFinderEnvironment", "Finder 
   // Quick Draft's "switch to MultiFinder" and the strip's Finder environment row are one transition:
   // the same state after a successful save, the same roll-back when the desk cannot save it.
   const bootQuickDraft = async () => {
-    const desk = createAppBootVm();
+    const desk = await createAppBoot();
     await desk.settleBoot();
     await desk.run(`(async () => {
       await AISystem6LazyLoader.ensureQuickDraftModule();
@@ -483,7 +500,7 @@ test.assertNotIncludes(html, 'data-control-strip-counterpart="clock"', "the hist
   // attach, no window DOM bound), the strip asks for the runtime, subscribes to the player, and reads
   // a Music app that plays on while the window is closed. Booted desk, the strip's own entry points.
   const d = await bootSoundscapeDesk({ open: false });
-  await d.vm.run("windowRegistry.soundscape.lazy.ensure()");
+  await d.vm.run("AISystem6LazyLoader.ensureSoundscapeModule()");
   await d.vm.settleBoot();
   const api = d.w.AISystem6Soundscape;
   // A browser runs an animation frame after the current turn; the page world's runs it at once, which
@@ -520,7 +537,8 @@ test.assertNotIncludes(html, 'data-control-strip-counterpart="clock"', "the hist
   // The system-music sync needs a real Music source, not a visible Soundscape window: the
   // strip's Play/Pause must follow Music after the window has been closed.
   const d = await bootSoundscapeDesk();
-  await d.click("soundscape-connect-apple");
+  await d.vm.run("AISystem6LazyLoader.ensureSoundscapeModule()");
+  await d.api().runMediaCommand("connect-system");
   d.w.AISystem6WindowManager.closeWindow("soundscape");
   await d.settle();
   const win = d.doc.querySelector('[data-window="soundscape"]');
@@ -539,7 +557,7 @@ test.assertNotIncludes(html, 'data-control-strip-counterpart="clock"', "the hist
   // the checkmarks were permanently false. Toggling here must reach the
   // snapshot and the module's own menu at once.
   const d = await bootSoundscapeDesk({ open: false });
-  await d.vm.run("windowRegistry.soundscape.lazy.ensure()");
+  await d.vm.run("AISystem6LazyLoader.ensureSoundscapeModule()");
   await d.vm.settleBoot();
   await d.vm.run("ensureControlStripModulesModule()");
   const api = d.w.AISystem6Soundscape;

@@ -2,6 +2,7 @@
 // transparent Image Gen masters. The checked-in masters are artwork; this
 // script only performs deterministic size hinting, appearance rendering, QA,
 // manifest generation, and proof-board assembly.
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -20,7 +21,7 @@ const eraProofDir = join(root, "internal/evidence/drafts/era-icons");
 const themeDir = join(root, "apps/desktop/assets/themes/liquid-glass");
 const assetDir = join(themeDir, "icons");
 const ledgerFile = join(assetDir, "src/liquid-glass-imagegen-prompts.json");
-const continuity = JSON.parse(readFileSync(join(root, "apps/desktop/assets/themes/icon-system-continuity.json"), "utf8"));
+const continuity = JSON.parse(readSource(join(root, "apps/desktop/assets/themes/icon-system-continuity.json"), "utf8"));
 const priorityCore16 = new Set(continuity.priorityCore16);
 const sizes = [128, 64, 32, 16];
 const appearances = ["default", "dark", "clear"];
@@ -303,8 +304,8 @@ async function buildSmallSizeBoard() {
   writeFileSync(join(proofDir, "liquid-glass-imagegen-small-size-board.png"), canvas.toBuffer("image/png"));
 }
 
-if (!existsSync(ledgerFile)) throw new Error(`Missing Image Gen prompt ledger: ${ledgerFile}`);
-const ledger = JSON.parse(readFileSync(ledgerFile, "utf8"));
+if (!sourceExists(ledgerFile)) throw new Error(`Missing Image Gen prompt ledger: ${ledgerFile}`);
+const ledger = JSON.parse(readSource(ledgerFile, "utf8"));
 if (JSON.stringify(ledger.icons.map(({ id }) => id)) !== JSON.stringify(ICON_IDS)) {
   throw new Error("Image Gen prompt ledger must follow the canonical 56-icon order");
 }
@@ -312,7 +313,7 @@ if (JSON.stringify(ledger.icons.map(({ id }) => id)) !== JSON.stringify(ICON_IDS
 const images = new Map();
 for (const id of ICON_IDS) {
   const file = join(masterDir, `${id}.png`);
-  if (!existsSync(file)) throw new Error(`Missing transparent Image Gen master: ${file}`);
+  if (!sourceExists(file)) throw new Error(`Missing transparent Image Gen master: ${file}`);
   const image = await loadImage(file);
   const box = contentBox(image);
   if (box.visible < image.width * image.height * 0.025) throw new Error(`${id}: master coverage is too small`);
@@ -348,7 +349,7 @@ for (const spec of ICON_SPECS) {
   const id = spec.id;
   const image = images.get(id);
   const box = contentBox(image);
-  const masterBuffer = readFileSync(join(masterDir, `${id}.png`));
+  const masterBuffer = readSource(join(masterDir, `${id}.png`));
   const entry = {
     genre: spec.genre,
     physicalMetaphor: spec.body,

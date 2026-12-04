@@ -9,6 +9,8 @@
 // element to land on. This module owns that sequence; the tools own what they
 // do with the page afterwards.
 
+import { windowRegistryRecords } from "../../tests/helpers/feature-test-harness.mjs";
+import { readSource } from "./desk-source.mjs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
@@ -36,7 +38,7 @@ export function parseViewport(text) {
 /** Every appearance id the theme registry declares. */
 export function registeredThemeIds() {
   const registryWindow = {};
-  vm.runInNewContext(readFileSync(join(desktopRoot, "app/core/theme-registry.js"), "utf8"), { window: registryWindow });
+  vm.runInNewContext(readSource(join(desktopRoot, "app/core/theme-registry.js"), "utf8"), { window: registryWindow });
   return registryWindow.AISystem6Theme.themes.map(({ id }) => id);
 }
 
@@ -123,7 +125,16 @@ export async function bootThemedPage(browser, serverUrl, theme, viewport, { dete
 
 /** Every registered window, as census:controls opens them. */
 export async function openEveryWindow(page, { settleMs = 0, only = null } = {}) {
-  const registered = await page.evaluate(() => Object.keys(typeof windowRegistry === "object" ? windowRegistry : {}));
+  // The registry's names in declaration order, read from its source: since the
+  // desk became ES modules (M1) `windowRegistry` is not a page global, and a
+  // `typeof windowRegistry` probe silently walked zero windows. The page's own
+  // registry face confirms each name, so a record the build dropped is not opened.
+  const declared = Object.keys(windowRegistryRecords());
+  const registered = await page.evaluate(
+    (names) => names.filter((name) => Boolean(window.AISystem6WindowRegistry.getWindowRecord(name))),
+    declared,
+  );
+  if (!registered.length) throw new Error("openEveryWindow: the page's window registry confirmed none of the declared windows");
   // `only` (the targeted ledger) opens a subset, in registry order, and then
   // the walk's last window as well: whichever window opened last is the front
   // one, and the front window decides which title bar is active and what the

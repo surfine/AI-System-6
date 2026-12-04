@@ -5,6 +5,7 @@
 // Replay Introduction reopens the same face and never resets completion.
 // (DESIGN.md, 2026-10-16.)
 
+import "../helpers/desk-source.mjs"; // first: it and the harness import each other
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 import { bootAboutDesk } from "../helpers/about-desk-vm.mjs";
 
@@ -81,7 +82,7 @@ test.assertIncludes(actions, '"skip-clio-introduction": () => wg.completeClioOnb
 test.assertIncludes(windowManager, 'if (name === "about") await window.AISystem6About?.closing?.();', "closing About lets it tear the film down and count a dismissed first face");
 test.assertMatches(
   guide,
-  /async function completeClioOnboarding\(reason = "completed"\)[\s\S]*?clioOnboardingCompleted = true;[\s\S]*?await saveWG\(\);/,
+  /async function completeClioOnboarding\(reason = "completed"\)[\s\S]*?assignClioOnboardingCompleted\(\s*true\);[\s\S]*?await saveWG\(\);/,
   "completion is persisted through the ordinary settings record"
 );
 test.assertNotIncludes(guide, "clioOnboardingCompleted = false", "nothing resets the persisted completion flag");
@@ -91,7 +92,7 @@ test.assertNotIncludes(guide, "localStorage", "onboarding state lives in the set
 // existing work counts as completed, and saves write only the new field.
 test.assertMatches(
   persistence,
-  /clioOnboardingCompleted = typeof settings\.clioOnboardingCompleted === "boolean"\s*\n\s*\? settings\.clioOnboardingCompleted\s*\n\s*: guideSeen;/,
+  /assignClioOnboardingCompleted\(\s*typeof settings\.clioOnboardingCompleted === "boolean"\s*\n\s*\? settings\.clioOnboardingCompleted\s*\n\s*: guideSeen\);/,
   "legacy guideSeen users are migrated without a second onboarding"
 );
 test.assertMatches(

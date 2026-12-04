@@ -5,10 +5,10 @@
 // be rewritten by a raise. These run the real window core in the boot VM.
 
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("window-layer-policy");
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 
 await vmw.context.AISystem6WindowManager.openWindow("control");
 await vmw.context.AISystem6WindowManager.openWindow("calculator");

@@ -7,6 +7,7 @@
 // server and desktop runtime files named by macPackagedAssets, and a
 // lockfile-exact production node_modules. The Swift shell keeps launching
 // Resources/ai-system-6-server; that entry is now a two-line exec wrapper.
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
@@ -75,7 +76,7 @@ function foreignLibraries(binaryPath, selfNames = []) {
     .filter((line) => !line.endsWith(":"))
     // otool prints "\t<path> (compatibility version …)". Split on the version
     // parenthesis, not on whitespace: this repository lives under a path with
-    // a space in it, and splitting on " " reported "~/AI System 6" as a
+    // a space in it, and splitting on " " reported "~/Developer/AI System 6/AI System 6" as a
     // missing library.
     .map((line) => line.split(" (compatibility version")[0].trim())
     .filter(Boolean)
@@ -84,7 +85,7 @@ function foreignLibraries(binaryPath, selfNames = []) {
 }
 
 function packagedNodeCandidate(binaryPath) {
-  if (!binaryPath || !existsSync(binaryPath)) return null;
+  if (!binaryPath || !sourceExists(binaryPath)) return null;
   const reported = spawnSync(binaryPath, ["--version"], { encoding: "utf8" });
   if (reported.status !== 0) return null;
   const version = reported.stdout.trim();
@@ -141,7 +142,7 @@ if (!packagedNode) {
   process.exit(1);
 }
 
-const manifest = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"));
+const manifest = JSON.parse(readSource(join(repoRoot, "package.json"), "utf8"));
 const assetGlobs = manifest.macPackagedAssets?.assets || [];
 if (!assetGlobs.length) {
   console.error("package.json macPackagedAssets.assets is empty; nothing to package.");
@@ -163,7 +164,7 @@ mkdirSync(payloadDir, { recursive: true });
 // 1. Repo files named by the asset manifest. node_modules globs in the
 //    manifest stay behind as an existence contract for check:release-assets;
 //    the payload's node_modules comes from the lockfile install below.
-const optionalAppPrefixes = (JSON.parse(readFileSync(join(repoRoot, "apps/desktop/apps.lock.json"), "utf8")).apps || [])
+const optionalAppPrefixes = (JSON.parse(readSource(join(repoRoot, "apps/desktop/apps.lock.json"), "utf8")).apps || [])
   .filter((app) => app.optional === true)
   .map((app) => `apps/desktop/apps/${app.id}/`);
 let copied = 0;
@@ -205,7 +206,7 @@ for (const relative of ["apps/server", "apps/browse", "package.json", "package-l
 //     (ripgrep, the .node addons, libvips) are signed with everything else.
 //     Without it the app still builds and the engine reports engine_missing.
 const dshSlimRoot = join(repoRoot, "vendor-runtime", "dsh");
-if (existsSync(dshSlimRoot)) {
+if (sourceExists(dshSlimRoot)) {
   const verified = spawnSync(process.execPath, [join(repoRoot, "tooling", "build-dsh-slim.mjs"), "--verify"], { stdio: "inherit" });
   if (verified.status !== 0) {
     console.error("vendor-runtime/dsh failed its manifest check; rebuild it with node tooling/build-dsh-slim.mjs.");
@@ -272,11 +273,11 @@ if (shippedForeign === null || shippedForeign.length) {
 if (legacy) {
   const canvasDir = join(payloadDir, "node_modules", "canvas");
   const napiCanvas = join(payloadDir, "node_modules", "@napi-rs", `canvas-darwin-${legacy.npmCpu}`);
-  if (!existsSync(napiCanvas)) {
+  if (!sourceExists(napiCanvas)) {
     console.error(`${napiCanvas} is missing; the legacy payload has no canvas it can load.`);
     process.exit(1);
   }
-  const { version } = JSON.parse(readFileSync(join(canvasDir, "package.json"), "utf8"));
+  const { version } = JSON.parse(readSource(join(canvasDir, "package.json"), "utf8"));
   rmSync(canvasDir, { recursive: true, force: true });
   mkdirSync(canvasDir, { recursive: true });
   writeFileSync(
@@ -292,7 +293,7 @@ if (legacy) {
 // Mach-O into an x86_64 payload — exactly the June 2026 defect the audit
 // below exists to refuse — so the Intel app ships without it and the server
 // reports engine_missing there, the same as a Mac without the dsh install.
-if (legacy && existsSync(join(payloadDir, "vendor-runtime"))) {
+if (legacy && sourceExists(join(payloadDir, "vendor-runtime"))) {
   rmSync(join(payloadDir, "vendor-runtime"), { recursive: true, force: true });
   console.log("vendor-runtime removed from the legacy payload: the ClioTalk agent engine is not part of the Intel build (the engine reports engine_missing).");
 }

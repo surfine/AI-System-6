@@ -67,12 +67,12 @@
         "app/features/clio-stage",
         "app/features/clio-write",
         "app/features/clioworks",
-        "app/islands/desk-clio-chart",
-        "app/islands/desk-clio-stage",
-        "app/islands/desk-clio-write",
+        "app/windows/apps/clio-chart",
+        "app/windows/apps/clio-stage",
+        "app/windows/apps/clio-write",
         "app/vendor/clioworks-v3/"
       ],
-      "count": 102
+      "count": 100
     },
     "doom": {
       "globals": [

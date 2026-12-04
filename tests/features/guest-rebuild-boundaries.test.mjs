@@ -5,12 +5,16 @@ import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { randomUUID } from "node:crypto";
 import vm from "node:vm";
 import { read } from "../helpers/feature-test-harness.mjs";
-import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
+import { compileDesk, installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
+import { deskModuleScript } from "../helpers/desk-source.mjs";
 
 const manuscript = "# 灯塔\n\n开头。\n\n## 一\n\n甲。\n\n## 二\n\n乙。\n\n## 三\n\n丙。\n\n## 四\n\n丁。\n\n## 五\n\n戊。\n\n## 六\n\n己。";
 const heads = ["一", "二", "三", "四", "五", "六"];
 const keys = ["projects", "chatFiles", "chatFolders", "scraps", "projectReferences", "projectCdItems", "trashItems"];
-const sources = ["core/state-stores", "core/run-receipts", "core/rebuild-pack", "core/mcp-surface", "features/guest-tools"];
+const sources = ["core/state-stores", "core/run-receipts", "core/rebuild-pack", "features/guest-tools"];
+// The real modules, compiled once: their desk imports are the world's own globals.
+const deskCode = await compileDesk(sources.map((source) => `app/${source}.ts`));
+const projectCdWriter = await compileDesk(["app/features/export-import.ts"]);
 function deferred() {
   let resolve;
   const promise = new Promise((done) => { resolve = done; });
@@ -46,7 +50,8 @@ async function fixture() {
 installTrBridge(context);;
   installDeskStateBridge(context);
   context.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof context[key] === "function" ? context[key] : async () => undefined) });
-  for (const source of sources) vm.runInContext(read(`app/${source}.js`), context, { filename: `${source}.js` });
+  vm.runInContext(await deskModuleScript("app/core/mcp-surface.js"), context, { filename: "mcp-surface.js" });
+  vm.runInContext(deskCode, context, { filename: "guest-rebuild-desk.js" });
   const page = context.AISystem6GuestTools;
   const guest = { name: "Tester", privilege: "change", requestedPrivilege: "change" };
   const call = (tool, args = {}) => page.handleExecutorCall("tool.call", { tool: `ais6_${tool}`, arguments: args, guest });
@@ -77,11 +82,11 @@ installTrBridge(context);;
 }
 
 function loadActualProjectCdWriter(f) {
-  const source = read("app/features/export-import.js");
   f.context.activeTextFileId = "m1"; f.context.currentLanguage = "zh";
   f.context.sanitizeFilename = (name) => name; f.context.countMarkdownWords = (body) => body.length;
   f.context.selectedProjectCdItemIds = new Set(); f.context.renderProjectCd = () => {};
-  vm.runInContext(source.slice(source.indexOf("async function addProjectCdItem("), source.indexOf("function activeTeachTextCanBurn(")), f.context, { filename: "export-import.ProjectCd.js" });
+  f.context.assignSelectedProjectCdItemId = (id) => { f.context.selectedProjectCdItemId = id; };
+  vm.runInContext(projectCdWriter, f.context, { filename: "export-import.js" });
 }
 
 const cases = [];

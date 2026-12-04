@@ -3,6 +3,7 @@
 // Apply the accepted complete Platinum Image Gen family after the broad era
 // fallback and historical core evidence builders. This preserves the existing
 // manifest/CSS compatibility paths while the runtime reads true 42/32/16 PNGs.
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -26,7 +27,7 @@ function sha256(buffer) {
 }
 
 async function inspectPng(path, size) {
-  const buffer = readFileSync(path);
+  const buffer = readSource(path);
   const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
   if (!buffer.subarray(0, 8).equals(signature)) throw new Error(`${path}: expected PNG bytes`);
   if (buffer.readUInt32BE(16) !== size || buffer.readUInt32BE(20) !== size) {
@@ -102,12 +103,12 @@ async function buildContactSheet() {
   writeFileSync(join(root, "internal/evidence/drafts/era-icons/platinum-contact-sheet.png"), canvas.toBuffer("image/png"));
 }
 
-if (!existsSync(familyPath) || !existsSync(manifestPath)) {
+if (!sourceExists(familyPath) || !sourceExists(manifestPath)) {
   throw new Error("Build the broad Platinum family before applying the accepted Image Gen overlay");
 }
-const family = JSON.parse(readFileSync(familyPath, "utf8"));
-const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-const continuity = JSON.parse(readFileSync(join(root, "apps/desktop/assets/themes/icon-system-continuity.json"), "utf8"));
+const family = JSON.parse(readSource(familyPath, "utf8"));
+const manifest = JSON.parse(readSource(manifestPath, "utf8"));
+const continuity = JSON.parse(readSource(join(root, "apps/desktop/assets/themes/icon-system-continuity.json"), "utf8"));
 const priorityCore16 = new Set(continuity.priorityCore16);
 const generated = {};
 
@@ -116,7 +117,7 @@ for (const id of ICON_IDS) {
   const metrics = {};
   for (const size of [42, 32, 16]) {
     const source = join(sourceDir, `${id}-${size}.png`);
-    if (!existsSync(source)) throw new Error(`Platinum ${id}/${size}: missing accepted Image Gen redraw ${source}`);
+    if (!sourceExists(source)) throw new Error(`Platinum ${id}/${size}: missing accepted Image Gen redraw ${source}`);
     const target = join(assetDir, `${id}-${size}.png`);
     copyFileSync(source, target);
     sizes[size] = `icons/${id}-${size}.png`;

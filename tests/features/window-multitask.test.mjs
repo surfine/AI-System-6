@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { replaceDeskModule } from "../helpers/desk-source.mjs";
 import test from "node:test";
-const source = readFileSync(new URL("../../apps/desktop/app/core/windowshade.js", import.meta.url), "utf8");
 async function harness(count = 2) {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const h = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const h = await createAppBoot();
   await h.settleBoot();
   h.document.querySelectorAll(".window[data-window]").forEach((win) => win.classList.add("is-hidden"));
   h.document.querySelectorAll('.system-modal, dialog, [aria-modal="true"]').forEach((el) => { el.getClientRects = () => []; });
@@ -64,7 +64,8 @@ async function harness(count = 2) {
   wins.forEach((win) => { const field = h.document.createElement("textarea"); field.value = "Unsaved document"; win.append(field); });
   const windowListeners = new Map();
   h.context.addEventListener = (name, handler) => { const listeners = windowListeners.get(name) || []; listeners.push(handler); windowListeners.set(name, listeners); };
-  h.run(source);
+  // The real engine, re-run in the booted desk so the stand-ins above are the names it reads.
+  await replaceDeskModule(h, "app/core/windowshade.ts", { clear: ["AISystem6WindowShade", "AISystem6WindowShadeLoaded"] });
   const api = h.context.AISystem6WindowShade;
   const geometry = () => wins.map((win) => win.getBoundingClientRect());
   return { ...h, api, wins, geometry, fireWindow: (name) => windowListeners.get(name)?.forEach((listener) => listener()), reject: (value) => { reject = value; }, writes: () => writes };
@@ -214,8 +215,7 @@ test("reduced motion preserves side placement, split and gesture target feedback
 
 test("clear pins stays available during suspension and removes the restore action", async () => {
   const h = await harness();
-  const pinSource = readFileSync(new URL("../../apps/desktop/app/core/window-pin-controls.js", import.meta.url), "utf8");
-  h.run(pinSource);
+  await replaceDeskModule(h, "app/core/window-pin-controls.ts", { clear: ["AISystem6WindowPinControls", "AISystem6WindowPinControlsLoaded"] });
   const pins = h.context.AISystem6WindowPinControls;
   assert.ok(h.context.setWindowPinned(h.wins[0], true));
   assert.equal(pins.entries().length, 1);

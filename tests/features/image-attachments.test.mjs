@@ -29,7 +29,7 @@ test.assertIncludes(read("app/core/storage-port.js"), 'imageAttachments: { keyPa
 test.assertNotIncludes(projectDisk, "createObjectStore", "project-disk no longer carries a schema upgrade");
 test.assertIncludes(projectDisk, "migrateLegacyProjectImageAttachments(project)", "an older inline album is migrated into the store");
 test.assertIncludes(appEntry, "imageAttachmentsStoreName,", "app.js destructures the store name, or boot breaks");
-test.assertIncludes(appEntry, "const imageAttachments = [];", "app.js declares the in-memory collection");
+test.assertMatches(appEntry, /const imageAttachments\s*=\s*\[\];/, "app.js declares the in-memory collection");
 test.assertIncludes(stateStores, "[\"imageAttachments\", imageAttachments]", "rollback snapshots include attachments");
 test.assertIncludes(persistence, "storeName: imageAttachmentsStoreName", "attachments are saved with the other collections");
 test.assertIncludes(persistence, "storedImageAttachments", "attachments are loaded at startup");
@@ -42,15 +42,10 @@ test.assertIncludes(module_, "const IMAGE_ATTACHMENT_ACCEPT", "one accept list, 
 test.assertNotIncludes(module_, "saveDeskState()", "the shared module never persists on the caller's behalf");
 
 test.assertIncludes(chatMessages, "IMAGE_BLOCK_TOKEN_ESTIMATE", "an image block has its own token estimate");
-test.assertIncludes(
-  chatMessages,
-  "if (Array.isArray(text)) {\n    return text.map((block) => (block && block.type === \"text\"",
-  "the continuity compressor keeps image blocks whole"
-);
 
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     projects.length = 0;
@@ -78,6 +73,18 @@ test.assertIncludes(
   test.assert(
     vmw.run("!Array.isArray(getActiveProject()?.imageAttachments)"),
     "Picture Album no longer writes the album onto the project record",
+  );
+  // The budget compressor, run on a message that carries a picture: the
+  // text block is compressed, the image block comes back whole.
+  const compressed = JSON.parse(vmw.run(`JSON.stringify(compressMarkdownForContinuity([
+    { type: "image", source: { type: "base64", media_type: "image/png", data: "aa" } },
+    { type: "text", text: ${JSON.stringify("A long line of prose. ".repeat(80))} },
+  ], 120, "chat"))`));
+  test.assert(
+    Array.isArray(compressed) && compressed.length === 2
+      && JSON.stringify(compressed[0]) === JSON.stringify({ type: "image", source: { type: "base64", media_type: "image/png", data: "aa" } })
+      && compressed[1].type === "text" && compressed[1].text.length < "A long line of prose. ".repeat(80).length,
+    `the continuity compressor keeps image blocks whole (${JSON.stringify(compressed).slice(0, 200)})`,
   );
   test.assert(
     !String(vmw.run("String(analyzeTeachTextImageAttachment)")).includes("/api/vision/analyze"),

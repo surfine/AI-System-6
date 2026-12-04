@@ -33,17 +33,18 @@ import vm from "node:vm";
 import { createHash } from "node:crypto";
 import AdmZip from "adm-zip";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { loadScripts, makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
-import { createQuireEditorVm } from "../helpers/quire-editor-vm.mjs";
+import { createQuireEditorVm, loadDeskScripts } from "../helpers/quire-editor-vm.mjs";
 import { buildPartsFixture } from "../fixtures/clioworks-n2c/generate-parts.mjs";
 
 const test = createFeatureTest("clioworks-n2c-parts");
 // No TZ pin: the contract compares part bytes, never whole saved zips, and the
 // parts it reads carry no clock. Pinning one mid-process would in fact flip the
 // generator's fixed stamp (its Date is built at import, under the startup TZ).
-const DOCX = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-n2c/parts-n2c.docx")));
-const D03 = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/real-corpus/docx/D03.docx")));
+const DOCX = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-n2c/parts-n2c.docx")));
+const D03 = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/real-corpus/docx/D03.docx")));
 const sha256 = (bytes) => createHash("sha256").update(Buffer.from(bytes)).digest("hex");
 
 const partHashes = (bytes) => {
@@ -60,7 +61,7 @@ const run = async () => {
   /* ============ Part A: display + preservation, the real quire adapter (headless) ============ */
   {
     const ctx = makeContext();
-    loadScripts(ctx, ["app/vendor/clioworks-v3/quire-adapter.js", "app/features/clio-write.js"]);
+    await loadDeskScripts(ctx, ["app/vendor/clioworks-v3/quire-adapter.js", "app/features/clio-write.js"], loadScripts);
     const api = ctx.AISystem6ClioWrite;
     ctx.__bytes = DOCX;
     const adapter = await vm.runInContext("ClioWorksQuireAdapter.open(globalThis.__bytes, { name: 'parts-n2c.docx' })", ctx);

@@ -28,8 +28,10 @@ const repaint = () => {
   updateReaderClioStageButton(); drawn.clioStage = size();
   updateDocMapEntryButtons(); drawn.docMap = size();
   window.AISystem6Reader.renderReaderDocumentView(); drawn.article = document.querySelector("#reader-content").innerHTML.length;
-  refreshAskBar("reader"); refreshAskBars(); drawn.askBar = size();
-  updateMenuState(); drawn.menus = size();
+  // Every ask bar redraws on the menu-state pass (updateMenuState ends in
+  // refreshAskBars, which is module code since stack plan M1).
+  refreshAskBar("reader"); updateMenuState(); drawn.askBar = size();
+  drawn.menus = size();
   return drawn;
 };
 

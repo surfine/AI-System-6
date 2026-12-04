@@ -152,7 +152,7 @@ installTrBridge(context);;
 test.assertIncludes(source, "wirePlainRecoveryButtons", "the safety net wires Reload on every Sad Mac control");
 test.assertIncludes(source, "ai-system6-boot-skip-session", "plain Start-without-windows still marks the skip flag");
 
-test.assertIncludes(bootSource, "function markBootProgress(step)", "boot reports its progress to the safety net");
+test.assertMatches(bootSource, /function markBootProgress\(step\b/, "boot reports its progress to the safety net");
 test.assertIncludes(bootSource, "} finally {\n    markBootProgress(label);", "every boot step reports when it ends, failed or not");
 test.assertIncludes(bootSource, 'markBootProgress("appearance");', "the appearance wait, the slowest step under Liquid Glass, reports too");
 

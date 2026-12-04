@@ -19,15 +19,18 @@
 // and this file's own reader.js/time-machine.js cases document applies to
 // the structural assertions below.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { bootClioPaintDesk } from "../helpers/clio-paint-desk.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clip-claim-write-back");
+// The booted desks here have no IndexedDB; a project's derived-index rebuild that boot
+// fires and forgets rejects with STORAGE_UNAVAILABLE, which a browser only logs.
+process.on("unhandledRejection", (reason) => { if (reason?.code !== "STORAGE_UNAVAILABLE") throw reason; });
 
 // --- reader.js: clipReaderFigureReading ---
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   // No project mounted: createScrap's real guard refuses and returns null.
   const panel = { removed: false, remove() { this.removed = true; } };
   vmw.context.AISystem6Reader.clipReaderFigureReading(panel, { label: "Fig 1", src: "https://example.com/fig.png", text: "A caption written by a model." });
@@ -41,14 +44,37 @@ const test = createFeatureTest("clip-claim-write-back");
   test.assert(panel.removed === true, "clipReaderFigureReading: the reading panel still closes either way (unrelated to the claim)");
 }
 
+// A real selection inside a surface's own element: the desk reads it through
+// window.getSelection(), the way the browser answers it for a highlighted passage.
+function selectIn(vmw, elementName, text) {
+  vmw.run(`window.getSelection = () => ({
+    rangeCount: 1,
+    anchorNode: ${elementName},
+    focusNode: ${elementName},
+    toString: () => ${JSON.stringify(text)},
+    getRangeAt: () => ({ commonAncestorContainer: { parentElement: null }, startContainer: { parentElement: null }, getBoundingClientRect: () => ({}) }),
+  });`);
+}
+// The model is the one outside service on the translation path: the desk's own
+// built-in model door answers a streamed reply, everything after it is the desk's.
+function answerTranslation(vmw) {
+  // The generated prompt-file index the page loads as a script, read from disk.
+  vmw.context.AISystem6PromptFiles = JSON.parse(read("app/generated/ai-prompt-files.json"));
+  vmw.run(`window.AISystem6BuiltInLocal = { active: true, canServe: () => true, chat: async () => {
+    const text = "data: " + JSON.stringify({ choices: [{ delta: { content: "翻译文本" } }] }) + "\\n\\ndata: [DONE]\\n\\n";
+    let sent = false;
+    return { ok: true, status: 200, headers: { get: () => "text/event-stream" },
+      body: { getReader: () => ({ read: async () => (sent ? { done: true } : ((sent = true), { value: new TextEncoder().encode(text), done: false })), cancel() {} }) },
+      json: async () => ({}), text: async () => text };
+  } };`);
+}
+const noProjectMounted = (vmw) => vmw.run("isProjectMounted = false; projects.length = 0; scraps.length = 0;");
+
 // --- reader.js: clipReaderSelection ---
 {
-  const vmw = createAppBootVm();
-  // Selection-reading itself is not what this test is about (see file
-  // banner) — force real text past the "select something first" guard so
-  // execution reaches the real createScrap() call, which then refuses for
-  // real because no project is mounted.
-  vmw.run(`getReaderSelection = () => ({ selection: null, text: "A selected passage." });`);
+  const vmw = await createAppBoot();
+  noProjectMounted(vmw);
+  selectIn(vmw, "readerContentEl", "A selected passage.");
   vmw.context.AISystem6Reader.clipReaderSelection();
 
   test.assert(vmw.run("scraps.length") === 0, "clipReaderSelection: no project mounted, so no scrap is actually created");
@@ -62,14 +88,13 @@ const test = createFeatureTest("clip-claim-write-back");
 
 // --- reader.js: clipReaderSelectionWithTranslation ---
 {
-  const vmw = createAppBootVm();
-  vmw.run(`
-    // Real text detection, not a forced target: a Chinese selection under the
-    // harness's English interface has a real translation target, which is what
-    // gets this path past the "nothing to translate" refusal.
-    getReaderSelection = () => ({ selection: null, text: "这是一段足够长的中文选段，用来验证拒绝路径不会被剪藏成功覆盖。" });
-    translateTextWithLocalModel = async () => "翻译文本";
-  `);
+  const vmw = await createAppBoot();
+  noProjectMounted(vmw);
+  // A Chinese selection under the harness's English interface has a real
+  // translation target, which is what gets this path past the "nothing to
+  // translate" refusal. The model call itself is the one outside service.
+  selectIn(vmw, "readerContentEl", "这是一段足够长的中文选段，用来验证拒绝路径不会被剪藏成功覆盖。");
+  answerTranslation(vmw);
   await vmw.context.clipReaderSelectionWithTranslation();
 
   test.assert(vmw.run("scraps.length") === 0, "clipReaderSelectionWithTranslation: no project mounted, so no scrap is actually created");
@@ -85,64 +110,68 @@ const test = createFeatureTest("clip-claim-write-back");
 }
 
 // --- time-machine.js: clipTimeMachineSelection / clipTimeMachineSelectionWithTranslation ---
-// createTimeMachineClip's own body pulls in Time Machine page/reader DOM
-// state that has nothing to do with the claim-honesty guard under test here
-// (whether the wrapper shows "clipped" only when a scrap actually came back);
-// stubbing its return value isolates exactly that guard, the same way this
-// suite spies a call site elsewhere rather than re-driving its whole body.
-{
-  const vmw = createAppBootVm();
+// A Time Machine page is open in Reading View with a real selection. With no
+// project mounted createScrap refuses and says so; the wrapper must not then
+// claim "clipped". With a project mounted the true claim still shows.
+// The receipt line schedules its own repaint six seconds out; run it now so no timer
+// outlives its desk (the next desk boots a clean global scope).
+const endTimeMachineCase = (vmw) => vmw.run("renderTimeMachineProvenance()");
+async function timeMachineReading(mounted) {
+  const vmw = await createAppBoot();
+  if (mounted) await vmw.settleBoot();
   await vmw.run("AISystem6LazyLoader.ensureTimeMachineModule()");
   // Status lines are compared through t(); until the lazy translation table
   // arrives t() answers with the key, so a line set before and one read after
   // would differ for a reason that has nothing to do with the claim.
   await vmw.run("typeof whenLanguageReady === 'function' ? whenLanguageReady() : null");
-  vmw.run(`
-    timeMachineReaderSelection = () => ({ selection: null, text: "hello" });
-    window.__cmReturn = null;
-    createTimeMachineClip = () => window.__cmReturn;
-  `);
-
+  vmw.run(`timeMachineRestoreLive({ state: { viewMode: "reader", address: "https://example.com/a", page: { url: "https://example.com/a", title: "Page", reader: { title: "Page", text: "hello world body text", completeness: "complete" } } } });`);
+  if (!mounted) noProjectMounted(vmw);
+  return vmw;
+}
+{
+  const vmw = await timeMachineReading(false);
+  selectIn(vmw, "timeMachineReaderEl", "hello");
   vmw.context.clipTimeMachineSelection();
+  test.assert(vmw.run("scraps.length") === 0, "clipTimeMachineSelection: no project mounted, so no scrap is actually created");
   test.assert(
-    vmw.getElementById("status").textContent !== vmw.run('tr("reader_clipped")'),
-    "clipTimeMachineSelection: a falsy createTimeMachineClip result is never reported as 'clipped'"
+    vmw.getElementById("status").textContent === vmw.run('tr("no_project_mounted")')
+      && vmw.getElementById("status").textContent !== vmw.run('tr("reader_clipped")'),
+    "clipTimeMachineSelection: a refused clip is never reported as 'clipped'"
   );
-
-  vmw.run(`window.__cmReturn = { id: "s1" };`);
+  endTimeMachineCase(vmw);
+}
+{
+  const vmw = await timeMachineReading(true);
+  selectIn(vmw, "timeMachineReaderEl", "hello");
   vmw.context.clipTimeMachineSelection();
+  test.assert(vmw.run("scraps.length") === 1, "clipTimeMachineSelection: a mounted project really receives the clip");
   test.assert(
     vmw.getElementById("status").textContent === vmw.run('tr("reader_clipped")'),
     "clipTimeMachineSelection: a real result is still reported as 'clipped' — the fix does not suppress the true claim"
   );
+  endTimeMachineCase(vmw);
 }
 {
-  const vmw = createAppBootVm();
-  await vmw.run("AISystem6LazyLoader.ensureTimeMachineModule()");
-  // Status lines are compared through t(); until the lazy translation table
-  // arrives t() answers with the key, so a line set before and one read after
-  // would differ for a reason that has nothing to do with the claim.
-  await vmw.run("typeof whenLanguageReady === 'function' ? whenLanguageReady() : null");
-  vmw.run(`
-    timeMachineReaderSelection = () => ({ selection: null, text: "这是一段足够长的中文选段，用来验证双语剪藏的成功宣告。" });
-    currentTranslationModel = () => "test-model";
-    translateTextWithLocalModel = async () => "翻译文本";
-    window.__cmReturn = null;
-    createTimeMachineClip = () => window.__cmReturn;
-  `);
-
+  const vmw = await timeMachineReading(false);
+  selectIn(vmw, "timeMachineReaderEl", "这是一段足够长的中文选段，用来验证双语剪藏的成功宣告。");
+  answerTranslation(vmw);
   await vmw.context.clipTimeMachineSelectionWithTranslation();
   test.assert(
     vmw.getElementById("status").textContent !== vmw.run('tr("reader_bilingual_clipped")'),
-    "clipTimeMachineSelectionWithTranslation: a falsy createTimeMachineClip result is never reported as 'clipped'"
+    "clipTimeMachineSelectionWithTranslation: a refused clip is never reported as 'clipped'"
   );
-
-  vmw.run(`window.__cmReturn = { id: "s2" };`);
+  endTimeMachineCase(vmw);
+}
+{
+  const vmw = await timeMachineReading(true);
+  selectIn(vmw, "timeMachineReaderEl", "这是一段足够长的中文选段，用来验证双语剪藏的成功宣告。");
+  answerTranslation(vmw);
   await vmw.context.clipTimeMachineSelectionWithTranslation();
   test.assert(
     vmw.getElementById("status").textContent === vmw.run('tr("reader_bilingual_clipped")'),
     "clipTimeMachineSelectionWithTranslation: a real result is still reported as 'clipped' — the fix does not suppress the true claim"
   );
+  endTimeMachineCase(vmw);
 }
 
 // --- Structural checks execution cannot cheaply replace ---
@@ -197,16 +226,16 @@ const test = createFeatureTest("clip-claim-write-back");
 {
   const d = await bootClioPaintDesk();
   await d.drag([10, 10], [30, 10]);
-  d.vm.run(`window.__claims = []; var __realSetStatus = setStatus; setStatus = (...args) => { window.__claims.push(String(args[0])); return __realSetStatus(...args); };`);
-  const claims = () => d.vm.run("window.__claims.splice(0)");
+  // The desk's one save door answers refusal, then success; the status line is what the writer reads.
+  const status = () => d.vm.getElementById("status").textContent;
   d.vm.run("saveDeskState = async () => false;");
   test.assert(await d.api().save() === true, "a picture whose desk save failed is still usable in memory: Save returns true");
-  const failed = claims();
-  test.assert(failed.includes(d.tr("clio_paint_saved_unsaved")) && !failed.includes(d.tr("clio_paint_saved")), `when the desk save fails the status says it is not saved yet and never claims "Picture saved." (${JSON.stringify(failed)})`);
+  const failed = status();
+  test.assert(failed === d.tr("clio_paint_saved_unsaved") && failed !== d.tr("clio_paint_saved"), `when the desk save fails the status says it is not saved yet and never claims "Picture saved." (${JSON.stringify(failed)})`);
   d.vm.run("saveDeskState = async () => true;");
   await d.api().save();
-  const landed = claims();
-  test.assert(landed.includes(d.tr("clio_paint_saved")) && !landed.includes(d.tr("clio_paint_saved_unsaved")), `when the desk save lands the status says the picture was saved (${JSON.stringify(landed)})`);
+  const landed = status();
+  test.assert(landed === d.tr("clio_paint_saved") && landed !== d.tr("clio_paint_saved_unsaved"), `when the desk save lands the status says the picture was saved (${JSON.stringify(landed)})`);
 }
 
 // --- outline window: pasteOutlineMarkdown / writing-flow: addOutlineSection ---
@@ -214,7 +243,7 @@ const test = createFeatureTest("clip-claim-write-back");
 // status claim consults saveDeskState. addOutlineSection stays a shape pin on
 // writing-flow.js (not the Outline window).
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     projects.length = 0;
@@ -322,7 +351,7 @@ const test = createFeatureTest("clip-claim-write-back");
   // wallet is on) are reached only through the host's own saved result.
   test.assertIncludes(
     cmfStudio,
-    'const done = recipe.accessories ? "cmf_usdz_device_only" : "cmf_export_done";\n      this.status.value = say(saved ? done : "cmf_export_download_failed");',
+    'const done = deviceOnly ? "cmf_usdz_device_only" : "cmf_export_done";\n      this.status.value = say(saved ? done : "cmf_export_download_failed");',
     "exportUsdz never claims the file was exported unless saveArtifact's own dispatch result says so"
   );
   test.assertIncludes(
@@ -338,8 +367,8 @@ const test = createFeatureTest("clip-claim-write-back");
 {
   {
     // The SRT export reports what saveArtifact's dispatch actually said.
-    const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-    const vmw = createAppBootVm();
+    const { createAppBoot } = await import("../helpers/app-boot.mjs");
+    const vmw = await createAppBoot();
     await vmw.settleBoot();
     const result = JSON.parse(await vmw.run(`(async () => {
       await AISystem6LazyLoader.ensureQuickDraftModule();
@@ -376,7 +405,7 @@ const test = createFeatureTest("clip-claim-write-back");
   {
     // The Markdown export reports what saveArtifact's dispatch actually said.
     const { createDraftDeskVm } = await import("../helpers/draft-desk-vm.mjs");
-    const runtime = createDraftDeskVm();
+    const runtime = await createDraftDeskVm();
     runtime.addProject("export-probe", "正文内容");
     const win = runtime.context.window;
     win.AISystem6WebPlatform = { saveArtifact: () => false };

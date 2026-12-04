@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -29,8 +30,8 @@ try {
   assert.equal(result.status, 0, result.stderr);
   assert.ok(result.stdout.length < 1500, "large successful output stays off the feedback channel");
   const logDir = result.stdout.match(/Full feature logs: (.+)/)[1];
-  const summary = JSON.parse(readFileSync(join(logDir, "summary.json")));
-  const log = readFileSync(summary.tests[0].logPath, "utf8");
+  const summary = JSON.parse(readSource(join(logDir, "summary.json")));
+  const log = readSource(summary.tests[0].logPath, "utf8");
   assert.ok(log.includes("success-detail-") && log.includes("warning retained"), "stdout and stderr remain recoverable");
   assert.ok(summary.tests[0].outputBytes > 100000);
   result = run("verify-features.mjs", ["good", "--verbose"]);
@@ -64,19 +65,19 @@ appendFileSync('gates.log', 'gate\\n');`);
   const env = { PATH: `${join(scratch, "bin")}:${process.env.PATH}` };
   result = run("verify-quick.mjs", ["--ship"], env);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(readFileSync(join(scratch, "builds.log"), "utf8"), "build\n", "quick plus gate builds exactly once");
+  assert.equal(readSource(join(scratch, "builds.log"), "utf8"), "build\n", "quick plus gate builds exactly once");
   result = run("verify-quick.mjs", ["--ship", "--no-build"], env);
   assert.equal(result.status, 0);
-  assert.equal(readFileSync(join(scratch, "builds.log"), "utf8"), "build\n", "no-build applies to the entire chain");
+  assert.equal(readSource(join(scratch, "builds.log"), "utf8"), "build\n", "no-build applies to the entire chain");
   result = run("verify-quick.mjs", ["--ship"], { ...env, BUILD_STATUS: "3" });
   assert.equal(result.status, 3);
-  assert.equal(readFileSync(join(scratch, "gates.log"), "utf8"), "gate\ngate\n", "a failed build prevents gate execution");
+  assert.equal(readSource(join(scratch, "gates.log"), "utf8"), "gate\ngate\n", "a failed build prevents gate execution");
 
   // One selection set, one runner. `--feature` and `--file` reaching the suite
   // as two runs, with the second selection containing the first again, is the
   // same contract measured twice; the fixture counts the runs instead of
   // trusting the wiring.
-  const buildsSoFar = readFileSync(join(scratch, "builds.log"), "utf8");
+  const buildsSoFar = readSource(join(scratch, "builds.log"), "utf8");
   put("tooling/select-feature-contracts.mjs", "console.log('good');");
   put(
     "tooling/verify-features.mjs",
@@ -88,11 +89,11 @@ appendFileSync('gates.log', 'gate\\n');`);
   result = run("verify-quick.mjs", ["--feature", "good", "--file", "app/features/good.js", "--no-build"], env);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(
-    readFileSync(join(scratch, "features.log"), "utf8"),
+    readSource(join(scratch, "features.log"), "utf8"),
     "good\n",
     "selecting a contract by name and by file starts the suite once, with the union deduped",
   );
-  assert.equal(readFileSync(join(scratch, "builds.log"), "utf8"), buildsSoFar, "and that run builds nothing of its own");
+  assert.equal(readSource(join(scratch, "builds.log"), "utf8"), buildsSoFar, "and that run builds nothing of its own");
 
   // A mistyped selector is answered before the build: the list comes from the
   // suite, so the naming rule is not written down twice.
@@ -100,7 +101,7 @@ appendFileSync('gates.log', 'gate\\n');`);
   assert.equal(result.status, 2);
   assert.match(result.stderr, /unknown feature selector\(s\): typo/);
   assert.match(result.stderr, /nothing was built/);
-  assert.equal(readFileSync(join(scratch, "builds.log"), "utf8"), buildsSoFar, "a typo does not cost a bundle rebuild");
+  assert.equal(readSource(join(scratch, "builds.log"), "utf8"), buildsSoFar, "a typo does not cost a bundle rebuild");
 
   console.log("OK  development feedback: bounded logs, selector integrity, coverage and one-build gate chain");
 } finally {

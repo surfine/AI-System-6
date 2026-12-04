@@ -3,12 +3,11 @@
 // them, so the module is executed here in a bare vm context. It touches no
 // DOM, no record, and no translations: text in, data out.
 
-import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { readFileSync } from "node:fs";
+import { createFeatureTest, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("grain-diff");
-const source = read("app/core/grain-diff.js");
+const source = readFileSync(resolveProjectPath("app/core/grain-diff.ts"), "utf8");
 
 // The module is a pure text layer by contract.
 test.assertNotIncludes(source, "document.", "grain-diff never touches the DOM");
@@ -20,9 +19,7 @@ test.assertIncludes(source, "GRAIN_DIFF_CELL_BUDGET", "the LCS cell budget lives
 test.assertIncludes(source, "GRAIN_PARAGRAPH_MATCH", "the paragraph-match threshold lives with the pure diff");
 test.assertIncludes(source, "GRAIN_MIN_AUTHOR_RUN", "the survivor-run floor lives with the pure diff");
 
-const context = vm.createContext({})
-installTrBridge(context);;
-vm.runInContext(source, context);
+const context = await import("../../apps/desktop/app/core/grain-diff.ts");
 
 // Calls the same composition the view calls. It must not be reimplemented
 // here: a copy would keep passing while the real one drifts, which is how a

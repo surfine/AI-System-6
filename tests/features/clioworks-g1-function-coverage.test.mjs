@@ -10,9 +10,8 @@
 // PERCENTOF). BASELINE pins documented values of the statistics/finance functions the evaluator already had, so a
 // later batch cannot move them. FORECAST.ETS rows are limited to exact data: Excel's optimiser is undocumented, so
 // noisy-series values are not asserted (see the ADOPTION entry).
-import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clioworks-g1-function-coverage");
 
@@ -20,7 +19,10 @@ const MODULES = [
   "common/zip", "common/xml", "common/opc", "common/opc-order", "common/numfmt", "common/crypto", "common/dml", "common/charts",
   "ledger/xml", "ledger/formula", "ledger/model", "ledger/calc", "ledger/fn-core", "ledger/fn-lookup", "ledger/fn-stat",
   "ledger/fn-fin", "ledger/fn-eng",
-].map((m) => `app/vendor/vibeoffice/${m}.js`).concat("app/vendor/clioworks-v3/ledger-fn-batch1.js", "app/vendor/clioworks-v3/ledger-fn-batch2.js");
+].map((m) => `../../apps/desktop/app/vendor/vibeoffice/${m}.js`).concat(
+  "../../apps/desktop/app/vendor/clioworks-v3/ledger-fn-batch1.js",
+  "../../apps/desktop/app/vendor/clioworks-v3/ledger-fn-batch2.js",
+);
 
 const BATCH1 = [
   ["ODDFPRICE(DATE(2008,11,11),DATE(2021,3,1),DATE(2008,10,15),DATE(2009,3,1),0.0785,0.0625,100,2,1)", 113.597717, 5e-07, "Microsoft ODDFPRICE page example"],
@@ -138,34 +140,27 @@ const STILL_STUBS = ["CALL", "COPILOT", "CUBEKPIMEMBER", "CUBEMEMBER", "CUBEMEMB
   "CUBESETCOUNT", "CUBEVALUE", "DETECTLANGUAGE", "FILTERXML", "GETPIVOTDATA", "IMAGE", "PY", "REGISTER.ID", "RTD",
   "SQL.REQUEST", "STOCKHISTORY", "TRANSLATE", "WEBSERVICE"];
 
-function load() {
-  const context = {
-    console, crypto, TextEncoder, TextDecoder, DecompressionStream, CompressionStream, setTimeout, clearTimeout,
-    queueMicrotask, structuredClone, URL, URLSearchParams, Blob, ArrayBuffer, Uint8Array, DataView, Promise, Map, Set,
-    WeakMap, JSON, Math, Date, Intl, RegExp, Error, globalThis: null,
-  };
-  context.globalThis = context;
-  context.window = context;
-  vm.createContext(context)
-installTrBridge(context);;
-  for (const path of MODULES) vm.runInContext(read(path), context, { filename: path });
-  return context;
+async function load() {
+  globalThis.window ??= globalThis;
+  installTrBridge(globalThis);
+  for (const path of MODULES) await import(path);
+  return globalThis;
 }
 
-const context = load();
+const context = await load();
 const L = context.L;
 
 // B1:B6 month ends of 2020 (serials), C1:C6 values 3..13 step 2, for the dated-timeline row.
-context.__rows = [...BATCH1, ...BASELINE, ...BATCH2].map((r) => r[0]);
-const values = vm.runInContext(`(() => {
+const rows = [...BATCH1, ...BASELINE, ...BATCH2].map((r) => r[0]);
+const values = (() => {
   const wb = new L.model.Workbook();
   const sh = wb.addSheet('S');
   [43861, 43890, 43921, 43951, 43982, 44012].forEach((v, i) => sh.put(i, 1, { v }));
   [3, 5, 7, 9, 11, 13].forEach((v, i) => sh.put(i, 2, { v }));
-  __rows.forEach((f, i) => sh.put(i, 0, { f }));
+  rows.forEach((f, i) => sh.put(i, 0, { f }));
   L.calc.recalcAll(wb);
-  return __rows.map((f, i) => { const c = sh.get(i, 0); return c ? c.v : undefined; });
-})()`, context);
+  return rows.map((f, i) => { const c = sh.get(i, 0); return c ? c.v : undefined; });
+})();
 
 function check(table, offset, label) {
   table.forEach(([formula, expected, tol, source], i) => {
@@ -184,15 +179,14 @@ check(BATCH1, 0, "batch 1");
 check(BASELINE, BATCH1.length, "baseline");
 check(BATCH2, BATCH1.length + BASELINE.length, "batch 2");
 
-context.__grids = GRIDS.map((g) => g[0]);
-const grids = vm.runInContext(`__grids.map((f) => {
+const grids = GRIDS.map((g) => g[0]).map((f) => {
   const wb = new L.model.Workbook(), sh = wb.addSheet('S');
   [['Region', 'Item', 'Amount'], ['East', 'A', 10], ['West', 'A', 20], ['East', 'B', 5], ['West', 'B', 7], ['North', 'A', 1]].forEach((r, i) => r.forEach((v, j) => sh.put(i, 10 + j, { v })));
   for (let r = 0; r < 8; r++) for (let c = 0; c < 6; c++) sh.put(r, c, { v: 0 });
   sh.put(0, 0, { f, af: { r1: 0, c1: 0, r2: 7, c2: 5 } });
   L.calc.recalcAll(wb);
   return Array.from({ length: 8 }, (_, r) => Array.from({ length: 6 }, (_, c) => L.calc.cellValue(sh, r, c)));
-})`, context);
+});
 GRIDS.forEach(([formula, expected], i) => {
   const rows = expected.length, cols = expected[0].length;
   const ok = expected.every((row, r) => row.every((v, c) => grids[i][r][c] === v)) && (grids[i][rows] || [])[0]?.e === "#N/A" && (cols === 1 || (grids[i][0][cols] || {}).e === "#N/A");

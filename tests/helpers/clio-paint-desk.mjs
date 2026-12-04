@@ -10,12 +10,12 @@
 // an <img> that loads a picture of a chosen size. The canvas is the harness's
 // drawing-less stand-in: the picture lives in the window's own bitmaps, which
 // is what is read back.
-import { createAppBootVm } from "./app-boot-vm.mjs";
+import { createAppBoot } from "./app-boot.mjs";
 
 const ev = (type, init = {}) => ({ type, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {}, pointerId: 1, pointerType: "mouse", button: 0, ...init });
 
 export async function bootClioPaintDesk({ open = true, imageSize = null, indexedDB = undefined, language = null } = {}) {
-  const vm = createAppBootVm({
+  const vm = await createAppBoot({
     location: { href: "http://localhost/", reload: () => {}, search: "" },
     ...(indexedDB ? { indexedDB } : {}),
     // The browser's reader of a picked or generated file into a data: URL.
@@ -90,6 +90,22 @@ export async function bootClioPaintDesk({ open = true, imageSize = null, indexed
     if (options === true || options?.capture === true) captured.push([type, handler]);
     return addListener.call(this, type, handler, options);
   };
+  // The model: the desk's own built-in local route is the one provider seam the request path offers
+  // (chat-messages' fetchModelPayload asks `AISystem6BuiltInLocal` first), so a contract answers a
+  // read through it and the whole request pipeline above it runs for real. `calls` holds each payload
+  // the model was sent; `answer(text)` sets the next reply, `fail(message)` makes the model throw.
+  const model = { calls: [], reply: "", failure: null };
+  model.answer = (text) => { model.reply = text; model.failure = null; };
+  model.fail = (message) => { model.failure = message; };
+  w.AISystem6BuiltInLocal = {
+    active: true,
+    canServe: () => true,
+    chat: async (payload) => {
+      model.calls.push({ payload });
+      if (model.failure) throw new Error(model.failure);
+      return new Response(JSON.stringify({ choices: [{ message: { content: model.reply } }] }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  };
   const settle = async (turns = 100) => { for (let i = 0; i < turns; i += 1) await Promise.resolve(); };
   if (language) vm.run(`currentLanguage = ${JSON.stringify(language)}`);
   if (open) {
@@ -105,7 +121,7 @@ export async function bootClioPaintDesk({ open = true, imageSize = null, indexed
   const pointer = (type, x, y, extra = {}) => viewport().dispatchEvent(ev(type, at(x, y, extra)));
   const status = () => doc.querySelector('[data-window="clioPaint"] .status-bar, [data-window="clioPaint"] #clio-paint-status')?.textContent ?? "";
   return {
-    vm, w, doc, api, viewport, settle, status,
+    vm, w, doc, api, viewport, settle, status, model,
     /** Press, move through the points, release: a stroke or a drag, in picture coordinates. */
     async drag(from, to, extra = {}) {
       pointer("pointerdown", from[0], from[1], extra);

@@ -1,4 +1,5 @@
 // Decode shipped tiers, not just filenames, and verify the state pairs and ledger.
+import { readSource } from "./lib/desk-source.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -8,15 +9,15 @@ import sharp from "sharp";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const dir = join(root, "apps/desktop/assets/themes/big-sur");
-const manifest = JSON.parse(readFileSync(join(dir, "big-sur-icon-manifest.json")));
-const family = JSON.parse(readFileSync(join(dir, "big-sur-icon-family.json")));
+const manifest = JSON.parse(readSource(join(dir, "big-sur-icon-manifest.json")));
+const family = JSON.parse(readSource(join(dir, "big-sur-icon-family.json")));
 const records = [];
 assert.equal(Object.keys(manifest).length, 59);
 for (const id of Object.keys(manifest)) {
   assert.equal(manifest[id], `icons/${id}-128.png`);
   for (const size of [16, 32, 64, 128]) {
     const file = `icons/${id}-${size}.png`;
-    const bytes = readFileSync(join(dir, file));
+    const bytes = readSource(join(dir, file));
     const metadata = await sharp(bytes).metadata();
     const { data, info } = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     assert.equal(metadata.format, "png", file);

@@ -12,18 +12,19 @@
 // assertion reads source as text.
 
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
 import { createFeatureTest, root } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { appModulePaths, lazyRuntimePaths } from "../../tooling/runtime-manifest.mjs";
 import { scanAppTree } from "../../tooling/apps/boundary-census.mjs";
 
 const test = createFeatureTest("mingwen");
 const appRoot = join(root, "apps", "desktop", "apps", "plaintext");
-const manifest = JSON.parse(readFileSync(join(appRoot, "app.manifest.json"), "utf8"));
-const lock = JSON.parse(readFileSync(join(root, "apps", "desktop", "apps.lock.json"), "utf8"));
+const manifest = JSON.parse(readSource(join(appRoot, "app.manifest.json"), "utf8"));
+const lock = JSON.parse(readSource(join(root, "apps", "desktop", "apps.lock.json"), "utf8"));
 
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 const ctx = vmw.context;
 const run = (code) => vmw.run(code);
 await vmw.settleBoot();
@@ -36,7 +37,7 @@ ctx.fetch = async (url) => {
   const path = String(url).split("?")[0].replace(/^\//, "");
   const match = /^apps\/plaintext\/(.+)$/.exec(path);
   if (!match) return { ok: false, status: 404, json: async () => ({}) };
-  const body = readFileSync(join(appRoot, match[1]), "utf8");
+  const body = readSource(join(appRoot, match[1]), "utf8");
   return { ok: true, status: 200, json: async () => JSON.parse(body) };
 };
 ctx.MessageChannel = MessageChannel;
@@ -49,7 +50,18 @@ if (typeof ctx.addEventListener !== "function") {
   ctx.__fireWindow = (event) => ctx.dispatchEvent(event);
 }
 const statusLine = [];
-run("(() => { const original = setStatus; window.__statusCalls = []; setStatus = (...args) => { window.__statusCalls.push(args); return original(...args); }; })()");
+// The status line is the desk's own #status element: record every line it is
+// given, so "loading speaks on the status line" reads back what was shown.
+run(`(() => {
+  const el = document.querySelector("#status");
+  window.__statusLines = [];
+  let text = el.textContent;
+  Object.defineProperty(el, "textContent", {
+    configurable: true,
+    get() { return text; },
+    set(value) { text = value; window.__statusLines.push(String(value)); },
+  });
+})()`);
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const settle = async (n = 20) => { for (let i = 0; i < n; i += 1) await tick(); };
 
@@ -89,7 +101,7 @@ await settle();
 const src = String(frame.src || "");
 test.assert(src.startsWith(`apps/plaintext/index.html?v=${manifest.version}&lang=`), "the frame loads the pinned version of the novel");
 const loadingText = run("tr('mingwen_status_loading')");
-test.assert(loadingText !== "mingwen_status_loading" && run("window.__statusCalls").some((call) => call[0] === loadingText && call[1]?.windowName === "mingwen"),
+test.assert(loadingText !== "mingwen_status_loading" && run("window.__statusLines").includes(loadingText),
   "loading speaks on the status line, in words the manifest supplied");
 
 // --- The app's half: hello, welcome, a port ---------------------------------

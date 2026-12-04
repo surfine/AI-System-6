@@ -42,15 +42,6 @@ const host = {
 host.window = host;
 host.globalThis = host;
 
-/** Lift one top-level function's source out of a classic script. */
-const slice = (source, name) => {
-  const start = source.indexOf(`function ${name}`);
-  const bounds = ["\nfunction ", "\n})(typeof window"]
-    .map((marker) => source.indexOf(marker, start + 1))
-    .filter((at) => at > start);
-  return source.slice(start, bounds.length ? Math.min(...bounds) : source.length);
-};
-
 vm.createContext(host)
 installTrBridge(host);;
 vm.runInContext(runDetails, host, { filename: "chat-run-details.vm.js" });
@@ -87,40 +78,33 @@ test.assert(kept.secretlyAttachedProviderPayload === undefined,
 test.assert(api.usageLine(null) === "—",
   "no usage renders a plain dash");
 
-const withApi = (expr) => vm.runInContext(expr, host);
-const usedBody = withApi(`(function () {
-  ${slice(receipts, "runReceiptIsAdopted")}
-  ${slice(receipts, "formatRunReceiptBody")}
-  return formatRunReceiptBody({
-    sourceAppId: "clioTalk", status: "completed", runId: "r1",
-    provider: "deepseek", model: "deepseek-chat", attempts: [],
-    userAction: "", usage: ${JSON.stringify(kept)},
-  });
-})()`);
+// The receipt body is the real desk's own formatRunReceiptBody, with the lazy
+// run-details module installed the way ensureChatRunDetailsModule installs it.
+const { createContextPanelVm, renderPanel } = await import("../helpers/context-panel-vm.mjs");
+const vmw = await createContextPanelVm();
+vmw.context.AISystem6ChatRunDetails = api;
+const formatBody = (record) => vmw.context.formatRunReceiptBody(record);
+const usedBody = formatBody({
+  sourceAppId: "clioTalk", status: "completed", runId: "r1",
+  provider: "deepseek", model: "deepseek-chat", attempts: [],
+  userAction: "", usage: kept,
+});
 test.assert(usedBody.includes("- Usage: 40 tok out · 1000 tok in · 640 tok cached · cache hit · ¥0.0021 · provider-reported"),
   `the receipt body carries the full usage verdict (${usedBody.split("\n").find((line) => line.includes("Usage")) || "?"})`);
 
-const estimatedBody = withApi(`(function () {
-  ${slice(receipts, "runReceiptIsAdopted")}
-  ${slice(receipts, "formatRunReceiptBody")}
-  return formatRunReceiptBody({
-    sourceAppId: "clioTalk", status: "completed", runId: "r2",
-    provider: "lm-studio", model: "served", attempts: [],
-    userAction: "", usage: { provider: "openai", inputTokens: 0, outputTokens: 123, cachedTokens: 0, cacheOutcome: "unknown", costCny: 0, requests: 1, estimated: true, tokens: 123 },
-  });
-})()`);
+const estimatedBody = formatBody({
+  sourceAppId: "clioTalk", status: "completed", runId: "r2",
+  provider: "lm-studio", model: "served", attempts: [],
+  userAction: "", usage: { provider: "openai", inputTokens: 0, outputTokens: 123, cachedTokens: 0, cacheOutcome: "unknown", costCny: 0, requests: 1, estimated: true, tokens: 123 },
+});
 const estimatedLine = estimatedBody.split("\n").find((line) => line.includes("- Usage:")) || "";
 test.assert(estimatedLine.includes("cache unknown") && estimatedLine.includes("estimated")
   && !estimatedLine.includes("¥"),
   "an estimate says estimated, an unverified cache says unknown, absent cost stays absent");
 
-const oldBody = withApi(`(function () {
-  ${slice(receipts, "runReceiptIsAdopted")}
-  ${slice(receipts, "formatRunReceiptBody")}
-  return formatRunReceiptBody({
-    sourceAppId: "clioTalk", status: "completed", runId: "r3", provider: "x", model: "y", attempts: [], userAction: "",
-  });
-})()`);
+const oldBody = formatBody({
+  sourceAppId: "clioTalk", status: "completed", runId: "r3", provider: "x", model: "y", attempts: [], userAction: "",
+});
 test.assert(oldBody.includes("- Usage: —"),
   "receipts from before usage accounting show — rather than guessing");
 
@@ -190,7 +174,7 @@ test.assert(nothing === 0,
 test.assert(compaction.includes("sourceMessages: Number(memory.sourceMessages) || 0")
   && compaction.includes("keptFrom: String(memory.firstKeptMessageId || \"\")"),
   "the coverage shape carries the boundary and the verbatim start");
-test.assert(chat.includes("usageSummary: window.AISystem6ChatRunDetails?.usageSummary?.(usage, tokens) || null"),
+test.assertMatches(chat, /usageSummary:\s*\(?window\.AISystem6ChatRunDetails\?\.usageSummary\?\.\(usage, tokens\)/,
   "the chat metrics carry the lazy run-details usage summary");
 test.assert(chat.includes("window.lastClioTalkUsage = record.usage || null"),
   "the chat run's usage feeds the context panel's fold");
@@ -202,8 +186,6 @@ test.assert(receipts.includes("usageFromInput?.(input.usage)")
 test.assert(receipts.includes("usageLine?.(record.usage)"),
   "the receipt body renders the usage line from the record");
 {
-  const { createContextPanelVm, renderPanel } = await import("../helpers/context-panel-vm.mjs");
-  const vmw = await createContextPanelVm();
   vmw.run(`
     window.__renderInto = [];
     lastContextBudget = { usedChars: 1, budgetChars: 200 };

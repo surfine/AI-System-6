@@ -19,7 +19,9 @@
 // Default out: platform/ios/AISystem6Shell/Generated (git-ignored). No
 // network, no build step, deterministic: the same sources give the same bytes.
 
+import { readSource } from "./lib/desk-source.mjs";
 import { createHash } from "node:crypto";
+import { transformSync } from "esbuild";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, posix, relative } from "node:path";
@@ -48,9 +50,15 @@ const DATA_STUBS = Object.freeze({
 
 const requirePattern = /\brequire\(\s*(["'])([^"']+)\1\s*\)/g;
 
-/** @param {string} id repo-relative module path */
+/**
+ * A desk TypeScript module (an ES module) as the CommonJS function body the
+ * bundle wraps: types stripped, exports assigned to `module.exports`.
+ * @param {string} id repo-relative module path
+ */
 function readModule(id) {
-  return readFileSync(join(repoRoot, id), "utf8");
+  const text = readSource(join(repoRoot, id), "utf8");
+  if (!id.endsWith(".ts")) return text;
+  return transformSync(text, { loader: "ts", format: "cjs", target: "es2022", sourcefile: id, logLevel: "silent" }).code;
 }
 
 /**
@@ -78,7 +86,7 @@ export function collectModules(entry = ENTRY) {
       const target = posix.normalize(posix.join(posix.dirname(id), spec));
       deps[spec] = target;
       if (Object.hasOwn(DATA_STUBS, target)) continue;
-      if (!target.endsWith(".js") && !target.endsWith(".cjs")) throw new Error(`${id}: require("${spec}") is not a script`);
+      if (!target.endsWith(".js") && !target.endsWith(".cjs") && !target.endsWith(".ts")) throw new Error(`${id}: require("${spec}") is not a script`);
       queue.push(target);
     }
     modules.set(id, { source, deps });
@@ -191,7 +199,7 @@ export const caseInputs = Object.freeze({
     {
       name: "bonsai docmap, checked and replaced", modelId: "built-in:bonsai-2-4b-ternary",
       plan: { engine: "mlx", taskKind: "docmap" },
-      events: readFileSync(join(repoRoot, "tests/fixtures/device-output/bonsai-mac-docmap-events.ndjson"), "utf8").trim().split("\n").map((line) => JSON.parse(line)),
+      events: readSource(join(repoRoot, "tests/fixtures/device-output/bonsai-mac-docmap-events.ndjson"), "utf8").trim().split("\n").map((line) => JSON.parse(line)),
     },
     {
       name: "apple snapshots revised", modelId: "apple-foundation-models", plan: { engine: "apple", taskKind: "three-questions" },

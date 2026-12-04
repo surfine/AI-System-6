@@ -15,8 +15,7 @@ export {};
 declare global {
   /** getElements()'s result (core/dom-handles.js), destructured into globals by app.js. */
   interface DeskElements {
-    [member: string]: any;
-    form: any;
+    form: HTMLFormElement;
     bootScreenEl: HTMLElement;
     bootMessageEl: HTMLElement;
     bootProgressFillEl: HTMLElement;
@@ -339,7 +338,7 @@ declare global {
     infoWordCountEl: HTMLElement;
     exportProjectDiskButton: HTMLButtonElement;
     shareProjectDiskButton: HTMLButtonElement;
-    systemModal: any;
+    systemModal: HTMLDialogElement;
     systemModalMessage: HTMLElement;
     systemModalCancel: HTMLButtonElement;
     systemModalNo: HTMLButtonElement;
@@ -392,5 +391,19 @@ declare global {
     claimSectionMetaEl: NonNullable<DeskElements["reviewSectionMetaEl"]> | HTMLElement;
     claimSectionPreviousButton: NonNullable<DeskElements["reviewSectionPreviousButton"]> | HTMLElement | null;
     claimSectionNextButton: NonNullable<DeskElements["reviewSectionNextButton"]> | HTMLElement | null;
+    clearButton?: HTMLButtonElement | null;
+    clipSelectionButton?: HTMLButtonElement | null;
+    retryButton?: HTMLButtonElement | null;
+    sendScrapsToQuestionButton?: HTMLButtonElement | null;
+    outlineScrapsButton?: HTMLButtonElement | null;
+    scrapbookDocMapButton?: HTMLButtonElement | null;
+    downloadScrapsBilingualButton?: HTMLButtonElement | null;
+    restoreTrashButton?: HTMLButtonElement | null;
+    emptyTrashButton?: HTMLButtonElement | null;
+    documentsUpButton?: HTMLButtonElement | null;
+    controlStripInput?: HTMLInputElement | null;
+    controlStripFontSelect?: HTMLSelectElement | null;
+    controlStripFontSizeSelect?: HTMLSelectElement | null;
+    attachScrapButton?: HTMLButtonElement | null;
   }
 }

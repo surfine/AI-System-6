@@ -1,6 +1,7 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("persistence-integrity");
@@ -18,7 +19,7 @@ const context = vm.createContext({
   window: {},
 })
 installTrBridge(context);;
-vm.runInContext(storageSource, context);
+vm.runInContext(await compileDeskStubbedIife("app/core/storage-transactions.ts"), context);
 const transactions = context.window.AISystem6StorageTransactions;
 
 class MockTransaction extends EventTarget {
@@ -99,7 +100,7 @@ test.assert(
 // On timeout/failure boot sets deskPersistenceWritable = false (degrade, not
 // empty-workspace fake success via startupTaskWithTimeout swallow).
 test.assertIncludes(bootSource, "loadDeskState()", "boot still invokes the workspace load");
-test.assertIncludes(bootSource, "deskPersistenceWritable = false", "a timed-out/failed load blocks later automatic writes");
+test.assertIncludes(bootSource, "assignDeskPersistenceWritable(false)", "a timed-out/failed load blocks later automatic writes");
 test.assertNotIncludes(
   bootSource,
   'startupTaskWithTimeout(loadDeskState(), "loadDeskState"',

@@ -4,6 +4,7 @@ const crypto = require("node:crypto");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { isSubscriptionCliUrl } = require("./subscription-cli.js");
+const { isPublicDeployment } = require("./runtime-profile.js");
 
 // Placeholder "key" for a subscription CLI target: never a secret, never
 // sent anywhere; it only satisfies routes that refuse an empty credential.
@@ -259,7 +260,8 @@ async function resolveCloudCredential(options = {}) {
   // The writer puts an Anthropic key into Keychain from a terminal, so the
   // browser never holds an id for it: its Keychain entry is found by the same
   // provider-and-endpoint id the Control Panel would have created.
-  if (!id && isTrustedAnthropicCredentialTarget(provider, normalizedTargetBaseUrl)) {
+  // The public deployment's shared Claude key lives only in its environment.
+  if (!id && !isPublicDeployment && isTrustedAnthropicCredentialTarget(provider, normalizedTargetBaseUrl)) {
     const anthropicId = createCredentialId(provider, normalizedTargetBaseUrl);
     const keychainValue = stagedSecret(anthropicId, now) || await readKeychainCredential(anthropicId);
     if (keychainValue) {

@@ -10,6 +10,7 @@ import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
 import { createFeatureTest, codeOnly, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
@@ -17,7 +18,7 @@ import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.m
 const test = createFeatureTest("clioworks-s11-workbook-fixture");
 const DIR = "tests/fixtures/clioworks-s11";
 const sha = (buf) => createHash("sha256").update(buf).digest("hex");
-const fileBytes = (name) => readFileSync(resolveProjectPath(`${DIR}/${name}`));
+const fileBytes = (name) => readSource(resolveProjectPath(`${DIR}/${name}`));
 
 async function openWorkbook(file, sink) {
   const ctx = makeContext();
@@ -36,7 +37,7 @@ const run = async () => {
     test.assert(sha(fileBytes(entry.name)) === entry.sha256, `MANIFEST sha-256 matches ${entry.name}`);
     test.assert(Array.isArray(entry.covers) && entry.covers.length > 0 && entry.source, `${entry.name} names what it covers and where it came from`);
     if (entry.name.endsWith(".xlsx")) {
-      const served = readFileSync(resolveProjectPath(`app/vendor/clioworks-v3/fixture-files/${entry.name}`));
+      const served = readSource(resolveProjectPath(`app/vendor/clioworks-v3/fixture-files/${entry.name}`));
       test.assert(sha(served) === entry.sha256, `the lab-served copy of ${entry.name} is byte-identical to the frozen file`);
     }
   }

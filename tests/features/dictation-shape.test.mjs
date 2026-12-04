@@ -12,11 +12,12 @@
 
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest, read, readDictationPad } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("dictation-shape");
 const source = read("app/core/dictation-shape.js");
-const pad = read("app/features/dictation-pad.js");
+const pad = readDictationPad();
 const config = read("app/core/config.js");
 const manifest = read("tooling/runtime-manifest.mjs");
 const wireup = read("app/core/wireup.js");
@@ -69,7 +70,13 @@ test.assertIncludes(zh, "dictation_shape_refused:", "Chinese carries the refusal
 
 const context = vm.createContext({})
 installTrBridge(context);;
-vm.runInContext(source, context);
+// The real module. To swap the shaper under its gate (below), the one call the
+// gate wraps reads the shaper from the world's globals, the way the classic
+// script's top-level name was swapped.
+const compiled = await compileDeskStubbedIife("app/core/dictation-shape.ts");
+const swappable = compiled.replace("shaped = dictationShapeRun(text);", "shaped = globalThis.dictationShapeRun(text);");
+test.assert(swappable !== compiled, "the gate calls its shaper in one place, which the swap below reaches");
+vm.runInContext(swappable, context);
 
 // A genuinely messy transcript: filler words, self-interruption, "第一…第二…
 // 第三", and one question with its answer stuck to it.

@@ -12,11 +12,13 @@
 // package reopens with the adapter and its formulas shifted.
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
+import { loadDeskScripts } from "../helpers/desk-source.mjs";
 import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
 
 const test = createFeatureTest("clioworks-n5a-sheet-structure");
-const BUDGET = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/budget-s11.xlsx")));
+const BUDGET = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/budget-s11.xlsx")));
 const S = "预算";
 
 // One context per group; the codec loads once, every open() reads the fixture again.
@@ -220,7 +222,7 @@ const run = async () => {
   /* ----------------------- 8. kept-as-is kinds reach the first-save loss list */
   {
     const { open } = session();
-    const bytes = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/real-corpus/xlsx/X10.xlsx")));
+    const bytes = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/real-corpus/xlsx/X10.xlsx")));
     const a = await open(bytes, { name: "X10.xlsx" });
     test.assert(a.workbook().extra.pivots && a.workbook().extra.pivots.tables.length === 2, "the corpus pivot workbook reads its two pivot tables");
     const pivotSheet = a.workbook().sheets.find((sheet) => sheet.id === a.workbook().extra.pivots.tables[0].sheet).name;
@@ -245,7 +247,7 @@ const run = async () => {
     }
     const big = await a.save();
     const { ctx, open: reopen } = session();
-    loadScripts(ctx, ["app/features/clio-chart-workbook.js"]);
+    await loadDeskScripts(ctx, ["app/features/clio-chart-workbook.js"]);
     const started = Date.now();
     const b = await reopen(new Uint8Array(big.bytes), { name: "big.xlsx" });
     const sessionApi = ctx.AISystem6ClioChartWorkbook.createSession(b, {});
@@ -269,7 +271,7 @@ const run = async () => {
   {
     const files = ["X01.xlsx", "X02.xlsx", "X03.xlsx", "X07.xlsx", "X09.xlsx", "X10.xlsx", "X11.xlsx", "X13.xlsx", "X14.xlsx", "X15.xlsx"];
     for (const file of files) {
-      const bytes = new Uint8Array(readFileSync(resolveProjectPath(`tests/fixtures/real-corpus/xlsx/${file}`)));
+      const bytes = new Uint8Array(readSource(resolveProjectPath(`tests/fixtures/real-corpus/xlsx/${file}`)));
       const { open } = session();
       let a;
       try { a = await open(bytes, { name: file }); } catch (error) {

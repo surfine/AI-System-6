@@ -15,8 +15,9 @@
 
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("question-sheet-reading");
 
@@ -24,15 +25,11 @@ const questionSheet = read("app/core/question-sheet.js");
 const markdown = read("app/core/markdown.js");
 const writingFlow = read("app/features/writing-flow.js");
 
-const context = vm.createContext({ window: {}, Math, globalThis: {}, currentLanguage: "zh" })
+const context = vm.createContext({ window: {}, Math, currentLanguage: "zh" })
 installTrBridge(context);;
-vm.runInContext(markdown, context);
-vm.runInContext(questionSheet, context);
-// A top-level `const` is not exposed as a property of the vm context; `var` is.
-vm.runInContext(
-  "var loadBearing = QUESTION_SHEET_LOAD_BEARING; var sectionKeys = QUESTION_SHEET_SECTION_KEYS;",
-  context,
-);
+vm.runInContext(await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/core/strings.ts", "app/core/markdown.ts", "app/core/question-sheet.ts"]), context);
+context.loadBearing = context.QUESTION_SHEET_LOAD_BEARING;
+context.sectionKeys = context.QUESTION_SHEET_SECTION_KEYS;
 
 // --- The five, and their order -------------------------------------------
 
@@ -90,7 +87,7 @@ test.assert(
 // The cell is painted by the Question Sheet window. Boot it and read what the
 // status cell shows: one first gap in plain words, never a score.
 {
-  const app = createAppBootVm();
+  const app = await createAppBoot();
   await app.settleBoot();
   app.run(`
     projects.length = 0;

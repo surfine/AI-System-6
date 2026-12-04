@@ -7,8 +7,8 @@
 // re-route, one edit transaction, and plain text in.
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
+import { createFeatureTest, read, readDictationPad } from "../helpers/feature-test-harness.mjs";
+import { loadDeskModuleAlone } from "../helpers/desk-alone.mjs";
 
 const test = createFeatureTest("dictation-target");
 
@@ -180,6 +180,9 @@ function loadService() {
   context.dictationShapeBlockCount = () => 1;
   context.dictationDestinationLabel = (dest) => dest;
   context.getLongTaskSignal = () => null;
+  // The pad draws its text cells through the desk's statusCell island; the
+  // fake DOM has no Preact, so the stand-in sets the words the island would draw.
+  context.paintDeskIsland = (name, slot, props) => { if (slot) slot.textContent = props.text; };
   // The pad compares the target against these window-owned fields, so they
   // have to exist as identifiers even when a test never uses them.
   context.teachTextBodyInput = null;
@@ -195,22 +198,31 @@ function loadService() {
   });
   context.AISystem6Accessories = accessoriesBridge;
   context.window.AISystem6Accessories = accessoriesBridge;
-  vm.runInContext(read("app/core/dictation-shape.js"), context);
-  vm.runInContext(read("app/core/markdown-editor.js"), context);
-  // The service and the pad reach each other's private state (the captured target);
-  // this world runs them as one script, the way the page ran them before they were wrapped.
-  vm.runInContext(unwrapSeamModule(read("app/features/dictation.js")), context);
-  vm.runInContext(read("app/core/dictation-session.js"), context);
-  vm.runInContext(unwrapSeamModule(read("app/features/dictation-pad.js")), context);
-  // Top-level `let` in a script is a lexical binding, not a property of the
-  // global object, so the captured snapshot has to be written from inside the
-  // same scope the service reads it from.
-  const setTargetSnapshot = (snapshot) => {
-    context.__dictationSnapshot = snapshot;
-    vm.runInContext("dictationTargetSnapshot = __dictationSnapshot;", context);
+  // The desk's shared state the modules import from app.ts, with the assign seams that file exports:
+  // this world is the page, so the names are plain globals and the seams write them.
+  Object.assign(context, { dictationInputTarget: null, lastEditableRange: null, lastTextTarget: null, writerMode: false, promptInput: null, questionSheetBodyInput: null, scrapBodyInput: null, notePadTextInput: null });
+  for (const name of ["dictationInputTarget", "dictationIntentDestination", "lastEditableRange", "lastTextTarget"]) {
+    context[`assign${name[0].toUpperCase()}${name.slice(1)}`] = (value) => { context[name] = value; };
+  }
+  // exposeDeskGlobals puts a module's names on the page's global object (and window).
+  context.exposeDeskGlobals = (surface) => {
+    for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(surface))) {
+      for (const target of [context, context.window]) Object.defineProperty(target, name, { ...descriptor, configurable: true });
+    }
   };
-  const service = vm.runInContext("({ getEditableTextTarget, dictationInputIsSafe, captureDictationTarget, dictationTargetProblem, insertTextIntoInputTarget, openDictationPad })", context);
-  const pad = vm.runInContext("({ ensureDictationSession, sendTranscript, clearDictationTranscript, mountDictationPad, cleanTranscript, buildDictationCleanMessages, updateDictationTranscriptButtons })", context);
+  context.clampNumber = (value, low, high) => Math.min(high, Math.max(low, Number(value)));
+  // The real files, each alone: a name another file imports is read from this world's globals,
+  // where the module that owns it publishes it as a live view (the captured target included).
+  for (const path of ["app/core/dictation-shape.js", "app/core/markdown-editor.js", "app/features/dictation.js"]) loadDeskModuleAlone(context, path);
+  vm.runInContext(read("app/core/dictation-session.js"), context);
+  // The pad window and the lazy module that installs it, as the loader runs them.
+  loadDeskModuleAlone(context, "app/windows/windows/dictation/model.js");
+  loadDeskModuleAlone(context, "app/windows/windows/dictation/window.js");
+  loadDeskModuleAlone(context, "app/features/dictation-pad.js");
+  const setTargetSnapshot = (snapshot) => context.assignDictationTargetSnapshot(snapshot);
+  const reach = (names) => Object.fromEntries(names.map((name) => [name, (...args) => context[name](...args)]));
+  const service = reach(["getEditableTextTarget", "dictationInputIsSafe", "captureDictationTarget", "dictationTargetProblem", "insertTextIntoInputTarget", "openDictationPad"]);
+  const pad = reach(["ensureDictationSession", "sendTranscript", "clearDictationTranscript", "mountDictationPad", "cleanTranscript", "buildDictationCleanMessages", "updateDictationTranscriptButtons"]);
   const session = pad.ensureDictationSession();
   return { ...environment, ...handles, context, service, pad, session, documentStub, make, byId, setTargetSnapshot };
 }
@@ -470,7 +482,7 @@ const withWindow = (element, name) => {
 {
   const world = loadService();
   const config = read("app/core/config.js");
-  const pad = read("app/features/dictation-pad.js");
+  const pad = readDictationPad();
   test.assert(!/dictationStoreName|dictationPreferencesStoreName/.test(config), "P05: no store is added for dictation");
   test.assert(/DICTATION_PREFS_KEY = "dictation\.preferences\.v1"/.test(pad), "P05: the preference key is versioned");
   test.assert(/keyvalStoreName/.test(pad) && /putKeyed\(keyvalStoreName, prefs, DICTATION_PREFS_KEY\)/.test(pad),

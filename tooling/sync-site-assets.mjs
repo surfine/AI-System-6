@@ -8,6 +8,7 @@
 //
 // Run: node tooling/sync-site-assets.mjs        (add --check for CI dry run)
 
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -30,11 +31,11 @@ const drift = [];
 const planned = new Map(); // era -> Set of expected file names
 
 function filesMatch(left, right) {
-  return existsSync(left) && existsSync(right) && readFileSync(left).equals(readFileSync(right));
+  return sourceExists(left) && sourceExists(right) && readSource(left).equals(readSource(right));
 }
 
 async function siteAssetBytes(sourcePath, extension) {
-  if (extension !== "webp") return readFileSync(sourcePath);
+  if (extension !== "webp") return readSource(sourcePath);
   // The app keeps full-colour masters. The official site displays these at at
   // most 64 CSS px, so a deterministic 256-colour PNG preserves the 128 px
   // Retina canvas and alpha edge while keeping the direct-upload site inside
@@ -52,14 +53,14 @@ for (const [era, source] of Object.entries(SITE_ICON_ERAS)) {
     const from = path.join(themesRoot, source.pattern(name));
     const outName = `${name}.${source.ext}`;
     planned.get(era).add(outName);
-    if (!existsSync(from)) {
+    if (!sourceExists(from)) {
       missing.push(`${era}: ${source.pattern(name)}`);
       continue;
     }
     const to = path.join(outDir, outName);
     const expectedBytes = await siteAssetBytes(from, source.ext);
     if (checkOnly) {
-      if (!existsSync(to) || !expectedBytes.equals(readFileSync(to))) drift.push(path.relative(repoRoot, to));
+      if (!sourceExists(to) || !expectedBytes.equals(readSource(to))) drift.push(path.relative(repoRoot, to));
     } else {
       writeFileSync(to, expectedBytes);
     }
@@ -67,7 +68,7 @@ for (const [era, source] of Object.entries(SITE_ICON_ERAS)) {
 }
 
 // Remove synced files whose manifest entry is gone, so deletions propagate.
-if (!checkOnly && existsSync(siteThemesRoot)) {
+if (!checkOnly && sourceExists(siteThemesRoot)) {
   for (const era of readdirSync(siteThemesRoot)) {
     const eraDir = path.join(siteThemesRoot, era);
     if (!statSync(eraDir).isDirectory()) continue;
@@ -79,7 +80,7 @@ if (!checkOnly && existsSync(siteThemesRoot)) {
   }
 }
 
-if (checkOnly && existsSync(siteThemesRoot)) {
+if (checkOnly && sourceExists(siteThemesRoot)) {
   for (const era of readdirSync(siteThemesRoot)) {
     const eraDir = path.join(siteThemesRoot, era);
     if (!statSync(eraDir).isDirectory()) {
@@ -98,7 +99,7 @@ if (checkOnly && existsSync(siteThemesRoot)) {
 const appIconDir = path.join(repoRoot, "apps", "desktop", "assets", "app-icon");
 for (const file of ["app-icon-180.png", "app-icon-192.png"]) {
   const from = path.join(appIconDir, file);
-  if (!existsSync(from)) { missing.push(`app-icon: ${file}`); continue; }
+  if (!sourceExists(from)) { missing.push(`app-icon: ${file}`); continue; }
   const to = path.join(repoRoot, "site", "img", file);
   if (checkOnly) {
     if (!filesMatch(from, to)) drift.push(path.relative(repoRoot, to));
@@ -115,7 +116,7 @@ for (const file of ["app-icon-180.png", "app-icon-192.png"]) {
 const classicFontDir = path.join(repoRoot, "vendor", "system.css-reference", "fonts");
 for (const file of ["ChicagoFLF.woff2", "ChiKareGo2.woff2", "monaco.woff2"]) {
   const from = path.join(classicFontDir, file);
-  if (!existsSync(from)) { missing.push(`vendor/system.css-reference/fonts/${file} (git submodule update --init --recursive)`); continue; }
+  if (!sourceExists(from)) { missing.push(`vendor/system.css-reference/fonts/${file} (git submodule update --init --recursive)`); continue; }
   const to = path.join(repoRoot, "site", "fonts", file);
   if (checkOnly) {
     if (!filesMatch(from, to)) drift.push(path.relative(repoRoot, to));
@@ -139,7 +140,7 @@ let total = 0;
 let bytes = 0;
 for (const era of Object.keys(SITE_ICON_ERAS)) {
   const eraDir = path.join(siteThemesRoot, era);
-  if (!existsSync(eraDir)) continue;
+  if (!sourceExists(eraDir)) continue;
   for (const file of readdirSync(eraDir)) {
     total += 1;
     bytes += statSync(path.join(eraDir, file)).size;

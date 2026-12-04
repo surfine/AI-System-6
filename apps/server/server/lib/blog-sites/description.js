@@ -19,8 +19,8 @@ const path = require("node:path");
 
 const paths = require("../../agent/paths.js");
 // The parser vocabulary the shared rule runtime owns (apps/desktop/app/shared/
-// rule-packages.js). A site may only name a parser that exists there.
-const { PARSER_IDS } = require("../../../../desktop/app/shared/rule-packages.js");
+// rule-packages.ts). A site may only name a parser that exists there.
+const { PARSER_IDS } = require("../../../../desktop/app/shared/rule-packages.ts");
 const PARSER_ID_SET = new Set(PARSER_IDS);
 
 const SCHEMA_VERSION = 1;

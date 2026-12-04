@@ -4,7 +4,7 @@
 // writing, score it, encourage the writer, or fill a missing fact with an
 // estimate.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("finishing-receipt");
@@ -27,7 +27,7 @@ const zh = read("app/data/translations-zh.js");
 // Project CD module. Boot the desk, run that module through its own loader, and
 // call the installed functions with JSON values across the VM boundary.
 
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 await vmw.settleBoot();
 await vmw.run("AISystem6LazyLoader.ensureProjectCdPrintModule()");
 const call = (expression) => JSON.parse(vmw.run(`JSON.stringify(${expression})`));
@@ -116,7 +116,15 @@ test.assert(q(`${winSelector} [data-system-icon="projectDisc"]`) !== null, "the 
 test.assert(vmw.run(`document.querySelector("#finishing-receipt-name").textContent === tr("finishing_receipt_empty")`), "an empty receipt says there is none");
 
 // Draw the receipt, and read what the writer would see.
-vmw.run(`window.__clamped = []; var __realClamp = clampWindowToViewport; clampWindowToViewport = (w) => window.__clamped.push(w);`);
+// clampWindowToViewport is an import inside the receipt module; the clamp's
+// first act is to measure the window it pulls back, so that measurement is
+// where the test hears it.
+vmw.run(`(() => {
+  window.__clamped = [];
+  const win = document.querySelector(${JSON.stringify(winSelector)});
+  const measure = win.getBoundingClientRect;
+  win.getBoundingClientRect = function (...args) { window.__clamped.push(this); return measure.apply(this, args); };
+})()`);
 const render = () => vmw.run(`renderFinishingReceipt(buildFinishingReceipt(${JSON.stringify(burned)}, ${JSON.stringify(revisions)}))`);
 const setHidden = (hidden) => vmw.run(`document.querySelector(${JSON.stringify(winSelector)}).classList.${hidden ? "add" : "remove"}("is-hidden")`);
 const setNarrow = (narrow) => vmw.run(`matchMedia = () => ({ matches: ${narrow}, addEventListener() {}, removeEventListener() {} })`);
@@ -134,13 +142,6 @@ setNarrow(true);
 render();
 test.assert(clamps() === 0, "on a phone the stylesheet owns the frame, so no absolute position is written");
 setNarrow(false);
-vmw.run("clampWindowToViewport = undefined; globalThis.clampWindowToViewport = undefined;");
-{
-  let threw = "";
-  try { render(); } catch (error) { threw = String(error?.message || error); }
-  test.assert(threw === "", `a page without the eager clamp helper still renders the receipt (${threw})`);
-}
-vmw.run("clampWindowToViewport = __realClamp");
 
 // --- the receipt is wired into the route -------------------------------------
 

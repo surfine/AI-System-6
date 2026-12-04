@@ -25,6 +25,7 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync, readdirSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
 import { join } from "node:path";
 
@@ -35,7 +36,7 @@ const apps = read("styles/50-apps.css");
 const readerStyles = read("styles/20-reader-docmap.css");
 const surfaces = read("styles/30-surfaces.css");
 const windowManager = read("app/core/window-manager.js");
-const gate = readFileSync(join(root, "tooling/verify-device-matrix.mjs"), "utf8");
+const gate = readSource(join(root, "tooling/verify-device-matrix.mjs"), "utf8");
 
 const MEASURE_TOKENS = ["--reading-measure"];
 // The overturned decision's tokens. They are gone from the desk, and a rail
@@ -49,7 +50,7 @@ const styleFiles = readdirSync(styleDir).filter((name) => name.endsWith(".css"))
 
 for (const token of MEASURE_TOKENS) {
   const declaredIn = styleFiles.filter((name) => (
-    new RegExp(`(^|[^-\\w])${token}\\s*:`, "m").test(readFileSync(join(styleDir, name), "utf8"))
+    new RegExp(`(^|[^-\\w])${token}\\s*:`, "m").test(readSource(join(styleDir, name), "utf8"))
   ));
   test.assert(
     declaredIn.length === 1 && declaredIn[0] === "00-foundation.css",
@@ -59,7 +60,7 @@ for (const token of MEASURE_TOKENS) {
 
 for (const token of RETIRED_TOKENS) {
   const declaredIn = styleFiles.filter((name) => (
-    new RegExp(`(^|[^-\\w])${token}\\s*:`, "m").test(readFileSync(join(styleDir, name), "utf8"))
+    new RegExp(`(^|[^-\\w])${token}\\s*:`, "m").test(readSource(join(styleDir, name), "utf8"))
   ));
   test.assert(
     declaredIn.length === 0,
@@ -306,7 +307,7 @@ test.assertIncludes(
 const MEASURE_LITERAL_OUTSIDE_THE_DESK = [];
 const literalMeasure = styleFiles.filter((name) => (
   !MEASURE_LITERAL_OUTSIDE_THE_DESK.includes(name)
-  && /(?:max-width|width)\s*:\s*72ch/.test(readFileSync(join(styleDir, name), "utf8"))
+  && /(?:max-width|width)\s*:\s*72ch/.test(readSource(join(styleDir, name), "utf8"))
 ));
 test.assert(
   literalMeasure.length === 0,
@@ -315,7 +316,7 @@ test.assert(
 // The allowance is itself a ratchet: if that sheet ever stops carrying its own
 // copy, this line has to be removed rather than left standing as cover.
 const staleAllowances = MEASURE_LITERAL_OUTSIDE_THE_DESK.filter((name) => (
-  !styleFiles.includes(name) || !/(?:max-width|width)\s*:\s*72ch/.test(readFileSync(join(styleDir, name), "utf8"))
+  !styleFiles.includes(name) || !/(?:max-width|width)\s*:\s*72ch/.test(readSource(join(styleDir, name), "utf8"))
 ));
 test.assert(
   staleAllowances.length === 0,

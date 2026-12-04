@@ -3,7 +3,7 @@ import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
 import { createFeatureTest, read } from '../helpers/feature-test-harness.mjs';
-import { installDeskStateBridge } from '../helpers/desk-state-bridge.mjs';
+import { installDeskStateBridge, runDeskModules } from '../helpers/desk-state-bridge.mjs';
 import { fakeAppDb, memoryStorage } from '../helpers/fake-app-db.mjs';
 const test = createFeatureTest('tinyjs-storage-health');
 const state = new Map([
@@ -27,7 +27,7 @@ installTrBridge(context);;
 installDeskStateBridge(context);
 // The module the bootstrap inlines and the desk loads before the adapter.
 vm.runInContext(read('app/core/storage-fingerprint.js'), context);
-vm.runInContext(read('app/core/tinyjs-shell.js'), context);
+await runDeskModules(context, ['app/core/tinyjs-shell.ts']);
 const fingerprint = () => context.window.AISystem6TinyShell.fingerprint();
 const baseline = await fingerprint(); assert.match(baseline, /^[a-f0-9]{64}$/);
 // The previous app's updater compares this value byte for byte, so the

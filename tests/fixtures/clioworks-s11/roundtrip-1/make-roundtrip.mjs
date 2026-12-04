@@ -11,6 +11,7 @@ import vm from "node:vm";
 import AdmZip from "adm-zip";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readSource, sourceExists } from "../../../helpers/desk-source.mjs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeContext, loadScripts } from "../vm-context.mjs";
@@ -33,7 +34,7 @@ export const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex"
 
 /** budget-s11.xlsx plus one threaded comment (root + reply) on 预算!B2, zip stamps fixed. */
 export function buildBase() {
-  const zip = new AdmZip(readFileSync(FIXTURE));
+  const zip = new AdmZip(readSource(FIXTURE));
   const put = (name, text) => zip.addFile(name, Buffer.from(text, "utf8"));
   const edit = (name, fn) => zip.updateFile(name, Buffer.from(fn(zip.readAsText(name)), "utf8"));
   put("xl/comments1.xml", `${XMLDECL}<comments xmlns="${MAIN}"><authors><author>tc=${ROOT_ID}</author></authors><commentList><comment ref="B2" authorId="0"><text><t>[Threaded comment]\n\n纸箱单价再确认一下</t></text></comment></commentList></comments>`);
@@ -182,7 +183,7 @@ if (mode !== "import") {
     let bad = 0;
     for (const [name, data] of Object.entries(targets)) {
       const path = join(here, name);
-      const same = existsSync(path) && sha256(readFileSync(path)) === sha256(data);
+      const same = sourceExists(path) && sha256(readSource(path)) === sha256(data);
       console.log(`${same ? "same " : "DIFF "} ${name}`);
       if (!same) bad += 1;
     }

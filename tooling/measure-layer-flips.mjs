@@ -48,6 +48,7 @@
 // path → { current, variant, currentWinner, variantWinner }, plus a summary
 // aggregated by file pair and the audit comparison.
 
+import { readSource } from "./lib/desk-source.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -74,7 +75,7 @@ const VIEWPORT = { width: viewportWidth, height: viewportHeight };
 const DIGEST_PATH = argValue("--current-digest") ? join(repositoryRoot, argValue("--current-digest")) : null;
 const currentDigest = {};
 if (args.includes("--compare-digest")) {
-  const [a, b] = [argValue("--compare-digest"), args[args.indexOf("--compare-digest") + 2]].map((file) => JSON.parse(readFileSync(join(repositoryRoot, file), "utf8")));
+  const [a, b] = [argValue("--compare-digest"), args[args.indexOf("--compare-digest") + 2]].map((file) => JSON.parse(readSource(join(repositoryRoot, file), "utf8")));
   let changed = 0;
   let missing = 0;
   for (const theme of Object.keys(a)) {
@@ -95,7 +96,7 @@ if (!args.includes("--no-build")) {
   execFileSync(process.execPath, ["tooling/build-app-bundle.mjs"], { cwd: repositoryRoot, stdio: "ignore" });
 }
 
-const indexHtml = readFileSync(join(desktopRoot, "index.html"), "utf8");
+const indexHtml = readSource(join(desktopRoot, "index.html"), "utf8");
 const build = (indexHtml.match(/styles\.bundle\.css\?v=([^"']+)/) || [])[1];
 if (!build) throw new Error("index.html carries no styles.bundle.css build stamp; run the build first");
 
@@ -105,7 +106,7 @@ if (!build) throw new Error("index.html carries no styles.bundle.css build stamp
 // here had no .otf, so the control rebuild could not reproduce Cover Glass.
 const stampCssAssetUrls = (css) => stampWithBuild(css, build);
 
-const read = (path) => readFileSync(join(desktopRoot, path), "utf8");
+const read = (path) => readSource(join(desktopRoot, path), "utf8");
 const wrap = (path) => {
   const layer = styleLayerByPath[path];
   if (!layer) throw new Error(`${path} has no layer in style-manifest.mjs`);
@@ -146,7 +147,7 @@ const controlMismatches = [];
 mkdirSync(VARIANT_DIR, { recursive: true });
 for (const set of sheetSets) {
   const control = stampCssAssetUrls(minifyCss(set.servedPreamble + set.sources.map(read).join("\n")));
-  const served = readFileSync(join(desktopRoot, set.output), "utf8").replace(/\n$/, "");
+  const served = readSource(join(desktopRoot, set.output), "utf8").replace(/\n$/, "");
   if (control !== served) controlMismatches.push(set.output);
   const variant = stampCssAssetUrls(minifyCss(set.preamble + set.sources.map(wrap).join("\n")));
   variants[set.output] = variant;

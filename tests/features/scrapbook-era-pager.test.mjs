@@ -15,8 +15,8 @@ test.assertIncludes(html, 'class="scrapbook-page-rail is-horizontal"', "Scrapboo
 
 // The pager, its ticks and the commands behind them run against the booted desk.
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   const data = JSON.parse(await vmw.run(`(() => {
     const now = "2026-11-20T00:00:00.000Z";

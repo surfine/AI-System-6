@@ -1,3 +1,4 @@
+import { readSource } from "./lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import {
@@ -25,8 +26,8 @@ const resourceScript = join(
   ".claude/skills/system6-ui-review/scripts/system6_resources.py",
 );
 
-const source = JSON.parse(readFileSync(sourcePath, "utf8"));
-const continuity = JSON.parse(readFileSync(continuityPath, "utf8"));
+const source = JSON.parse(readSource(sourcePath, "utf8"));
+const continuity = JSON.parse(readSource(continuityPath, "utf8"));
 const coreIds = continuity.coreBatches.classic;
 
 if (JSON.stringify(Object.keys(source.icons)) !== JSON.stringify(coreIds)) {
@@ -37,7 +38,7 @@ if (JSON.stringify(Object.keys(source.icons)) !== JSON.stringify(coreIds)) {
 
 const nativeImagePath = join(root, source.nativeImage.path);
 const nativeImageHash = createHash("sha256")
-  .update(readFileSync(nativeImagePath))
+  .update(readSource(nativeImagePath))
   .digest("hex");
 if (nativeImageHash !== source.nativeImage.sha256) {
   throw new Error(
@@ -225,8 +226,8 @@ function readNativePaths(tempDir, spec, size) {
   const artFile = join(tempDir, exportedName(spec, "art", size));
   const maskFile = join(tempDir, exportedName(spec, "mask", size));
   return {
-    artwork: pathFromSvg(readFileSync(artFile, "utf8"), artFile),
-    mask: pathFromSvg(readFileSync(maskFile, "utf8"), maskFile),
+    artwork: pathFromSvg(readSource(artFile, "utf8"), artFile),
+    mask: pathFromSvg(readSource(maskFile, "utf8"), maskFile),
   };
 }
 

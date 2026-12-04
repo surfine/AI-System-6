@@ -2,8 +2,7 @@
 // project-scoped scrap directly, without routing through Reader, ClioTalk, or
 // another app first.
 
-import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
+import { loadIsolatedModule } from "../helpers/isolated-desk-module.mjs";
 import { createFeatureTest, read, readAppSurface } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("scrapbook");
@@ -37,8 +36,8 @@ test.assertIncludes(app, 'data-action="new-note"', "Scrapbook exposes a direct N
 // The book, its stack/filter answer, the empty words, the row preview and the
 // batch view run against the booted desk.
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   const data = JSON.parse(await vmw.run(`(() => {
     const newline = String.fromCharCode(10);
@@ -130,12 +129,13 @@ test.assertIncludes(scrapbook, "(selectedScrapStack === \"all\" || getScrapStack
   const { createContextPanelVm, renderPanel, seedRegistryFile } = await import("../helpers/context-panel-vm.mjs");
   const vmw = await createContextPanelVm();
   seedRegistryFile(vmw, "Notes To Self");
-  vmw.run(`window.__openedSources = []; openRegistrySource = (source) => { window.__openedSources.push(source.key); };`);
   await renderPanel(vmw);
+  const openedBefore = vmw.run('document.querySelector(\'[data-window="teachText"]\')?.classList.contains("is-active") === true');
   vmw.run('Array.from(document.querySelectorAll("#context-panel-list .source-registry-item button")).find((button) => button.textContent === tr("open_source"))?.onclick()');
+  await vmw.waitFor(() => vmw.run('document.querySelector(\'[data-window="teachText"]\')?.classList.contains("is-active") === true'));
   test.assert(
-    JSON.stringify(vmw.run("window.__openedSources")) === JSON.stringify(["file:cp-file"]),
-    "registry Open Source is still the registry row action",
+    openedBefore === false && vmw.run('document.querySelector(\'[data-window="teachText"]\')?.classList.contains("is-active") === true'),
+    "registry Open Source is still the registry row action: the file opens in TeachText",
   );
 }
 test.assertIncludes(read("app/core/review-sections.js"), "function openRegistrySource", "registry Open Source lives beside openCitationContextItem");
@@ -189,11 +189,12 @@ test.assertIncludes(enCopy, "nothing is saved until you keep it", "English copy 
 // A clip is the passage (owner decision D1, 2026-09-25). The helpers run here
 // for real, against the old template and against bodies the writer changed.
 {
-  const start = scrapbook.indexOf("// --- A clip is the passage");
-  const end = scrapbook.indexOf("/**\n * A scrap that is already on disk");
-  const ctx = vm.createContext({ scraps: [], dirty: [], markDeskDirty: (kind, id) => ctx.dirty.push(id) })
-installTrBridge(ctx);;
-  vm.runInContext(scrapbook.slice(start, end), ctx);
+  // The real Scrapbook module, with its desk collaborators replaced by recorders.
+  const dirty = [];
+  const ctx = (await loadIsolatedModule("app/features/scrapbook.ts")).run({
+    scraps: [],
+    markDeskDirty: (kind, id) => dirty.push(id),
+  }, { window: { AISystem6DeskState: { saveDeskState() {} } } });
   const old = {
     id: "a", source: { type: "reader-clip", title: "未来通车之后", site: "example.com", url: "https://example.com/a", date: "2026-09-01" },
     selectedText: "",
@@ -206,11 +207,11 @@ installTrBridge(ctx);;
   test.assert(old.selectedText === old.body && old.context.before === "那一年我手上也有一台。" && old.context.after === "", "the passage and its context move onto the record");
   test.assert(edited.body.includes("我的判断") && edited.body.startsWith("Selected passage:"), "a body the writer added to is left as it is");
   test.assert(handwritten.body.startsWith("来源与日期"), "a hand-written dossier is never touched");
-  test.assert(ctx.dirty.join() === "a", "only the migrated scrap is written back");
+  test.assert(dirty.join() === "a", "only the migrated scrap is written back");
   const outward = ctx.scrapDocumentText(old);
   test.assert(outward.startsWith(old.body) && outward.includes("Source: 未来通车之后") && outward.includes("URL: https://example.com/a"), "the passage leaves the Scrapbook with its source beside it");
   test.assert(ctx.scrapDocumentText(handwritten) === handwritten.body, "a non-clip scrap leaves as written");
-  test.assert(ctx.isClipScrap(old) && !ctx.isClipScrap(handwritten), "a dossier that quotes a passage is still a note, not a clip");
+  test.assert(ctx.getScrapStack(old) === "sources" && ctx.getScrapStack(handwritten) !== "sources", "a dossier that quotes a passage is still a note, not a clip");
 }
 for (const [file, label] of [
   ["app/features/reader.js", "Reader"], ["app/features/time-machine.js", "Time Machine"], ["app/features/selection-services.js", "selection services"],

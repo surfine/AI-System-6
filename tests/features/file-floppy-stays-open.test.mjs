@@ -14,7 +14,7 @@
 // controls, `#files` and `#index-files` among them, were unreachable. Nothing
 // refused the window on purpose. It was hidden as a bystander.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("file-floppy-stays-open");
@@ -84,7 +84,7 @@ function assertUsable(vmw, win, label) {
 // A clean profile starts in the Finder environment (app.js: runtimeEnvironment
 // = "finder"), which is where the defect was reported.
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   seedProject(vmw);
   const floppy = vmw.windowElement("textDisk");
 
@@ -121,7 +121,7 @@ function assertUsable(vmw, win, label) {
 // MultiFinder is the product's own way of keeping two applications on screen,
 // so this is where "material in hand while writing" is a real requirement.
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   seedProject(vmw);
   vmw.run(`runtimeEnvironment = "multifinder";`);
   const floppy = vmw.windowElement("textDisk");
@@ -141,7 +141,7 @@ function assertUsable(vmw, win, label) {
 // mounted File Floppy are two volumes on the same startup disk, and the route
 // uses both.
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   seedProject(vmw);
   const mounted = vmw.windowElement("textDisk");
 
@@ -165,7 +165,7 @@ function assertUsable(vmw, win, label) {
 // The rule above must not become "never replace anything": a step UP the
 // location tree is real navigation, and one window follows the path.
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   seedProject(vmw);
 
   await vmw.context.AISystem6WindowManager.openWindow("projects");
@@ -180,24 +180,22 @@ function assertUsable(vmw, win, label) {
 // Insert File Floppy ("rag") merged into File Floppy ("textDisk"). The old name
 // is only a way in, and the picker sits in the one window with the contents.
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   seedProject(vmw);
   await vmw.context.AISystem6WindowManager.openWindow("rag");
   test.assert(invisibleReasons(vmw.windowElement("textDisk")).length === 0, "opening the retired Insert File Floppy name opens File Floppy");
   test.assert(!vmw.windowElement("rag"), "no window carries the retired rag name");
   const html = read("index.html");
-  const windowManager = read("app/core/window-manager.js");
-  const finderPages = windowManager.match(/const mobileFinderPageWindowNames = new Set\(\[[\s\S]*?\]\);/)?.[0] || "";
   // A saved Working Session that names either old window key opens the one window.
   for (const savedName of ["rag", "textDisk"]) {
-    const restored = createAppBootVm();
+    const restored = await createAppBoot();
     seedProject(restored);
     await restored.context.restoreWindowWorkingSession({ windows: [{ name: savedName, visible: true, zIndex: 1, frame: {} }] });
     test.assert(invisibleReasons(restored.windowElement("textDisk")).length === 0, `a saved "${savedName}" window restores File Floppy`);
   }
   test.assertNotIncludes(html, 'data-window="rag"', "index.html has one File Floppy window");
   test.assertMatches(html, /data-window="textDisk"[\s\S]*?id="files"[\s\S]*?id="index-files"[\s\S]*?id="text-disk-grid"/, "File Floppy holds the picker above its contents");
-  test.assertIncludes(finderPages, '"textDisk"', "File Floppy stays a Finder page");
+  test.assert(vmw.run('mobileFinderPageWindowNames.has("textDisk")') === true, "File Floppy stays a Finder page");
 }
 
 test.finish();

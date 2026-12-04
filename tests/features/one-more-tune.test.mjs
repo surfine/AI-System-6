@@ -29,6 +29,7 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createRequire } from "node:module";
 
 import { admissionRows, createFeatureTest, exists, read, readAppBuild, windowRegistryRecords } from "../helpers/feature-test-harness.mjs";
@@ -164,9 +165,9 @@ test.assert(!!twinned, "the deck keeps the film that used two songs");
 // own file, fetched by the catalogue alone, because the reasons name films and
 // the source URLs carry product names — nothing on this path may reach a
 // question.
-const evidence = JSON.parse(readFileSync(new URL("../../apps/desktop/data/one-more-tune-evidence.json", import.meta.url), "utf8"));
-const builder = readFileSync(new URL("../../tooling/build-one-more-tune-evidence.mjs", import.meta.url), "utf8");
-const joinLib = readFileSync(new URL("../../tooling/lib/one-more-tune-join.mjs", import.meta.url), "utf8");
+const evidence = JSON.parse(readSource(new URL("../../apps/desktop/data/one-more-tune-evidence.json", import.meta.url), "utf8"));
+const builder = readSource(new URL("../../tooling/build-one-more-tune-evidence.mjs", import.meta.url), "utf8");
+const joinLib = readSource(new URL("../../tooling/lib/one-more-tune-join.mjs", import.meta.url), "utf8");
 // The deck is not the package renumbered — a re-projection drifted the ids, so
 // package OMT-042 is this deck's OMT-018 — and the first build of this file
 // joined on the id and gave 73 cards somebody else's reasons. The join is on
@@ -216,9 +217,9 @@ test.assertNotIncludes(html, "vendor/fsrs.js", "and the desk's index.html never 
 // original was linked for cards whose original the research side had already
 // written down. tooling/sync-one-more-tune-links.mjs fills that gap, and these
 // are the rules it may not break.
-const syncTool = readFileSync(new URL("../../tooling/sync-one-more-tune-links.mjs", import.meta.url), "utf8");
+const syncTool = readSource(new URL("../../tooling/sync-one-more-tune-links.mjs", import.meta.url), "utf8");
 const launchIntentSource = read("app/core/launch-intent.js");
-const publicSessionSource = readFileSync(new URL("../../apps/server/server/security/public-session.js", import.meta.url), "utf8");
+const publicSessionSource = readSource(new URL("../../apps/server/server/security/public-session.js", import.meta.url), "utf8");
 const isVideoId = (value) => /^[\w-]{11}$/.test(String(value || ""));
 test.assert(cards.some((card) => isVideoId(card.videoId)), "the deck carries the film links the package recorded");
 for (const card of cards) {
@@ -425,7 +426,7 @@ test.assertIncludes(serverSource, 'const alternate = [" live", " remix", " cover
   // not move, because the eleven other conditions are untouched by it. This is
   // the assertion that stops the next reader "finishing the job" by flipping a
   // card to enabled.
-  const serverSource = readFileSync(new URL("../../apps/server/server/one-more-tune.js", import.meta.url), "utf8");
+  const serverSource = readSource(new URL("../../apps/server/server/one-more-tune.js", import.meta.url), "utf8");
   test.assertIncludes(serverSource, '"store_preview_cleared_for_this_project"', "the preview marker records the clearance");
   test.assertIncludes(serverSource, "2026-09-18", "and dates it, with the owner named as its source");
   test.assert(serverDeck.validateBank().enabled.length === 0, "no card is enabled by a project-level clearance");
@@ -672,7 +673,7 @@ test.assertIncludes(serverSource, 'const alternate = [" live", " remix", " cover
 
 // A flaky network during preparation must never delete a working runtime pin.
 {
-  const pinSource = readFileSync(new URL("../../tooling/pin-one-more-tune-sound.mjs", import.meta.url), "utf8")
+  const pinSource = readSource(new URL("../../tooling/pin-one-more-tune-sound.mjs", import.meta.url), "utf8")
     .replace(/^#!.*\n/, "").replace(/^import .*;\n/gm, "").replaceAll("import.meta.url", '"file:///tooling/pin.mjs"');
   const before = { version: 4, cards: [{ id: "OMT-001", song: "Song", artist: "Artist", film: "Film", product: "Mac", questionSound: { provider: "preview", url: "https://audio.example/old" } }] };
   const written = new Map();
@@ -690,7 +691,7 @@ test.assertIncludes(serverSource, 'const alternate = [" live", " remix", " cover
 
 // ---- Keynote Relay ---------------------------------------------------------
 const keynoteDeck = require("../../apps/server/server/one-more-tune-keynote.js");
-const keynoteBank = JSON.parse(readFileSync(new URL("../../apps/server/server/one-more-tune-keynote-bank.json", import.meta.url), "utf8"));
+const keynoteBank = JSON.parse(readSource(new URL("../../apps/server/server/one-more-tune-keynote-bank.json", import.meta.url), "utf8"));
 // Twenty-three authored presenter clues now: the eight the relay was built
 // with plus the fifteen the 2026-09-22 history package prepared, merged
 // 2026-09-23 once every one of them could name the source record it rests on

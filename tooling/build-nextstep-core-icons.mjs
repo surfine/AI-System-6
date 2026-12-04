@@ -16,6 +16,7 @@
 // adaptation, and the ledger has to say so in the same words the rest of the
 // pipeline uses.
 
+import { readSource } from "./lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -46,7 +47,7 @@ const TIERS = [16, 32, 64, 128];
 
 const hash = (buffer) => createHash("sha256").update(buffer).digest("hex");
 const json = (path, value) => writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
-const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
+const readJson = (path) => JSON.parse(readSource(path, "utf8"));
 
 // Semantic identity, in this project's own vocabulary (see ICON_SPECS): the
 // object and what it is a picture OF, not a claim about anyone's native art.

@@ -5,9 +5,10 @@
 if (typeof globalThis.tr !== "function") {
   globalThis.tr = (key, ...args) => (typeof globalThis.t === "function" ? globalThis.t(key, ...args) : String(key));
 }
+import { readSource, sourceExists } from "./desk-source.mjs";
 import vm from "node:vm";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "acorn";
 
@@ -91,8 +92,20 @@ export function resolveProjectPath(relativePath) {
   return join(root, relativePath);
 }
 
+// The desk's sources are TypeScript modules now (DESK-TS-PREACT-MIGRATION-
+// 2026-12-02). Asked for a desk file by its old `.js` name, read() returns the
+// module text of the `.ts` file — types stripped to whitespace, imports and
+// exports kept — the text a static reader reads. A contract that runs desk
+// code loads the module (tests/helpers/desk-source.mjs, app-boot.mjs,
+// esm-desk-host.mjs). A `.ts` path returns the TypeScript as written.
 export function read(path) {
-  return readFileSync(resolveProjectPath(path), "utf8");
+  const resolved = resolveProjectPath(path);
+  if (resolved === join(desktopRoot, "app.bundle.js")) return readSource(resolved, "utf8");
+  if (resolved.endsWith(".js") && !sourceExists(resolved) && resolved.startsWith(desktopRoot)) {
+    const ts = `${resolved.slice(0, -3)}.ts`;
+    if (sourceExists(ts)) return readSource(resolved, "utf8");
+  }
+  return readSource(resolved, "utf8");
 }
 
 /**
@@ -106,7 +119,7 @@ export function readAppBuild(id, extension) {
   const dir = join(desktopRoot, "apps", id, "assets");
   const files = readdirSync(dir).filter((name) => name.endsWith(`.${extension}`)).sort();
   if (!files.length) throw new Error(`apps/desktop/apps/${id}/assets has no .${extension} file`);
-  return files.map((name) => readFileSync(join(dir, name), "utf8")).join("\n");
+  return files.map((name) => readSource(join(dir, name), "utf8")).join("\n");
 }
 
 /**
@@ -117,10 +130,10 @@ export function readAppBuild(id, extension) {
  * Missing pages or entries throw.
  */
 export function readAppEntry(id, page) {
-  const html = readFileSync(join(desktopRoot, "apps", id, page, "index.html"), "utf8");
+  const html = readSource(join(desktopRoot, "apps", id, page, "index.html"), "utf8");
   const src = /<script type="module"[^>]*\ssrc="\.\.\/(assets\/[^"]+\.js)"/.exec(html)?.[1];
   if (!src) throw new Error(`apps/desktop/apps/${id}/${page}/index.html names no module entry`);
-  return readFileSync(join(desktopRoot, "apps", id, src), "utf8");
+  return readSource(join(desktopRoot, "apps", id, src), "utf8");
 }
 
 /**
@@ -192,17 +205,55 @@ export function codeOnly(source) {
 }
 
 export function exists(path) {
-  return existsSync(resolveProjectPath(path));
+  const resolved = resolveProjectPath(path);
+  if (resolved.endsWith(".js") && resolved.startsWith(desktopRoot) && !sourceExists(resolved)) return sourceExists(`${resolved.slice(0, -3)}.ts`);
+  return sourceExists(resolved);
 }
 
 // The TeachText window, TypeScript since stack plan P3: its sources, read
 // together as the one file the classic teachtext-accessories.js half (and the
 // editor/preview and export functions of documents-chat.js) used to be.
 export const teachTextWindowPaths = ["model.ts", "view.tsx", "window.ts"]
-  .map((file) => `packages/desk-islands/src/windows/teachtext/${file}`);
+  .map((file) => `apps/desktop/app/windows/windows/teachtext/${file}`);
 
 export function readTeachTextWindow() {
   return teachTextWindowPaths.map((path) => read(path)).join("\n");
+}
+
+// The Dictation Pad, TypeScript since milestone M4: the lazy module that installs
+// it (app/features/dictation-pad.js) and the window it installs, read together as
+// the one file the pad used to be.
+export const dictationPadWindowPaths = ["model.ts", "window.ts"]
+  .map((file) => `apps/desktop/app/windows/windows/dictation/${file}`);
+
+export function readDictationPad() {
+  return [read("app/features/dictation-pad.js"), ...dictationPadWindowPaths.map((path) => read(path))].join("\n");
+}
+
+// 文字亮室's frame, TypeScript since stack plan M4: the JSX of windows/lightroom/
+// view.tsx between LightroomStatus and the paper's views, read as one line of
+// markup (the formatter wraps attributes; a contract pins the attributes, not
+// where the line breaks). It is the text installLightroomWindow() used to carry
+// in draft-desk.js, so the slices that started at "function installLightroomWindow"
+// read it whole.
+export function readLightroomFrame() {
+  const source = read("apps/desktop/app/windows/windows/lightroom/view.tsx");
+  const start = source.indexOf("export function LightroomStatus");
+  const end = source.indexOf("function Runs(");
+  return source
+    .slice(start, end)
+    .replace(/\s+/g, " ")
+    .replace(/ >/g, ">")
+    .replace(/ \/>/g, " />");
+}
+
+// Image Prompt Studio moved out of features/image-prompt-studio.js (M4): the
+// installer file is three lines now, and the window is these three files.
+export const imagePromptStudioWindowPaths = ["model.ts", "view.tsx", "window.ts"]
+  .map((file) => `apps/desktop/app/windows/windows/image-prompt-studio/${file}`);
+
+export function readImagePromptStudioWindow() {
+  return imagePromptStudioWindowPaths.map((path) => read(path)).join("\n");
 }
 
 // The window registry, read as data rather than grepped as text.

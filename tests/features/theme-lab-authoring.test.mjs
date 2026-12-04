@@ -1,15 +1,15 @@
 import vm from "node:vm";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("theme-lab-authoring");
-const iconSource = read("app/core/system-icons.js");
 const windowManager = read("app/core/window-manager.js");
 const windowRegistrySource = read("app/core/window-registry.js");
 const source = read("app/features/theme-authoring.js");
 
 const iconWindow = {};
-vm.runInNewContext(iconSource, { window: iconWindow });
+vm.runInNewContext(await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/core/system-icons.ts"]), { window: iconWindow });
 test.assert(Object.isFrozen(iconWindow.AISystem6SystemIcons) && Object.isFrozen(iconWindow.AISystem6SystemIcons.ids), "the system icon painter exposes a read-only id list");
 test.assert(iconWindow.AISystem6SystemIcons.ids.includes("trashFull") && iconWindow.AISystem6SystemIcons.ids.includes("controlStrip"), "the shared icon id list includes late canonical painters");
 
@@ -18,7 +18,7 @@ test.assert(iconWindow.AISystem6SystemIcons.ids.includes("trashFull") && iconWin
 // loader has brought the Preact runtime and the bundle in. The desk boots, the
 // module loads through its own loader, and the contract reads what the real
 // shell built instead of a recorded createWindow() call.
-const app = createAppBootVm();
+const app = await createAppBoot();
 await app.settleBoot();
 await app.run("AISystem6LazyLoader.ensureThemeLabModule()");
 
@@ -111,8 +111,9 @@ test.assert(!source.includes("data-theme-lab-new-build"), "the broken new-appear
 test.assertIncludes(read("app/features/theme-authoring.js"), "tokenHome", "editable global rows expose the live computed value beside their declaration");
 
 // Closing the window restores the committed Appearance through the one
-// application boundary. The stub replaces the registry and applyTheme only;
-// cleanup() itself is the real function the window manager calls.
+// application boundary. The stub replaces the registry (the one place
+// applyTheme hands the change to); cleanup() and the app's own applyTheme are
+// the real functions the window manager calls.
 app.run(`
   window.__restoredTheme = null;
   window.AISystem6Theme = {
@@ -120,8 +121,8 @@ app.run(`
     getCommittedTheme: () => "classic",
     getCurrentTheme: () => "aqua",
     themes: [],
+    applyTheme: (id, options) => { window.__restoredTheme = { id, options }; return { id }; },
   };
-  applyTheme = (id, options) => { window.__restoredTheme = { id, options }; };
   window.AISystem6ThemeLab.cleanup();
 `);
 const restoredTheme = app.run("window.__restoredTheme");
@@ -133,7 +134,7 @@ test.assertIncludes(windowRegistrySource, 'attach: () => window.AISystem6ThemeLa
 // The icon inventory draws its tiles through one view: priority objects are
 // buttons that open the inspector, every other id is a figure.
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run('window.AISystem6WindowManager.openWindow("themeLab")');
   for (let turn = 0; turn < 300; turn += 1) await Promise.resolve();

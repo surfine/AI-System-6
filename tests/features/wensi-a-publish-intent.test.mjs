@@ -10,9 +10,11 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("wensi-a-publish-intent");
 
+const registryRuntime = await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/core/application-registry.ts"]);
 function makeRegistry() {
   const context = { console, setTimeout, clearTimeout, queueMicrotask };
   context.globalThis = context;
@@ -20,7 +22,7 @@ function makeRegistry() {
   context.document = { visibilityState: "visible", addEventListener() {}, querySelector: () => null };
   vm.createContext(context)
 installTrBridge(context);;
-  vm.runInContext(read("app/core/application-registry.js"), context, { filename: "application-registry.vm.js" });
+  vm.runInContext(registryRuntime, context, { filename: "application-registry.vm.js" });
   return context.window.AISystem6ApplicationRegistry;
 }
 

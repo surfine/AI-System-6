@@ -9,49 +9,43 @@
 // bar and desk, because the arithmetic is the contract.
 
 import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { readFileSync } from "node:fs";
+import { parseHTML } from "linkedom";
+import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
+import { installDeskStateBridge, runDeskModules } from "../helpers/desk-state-bridge.mjs";
 
 const test = createFeatureTest("web-app-shell-chrome");
 const webAppShell = read("app/core/web-app-shell.js");
 
+// The real page's markup under the shipped module; everything else the module
+// imports from the desk is the world's own global.
+const { document } = parseHTML(readFileSync(resolveProjectPath("apps/desktop/index.html"), "utf8"));
+const world = {
+  console, document, setTimeout, clearTimeout, queueMicrotask,
+  navigator: {}, location: { href: "http://localhost/" },
+  requestAnimationFrame: (fn) => { fn(0); return 1; },
+  addEventListener() {}, removeEventListener() {},
+};
+world.window = world;
+world.getComputedStyle = () => ({ backgroundColor: "", backgroundImage: "none" });
+const context = vm.createContext(world);
+installDeskStateBridge(context);
+await runDeskModules(context, ["app/core/web-app-shell.ts"]);
+const { syncThemeColorMeta } = context;
+
 {
+  const meta = document.querySelector("meta[name='theme-color']");
+  const bar = document.querySelector(".menu-bar");
+  const desk = document.querySelector(".desktop");
   const chromeFor = ({ barColor, barImage = "none", deskColor }) => {
-    const meta = {
-      content: "#000000",
-      getAttribute(name) { return name === "content" ? this.content : null; },
-      setAttribute(name, value) { if (name === "content") this.content = value; },
+    meta.setAttribute("content", "#000000");
+    context.getComputedStyle = (node) => {
+      if (node === bar) return { backgroundColor: barColor, backgroundImage: barImage };
+      if (node === desk) return { backgroundColor: deskColor, backgroundImage: "none" };
+      return { backgroundColor: "", backgroundImage: "none" };
     };
-    const shades = new Map([
-      [".menu-bar", { backgroundColor: barColor, backgroundImage: barImage }],
-      [".desktop", { backgroundColor: deskColor }],
-    ]);
-    const document_ = {
-      readyState: "complete",
-      documentElement: { lang: "en" },
-      querySelector(selector) {
-        if (selector === "meta[name='theme-color']") return meta;
-        return shades.has(selector) ? { selector } : null;
-      },
-      addEventListener() {},
-      querySelectorAll: () => [],
-    };
-    const sandbox = {
-      console,
-      document: document_,
-      navigator: {},
-      location: { protocol: "https:", origin: "https://example.test" },
-      setTimeout,
-      clearTimeout,
-      requestAnimationFrame: (fn) => fn(),
-      getComputedStyle: (node) => shades.get(node.selector) || { backgroundColor: "", backgroundImage: "none" },
-      addEventListener() {},
-    };
-    sandbox.window = sandbox;
-    vm.runInContext(webAppShell, vm.createContext(sandbox));
-    installTrBridge(sandbox);
-    sandbox.AISystem6WebAppShell.syncThemeColorMeta();
-    return meta.content;
+    syncThemeColorMeta();
+    return meta.getAttribute("content");
   };
 
   test.assert(
@@ -73,3 +67,4 @@ const webAppShell = read("app/core/web-app-shell.js");
 }
 
 test.finish();
+process.exit(0);

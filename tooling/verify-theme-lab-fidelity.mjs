@@ -27,7 +27,7 @@ const THEMES = [...HISTORICAL_FIDELITY_THEMES];
 // Pair every `id:` in the registry with the `releaseReady:` that follows it, so
 // this reads the appearance list the app actually ships rather than a copy.
 function registryAppearances() {
-  const source = readFileSync(join(root, "apps", "desktop", "app", "core", "theme-registry.js"), "utf8");
+  const source = readFileSync(join(root, "apps", "desktop", "app", "core", "theme-registry.ts"), "utf8");
   const ids = [];
   let pending = null;
   for (const token of source.matchAll(/\bid:\s*"([a-z0-9-]+)"|\breleaseReady:\s*(true|false)/g)) {

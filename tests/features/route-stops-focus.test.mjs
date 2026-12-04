@@ -12,7 +12,7 @@
 // that the window record exists; it cannot see which window ends up with
 // `is-active` after the click, because that is a runtime fact.
 //
-// Each stop opens a FRESH VM (createAppBootVm() takes ~30ms — see the
+// Each stop opens a FRESH VM (await createAppBoot() takes ~30ms — see the
 // harness report for the measured cost) rather than reusing one VM across
 // all eight in sequence. That was the first draft's approach, and it produced
 // a real but misleading transient: opening Review Desk right after Manuscript
@@ -28,7 +28,7 @@
 // Manuscript -> Review Desk pair the P0 names is still covered directly, in
 // its own isolated two-step VM.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("route-stops-focus");
@@ -54,7 +54,7 @@ const routeStops = [
 const allRouteWindowNames = routeStops.map((stop) => stop.windowName);
 
 for (const stop of routeStops) {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   seedProject(vmw);
   await vmw.context.AISystem6Actions.handleAction(stop.action);
   const win = vmw.windowElement(stop.windowName);
@@ -81,7 +81,7 @@ for (const stop of routeStops) {
 // Review Desk opens. Review Desk must end up focused; Manuscript must not
 // still hold is-active (the hijack).
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   seedProject(vmw);
   await vmw.context.AISystem6Actions.handleAction("open-teachtext-manuscript");
   await vmw.waitFor(() => vmw.windowElement("teachText").classList.contains("is-active"));

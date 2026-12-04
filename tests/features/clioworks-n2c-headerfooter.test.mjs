@@ -3,6 +3,7 @@
 // and the D20 comment ids (0, 3, 7, 9) survive an unrelated edit unchanged.
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createQuireEditorVm } from "../helpers/quire-editor-vm.mjs";
 import { createFeatureTest, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { loadScripts, makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
@@ -13,7 +14,7 @@ process.env.TZ = "UTC";
 const ctx = makeContext();
 loadScripts(ctx, ["app/vendor/clioworks-v3/quire-adapter.js"]);
 const open = async (data, name) => { ctx.__bytes = data; return vm.runInContext(`ClioWorksQuireAdapter.open(globalThis.__bytes, { name: ${JSON.stringify(name)} })`, ctx); };
-const bytesOf = (path) => new Uint8Array(readFileSync(resolveProjectPath(path)));
+const bytesOf = (path) => new Uint8Array(readSource(resolveProjectPath(path)));
 
 const run = async () => {
   // A: a document without header or footer gets both, with text and PAGE / NUMPAGES fields.
@@ -54,7 +55,7 @@ const run = async () => {
 
   // C: the window — 插入 › 页码 opens the footer in the page view, editable, with a PAGE field; Esc closes it.
   {
-    const v = await createQuireEditorVm({ docx: new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx"))), name: "搬家清单.docx" });
+    const v = await createQuireEditorVm({ docx: new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx"))), name: "搬家清单.docx" });
     v.load(["app/features/clio-write-fonts.js"]);
     const api = v.window.AISystem6ClioWrite;
     const tick = async () => { for (let i = 0; i < 6; i += 1) { await Promise.resolve(); await new Promise((r) => setImmediate(r)); } v.flush(); };

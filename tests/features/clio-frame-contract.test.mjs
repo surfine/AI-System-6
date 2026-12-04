@@ -9,12 +9,13 @@
 // any more fails, so a rename that closes a gap also deletes its row.
 import { execFileSync } from "node:child_process";
 import { readdirSync, statSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clio-frame-contract");
-const readRepo = (path) => readFileSync(join(root, path), "utf8");
+const readRepo = (path) => readSource(join(root, path), "utf8");
 const contract = JSON.parse(read("tooling/clio-contract/contract.json"));
 
 // The vendored file is what clio.css says at that commit (SKIP without a checkout).
@@ -59,8 +60,9 @@ for (const m of html.matchAll(/class="([^"]*)"/g)) for (const role of rolesIn(m[
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) { if (name !== "vendor" && name !== "islands") walkJs(path); continue; }
-    if (!name.endsWith(".js")) continue;
-    for (const m of read(path.slice(join(root, "apps/desktop").length + 1)).matchAll(/["'`]([^"'`\n]{1,200})["'`]/g)) {
+    if (!/\.(js|ts)$/.test(name)) continue;
+    // A desk .ts module is read by its module (.js) name: its module text.
+    for (const m of read(path.slice(join(root, "apps/desktop").length + 1).replace(/\.ts$/, ".js")).matchAll(/["'`]([^"'`\n]{1,200})["'`]/g)) {
       if (ROLES.includes(m[1].trim())) used.add(m[1].trim());
       for (const c of m[1].matchAll(/\.([a-z][\w-]*)/g)) if (ROLES.includes(c[1])) used.add(c[1]);
     }
@@ -75,7 +77,7 @@ const sources = [];
     if (statSync(path).isDirectory()) walk(path);
     else if (/\.tsx?$/.test(name)) sources.push(path);
   }
-})(join(root, "packages/desk-islands/src"));
+})(join(root, "apps/desktop/app/windows"));
 const queried = new Set();
 for (const path of sources) {
   const text = read(path.slice(root.length + 1));
@@ -92,7 +94,7 @@ for (const role of Object.keys(APP_OWNED)) {
   test.assert(used.has(role), `.${role} is still used, so its row in APP_OWNED stays (delete the row once nothing uses it)`);
   test.assert(!clioClasses.has(role), `.${role} is not clio's yet (if clio names it, delete the row)`);
 }
-test.assert(queried.has("title-bar"), "the P3 windows' frame selectors were found (the scan reads packages/desk-islands/src)");
+test.assert(queried.has("title-bar"), "the P3 windows' frame selectors were found (the scan reads apps/desktop/app/windows)");
 
 // W5 (owner ruling 1, 2026-11-22): the values. For each Classic era, the app's
 // token that plays a clio token's part must equal the contract, or be listed in
@@ -202,6 +204,52 @@ for (const [clioToken, appToken, eras] of VALUE_ROWS) {
 }
 for (const key of Object.keys(DIVERGES)) {
   test.assert(VALUE_ROWS.some(([clioToken, , eras]) => eras.some((era) => `${era} ${clioToken}` === key)), `DIVERGES row ${key} names a compared value`);
+}
+
+// NeXTSTEP (owner ruling D12b, 2026-12-02): the app's NeXTSTEP appearance reads
+// clio.css's measured values through clio's AIS6 token map
+// (clio.css dev/AIS6-NEXTSTEP-TOKEN-MAP.md). clio's nextstep era is not one of
+// the four Classic eras above, so it has its own rows; each must equal clio.
+// Pictures are not in the contract (they are art), so the switch, check, radio
+// and Return-mark art copied from clio is not compared here.
+test.assert(Object.keys(contract.tokens?.nextstep || {}).length > 100, "the contract carries clio's nextstep tokens");
+ERA_BLOCKS.nextstep = [ROOT_BLOCK, ["69-nextstep-appearance.css", 'body[data-theme="nextstep"]']];
+const NEXTSTEP_ROWS = [
+  ["--clio-ink", "--ink"],
+  ["--clio-paper", "--paper"],
+  ["--clio-face", "--panel"],
+  ["--clio-window-bg", "--window-bg"],
+  ["--clio-pane-bg", "--pane-bg"],
+  ["--clio-button-bg", "--btn-bg"],
+  ["--clio-nx-dark", "--shade-dark"],
+  ["--clio-nx-dark", "--rule"],
+  ["--clio-titlebar-height", "--system-titlebar-height"],
+  ["--clio-box-size", "--system-titlebar-control-size"],
+  ["--clio-titlebar-bg", "--system-titlebar-active-bg"],
+  ["--clio-titlebar-inactive-bg", "--system-titlebar-inactive-bg"],
+  ["--clio-title-fg", "--titlebar-title-fg"],
+  ["--clio-title-inactive-fg", "--system-titlebar-inactive-title-color"],
+  ["--clio-title-font-size", "--system-titlebar-font-size"],
+  ["--clio-window-border", "--window-border"],
+  ["--clio-window-shadow", "--window-shadow"],
+  ["--clio-bevel", "--btn-shadow"],
+  ["--clio-control-height", "--system-button-min-height"],
+  ["--clio-button-active-bg", "--btn-active-bg"],
+  ["--clio-button-active-shadow", "--btn-active-shadow"],
+  ["--clio-field-bg", "--field-bg"],
+  ["--clio-field-shadow", "--field-shadow"],
+  ["--clio-menu-bg", "--menu-panel-bg"],
+  ["--clio-menu-item-active-bg", "--menu-item-active-bg"],
+  ["--clio-menu-item-height", "--menu-item-min-height"],
+  ["--clio-popup-height", "--select-control-min-height"],
+  ["--clio-scrollbar-size", "--window-frame-lane"],
+  ["--clio-check-size", "--system-check-size"],
+  ["--clio-radio-size", "--system-radio-size"],
+];
+for (const [clioToken, appToken] of NEXTSTEP_ROWS) {
+  const app = normal(appValue("nextstep", appToken));
+  const clio = normal(clioValue("nextstep", clioToken));
+  test.assert(app === clio, `nextstep ${clioToken}: the app's ${appToken} is ${app || "(unset)"}, clio ${contract.source.version} says ${clio}`);
 }
 
 // The site's enlarged Classic frame (W6, owner ruling 5) is clio's values times

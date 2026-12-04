@@ -138,8 +138,8 @@ for (const key of [
 // islands bundle in first, as on the desk), and the assertions read the list
 // and the Get Info entry a person gets.
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot({ stubbableExports: true });
   await vmw.settleBoot();
   // The Chinese table is lazy too; a Chinese desk is what loads it.
   await vmw.run("ensureLanguageFor(\"zh\")");

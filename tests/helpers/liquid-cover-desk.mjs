@@ -10,10 +10,10 @@
 //
 // Element.attachShadow / Node.hasInstance / getClientRects are the same
 // stand-ins clio-stage-desk.mjs documents; the page world lacks them.
-import { createAppBootVm } from "./app-boot-vm.mjs";
+import { createAppBoot } from "./app-boot.mjs";
 
 export async function bootLiquidCoverDesk({ open = true } = {}) {
-  const vm = createAppBootVm({ location: { href: "http://localhost/", reload: () => {}, search: "" } });
+  const vm = await createAppBoot({ location: { href: "http://localhost/", reload: () => {}, search: "" } });
   const isShimNode = (value) => !!value && typeof value === "object" && (typeof value.tagName === "string" || typeof value.nodeType === "number");
   Object.defineProperty(vm.window.Node, Symbol.hasInstance, { value: isShimNode });
   await vm.settleBoot();

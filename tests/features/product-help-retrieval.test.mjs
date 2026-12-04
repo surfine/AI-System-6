@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url);
 const runtimeSource = read("app/core/product-help-runtime.js");
 const dictionarySource = read("app/data/system-dictionary.js");
 const actionsSource = read("app/core/actions.js");
-const runtime = require("../../apps/desktop/app/core/product-help-runtime.js");
+const runtime = require("../../apps/desktop/app/core/product-help-runtime.ts");
 
 const dictionaryContext = vm.createContext({ window: {} })
 installTrBridge(dictionaryContext);;
@@ -120,6 +120,6 @@ for (const query of [
 const forcedWeb = runtime.resolveProductHelpRoute("Scrapbook 是干嘛的？", entries, { explicitWeb: true });
 test.assert(forcedWeb.route === "web", "the caller's explicit per-message Web choice wins over local help routing");
 test.assert(runtime.resolveProductHelpRoute("", entries).route === "chat", "an empty query does not manufacture product help");
-test.assert(Object.isFrozen(runtime), "the pure runtime exports an immutable API surface");
+test.assert(!Object.isExtensible(runtime), "the pure runtime exports an immutable API surface");
 
 test.finish();

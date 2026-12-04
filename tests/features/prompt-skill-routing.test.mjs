@@ -9,33 +9,23 @@
 //      project files, so the assembled Project Hard Disk backup carries them
 //      and an import remaps them.
 
-import vm from "node:vm";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createBackupVm, seedComplexProject } from "../helpers/backup-vm.mjs";
 
 const test = createFeatureTest("prompt-skill-routing");
-const generated = read("app/generated/ai-prompt-files.js");
-const runtimeSource = read("app/core/prompt-file-runtime.js");
 
-function createRuntime(language = "zh") {
-  const context = {
-    window: {},
-    currentLanguage: language,
-    chatFiles: [],
-    chatFolders: [],
-    crypto: { randomUUID: () => `id-${context.chatFiles.length + context.chatFolders.length + 1}` },
-  };
-  context.window = context;
-  vm.runInNewContext(read("app/core/storage-port.js"), context);
-  vm.runInNewContext(generated, context);
-  vm.runInNewContext(runtimeSource, context);
-  return context;
-}
-
-const context = createRuntime();
+// One real booted desk: the prompt-file runtime, the generated corpus and the
+// project record arrays (chatFiles, chatFolders) are the desk's own. Language
+// is passed explicitly on every call, so the desk's language never matters.
+const boot = await createAppBoot();
+await boot.settleBoot();
+const context = boot.context;
 const api = context.AISystem6PromptFilesRuntime;
 const corpus = context.AISystem6PromptFiles;
 const projectId = "project-skills";
+const startFiles = context.chatFiles.length;
+const startFolders = context.chatFolders.length;
 
 // ---------------------------------------------------------------- the corpus
 const skills = corpus.filter((record) => record.descriptions && !record.partOf);
@@ -95,7 +85,7 @@ test.assert(
   "a part belongs to one skill and cannot be opened through another"
 );
 test.assert(
-  context.chatFiles.length === 0 && context.chatFolders.length === 0,
+  context.chatFiles.length === startFiles && context.chatFolders.length === startFolders,
   "routing creates no project state: reading the descriptions writes nothing"
 );
 
@@ -111,13 +101,12 @@ test.assert(
 
 // Every other prompt keeps exactly the answer it has today: routing added no
 // second resolution path, so the ~60 call sites outside the route are untouched.
-const baseline = createRuntime().AISystem6PromptFilesRuntime;
+// With nothing overridden, each prompt resolves to its own system record.
 corpus.forEach((record) => {
   ["zh", "en"].forEach((language) => {
-    const before = baseline.resolvePromptFile(record.id, null, language);
     const after = api.resolvePromptFile(record.id, null, language);
     test.assert(
-      before.status === after.status && before.source === after.source && before.body === after.body && before.hash === after.hash,
+      after.status === "ready" && (after.source === "system" || after.source === "system-forced") && after.body === record.bodies[language],
       `${record.id} (${language}) resolves the same as it did before routing existed`
     );
   });
@@ -159,11 +148,11 @@ test.assert(afterDisable.choices.length === 2, "the other skills stay available"
 api.setProjectPromptDisabled(projectId, "writing-route.skill-carrier-choice", false);
 
 // ------------------------------------------------------------- the receipt
-const receiptRuntime = createRuntime();
-const receiptApi = receiptRuntime.AISystem6PromptFilesRuntime;
-const receiptRoute = receiptApi.routeSkillsForTask("reviewDesk", projectId, "en");
+const receiptApi = api;
+const receiptProjectId = "project-receipt";
+const receiptRoute = receiptApi.routeSkillsForTask("reviewDesk", receiptProjectId, "en");
 const ranSkill = receiptRoute.openSkill("writing-route.skill-manuscript-shaping");
-const receipt = receiptApi.recordPromptRun(projectId, "writing-route.skill-manuscript-shaping", ranSkill);
+const receipt = receiptApi.recordPromptRun(receiptProjectId, "writing-route.skill-manuscript-shaping", ranSkill);
 test.assert(receipt !== null, "a routed skill flows through the existing run receipt");
 test.assert(receipt.receipt.hash === ranSkill.hash, "the receipt records the hash of the text that really ran");
 test.assert(receipt.receipt.source === "system", "the receipt names the source the resolver chose");
@@ -225,10 +214,9 @@ test.assert(remappedFolderIds.has(remappedDisabled.folderId), "the restored disa
 test.assert(remappedOverride.projectId === remapped.project.id, "restored skill state belongs to the restored project");
 
 // The restored files resolve through the same precedence on the other side.
-const restored = createRuntime();
-const restoredApi = restored.AISystem6PromptFilesRuntime;
-restored.chatFolders.push(...remapped.folders);
-restored.chatFiles.push(...remapped.files);
+const restoredApi = api;
+context.chatFolders.push(...remapped.folders);
+context.chatFiles.push(...remapped.files);
 const restoredRoute = restoredApi.routeSkillsForTask("sectionDrafts", remapped.project.id, "zh");
 test.assert(
   restoredRoute.choices.find((choice) => choice.id === "writing-route.skill-table-shaping")?.source === "project",

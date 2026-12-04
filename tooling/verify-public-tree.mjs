@@ -17,6 +17,7 @@
  *   - the CI workflow that runs these commands ships with the tree.
  */
 
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,7 +36,7 @@ const scriptDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // silently, so in the private tree this gate verified the PRIVATE repo and then
 // failed on internal/ being present -- a guaranteed red that looked like a real
 // finding. Say what happened instead of verifying the wrong tree.
-if (explicitRoot && !existsSync(explicitRoot)) {
+if (explicitRoot && !sourceExists(explicitRoot)) {
   console.error(`verify-public-tree: --root ${explicitRoot} does not exist.`);
   console.error("Build it first with `npm run snapshot:build` (it will ask for");
   console.error("--accept-new if any file would become public for the first time),");
@@ -57,7 +58,7 @@ function fail(message) {
 
 function readJson(relativePath) {
   try {
-    return JSON.parse(readFileSync(join(root, relativePath), "utf8"));
+    return JSON.parse(readSource(join(root, relativePath), "utf8"));
   } catch (error) {
     fail(`could not read ${relativePath}: ${error.message}`);
     return {};
@@ -65,7 +66,7 @@ function readJson(relativePath) {
 }
 
 function fileExists(relativePath) {
-  return existsSync(join(root, relativePath));
+  return sourceExists(join(root, relativePath));
 }
 
 function assertFile(relativePath, message = `${relativePath} present`) {
@@ -236,7 +237,7 @@ function ignoredLiteralPaths(root) {
   const names = new Set();
   let text = "";
   try {
-    text = readFileSync(join(root, ".gitignore"), "utf8");
+    text = readSource(join(root, ".gitignore"), "utf8");
   } catch {
     return names;
   }
@@ -250,7 +251,7 @@ function ignoredLiteralPaths(root) {
 }
 
 function collectFiles(directory, files = [], ignored = ignoredLiteralPaths(root)) {
-  if (!existsSync(directory)) return files;
+  if (!sourceExists(directory)) return files;
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     // Ignored build and run output is not part of the published tree: `.git`
     // is history, `node_modules` is installed, and `dist/` is where a build and
@@ -323,7 +324,7 @@ for (const required of [
   "tooling/verify-public-tree.mjs",
   "tooling/verify-version-consistency.mjs",
   "tooling/runtime-manifest.mjs",
-  "apps/desktop/app/generated/build-info.js",
+  "apps/desktop/app/generated/build-info.ts",
   "apps/server/package.json",
   "apps/server/tsconfig.json",
   "tests/e2e/static-only-smoke.mjs",
@@ -348,7 +349,7 @@ for (const [name, actual, limit] of [
 }
 
 for (const command of ["npm ci", "npm run build", "npm test", "npm run verify:public", "npm start"]) {
-  if (fileExists("README.md") && readFileSync(join(root, "README.md"), "utf8").includes(command)) {
+  if (fileExists("README.md") && readSource(join(root, "README.md"), "utf8").includes(command)) {
     ok(`README documents ${command}`);
   } else {
     fail(`README does not document ${command}`);

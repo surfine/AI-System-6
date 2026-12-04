@@ -7,6 +7,7 @@
 // entry or rules layer. It is deliberately not wired into CI — see
 // internal/agents/DOC-CLAIM-AUDIT.md for why a gate here would lock in the
 // wording of the day.
+import { readSource, sourceExists } from "../lib/desk-source.mjs";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
@@ -21,11 +22,11 @@ function record(id, ok, detail = "") {
 }
 
 function exists(path) {
-  return existsSync(`${root}/${path}`);
+  return sourceExists(`${root}/${path}`);
 }
 
 function read(path) {
-  return readFileSync(`${root}/${path}`, "utf8");
+  return readSource(`${root}/${path}`, "utf8");
 }
 
 function claim(id, fn) {
@@ -66,11 +67,11 @@ function grep(pattern, paths) {
   const hits = [];
   for (const base of paths) {
     const absolute = join(root, base);
-    if (!existsSync(absolute)) continue;
+    if (!sourceExists(absolute)) continue;
     const files = statSync(absolute).isDirectory() ? [...walkFiles(base)] : [base];
     for (const file of files) {
       regex.lastIndex = 0;
-      if (regex.test(readFileSync(join(root, file), "utf8"))) hits.push(file);
+      if (regex.test(readSource(join(root, file), "utf8"))) hits.push(file);
     }
   }
   return hits;

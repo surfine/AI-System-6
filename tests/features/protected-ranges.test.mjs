@@ -4,12 +4,11 @@
 // fails. Line ranges exist only as the mask scope, never as the enforcement
 // mechanism.
 
-import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { readFileSync } from "node:fs";
+import { createFeatureTest, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("protected-ranges");
-const source = read("app/core/protected-ranges.js");
+const source = readFileSync(resolveProjectPath("app/core/protected-ranges.ts"), "utf8");
 
 test.assertNotIncludes(source, "document.", "protected-ranges never touches the DOM");
 test.assertNotIncludes(source, "localStorage", "protected-ranges never persists outside the workspace record");
@@ -18,9 +17,8 @@ test.assertIncludes(source, "verifyProtectedSentinels", "strict verification is 
 test.assertIncludes(source, "restoreProtectedSentinels", "restore is deterministic from the local token map");
 test.assertIncludes(source, "remapLineRangesAfterSentinels", "mask remapping is executable");
 
-const context = vm.createContext({ window: {} })
-installTrBridge(context);;
-vm.runInContext(source, context);
+globalThis.window ??= globalThis;
+const context = await import("../../apps/desktop/app/core/protected-ranges.ts");
 
 const BODY = "第一行。\n第二行。\n第三行。\n第四行。\n第五行。\n";
 const PROTECTED = [{ start: 2, end: 3 }];

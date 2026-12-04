@@ -23,14 +23,15 @@
 // The three VMs share entries by plain JSON — what the board itself carries.
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { readSource, loadDeskScripts } from "../helpers/desk-source.mjs"; // first: it and the harness import each other
 import { createFeatureTest, resolveProjectPath, read } from "../helpers/feature-test-harness.mjs";
-import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
-import { bootClioStageDesk } from "../helpers/clio-stage-desk.mjs";
+import { makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { bootClioStageDesk, loadClioStageWorld } from "../helpers/clio-stage-desk.mjs";
 import { createQuireEditorVm } from "../helpers/quire-editor-vm.mjs";
 
 const test = createFeatureTest("clioworks-n11-clipboard");
-const XLSX = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/budget-s11.xlsx")));
-const DOCX = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx")));
+const XLSX = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/budget-s11.xlsx")));
+const DOCX = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx")));
 const SHEET = "预算";
 const SOURCE_FILE = "预算.xlsx";
 
@@ -46,7 +47,7 @@ const run = async () => {
   {
     const ctx = makeContext();
     tStub(ctx);
-    loadScripts(ctx, ["app/features/clioworks-clipboard.js"]);
+    await loadDeskScripts(ctx, ["app/features/clioworks-clipboard.js"]);
     const clip = ctx.AISystem6ClioworksClipboard;
     test.assert(!!clip && clip.KINDS.join(",") === "chart-region,write-blocks,stage-text", "(setup) the board module loads headless and names its three kinds");
 
@@ -105,7 +106,7 @@ const run = async () => {
   const openWorkbook = async () => {
     const ctx = makeContext();
     tStub(ctx);
-    loadScripts(ctx, ["app/vendor/clioworks-v3/ledger-adapter.js", "app/features/clio-chart-workbook.js", "app/features/clioworks-clipboard.js"]);
+    await loadDeskScripts(ctx, ["app/vendor/clioworks-v3/ledger-adapter.js", "app/features/clio-chart-workbook.js", "app/features/clioworks-clipboard.js"]);
     ctx.__bytes = XLSX;
     const led = await vm.runInContext("ClioWorksLedgerAdapter.open(globalThis.__bytes, { name: '预算.xlsx' })", ctx);
     const session = ctx.AISystem6ClioChartWorkbook.createSession(led, {
@@ -321,7 +322,8 @@ const run = async () => {
     // through the board, so the element lookups answer nothing (bindClioStageControls
     // stands down on the missing viewport and the keydown listener is not attached).
     ctx.document.querySelector = () => null;
-    loadScripts(ctx, ["app/core/markdown.js", "app/core/edit-history.js", "app/features/slide-themes.js", "app/features/clioworks-clipboard.js", "app/islands/desk-runtime.js", "app/islands/desk-clio-stage.js", "app/features/clio-stage.js"]);
+    await loadDeskScripts(ctx, ["app/core/markdown.js", "app/core/edit-history.js", "app/features/slide-themes.js", "app/features/clioworks-clipboard.js"]);
+    await loadClioStageWorld(ctx);
     // The drawing paths are the windoid's own; the board contract only edits the deck.
     ctx.renderClioStage = () => {};
     ctx.renderClioStageEmpty = () => {};

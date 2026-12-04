@@ -1,3 +1,4 @@
+import { sourceExists } from "./lib/desk-source.mjs";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -13,7 +14,7 @@ export function preappGenerators(root, { publicOnly = false } = {}) {
   const common = ["tooling", "package.json", "package-lock.json"];
   const bonsai = "apps/desktop/apps/bonsai-city/assets";
   const generated = "apps/desktop/app/generated";
-  const previews = existsSync(resolve(root, "internal/evidence"));
+  const previews = sourceExists(resolve(root, "internal/evidence"));
   const all = [
     {
       name: "stream-markdown-vendor",
@@ -42,7 +43,7 @@ export function preappGenerators(root, { publicOnly = false } = {}) {
       name: "ai-prompt-files",
       script: "tooling/build-ai-prompt-files.mjs",
       inputs: [...common, "apps/desktop/app/content/ai-prompts"],
-      outputs: [`${generated}/ai-prompt-files.js`, `${generated}/ai-prompt-files.json`],
+      outputs: [`${generated}/ai-prompt-files.ts`, `${generated}/ai-prompt-files.json`],
     },
     {
       name: "dock-minimize-fx-vendor",

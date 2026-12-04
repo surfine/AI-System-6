@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 // Harvest UX, booted: the one-reason-per-grey-control and one-next-step-per-empty-state checks whose
 // subject is a window of its own, run on the real desk (the shipped boot bundle, lazy loader and islands
 // bundle, the real index.html) and read in the DOM the writer sees. They used to read the window's
@@ -10,16 +12,17 @@ import { audioFile, bootSoundscapeDesk } from "../helpers/soundscape-desk.mjs";
 import { bootClioPaintDesk } from "../helpers/clio-paint-desk.mjs";
 import { bootClioProjectDesk } from "../helpers/clio-project-desk.mjs";
 import { bootLiquidCoverDesk } from "../helpers/liquid-cover-desk.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("harvest-ux-booted");
 
+// One booted desk at a time. A booted desk is the page's own global scope, so booting a second one
+// replaces the first: each desk's blocks run before the next desk boots.
+
 // Import Utility and Note Pad share one desk.
-const genericDesk = createAppBootVm();
+const genericDesk = await createAppBoot();
 await genericDesk.settleBoot();
-// Soundscape's two checks share one desk (the empty drawer first, then the empty queue).
-const soundscapeDesk = await bootSoundscapeDesk();
 
 {
   // Import Utility with nothing chosen: the empty note's one next step is Choose Files, and pressing it
@@ -36,19 +39,6 @@ const soundscapeDesk = await bootSoundscapeDesk();
   desk.run('window.__chosen = 0; document.querySelector("#import-files-button").click = () => { window.__chosen += 1; }');
   desk.run('document.querySelector("#import-preview button").dispatchEvent(new Event("click", { bubbles: true }))');
   test.assert(desk.run("window.__chosen") === 1, "and that next step opens the Choose Files picker");
-}
-
-{
-  // Soundscape with nothing saved: the Saved drawer's one next step is Choose Music, and pressing it is
-  // pressing the window's own Choose Music control (switching to the Queue first).
-  const desk = soundscapeDesk;
-  const list = desk.ui("soundscape-saved-list");
-  const action = list.querySelector("button");
-  test.assert(list.textContent.includes(desk.w.tr("soundscape_no_saved")) && action?.textContent === desk.w.tr("soundscape_choose_local"), `Soundscape saved empty offers Choose Music as next step (${list.textContent})`);
-  let pressed = 0;
-  desk.ui("soundscape-choose-local").click = () => { pressed += 1; };
-  action.dispatchEvent(new desk.w.Event("click", { bubbles: true }));
-  test.assert(pressed === 1, "and that next step presses Choose Music");
 }
 
 {
@@ -72,6 +62,40 @@ const soundscapeDesk = await bootSoundscapeDesk();
   const before = destination();
   await desk.context.AISystem6Actions.handleAction("note-pad-cycle-destination");
   test.assert(destination() !== before && destination() === String(desk.run("notePadDestinationLabel()")), `the destination label follows the cycle (${before} -> ${destination()})`);
+}
+
+// Soundscape's two checks share one desk (the empty drawer first, then the empty queue).
+const soundscapeDesk = await bootSoundscapeDesk();
+
+{
+  // Soundscape with nothing saved: the Saved drawer's one next step is Choose Music. The drawer is the
+  // extracted app's (its pinned bundle); pressing the step sends choose-local, which opens the desk's picker.
+  const desk = soundscapeDesk;
+  const deck = readdirSync(new URL("../../apps/desktop/apps/soundscape/assets/", import.meta.url))
+    .filter((file) => /^soundscape-.+\.js$/.test(file))
+    .map((file) => readSource(new URL(`../../apps/desktop/apps/soundscape/assets/${file}`, import.meta.url), "utf8"))
+    .join("\n");
+  test.assert(desk.snap().saved.length === 0 && /`empty_saved`[\s\S]{0,400}`choose-local`[\s\S]{0,80}`choose_local`/.test(deck), "Soundscape saved empty offers Choose Music as next step");
+  const pickers = () => [...desk.doc.body.children].filter((node) => node.tagName === "INPUT" && node.type === "file").length;
+  const before = pickers();
+  await desk.cmd("choose-local");
+  test.assert(pickers() === before + 1, "and that next step opens the Choose Music picker");
+}
+
+{
+  // Soundscape with an empty queue: the app greys Previous, Play and Next and says the existing
+  // empty-queue sentence beside them (Clear only appears with a queue); once music is chosen the
+  // player reports a queue and the keys are live.
+  const desk = soundscapeDesk;
+  const deck = readdirSync(new URL("../../apps/desktop/apps/soundscape/assets/", import.meta.url))
+    .filter((file) => /^soundscape-.+\.js$/.test(file))
+    .map((file) => readSource(new URL(`../../apps/desktop/apps/soundscape/assets/${file}`, import.meta.url), "utf8"))
+    .join("\n");
+  test.assert(desk.snap().hasQueue === false, "with nothing chosen the player tells the app there is no queue");
+  test.assert(/hasQueue===!1/.test(deck) && (deck.match(/disabled:[\w$]+,"aria-describedby":[\w$]+\?`ss-transport-reason`/g) || []).length === 3, "and the app greys Previous, Play and Next on it");
+  test.assert(deck.includes(desk.w.tr("soundscape_empty_queue")), "the reason is the desk's existing empty-queue sentence");
+  await desk.chooseLocal([audioFile("a.mp3")]);
+  test.assert(desk.snap().hasQueue === true, "once music is chosen the transport is live and carries no reason");
 }
 
 {
@@ -100,18 +124,6 @@ const soundscapeDesk = await bootSoundscapeDesk();
   desk.$("lc-del-layer").dispatchEvent(new desk.w.Event("click", { bubbles: true }));
   await desk.vm.settleBoot();
   test.assert(add.disabled === false && reasons().every((reason) => reason === ""), "deleting a layer gives the budget back and takes the reason off every adder");
-}
-
-{
-  // Soundscape with an empty queue: Play, Next and Clear are grey, each one saying the existing empty-queue
-  // sentence on a tap; once music is chosen they are live and carry no reason.
-  const desk = soundscapeDesk;
-  const transport = ["soundscape-toggle-play", "soundscape-next", "soundscape-clear-queue"];
-  const state = (id) => ({ aria: desk.ui(id).getAttribute("aria-disabled"), reason: desk.ui(id).dataset.balloonHelpDisabled || "" });
-  test.assert(transport.every((id) => state(id).aria === "true" && state(id).reason === "soundscape_empty_queue"), `Soundscape transport greys on the existing empty-queue copy (${JSON.stringify(transport.map(state))})`);
-  test.assert(desk.w.tr("soundscape_empty_queue") !== "soundscape_empty_queue", "and that reason resolves to real copy");
-  await desk.chooseLocal([audioFile("a.mp3")]);
-  test.assert(transport.every((id) => state(id).aria !== "true" && state(id).reason === ""), "once music is chosen the transport is live and carries no reason");
 }
 
 {

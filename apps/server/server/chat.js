@@ -10,15 +10,19 @@
 
 "use strict";
 
-const { humanizerModelInstruction } = require("./humanizer.js");
-const { systemIntegrityInstruction } = require("./system-integrity.js");
+const { humanizerModelInstruction, humanizerModelInstructionForModel } = require("./humanizer.js");
+const {
+  isCompactLocalGuardrailModel,
+  systemIntegrityInstruction,
+  systemIntegrityInstructionForModel,
+} = require("./system-integrity.js");
 const {
   localChatDefaults: sharedLocalChatDefaults,
   scrubVisibleModelOutput: sharedScrubVisibleModelOutput,
   taskContractForPayload,
   assertFinalChatPayloadBudget,
   estimateFinalChatPayloadBudget,
-} = require("../../desktop/app/shared/model-task-runtime.js");
+} = require("../../desktop/app/shared/model-task-runtime.ts");
 
 /**
  * Apply the registered output and write-boundary contract to an
@@ -53,10 +57,15 @@ function applyChatTaskContract(payload) {
       : "Never claim that a save, insert, export, or external action occurred unless the application confirms it.",
     `Preserve protected spans: ${contract.protectedSpans.join(", ")}.`,
   ].join(" ");
-  const integrityInstruction = systemIntegrityInstruction(messages);
+  const useCompactLocalGuardrail = isCompactLocalGuardrailModel(anyPayload.model);
+  const integrityInstruction = useCompactLocalGuardrail
+    ? systemIntegrityInstructionForModel(anyPayload.model, messages)
+    : systemIntegrityInstruction(messages);
   const humanizerInstruction = contract.humanizer === "off"
     ? ""
-    : humanizerModelInstruction(anyPayload.ai_system6_task_kind, messages);
+    : (useCompactLocalGuardrail
+      ? humanizerModelInstructionForModel(anyPayload.model, anyPayload.ai_system6_task_kind, messages)
+      : humanizerModelInstruction(anyPayload.ai_system6_task_kind, messages));
   const nextPayload = {
     ...anyPayload,
     messages: [

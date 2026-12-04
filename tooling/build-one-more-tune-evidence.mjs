@@ -19,6 +19,7 @@
 // look; the sentences below are written here, for this window, in both
 // languages. A source whose text would have to travel does not travel.
 
+import { readSource } from "./lib/desk-source.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -106,12 +107,12 @@ function main() {
     console.error("    The package is the write source and is not carried in this repository.");
     process.exit(1);
   }
-  const questions = JSON.parse(readFileSync(join(packageDir, "data/questions.json"), "utf8")).questions;
-  const sourceTable = JSON.parse(readFileSync(join(packageDir, "data/sources.json"), "utf8"));
+  const questions = JSON.parse(readSource(join(packageDir, "data/questions.json"), "utf8")).questions;
+  const sourceTable = JSON.parse(readSource(join(packageDir, "data/sources.json"), "utf8"));
 
   // The join is the shared one (tooling/lib/one-more-tune-join.mjs): content
   // only, and a card it cannot prove gets no entry and therefore no panel.
-  const deck = JSON.parse(readFileSync(join(root, "apps/desktop/data/one-more-tune-deck.json"), "utf8")).cards;
+  const deck = JSON.parse(readSource(join(root, "apps/desktop/data/one-more-tune-deck.json"), "utf8")).cards;
   const { byQuestion: joined, unjoined } = joinOneMoreTuneCards(deck, questions);
 
   const usedSources = new Set();

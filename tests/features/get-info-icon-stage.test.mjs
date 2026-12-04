@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("Get Info icon stage");
-const html = readFileSync("apps/desktop/index.html", "utf8");
-const surfaces = readFileSync("apps/desktop/styles/30-surfaces.css", "utf8");
+const html = readSource("apps/desktop/index.html", "utf8");
+const surfaces = readSource("apps/desktop/styles/30-surfaces.css", "utf8");
 
 test.assertIncludes(html, 'class="info-icon-stage"', "File Info owns an object-artwork stage");
 test.assertIncludes(html, 'id="info-file-icon" class="info-icon-artwork"', "the existing live icon target sits inside the stage");

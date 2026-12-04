@@ -6,22 +6,18 @@
 // sends and states — does not promise about — model pretraining. Rereading
 // shows the reader's own questions and understanding log: no quiz, no score.
 // Drives the REAL lazy module with the REAL vendored contracts.
-import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import * as contracts from "../../apps/desktop/app/vendor/unified-spec/contracts.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("reading-boundary-r08");
-const source = read("app/features/reading-boundary.js");
 
-const context = { console, String, Number, JSON, Math, Array, Object, Set, Map, Error, Boolean, Promise, Date };
-context.globalThis = context; context.window = context;
-context.ClioWorksUnifiedContracts = { ...contracts };
-context.clioRunHash = (t) => "h";
-vm.createContext(context)
-installTrBridge(context);;
-vm.runInContext(source, context, { filename: "reading-boundary.vm.js" });
-const api = context.window.AISystem6ReadingBoundary;
+globalThis.window ??= globalThis;
+globalThis.ClioWorksUnifiedContracts = { ...contracts };
+globalThis.clioRunHash = (t) => "h";
+installTrBridge(globalThis);
+await import("../../apps/desktop/app/features/reading-boundary.ts");
+const api = globalThis.window.AISystem6ReadingBoundary;
 test.assert(!!api && typeof api.readableBlocks === "function" && typeof api.requestWithinBoundary === "function",
   "the boundary module installs its full surface");
 

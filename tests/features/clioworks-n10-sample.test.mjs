@@ -15,6 +15,7 @@
 //     edit (tooling/clioworks-r1-corpus.mjs's CORPUS/changedParts, the n13a technique).
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
 import AdmZip from "adm-zip";
 import { createFeatureTest, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
@@ -25,7 +26,7 @@ import { loadScripts, makeContext } from "../fixtures/clioworks-s11/vm-context.m
 const test = createFeatureTest("clioworks-n10-sample");
 process.env.TZ = "UTC"; // the codec reads local clock fields (zip stamps)
 
-const SAMPLE = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-n10/quire-n10.docx")));
+const SAMPLE = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-n10/quire-n10.docx")));
 const zipOf = (bytes) => new AdmZip(Buffer.from(bytes));
 const drawingOf = (bytes) => zipOf(bytes).readAsText("word/document.xml").match(/<w:drawing>[\s\S]*?<\/w:drawing>/g) || [];
 const SOURCE_PNG = zipOf(SAMPLE).getEntry("word/media/image1.png").getData();
@@ -213,7 +214,7 @@ try {
 
   // ---- the floor: two REAL R1 corpus files take a one-character cell edit ----
   {
-    const baseline = JSON.parse(readFileSync(join(CORPUS, "baseline.json"), "utf8")).files;
+    const baseline = JSON.parse(readSource(join(CORPUS, "baseline.json"), "utf8")).files;
     const ctx = makeContext();
     loadScripts(ctx, ["app/vendor/clioworks-v3/quire-adapter.js"]);
     const openBytes = async (bytes, name) => {
@@ -221,7 +222,7 @@ try {
       return vm.runInContext(`ClioWorksQuireAdapter.open(globalThis.__bytes, { name: ${JSON.stringify(name)} })`, ctx);
     };
     for (const id of ["D04", "D08"]) {
-      const bytes = new Uint8Array(readFileSync(join(CORPUS, "docx", `${id}.docx`)));
+      const bytes = new Uint8Array(readSource(join(CORPUS, "docx", `${id}.docx`)));
       const d = await openBytes(bytes, `${id}.docx`);
       // the first cell with a text run, the way the editor would find the caret's paragraph
       ctx.__adapter = d;

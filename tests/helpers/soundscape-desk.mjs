@@ -1,8 +1,10 @@
 // The real desk, booted, with Soundscape open: the shipped boot bundle, the
 // shipped lazy loader, the shipped islands bundle and installer, the real
-// index.html markup. Contracts drive the window through its own buttons, menu
-// commands and keys, and read what the writer would see (the DOM), what the
-// browser's audio element was told, and what was sent to the Mac's Music app.
+// index.html markup. Soundscape's window is the extracted app's frame now, and
+// every key in it sends a media command to the desk's player; contracts send
+// the same commands (cmd) and the desk's menu commands, and read what the app
+// is told (snap: the media snapshot, status included), what the browser's
+// audio element was told, and what was sent to the Mac's Music app.
 //
 // Three browser services stand in, exactly the ones the Node-hosted page lacks:
 //   - Audio: a media element that remembers src / currentTime / paused and
@@ -11,7 +13,10 @@
 //     bridge, and records every request (url, method, body);
 //   - setInterval: remembers the callbacks so a test can run a poll by hand.
 // Nothing else is invented: no name is added that the real page does not have.
-import { createAppBootVm } from "./app-boot-vm.mjs";
+import { readFileSync } from "node:fs";
+import { readSource } from "./desk-source.mjs";
+import { resolve } from "node:path";
+import { createAppBoot } from "./app-boot.mjs";
 
 export class FakeAudio {
   constructor(src) {
@@ -126,10 +131,13 @@ export async function bootSoundscapeDesk({ open = true, storage = null, music = 
     if (path === "/api/music/gamdl/jobs" && entry.method === "POST") return json(gamdlState.startStatus, gamdlState.start);
     if (path.startsWith("/api/music/gamdl/jobs/")) return json(200, gamdlState.jobs.shift() || { status: "running", progress: { done: 1, total: 2 } });
     if (path === "/api/music/gamdl/sign") return json(200, { urls: [] });
+    if (path === "apps/soundscape/app.manifest.json" || path === "/apps/soundscape/app.manifest.json") {
+      return json(200, JSON.parse(readSource(resolve(import.meta.dirname, "../../apps/desktop/apps/soundscape/app.manifest.json"), "utf8")));
+    }
     throw new Error(`fetch is not available in the boot VM: ${url}`);
   };
   const storageMap = storage || new Map();
-  const vm = createAppBootVm({
+  const vm = await createAppBoot({
     location: { href: "http://localhost/", reload: () => {}, search: "" },
     Audio: FakeAudio,
     File,
@@ -193,6 +201,16 @@ export async function bootSoundscapeDesk({ open = true, storage = null, music = 
       answer: async (value) => { questionBox.close(value); await settle(); },
     }),
     api: () => w.AISystem6Soundscape,
+    /** What the app's frame is sent: the player's media snapshot. */
+    snap: () => w.AISystem6Soundscape.getMediaSnapshot(),
+    /** The player's last message to the writer, as the app's status line shows it. */
+    status: () => String(w.AISystem6Soundscape.getMediaSnapshot().status || ""),
+    /** Press a key in the app: it sends this media command to the desk's player. */
+    cmd: async (action, params = {}) => {
+      const answer = await w.AISystem6Soundscape.runMediaCommand(action, params);
+      for (let i = 0; i < 60; i += 1) await Promise.resolve();
+      return answer;
+    },
     /** Intervals the window started after it opened, still running. */
     windowIntervals: () => intervals.slice(marker).filter((entry) => !entry.cleared),
     /** The persisted record, as the next launch would read it. */

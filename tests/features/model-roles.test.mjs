@@ -7,10 +7,11 @@ import { createRequire } from "node:module";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("model-roles");
 const require = createRequire(import.meta.url);
-const taskRuntime = require("../../apps/desktop/app/shared/model-task-runtime.js");
+const taskRuntime = require("../../apps/desktop/app/shared/model-task-runtime.ts");
 const roles = read("app/core/model-roles.js");
 const manifest = read("tooling/runtime-manifest.mjs");
 const chatMessages = read("app/core/chat-messages.js");
@@ -44,7 +45,7 @@ const context = vm.createContext({
   modelCatalog: [],
 })
 installTrBridge(context);;
-vm.runInContext(roles, context);
+vm.runInContext(await compileDeskStubbedIife("app/core/model-roles.ts"), context);
 
 test.assert(context.modelRoleForTaskKind("source.extract-facts") === "researcher", "fact extraction uses the Researcher role");
 test.assert(context.modelRoleForTaskKind("source.verify-claims") === "critic", "claim verification uses the Critic role");

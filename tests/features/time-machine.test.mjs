@@ -2,6 +2,7 @@
 // every clicked URL near one historical date, while Reader remains an optional
 // reading and clipping view.
 
+import "../helpers/desk-source.mjs"; // first: it and the harness import each other
 import { createRequire } from "node:module";
 import zlib from "node:zlib";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
@@ -79,15 +80,15 @@ test.assertNotIncludes(index, 'id="time-machine-send-manuscript"', "manuscript t
 test.assertIncludes(index, 'sandbox="allow-scripts"', "remote pages render in an opaque sandbox");
 test.assertNotIncludes(index, 'sandbox="allow-scripts allow-same-origin"', "sandbox never combines scripts with same-origin privileges");
 
-test.assertIncludes(feature, "function timeMachineNavigate(value, options = {})", "one navigation kernel owns live and historical browsing");
+test.assertIncludes(feature, "function timeMachineNavigate(value", "one navigation kernel owns live and historical browsing");
 test.assertIncludes(feature, "seenProviders", "historical browsing keeps one automatic browse fallback per archive family");
 test.assertIncludes(feature, "for (const candidate of browseCandidates)", "an unreadable snapshot automatically falls through to the other archive");
 test.assertIncludes(feature, "partialFallback", "a preview-only snapshot falls through to a more complete archive before being shown");
 test.assertIncludes(feature, "pageFallback", "a snapshot with no reader text also falls through before replacing a readable preview");
 test.assertNotIncludes(feature, "\ntimeMachineUpdateDateRange();\ntimeMachineUpdateSourceSwitch();\nwindow.addEventListener", "date UI does not run before translations initialize");
 test.assertIncludes(feature, 'message.channel !== "ai-system-6-time-machine"', "sandbox navigation uses a scoped message bridge");
-test.assertIncludes(feature, "function openTimeMachineSnapshotSource(source = {})", "Scrapbook can return to the exact archived source");
-test.assertIncludes(feature, "function preserveCurrentTimeMachinePage(provider)", "current public pages can be handed to an archive");
+test.assertIncludes(feature, "function openTimeMachineSnapshotSource(source", "Scrapbook can return to the exact archived source");
+test.assertIncludes(feature, "function preserveCurrentTimeMachinePage(provider", "current public pages can be handed to an archive");
 test.assertIncludes(feature, 'type: "time-machine-preservation"', "preservation requests leave a local provenance record");
 test.assertNotIncludes(feature, "timeMachineProviderInput.value = state.providerPreference", "opening a tab does not overwrite the global archive preference");
 test.assertIncludes(feature, 'sourceKind: archive ? "archive_snapshot" : "web"', "historical clips preserve source identity");
@@ -268,7 +269,7 @@ test.assertIncludes(server, '<meta charset="utf-8">', "the replay frame states t
 test.assertIncludes(feature, 'function timeMachineDocMapSource(rangeMode = "auto")', "one accessor answers selection, whole-page, and automatic DocMap requests");
 test.assertIncludes(feature, "throw new Error(serviceErrorDetail(response.status, text));", "a failed archive request reports a status, never the upstream error page it received");
 test.assertNotIncludes(feature, "payload?.error || text", "a gateway's HTML body is never used as the message shown to the writer");
-test.assertIncludes(strings, "function serviceErrorDetail(status, body)", "one shared helper decides what a failed response is allowed to say");
+test.assertIncludes(strings, "function serviceErrorDetail(status", "one shared helper decides what a failed response is allowed to say");
 test.assertIncludes(strings, "looksLikeMarkup", "the helper recognizes an HTML error page and refuses to quote it");
 for (const key of ["service_http_error", "time_machine_tab_closed", "time_machine_reader_partial", "time_machine_reader_partial_status", "time_machine_reader_partial_source"]) {
   test.assertIncludes(en, `${key}:`, `English includes ${key}`);
@@ -538,11 +539,17 @@ for (const key of ["service_http_error", "time_machine_tab_closed", "time_machin
     vmw.run("describeTimeMachineAskScope().ready") === false,
     "an empty Time Machine gives the ask bar's space back instead of asking about nothing",
   );
+  // The selection reader is the module's own, and it consults the module's own
+  // view mode: put the module in the reader view the way a reload does, then
+  // give the window the same page.
   vmw.run(`
-    currentTimeMachineView = "reader";
-    currentTimeMachinePage = { title: "P", reader: { text: "alpha beta gamma", title: "P" } };
+    timeMachineRestoreLive({ state: { page: { title: "P", reader: { text: "alpha beta gamma", title: "P" } }, viewMode: "reader" } });
+    currentTimeMachinePage = { title: "P", reader: { text: "alpha beta gamma", title: "P" } };`);
+  vmw.run(`
     timeMachineRenderReader();
     const body = timeMachineReaderEl.querySelector(".reader-body-content");
+    // The shim's Node has no node-type constants; the module compares against ELEMENT_NODE.
+    if (Node.ELEMENT_NODE === undefined) Node.ELEMENT_NODE = 1;
     window.getSelection = () => ({ rangeCount: 1, anchorNode: body, focusNode: body, toString: () => "beta" });
   `);
   test.assert(

@@ -4,11 +4,11 @@
 // of opening an empty window.
 
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("file-open-entry");
 
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 const run = (code) => vmw.run(code);
 
 run(`
@@ -18,7 +18,17 @@ run(`
   chatFiles.push({ id: "open-file-a", projectId: window.__projectId, type: "chat", name: "Chat A", messages: [], folderId: null });
   chatFiles.push({ id: "open-file-other", projectId: "project-open-b", type: "chat", name: "Chat B", messages: [], folderId: null });
   window.__status = "";
-  setStatus = (message) => { window.__status = String(message); };
+  // setStatus is an import inside the registry; the words reach the writer
+  // on the desk's status line, which is where the test reads them.
+  (() => {
+    const line = document.querySelector("#status");
+    const text = Object.getOwnPropertyDescriptor(line, "textContent");
+    Object.defineProperty(line, "textContent", {
+      configurable: true,
+      get: text.get,
+      set(value) { if (String(value ?? "").trim()) window.__status = String(value); text.set.call(this, value); },
+    });
+  })();
 `);
 
 const availability = await run(`
@@ -52,6 +62,7 @@ const staleRow = await run(`
     const registry = window.AISystem6ApplicationRegistry;
     const wasAvailable = registry.applicationObjectAvailability("open-file-a", "open").available;
     chatFiles.splice(chatFiles.findIndex((file) => file.id === "open-file-a"), 1);
+    window.__status = "";
     const opened = await registry.openProjectObject("open-file-a", "open");
     return { wasAvailable, opened, status: window.__status, chatWindow: !!document.querySelector('[data-window="chatFile"]:not(.is-hidden)') };
   })()

@@ -16,9 +16,16 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
+import { compileDesk, installAssignSeams, installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
 
 const test = createFeatureTest("teachtext-autoarchive");
+
+// Real desk modules, compiled once each (their desk imports are the world's globals).
+const codeCache = new Map();
+const deskCode = async (path) => {
+  if (!codeCache.has(path)) codeCache.set(path, await compileDesk([`${path}.ts`]));
+  return codeCache.get(path);
+};
 
 const settle = async (rounds = 8) => {
   for (let index = 0; index < rounds; index += 1) await new Promise((resolve) => setImmediate(resolve));
@@ -28,7 +35,7 @@ const revisionCap = Number(/maxDocumentRevisions\s*=\s*(\d+)/.exec(read("app/cor
 
 // --- context A: the archive scheduler over the real revision store ----------
 
-function makeArchiveContext() {
+async function makeArchiveContext() {
   const timers = { nextId: 1, pending: new Map(), cleared: [] };
   const revisionsStore = new Map();
   const counters = { put: 0 };
@@ -107,16 +114,16 @@ installTrBridge(context);;
 installDeskStateBridge(context);
   context.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof context[key] === "function" ? context[key] : async () => undefined) });
   context.window.AISystem6LazyLoader = context.AISystem6LazyLoader;
-  vm.runInContext(read("app/core/document-revisions.js"), context, { filename: "app/core/document-revisions.js" });
+  vm.runInContext(await deskCode("app/core/document-revisions"), context, { filename: "app/core/document-revisions.js" });
   // The real editor helpers: mdeApply is the undoable full-replace path a
   // restore must ride. markdown-editor.js has no top-level statements, so it
   // only contributes its declarations to the shared scope.
-  vm.runInContext(read("app/core/markdown-editor.js"), context, { filename: "app/core/markdown-editor.js" });
-  vm.runInContext(read("app/features/writing-safety.js"), context, { filename: "app/features/writing-safety.js" });
+  vm.runInContext(await deskCode("app/core/markdown-editor"), context, { filename: "app/core/markdown-editor.js" });
+  vm.runInContext(await deskCode("app/features/writing-safety"), context, { filename: "app/features/writing-safety.js" });
   return { context, timers, revisionsStore, paper, statusNotes, counters, execInserts };
 }
 
-const archive = makeArchiveContext();
+const archive = await makeArchiveContext();
 const archiveKey = () => archive.context.documentRevisionStorageKey("project-15a", "file-15a");
 const typeIntoManuscript = () => {
   for (const handler of archive.paper.listeners.input || []) handler();
@@ -203,7 +210,7 @@ const archiveList = async () => archive.context.listDocumentRevisions();
 
 // --- context B: link following behind the real whitelist --------------------
 
-function makeLinkContext() {
+async function makeLinkContext() {
   const paper = {
     value: "",
     selectionStart: 0,
@@ -233,12 +240,12 @@ installTrBridge(context);;
   installDeskStateBridge(context);
   context.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof context[key] === "function" ? context[key] : async () => undefined) });
   context.window.AISystem6LazyLoader = context.AISystem6LazyLoader;
-  vm.runInContext(read("app/core/markdown.js"), context, { filename: "app/core/markdown.js" });
-  vm.runInContext(read("app/features/writing-safety.js"), context, { filename: "app/features/writing-safety.js" });
+  vm.runInContext(await deskCode("app/core/markdown"), context, { filename: "app/core/markdown.js" });
+  vm.runInContext(await deskCode("app/features/writing-safety"), context, { filename: "app/features/writing-safety.js" });
   return { context, paper, opened, statusNotes };
 }
 
-const links = makeLinkContext();
+const links = await makeLinkContext();
 {
   const api = links.context.AISystem6WritingSafety;
   test.assert(typeof api?.openLinkAtCursor === "function" && typeof api?.canFollowLink === "function" && typeof api?.followLinkAtPoint === "function",
@@ -295,7 +302,7 @@ const links = makeLinkContext();
 
 // --- context C: crash recovery keeps the window visibly unsaved -------------
 
-function makeWorkingSessionContext() {
+async function makeWorkingSessionContext() {
   const paper = {
     value: "",
     selectionStart: 3,
@@ -370,11 +377,12 @@ installTrBridge(context);;
   installDeskStateBridge(context);
   context.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof context[key] === "function" ? context[key] : async () => undefined) });
   context.window.AISystem6LazyLoader = context.AISystem6LazyLoader;
-  vm.runInContext(read("app/core/working-session.js"), context, { filename: "app/core/working-session.js" });
+  installAssignSeams(context, ["app/core/working-session.ts"]);
+  vm.runInContext(await deskCode("app/core/working-session"), context, { filename: "app/core/working-session.js" });
   return { context, paper, statusKeys };
 }
 
-const crash = makeWorkingSessionContext();
+const crash = await makeWorkingSessionContext();
 {
   // 捕获侧：输入把状态改成 modified 是同步的，350ms 后的快照带着它。
   crash.paper.value = "崩溃前新写的一段，比最后一次显式存储新。";

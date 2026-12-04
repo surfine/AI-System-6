@@ -18,6 +18,7 @@
 // regenerates the painter CSS into internal/evidence/drafts/ for review.
 import vm from "node:vm";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readSource } from "./lib/desk-source.mjs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -55,8 +56,12 @@ function readManifest(theme) {
 function svgEmbedCoreIds(theme) {
   // Execute the painter's sets instead of parsing their storage syntax. This
   // keeps derived vocabularies (Platinum and partial families) authoritative.
-  const source = readFileSync(join(root, "apps", "desktop", "app", "core", "system-icons.js"), "utf8");
-  const sets = vm.runInNewContext(`${source};({
+  // system-icons is an ES module: its two imports (the html tag and the
+  // window-globals door) do not shape the id sets, so they run as stand-ins.
+  const source = readSource(join(root, "apps", "desktop", "app", "core", "system-icons.js"), "utf8")
+    .replace(/^import\s[^;]*;\s*$/gm, "")
+    .replace(/^export\s+(?=(?:async\s+)?(?:function|const|let|var|class)\b)/gm, "");
+  const sets = vm.runInNewContext(`const html = () => "";\nconst exposeDeskGlobals = () => {};\n${source};({
     platinum: [...platinumCoreSystemIconIds],
     yosemite: [...completeEraSystemIconIds],
     "big-sur": [...completeEraSystemIconIds],

@@ -3,7 +3,7 @@
 //   node tests/e2e/ime-translation-pad.spec.mjs   (npm run test:ime runs it with the others)
 //
 // The Translation Pad's window is TypeScript now, in the lazy islands bundle
-// (app/islands/desk-islands.js); features/translation-pad.js installs it and
+// (app/windows/index.js); features/translation-pad.js installs it and
 // registers the application. The pad draws a status line, a target label and
 // three buttons, and its two textareas are static index.html markup it may
 // read and write but never renders, re-keys or replaces. In a real browser

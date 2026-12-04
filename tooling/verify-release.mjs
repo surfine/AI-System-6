@@ -1,3 +1,5 @@
+import { parse as parseModule } from "acorn";
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -54,11 +56,11 @@ function declaresName(source, name) {
 }
 
 function readJson(path) {
-  return JSON.parse(readFileSync(join(root, path), "utf8"));
+  return JSON.parse(readSource(join(root, path), "utf8"));
 }
 
 function assertExists(path) {
-  if (existsSync(resolveProjectPath(path))) ok(path);
+  if (sourceExists(resolveProjectPath(path))) ok(path);
   else fail(`${path} is missing`);
 }
 
@@ -73,7 +75,7 @@ function checkSyntax(path) {
 
 function listJsFilesRelative(dirRelative) {
   const absDir = join(root, dirRelative);
-  if (!existsSync(absDir)) return [];
+  if (!sourceExists(absDir)) return [];
   const files = [];
   const walk = (absPath, relPath) => {
     const entries = readdirSync(absPath, { withFileTypes: true });
@@ -105,7 +107,7 @@ if (appBundle.status === 0) {
   fail(`app bundle build failed\n${appBundle.stderr || appBundle.stdout}`);
 }
 
-if (existsSync(join(root, "platform/macos/tinyjs/tinyjs.json"))) {
+if (sourceExists(join(root, "platform/macos/tinyjs/tinyjs.json"))) {
   const tinyjsBaseline = runReceiptCheck("tinyjs-baseline", process.execPath, ["tooling/verify-tinyjs-baseline.mjs"], { cwd: root, encoding: "utf8" });
   if (tinyjsBaseline.status === 0) ok("TinyJS upstream baseline");
   else fail("TinyJS upstream baseline differs");
@@ -125,7 +127,7 @@ else fail(`WebKit compatibility failed\n${webkitCompat.stderr || webkitCompat.st
 // Signing facts are per machine, never source. A certificate SHA-1 or a
 // notarytool profile name in the committed config means someone put them back.
 try {
-  const signing = JSON.parse(readFileSync(join(root, "platform/macos/tinyjs/signing.json"), "utf8"));
+  const signing = JSON.parse(readSource(join(root, "platform/macos/tinyjs/signing.json"), "utf8"));
   if (String(signing.developerId || "").trim() || String(signing.notaryProfile || "").trim()) {
     fail("platform/macos/tinyjs/signing.json carries a certificate SHA-1 or notary profile; use AI_SYSTEM6_DEVELOPER_ID / AI_SYSTEM6_NOTARY_PROFILE or signing.local.json");
   } else {
@@ -196,7 +198,20 @@ if (serverLint.status === 0) {
   "CLAUDE.md",
 ].forEach(assertExists);
 [...appRuntimePaths, ...lazyRuntimePaths].forEach(checkSyntax);
-checkSyntax("app.bundle.js");
+// The desk entry and its boot chunks are ES modules (Vite): parse them as
+// modules, every file the boot loads.
+{
+  const sandbox = {};
+  new Function("self", readSource(resolveProjectPath("chunks/boot-assets.js"), "utf8"))(sandbox);
+  for (const path of ["app.bundle.js", ...(sandbox.AISystem6BootChunks?.boot || [])]) {
+    try {
+      parseModule(readSource(resolveProjectPath(path), "utf8"), { ecmaVersion: "latest", sourceType: "module" });
+      ok(`${path} syntax`);
+    } catch (error) {
+      fail(`${path} syntax failed\n${error.stack || error.message || String(error)}`);
+    }
+  }
+}
 checkSyntax("apps/server/server.js");
 
 const dataBoundary = runReceiptCheck("data-boundary", process.execPath, ["tooling/verify-data-boundary.mjs"], {
@@ -248,7 +263,7 @@ const mergeContent = runReceiptCheck("merge-content", process.execPath, [
   // The desktop-project-disks merge kept main's generated build identity and
   // the newer measured floppy payload; both are regenerated/remeasured by the
   // release itself, so the branch's older bytes are an intentional discard.
-  "--accept", "apps/desktop/app/generated/build-info.js",
+  "--accept", "apps/desktop/app/generated/build-info.ts",
   "--accept", "apps/desktop/app/generated/build-info.json",
   "--accept", "site/data/floppy-budget.json",
 ], {
@@ -367,7 +382,7 @@ const pkgAssets = new Set(pkg.macPackagedAssets?.assets || []);
   "tooling/transcribe-audio-macos26.swift",
   "apps/desktop/app/**/*.js",
   "apps/desktop/data/**/*.json",
-  "apps/desktop/app.js",
+  "apps/desktop/app.ts",
   "apps/desktop/styles.css",
   "apps/desktop/styles.bundle.css",
   "apps/desktop/styles.theme-lab.css",
@@ -397,13 +412,13 @@ const pkgAssets = new Set(pkg.macPackagedAssets?.assets || []);
   });
   const payloadBuilder = fromCommit.status === 0 && fromCommit.stdout
     ? fromCommit.stdout
-    : readFileSync(join(root, payloadBuilderPath), "utf8");
+    : readSource(join(root, payloadBuilderPath), "utf8");
   if (/MIN_PACKAGED_NODE_MAJOR = 24/.test(payloadBuilder)) ok("mac payload refuses pre-24 Node runtimes");
   else fail("tooling/build-mac-server-payload.mjs lost its packaged-runtime floor");
 }
 
 const fontDir = join(root, "vendor/system.css-reference/fonts");
-if (existsSync(fontDir)) {
+if (sourceExists(fontDir)) {
   const fonts = readdirSync(fontDir).filter((name) => /\.(woff2?|ttf|otf)$/i.test(name));
   if (fonts.length) ok(`${fonts.length} font assets found`);
   else fail("vendor/system.css-reference/fonts contains no font assets");
@@ -412,8 +427,8 @@ if (existsSync(fontDir)) {
 }
 
 const cursorPath = "apps/desktop/assets/cursors/system6-watch.png";
-if (existsSync(join(root, cursorPath))) {
-  const cursor = readFileSync(join(root, cursorPath));
+if (sourceExists(join(root, cursorPath))) {
+  const cursor = readSource(join(root, cursorPath));
   const isPng = cursor.length >= 24
     && cursor.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))
     && cursor.readUInt32BE(16) === 16
@@ -422,29 +437,29 @@ if (existsSync(join(root, cursorPath))) {
   else fail(`${cursorPath} must be a valid 16×16 PNG`);
 } else fail(`${cursorPath} is missing`);
 
-const versionRouteSource = readFileSync(join(root, "apps/server/server/routes/version.js"), "utf8");
+const versionRouteSource = readSource(join(root, "apps/server/server/routes/version.js"), "utf8");
 if (versionRouteSource.includes("/api/version") || versionRouteSource.includes("handleVersion")) {
   ok("/api/version route present");
 } else {
   fail("/api/version route missing");
 }
 
-// The windows P3 moved are TypeScript under packages/desk-islands/src; the
+// The windows P3 moved are TypeScript under apps/desktop/app/windows; the
 // desk loads their built islands, and their declarations live in the sources.
 function deskIslandSources() {
-  const base = resolveProjectPath("packages/desk-islands/src");
+  const base = resolveProjectPath("apps/desktop/app/windows");
   const out = [];
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) walk(path);
-      else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts")) out.push(readFileSync(path, "utf8"));
+      else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts")) out.push(readSource(path, "utf8"));
     }
   };
   walk(base);
   return out.join("\n");
 }
-const appSource = [...appRuntimePaths, ...lazyRuntimePaths].map((path) => readFileSync(resolveProjectPath(path), "utf8")).join("\n") + "\n" + deskIslandSources();
+const appSource = [...appRuntimePaths, ...lazyRuntimePaths].map((path) => readSource(resolveProjectPath(path), "utf8")).join("\n") + "\n" + deskIslandSources();
 const serverSourcePaths = [
   "apps/server/server.js",
   ...listJsFilesRelative("apps/server/server"),
@@ -453,18 +468,18 @@ const serverSource = serverSourcePaths
   .filter((path, index, all) => all.indexOf(path) === index)
   .filter((path) => {
     const abs = join(root, path);
-    return existsSync(abs) && statSync(abs).isFile();
+    return sourceExists(abs) && statSync(abs).isFile();
   })
-  .map((path) => readFileSync(join(root, path), "utf8"))
+  .map((path) => readSource(join(root, path), "utf8"))
   .join("\n");
 const appSourceByPath = new Map(
-  [...appRuntimePaths, ...lazyRuntimePaths].map((path) => [path, readFileSync(resolveProjectPath(path), "utf8")])
+  [...appRuntimePaths, ...lazyRuntimePaths].map((path) => [path, readSource(resolveProjectPath(path), "utf8")])
 );
 const appDataSource = [
   "app/data/system-data.js",
   "app/data/translations-en.js",
   "app/data/translations-zh.js",
-].map((path) => readFileSync(resolveProjectPath(path), "utf8")).join("\n");
+].map((path) => readSource(resolveProjectPath(path), "utf8")).join("\n");
 const thirdPartyRuntimePaths = new Set([
   "app/vendor/marked.umd.js",
   "app/vendor/stream-markdown-parser.global.js",
@@ -531,7 +546,7 @@ if (appDataSource.includes('scrapbook: "Scrapbook"') && !appDataSource.includes(
   fail("Scrapbook label drifted; keep the brand name as Scrapbook and reserve 便签本 for Note Pad");
 }
 
-const indexSource = readFileSync(join(root, "apps/desktop/index.html"), "utf8");
+const indexSource = readSource(join(root, "apps/desktop/index.html"), "utf8");
 // Scrapbook's bilingual export moved out of its own hidden button and into the
 // multi-select ("Bilingual .md" + Do Selected), so it is no longer an id here.
 [
@@ -607,14 +622,17 @@ if (versionConsistency.status === 0) {
   fail(`single version source consistency failed\n${versionConsistency.stderr || versionConsistency.stdout}`);
 }
 
-const frontendCheckJs = runReceiptCheck("frontend-checkjs", process.execPath, ["tooling/verify-frontend-jsdoc.mjs"], {
+// The desk is TypeScript; its type check is tsc over apps/desktop with the
+// per-file error ledger (tooling/desk-ts/verify-desk-tsc.mjs), which replaced
+// the old checkJs gate over twenty opted-in files.
+const frontendCheckJs = runReceiptCheck("desk-tsc", process.execPath, ["tooling/desk-ts/verify-desk-tsc.mjs"], {
   cwd: root,
   encoding: "utf8",
 });
 if (frontendCheckJs.status === 0) {
-  ok("frontend checkJs");
+  ok("desk tsc");
 } else {
-  fail(`frontend checkJs failed\n${frontendCheckJs.stderr || frontendCheckJs.stdout}`);
+  fail(`desk tsc failed\n${frontendCheckJs.stderr || frontendCheckJs.stdout}`);
 }
 
 // The theme icon painter CSS is generated and committed. Its --check mode had

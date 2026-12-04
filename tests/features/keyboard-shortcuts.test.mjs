@@ -17,12 +17,12 @@
 // application can reach both — otherwise one silently shadows the other,
 // which is how TeachText's "Open… ⌘O" came to run Finder's Open.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read, windowRegistryRecords } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("keyboard-shortcuts");
 
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 const registry = JSON.parse(vmw.run("JSON.stringify(keyboardShortcutRegistry)"));
 test.assert(Array.isArray(registry) && registry.length > 20, `keyboardShortcutRegistry is the real array (got ${registry.length} entries, expected well over 20)`);
 
@@ -103,10 +103,8 @@ test.assert(
 // disproportionate cost", not "did not bother".
 const actions = read("app/core/actions.js");
 const menus = read("app/data/menus.js");
-const registrySource = actions.match(/const keyboardShortcutRegistry = \[([\s\S]*?)\n\];/)?.[1] || "";
-const registryPairs = new Map(
-  [...registrySource.matchAll(/id: "([^"]+)"[^\n]*?action: "([^"]+)"/g)].map((match) => [match[1], match[2]])
-);
+// The shortcut side is the real registry the desk dispatches from.
+const registryPairs = new Map(registry.map((entry) => [entry.id, entry.action]));
 const menuRows = [...menus.matchAll(/menuItem\("([a-z0-9-]+)", "([a-z0-9_]+)", "([a-z0-9-]+)"/g)];
 test.assert(menuRows.length > 10, "menus.js declares rows that print a keyboard shortcut");
 const liars = menuRows
@@ -153,11 +151,11 @@ for (const command of ["redo", "cut", "select-all"]) {
   test.assertIncludes(actions, `"${command}": () => runEditCommand("${command}")`, `${command} dispatches through the shared edit command router`);
 }
 const documentsChat = read("app/features/documents-chat.js");
-test.assertIncludes(documentsChat, "async function runEditCommand(command)", "edit commands resolve through one router");
+test.assertMatches(documentsChat, /async function runEditCommand\(command\s*\)/, "edit commands resolve through one router");
 test.assertIncludes(documentsChat, "function getActiveEditableElement", "the edit router targets the focused editable element");
-test.assertIncludes(
+test.assertMatches(
   documentsChat,
-  "if ((tag === \"textarea\" || (tag === \"input\" && ![\"button\", \"checkbox\", \"file\", \"radio\"].includes(active.type))) && !active.disabled)",
+  /if \(active && \(tag === "textarea" \|\| \(tag === "input" && !\["button", "checkbox", "file", "radio"\]\.includes\(active\.type(?:\s*\|\|\s*"")?\)\)\) && !active\.disabled\)/,
   "native text editing wins while an input field has focus"
 );
 // Select All takes the whole field, and an empty field has nothing to take:
@@ -213,7 +211,7 @@ test.assertIncludes(translationsZh, "实体键盘", "Chinese hint explains mobil
 // cannot see a grid that reads a stale table or paints nothing, which is the
 // only way this relocation could go wrong.
 await vmw.settleBoot();
-await vmw.run(`ensureLazySystemModule("app/islands/desk-islands.js", "AISystem6DeskIslandsLoaded")`);
+await vmw.run(`ensureLazySystemModule("app/windows/index.js", "AISystem6DeskIslandsLoaded")`);
 await vmw.run(`ensureLazySystemModule("app/features/command-sheet.js", "AISystem6CommandSheet")`);
 await vmw.settleBoot();
 vmw.run("window.AISystem6CommandSheet.renderShortcutGrid()");

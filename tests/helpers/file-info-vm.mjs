@@ -4,7 +4,7 @@
 // window active with a selection and running openFileInfo(). The records are
 // seeded per test, not stubbed; every value the window reads is a real one on
 // the desk's own arrays.
-import { createAppBootVm } from "./app-boot-vm.mjs";
+import { createAppBoot } from "./app-boot.mjs";
 
 export const FILE_INFO_NOW = "2026-11-20T00:00:00.000Z";
 
@@ -81,7 +81,7 @@ const SEED = `
 
 /** Boot the desk, load File Info, and seed the project objects. */
 export async function createFileInfoVm(extraSeed = "") {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   await vmw.run("ensureFinderObjectsModule()");
   await vmw.waitFor(() => vmw.run("typeof openFileInfo === 'function'"));

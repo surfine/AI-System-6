@@ -10,11 +10,12 @@
 // gate as body text; a click on a picture selects it (upstream handles, one-step
 // resize) while shapes and floating objects stay swallowed and never selected.
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { createQuireEditorVm } from "../helpers/quire-editor-vm.mjs";
 
 const test = createFeatureTest("clioworks-s11-m3-write-events");
-const DOCX = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx")));
+const DOCX = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx")));
 
 const v = await createQuireEditorVm({ docx: DOCX, name: "搬家清单.docx" });
 const w = v.window;
@@ -485,7 +486,7 @@ const run = async () => {
 
   // D17: the editing area is a Tab stop, so keyboard focus is shown with the desk's ring (a whole shorthand, never a colour slot).
   {
-    const css = readFileSync(resolveProjectPath("apps/desktop/styles/84-clio-write.css"), "utf8");
+    const css = readSource(resolveProjectPath("apps/desktop/styles/84-clio-write.css"), "utf8");
     const rule = /\.clio-write-window \.cw-scroller \.pages:focus-visible\s*\{([^}]*)\}/.exec(css);
     test.assert(!!rule && /outline:\s*var\(--system-focus-outline,\s*1px dotted var\(--ink\)\)\s*;/.test(rule[1]), "D17: #pages has a :focus-visible outline using --system-focus-outline as the whole shorthand");
     test.assert(!/(?:color|background)[^;{}]*--system-focus-outline/.test(css), "D17: --system-focus-outline never sits inside a colour slot");
@@ -494,7 +495,7 @@ const run = async () => {
   // B9: the first-save list for quire-convert-s11.docx names WHAT and WHERE in plain words, and a
   // cancelled list (Esc, or Return on the default 取消 button) leaves 「没有存储」 until the next edit.
   {
-    const CONVERT = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/quire-convert-s11.docx")));
+    const CONVERT = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/quire-convert-s11.docx")));
     for (const route of ["Return", "Escape"]) {
       v.modal.answers.length = 0;
       if (api.current()) { if (api.current().dirty) v.modal.answers.push("no"); await api.close(); }

@@ -19,6 +19,7 @@
 //   node tooling/audit-layer-readiness.mjs           # summary + counts
 //   node tooling/audit-layer-readiness.mjs --full    # every flagged pair
 
+import { readSource } from "./lib/desk-source.mjs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { desktopRoot } from "./lib/paths.mjs";
@@ -157,7 +158,7 @@ function analyzeSelector(selector) {
 
 const allRules = [];
 cascadeOrder.forEach((path, fileIndex) => {
-  const text = readFileSync(join(desktopRoot, path), "utf8");
+  const text = readSource(join(desktopRoot, path), "utf8");
   for (const rule of extractRules(text)) {
     allRules.push({ ...rule, ...analyzeSelector(rule.selector), path, fileIndex });
   }

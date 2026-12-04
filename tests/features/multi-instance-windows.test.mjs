@@ -15,7 +15,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import nodeTest from "node:test";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { codeOnly, createFeatureTest, read, windowRegistryRecords } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("multi-instance-windows");
@@ -73,7 +73,7 @@ nodeTest("the whitelist's population is the ruled one — Reader, DocMap and Tim
 
 // --- (b) openWindowInstance refuses outside the whitelist, with a reason -----
 nodeTest("openWindowInstance refuses outside the whitelist and says why", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
   const api = h.context.window.AISystem6WindowInstances;
@@ -90,17 +90,11 @@ nodeTest("openWindowInstance refuses outside the whitelist and says why", async 
 });
 
 // --- (c) main semantics ------------------------------------------------------
-nodeTest("main semantics: no attribute is main, getWindow stays the main entry", () => {
-  // The selector change is the whole P0 identity: getWindow must never answer
-  // with a second instance that sits earlier in the document.
-  test.assertMatches(windowManager, /function windowManagerGetWindow\(name\) \{\s*return document\.querySelector\(`\[data-window="\$\{currentWindowName\(name\)\}"\]:not\(\[data-window-instance\]\)`\);/);
-  test.assertMatches(windowManager, /function windowManagerGetWindowInstance\(name, instance = "main"\)/);
-  // closeWindow addresses an instance; force keeps its historical seat.
-  test.assertMatches(windowManager, /async function closeWindow\(name, force = false, instance\)/);
-});
-
+// No attribute is main and getWindow stays the main entry; closeWindow
+// addresses an instance. The two executing cases below hold both on the real
+// window manager (they replaced three source patterns of its signatures).
 nodeTest("closeWindow resolves the instance it was asked for", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   const result = JSON.parse(await h.run(`(async () => {
     const main = window.AISystem6WindowManager.getWindow("quickDraft");
@@ -124,7 +118,7 @@ nodeTest("closeWindow resolves the instance it was asked for", async () => {
 });
 
 nodeTest("main semantics in the executing VM: two same-kind elements, getWindow answers the bare one", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   const desktop = h.document.querySelector(".desktop");
   const main = h.document.createElement("section");
@@ -151,13 +145,13 @@ nodeTest("the three projections carry (kind, instance), defaulting to main", () 
   // Window menu rows: kind:instance in the action string, bare kind for main.
   assert.match(menus, /const inst = win\.dataset\.windowInstance[\s\S]{0,120}window-list-row:\$\{name\}\$\{inst \? ":" \+ inst : ""\}/, "the window list carries the instance in the row's action");
   // actions: the handler splits the identity; a bare kind is main.
-  test.assertMatches(actions, /const \[kind, instance\] = windowName\.split\(":"\)/);
+  test.assertMatches(actions, /const \[kind(?: = "")?, instance\] = String\(windowName \|\| ""\)\.split\(":"\)/);
   // getWindowInstance's own default is main, so a bare-kind row needs no
   // second argument here.
   test.assertMatches(actions, /getWindowInstance\(kind, instance\)/);
   // Browse: entries carry instance; restore takes (name, instance).
   test.assertMatches(multiFinder, /instance: win\.dataset\.windowInstance/);
-  test.assertMatches(multiFinder, /function restoreWindowBrowseEntry\(name, instance\)/);
+  test.assertMatches(multiFinder, /function restoreWindowBrowseEntry\(name\s*,\s*instance\s*\)/);
   test.assertMatches(multiFinder, /restoreApplicationWindow\(AISystem6WindowManager\.getWindowInstance\(name, instance\)\)/);
 });
 
@@ -214,7 +208,7 @@ nodeTest("a session restores the main record through openWindow for a single-ins
   // A real static kind (alarmClock lives in index.html), so the main record
   // really reopens. The two-window round-trip lives in instance-doc-state
   // against reader — the whitelisted kind.
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   const main = h.run(`window.AISystem6WindowManager.getWindow("alarmClock")`);
   test.assert(main, "alarmClock exists in the boot markup");
@@ -247,7 +241,7 @@ nodeTest("a session restores the main record through openWindow for a single-ins
 // Legacy records: no instance field maps to main, and the bare activeWindowName
 // still resolves the key window (§5.2).
 nodeTest("a legacy session record (no instance) maps to main", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   const desktop = h.document.querySelector(".desktop");
   const win = h.document.createElement("section");
@@ -266,7 +260,7 @@ nodeTest("a legacy session record (no instance) maps to main", async () => {
 
 // --- (f) executing: ⌘` walks two instances by element identity (§9G) --------
 nodeTest("⌘` walks two instances of one kind by element identity", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   // Two same-kind windows of one front application; the walk must treat them
   // as two stops and land on the element the cursor names, never collapse
@@ -325,7 +319,7 @@ nodeTest("⌘` walks two instances of one kind by element identity", async () =>
 // kind builds its own second window, the one open path reveals it, and the
 // view carries no write surface at all.
 nodeTest("openWindowInstance('reader') opens a real second window", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
   const api = h.context.window.AISystem6WindowInstances;
@@ -348,7 +342,7 @@ nodeTest("openWindowInstance('reader') opens a real second window", async () => 
 });
 
 nodeTest("the second Reader window is a read-only view of the same document", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
   // The desk's reader has a document open; the view must show that document.
@@ -403,7 +397,7 @@ nodeTest("the session restore routes second instances through the identity layer
   // A non-main record goes through the identity layer (the same open path the
   // Dock row uses) and then rejoins the shared per-record restore by identity,
   // so its own element receives the record's app id and geometry.
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   const result = JSON.parse(await h.run(`(async () => {
     const calls = [];
@@ -435,7 +429,7 @@ nodeTest("the session restore routes second instances through the identity layer
   // identity layer — the kind owns its anatomy.
   test.assertMatches(
     windowInstances,
-    /instanceBuilderModule\(kind\) \{\s*return window\.AISystem6WindowRegistry\.getWindowRecord\(kind\)\?\.instanceModule/,
+    /instanceBuilderModule\(kind\s*\)\s*\{\s*const builder = window\.AISystem6WindowRegistry\.getWindowRecord\(kind\)\?\.instanceModule;\s*return typeof builder === "string" \? builder : "";/,
     "the builder module comes from the registry record's own declaration",
   );
   const readerInstances = read("app/features/reader-instances.js");
@@ -450,7 +444,7 @@ nodeTest("the session restore routes second instances through the identity layer
 });
 
 nodeTest("put-away keeps one cell per instance (§9D/§6 P1)", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
   await h.run(`ensureLazySystemModule("app/core/window-minimize.js", "AISystem6WindowMinimizeLoaded")`);
@@ -478,7 +472,7 @@ nodeTest("put-away keeps one cell per instance (§9D/§6 P1)", async () => {
 });
 
 nodeTest("⌘` walks the two real Reader instances", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
   await h.run(`window.AISystem6WindowManager.openWindow("reader")`);
@@ -503,7 +497,7 @@ nodeTest("two instances opening at once are not each other's nested open", async
   // exactly that inheritance, on the two things a nested open changes: a fresh
   // open takes its own presentation ticket, and the two opens genuinely overlap
   // while it happens.
-  const h = createAppBootVm();
+  const h = await createAppBoot({ stubbableExports: true });
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
   const race = await h.run(`(async () => {
@@ -511,8 +505,8 @@ nodeTest("two instances opening at once are not each other's nested open", async
     const realOpen = window.AISystem6WindowManager.openWindow;
     const realTicket = window.takeWindowPresentationTicket;
     let tickets = 0;
-    // Function declarations live on the global object, so these wrappers are
-    // what the window manager itself calls. They record; they do not fake.
+    // The desk is booted with stubbableExports, so this wrapper is what the
+    // window manager itself calls. It records; it does not fake.
     window.takeWindowPresentationTicket = () => { tickets += 1; return realTicket(); };
     const realManager = window.AISystem6WindowManager;
     window.AISystem6WindowManager = {
@@ -560,7 +554,7 @@ nodeTest("a self-mount's own open is still recognized while an instance is in fl
   // in-flight open of the same kind counts as that open's own mount — which is
   // observable: a nested open shares the outer presentation ticket instead of
   // claiming one, and the main window still comes up.
-  const h = createAppBootVm();
+  const h = await createAppBoot({ stubbableExports: true });
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
   const selfMount = await h.run(`(async () => {

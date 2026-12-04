@@ -8,11 +8,12 @@
 import vm from "node:vm";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
 
 const test = createFeatureTest("agent-projection");
-const corpus = (name) => new Uint8Array(readFileSync(resolveProjectPath(`tests/fixtures/real-corpus/${name}`)));
+const corpus = (name) => new Uint8Array(readSource(resolveProjectPath(`tests/fixtures/real-corpus/${name}`)));
 const D01 = corpus("docx/D01.docx");
 const D03 = corpus("docx/D03.docx");
 const D18 = corpus("docx/D18.docx");

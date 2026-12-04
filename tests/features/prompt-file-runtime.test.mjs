@@ -1,9 +1,10 @@
 import vm from "node:vm";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("prompt-file-runtime");
 const generated = read("app/generated/ai-prompt-files.js");
-const runtime = read("app/core/prompt-file-runtime.js");
+const runtime = await compileDeskStubbedIife("app/core/prompt-file-runtime.ts");
 const context = {
   window: {},
   currentLanguage: "zh",

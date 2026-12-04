@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readSource as readFileSync } from '../../tooling/lib/desk-source.mjs';
+import { compileDeskStubbedIife } from '../helpers/esm-desk-host.mjs';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
-const source = readFileSync(new URL('../../apps/desktop/app/core/window-preview.js', import.meta.url), 'utf8');
+// The real module; the desk's lazy loader is left to the scope's globals.
+const source = await compileDeskStubbedIife('app/core/window-preview.ts');
 function setup(capture) {
   const classes = new Set();
   const win = { isConnected: true, classList: { contains: (key) => classes.has(key) } };
@@ -89,11 +91,9 @@ test('closing and reopening the same DOM node cannot adopt the old capture', asy
   assert.equal(h.calls(), 2);
 });
 
-import { createAppBootVm } from '../helpers/app-boot-vm.mjs';
-const minimizeSource = readFileSync(new URL('../../apps/desktop/app/core/window-minimize.js', import.meta.url), 'utf8');
-const captureSource = minimizeSource.slice(minimizeSource.indexOf('  function captureDomWindowBitmap('), minimizeSource.indexOf('  // Eager stand-in paint'));
+import { createAppBoot } from "../helpers/app-boot.mjs";
 test('DOM capture styles all descendants, resets root geometry, keeps form values and scroll crop', async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   const create = h.document.createElement;
   function copyTree(node) {
@@ -131,7 +131,9 @@ test('DOM capture styles all descendants, resets root geometry, keeps form value
   h.context.XMLSerializer = class { serializeToString(node) { serialized = node; return '<div></div>'; } };
   h.context.Image = class { set src(_) { Promise.resolve().then(() => this.onload()); } };
   h.document.createElement = (tag) => tag === 'canvas' ? { getContext: () => ({ set fillStyle(value) { fill = value; }, fillRect() {}, drawImage() {} }), toDataURL: () => 'data:image/jpeg;base64,abcdefghijklmnopqrstuvwxyz' } : create(tag);
-  h.run(captureSource + '\nglobalThis.captureUnderTest = captureDomWindowBitmap;');
+  // The real capture, from the minimize module the desk's lazy loader brings in.
+  await h.context.AISystem6LazyModules['app/core/window-minimize.js']();
+  h.context.captureUnderTest = h.context.AISystem6WindowMinimize.captureDomWindowBitmap;
   assert.equal((await h.context.captureUnderTest(win)).source, 'dom');
   assert.equal(serialized.style.position, 'relative');
   assert.equal(serialized.style.transform, 'none');

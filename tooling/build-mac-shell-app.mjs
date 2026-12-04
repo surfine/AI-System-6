@@ -1,3 +1,4 @@
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
@@ -52,13 +53,13 @@ let bundleBuild = "1";
 // source; package.json / build-info.json only backstop an unbuilt checkout.
 let generatedBuildInfo = null;
 try {
-  generatedBuildInfo = JSON.parse(readFileSync(generatedBuildInfoPath, "utf8"));
+  generatedBuildInfo = JSON.parse(readSource(generatedBuildInfoPath, "utf8"));
 } catch {
   generatedBuildInfo = null;
 }
 
 try {
-  const manifest = JSON.parse(readFileSync(packageManifestPath, "utf8"));
+  const manifest = JSON.parse(readSource(packageManifestPath, "utf8"));
   if (!generatedBuildInfo && typeof manifest.version === "string") {
     packageVersion = manifest.version;
   }
@@ -67,7 +68,7 @@ try {
 }
 
 try {
-  const buildInfo = JSON.parse(readFileSync(buildInfoPath, "utf8"));
+  const buildInfo = JSON.parse(readSource(buildInfoPath, "utf8"));
   if (!generatedBuildInfo && typeof buildInfo.build === "string") {
     bundleBuild = buildInfo.build;
   }
@@ -83,7 +84,7 @@ if (generatedBuildInfo && typeof generatedBuildInfo.build === "string") {
 }
 
 function buildIcon(resourcesDir) {
-  if (!existsSync(iconSource)) {
+  if (!sourceExists(iconSource)) {
     return false;
   }
 
@@ -145,7 +146,7 @@ function embedBackDeployedSwiftRuntime() {
     "libswift_Concurrency.dylib"
   );
   const swiftConcurrency = join(frameworksDir, "libswift_Concurrency.dylib");
-  if (!existsSync(backDeploymentConcurrency)) {
+  if (!sourceExists(backDeploymentConcurrency)) {
     throw new Error(`Missing back-deployed Swift concurrency runtime: ${backDeploymentConcurrency}`);
   }
   copyFileSync(backDeploymentConcurrency, swiftConcurrency);
@@ -179,7 +180,7 @@ if (!skipSwiftBuild) {
       stdio: "inherit",
     });
   } catch (error) {
-    if (!existsSync(builtBinary)) {
+    if (!sourceExists(builtBinary)) {
       throw error;
     }
     const binaryIsStale = statSync(builtBinary).mtimeMs < newestSourceMtimeMs(shellSourcesDir);
@@ -199,7 +200,7 @@ if (!skipSwiftBuild) {
   console.warn("AI_SYSTEM6_SKIP_SWIFT_BUILD=1, skipping swift build.");
 }
 
-if (!existsSync(builtBinary)) {
+if (!sourceExists(builtBinary)) {
   throw new Error(`Missing built shell binary: ${builtBinary}`);
 }
 
@@ -220,7 +221,7 @@ copyFileSync(builtBinary, appBinary);
 // binary, and an absent helper is skipped, never an error.
 for (const helperName of ["AISystem6Vision", "AISystem6Intelligence"]) {
   const helperBinary = join(dirname(builtBinary), helperName);
-  if (existsSync(helperBinary)) {
+  if (sourceExists(helperBinary)) {
     copyFileSync(helperBinary, join(macOsDir, helperName));
     console.log(`Bundled ${helperName}.`);
   } else if (helperName === "AISystem6Vision") {
@@ -232,9 +233,9 @@ for (const helperName of ["AISystem6Vision", "AISystem6Intelligence"]) {
 // uBlock Origin Lite's Safari build, loaded by Time Machine's native engine
 // (GPL-3.0, unmodified; see vendor/ubol/PROVENANCE.md).
 try {
-  const pin = JSON.parse(readFileSync(join(repoRoot, "vendor", "ubol", "PIN.json"), "utf8"));
+  const pin = JSON.parse(readSource(join(repoRoot, "vendor", "ubol", "PIN.json"), "utf8"));
   const ubolSafari = join(repoRoot, ".cache", "ubol", pin.version, "safari");
-  if (existsSync(join(ubolSafari, "manifest.json"))) {
+  if (sourceExists(join(ubolSafari, "manifest.json"))) {
     // Bundled as a ZIP archive: one resource file, and the same native
     // WKWebExtension form either way (see TimeMachineBrowser.loadAdBlocker).
     const archivePath = join(resourcesDir, "ubol-safari.zip");
@@ -247,7 +248,7 @@ try {
   console.warn("No vendor/ubol/PIN.json; Time Machine will not block ads.");
 }
 const hasIcon = buildIcon(resourcesDir);
-if (existsSync(serverPayload)) {
+if (sourceExists(serverPayload)) {
   // The payload is a repo-shaped tree with its own Node runtime (see
   // tooling/build-mac-server-payload.mjs). The Swift shell keeps launching
   // Resources/ai-system-6-server, which now execs into the payload.
@@ -324,7 +325,7 @@ writeFileSync(
     appDisplayName,
     "",
     "This is a minimal macOS app shell for the current web beta.",
-    existsSync(serverPayload)
+    sourceExists(serverPayload)
       ? "It starts the bundled AI System 6 server on its bundled Node runtime and opens http://localhost:4173 in WKWebView."
       : "It starts npm from the repository root and opens http://localhost:4173 in WKWebView.",
     "It is a bridge, not the final Swift-native app.",

@@ -1,3 +1,4 @@
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,7 +49,6 @@ const requiredAssets = [
   "styles.aqua.css",
   "styles.liquid-glass.css",
   "styles.nextstep.css",
-  "styles.soundscape.css",
   "styles.liquid-cover.css",
   "styles.image-prompt-studio.css",
   "styles.clioworks-native.css",
@@ -121,14 +121,14 @@ const packaging = [];
 
 for (const asset of requiredAssets) {
   const fullPath = resolveProjectPath(asset);
-  if (!existsSync(fullPath)) {
+  if (!sourceExists(fullPath)) {
     missing.push(asset);
     continue;
   }
   if (statSync(fullPath).size <= 0) empty.push(asset);
 }
 
-const packageInfo = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+const packageInfo = JSON.parse(readSource(join(root, "package.json"), "utf8"));
 const packageAssets = new Set(packageInfo.macPackagedAssets?.assets || []);
 for (const pattern of [
   "apps/desktop/styles.extracted-apps.css",
@@ -156,7 +156,6 @@ for (const pattern of [
   "apps/desktop/styles.aqua.css",
   "apps/desktop/styles.liquid-glass.css",
   "apps/desktop/styles.nextstep.css",
-  "apps/desktop/styles.soundscape.css",
   "apps/desktop/styles.liquid-cover.css",
   "apps/desktop/styles.image-prompt-studio.css",
   "apps/desktop/styles.clioworks-native.css",

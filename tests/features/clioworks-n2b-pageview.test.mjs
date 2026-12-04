@@ -17,12 +17,13 @@
 //     upstream layer flowing for the next one.
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { loadScripts, makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
 import { createQuireEditorVm } from "../helpers/quire-editor-vm.mjs";
 
 const test = createFeatureTest("clioworks-n2b-pageview");
-const DOCX = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx")));
+const DOCX = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx")));
 
 const run = async () => {
   /* ============ Part A: the session, headless (makeContext) ============ */
@@ -311,7 +312,7 @@ const run = async () => {
 
   /* ============ Part C (S6 follow-ups): the phone's table frame, the find form, the folded drawer ============ */
   {
-    const D01 = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/real-corpus/docx/D01.docx")));
+    const D01 = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/real-corpus/docx/D01.docx")));
     const v = await createQuireEditorVm({ docx: D01, name: "关于开展质量检查的通知.docx" });
     const w = v.window;
     const doc = v.document;
@@ -364,7 +365,7 @@ const run = async () => {
       "and back on a phone it is the drawer again");
 
     // Held sideways the drawer stands top-to-bottom; folded by its shade it must let go of the foot.
-    const css = readFileSync(resolveProjectPath("apps/desktop/styles/84-clio-write.css"), "utf8");
+    const css = readSource(resolveProjectPath("apps/desktop/styles/84-clio-write.css"), "utf8");
     const landscape = css.slice(css.indexOf("@media (orientation: landscape) {\n  .clioworks-find-windoid.is-drawer"));
     const block = landscape.slice(0, landscape.indexOf("\n}\n"));
     test.assert(/\.clioworks-find-windoid\.is-drawer\.is-collapsed\s*\{[^}]*bottom:\s*auto/.test(block),

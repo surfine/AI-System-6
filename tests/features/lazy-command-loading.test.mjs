@@ -36,14 +36,14 @@
 // assigns win.className as a string, not classList.add() calls) — both
 // fixed in app-boot-vm.mjs, documented there.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, windowRegistryRecords } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("lazy-command-loading");
 
 // Section 1: every lazy ACTION loads.
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   const ctx = vmw.context;
   const lazyCommands = new Map(ctx.window.AISystem6Runtime.listLazyCommands()
     .map((id) => [id, ctx.window.AISystem6Runtime.getLazyCommand(id)]));
@@ -80,7 +80,7 @@ const test = createFeatureTest("lazy-command-loading");
 // Section 2: every builtByModule window's real createWindow() call runs and
 // produces a real, queryable window — not just "its loader resolved".
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   const ctx = vmw.context;
   const records = windowRegistryRecords();
   const builtByModuleNames = Object.entries(records)

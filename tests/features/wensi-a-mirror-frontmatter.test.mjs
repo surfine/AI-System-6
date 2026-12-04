@@ -13,9 +13,11 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("wensi-a-mirror-frontmatter");
 const editor = read("app/core/markdown-editor.js");
+const editorRuntime = await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/core/input-guard.ts", "app/core/markdown-editor.ts"]);
 const appsCss = read("styles/50-apps.css");
 
 // --- The real module against a small DOM, as editor-ink-visible does -------
@@ -133,7 +135,7 @@ function createDom() {
   context.globalThis = context;
   vm.createContext(context)
 installTrBridge(context);;
-  vm.runInContext(`${read("app/core/input-guard.js")}\n;\n${editor}`, context);
+  vm.runInContext(editorRuntime, context);
 
   const flush = () => {
     const queued = frames.splice(0, frames.length);

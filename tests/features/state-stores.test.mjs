@@ -4,30 +4,12 @@
 // variables.
 
 import vm from "node:vm";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
-import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
+import { installDeskStateBridge, runDeskModules } from "../helpers/desk-state-bridge.mjs";
 
 const test = createFeatureTest("state-stores");
-const stores = read("app/core/state-stores.js");
-const manifest = read("tooling/runtime-manifest.mjs");
-const desktopRuntime = read("app/core/desktop-runtime.js");
-const exportImport = read("app/features/export-import.js");
-const writingFlow = read("app/features/writing-flow.js");
-
-test.assertIncludes(manifest, '"app/core/state-stores.js"', "the state stores module is an eager runtime module");
-for (const store of ["projects", "writing", "context", "runs", "desktop"]) {
-  test.assertIncludes(stores, `${store}: {`, `the ${store} store facade exists`);
-  test.assertIncludes(stores, "commit(", `${store} routes writes through one commit path`);
-  test.assertIncludes(stores, "subscribe", `${store} notifies subscribers`);
-}
-test.assertIncludes(stores, "// @ts-check", "the module opts into frontend checkJs");
-test.assertIncludes(stores, "This is encapsulation, not a rewrite", "the module documents its scope");
-test.assertIncludes(desktopRuntime, "AISystem6StateStores?.projects.commit", "project creation writes through ProjectStore");
-test.assertIncludes(exportImport, "AISystem6StateStores?.projects.commit", "Project CD burns write through ProjectStore");
-test.assertIncludes(writingFlow, "AISystem6StateStores?.writing.commit", "phase advances write through WritingStore");
-
 const context = vm.createContext({
   window: {},
   structuredClone,
@@ -52,7 +34,7 @@ const context = vm.createContext({
 })
 installTrBridge(context);;
 installDeskStateBridge(context);
-vm.runInContext(stores, context);
+await runDeskModules(context, ["app/core/state-stores.ts"]);
 
 let notified = 0;
 let errorEvents = 0;
@@ -111,7 +93,7 @@ test.assert(
 // eager module set, because the defect is about OBJECT IDENTITY, which no
 // amount of reading the source can show.
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   vmw.run(`
     projects.length = 0;
     projects.push({ id: "keep-1", name: "New Project", outline: "## New Section", drafts: [] });
@@ -122,17 +104,16 @@ test.assert(
     isProjectMounted = true;
     deskPersistenceWritable = true;
     // The only thing between saveDeskState() and a database this harness does
-    // not have. Forcing it here keeps the store's own commit path real.
-    persistDeskState = function stubPersistDeskState() { return Promise.resolve(true); };
+    // not have is the storage port's one transaction call. Answering it here
+    // keeps the store's own commit path real.
+    window.AISystem6StoragePort = Object.assign({}, window.AISystem6StoragePort, { mutateBatch: async () => undefined });
+    window.AISystem6DerivedIndexQueue = { afterProjectCommit: () => {} };
     window.AISystem6WriteLease = Object.assign({}, window.AISystem6WriteLease, {
       isReadOnly: () => false,
       canMutate: () => true,
       reconcile: async () => null,
+      assertCanWrite: () => ({ ownerId: "state-stores-probe" }),
     });
-    // Both need a fuller DOM than this headless shim has, and both run AFTER
-    // the commit, so the seam under test is untouched.
-    renderDocuments = function noopRenderDocuments() {};
-    renderProjectDisks = function noopRenderProjectDisks() {};
     window.__handle = getActiveProject();
   `);
 

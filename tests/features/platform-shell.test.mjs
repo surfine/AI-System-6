@@ -3,17 +3,16 @@
 // method does not appear on iOS even when a native method exists.
 
 import vm from "node:vm";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("platform-shell");
 
+const bridgeSource = await compileDeskStubbedIife("app/core/shell-bridge.ts");
 const bridgeWith = (nativeShell) => {
-  const runtime = createAppBootVm();
-  runtime.context.window.AISystem6NativeShell = nativeShell;
-  delete runtime.context.window.AISystem6Shell;
-  vm.runInContext(read("app/core/shell-bridge.js"), runtime.context);
-  return runtime.context.window.AISystem6Shell;
+  const context = vm.createContext({ window: { AISystem6NativeShell: nativeShell } });
+  vm.runInContext(bridgeSource, context);
+  return context.window.AISystem6Shell;
 };
 
 {

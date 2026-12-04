@@ -3,11 +3,12 @@
 
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("input-method-safety");
-const guardSource = read("app/core/input-guard.js");
+const guardSource = await compileDeskStubbedIife("app/core/input-guard.ts");
 const modal = read("app/core/modal.js");
 const wireup = read("app/core/wireup.js");
 const desktopRuntime = read("app/core/desktop-runtime.js");
@@ -17,8 +18,8 @@ const askBar = read("app/core/ask-bar.js");
 
 // The shared guard treats isComposing and the legacy WebKit 229 as composing.
 {
-  const context = vm.createContext({ window: {} })
-installTrBridge(context);;
+  const context = vm.createContext({ window: {}, exposeDeskGlobals: () => {} });
+  installTrBridge(context);
   vm.runInContext(guardSource, context);
   const isComposition = context.window.AISystem6InputGuard.isComposition;
   test.assert(isComposition({ isComposing: true }) === true, "isComposing blocks submission");
@@ -37,11 +38,13 @@ test.assertIncludes(wireup, "projectDiskNameInput.addEventListener", "project na
 // mount is TypeScript now): both an early return and a guarded Enter branch
 // are valid, but neither may submit a composing keystroke.
 {
-  const app = createAppBootVm();
+  const app = await createAppBoot();
   let fetched = 0;
   let prevented = 0;
-  app.run(`fetchReaderPage = () => { window.__readerFetches = (window.__readerFetches || 0) + 1; };`);
+  // The fetch is seen at the service door it goes through (a real page URL in the field, one request counted).
+  app.run(`window.AISystem6Capabilities = { requestService: async () => { window.__readerFetches = (window.__readerFetches || 0) + 1; throw new Error("offline"); } };`);
   app.run("mountReaderRuntime()");
+  app.run(`readerUrlInput.value = "https://example.com/page"`);
   const fire = (extra) => {
     app.context.__readerKey = {
       type: "keydown",
@@ -66,7 +69,7 @@ test.assertIncludes(markdownEditor, '!eventIsTextComposition(event)', "the Markd
   // typed), but not while an input method is composing: the field keeps focus and the typed text, and
   // Enter is not consumed. The page world's blur() does not fire a blur event, so "left the field" is
   // read from where focus is.
-  const app = createAppBootVm();
+  const app = await createAppBoot();
   await app.settleBoot();
   await app.run("AISystem6LazyLoader.ensureAlarmClockModule?.() ?? window.AISystem6Runtime.getLazyCommand('open-alarm-clock').ensure()");
   const outcome = await app.run(`(() => {
@@ -91,7 +94,7 @@ test.assertIncludes(markdownEditor, '!eventIsTextComposition(event)', "the Markd
   // <input> is missing focus() (a real browser has it), so the test adds that
   // page service and removes it again; select() the shim now carries (P066)
   // is left real, since nothing here asserts on the selection.
-  const app = createAppBootVm();
+  const app = await createAppBoot();
   await app.settleBoot();
   await app.run("AISystem6LazyLoader.ensureClioChartModule()");
   const composed = await app.run(`(() => {

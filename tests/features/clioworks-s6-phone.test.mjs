@@ -19,6 +19,7 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createRequire } from "node:module";
 import { createFeatureTest, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { loadScripts, makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
@@ -26,7 +27,7 @@ import { createQuireEditorVm } from "../helpers/quire-editor-vm.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("clioworks-s6-phone");
-const D01 = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/real-corpus/docx/D01.docx")));
+const D01 = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/real-corpus/docx/D01.docx")));
 
 const run = async () => {
   /* ============ Part A: the session, headless ============ */
@@ -151,7 +152,7 @@ const run = async () => {
     // block-end padding reserves exactly the sheet's height, the way the desk's
     // padding-inline-end reserves its width, so the scroller above ends where
     // the sheet begins and its last lines scroll into view.
-    const css = readFileSync(resolveProjectPath("apps/desktop/styles/84-windoid.css"), "utf8");
+    const css = readSource(resolveProjectPath("apps/desktop/styles/84-windoid.css"), "utf8");
     const at = css.indexOf("@media (orientation: portrait)", css.indexOf(".doc-rail-toggle.is-active"));
     const block = at < 0 ? "" : css.slice(at, css.indexOf("\n}\n", at));
     const rule = (selector) => (block.match(new RegExp(`\\n  ${selector.replace(/[.]/g, "\\.")} \\{([^}]*)\\}`)) || [])[1] || "";
@@ -174,7 +175,7 @@ const run = async () => {
     Object.defineProperty(host, "clientHeight", { get: () => height });
     const railCtx = vm.createContext({ window: rw, document: rw.document, t: (k) => k, console })
 installTrBridge(railCtx);;
-    vm.runInContext(readFileSync(resolveProjectPath("apps/desktop/app/features/clioworks-rail.js"), "utf8"), railCtx);
+    vm.runInContext(readSource(resolveProjectPath("apps/desktop/app/features/clioworks-rail.js"), "utf8"), railCtx);
     const rail = rw.AISystem6ClioWorksRail.create({ doc: rw.document, appId: "s6-sheet", slot: rw.document.getElementById("slot"), host, tabs: ["revisions", "comments"] });
     test.assert(!!rail && host.style.getPropertyValue("--doc-rail-host-half") === "320px", `the rail measures its host on mount (${host.style.getPropertyValue("--doc-rail-host-half")})`);
     height = 300;
@@ -190,8 +191,8 @@ installTrBridge(railCtx);;
     // phone's edge (o54-phone-cliochart.png). The strip goes icon-only in the
     // same container window the details bar stacks at, and its object label
     // truncates with the full text still in the DOM.
-    const chartCss = readFileSync(resolveProjectPath("apps/desktop/styles/87-clio-chart.css"), "utf8");
-    const nativeCss = readFileSync(resolveProjectPath("apps/desktop/styles/92-clioworks-native.css"), "utf8");
+    const chartCss = readSource(resolveProjectPath("apps/desktop/styles/87-clio-chart.css"), "utf8");
+    const nativeCss = readSource(resolveProjectPath("apps/desktop/styles/92-clioworks-native.css"), "utf8");
     test.assert(/@container \(max-width: 520px\) \{\s*\n\s*\.clio-chart-gallery-cards \{[^}]*repeat\(2, minmax\(120px, 1fr\)\)/.test(chartCss),
       "the gallery's narrow-window grid is two 120 px-minimum columns, so the failed band and its Retry fit a 375 px window");
     test.assert(/@container \(max-width: 470px\) \{[^]*?\.cw-native \.cw5-context \.cw-button \.cw-button-label \{ display: none; \}/.test(nativeCss),
@@ -217,8 +218,8 @@ installTrBridge(railCtx);;
     let threw = "";
     try { uiModel.setSelectionLabels(null); } catch (error) { threw = String(error?.code || error); }
     test.assert(threw === "INVALID_LABELS", "a broken label table is refused, not half-applied");
-    const contextSource = readFileSync(resolveProjectPath("apps/desktop/app/features/clio-chart-context.js"), "utf8");
-    const appSource = readFileSync(resolveProjectPath("apps/desktop/app.js"), "utf8");
+    const contextSource = readSource(resolveProjectPath("apps/desktop/app/features/clio-chart-context.js"), "utf8");
+    const appSource = readSource(resolveProjectPath("apps/desktop/app.js"), "utf8");
     test.assert(contextSource.includes("applyUiModelLabels();") && contextSource.includes("applyLabels: applyUiModelLabels"),
       "the chart context applies the desk's labels at attach and exposes the re-apply hook");
     test.assert(appSource.includes("window.AISystem6ClioChartContext?.applyLabels?.();"),

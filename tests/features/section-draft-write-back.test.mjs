@@ -31,7 +31,7 @@
 // own vocabulary — stay static, per the ratchet's own carve-out for checks
 // execution cannot meaningfully replace (a pure data/structural-absence check).
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("section-draft-write-back");
@@ -56,10 +56,9 @@ async function loadWritingFlow(vmw) {
 // Installs real-function spies (not fakes): each wrapped name still calls
 // straight through to the original, so behavior is unchanged, but every call
 // and its arguments land in window.__swbCalls in the order the engine really
-// made them. createDocumentRevision, saveDeskState and persistDeskState are
-// all plain top-level `function` declarations, so reassigning the bare name
-// redirects every later bare-identifier call site (handleAction, the writing
-// route, everything) exactly the way installLazyFunctionStub's own stubs do.
+// made them. createDocumentRevision is an exported function, and the desk is
+// booted with `stubbableExports`, so reassigning the bare name reaches every
+// module that imports it (handleAction, the writing route, everything).
 function installSpies(vmw) {
   vmw.run(`
     window.__swbCalls = [];
@@ -69,15 +68,18 @@ function installSpies(vmw) {
         window.__swbCalls.push({ fn: "createDocumentRevision", body: args[0]?.body, documentId: args[0]?.documentId, origin: args[0]?.origin, operation: args[0]?.operation });
         return realCreateRevision(...args);
       };
-      // saveDeskState is private to its module now; the desk reaches it through
-      // AISystem6DeskState, which asks a replacement on globalThis first. The spy
-      // steps aside while the real call runs so it is not asked again.
-      const realSave = window.AISystem6DeskState.saveDeskState;
+      // The desk reaches saveDeskState (private to persistence-status.ts)
+      // through AISystem6DeskState, which asks a replacement on globalThis
+      // first. The spy records the call, steps aside for the one synchronous
+      // call, and lets the namespace run the module's own saveDeskState.
       globalThis.saveDeskState = function spySaveDeskState(...args) {
         window.__swbCalls.push({ fn: "saveDeskState" });
-        const self = globalThis.saveDeskState;
         delete globalThis.saveDeskState;
-        try { return realSave(...args); } finally { globalThis.saveDeskState = self; }
+        try {
+          return window.AISystem6DeskState.saveDeskState(...args);
+        } finally {
+          globalThis.saveDeskState = spySaveDeskState;
+        }
       };
     })();
   `);
@@ -91,7 +93,7 @@ function readCalls(vmw) {
 // still captured as a recovery-revision attempt BEFORE the save happens, the
 // caller is told the truth, and the status line does not claim success. ---
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot({ stubbableExports: true });
   seedProject(vmw, "swb-refused");
   await loadWritingFlow(vmw);
   installSpies(vmw);
@@ -141,7 +143,7 @@ function readCalls(vmw) {
 // --- The guard is conditional on ai: a manual (non-AI) edit must not pay the
 // cost of a revision capture it does not need. ---
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot({ stubbableExports: true });
   seedProject(vmw, "swb-manual");
   await loadWritingFlow(vmw);
   installSpies(vmw);

@@ -102,8 +102,8 @@
         "zh": "在装置模型上研究颜色、材质与表面处理。"
       },
       "repo": "surfine/cmf-studio",
-      "tag": "v1.4.0",
-      "version": "1.4.0",
+      "tag": "v1.5.0",
+      "version": "1.5.0",
       "licence": "MIT",
       "protocol": 1,
       "kit": ">=1 <2",
@@ -350,6 +350,33 @@
       "services": [
         "typecycle.music"
       ],
+      "icon": null,
+      "builtIn": true
+    },
+    {
+      "id": "soundscape",
+      "name": {
+        "en": "Pocket Player",
+        "zh": "随身听"
+      },
+      "summary": {
+        "en": "A music player for the desk: four sources, a colour field that sets the mood, saved listening moments, and a first-generation iPod as a desk accessory.",
+        "zh": "桌面上的音乐播放器：四种音源、决定氛围的色场、可以保存的聆听时刻，还有一台第一代 iPod 当桌面附件。"
+      },
+      "repo": "surfine/soundscape",
+      "tag": "v1.3.0",
+      "version": "1.3.0",
+      "licence": "MIT",
+      "protocol": 1,
+      "kit": ">=1 <2",
+      "capabilities": [
+        "state",
+        "snapshot",
+        "windows",
+        "appearance",
+        "media"
+      ],
+      "services": [],
       "icon": null,
       "builtIn": true
     }

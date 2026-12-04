@@ -22,7 +22,10 @@ const {
   isDeepSeekCloudModelId,
   normalizeCloudModelId,
   resolveCloudTarget,
+  sharedAnthropicModel,
+  sharedCloudProvider,
 } = require("../cloud.js");
+const { ANTHROPIC_BASE_URL } = require("../anthropic-messages.js");
 
 /**
  * Build a structured model-route error that carries the HTTP status, machine
@@ -67,6 +70,7 @@ function cloudRouteError(status, code, retryAfter, detail, warning) {
  *
  * @param {object} options
  * @param {boolean} [options.reserve]
+ * @param {boolean} [options.deepSeekOnly] The route needs a DeepSeek-only API (web search), so the shared allowance answers on the DeepSeek track whatever the owner chose.
  * @param {string} [options.credentialId]
  * @param {string} [options.suppliedApiKey]
  * @param {string} [options.requestedBaseUrl] Ignored publicly; kept for caller compatibility.
@@ -76,7 +80,7 @@ function cloudRouteError(status, code, retryAfter, detail, warning) {
  * @returns {Promise<{
  *   apiKey: string, baseUrl: string, model: string, payload: CloudCallPayload,
  *   pinnedAddress: string, pinnedFamily: number,
- *   authHeaders: Record<string, string>, usingSharedCloud: boolean,
+ *   authHeaders: Record<string, string>, usingSharedCloud: boolean, provider: "anthropic" | "deepseek",
  *   reservation: { ok: true, inputTokens: number, outputTokens: number, reservedTokens: number, remainingSessionRequests: number, addUsage: (usage: any) => boolean, markUpstreamStarted: () => void, settle: (options?: any) => any } | null,
  * }>}
  */
@@ -88,6 +92,7 @@ async function preparePublicCloudCall({
   payload,
   req,
   reserve = true,
+  deepSeekOnly = false,
 }) {
   if (!isPublicDeployment) {
     throw new Error("preparePublicCloudCall is only for the public deployment");
@@ -95,17 +100,20 @@ async function preparePublicCloudCall({
 
   const suppliedPublicApiKey = String(suppliedApiKey || "").trim();
   const usingSharedCloud = !suppliedPublicApiKey;
-  const cloudTarget = await resolveCloudTarget(DEEPSEEK_PUBLIC_BASE_URL);
+  // The shared allowance answers on the owner's chosen track; a visitor's own
+  // key is a DeepSeek key and always goes to DeepSeek.
+  const sharedAnthropic = usingSharedCloud && !deepSeekOnly && sharedCloudProvider() === "anthropic";
+  const cloudTarget = await resolveCloudTarget(sharedAnthropic ? ANTHROPIC_BASE_URL : DEEPSEEK_PUBLIC_BASE_URL);
   const apiKey = String(await resolveCloudCredential({
     credentialId,
-    provider: "deepseek",
+    provider: sharedAnthropic ? "anthropic" : "deepseek",
     targetBaseUrl: cloudTarget.baseUrl,
     suppliedApiKey: suppliedPublicApiKey,
     allowSupplied: true,
   })).trim();
-  const modelName = normalizeCloudModelId(model || "deepseek-flash");
+  const modelName = sharedAnthropic ? sharedAnthropicModel() : normalizeCloudModelId(model || "deepseek-flash");
 
-  if (!isDeepSeekCloudModelId(modelName)) {
+  if (!sharedAnthropic && !isDeepSeekCloudModelId(modelName)) {
     throw cloudRouteError(
       400,
       "unsupported_model",
@@ -130,6 +138,9 @@ async function preparePublicCloudCall({
       "缺少云端 API 密钥，请在 Control Panel 的云端模型设置里填写。"
     );
   }
+
+  // Every caller sends cloud.payload as built; on the Anthropic track it names the shared Claude model.
+  if (sharedAnthropic) payload.model = modelName;
 
   /** @type {any} */
   let reservation = null;
@@ -174,6 +185,7 @@ async function preparePublicCloudCall({
     payload,
     authHeaders: cloudAuthHeaders(apiKey),
     usingSharedCloud,
+    provider: sharedAnthropic ? "anthropic" : "deepseek",
     reservation: usingSharedCloud && reservation?.ok ? reservation : null,
   };
 }

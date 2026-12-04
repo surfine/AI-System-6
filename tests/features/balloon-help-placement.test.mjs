@@ -21,18 +21,14 @@
 // subject; do not cover what the subject opens; do not cover the subject's
 // peers; then be as near as possible.
 
-import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { loadIsolatedModule } from "../helpers/isolated-desk-module.mjs";
 
 const test = createFeatureTest("balloon-help-placement");
 
-const source = read("app/core/balloon-help.js");
-const context = vm.createContext({ window: {}, document: {} })
-installTrBridge(context);;
-vm.runInContext(source, context);
-
-const { placeBalloonHelp } = context;
+// The real balloon-help module; placeBalloonHelp is pure over rectangles, so the
+// desk state it imports is never read here.
+const { placeBalloonHelp } = (await loadIsolatedModule("app/core/balloon-help.ts")).run({}, { window: {}, document: {} });
 test.assert(typeof placeBalloonHelp === "function", "placement is a pure function the contract can call directly");
 
 const FIELD = { left: 10, top: 10, right: 1270, bottom: 710 };
@@ -256,7 +252,7 @@ function assertTailFacesSubject(placement, size, subject, label) {
   assertTailFacesSubject(placement, size, subject, "H");
 }
 
-const balloon = source;
+const balloon = read("app/core/balloon-help.js");
 test.assertIncludes(balloon, ".system-select-menu", "the placer knows the desk's own select harness owns a listbox");
 // The wrap is asked for by class and then for its own menu; the one-selector
 // spelling this used to pin moved when the owned-panel lookup became one answer
@@ -264,7 +260,7 @@ test.assertIncludes(balloon, ".system-select-menu", "the placer knows the desk's
 // inside the balloon's subject stays clear, and the balloon yields to it — is
 // held by tests/features/balloon-help-panel.test.mjs, which runs the module.
 test.assertIncludes(balloon, ".select-wrap.is-system-select-open", "an open listbox inside the balloon's subject is kept clear too");
-test.assertIncludes(balloon, "selectWrap.querySelector(\":scope > .system-select-menu\")", "a select button names the listbox it opens");
+test.assertMatches(balloon, /selectWrap\.querySelector\s*(?:<HTMLElement>)?\s*\(":scope > \.system-select-menu"\)/, "a select button names the listbox it opens");
 test.assertIncludes(balloon, ".select-wrap.is-system-select-open > .system-select-menu", "an open listbox is remembered at its measured size, like a menu");
 const foundation = read("styles/00-foundation.css");
 const appEntry = read("app.js");

@@ -13,7 +13,7 @@
 // blog generator publishes its own chunk index (ai6/rag.json) and names its
 // SHA-256 in manifest.json; this route fetches it, refuses bytes that do not
 // match, keeps the verified copy on disk for offline use, and ranks it with
-// the shared runtime (app/shared/blog-rag-runtime.js). It never crawls the
+// the shared runtime (app/shared/blog-rag-runtime.ts). It never crawls the
 // site and never calls a model.
 
 "use strict";
@@ -29,7 +29,7 @@ const https = require("node:https");
 const { proxyUrlForTarget, httpProxyAgentFor } = require("../lib/proxy.js");
 const { isPublicDeployment } = require("../runtime-profile.js");
 const agentPaths = require("../agent/paths.js");
-const ragRuntime = require("../../../desktop/app/shared/blog-rag-runtime.js");
+const ragRuntime = require("../../../desktop/app/shared/blog-rag-runtime.ts");
 
 const BASE = "https://aaronlau.me/ai6/";
 const MAX_BYTES = 12 * 1024 * 1024;

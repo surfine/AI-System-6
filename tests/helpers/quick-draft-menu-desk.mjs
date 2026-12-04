@@ -9,10 +9,11 @@
 // or is not configured, and the call recorder for commands whose effect is a
 // call into another module.
 
-import { createAppBootVm } from "./app-boot-vm.mjs";
+import { createAppBoot } from "./app-boot.mjs";
 
 export async function createQuickDraftMenuDesk() {
-  const vmw = createAppBootVm();
+  // stubbableExports: "no model" is one stand-in, the model name the desk reports (see setModelAvailable).
+  const vmw = await createAppBoot({ stubbableExports: true });
   await vmw.settleBoot();
   await vmw.run(`(async () => {
     await AISystem6LazyLoader.ensureQuickDraftModule();
@@ -47,15 +48,39 @@ export async function createQuickDraftMenuDesk() {
       })()`);
     },
     // "No model connected" / "a model is connected", as Control Panel would leave it.
+    // Quick Draft asks the desk for the model name it would send to
+    // (getLocalModelRequestName); a desk with nothing configured answers an empty
+    // name, which is the one stand-in here (the real answer falls back to a default
+    // LM Studio name). Putting the real function back is a model being connected.
     setModelAvailable(available) {
-      vmw.run(`globalThis.__realLocalModelName ||= getLocalModelRequestName;
-        getLocalModelRequestName = ${available ? "globalThis.__realLocalModelName" : "() => ''"};`);
+      vmw.run(`globalThis.__realModelName ??= getLocalModelRequestName;
+        getLocalModelRequestName = ${available ? "globalThis.__realModelName" : "() => ''"};`);
+    },
+    // Every message the system status line is told, in order (the status line
+    // is one element that moves between window strips; each write is recorded).
+    recordSystemStatus() {
+      vmw.run(`(() => {
+        if (globalThis.__systemStatus) return;
+        globalThis.__systemStatus = [];
+        let text = statusEl.textContent;
+        Object.defineProperty(statusEl, "textContent", {
+          configurable: true,
+          get: () => text,
+          set: (value) => { text = String(value); if (text) globalThis.__systemStatus.push(text); },
+        });
+      })()`);
+    },
+    systemStatus() {
+      return JSON.parse(vmw.run("JSON.stringify(globalThis.__systemStatus || [])"));
+    },
+    clearSystemStatus() {
+      vmw.run("if (globalThis.__systemStatus) globalThis.__systemStatus.length = 0");
     },
     available(action) {
       return vmw.run(`AISystem6Runtime.commandAvailability(${JSON.stringify(action)}).available`);
     },
     async dispatch(action, payload = {}) {
-      return json(`const r = await AISystem6Runtime.dispatchCommand(${JSON.stringify(action)}, ${JSON.stringify(payload)}); return { ok: r.ok, status: r.status };`);
+      return json(`const r = await AISystem6Runtime.dispatchCommand(${JSON.stringify(action)}, ${JSON.stringify(payload)}); return { ok: r.ok, status: r.status, error: r.error ? String(r.error.stack || r.error.message || r.error) : undefined };`);
     },
     // Replace the named public members of window.AISystem6QuickDraft with
     // recorders (the frozen original is copied, every other member stays real).

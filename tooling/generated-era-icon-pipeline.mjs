@@ -15,6 +15,7 @@
 // Candidates stay under internal/evidence/drafts/icon-generation until a human approves them;
 // this script never overwrites runtime assets.
 
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -91,7 +92,7 @@ async function generate() {
   for (const record of records) {
     const suffix = record.profile === "master" ? "" : `-${record.profile}`;
     const out = join(inboxRoot, record.era, `${record.icon}${suffix}.png`);
-    if (existsSync(out) && !flag("force")) {
+    if (sourceExists(out) && !flag("force")) {
       console.log(`Skip existing ${out}`);
       continue;
     }
@@ -334,9 +335,9 @@ function rgbaMetrics(ctx, size) {
 
 async function importOne(eraId, iconId) {
   const sourcePath = join(inboxRoot, eraId, `${iconId}.png`);
-  if (!existsSync(sourcePath)) throw new Error(`Missing manual/generated source: ${sourcePath}`);
+  if (!sourceExists(sourcePath)) throw new Error(`Missing manual/generated source: ${sourcePath}`);
   async function prepareSource(profile, path) {
-    const buffer = readFileSync(path);
+    const buffer = readSource(path);
     const image = await loadImage(buffer);
     if (Math.max(image.width, image.height) < 512) throw new Error(`${eraId}/${iconId}/${profile}: expected at least 512 px on the longest edge`);
     // Built-in generation can return a landscape or portrait raster even for
@@ -372,7 +373,7 @@ async function importOne(eraId, iconId) {
   const prepared = { master: await prepareSource("master", sourcePath) };
   for (const profile of ["small", "tiny"]) {
     const path = join(inboxRoot, eraId, `${iconId}-${profile}.png`);
-    if (existsSync(path)) prepared[profile] = await prepareSource(profile, path);
+    if (sourceExists(path)) prepared[profile] = await prepareSource(profile, path);
   }
 
   const outputs = {};
@@ -448,14 +449,14 @@ async function importCandidates() {
   const eraIds = era ? [era] : Object.keys(ERAS);
   for (const eraId of eraIds) {
     if (!ERAS[eraId]) throw new Error(`Unknown era: ${eraId}`);
-    const iconIds = icon ? [icon] : Object.keys(GENERATION_OBJECTS).filter((id) => existsSync(join(inboxRoot, eraId, `${id}.png`)));
+    const iconIds = icon ? [icon] : Object.keys(GENERATION_OBJECTS).filter((id) => sourceExists(join(inboxRoot, eraId, `${id}.png`)));
     if (!iconIds.length) {
       console.log(`No inbox sources for ${eraId}`);
       continue;
     }
     ensureDir(ledgerRoot);
     const ledgerPath = join(ledgerRoot, `${eraId}.json`);
-    const previous = existsSync(ledgerPath) ? JSON.parse(readFileSync(ledgerPath, "utf8")) : { schemaVersion: 1, era: eraId, icons: {} };
+    const previous = sourceExists(ledgerPath) ? JSON.parse(readSource(ledgerPath, "utf8")) : { schemaVersion: 1, era: eraId, icons: {} };
     for (const iconId of iconIds) {
       if (!GENERATION_OBJECTS[iconId]) throw new Error(`Unknown icon: ${iconId}`);
       previous.icons[iconId] = await importOne(eraId, iconId);
@@ -467,8 +468,8 @@ async function importCandidates() {
 
 function auditLedger(eraId) {
   const ledgerPath = join(ledgerRoot, `${eraId}.json`);
-  if (!existsSync(ledgerPath)) return { era: eraId, status: "missing-ledger", failures: ["no imported candidates"] };
-  const ledger = JSON.parse(readFileSync(ledgerPath, "utf8"));
+  if (!sourceExists(ledgerPath)) return { era: eraId, status: "missing-ledger", failures: ["no imported candidates"] };
+  const ledger = JSON.parse(readSource(ledgerPath, "utf8"));
   const failures = [];
   let bytes = 0;
   for (const iconId of Object.keys(GENERATION_OBJECTS)) {
@@ -479,7 +480,7 @@ function auditLedger(eraId) {
     }
     for (const size of ERAS[eraId].sizes) {
       const output = entry.outputs[size];
-      if (!output || !existsSync(join(root, output.path))) {
+      if (!output || !sourceExists(join(root, output.path))) {
         failures.push(`${iconId}/${size}: missing output`);
         continue;
       }
@@ -517,11 +518,11 @@ function audit() {
 function acceptCandidates() {
   if (!flag("approved")) throw new Error("Human approval is required. Re-run with --approved only after the review boards are accepted.");
   const acceptedPath = join(root, "tooling/icon-generation/accepted-generated-icons.json");
-  const accepted = JSON.parse(readFileSync(acceptedPath, "utf8"));
+  const accepted = JSON.parse(readSource(acceptedPath, "utf8"));
   for (const [eraId, era] of Object.entries(accepted.eras)) {
     const candidateLedgerPath = join(ledgerRoot, `${eraId}.json`);
-    if (!existsSync(candidateLedgerPath)) throw new Error(`${eraId}: missing candidate ledger`);
-    const candidateLedger = JSON.parse(readFileSync(candidateLedgerPath, "utf8"));
+    if (!sourceExists(candidateLedgerPath)) throw new Error(`${eraId}: missing candidate ledger`);
+    const candidateLedger = JSON.parse(readSource(candidateLedgerPath, "utf8"));
     const archive = join(root, "apps/desktop/assets/themes", eraId, "icons/imagegen-source");
     ensureDir(archive);
     for (const iconId of Object.keys(era.icons)) {
@@ -531,7 +532,7 @@ function acceptCandidates() {
         const output = candidate.outputs[size];
         if (!output) throw new Error(`${eraId}/${iconId}/${size}: missing approved output`);
         const source = join(root, output.path);
-        const buffer = readFileSync(source);
+        const buffer = readSource(source);
         const actualHash = sha256(buffer);
         if (actualHash !== output.sha256) throw new Error(`${eraId}/${iconId}/${size}: candidate bytes drifted after review`);
         copyFileSync(source, join(archive, `${iconId}-${size}.png`));
@@ -585,7 +586,7 @@ async function board() {
         }
       }
       const iconPath = join(candidateRoot, eraId, `${iconId}-128.png`);
-      if (existsSync(iconPath)) {
+      if (sourceExists(iconPath)) {
         const image = await loadImage(iconPath);
         ctx.drawImage(image, x + 24, y + 24, 128, 128);
       } else {
@@ -636,7 +637,7 @@ async function board() {
         }
       }
       const iconPath = join(candidateRoot, eraId, `${iconId}-16.png`);
-      if (existsSync(iconPath)) {
+      if (sourceExists(iconPath)) {
         const image = await loadImage(iconPath);
         smallCtx.imageSmoothingEnabled = false;
         smallCtx.drawImage(image, x + 8, y + 8, 96, 96);
@@ -730,7 +731,7 @@ async function fringeReview() {
 }
 
 async function runtime16Review() {
-  const accepted = JSON.parse(readFileSync(join(root, "tooling/icon-generation/accepted-generated-icons.json"), "utf8"));
+  const accepted = JSON.parse(readSource(join(root, "tooling/icon-generation/accepted-generated-icons.json"), "utf8"));
   const iconIds = Object.keys(GENERATION_OBJECTS);
   const columns = 8;
   const tileWidth = 96;

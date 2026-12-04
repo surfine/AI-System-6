@@ -19,6 +19,7 @@
 // Usage: node tooling/build-system-7-icons.mjs [--check]
 //   --check  rebuild in memory and fail if any committed PNG differs.
 
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -89,6 +90,23 @@ const SCHEMES = {
   control: scheme("#cccccc", "#eeeeee", "#777777"),
   controlPanel: scheme("#cccccc", "#eeeeee", "#777777"),
   controlStrip: scheme("#cccccc", "#eeeeee", "#777777"),
+  userApp: scheme("#ffcc99", "#ffeecc", "#996633"),
+  clipping: PAPER,
+  themeLab: scheme("#ccccff", "#eeeeff", "#9999ff"),
+  clioCode: scheme("#99cccc", "#cceeee", "#669999"),
+  aaronBlog: scheme("#99ccff", "#cceeff", "#6699cc"),
+  wensiQuanyong: scheme("#ccffcc", "#eeffee", "#99cc99"),
+  deskCalculator: DISK,
+  deskAlarmClock: scheme("#ffcc99", "#ffeecc", "#cc9966"),
+  deskNotePad: scheme("#ffffcc", "#ffffee", "#cccc99"),
+  deskPuzzle: scheme("#99ccff", "#eeeeff", "#6699cc"),
+  deskTodo: PAPER,
+  deskKeyCaps: DISK,
+  deskMemoryCards: scheme("#ccccff", "#eeeeff", "#9999ff"),
+  deskTranslationPad: scheme("#ccffff", "#eeffff", "#99cccc"),
+  deskStickies: scheme("#ffff99", "#ffffcc", "#cccc66"),
+  docMapFile: PAPER, slidesFile: PAPER, chartFile: PAPER, coverFile: PAPER,
+  diagramFile: PAPER, memoryFile: PAPER, wordFile: PAPER, sheetFile: PAPER, deckFile: PAPER,
   chooser: scheme("#cccccc", "#eeeeee", "#777777"),
   daHandler: scheme("#cccccc", "#eeeeee", "#777777"),
 };
@@ -96,7 +114,7 @@ const SCHEMES = {
 const hex = (value) => [1, 3, 5].map((index) => parseInt(value.slice(index, index + 2), 16));
 
 async function bitmap(file, size) {
-  const { data, info } = await sharp(readFileSync(file), { density: 72 * (size / 32) * 4 })
+  const { data, info } = await sharp(readSource(file), { density: 72 * (size / 32) * 4 })
     .resize(size, size, { kernel: "nearest" })
     .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const dark = new Uint8Array(size * size);
@@ -142,7 +160,7 @@ for (const id of ids) {
     const png = await buildIcon(id, size);
     const target = join(outDir, `${id}-${size}.png`);
     if (check) {
-      if (!existsSync(target) || !readFileSync(target).equals(png)) {
+      if (!sourceExists(target) || !readSource(target).equals(png)) {
         differences += 1;
         console.error(`NO  ${id}-${size}.png differs from the Classic-derived build`);
       }
@@ -162,7 +180,7 @@ const family = `${JSON.stringify({
   icons: Object.fromEntries(ids.map((id) => [id, { sizes: Object.fromEntries(TIERS.slice().reverse().map((size) => [String(size), `icons/${id}-${size}.png`])) }])),
 }, null, 2)}\n`;
 if (check) {
-  if (!existsSync(familyPath) || readFileSync(familyPath, "utf8") !== family) {
+  if (!sourceExists(familyPath) || readSource(familyPath, "utf8") !== family) {
     differences += 1;
     console.error("NO  system-7-icon-family.json differs from the built icon set");
   }

@@ -1,3 +1,4 @@
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -12,8 +13,8 @@ const coreAssetDir = join(assetDir, "core-evidence");
 const sourceFile = join(assetDir, "src/platinum-core-icons.json");
 const draftDir = join(root, "internal/evidence/drafts/era-icons");
 const historicalRoot = "/private/tmp/macos9-icon-reference/png 64px";
-if (!existsSync(sourceFile)) throw new Error(`Missing Platinum core-icon source ledger: ${sourceFile}`);
-const source = JSON.parse(readFileSync(sourceFile, "utf8"));
+if (!sourceExists(sourceFile)) throw new Error(`Missing Platinum core-icon source ledger: ${sourceFile}`);
+const source = JSON.parse(readSource(sourceFile, "utf8"));
 const ids = Object.keys(source.icons);
 
 mkdirSync(assetDir, { recursive: true });
@@ -660,7 +661,7 @@ writeFileSync(join(assetDir, "platinum-core-icon-family.json"), `${JSON.stringif
 writeFileSync(join(assetDir, "platinum-core-icon-manifest.json"), `${JSON.stringify(runtimeCore, null, 2)}\n`);
 
 const familyFile = join(root, "apps/desktop/assets/themes/platinum/platinum-icon-family.json");
-const eraFamily = JSON.parse(readFileSync(familyFile, "utf8"));
+const eraFamily = JSON.parse(readSource(familyFile, "utf8"));
 eraFamily.reviewedCore = ids;
 eraFamily.coreBuilder = "tooling/build-platinum-core-icons.mjs";
 const completeImagegenFamily = eraFamily.completeFamily === true
@@ -735,7 +736,7 @@ async function referenceBoard() {
     rect(ctx, x + 8, y + 8, cellWidth - 16, 1, "#ffffff");
     rect(ctx, x + 8, y + cellHeight - 9, cellWidth - 16, 1, "#777777");
     const referencePath = join(historicalRoot, `${entry.referenceId}.png`);
-    if (existsSync(referencePath)) {
+    if (sourceExists(referencePath)) {
       const image = await loadImage(referencePath);
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(image, x + 18, y + 24, 64, 64);
@@ -768,7 +769,7 @@ async function comparisonBoard() {
     label(ctx, id, 18, y + 49, { font: "10px monospace", color: "#55555f" });
     const current = await loadImage(join(coreAssetDir, `${id}-32.png`));
     const referencePath = join(historicalRoot, `${source.icons[id].referenceId}.png`);
-    const reference = existsSync(referencePath) ? await loadImage(referencePath) : current;
+    const reference = sourceExists(referencePath) ? await loadImage(referencePath) : current;
     const refCanvas = createCanvas(32, 32);
     const refCtx = refCanvas.getContext("2d");
     refCtx.imageSmoothingEnabled = false;
@@ -807,7 +808,7 @@ async function comparisonBoard() {
 }
 
 await contactSheet();
-if (existsSync(historicalRoot)) {
+if (sourceExists(historicalRoot)) {
   await referenceBoard();
   await comparisonBoard();
 } else {

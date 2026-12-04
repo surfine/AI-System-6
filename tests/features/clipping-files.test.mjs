@@ -37,8 +37,8 @@ test.assertIncludes(dragDrop, 'dropTargetType === "desktop"', "the desktop is a 
 test.assertIncludes(dragDrop, 'dropTargetType === "editor-insert"', "editable surfaces accept clipping insertion");
 test.assertIncludes(dragDrop, 'dragData.type === "clipping-selection"', "Clipping drops are recognized by type");
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     const now = "2026-11-20T00:00:00.000Z";

@@ -1,10 +1,18 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read, windowApp } from "../helpers/feature-test-harness.mjs";
-import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
+import { compileDesk, installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
 
 const test = createFeatureTest("desktop-project-disks");
+// The boot harness has no IndexedDB on purpose (the peek and overview checks
+// work on in-memory projects). The maintenance pass a mount schedules reads the
+// stored snapshot after the checks and rejects with STORAGE_UNAVAILABLE; that
+// one known rejection is expected here, any other still fails the run.
+process.on("unhandledRejection", (error) => {
+  if (error?.code === "STORAGE_UNAVAILABLE") return;
+  throw error;
+});
 const projectDisk = read("app/features/project-disk.js");
 const dragDrop = read("app/core/drag-drop.js");
 const runtime = read("app/core/desktop-runtime.js");
@@ -55,7 +63,7 @@ test.assertIncludes(projectDisk, "function renderProjectSwitcher", "the menu-bar
 
 // The mounted disk keeps its static markup because it is also the drop target
 // for filing into the current project; only the ejected ones are drawn.
-test.assertIncludes(projectDisk, 'currentProjectLabelEl?.closest(".desktop-icon")', "the mounted disk is the existing icon, not a redrawn one");
+test.assertMatches(projectDisk, /currentProjectLabelEl\?\.closest\s*\(".desktop-icon"\)/, "the mounted disk is the existing icon, not a redrawn one");
 test.assertIncludes(
   projectDisk,
   'paintDeskIsland("statusCell", currentProjectLabelEl',
@@ -96,6 +104,7 @@ test.assertIncludes(runtime, "archiveProjectDiskById(getSelectedProject()?.id);"
   const moved = [];
   const dropContext = vm.createContext({
     window: { AISystem6FinderDragLoaded: true },
+    document: { addEventListener() {}, removeEventListener() {} },
     setStatus: (text) => statuses.push(text),
     t: (key) => key,
     openWindow: () => {},
@@ -107,9 +116,7 @@ test.assertIncludes(runtime, "archiveProjectDiskById(getSelectedProject()?.id);"
   })
 installTrBridge(dropContext);;
   installDeskStateBridge(dropContext);
-  vm.runInContext(dragDrop.slice(dragDrop.indexOf("function dispatchInternalDrop"), dragDrop.indexOf("// Which Finder drop targets")), dropContext);
-  const finderDragSrc = read("app/core/finder-drag.js");
-  vm.runInContext(finderDragSrc.slice(finderDragSrc.indexOf("function handleDropToProject"), finderDragSrc.indexOf("// End of the shared drop handlers.")), dropContext);
+  vm.runInContext(await compileDesk(["app/core/drag-drop.ts", "app/core/finder-drag.ts"]), dropContext, { filename: "drop-chain.js" });
   const ejectedDisk = { id: "", dataset: { dropTarget: "project", projectId: "p2", ejected: "true" } };
   dropContext.dispatchInternalDrop(ejectedDisk, { type: "file", id: "f1", projectId: "p1" }, null);
   test.assert(statuses.includes("finder_refuse_ejected_readonly") && moved.length === 0, "a drop on an ejected disk is refused with the read-only reason and moves nothing");
@@ -184,10 +191,7 @@ const column = makeColumn(mountedIcon);
 const label = fakeNode();
 label.closest = (selector) => (selector === ".icon-column" ? column : mountedIcon);
 
-const source = projectDisk.slice(
-  projectDisk.indexOf("const PROJECT_DISK_HANDOFF_WARN_DAYS"),
-  projectDisk.indexOf("function setProjectDiskActionVisible"),
-);
+const source = await compileDesk(["app/features/project-disk.ts"]);
 
 const context = vm.createContext({
   console,
@@ -210,7 +214,7 @@ const context = vm.createContext({
 })
 installTrBridge(context);;
 installDeskStateBridge(context);
-vm.runInContext(source, context);
+vm.runInContext(source, context, { filename: "project-disk.js" });
 
 // The Finder's default, and the desk's: an unmounted disk is not drawn until
 // the writer asks for it. The switcher in the menu bar is where they live.
@@ -274,7 +278,7 @@ test.assertIncludes(peekInstaller, "installProjectPeekWindow()", "and the loaded
 test.assertNotIncludes(indexHtml, "project-peek-window is-read-only", "and does not carry a class that styles nothing");
 
 {
-  const app = createAppBootVm();
+  const app = await createAppBoot();
   await app.settleBoot();
   await app.run("windowRegistry.projectPeek.lazy.ensure()");
   const shell = app.run(`(() => {
@@ -441,7 +445,7 @@ test.assertIncludes(zh, "balloon_project_disk_risk:", "Chinese says it too");
 //
 // With nothing peeked it lists the disks — read-only, counted on every render.
 {
-  const app = createAppBootVm();
+  const app = await createAppBoot();
   await app.settleBoot();
   await app.run("windowRegistry.projectPeek.lazy.ensure()");
   app.run(`

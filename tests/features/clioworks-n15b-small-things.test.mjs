@@ -18,10 +18,11 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
+import { readSource, loadDeskScripts } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
 import { createFeatureTest, read, desktopRoot } from "../helpers/feature-test-harness.mjs";
-import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("clioworks-n15b-small-things");
 process.env.TZ = "UTC"; // the codec reads local clock fields (zip stamps)
@@ -31,7 +32,7 @@ const utf8 = (text) => new TextEncoder().encode(text);
 const zhTable = (() => {
   const ctx = vm.createContext({ window: {} })
 installTrBridge(ctx);;
-  vm.runInContext(readFileSync(join(desktopRoot, "app/data/translations-zh.js"), "utf8"), ctx, { timeout: 5000 });
+  vm.runInContext(readSource(join(desktopRoot, "app/data/translations-zh.js"), "utf8"), ctx, { timeout: 5000 });
   return ctx.window.AISystem6TranslationsZh;
 })();
 // The desk's own lookup: the value may be a function (t(key, ...args) calls it).
@@ -45,7 +46,7 @@ const run = async () => {
 
   {
     const ctx = makeContext();
-    loadScripts(ctx, ["app/features/legacy-formats.js"]);
+    await loadDeskScripts(ctx, ["app/features/legacy-formats.js"]);
     const formats = vm.runInContext("AISystem6LegacyFormats", ctx);
     const detect = (name, bytes = null) => formats.detect(name, bytes);
 
@@ -113,7 +114,7 @@ const run = async () => {
   // between the two sides threw on every legacy drop.
   {
     const ctx = makeContext();
-    loadScripts(ctx, ["app/features/odf-import.js", "app/features/legacy-formats.js"]);
+    await loadDeskScripts(ctx, ["app/features/odf-import.js", "app/features/legacy-formats.js"]);
     ctx.showSystemModal = () => "ok";
     ctx.setStatus = () => {};
     const resolved = vm.runInContext("AISystem6OdfImport", ctx);
@@ -133,7 +134,7 @@ const run = async () => {
 
   // The Ledger owns the global L in this context; the CSV module rides beside it.
   const ctx = makeContext();
-  loadScripts(ctx, ["app/vendor/clioworks-v3/ledger-adapter.js", "app/features/clio-chart-csv.js"]);
+  await loadDeskScripts(ctx, ["app/vendor/clioworks-v3/ledger-adapter.js", "app/features/clio-chart-csv.js"]);
   const csvApi = vm.runInContext("AISystem6ClioChartCsv", ctx);
 
   {
@@ -223,7 +224,7 @@ const run = async () => {
 
   {
     const ctx3 = makeContext();
-    loadScripts(ctx3, ["app/vendor/clioworks-v3/quire-adapter.js", "app/features/clio-write-word-count.js"]);
+    await loadDeskScripts(ctx3, ["app/vendor/clioworks-v3/quire-adapter.js", "app/features/clio-write-word-count.js"]);
     const wc = vm.runInContext("AISystem6ClioWriteWordCount", ctx3);
 
     // The pure counts: CJK characters one each, Latin words by whitespace.
@@ -331,7 +332,7 @@ const run = async () => {
   {
     // The File menu is data the app registers for ClioChart: the two CSV rows
     // must be in it, and 导出 must be gated to a mounted workbook (cwk-on).
-    const app = createAppBootVm();
+    const app = await createAppBoot();
     await app.settleBoot();
     app.run(`
       window.__chartFileMenu = null;

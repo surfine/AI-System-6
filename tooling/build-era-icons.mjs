@@ -1,3 +1,4 @@
+import { readSource } from "./lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -1238,7 +1239,7 @@ async function buildContactSheet(theme, manifest) {
 
 async function buildLiquidAppearanceSheet() {
   const theme = "liquid-glass";
-  const family = JSON.parse(readFileSync(join(root, "apps/desktop/assets/themes/liquid-glass/liquid-glass-icon-family.json"), "utf8"));
+  const family = JSON.parse(readSource(join(root, "apps/desktop/assets/themes/liquid-glass/liquid-glass-icon-family.json"), "utf8"));
   const columns = 9;
   const cellWidth = 112;
   const cellHeight = 62;
@@ -1350,7 +1351,7 @@ async function buildTheme(theme, config) {
   const completeFamily = theme === "platinum" || theme === "liquid-glass";
   const runtimeManifest = {};
   const familyManifest = {
-    target: JSON.parse(readFileSync(join(root, "apps", "desktop", "assets", "themes", "era-icon-reference.json"), "utf8")).themes[theme].target,
+    target: JSON.parse(readSource(join(root, "apps", "desktop", "assets", "themes", "era-icon-reference.json"), "utf8")).themes[theme].target,
     generatedBy: "tooling/build-era-icons.mjs",
     sharedGeometryAcrossEras: false,
     completeFamily,
@@ -1459,7 +1460,7 @@ await buildAcceptedGeneratedIcons(selectedThemes);
 // A complete family can be approved after the older object-by-object lineage
 // audits. In that case the accepted family is the new historical authority;
 // replaying the legacy overlays would silently restore superseded pixels.
-const acceptedGeneratedLedger = JSON.parse(readFileSync(join(root, "tooling", "icon-generation", "accepted-generated-icons.json"), "utf8"));
+const acceptedGeneratedLedger = JSON.parse(readSource(join(root, "tooling", "icon-generation", "accepted-generated-icons.json"), "utf8"));
 const supersedingAcceptedThemes = new Set([
   ...(acceptedGeneratedLedger.supersedingCompleteFamilies || []),
   ...Object.entries(acceptedGeneratedLedger.eras || {})
@@ -1510,7 +1511,7 @@ if (selectedThemes.includes("liquid-glass")) await import("./build-liquid-glass-
 // Contact sheets resolve after every authoring overlay so they show the exact
 // bytes users receive, including historically pending assets.
 for (const theme of legacyThemes) {
-  const manifest = JSON.parse(readFileSync(join(root, "apps", "desktop", "assets", "themes", theme, THEMES[theme].manifest), "utf8"));
+  const manifest = JSON.parse(readSource(join(root, "apps", "desktop", "assets", "themes", theme, THEMES[theme].manifest), "utf8"));
   await buildContactSheet(theme, manifest);
 }
 if (selectedThemes.includes("liquid-glass")) await buildLiquidAppearanceSheet();

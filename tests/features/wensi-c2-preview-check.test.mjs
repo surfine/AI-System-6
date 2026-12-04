@@ -17,7 +17,7 @@ const test = createFeatureTest("wensi-c2-preview-check");
 
 const md = require("../../apps/server/server/lib/blog-sites/markdown.js");
 const checks = require("../../apps/server/server/lib/blog-sites/checks.js");
-const rulePackages = require("../../apps/desktop/app/shared/rule-packages.js");
+const rulePackages = require("../../apps/desktop/app/shared/rule-packages.ts");
 
 // ---- The renderer keeps the site's rules, not a generic library's ----
 

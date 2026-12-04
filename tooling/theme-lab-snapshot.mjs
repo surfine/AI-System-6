@@ -4,6 +4,7 @@
 // Appearance id changes, so a diff reveals token or shared-recipe drift rather
 // than a per-theme fixture quietly changing underneath the comparison.
 
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -23,11 +24,11 @@ const require = createRequire(import.meta.url);
 // Every registered appearance, read from the registry so a new one gets a
 // regression baseline the day it is declared.
 const THEMES = Object.freeze([
-  ...readFileSync(join(root, "apps/desktop/app/core/theme-registry.js"), "utf8").matchAll(/\bid:\s*"([a-z0-9-]+)"/g),
+  ...readFileSync(join(root, "apps/desktop/app/core/theme-registry.ts"), "utf8").matchAll(/\bid:\s*"([a-z0-9-]+)"/g),
 ].map((match) => match[1]));
 // Theme Lab styles are dev-only: they are absent from the production bundle
 // and injected here by the verification tooling.
-const LAB_CSS = readFileSync(join(root, "apps/desktop/styles/66-theme-lab.css"), "utf8");
+const LAB_CSS = readSource(join(root, "apps/desktop/styles/66-theme-lab.css"), "utf8");
 // The stability fixture expands the lab to its full intrinsic height. Keep the
 // capture canvas taller than the largest era so Playwright never scrolls the
 // absolute-positioned window before taking its element screenshot.
@@ -93,7 +94,7 @@ function chromeExecutablePath() {
     process.env.CHROME_PATH,
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   ].filter(Boolean);
-  return candidates.find((path) => existsSync(path));
+  return candidates.find((path) => sourceExists(path));
 }
 
 function wait(ms) {
@@ -532,7 +533,7 @@ try {
     for (const themeId of selectedThemes) {
       const baselinePath = join(BASELINE_DIR, `${themeId}.png`);
       const current = currentPaths.get(themeId);
-      if (existsSync(baselinePath)) {
+      if (sourceExists(baselinePath)) {
         const result = await comparePng(baselinePath, current);
         if (result.pass) {
           unchanged += 1;
@@ -551,7 +552,7 @@ try {
     let failed = 0;
     for (const themeId of selectedThemes) {
       const baselinePath = join(BASELINE_DIR, `${themeId}.png`);
-      if (!existsSync(baselinePath)) {
+      if (!sourceExists(baselinePath)) {
         console.error(`NO  missing Theme Lab baseline: ${baselinePath}`);
         failed += 1;
         continue;

@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
@@ -55,7 +56,7 @@ try {
   {
     const put = await bridge.performOp(root, { op: "put", store: "projects", key: "p1", value: { id: "p1", name: "Night" } });
     test.assert(put.ok === true, "put writes a project");
-    test.assert(JSON.parse(readFileSync(join(root, "projects", "p1.json"), "utf8")).name === "Night", "the record is one JSON file under the store directory");
+    test.assert(JSON.parse(readSource(join(root, "projects", "p1.json"), "utf8")).name === "Night", "the record is one JSON file under the store directory");
     const got = await bridge.performOp(root, { op: "get", store: "projects", key: "p1" });
     test.assert(got.ok === true && got.value.name === "Night", "get reads the record back");
     test.assert((await bridge.performOp(root, { op: "get", store: "projects", key: "missing" })).value === null, "a miss answers null for the adapter's undefined mapping");
@@ -105,7 +106,7 @@ try {
   // The shipping Mac shell sets the env and creates the folder before it
   // spawns the server, so the bridge is not merely available there.
   {
-    const main = readFileSync("platform/macos/tinyjs/src/main.js", "utf8");
+    const main = readSource("platform/macos/tinyjs/src/main.js", "utf8");
     test.assert(
       /const nativeStoreRoot = host\.paths\.data \+ "\/native-store\/v1";/.test(main)
       && /await tjs\.makeDir\(nativeStoreRoot, \{ recursive: true \}\);/.test(main)
@@ -123,9 +124,9 @@ try {
     const injected = injectNativeShellScript(html, true);
     test.assert(injected.indexOf(NATIVE_SHELL_TAG) < injected.indexOf("app.bundle.js"), "the advertisement loads before the desk bundle");
     test.assert(injectNativeShellScript(injected, true) === injected, "injection is idempotent");
-    const shipped = shipShellHtml(readFileSync("apps/desktop/index.html", "utf8"));
+    const shipped = shipShellHtml(readSource("apps/desktop/index.html", "utf8"));
     const shippedWith = injectNativeShellScript(shipped, true);
-    const scriptAt = shippedWith.search(/<script\s+src=["']app\.bundle\.js/);
+    const scriptAt = shippedWith.search(/<script\s+(?:type=["']module["']\s+)?src=["']app\.bundle\.js/);
     test.assert(
       shippedWith.includes(NATIVE_SHELL_TAG) && scriptAt > -1 && shippedWith.indexOf(NATIVE_SHELL_TAG) < scriptAt,
       "the real shell page can carry the advertisement before its bundle script",

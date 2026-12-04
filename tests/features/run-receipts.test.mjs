@@ -8,11 +8,13 @@ import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("run-receipts");
 const manifest = read("tooling/runtime-manifest.mjs");
 const receiptsSource = read("app/core/run-receipts.js");
 const documentsChat = read("app/features/documents-chat.js");
+const receiptsRuntime = await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/core/run-receipts.ts"]);
 
 test.assertIncludes(manifest, '"app/core/run-receipts.js"', "run receipts load in the app runtime");
 test.assert(
@@ -74,7 +76,7 @@ function createReceiptsContext(overrides = {}) {
     },
   });
   installTrBridge(context);
-  vm.runInContext(receiptsSource, context);
+  vm.runInContext(receiptsRuntime, context);
   return { context, chatFiles, statusCalls, folderCalls, repeatCalls };
 }
 
@@ -415,10 +417,10 @@ test.assert(!adoptedBody.includes("reuse it here"), "an adopted answer carries n
 // Every call site this rule reaches — grepped so the contract fails loudly if
 // a future edit routes a call site around the shared helper instead of
 // through it.
-const quickDraftAi = read("packages/desk-islands/src/windows/quick-draft-ai/window.ts");
-const quickDraftTracks = read("packages/desk-islands/src/windows/quick-draft-tracks/window.ts");
-const quickDraftComposition = read("packages/desk-islands/src/windows/quick-draft-composition/window.ts");
-const quickDraftListen = read("packages/desk-islands/src/windows/quick-draft-listen/window.ts");
+const quickDraftAi = read("apps/desktop/app/windows/windows/quick-draft-ai/window.ts");
+const quickDraftTracks = read("apps/desktop/app/windows/windows/quick-draft-tracks/window.ts");
+const quickDraftComposition = read("apps/desktop/app/windows/windows/quick-draft-composition/window.ts");
+const quickDraftListen = read("apps/desktop/app/windows/windows/quick-draft-listen/window.ts");
 const outlineClaim = read("app/features/outline-claim.js");
 const translation = read("app/features/translation.js");
 const hkrrReview = read("app/features/hkrr-review.js");
@@ -456,7 +458,7 @@ test.assertIncludes(chatMessages, "attempts: modelAttempts", "and the attempts t
 // transport actually stamped (ai_system6_metrics.model), falls back to a bare
 // data.model, and stays empty for a reply that says neither rather than
 // borrowing the desk's current selection.
-test.assertIncludes(receiptsSource, "function servedModelFromResponse(data)", "run receipts define a single served-model helper");
+test.assertMatches(receiptsSource, /function servedModelFromResponse\(data\s*\)/, "run receipts define a single served-model helper");
 test.assertIncludes(receiptsSource, "servedModelFromResponse,", "servedModelFromResponse is exported on the shared receipts API");
 const servedModelContext = createReceiptsContext();
 const servedModelApi = servedModelContext.context.window.AISystem6RunReceipts;

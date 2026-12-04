@@ -603,7 +603,7 @@
     function call(method, params = {}) {
       const fn = methods[method];
       if (!fn) {
-        const known = /^(state|files|receipts|intent|model|menu|window|app|lifecycle|input|appearance|access)\./.test(method);
+	const known = /^(state|files|receipts|intent|model|menu|window|app|lifecycle|input|appearance|access|media)\./.test(method);
         return Promise.reject(new BridgeError(known ? "unavailable" : "unknown-method", method));
       }
       try {

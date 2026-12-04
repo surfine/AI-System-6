@@ -4,6 +4,7 @@
 // come from providers the later slices register. The boot floppy budget does
 // not rise.
 import { readFileSync } from "node:fs";
+import { loadDeskScripts, readSource } from "../helpers/desk-source.mjs";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
 import { admissionRows, createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
@@ -99,7 +100,7 @@ ctx.window = ctx; ctx.window.AISystem6ApplicationShell = fakeShell;
 Object.assign(ctx, { document: fakeDocument, currentLanguage: "en" });
 vm.createContext(ctx)
 installTrBridge(ctx);;
-vm.runInContext(read("app/features/extensions-window.js"), ctx, { filename: "extensions-window.js" });
+await loadDeskScripts(ctx, ["app/features/extensions-window.js"]);
 const api = ctx.window.AISystem6Extensions;
 test.assert(api && JSON.stringify(api.tabIds) === JSON.stringify(["skills", "memory", "roles", "waiting"]), "the module installs four tabs in order");
 const win = fakeDocument.querySelector('[data-window="extensions"]');
@@ -121,7 +122,7 @@ test.assert(api.counts().waiting === 0, "a negative or odd count reads as zero")
 
 // --- Budget does not rise ------------------------------------------------------------------
 
-const budget = JSON.parse(readFileSync(new URL("../../site/data/floppy-budget.json", import.meta.url), "utf8"));
+const budget = JSON.parse(readSource(new URL("../../site/data/floppy-budget.json", import.meta.url), "utf8"));
 test.assert(budget.budgetBytes === 2959872, "the System Floppy Budget is unchanged (2,959,872 bytes)");
 test.assert(budget.budgetBytes - budget.bytes >= 0, "the recorded boot size fits the budget");
 

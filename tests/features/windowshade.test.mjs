@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readSource, replaceDeskModule } from "../helpers/desk-source.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
 
-const source = readFileSync(new URL("../../apps/desktop/app/core/windowshade.js", import.meta.url), "utf8");
+// The real engine module, with no page: it publishes its pure policy and stops.
 const scope = {};
-runInNewContext(source, scope);
+runInNewContext(await compileDeskStubbedIife("app/core/windowshade.ts"), scope);
 const p = scope.AISystem6WindowShadePolicy;
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const box = { left: 18, top: 42, width: 1200, height: 840 };
@@ -98,11 +100,11 @@ test("recovery preserves original dimensions, including an oversized document", 
 });
 
 test("parity surfaces pin and peek through the shared WindowShade / window-core APIs", () => {
-  const engine = readFileSync(new URL("../../apps/desktop/app/core/windowshade.js", import.meta.url), "utf8");
-  const entry = readFileSync(new URL("../../apps/desktop/app/core/windowshade-entry.js", import.meta.url), "utf8");
-  const manager = readFileSync(new URL("../../apps/desktop/app/core/window-manager.js", import.meta.url), "utf8");
-  const finder = readFileSync(new URL("../../apps/desktop/app/core/multi-finder.js", import.meta.url), "utf8");
-  const session = readFileSync(new URL("../../apps/desktop/app/core/working-session.js", import.meta.url), "utf8");
+  const engine = readSource(new URL("../../apps/desktop/app/core/windowshade.js", import.meta.url), "utf8");
+  const entry = readSource(new URL("../../apps/desktop/app/core/windowshade-entry.js", import.meta.url), "utf8");
+  const manager = readSource(new URL("../../apps/desktop/app/core/window-manager.js", import.meta.url), "utf8");
+  const finder = readSource(new URL("../../apps/desktop/app/core/multi-finder.js", import.meta.url), "utf8");
+  const session = readSource(new URL("../../apps/desktop/app/core/working-session.js", import.meta.url), "utf8");
   assert.match(manager, /function setWindowPinned\(/);
   // The peek state machine moved to the lazy window-peek.js (the module that
   // owns the glance); the manager reaches it by name.
@@ -121,10 +123,11 @@ test("parity surfaces pin and peek through the shared WindowShade / window-core 
   // are reserved by role rather than by whatever number was inline; the session
   // projects full-screen geometry and layer through read-only accessors; and the
   // ⌘` walk follows live membership instead of a stale name list.
-  const fullscreen = readFileSync(new URL("../../apps/desktop/app/core/window-fullscreen.js", import.meta.url), "utf8");
+  const fullscreen = readSource(new URL("../../apps/desktop/app/core/window-fullscreen.js", import.meta.url), "utf8");
   assert.match(manager, /function restoreWindowShadeDimensions\(/);
   assert.equal(
-    (manager.match(/restoreWindowShadeDimensions\(win\)/g) || []).length >= 3,
+    // the function and the two paths that call it (its typed signature no longer ends in `win)`)
+    (manager.match(/restoreWindowShadeDimensions\(win/g) || []).length >= 3,
     true,
     "the shade verb, the orphan release and the reopen path share one restore",
   );
@@ -158,8 +161,8 @@ test("title-bar flick and wheel classifiers stay web-honest", () => {
   assert.equal(p.classifyWheel({ deltaY: 40, ctrlKey: true }), null);
   assert.equal(p.classifyWheel({ deltaY: 40, metaKey: true }), null);
   assert.equal(p.classifyWheel({ deltaY: 4 }), null);
-  const engine = readFileSync(new URL("../../apps/desktop/app/core/windowshade.js", import.meta.url), "utf8");
-  const entry = readFileSync(new URL("../../apps/desktop/app/core/windowshade-entry.js", import.meta.url), "utf8");
+  const engine = readSource(new URL("../../apps/desktop/app/core/windowshade.js", import.meta.url), "utf8");
+  const entry = readSource(new URL("../../apps/desktop/app/core/windowshade-entry.js", import.meta.url), "utf8");
   assert.match(engine, /setGesturesEnabled/);
   assert.match(engine, /classifyFlick/);
   assert.match(engine, /classifyWheel/);
@@ -178,8 +181,8 @@ test("WM6: WheelEvent units are normalized and a stream never claims to prove fi
 });
 
 async function previewHarness(count = 2) {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const h = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const h = await createAppBoot();
   await h.settleBoot();
   h.document.querySelectorAll(".window[data-window]").forEach((win) => win.classList.add("is-hidden"));
   h.document.querySelectorAll('.system-modal, dialog, [aria-modal="true"]').forEach((el) => { el.getClientRects = () => []; });
@@ -239,7 +242,7 @@ async function previewHarness(count = 2) {
   wins.forEach((win) => { const field = h.document.createElement("textarea"); field.value = "Unsaved document"; win.append(field); });
   const windowListeners = new Map();
   h.context.addEventListener = (name, handler) => { const listeners = windowListeners.get(name) || []; listeners.push(handler); windowListeners.set(name, listeners); };
-  h.run(source);
+  await replaceDeskModule(h, "app/core/windowshade.ts", { clear: ["AISystem6WindowShade", "AISystem6WindowShadeLoaded"] });
   const api = h.context.AISystem6WindowShade;
   const geometry = () => wins.map((win) => win.getBoundingClientRect());
   return { ...h, api, wins, geometry, fireWindow: (name) => windowListeners.get(name)?.forEach((listener) => listener()), reject: (value) => { reject = value; }, writes: () => writes };
@@ -318,8 +321,8 @@ test("tile preserves fixed sizes, minimums and aspect without overlaps", () => {
 });
 
 test("tile commits one undo group and rolls the entire group back on a rejected frame", async () => {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const h = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const h = await createAppBoot();
   await h.settleBoot();
   h.document.querySelectorAll(".window[data-window]").forEach((win) => win.classList.add("is-hidden"));
   h.document.querySelectorAll('.system-modal, dialog, [aria-modal="true"]').forEach((el) => { el.getClientRects = () => []; });
@@ -372,7 +375,7 @@ test("tile commits one undo group and rolls the entire group back on a rejected 
       win.style.setProperty(key, `${value}px`);
     }
   };
-  h.run(source);
+  await replaceDeskModule(h, "app/core/windowshade.ts", { clear: ["AISystem6WindowShade", "AISystem6WindowShadeLoaded"] });
   const api = h.context.AISystem6WindowShade;
   const geometry = () => wins.map((win) => win.getBoundingClientRect());
   const original = geometry();

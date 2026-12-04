@@ -3,11 +3,21 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
+
+// Each lazy Finder module is the real file compiled whole; what it imports from other modules is the
+// world's own global, as the classic scripts read them.
+const compiledModules = new Map();
+const compileModule = async (path) => {
+  if (!compiledModules.has(path)) compiledModules.set(path, await compileDeskStubbedIife(path));
+  return compiledModules.get(path);
+};
+const noExpose = () => {};
 
 const test = createFeatureTest("finder-placement");
 const assertEqual = (a, b, m) => test.assert(JSON.stringify(a) === JSON.stringify(b), `${m} (got ${JSON.stringify(a)})`);
 const win = {};
-vm.runInNewContext(read("app/core/finder-space.js"), { window: win, Intl });
+vm.runInNewContext(await compileModule("app/core/finder-space.ts"), { window: win, Intl, exposeDeskGlobals: noExpose });
 const S = win.AISystem6FinderSpace;
 test.assert(win.AISystem6FinderSpaceLoaded === true, "finder-space sets its flag");
 
@@ -75,6 +85,9 @@ test.assertMatches(read("app/core/multi-finder.js"), /function isClassicFinderEr
 // --- Engine (L3): pointer drag engine, eager guard, dispatch extraction ---
 const dragDropSrc = read("app/core/drag-drop.js");
 const finderDragSrc = read("app/core/finder-drag.js");
+const finderDragBundle = await compileModule("app/core/finder-drag.ts");
+const finderOpsBundle = await compileModule("app/core/finder-ops.ts");
+const finderSpaceBundle = await compileModule("app/core/finder-space.ts");
 const spatialCss = read("styles/89-finder-spatial.css");
 const guard = dragDropSrc.slice(dragDropSrc.indexOf('document.addEventListener("pointerdown"'), dragDropSrc.indexOf('const prefetchFinderDrag'));
 test.assert(guard.length > 0, "drag-drop.js carries the eager pointerdown guard");
@@ -83,7 +96,7 @@ test.assertMatches(guard, /ensureFinderDragModule\(\)\.then\(\(\) => window\.AIS
 test.assertNotIncludes(guard, "preventDefault", "the guard never cancels the press, so click and double-click stay native");
 test.assertIncludes(guard, "}, true);", "the guard listens in the capture phase");
 test.assertIncludes(dragDropSrc, 'document.addEventListener("pointerover", prefetchFinderDrag)', "hovering a Finder object prefetches the engine");
-test.assertIncludes(dragDropSrc, "function dispatchInternalDrop(dropTarget, dragData, event)", "the internal drop chain is one eager function");
+test.assertMatches(dragDropSrc, /function dispatchInternalDrop\(dropTarget\s*,\s*dragData\s*,\s*event\s*\)/, "the internal drop chain is one eager function");
 test.assertIncludes(dragDropSrc, "dispatchInternalDrop(dropTarget, JSON.parse(rawData), event)", "the HTML5 drop calls it");
 test.assertIncludes(finderDragSrc, "dispatchInternalDrop(target, dragData, event)", "and so does the pointer engine");
 test.assertIncludes(finderDragSrc, "document.elementsFromPoint(x, y)", "the engine hit-tests with elementsFromPoint");
@@ -141,9 +154,10 @@ const dragCtx = vm.createContext({
   activeProjectId: "p1",
   isDocumentFolderDescendant: (folderId, ancestorId) => folderId === "f-b" && ancestorId === "f-a",
   setTimeout, clearTimeout, Date, Math, console,
-})
-installTrBridge(dragCtx);;
-vm.runInContext(finderDragSrc, dragCtx);
+  exposeDeskGlobals: noExpose,
+});
+installTrBridge(dragCtx);
+vm.runInContext(finderDragBundle, dragCtx);
 const engine = dragWin.AISystem6FinderDrag;
 test.assert(dragWin.AISystem6FinderDragLoaded === true, "finder-drag sets its flag");
 stack = [trashEl, column, desktopEl];
@@ -205,6 +219,12 @@ function opsContext({ classic = true, failCommit = false } = {}) {
     trashItems: [],
     activeProjectId: "p1",
     finderPlacementVersion: 0,
+    // Names the bundle reads from the world; a case that needs one sets it later, but the module binds
+    // the names that exist when it loads, so each starts here, unset.
+    selectedFolderId: undefined, windowViewModes: undefined, getSelectedFolder: undefined, getActiveProject: undefined,
+    finderSortReversed: undefined, toggleFinderSortReversed: undefined, documentIconGridEl: undefined,
+    getComputedStyle: undefined, isFinderListMode: undefined, loadStylesheetOnce: undefined,
+    assignFinderPlacementVersion: (value) => { context.finderPlacementVersion = value; },
     isClassicFinderEra: () => classic,
     t: (key, ...args) => [key, ...args].join("|"),
     setStatus: (text) => statuses.push(text),
@@ -228,7 +248,8 @@ function opsContext({ classic = true, failCommit = false } = {}) {
       },
     },
   };
-  vm.runInNewContext(read("app/core/finder-ops.js"), context);
+  context.exposeDeskGlobals = noExpose;
+  vm.runInNewContext(finderOpsBundle, context);
   return { ops: opsWin.AISystem6FinderOps, files, folders, statuses, events, context };
 }
 
@@ -309,7 +330,7 @@ function opsContext({ classic = true, failCommit = false } = {}) {
 // Renderers hide desktop items and repaint on a placement-only change: the
 // shipped Documents and Project Hard Disk windows, drawn on the booted desk.
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
   const settle = async () => { for (let turn = 0; turn < 100; turn += 1) await Promise.resolve(); };
   const seed = (rootWindowState) => `
     projects.length = 0;
@@ -329,7 +350,7 @@ function opsContext({ classic = true, failCommit = false } = {}) {
     { name: "Project Disk", win: "projects", render: "renderProjectDisks()", grid: "#project-disk-grid", view: "projects" },
   ];
   for (const w of windows) {
-    const vmw = createAppBootVm();
+    const vmw = await createAppBoot();
     await vmw.settleBoot();
     // The desktop icon column asks each icon for its client rects (a browser
     // answers; the layout-less VM's elements have no such method): none, here.
@@ -374,7 +395,7 @@ const renameKeys = dragSrc5.slice(dragSrc5.indexOf("// Rename by keyboard"), dra
 test.assertIncludes(renameKeys, 'event.key === "Enter" ? null', "Return starts a rename with the whole name selected in every era");
 test.assertMatches(renameKeys, /isClassic\(\) && event\.key === "Backspace" \? ""/, "classic Backspace starts a rename with an empty name");
 test.assertMatches(renameKeys, /isClassic\(\) && event\.key\.length === 1 \? event\.key/, "classic printable keys (Space too) start a rename with the typed character");
-const keyHead = dragSrc5.slice(dragSrc5.indexOf("function onFinderKey(event)"), dragSrc5.indexOf("// Rename by keyboard"));
+const keyHead = dragSrc5.slice(dragSrc5.search(/function onFinderKey\(event\s*\)/), dragSrc5.indexOf("// Rename by keyboard"));
 test.assertIncludes(keyHead, 'event.key === "Process"', "an IME key (Process / isComposing) is never captured, so Return is the start key");
 test.assertIncludes(keyHead, "!finderKeyReady()", "renaming by keyboard needs the Finder in front, no menu, no dialog, no field");
 test.assertIncludes(renameKeys, "!control", "a focused control that is not a Finder item keeps Return");
@@ -428,7 +449,7 @@ function fakeGrid(els, { list = false } = {}) {
   };
 }
 function withSpace(ctx) {
-  vm.runInNewContext(read("app/core/finder-space.js"), { window: ctx.context.window, Intl });
+  vm.runInNewContext(finderSpaceBundle, { window: ctx.context.window, Intl, exposeDeskGlobals: noExpose });
   return ctx;
 }
 {
@@ -523,12 +544,12 @@ function withSpace(ctx) {
   {
     // Arriving restores the remembered view before the window reads it: the
     // very first paint of each window is already in the remembered view.
-    const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
+    const { createAppBoot } = await import("../helpers/app-boot.mjs");
     for (const w of [
       { name: "Project Hard Disk", win: "projects", render: "renderProjectDisks()", grid: "#project-disk-grid" },
       { name: "Documents", win: "documents", render: "renderDocuments()", grid: "#document-icon-grid" },
     ]) {
-      const vmw = createAppBootVm();
+      const vmw = await createAppBoot();
       await vmw.settleBoot();
       vmw.run(`
         projects.length = 0;
@@ -573,7 +594,7 @@ test.assertIncludes(read("app/data/translations-zh.js"), "K 在磁盘中", "zh i
 // --- P3: Open With, keyboard, contextual menu, copy / paste, drag out ---------
 {
   const regWin = {};
-  vm.runInNewContext(read("app/core/application-registry.js"), { window: regWin, console, Map, Set, Object, Promise, Array, String, Number, JSON, Date, Math, setTimeout });
+  vm.runInNewContext(await compileModule("app/core/application-registry.ts"), { exposeDeskGlobals: noExpose, window: regWin, console, Map, Set, Object, Promise, Array, String, Number, JSON, Date, Math, setTimeout });
   const reg = regWin.AISystem6ApplicationRegistry;
   const openers = reg.applicationsForItemKind("text").map((app) => app.id);
   test.assert(openers.includes("teachText") && openers.length > 1, "applicationsForItemKind returns the registered openers of a text file");
@@ -607,9 +628,10 @@ test.assertIncludes(read("app/data/translations-zh.js"), "K 在磁盘中", "zh i
       },
       activeAppId: "finder", isClassicFinderEra: () => classic, getActiveEditableElement: () => null,
       ensureFinderSpaceModule: () => Promise.resolve(), t: (key) => key, Date, Math, console, setTimeout, clearTimeout, Promise,
-    })
-installTrBridge(ctx);;
-    vm.runInContext(finderDragSrc, ctx);
+      exposeDeskGlobals: noExpose,
+    });
+    installTrBridge(ctx);
+    vm.runInContext(finderDragBundle, ctx);
     return { handlers, picked, names, menuCalls, engine: w.AISystem6FinderDrag };
   };
   const key = (k) => ({ key: k, target: { closest: () => null }, preventDefault() { this.prevented = true; } });

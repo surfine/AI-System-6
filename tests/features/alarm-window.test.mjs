@@ -14,6 +14,7 @@
 //   4. result      a finished unattended run is announced once with what came
 //                  back.
 
+import { loadDeskScripts } from "../helpers/desk-source.mjs";
 import fs from "node:fs";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import path from "node:path";
@@ -47,7 +48,7 @@ const context = vm.createContext({
   },
 })
 installTrBridge(context);;
-vm.runInContext(fs.readFileSync(path.join(root, "apps/desktop/app/features/alarm-clock-agent.js"), "utf8"), context, { filename: "alarm-clock-agent.js" });
+await loadDeskScripts(context, ["app/features/alarm-clock-agent.js"]);
 const agent = context.window.AISystem6AlarmClockAgent;
 const { model } = agent;
 
@@ -113,7 +114,7 @@ test.assert(model.finishedNotices(runs, named, new Set(["r1"])).length === 0, "a
     window: { AISystem6Capabilities: { async requestService(_name, input) { tokenless.push(input.path); return { ok: false, status: 401, json: async () => ({}) }; } } },
   })
 installTrBridge(bare);;
-  vm.runInContext(fs.readFileSync(path.join(root, "apps/desktop/app/features/alarm-clock-agent.js"), "utf8"), bare, { filename: "alarm-clock-agent.js" });
+  await loadDeskScripts(bare, ["app/features/alarm-clock-agent.js"]);
   const reachable = await bare.window.AISystem6AlarmClockAgent.refresh();
   test.assert(reachable === false && tokenless.length === 0, "without an agent token the Alarm Clock asks the agent nothing and calls it unreachable");
 }

@@ -9,32 +9,23 @@
 // first save of any draft of that type threw again. The demo client never
 // fails a listing, so only a remote site shows it.
 
-import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { FakeElement, FakeText, buildShell } from "../helpers/wensi-fake-dom.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("wensi-failed-listing");
 
-const shell = buildShell();
-const document = {
-  documentElement: { lang: "zh" },
-  createElement: (tagName) => new FakeElement(tagName),
-  createElementNS: (namespace, tagName) => new FakeElement(tagName, namespace),
-  createTextNode: (data) => new FakeText(data),
-  querySelector: (selector) => (shell.win.matches(selector) ? shell.win : shell.win.querySelector(selector)),
-};
+const vmw = await createAppBoot();
+await vmw.settleBoot();
 
 let remoteSite = null;
 const requests = [];
 function reply(status, body) {
   return { ok: status >= 200 && status < 300, status, json: async () => body };
 }
-const context = vm.createContext({ document, console, setTimeout, clearTimeout });
-context.window = context;
 // The desk's server: one real site; the daily listing answers 500 with a code,
 // a save files the article where the site's rule says.
-context.AISystem6ApiOrigin = {
+globalThis.AISystem6ApiOrigin = Object.freeze({
+  ...globalThis.AISystem6ApiOrigin,
   fetch: async (url, options = {}) => {
     requests.push(`${options.method || "GET"} ${url}`);
     if (url.endsWith("/sites")) return reply(200, { sites: [remoteSite] });
@@ -47,12 +38,10 @@ context.AISystem6ApiOrigin = {
     if (url.includes("/taxonomy")) return reply(200, { tags: [], categories: [] });
     return reply(404, { error: "not here" });
   },
-};
-for (const file of ["app/islands/desk-runtime.js", "app/islands/desk-wensi-quanyong.js", "app/features/wensi-quanyong.js"]) {
-  vm.runInContext(read(`apps/desktop/${file}`), context, { filename: file, timeout: 5000 });
-}
-installTrBridge(context);
-const api = context.window.AISystem6WensiQuanyong;
+});
+await globalThis.AISystem6LazyLoader.ensureWensiQuanyongModule();
+const api = globalThis.AISystem6WensiQuanyong;
+const wensiWin = vmw.windowElement("wensiQuanyong");
 remoteSite = { ...api.demoSite(), id: "real", label: "Real site" };
 
 api.attach();
@@ -68,11 +57,11 @@ test.assert(api.state().demoMode === false && requests.some((line) => line.inclu
 test.assert(thrown === null, `the handover does not throw when the draft's type listing failed (${thrown?.message || "no error"})`);
 test.assert(opened === true && api.state().draft?.type === "daily" && api.state().draft.isNew === true,
   "the handover opens a new daily draft");
-test.assert(shell.win.querySelector(".wensi-editor-host [data-wensi-body]")?.value.includes("publish 意图带进来"),
+test.assert(wensiWin.querySelector(".wensi-editor-host [data-wensi-body]")?.value.includes("publish 意图带进来"),
   "the handed-over text sits in the writing surface");
 const date = api.state().draft.frontMatter.date;
 test.assert(
-  String(shell.win.querySelector("[data-wensi-url-preview]")?.textContent || "") === `/${date.slice(0, 4)}/${date.slice(5, 7)}/${date.slice(8, 10)}/`,
+  String(wensiWin.querySelector("[data-wensi-url-preview]")?.textContent || "") === `/${date.slice(0, 4)}/${date.slice(5, 7)}/${date.slice(8, 10)}/`,
   "with no listing to count same-day posts, the URL preview uses the single-post address",
 );
 

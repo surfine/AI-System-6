@@ -3,11 +3,11 @@
 // it never invents a range the source did not resolve.
 
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("ask-bar-scope");
 
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 const run = (code) => vmw.run(code);
 
 // A form of the shape the real windows use, registered the way they do.

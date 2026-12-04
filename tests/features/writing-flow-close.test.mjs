@@ -14,11 +14,11 @@
 // reload; a close box that merely shades (so the two verbs collapse into one);
 // and eras without a close box suddenly drawing one.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("writing-flow-close");
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 
 const panelHas = (cls) => vmw.run(`document.querySelector(".writing-spine-panel").classList.contains(${JSON.stringify(cls)})`);
 const reopenHidden = () => vmw.run('document.querySelector(\'[data-action="show-writing-flow"]\').classList.contains("is-hidden")');

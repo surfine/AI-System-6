@@ -15,7 +15,6 @@ internal/archive/runtime-legacy/
 /apps/desktop/styles.control-strip.css
 /apps/desktop/styles.finder-spatial.css
 /apps/desktop/styles.cmf-studio.css
-/apps/desktop/styles.soundscape.css
 /apps/desktop/styles.liquid-cover.css
 /apps/desktop/styles.image-prompt-studio.css
 /apps/desktop/styles.clio-paint.css
@@ -222,3 +221,4 @@ internal/evidence/stack-overnight/p1b-tick5-boot-web.jpg
 internal/evidence/stack-overnight/p1b-tick6b-simlog.txt
 internal/evidence/stack-p0-2026-11-17/cmf-perf-trace-headed-run*.json
 *.tsbuildinfo
+/apps/desktop/chunks/

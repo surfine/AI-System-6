@@ -15,14 +15,15 @@
 // answer that; here the one direct check is that fresh text carries no stamp.
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
 import { createFeatureTest, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { loadScripts, makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
-import { createQuireEditorVm } from "../helpers/quire-editor-vm.mjs";
+import { createQuireEditorVm, loadDeskScripts } from "../helpers/quire-editor-vm.mjs";
 
 const test = createFeatureTest("clioworks-n13b-track");
 process.env.TZ = "UTC"; // the codec reads local clock fields (zip stamps)
-const DOCX = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx")));
+const DOCX = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx")));
 
 /* -- a localStorage that records what the codec's settings store writes -- */
 function recordingStorage() {
@@ -40,7 +41,7 @@ const run = async () => {
   {
     const ctx = makeContext();
     ctx.t = (key, ...args) => (args.length ? `${key}:${args.join("|")}` : key);
-    loadScripts(ctx, ["app/vendor/clioworks-v3/quire-adapter.js", "app/vendor/clioworks-v3/quire-review.js", "app/features/clio-write.js"]);
+    await loadDeskScripts(ctx, ["app/vendor/clioworks-v3/quire-adapter.js", "app/vendor/clioworks-v3/quire-review.js", "app/features/clio-write.js"], loadScripts);
     const api = ctx.AISystem6ClioWrite;
     const review = ctx.ClioWorksQuireReview;
     ctx.__bytes = DOCX;
@@ -321,8 +322,8 @@ const run = async () => {
    * range, in which thread, and whether it is resolved. */
   {
     const ctx = makeContext();
-    loadScripts(ctx, ["app/vendor/clioworks-v3/quire-adapter.js"]);
-    const bytes = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/real-corpus/docx/D20.docx")));
+    await loadDeskScripts(ctx, ["app/vendor/clioworks-v3/quire-adapter.js"], loadScripts);
+    const bytes = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/real-corpus/docx/D20.docx")));
     const open = async (data, name) => { ctx.__bytes = data; return vm.runInContext(`ClioWorksQuireAdapter.open(globalThis.__bytes, { name: ${JSON.stringify(name)} })`, ctx); };
     const view = (adapter) => adapter.comments().map((c) => [c.author, c.text, c.done, c.parentId == null ? null : adapter.comments().find((x) => x.id === c.parentId)?.text, c.anchor && c.anchor.quote || null]);
     const adapter = await open(bytes, "D20.docx");

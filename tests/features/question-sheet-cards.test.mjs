@@ -10,8 +10,9 @@
 
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("question-sheet-cards");
 
@@ -23,12 +24,10 @@ const indexHtml = read("index.html");
 const zh = read("app/data/translations-zh.js");
 const en = read("app/data/translations-en.js");
 
-const context = vm.createContext({ window: {}, Math, globalThis: {}, currentLanguage: "zh" })
+const context = vm.createContext({ window: {}, Math, currentLanguage: "zh" })
 installTrBridge(context);;
-vm.runInContext(markdown, context);
-vm.runInContext(questionSheet, context);
-// A top-level `const` is not exposed as a property of the vm context; `var` is.
-vm.runInContext("var sectionKeys = QUESTION_SHEET_SECTION_KEYS;", context);
+vm.runInContext(await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/core/strings.ts", "app/core/markdown.ts", "app/core/question-sheet.ts"]), context);
+context.sectionKeys = context.QUESTION_SHEET_SECTION_KEYS;
 
 // --- Twelve cards, not eleven -----------------------------------------------
 
@@ -76,7 +75,15 @@ test.assert(
 // P3, in the lazy writing route). Run it, not read it: boot the desk, open a
 // messy sheet as cards, edit one card the way a writer does, and read what
 // lands in the sheet's one textarea.
-const app = createAppBootVm();
+class FileReaderStub {
+  readAsDataURL(blob) {
+    blob.arrayBuffer().then((buffer) => {
+      this.result = `data:${blob.type || "application/octet-stream"};base64,${Buffer.from(buffer).toString("base64")}`;
+      this.onload?.();
+    }, (error) => { this.error = error; this.onerror?.(); });
+  }
+}
+const app = await createAppBoot({ FileReader: FileReaderStub });
 await app.settleBoot();
 const messy = "# 这篇的题\n\n还没归类的几句\n\n## 必须记住\n- 留下这句\n\n## 我自己的一节\n这里不是十一个栏目之一\n";
 app.run(`
@@ -127,56 +134,37 @@ test.assert(
   "Cards shows the twelve-card deck again from the project's own field",
 );
 
-// Photographed notes: Add Photo opens the one Choose-button picker; files are
-// stored under the sheet's own surface (not TeachText's). (Was teachtext
-// string pins on window.ts.)
-app.run(`
-  window.__qsPicker = null;
-  const __realPicker = openTransientFilePicker;
-  openTransientFilePicker = (opts) => { window.__qsPicker = opts; };
-  window.__restoreQsPicker = () => { openTransientFilePicker = __realPicker; };
-`);
+// Photographed notes: Add Photo opens the one Choose-button picker (a
+// transient file input, none in the markup); the picked files are stored under
+// the sheet's own surface (not TeachText's) and the photo strip reads them
+// back. The real picker and the real attachment builder run; only the OS file
+// dialog is played by the contract (it fires the input's change event).
+const pickerInputs = () => [...app.document.body.querySelectorAll("input")].filter((el) => el.type === "file");
+const inputsBefore = pickerInputs().length;
 app.run("addQuestionSheetPhotos()");
+const picker = pickerInputs().slice(inputsBefore).pop();
 test.assert(
-  app.run('Boolean(window.__qsPicker) && window.__qsPicker.multiple === true && typeof window.__qsPicker.onSelect === "function"'),
+  Boolean(picker) && picker.multiple === true,
   "the Question Sheet can take a photo through the shared picker",
 );
 test.assert(
-  app.run("window.__qsPicker.accept === IMAGE_ATTACHMENT_ACCEPT"),
+  Boolean(picker) && picker.accept === app.run("IMAGE_ATTACHMENT_ACCEPT"),
   "photos use the one Choose-button picker, not a permanent file input",
 );
-app.run("window.__restoreQsPicker()");
-app.run(`
-  window.__qsBuildOpts = null;
-  const __realBuild = buildImageAttachments;
-  buildImageAttachments = async (files, options) => {
-    window.__qsBuildOpts = options;
-    return [{
-      id: "qs-photo-1",
-      projectId: String(options.projectId || ""),
-      surface: String(options.surface || ""),
-      name: "note.png",
-      alt: "note",
-      type: "image/png",
-      size: 4,
-      originalDataUrl: "data:image/png;base64,xx",
-      previewDataUrl: "data:image/png;base64,xx",
-      width: 1, height: 1, previewWidth: 1, previewHeight: 1, previewSize: 1,
-      createdAt: new Date().toISOString(),
-    }];
-  };
-  window.__restoreQsBuild = () => { buildImageAttachments = __realBuild; };
-`);
-await app.run('addQuestionSheetPhotoFiles([{ name: "note.png", type: "image/png", size: 4 }])');
+test.assertNotIncludes(indexHtml, 'id="question-sheet-photo-input"', "no permanent photo input in the markup");
+picker.files = [new File([new Uint8Array([1, 2, 3, 4])], "note.png", { type: "image/png" })];
+picker.dispatchEvent({ type: "change", target: picker });
+await app.waitFor(() => app.run("getQuestionSheetPhotos().length") > 0);
 test.assert(
-  app.run("window.__qsBuildOpts && window.__qsBuildOpts.surface === QUESTION_SHEET_PHOTO_SURFACE"),
+  app.run("getQuestionSheetPhotos().length") === 1
+    && app.run("getQuestionSheetPhotos()[0].surface === QUESTION_SHEET_PHOTO_SURFACE"),
   "sheet photos are stored under their own surface",
 );
 test.assert(
-  app.run('getQuestionSheetPhotos().some((photo) => photo.id === "qs-photo-1")'),
-  "and the sheet's photo strip reads them back",
+  app.run("getQuestionSheetPhotos()[0].name") === "note.png"
+    && app.run('imageAttachmentsForProject("qs", { surface: "teachtext" }).length') === 0,
+  "and the sheet's photo strip reads them back, apart from TeachText's",
 );
-app.run("window.__restoreQsBuild()");
 
 // --- Menu wiring: View ▸ Page / Cards, Finder's checked-item grammar ---
 

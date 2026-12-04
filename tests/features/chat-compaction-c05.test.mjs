@@ -4,20 +4,14 @@
 // structurally validated before any record commits, assistant suggestions are
 // never written as user decisions, and provenance (open questions, covered
 // message ids, source versions) travels with the record.
-import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("chat-compaction-c05");
-const compaction = read("app/core/chat-compaction.js");
 
-const context = {
-  console, Map, Set, JSON, Math, Date, Intl, RegExp, Error, Object, Array, String, Number, Boolean, Promise, BigInt,
-  TextEncoder: globalThis.TextEncoder, TextDecoder: globalThis.TextDecoder,
-};
-context.globalThis = context; context.window = context;
+globalThis.window ??= globalThis;
 // The lazy module hashes via root.clioRunHash — provide a deterministic stand-in.
-context.clioRunHash = (text) => {
+globalThis.clioRunHash = (text) => {
   let hash = 0x811c9dc5;
   for (let index = 0; index < String(text).length; index += 1) {
     hash ^= String(text).charCodeAt(index);
@@ -25,10 +19,9 @@ context.clioRunHash = (text) => {
   }
   return hash.toString(36);
 };
-vm.createContext(context)
-installTrBridge(context);;
-vm.runInContext(compaction, context, { filename: "chat-compaction.vm.js" });
-const api = context.window.AISystem6ChatCompaction;
+installTrBridge(globalThis);
+await import("../../apps/desktop/app/core/chat-compaction.ts");
+const api = globalThis.window.AISystem6ChatCompaction;
 test.assert(!!api && typeof api.prepareCandidate === "function", "the lazy compaction module installs");
 
 // The originals are real messages with ids — the pin validation base.

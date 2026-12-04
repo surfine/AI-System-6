@@ -13,7 +13,7 @@
 // while the caret is in a text field (not just existing as a flag in the
 // registry — the flag doing its job).
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("keyboard-shortcut-dispatch");
@@ -24,16 +24,25 @@ const test = createFeatureTest("keyboard-shortcut-dispatch");
 // the runtime's commands. The spy wraps both so every handler records its
 // action id before running, then bumps the runtime's command count so the
 // registry folds the wrapped handlers in. A command the desk currently greys
-// out never reaches its handler: handleAction reports the refusal instead, by
-// the same bare name every caller reads, so that call records the id too.
+// out never reaches its handler: handleAction asks Balloon Help why and
+// reports the refusal instead, so that ask records the id too.
 function spyOnHandleAction(vmw) {
   vmw.run(`
     globalThis.__handleActionCalls = [];
     const record = (id, handler) => (...args) => { __handleActionCalls.push(id); return handler(...args); };
     const table = window.AISystem6Actions.getApplicationActionHandlers();
     for (const [id, handler] of Object.entries(table)) table[id] = record(id, handler);
-    const realAnnounce = window.announceRefusedCommand;
-    window.announceRefusedCommand = (id, ...rest) => { __handleActionCalls.push(id); return realAnnounce(id, ...rest); };
+    // The refusal path asks Balloon Help for the reason by the command's id
+    // before it announces the refusal (announceRefusedCommand is an import
+    // inside actions.ts, so that read is where the test hears the refusal).
+    const realBalloonHelp = window.AISystem6BalloonHelp || {};
+    window.AISystem6BalloonHelp = {
+      ...realBalloonHelp,
+      actionUnavailableReasonKey: (id, ...rest) => {
+        __handleActionCalls.push(id);
+        return typeof realBalloonHelp.actionUnavailableReasonKey === "function" ? realBalloonHelp.actionUnavailableReasonKey(id, ...rest) : "";
+      },
+    };
     const realRuntime = window.AISystem6Runtime;
     window.AISystem6Runtime = {
       ...realRuntime,
@@ -47,7 +56,7 @@ function spyOnHandleAction(vmw) {
 // Case 1: a global-scope shortcut (⌘, — Control Panel) opens its window from
 // a cold boot, with no project or app focus required.
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   const controlWindow = vmw.windowElement("control");
   // Closed, not hidden. index.html gives the Control Panel `is-collapsed`
   // rather than `is-hidden` — one of four windows that start that way — and
@@ -67,7 +76,7 @@ function spyOnHandleAction(vmw) {
 // Case 2: a scope-gated shortcut (⌘1 — Question Sheet, scope ["teachText"])
 // only fires when activeAppId genuinely matches its scope.
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   vmw.run(`
     projects.push({ id: "shortcut-test", name: "Shortcut Test" });
     activeProjectId = "shortcut-test";
@@ -94,7 +103,7 @@ function spyOnHandleAction(vmw) {
 // shortcut (⌘⌫ move-to-trash) must not fire while the caret sits in a real
 // text input, and must fire normally otherwise.
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   vmw.run('activeAppId = "finder";');
   const getCalls = spyOnHandleAction(vmw);
 

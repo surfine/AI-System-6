@@ -16,10 +16,11 @@ import { join } from "node:path";
 import vm from "node:vm";
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { deskModuleScript } from "../helpers/desk-source.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-a-corpus");
-const runtime = require("../../apps/desktop/app/shared/blog-rag-runtime.js");
+const runtime = require("../../apps/desktop/app/shared/blog-rag-runtime.ts");
 const route = require("../../apps/server/server/routes/aaron-blog.js");
 
 // --- The shared runtime -----------------------------------------------------
@@ -62,7 +63,7 @@ for (const bad of [
 // lookbehind found, on engines that have no lookbehind at all. These answers
 // are golden values from the ranked questions SideAsk already serves.
 test.assert(
-  !/\(\?<[a-z]/.test(read("app/shared/blog-rag-runtime.js")),
+  !/\(\?<[a-z]/.test(read("app/shared/blog-rag-runtime.ts")),
   "the runtime source carries no lookbehind, so WebKit can compile it",
 );
 const withAlias = runtime.parseQuery("苹果的预测怎么样");
@@ -163,6 +164,7 @@ try {
 
 // --- The browser grounding ---------------------------------------------------
 
+const groundingScript = await deskModuleScript("app/core/aaron-blog-grounding.js");
 function makeGrounding(requestService) {
   const context = { console };
   context.window = context;
@@ -170,7 +172,8 @@ function makeGrounding(requestService) {
   context.AISystem6Capabilities = { requestService };
   vm.createContext(context)
 installTrBridge(context);;
-  vm.runInContext(read("app/core/aaron-blog-grounding.js"), context, { filename: "aaron-blog-grounding.vm.js" });
+  // The adapter's own code; the names it imports are read from the context.
+  vm.runInContext(groundingScript, context, { filename: "aaron-blog-grounding.vm.js" });
   return { grounding: context.window.AISystem6AaronBlogGrounding, context };
 }
 

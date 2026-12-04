@@ -22,17 +22,19 @@
 //   getter, native host, registry) routes to the surface.
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
-import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { bundleDeskModule, loadDeskScripts, loadVendorScripts } from "../helpers/desk-source.mjs";
 import { stubAdapter } from "../fixtures/clioworks-s11/lectern-stub.mjs";
 
 const test = createFeatureTest("clioworks-s11-m2-stage-native");
-const fixture = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/slides-notes-comment-s11.pptx")));
+const fixture = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/slides-notes-comment-s11.pptx")));
 
-function surfaceContext() {
+async function surfaceContext() {
   const ctx = makeContext();
   ctx.t = (key, ...args) => (args.length ? `${key}:${args.join("|")}` : key);
-  loadScripts(ctx, ["app/features/clio-stage-native.js"]);
+  await loadDeskScripts(ctx, ["app/features/clio-stage-native.js"]);
   return ctx;
 }
 
@@ -67,7 +69,7 @@ async function signoffFixes() {
   globalThis.window = win;
   globalThis.document = doc;
   try {
-    (0, eval)(read("app/features/clio-stage-native.js"));
+    (0, eval)(await bundleDeskModule("app/features/clio-stage-native.ts"));
     const api = win.AISystem6ClioStageNative;
     const report = { converted: [{ kind: "notes", page: 2 }, { kind: "notes" }], lost: [] };
     const adapter = stubAdapter({ report });
@@ -167,7 +169,7 @@ async function signoffFixes() {
 }
 
 const run = async () => {
-  const ctx = surfaceContext();
+  const ctx = await surfaceContext();
   test.assert(typeof ctx.AISystem6ClioStageNative?.open === "function" && typeof ctx.AISystem6ClioStageNative.close === "function"
     && typeof ctx.AISystem6ClioStageNative.current === "function" && typeof ctx.AISystem6ClioStageNative.hasUnsaved === "function"
     && typeof ctx.AISystem6ClioStageNative.editHistory === "function", "the surface installs open / close / current / hasUnsaved / editHistory");
@@ -353,7 +355,7 @@ const run = async () => {
   {
     const lctx = makeContext();
     lctx.t = (key, ...args) => (args.length ? `${key}:${args.join("|")}` : key);
-    loadScripts(lctx, ["app/vendor/clioworks-v3/lectern-adapter.js", "app/vendor/clioworks-v3/native-host.js", "app/features/clio-stage-native.js"]);
+    await loadDeskScripts(lctx, ["app/vendor/clioworks-v3/lectern-adapter.js", "app/vendor/clioworks-v3/native-host.js", "app/features/clio-stage-native.js"]);
     let working = fixture.slice();
     const lists = [];
     const record = { id: "doc-1", fileName: "slides-notes-comment-s11.pptx", mountedName: "slides-notes-comment-s11.pptx", format: "pptx", projectId: "" };
@@ -399,7 +401,9 @@ const run = async () => {
     // clioworks-s11-m2-stage-desk.test.mjs (editHistoryFor("clioStage").undoLabel() after a native edit).
     const wm = read("app/core/window-manager.js");
     test.assert((wm.match(/clioStage: window\.AISystem6ClioStageNative[^}]*\}\[(name|appId)\]/g) || []).length === 2, "the close box and Quit ask the mounted presentation first");
-    test.assert(/AISystem6ClioStageNative[^\]]*\]\) if \(native\?\.current\?\.\(\) && await native\.close\(\) === "cancelled"\) return false;/.test(read("app/core/desktop-runtime.js")),
+    // D11c: the switch asks through the window manager's confirmLeavingProject.
+    test.assert(/AISystem6ClioStageNative[^\]]*\]\) \{\s*if \(native\?\.current\?\.\(\) && await native\.close\(\) === "cancelled"\) return false;/.test(wm)
+      && /if \(!await window\.AISystem6WindowManager\.confirmLeavingProject\(\)\) return false;/.test(read("app/core/desktop-runtime.js")),
       "switching project asks the mounted presentation first");
     const registry = read("app/core/application-registry.js");
     test.assert(/\["clioWorksLectern", "clioworks_lectern_label", "pptx", "clioStage"\]/.test(registry) && /AISystem6ClioWorks\.dispatchIntent\(file, context\)/.test(registry),

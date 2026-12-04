@@ -7,15 +7,15 @@
 // only the missing-token refusal and the plan's blockers are asserted.
 
 import http from "node:http";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { sourceExists } from "../helpers/desk-source.mjs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createRequire } from "node:module";
 
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import vm from "node:vm";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("wensi-c7-wizard");
@@ -109,7 +109,7 @@ try {
       && dry.json.description.contentTypes.posts.storage.dir === join(siteRoot, "source", "_posts")
       && dry.json.description.media.dir === join(siteRoot, "source", "images"),
       "the overrides land in the description the wizard shows");
-    test.assert(!existsSync(join(process.env.AI_SYSTEM6_AGENT_HOME, "site-descriptions", "probe-hexo.json")),
+    test.assert(!sourceExists(join(process.env.AI_SYSTEM6_AGENT_HOME, "site-descriptions", "probe-hexo.json")),
       "a dry run writes nothing");
     test.assert(dry.json.grants.every((grant) => !grant.read && !grant.change),
       "without a shared folder every grant is reported missing");
@@ -128,7 +128,7 @@ try {
     const created = await request(port, "POST", "/api/wensi-quanyong/sites", { ...payload, dryRun: false });
     test.assert(created.status === 200 && created.json?.ok === true && created.json?.file?.endsWith("probe-hexo.json"),
       "the real write names the file it wrote");
-    test.assert(existsSync(join(process.env.AI_SYSTEM6_AGENT_HOME, "site-descriptions", "probe-hexo.json")),
+    test.assert(sourceExists(join(process.env.AI_SYSTEM6_AGENT_HOME, "site-descriptions", "probe-hexo.json")),
       "the description is on disk");
     const served = descriptions.getSiteDescription("probe-hexo");
     test.assert(served?.id === "probe-hexo" && served?.builtin === false
@@ -148,7 +148,7 @@ try {
     test.assert(invalid.status === 400 && invalid.json?.code === "description_invalid"
       && Array.isArray(invalid.json.errors) && invalid.json.errors.length > 0,
       "an invalid raw description is refused with every error");
-    test.assert(!existsSync(join(process.env.AI_SYSTEM6_AGENT_HOME, "site-descriptions", "bad-site.json")),
+    test.assert(!sourceExists(join(process.env.AI_SYSTEM6_AGENT_HOME, "site-descriptions", "bad-site.json")),
       "an invalid description is never written");
 
     const missingRoot = await request(port, "POST", "/api/wensi-quanyong/sites", {
@@ -250,7 +250,7 @@ try {
       && two.json.description.contentTypes.notes?.label === "笔记",
       "a second content type is kept beside posts");
     test.assert(two.json?.dryRun === true
-      && !existsSync(join(process.env.AI_SYSTEM6_AGENT_HOME, "site-descriptions", "two-types.json")),
+      && !sourceExists(join(process.env.AI_SYSTEM6_AGENT_HOME, "site-descriptions", "two-types.json")),
       "previewing a second content type does not write the description");
 
     // A site without a Micropub section says so instead of pretending.
@@ -266,28 +266,10 @@ try {
   rmSync(scratch, { recursive: true, force: true });
 }
 
-const wizardContext = vm.createContext({
-  window: { addEventListener: () => {} },
-  document: {
-    documentElement: { lang: "zh", dataset: {} },
-    addEventListener: () => {},
-    querySelectorAll: () => [],
-    querySelector: () => null,
-  },
-  console,
-  setTimeout,
-  clearTimeout,
-  fetch: () => Promise.reject(new Error("the wizard helper does not fetch")),
-})
-installTrBridge(wizardContext);;
-// The shipped bundle, run the way the page loads it: the islands runtime
-// (Preact), the window's bundle, then its installer.
-for (const file of ["app/islands/desk-runtime.js", "app/islands/desk-wensi-quanyong.js"]) {
-  vm.runInContext(read(`apps/desktop/${file}`), wizardContext, { filename: file, timeout: 5000 });
-  if (wizardContext.window.AISystem6Preact) wizardContext.AISystem6Preact = wizardContext.window.AISystem6Preact;
-}
-wizardContext.window.AISystem6DeskApps.installWensiQuanyongModule();
-const extra = wizardContext.window.AISystem6WensiQuanyong.wizardExtraContentType({
+const vmw = await createAppBoot();
+await vmw.settleBoot();
+await vmw.window.AISystem6LazyLoader.ensureWensiQuanyongModule();
+const extra = vmw.window.AISystem6WensiQuanyong.wizardExtraContentType({
   id: "notes",
   label: "笔记",
   storage: "/tmp/wensi-site/source/notes",

@@ -159,29 +159,12 @@ export async function importMarkdown(page, markdown, fileName = "notes.md") {
 
 export async function connectFakeModel(page, { port = 12934 } = {}) {
   await openWindow(page, "control");
-  const result = await page.evaluate(async (fakePort) => {
-    document.querySelector('.control-panel [data-control-tab="local"]')?.click();
-    const endpoint = document.querySelector("#endpoint");
-    if (endpoint) endpoint.value = `http://127.0.0.1:${fakePort}`;
-    try {
-      await connectLocalLmStudio({ toggle: false, silent: false });
-      return {
-        ok: true,
-        model: document.querySelector("#model")?.value || "",
-        options: document.querySelector("#model-select")?.options.length || 0,
-        status: document.querySelector("#local-connection-status")?.textContent || "",
-      };
-    } catch (error) {
-      return {
-        ok: false,
-        error: String(error && error.message || error),
-        status: document.querySelector("#local-connection-status")?.textContent || "",
-      };
-    }
-  }, port);
-  if (!result.ok) {
-    throw new Error(`fake model connection failed: ${JSON.stringify(result)}`);
-  }
+  // The writer's own path: the Local tab, the endpoint typed, Connect pressed.
+  // (Since stack plan M1 connectLocalLmStudio is module code, not a page global.)
+  await page.click('.control-panel [data-control-tab="local"]');
+  await page.evaluate(() => { for (const details of document.querySelectorAll('[data-window="control"] details')) details.open = true; });
+  await page.fill("#endpoint", `http://127.0.0.1:${port}`);
+  await page.click("#connect-local-model");
   try {
     await page.waitForFunction(
       () => {
@@ -201,20 +184,19 @@ export async function connectFakeModel(page, { port = 12934 } = {}) {
 }
 
 /**
- * Switch the desk into MultiFinder mode the same way the app's own
- * QuickDraft switch does: update the runtime environment, persist it, and
- * re-render the app switcher. Without this, single-task Finder mode closes
- * the previous app's windows when a Writing Studio window opens.
+ * Switch the desk into MultiFinder mode the same way the app's own switch
+ * does, through setFinderEnvironment (core/multi-finder): it updates the
+ * runtime and startup environment, re-renders the app switcher and the menus,
+ * and persists. Without this, single-task Finder mode closes the previous
+ * app's windows when a Writing Studio window opens. Since the desk became ES
+ * modules (M1) the environment's `let`s are no longer page globals, so the
+ * helper calls the exposed command instead of assigning them.
  */
 export async function enableMultiFinder(page) {
   await page.evaluate(async () => {
-    runtimeEnvironment = "multifinder";
-    startupEnvironment = "multifinder";
-    startupOpenMode = normalizeStartupOpenMode(startupOpenMode, "multifinder");
-    if (typeof ensureRunningApp === "function") ensureRunningApp("writingStudio", "quickDraft");
-    if (typeof renderMultiFinderMenu === "function") renderMultiFinderMenu();
-    if (typeof updateMenuState === "function") updateMenuState();
-    await window.AISystem6DeskState.saveDeskState();
+    const saved = await window.setFinderEnvironment("multifinder", { announce: false });
+    if (!saved) throw new Error("enableMultiFinder: the desk could not save the MultiFinder environment");
+    window.ensureRunningApp("writingStudio", "quickDraft");
   });
 }
 

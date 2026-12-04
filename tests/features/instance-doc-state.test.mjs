@@ -12,7 +12,7 @@
 
 import assert from "node:assert/strict";
 import nodeTest from "node:test";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("instance-doc-state");
@@ -25,18 +25,23 @@ const manifest = read("tooling/runtime-manifest.mjs");
 
 // --- (a) every slot is still a real binding, and the module stays clean ------
 nodeTest("every bucketed slot is a top-level binding in app.js", () => {
-  const table = moduleSource.match(/const ACCESS = \{([\s\S]*?)\n\};/);
+  const table = moduleSource.match(/const ACCESS\s*=\s*\{([\s\S]*?)\n\};/);
   test.assert(table, "the slot accessor table exists");
   const names = [...table[1].matchAll(/^\s+([A-Za-z_$][\w$]*): \[/gm)].map((m) => m[1]);
   assert.equal(names.length >= 6, true, `the table declares its slots (got ${names.join(", ")})`);
   for (const name of names) {
-    // `let name = …` at column 0 is how the desk declares document state; a
-    // slot that moved into a scope this module cannot reach would be dead.
+    // `export let name = …` at column 0 is how the desk declares document
+    // state, and `assign<Name>` is the one door another module writes it
+    // through; a slot that moved into a scope this module cannot reach, or
+    // lost its door, would be dead.
     assert.match(
       appSource,
-      new RegExp(`^let ${name}\\b`, "m"),
+      new RegExp(`^export let ${name}\\b`, "m"),
       `${name} is still a top-level let binding in app.js`,
     );
+    const assignName = `assign${name[0].toUpperCase()}${name.slice(1)}`;
+    assert.match(appSource, new RegExp(`^export function ${assignName}\\(`, "m"), `app.js exports ${assignName}, the slot's writer`);
+    assert.match(moduleSource, new RegExp(`\\b${assignName}\\(`), `the bucket writes ${name} through ${assignName}`);
   }
   // And the module exposes exactly the mechanism, nothing else.
   test.assertMatches(moduleSource, /window\.AISystem6InstanceDocState = Object\.freeze\(\{/);
@@ -67,7 +72,7 @@ nodeTest("focusWindow hands the focus to the bucket mechanism", () => {
 
 // --- (b) executing: the alias follows focus, buckets keep the documents ------
 nodeTest("two Reader instances keep their own document and the alias follows focus", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
   const api = h.context.window.AISystem6WindowInstances;
@@ -111,7 +116,7 @@ nodeTest("two Reader instances keep their own document and the alias follows foc
 });
 
 nodeTest("a closed key window hands its state back", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
   await h.run(`window.AISystem6WindowManager.openWindow("reader")`);
@@ -125,7 +130,7 @@ nodeTest("a closed key window hands its state back", async () => {
 
 // --- (c) executing: the main instance stays the only writer (§3.6) -----------
 nodeTest("the second instance holds no write surface and takes no pen", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
   await h.run(`window.AISystem6WindowManager.openWindow("reader")`);
@@ -155,7 +160,7 @@ function readWriteRequiredActionNames() {
 
 // --- (d) the full round-trip: a session restores both reader windows --------
 nodeTest("a session restores both reader instances, each rebuilt and stamped", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
   const api = h.context.window.AISystem6WindowInstances;

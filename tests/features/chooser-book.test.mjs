@@ -6,21 +6,21 @@
 // switch, because that is what keeps outside agents off the desk.
 //
 // The window moved whole into TypeScript (stack plan P3):
-// packages/desk-islands/src/windows/chooser/. features/chooser-book.js is now
+// apps/desktop/app/windows/windows/chooser/. features/chooser-book.js is now
 // the installer; this contract loads the islands bundle, installs the window
 // and drives the API the desk calls, exactly as before.
 
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { windowEntryScript } from "../helpers/desk-source.mjs";
 
 const test = createFeatureTest("chooser-book");
 const installer = read("apps/desktop/app/features/chooser-book.js");
-const runtimeSource = read("app/islands/desk-runtime.js");
-const islandsSource = read("app/islands/desk-islands.js");
+const islandsSource = await windowEntryScript("app/windows/index.js");
 // Chooser window markup behaviour is proven by createAppBootVm below — do not
-// re-read packages/desk-islands/src/windows/chooser for lane-1 pins.
+// re-read apps/desktop/app/windows/windows/chooser for lane-1 pins.
 
 function fakeDocument() {
   return {
@@ -42,8 +42,7 @@ function fakeDocument() {
 function load(storage, { executor, surface } = {}) {
   const calls = [];
   // A window is the global object in a browser; make the sandbox behave the
-  // same so the bundle's `AISystem6Preact` reference resolves after the runtime
-  // installs it.
+  // same.
   const sandbox = {};
   sandbox.window = sandbox;
   sandbox.document = fakeDocument();
@@ -64,7 +63,6 @@ function load(storage, { executor, surface } = {}) {
   if (surface) sandbox.AISystem6McpSurface = surface;
   vm.createContext(sandbox)
 installTrBridge(sandbox);;
-  vm.runInContext(runtimeSource, sandbox);
   vm.runInContext(islandsSource, sandbox);
   sandbox.AISystem6DeskIslands.installChooserWindow();
   return { book: sandbox.AISystem6ChooserBook, calls };
@@ -138,7 +136,7 @@ test.assertIncludes(
 {
   const guestTools = read("apps/desktop/app/features/guest-tools.js");
   test.assertIncludes(guestTools, "checkProjectMount(name, args, guest);", "the page checks the project mount before a tool runs");
-  test.assertIncludes(guestTools, "result.projects.filter((entry) => mounted.has(entry.projectId))", "list_projects shows a limited guest only its projects");
+  test.assertMatches(guestTools, /\.filter\(.*=>\s*mounted\.has\(/, "list_projects shows a limited guest only its projects");
 }
 {
   const routes = read("apps/server/server/routes/mcp.js");
@@ -156,7 +154,7 @@ test.assertIncludes(read("apps/server/server/agent-executor.js"), "activity: gue
   test.assertIncludes(executor, "activity: () => state.activity.slice()", "the page exposes the calls to Chooser");
 }
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   await vmw.run("windowRegistry.chooser.lazy.ensure()").catch(() => {});
   await vmw.run('window.AISystem6WindowManager.openWindow("chooser")').catch(() => {});

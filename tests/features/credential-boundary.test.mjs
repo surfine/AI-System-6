@@ -1,5 +1,4 @@
-import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createRequire } from "node:module";
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
@@ -32,43 +31,33 @@ function storage(initial = {}) {
   };
 }
 
-const cloudStart = app.indexOf("let cloudConfig = null;");
-const cloudEnd = app.indexOf("function getLocalModelRequestName()");
-test.assert(cloudStart >= 0 && cloudEnd > cloudStart, "cloud credential helpers have a testable boundary");
-const cloudHelpers = app.slice(cloudStart, cloudEnd);
-const localStorage = storage({
-  "ai-system6-cloud-config": JSON.stringify({
-    provider: "deepseek",
-    model: "deepseek-v4-flash",
-    active: true,
-    apiKey: "legacy-secret",
-  }),
-});
+// The real credential helpers, on the booted desk, over the desk's own
+// localStorage and a tab-scoped sessionStorage that this contract can read.
 const sessionStorage = storage();
-const context = vm.createContext({
-  localStorage,
-  sessionStorage,
-  document: { documentElement: { dataset: {} } },
-  window: {},
-})
-installTrBridge(context);;
-vm.runInContext(
-  `${cloudHelpers}
-  window.cloudCredentialTest = {
-    loadCloudConfig,
-    saveCloudConfig,
-    cloudCredentialReady,
-    cloudCredentialMode,
-    cloudCredentialTransportFields,
-    consumeLegacyKeyMigration: consumeCloudLegacyKeyMigration,
-    getRuntimeKey: () => cloudRuntimeApiKey,
-    setRuntimeKey: setCloudRuntimeApiKey,
-    setSharedAvailable: setPublicSharedCloudAvailable,
-    getConfig: () => cloudConfig,
-    setConfig: (value) => { cloudConfig = value; },
-  };`,
-  context
-);
+const desk = await createAppBoot({ sessionStorage });
+await desk.settleBoot();
+const localStorage = {
+  value: (key) => desk.storageMap.get(key),
+};
+desk.storageMap.set("ai-system6-cloud-config", JSON.stringify({
+  provider: "deepseek",
+  model: "deepseek-v4-flash",
+  active: true,
+  apiKey: "legacy-secret",
+}));
+const credentialTest = {
+  loadCloudConfig: () => JSON.parse(desk.run("JSON.stringify(loadCloudConfig())")),
+  saveCloudConfig: () => desk.run("saveCloudConfig()"),
+  cloudCredentialReady: () => desk.run("cloudCredentialReady()"),
+  cloudCredentialMode: () => desk.run("cloudCredentialMode()"),
+  cloudCredentialTransportFields: () => JSON.parse(desk.run("JSON.stringify(cloudCredentialTransportFields())")),
+  consumeLegacyKeyMigration: () => desk.run("consumeCloudLegacyKeyMigration()"),
+  getRuntimeKey: () => desk.run("cloudRuntimeApiKey"),
+  setRuntimeKey: (value) => desk.run(`setCloudRuntimeApiKey(${JSON.stringify(value)})`),
+  setSharedAvailable: (value) => desk.run(`setPublicSharedCloudAvailable(${JSON.stringify(value)})`),
+  setConfig: (value) => desk.run(`assignCloudConfig(${JSON.stringify(value)})`),
+};
+const context = { window: { cloudCredentialTest: credentialTest }, document: desk.document };
 
 const migrated = context.window.cloudCredentialTest.loadCloudConfig();
 test.assert(!migrated.apiKey, "a legacy key is removed from the browser cloud config");

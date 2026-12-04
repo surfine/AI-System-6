@@ -3,6 +3,7 @@
 // and stays temporary; sources keep flowing through Reader, so snippets are
 // never treated as evidence.
 
+import "../helpers/desk-source.mjs"; // first: it and the harness import each other
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("web-search-answer");

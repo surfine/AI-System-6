@@ -10,15 +10,13 @@
 
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
-import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
+import { installDeskStateBridge, runDeskModules } from "../helpers/desk-state-bridge.mjs";
 import { webcrypto } from "node:crypto";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("project-cd-async");
-const source = read("app/features/export-import.js");
 
-function makeHarness({ revisionFails = false, commitFails = false, saveArtifactFails = false } = {}) {
+async function makeHarness({ revisionFails = false, commitFails = false, saveArtifactFails = false } = {}) {
   const state = {
     status: "",
     revisionCalls: [],
@@ -96,15 +94,15 @@ installTrBridge(context);;
       },
     },
   };
+  // The desk's own setter for the one binding the burn path moves.
+  context.assignSelectedProjectCdItemId = (value) => { context.selectedProjectCdItemId = value; };
   installDeskStateBridge(context);
-  // export-import.js keeps its names private behind a wrapper; this world
-  // reaches the burn path's internals, so it evaluates the module unwrapped.
-  vm.runInContext(unwrapSeamModule(source), context);
+  await runDeskModules(context, ["app/features/export-import.ts"]);
   return { context, state };
 }
 
 {
-  const { context, state } = makeHarness();
+  const { context, state } = await makeHarness();
   const item = await context.addProjectCdItem("# H", "Doc", {
     sourceDocumentId: "doc-9",
     sourceKind: "markdown",
@@ -122,7 +120,7 @@ installTrBridge(context);;
 }
 
 {
-  const { context, state } = makeHarness({ revisionFails: true });
+  const { context, state } = await makeHarness({ revisionFails: true });
   const item = await context.addProjectCdItem("# H", "Doc");
   test.assert(item === null, "a failed pre-burn revision returns null");
   test.assert(context.projectCdItems.length === 0, "a failed pre-burn revision writes nothing to the CD");
@@ -132,7 +130,7 @@ installTrBridge(context);;
 {
   // downloadMarkdown is a pure download: it must not create a CD item and
   // must not claim an export.
-  const { context, state } = makeHarness();
+  const { context, state } = await makeHarness();
   context.downloadMarkdown("# H", "Doc");
   test.assert(context.projectCdItems.length === 0, "downloadMarkdown never writes to the Project CD");
   test.assert(state.status.startsWith("downloaded_markdown_only"), "downloadMarkdown reports a download only");
@@ -146,12 +144,12 @@ installTrBridge(context);;
 {
   // Combined download+burn: the burn runs first and must succeed before the
   // download happens or the combined success status is shown.
-  const failHarness = makeHarness({ revisionFails: true });
+  const failHarness = await makeHarness({ revisionFails: true });
   const failed = await failHarness.context.window.AISystem6ExportImport.downloadMarkdownAndBurnToProjectCd("# H", "Doc");
   test.assert(failed === false, "a failed burn in the combined path returns false");
   test.assert(failHarness.state.linkClicked === false, "a failed burn never downloads the file");
 
-  const okHarness = makeHarness();
+  const okHarness = await makeHarness();
   const succeeded = await okHarness.context.window.AISystem6ExportImport.downloadMarkdownAndBurnToProjectCd("# H", "Doc");
   test.assert(succeeded === true, "a successful combined path returns true");
   test.assert(okHarness.state.linkClicked === true, "a successful combined path downloads the file");
@@ -161,7 +159,7 @@ installTrBridge(context);;
 {
   // [lane-honesty] downloadMarkdown must not claim "downloaded" when the
   // artifact save itself failed.
-  const { context, state } = makeHarness({ saveArtifactFails: true });
+  const { context, state } = await makeHarness({ saveArtifactFails: true });
   context.downloadMarkdown("# H", "Doc");
   test.assert(state.linkClicked === false, "a failed save never fires the download link");
   test.assert(!state.status.startsWith("downloaded_markdown_only"), "a failed save is not reported as a download");
@@ -172,7 +170,7 @@ installTrBridge(context);;
   // [lane-honesty] The combined download+burn path: the burn can succeed
   // while the download step fails. The status must distinguish that from a
   // full success, and the return value must reflect the download outcome.
-  const { context, state } = makeHarness({ saveArtifactFails: true });
+  const { context, state } = await makeHarness({ saveArtifactFails: true });
   const result = await context.window.AISystem6ExportImport.downloadMarkdownAndBurnToProjectCd("# H", "Doc");
   test.assert(context.projectCdItems.length === 1, "the burn itself still lands even when the download fails");
   test.assert(result === false, "a failed download in the combined path returns false");

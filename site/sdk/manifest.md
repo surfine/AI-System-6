@@ -60,6 +60,6 @@ it before it creates any window, and checks it when it pins the app.
 ## Capabilities
 
 `state`, `files`, `receipts`, `intents`, `snapshot`, `model`, `windows`,
-`appearance`, `access`, `wake`, `services`, `context`. List only what the
+`appearance`, `access`, `wake`, `services`, `context`, `media`. List only what the
 window uses; anything else answers `not-permitted`. The desk may grant a
 subset (`welcome.capabilities` says which).

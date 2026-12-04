@@ -3,6 +3,7 @@
 // the built bundle, assets, and license files are committed, so this script
 // only runs when the engine is upgraded. Without the clone, the committed
 // artifacts are the source of truth and this script exits without work.
+import { sourceExists } from "./lib/desk-source.mjs";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -34,8 +35,8 @@ const forbiddenModules = [
   "tileSetSnowURI.ts",
 ];
 
-if (!existsSync(join(upstreamRoot, "src", "simulation.js"))) {
-  if (existsSync(outputFile)) {
+if (!sourceExists(join(upstreamRoot, "src", "simulation.js"))) {
+  if (sourceExists(outputFile)) {
     console.log("micropolis vendor: no external/micropolisjs clone; committed bundle stays as-is.");
     process.exit(0);
   }

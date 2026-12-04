@@ -1,4 +1,5 @@
 import { lstatSync, readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
 
 import { createFeatureTest, root } from "../helpers/feature-test-harness.mjs";
@@ -15,7 +16,7 @@ function present(relativePath) {
 }
 
 function readRoot(relativePath) {
-  return readFileSync(join(root, relativePath), "utf8");
+  return readSource(join(root, relativePath), "utf8");
 }
 
 // These were all owners in an earlier flat layout or local scratch locations
@@ -56,7 +57,7 @@ for (const relativePath of retiredRootEntries) {
 
 for (const relativePath of [
   "apps/desktop/index.html",
-  "apps/desktop/app.js",
+  "apps/desktop/app.ts", // the desk entry module (app.js before the TypeScript conversion)
   "apps/desktop/styles.css",
   "apps/desktop/app",
   "apps/desktop/assets",

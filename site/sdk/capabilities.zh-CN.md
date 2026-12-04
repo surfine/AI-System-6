@@ -1,5 +1,5 @@
 <!-- canonical-source: packages/app-kit/sdk/capabilities.md -->
-<!-- source-sha256: 8910a8089e41d8ac7279f472f676fae2630f25640199483c61214fda583a25c4 -->
+<!-- source-sha256: c82a3682b0348849b832e79412bd49c29d1c44b8770e035731df63a03e2a02d1 -->
 
 > 英文版为准；本说明仅供人类参考。
 
@@ -23,6 +23,7 @@
 | `access` | `access.session`、`access.verify` | 见下 |
 | `wake` | 无方法：窗口在前景时桌面保持屏幕常亮 | 见下 |
 | `model` | `model.request`、`model.cancel`（保留，目前回 `unavailable`） | [服务](services.md) |
+| `media` | `media.snapshot`、`media.beat`、`media.command`；事件 `media.changed` | 见下 |
 
 ## 窗口
 
@@ -45,3 +46,12 @@
 ## 常亮
 
 列出 `wake` 的窗口在作者面前时保持屏幕常亮（游戏、阅读器）。由桌面持有与释放，app 不需调用任何方法。
+
+## 媒体
+
+桌面只有一个音乐播放器，就是 Soundscape 的。`<audio>` 元素由桌面持有，所以窗口关掉后音乐会继续播放。列出 `media` 的窗口操作这个播放器，自己不播放任何东西。
+
+- `media.snapshot → { playing, title, artist, position, duration, volume, muted, shuffle, repeat, queue, saved, … }` 是目前的状态。
+- `media.beat → { playing, energy, bass, mid, high, beat, bpm, color }` 是节拍分析，用来画画面。每一帧最多问一次。
+- `media.command { action, … } → { ok, snapshot }` 送出指令，例如 `toggle-play`、`next`、`seek { position }`、`set-volume { level }`。
+- 播放有变化时，事件 `media.changed` 会带来新的状态。

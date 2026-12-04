@@ -12,15 +12,18 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("preview-anchor");
 
 const markdown = read("app/core/markdown.js");
 const writingFlow = read("app/features/writing-flow.js");
 
-const context = vm.createContext({ window: {}, globalThis: {} })
-installTrBridge(context);;
-vm.runInContext(markdown, context);
+// The real markdown, strings and desk-globals modules, run in one world; the
+// rest of the desk is not needed to read the map.
+const context = vm.createContext({ window: {} });
+installTrBridge(context);
+vm.runInContext(await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/core/strings.ts", "app/core/markdown.ts"]), context);
 
 // --- The map -------------------------------------------------------------
 
@@ -100,8 +103,8 @@ test.assertMatches(
   "a preview the writer did not scroll returns the caret untouched",
 );
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     projects.length = 0;
@@ -142,16 +145,19 @@ test.assertMatches(
 test.assertIncludes(writingFlow, "enterPreviewAtCaret(config.input, config.preview)", "Question Sheet / Outline / Section Drafts anchor going in");
 test.assertIncludes(writingFlow, "leavePreviewToCaret(config.input, config.preview)", "and coming back");
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     window.AISystem6WindowManager.openWindow("reviewDesk");
     window.__previewCalls = [];
-    const priorEnter = enterPreviewAtCaret;
-    const priorLeave = leavePreviewToCaret;
-    enterPreviewAtCaret = (input, preview) => { window.__previewCalls.push(["enter", input === reviewDeskBodyInput, preview === reviewDeskPreviewEl]); priorEnter?.(input, preview); };
-    leavePreviewToCaret = (input, preview) => { window.__previewCalls.push(["leave", input === reviewDeskBodyInput, preview === reviewDeskPreviewEl]); priorLeave?.(input, preview); };
+    // enterPreviewAtCaret / leavePreviewToCaret are imported by the window
+    // module, so the place to listen is the one WeakMap they both keep the
+    // anchor in: set() is the anchor going in, delete() is the way back.
+    const priorSet = previewAnchorState.set.bind(previewAnchorState);
+    const priorDelete = previewAnchorState.delete.bind(previewAnchorState);
+    previewAnchorState.set = (preview, state) => { window.__previewCalls.push(["enter", true, preview === reviewDeskPreviewEl]); return priorSet(preview, state); };
+    previewAnchorState.delete = (preview) => { window.__previewCalls.push(["leave", true, preview === reviewDeskPreviewEl]); return priorDelete(preview); };
     if (typeof toggleReviewDeskPreview === "function") {
       toggleReviewDeskPreview(true);
       toggleReviewDeskPreview(false);
@@ -162,8 +168,8 @@ test.assertIncludes(writingFlow, "leavePreviewToCaret(config.input, config.previ
       enterPreviewAtCaret(reviewDeskBodyInput, reviewDeskPreviewEl);
       leavePreviewToCaret(reviewDeskBodyInput, reviewDeskPreviewEl);
     }
-    enterPreviewAtCaret = priorEnter;
-    leavePreviewToCaret = priorLeave;
+    previewAnchorState.set = priorSet;
+    previewAnchorState.delete = priorDelete;
   `);
   for (let turn = 0; turn < 40; turn += 1) await Promise.resolve();
   test.assert(
@@ -178,16 +184,18 @@ test.assertIncludes(writingFlow, "leavePreviewToCaret(config.input, config.previ
 {
   // The reading view follows the caret; Grain and Listen are other views and
   // do not. Driven through the installed editor and the real lightroom markup.
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   const data = JSON.parse(await vmw.run(`(async () => {
     await AISystem6LazyLoader.ensureQuickDraftModule();
     window.AISystem6WindowManager.openWindow("quickDraft");
     window.AISystem6WindowManager.openWindow("lightroom");
     window.__anchorCalls = [];
-    enterPreviewAtCaret = (input, preview) => { window.__anchorCalls.push(["enter", !!input, !!preview]); return true; };
-    leavePreviewToCaret = (input, preview) => { window.__anchorCalls.push(["leave", !!input, !!preview]); return true; };
+    const priorSet = previewAnchorState.set.bind(previewAnchorState);
+    const priorDelete = previewAnchorState.delete.bind(previewAnchorState);
+    previewAnchorState.set = (preview, state) => { window.__anchorCalls.push(["enter", true, !!preview]); return priorSet(preview, state); };
+    previewAnchorState.delete = (preview) => { window.__anchorCalls.push(["leave", true, !!preview]); return priorDelete(preview); };
     closeLightroomWindow = () => {};
     setQuickDraftDisplayMode("read");
     const entered = window.__anchorCalls.slice();

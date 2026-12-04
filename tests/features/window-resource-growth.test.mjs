@@ -3,11 +3,11 @@
 // registered per open and never released.
 
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("window-resource-growth");
 
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 const run = (code) => vmw.run(code);
 // Let the boot steps run before the cycles. They load lazy modules of their
 // own (the alarm clock's one-second check), and a resource that belongs to

@@ -6,6 +6,7 @@
 // layout-property motion, arbitrary layering, placeholder copy, and sketchy
 // decorative SVG tells.
 
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,11 +14,11 @@ import { fileURLToPath } from "node:url";
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const budgetPath = "tooling/design-budget.json";
 const fidelityContractPath = "tooling/classic-platinum-fidelity-contract.json";
-const budget = JSON.parse(readFileSync(join(root, budgetPath), "utf8"));
+const budget = JSON.parse(readSource(join(root, budgetPath), "utf8"));
 const failures = [];
 let fidelityContract = null;
 try {
-  fidelityContract = JSON.parse(readFileSync(join(root, fidelityContractPath), "utf8"));
+  fidelityContract = JSON.parse(readSource(join(root, fidelityContractPath), "utf8"));
 } catch (error) {
   failures.push(`${fidelityContractPath} is unreadable: ${error.message}`);
 }
@@ -32,7 +33,7 @@ function fail(message) {
 }
 
 function walk(dir, acc = []) {
-  if (!existsSync(dir)) return acc;
+  if (!sourceExists(dir)) return acc;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const abs = join(dir, entry.name);
     if (entry.isDirectory()) {
@@ -59,7 +60,7 @@ const cssFiles = sourceFiles.filter((abs) => abs.endsWith(".css"));
 const allSourceFiles = sourceFiles.map((abs) => ({
   abs,
   rel: relative(root, abs),
-  text: readFileSync(abs, "utf8"),
+  text: readSource(abs, "utf8"),
 }));
 const cssSourceFiles = allSourceFiles.filter((file) => file.rel.endsWith(".css"));
 
@@ -82,7 +83,7 @@ function validateClassicPlatinumContract() {
     fail(`${fidelityContractPath} schemaVersion must be 1`);
   }
   const canonicalSource = String(fidelityContract.canonicalSource || "");
-  if (!canonicalSource || !existsSync(join(root, canonicalSource))) {
+  if (!canonicalSource || !sourceExists(join(root, canonicalSource))) {
     fail(`${fidelityContractPath} canonicalSource must name an existing document`);
   }
   for (const principle of ["productFirst", "smoothClassicSvg", "noPixelMode", "noWholeUiScale", "chromeRealMachineFirst"]) {
@@ -92,8 +93,8 @@ function validateClassicPlatinumContract() {
   }
   // C3: system chrome is judged by real-machine pixels; the prose rule must
   // stay in the canonical document the contract names.
-  if (canonicalSource && existsSync(join(root, canonicalSource))
-    && !readFileSync(join(root, canonicalSource), "utf8").includes("System chrome is the exception")) {
+  if (canonicalSource && sourceExists(join(root, canonicalSource))
+    && !readSource(join(root, canonicalSource), "utf8").includes("System chrome is the exception")) {
     fail(`${canonicalSource} must keep the system-chrome real-machine-first rule (C3)`);
   }
   if (JSON.stringify(fidelityContract.states?.priority) !== JSON.stringify(requiredPriority)) {

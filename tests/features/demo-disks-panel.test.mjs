@@ -16,7 +16,7 @@
 // same act as opening a disk: the list must not fetch thirty-five manuscripts
 // to draw thirty-five names.
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { SHARED_DISKS } from "../../tooling/lib/project-disk-integrity.mjs";
 
 const test = createFeatureTest("demo-disks-panel");
@@ -197,7 +197,7 @@ test.assertIncludes(actions, '"open-demo-disks-readme":"shared"', "说明文件�
 //    throws on a duplicate id, and the throw happens at the top of the eager
 //    bundle, so a colliding command takes the rest of the boot down with it
 //    rather than greying one menu row.
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 const lazyCommand = vmw.run('AISystem6Runtime.getLazyCommand("open-demo-disks")');
 test.assert(
   !!lazyCommand && typeof lazyCommand.ensure === "function",

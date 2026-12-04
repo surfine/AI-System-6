@@ -9,7 +9,7 @@
 // only the transaction, which is where "the disk" is observed.
 
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("project-cd-burn-race");
 
@@ -90,7 +90,7 @@ async function waitForRevision(vmw) {
 }
 
 async function bootDesk(cdItems = "") {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot({ stubbableExports: true });
   vmw.run(seedDesk(cdItems));
   await vmw.settleBoot();
   return vmw;

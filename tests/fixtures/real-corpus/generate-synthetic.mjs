@@ -13,6 +13,7 @@
 import vm from "node:vm";
 import AdmZip from "adm-zip";
 import { readFileSync, writeFileSync } from "node:fs";
+import { readSource } from "../../helpers/desk-source.mjs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadScripts, makeContext } from "../clioworks-s11/vm-context.mjs";
@@ -98,7 +99,7 @@ async function buildCommentsDocx(ctx) {
 }
 
 function buildPptx() {
-  const src = new AdmZip(readFileSync(join(root, "tests/fixtures/clioworks-s11/slides-objects-s11.pptx")));
+  const src = new AdmZip(readSource(join(root, "tests/fixtures/clioworks-s11/slides-objects-s11.pptx")));
   const entries = new Map(src.getEntries().map((e) => [e.entryName, e.getData()]));
   const text = (n) => entries.get(n).toString("utf8");
   const put = (n, d) => entries.set(n, Buffer.isBuffer(d) ? d : Buffer.from(d, "utf8"));

@@ -2,6 +2,7 @@
 // declarative micro-voxel recipes. No external art, network input, canvas
 // package, or non-deterministic input participates in this build.
 
+import { sourceExists } from "./lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import { deflateSync } from "node:zlib";
 import { existsSync } from "node:fs";
@@ -1779,7 +1780,7 @@ await writeAsset("provenance.json", `${JSON.stringify(provenance, null, 2)}\n`);
   // A fresh public clone has no internal/ tree and the public gate forbids
   // creating one; these previews are maintainer evidence, so they are only
   // written where that evidence directory already exists.
-  const writesEvidence = existsSync(evidenceDir);
+  const writesEvidence = sourceExists(evidenceDir);
   const slotOf = new Map(sprites.map((frame, slot) => [frame.id, slot]));
   const northPixels = northPixelBuffer;
   const previewCols = 26;

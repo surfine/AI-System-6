@@ -93,9 +93,9 @@ function png(width = CARD_WIDTH, height = CARD_HEIGHT, padTo = 0) {
   return new Uint8Array(Buffer.concat(parts));
 }
 
-const post = (env, code, body, { lang = "en", ip = "203.0.113.7", rate = cache() } = {}) =>
+const post = (env, code, body, { lang = "en", ip = "203.0.113.7", rate = cache(), style = null } = {}) =>
   createShare({
-    request: new Request(`${ORIGIN}/api/cmf/share?outfit=${encodeURIComponent(code)}&lang=${lang}`, {
+    request: new Request(`${ORIGIN}/api/cmf/share?outfit=${encodeURIComponent(code)}&lang=${lang}${style === null ? "" : `&style=${encodeURIComponent(style)}`}`, {
       method: "POST",
       headers: { "Content-Type": "image/png", "CF-Connecting-IP": ip },
       body,
@@ -148,6 +148,24 @@ assert(!isCardPng(png(CARD_WIDTH, CARD_HEIGHT, CARD_MAX_BYTES)), "a card over 2 
   assert(bare.status === 201 && !env.CMF_SHARES.objects.has(`s/${id}.png`), "a share without a card still gets a link");
   await post(env, FULL, png());
   assert(env.CMF_SHARES.objects.has(`s/${id}.png`), "and the first card to arrive later becomes its card");
+}
+{
+  // The card the sharer chose is the preview: each of the desk's appearances is its own link and card.
+  const env = { CMF_SHARES: bucket() };
+  const aqua = await (await post(env, FULL, png(), { style: "aqua" })).json();
+  const dewCard = png();
+  dewCard[dewCard.length - 20] ^= 0xff;
+  const dew = await (await post(env, FULL, dewCard, { style: "liquid-glass" })).json();
+  assert(aqua.id !== dew.id && aqua.id !== (await outfitId(FULL)), "the same outfit in two card styles gets two links, neither the unstyled one");
+  assert(aqua.id === (await outfitId(FULL, 8, "aqua|en")), "a styled id hashes the outfit with its style and language");
+  const stored = env.CMF_SHARES.objects.get(`s/${dew.id}.png`).bytes;
+  assert(Buffer.compare(Buffer.from(stored), Buffer.from(dewCard)) === 0, "each style keeps the card that was drawn in it");
+  const record = JSON.parse(new TextDecoder().decode(env.CMF_SHARES.objects.get(`s/${aqua.id}.json`).bytes));
+  assert(record.style === "aqua" && Object.keys(record).sort().join() === "card,code,created,description,lang,style,title,v", "a styled record names its style and nothing about the sharer");
+  const again = await (await post(env, FULL, dewCard, { style: "aqua" })).json();
+  assert(again.id === aqua.id, "sharing the same outfit in the same style answers the same link");
+  assert((await post(env, FULL, png(), { style: "windows-95" })).status === 400, "a style that is not one of the desk's twelve is refused (400)");
+  assert((await post(env, FULL, png(), { style: "" })).status === 400, "so is an empty style");
 }
 {
   // A different outfit whose short id collides takes a longer id instead of the other's place.

@@ -2,13 +2,14 @@
 // expose the existing vertical rail; constrained windows project that same
 // state into a compact stack menu without adding another chrome row.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import "../helpers/desk-source.mjs"; // first: it and the harness import each other
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("tdi-document-stack");
 const projectDisk = read("app/features/project-disk.js");
-const docMap = read("packages/desk-islands/src/windows/doc-map/window.ts");
-const timeMachine = read("packages/desk-islands/src/windows/time-machine/window.ts");
+const docMap = read("apps/desktop/app/windows/windows/doc-map/window.ts");
+const timeMachine = read("apps/desktop/app/windows/windows/time-machine/window.ts");
 const index = read("index.html");
 const styles = read("styles/20-reader-docmap.css");
 const timeMachineStyles = read("styles/22-time-machine.css");
@@ -16,19 +17,38 @@ const foundation = read("styles/00-foundation.css");
 const liquid = read("styles/70-liquid-glass.css");
 const appJs = read("app.js");
 const wireup = read("app/core/wireup.js");
-const islands = read("packages/desk-islands/src/islands/tdi-document-stack.tsx");
-const islandsIndex = read("packages/desk-islands/src/index.ts");
+const islands = read("apps/desktop/app/windows/islands/tdi-document-stack.tsx");
+const islandMounts = read("apps/desktop/app/windows/island-mounts.ts");
 
-test.assertIncludes(projectDisk, "function renderTdiDocumentStack(container, tabs, options = {})", "one renderer owns the compact document stack");
+// The compact stack and its dismissal, on the booted desk: the one renderer
+// (window.AISystem6TdiRail.renderCompactStack) fills a window's stack host with
+// one <details> menu; an outside press and Escape close it, a press inside does not.
+{
+  const desk = await createAppBoot();
+  await desk.settleBoot();
+  const tabs = '[{ id: "a", title: "First" }, { id: "b", title: "Second" }]';
+  desk.run(`AISystem6TdiRail.renderCompactStack(document.getElementById("reader-tabs"), ${tabs}, { activeId: "a" })`);
+  await desk.settleBoot();
+  const stacks = () => desk.run('document.querySelectorAll(".tdi-document-stack").length');
+  const open = () => desk.run('document.querySelectorAll(".tdi-document-stack[open]").length');
+  test.assert(stacks() === 1, "one renderer owns the compact document stack");
+  const host = desk.run('document.querySelector(\'[data-tdi-stack-for="reader-tabs"]\')');
+  desk.run('document.querySelector(".tdi-document-stack").setAttribute("open", "")');
+  desk.document.dispatchEvent({ type: "pointerdown", target: desk.run('document.querySelector(".tdi-document-stack summary") || document.querySelector(".tdi-document-stack")') });
+  test.assert(open() === 1, "a press inside an open document stack leaves it open");
+  desk.document.dispatchEvent({ type: "pointerdown", target: desk.document.body });
+  test.assert(open() === 0, "clicking outside dismisses an open document stack");
+  desk.run('document.querySelector(".tdi-document-stack").setAttribute("open", "")');
+  desk.document.dispatchEvent({ type: "keydown", key: "Escape", target: desk.document.body, preventDefault() {} });
+  test.assert(open() === 0 && !!host, "Escape dismisses an open document stack");
+}
 test.assertIncludes(projectDisk, "renderTdiDocumentStack(container, visibleTabs, options);", "the compact stack is a projection of every shared TDI tab strip");
 test.assertIncludes(projectDisk, "visibleTabs.length <= 1", "a single document still collapses the wide navigation rail");
 test.assertIncludes(projectDisk, "const shouldHide = !visibleTabs.length", "compact chrome remains available to identify a single document");
 test.assertIncludes(projectDisk, 'paintDeskIsland("tdiDocumentStack"', "the compact stack's rows are drawn by the tdiDocumentStack island");
 test.assertIncludes(projectDisk, "if (visibleTabs.length > 1) ensureTdiDocumentStackDismissal()", "multi-document stacks still register outside-click and Escape dismissal");
-test.assertIncludes(projectDisk, 'if (!details.contains(event.target)) details.removeAttribute("open")', "clicking outside dismisses an open document stack");
-test.assertIncludes(projectDisk, 'if (event.key !== "Escape") return', "Escape dismisses an open document stack");
 
-test.assertIncludes(islandsIndex, "tdiDocumentStack:", "the desk-islands bundle exports the compact stack island");
+test.assertIncludes(islandMounts, "tdiDocumentStack:", "the island mounts offer the compact stack island");
 test.assertIncludes(islands, "export function TdiDocumentStack", "one Preact component draws the compact stack");
 test.assertIncludes(islands, 'class="tdi-stack-summary tdi-stack-single"', "a single compact document uses a passive identity state");
 test.assertIncludes(islands, 'aria-current="page"', "assistive technology still receives the active single-document context");
@@ -80,7 +100,7 @@ test.assertIncludes(index, '<h2 id="docmap-title" data-i18n="docmap">DocMap</h2>
 // statically. Boot the desk, overwrite the cells the way a language change
 // does, and read back what each window draws (ticket 2 §1a).
 {
-  const app = createAppBootVm();
+  const app = await createAppBoot();
   await app.settleBoot();
   const seed = (id) => app.run(`(() => {
     const el = document.querySelector("#${id}");

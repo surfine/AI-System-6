@@ -8,11 +8,10 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("text-compose");
 const source = read("app/core/text-compose.js");
-const layersSource = read("app/core/adjustment-layers.js");
-const protectedSource = read("app/core/protected-ranges.js");
 
 test.assertNotIncludes(source, "document.", "text-compose never touches the DOM");
 test.assertNotIncludes(source, "activeProjectQuickDraft", "text-compose never touches the draft record");
@@ -31,9 +30,7 @@ test.assertNotIncludes(source, "restoreProtectedRanges(", "text-compose never re
 
 const context = vm.createContext({ window: {} })
 installTrBridge(context);;
-vm.runInContext(layersSource, context);
-vm.runInContext(protectedSource, context);
-vm.runInContext(source, context);
+vm.runInContext(await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/core/adjustment-layers.ts", "app/core/protected-ranges.ts", "app/core/text-compose.ts"]), context);
 
 const SOURCE = "第一段开头。\n\n第二段有一句要保护的判断：\n这句话不许动。\n\n第三段结尾。";
 const PROTECTED = [{ start: 4, end: 4 }];

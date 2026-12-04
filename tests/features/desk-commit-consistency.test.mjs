@@ -8,7 +8,7 @@
 // and the cross-window spec, where two same-origin pages share one database.
 
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("desk-commit-consistency");
 
@@ -30,6 +30,35 @@ const seedDesk = `
   renderPipeline = function noopRenderPipeline() {};
   renderDocuments = function noopRenderDocuments() {};
   renderProjectDisks = function noopRenderProjectDisks() {};
+  // persistDeskState is an import inside the state stores, so the fixture
+  // stands in one level lower, at the storage port's one transaction call:
+  // window.__portWrite decides what the write does, and a write it throws
+  // from is a save the disk refused (persistDeskState answers false).
+  window.__portWrite = async () => {};
+  window.__disk = new Map();
+  window.AISystem6StoragePort = Object.assign({}, window.AISystem6StoragePort, {
+    // As in the real transaction, each operation decides its put from the
+    // frozen plan against what the disk holds when the write opens; the hook
+    // then holds, refuses or completes that write, and only a completed write
+    // reaches the disk.
+    mutateBatch: async (ops, options) => {
+      const decided = ops.map((op) => [op, op.decide?.(window.__disk.get(op.store + ":" + op.key))]);
+      await window.__portWrite(ops, options, decided);
+      decided.forEach(([op, decision]) => {
+        if (decision && "put" in decision) window.__disk.set(op.store + ":" + op.key, structuredClone(decision.put));
+        else if (decision) window.__disk.delete(op.store + ":" + op.key);
+      });
+    },
+  });
+  // The derived index is a follow-up of a commit, not part of it. Boot's
+  // maintenance pass asks it to rebuild the seeded disk and does not catch
+  // the refusal this storage-less desk gives (desktop-maintenance.ts); the
+  // rebuild still runs, its refusal is only kept from ending the process.
+  const derivedIndexQueue = window.AISystem6DerivedIndexQueue;
+  window.AISystem6DerivedIndexQueue = Object.freeze({
+    ...derivedIndexQueue,
+    rebuildProject: (...args) => Promise.resolve(derivedIndexQueue.rebuildProject(...args)).catch(() => false),
+  });
   window.AISystem6WriteLease = Object.assign({}, window.AISystem6WriteLease, {
     isReadOnly: () => false,
     canMutate: () => true,
@@ -41,7 +70,7 @@ const seedDesk = `
 // The record feed (applyDeskRecordChanges) is private to persistence-status.js;
 // its one door is the "desk-records" message another window broadcasts on the
 // live-progress channel. A BroadcastChannel stand-in lets a test be that window.
-function bootDesk() {
+async function bootDesk() {
   const channels = [];
   class FakeBroadcastChannel {
     constructor() { this.listeners = []; channels.push(this); }
@@ -49,7 +78,7 @@ function bootDesk() {
     postMessage() {}
     close() {}
   }
-  const vmw = createAppBootVm({ BroadcastChannel: FakeBroadcastChannel });
+  const vmw = await createAppBoot({ stubbableExports: true, BroadcastChannel: FakeBroadcastChannel });
   vmw.deliver = async (message) => {
     channels.forEach((channel) => channel.listeners.forEach((listener) => listener({ data: { from: "another-window", ...message } })));
     await new Promise((resolve) => setTimeout(resolve, 25));
@@ -75,19 +104,18 @@ function deferredSource(name) {
 
 // An earlier failed commit never erases a later commit that succeeds.
 {
-  const vmw = bootDesk();
+  const vmw = await bootDesk();
   const outcome = await vmw.run(`
     (async () => {
       ${deferredSource("firstGate")}
       ${deferredSource("secondGate")}
       let call = 0;
       let diskTitle = "";
-      persistDeskState = async () => {
+      window.__portWrite = async () => {
         const n = ++call;
         await (n === 1 ? firstGate.promise : secondGate.promise);
-        if (n === 1) return false;
+        if (n === 1) throw new Error("the disk refused the write");
         diskTitle = projects[0].title;
-        return true;
       };
       const stores = window.AISystem6StateStores;
       const a = stores.projects.commit((draft) => { draft.projects[0].title = "A"; })
@@ -114,12 +142,12 @@ function deferredSource(name) {
 
 // A failed commit puts back only its own records.
 {
-  const vmw = bootDesk();
+  const vmw = await bootDesk();
   const outcome = await vmw.run(`
     (async () => {
       ${deferredSource("writeOpened")}
       ${deferredSource("release")}
-      persistDeskState = async () => { writeOpened.resolve(); await release.promise; return false; };
+      window.__portWrite = async () => { writeOpened.resolve(); await release.promise; throw new Error("the disk refused the write"); };
       const commit = window.AISystem6StateStores.projects.commit((draft) => {
         draft.chatFiles.unshift({ id: "failed-file", projectId: "p1", type: "text", body: "must not survive" });
       }).then(() => ({ ok: true }), (error) => ({ code: error.code }));
@@ -145,12 +173,12 @@ function deferredSource(name) {
 
 // A keystroke during the write stays on the desk instead of being rolled back.
 {
-  const vmw = bootDesk();
+  const vmw = await bootDesk();
   const outcome = await vmw.run(`
     (async () => {
       ${deferredSource("writeOpened")}
       ${deferredSource("release")}
-      persistDeskState = async () => { writeOpened.resolve(); await release.promise; return true; };
+      window.__portWrite = async () => { writeOpened.resolve(); await release.promise; };
       const commit = window.AISystem6StateStores.writing.commit((draft) => {
         draft.projects[0].questionSheet = "COMMITTED";
       });
@@ -159,17 +187,13 @@ function deferredSource(name) {
       release.resolve();
       const result = await commit;
       let nextWrite = null;
-      // The next save runs the module's own persist step (private to
-      // persistence-status.js), so what it writes is read at the transaction:
-      // the put each project operation would store.
-      window.AISystem6StoragePort = Object.assign({}, window.AISystem6StoragePort, {
-        mutateBatch: async (ops) => {
-          ops.forEach((op) => {
-            const decision = op.decide(undefined);
-            if (decision && "put" in decision && decision.put.id === projects[0].id) nextWrite = decision.put.questionSheet;
-          });
-        },
-      });
+      // What the next save writes is read at the transaction: the put each
+      // project operation would store.
+      window.__portWrite = async (ops, options, decided) => {
+        decided.forEach(([op, decision]) => {
+          if (decision && "put" in decision && decision.put.id === projects[0].id) nextWrite = decision.put.questionSheet;
+        });
+      };
       await AISystem6DeskState.saveDeskState();
       return { ok: result.ok, onScreen: projects[0].questionSheet, nextWrite };
     })()
@@ -187,12 +211,13 @@ function deferredSource(name) {
 
 // A render failure after a committed save never rolls the record back.
 {
-  const vmw = bootDesk();
+  const vmw = await bootDesk();
   const outcome = await vmw.run(`
     (async () => {
       let disk = null;
-      persistDeskState = async () => { disk = projects[0].title; return true; };
-      renderPipeline = () => { throw new Error("injected render failure"); };
+      window.__portWrite = async () => { disk = projects[0].title; };
+      // The repaint after a committed save goes through the Writing Flow.
+      window.AISystem6WritingFlow = { ...window.AISystem6WritingFlow, renderPipeline: () => { throw new Error("injected render failure"); } };
       const result = await window.AISystem6StateStores.writing.commit((draft) => {
         draft.projects[0].title = "saved";
       }).then(() => ({ ok: true }), (error) => ({ code: error.code, message: String(error.message) }));
@@ -212,10 +237,10 @@ function deferredSource(name) {
 
 // A commit keeps the project object every caller already holds.
 {
-  const vmw = bootDesk();
+  const vmw = await bootDesk();
   const outcome = await vmw.run(`
     (async () => {
-      persistDeskState = async () => true;
+      window.__portWrite = async () => {};
       const held = getActiveProject();
       await window.AISystem6StateStores.writing.commit((draft) => {
         draft.projects[0].title = "changed";
@@ -291,7 +316,7 @@ function seedRecord({ body, saved }) {
 
 // An announced delete keeps a record with unsaved edits, and records why.
 {
-  const vmw = bootDesk();
+  const vmw = await bootDesk();
   // Boot finishes loading the (empty) stored desk before the record is seeded,
   // or it would replace the seeded record while the notice is being applied.
   await vmw.settleBoot();
@@ -312,7 +337,7 @@ function seedRecord({ body, saved }) {
 
 // An announced delete removes a clean record.
 {
-  const vmw = bootDesk();
+  const vmw = await bootDesk();
   // Boot finishes loading the (empty) stored desk before the record is seeded,
   // or it would replace the seeded record while the notice is being applied.
   await vmw.settleBoot();
@@ -332,7 +357,7 @@ function seedRecord({ body, saved }) {
 
 // A late delete for a record that is back on the store is an update.
 {
-  const vmw = bootDesk();
+  const vmw = await bootDesk();
   // Boot finishes loading the (empty) stored desk before the record is seeded,
   // or it would replace the seeded record while the notice is being applied.
   await vmw.settleBoot();
@@ -348,7 +373,7 @@ function seedRecord({ body, saved }) {
 
 // A save carrying a base may not re-create a record the store deleted.
 {
-  const vmw = bootDesk();
+  const vmw = await bootDesk();
   await vmw.settleBoot();
   vmw.run(seedDesk);
   // The compare-and-set rule is private to persistence-status.js; it is asked
@@ -383,7 +408,7 @@ function seedRecord({ body, saved }) {
 
 // The mirror hint never assigns another window's text onto the record.
 {
-  const vmw = bootDesk();
+  const vmw = await bootDesk();
   await vmw.settleBoot();
   vmw.run(seedDesk);
   vmw.run(`
@@ -401,17 +426,17 @@ function seedRecord({ body, saved }) {
 
 // A receipt is never edited before the commit that persists it is confirmed.
 {
-  const vmw = bootDesk();
+  const vmw = await bootDesk();
   const outcome = await vmw.run(`
     (async () => {
-      persistDeskState = async () => true;
+      window.__portWrite = async () => {};
       const created = await window.AISystem6RunReceipts.createReceipt({
         projectId: "p1",
         sourceAppId: "reviewDesk",
         intent: "review",
       });
       // The save is refused from here on.
-      persistDeskState = async () => false;
+      window.__portWrite = async () => { throw new Error("the disk refused the write"); };
       const before = JSON.stringify(window.AISystem6RunReceipts.getReceipt(created.receiptId).runReceipt);
       const finished = await window.AISystem6RunReceipts.finishReceipt(created.receiptId, { status: "completed" });
       const after = JSON.stringify(window.AISystem6RunReceipts.getReceipt(created.receiptId).runReceipt);
@@ -442,7 +467,7 @@ function seedRecord({ body, saved }) {
 // This case used to assert only the second half, on the day nothing was
 // trusted; it now pins the boundary between the two.
 {
-  const vmw = bootDesk();
+  const vmw = await bootDesk();
   const outcome = await vmw.run(`
     (() => {
       chatFiles.push({ id: "unmarked", projectId: "p1", type: "text", name: "Unmarked.md", body: "first", folderId: null });

@@ -11,8 +11,8 @@ import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 
 import { createFeatureTest, read, windowRegistryRecords } from "../helpers/feature-test-harness.mjs";
 import { lazyRuntimePaths } from "../../tooling/runtime-manifest.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
-import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
+import { compileDesk, installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
 
 const test = createFeatureTest("stickies");
 
@@ -31,9 +31,9 @@ const zh = read("app/data/translations-zh.js");
 // ---- One lazy window, eager data --------------------------------------------
 test.assert(lazyRuntimePaths.includes("app/features/stickies.js"), "the window is a lazy module");
 test.assert(!lazyRuntimePaths.includes("app/features/todo-da.js") && !lazyRuntimePaths.includes("app/features/hold-that-thought.js"), "the two old windows are gone, not hidden");
-test.assertIncludes(config, '"app/islands/desk-islands.js", "app/core/application-shell.js", "app/features/stickies.js"], false, ["styles.stickies.css"]', "one loader brings the islands bundle in first, then the module, and its sheet");
+test.assertIncludes(config, '"app/windows/index.js", "app/core/application-shell.js", "app/features/stickies.js"], false, ["styles.stickies.css"]', "one loader brings the islands bundle in first, then the module, and its sheet");
 test.assertIncludes(persistence, "    stickies: deskStickies,\n    stickiesMigrated,", "stickies ride the desk settings");
-test.assertIncludes(persistence, "if (Array.isArray(settings.stickies)) deskStickies = settings.stickies;", "and come back on every boot, unconditionally");
+test.assertMatches(persistence, /if \(Array\.isArray\(settings\.stickies\)\) assignDeskStickies\(\s*settings\.stickies\);/, "and come back on every boot, unconditionally");
 test.assertIncludes(persistence, "    notePadPages,", "the old Note Pad key is still written as it was, for one version");
 test.assertIncludes(persistence, "    todoDaItems,", "and so is the old To Do key");
 test.assertNotMatches(heldPlace, /localStorage\.(setItem|removeItem)/, "the held-thought keys are read, never rewritten or removed");
@@ -43,8 +43,8 @@ test.assert(!windowRegistryRecords().holdThought, "Hold That Thought's window be
 
 // ---- The old commands land in the right view --------------------------------
 test.assertIncludes(source, '"open-todo-da": { handler: () => openStickies("next")', "To Do opens Stickies at Next");
-test.assertMatches(accessories, /\["open-note-pad",\(\)=>\s*(?:window\.AISystem6LazyLoader\.)?ensureTodoDaModule\(\)\.then\(\(\)=>openStickies\("notes"\)\)\]/, "Note Pad opens Stickies at Notes");
-test.assertMatches(actions, /"open-hold-thought": async \(\) => \{ await (?:window\.AISystem6LazyLoader\.)?ensureTodoDaModule\(\); await openStickies\("held"\); \}/, "Held Thoughts opens the Held view");
+test.assertMatches(accessories, /\["open-note-pad",\(\)=>\s*(?:window\.AISystem6LazyLoader\.)?ensureTodoDaModule\(\)\.then\(\(\)=>(?:window\.)?openStickies\("notes"\)\)\]/, "Note Pad opens Stickies at Notes");
+test.assertMatches(actions, /"open-hold-thought": async \(\) => \{ await (?:window\.AISystem6LazyLoader\.)?ensureTodoDaModule\(\); await (?:window\.)?openStickies\("held"\); \}/, "Held Thoughts opens the Held view");
 // A line sent to the Note Pad becoming a note sticky is executed further down ("Note Pad → Stickies on
 // a desk that has not loaded Stickies yet"), on a desk that has not loaded the module.
 test.assertIncludes(actions, '"undo": () => window.AISystem6Stickies?.undo() ||', "⌘Z asks Stickies before the Finder and the text field");
@@ -59,7 +59,7 @@ test.assertIncludes(read("app/core/desktop-runtime.js"), 'item.originalType === 
 // loader (which brings the islands bundle in first), the desk state is seeded
 // the way a restored session would be, and the installed names are called
 // across the VM boundary -- JSON for every value that crosses.
-const app = createAppBootVm();
+const app = await createAppBoot();
 await app.settleBoot();
 // The desk has not restored its settings yet (the harness has no IndexedDB):
 // the migration must not run against an empty desk, which is the guard the
@@ -121,7 +121,10 @@ const stored = JSON.parse(app.run("JSON.stringify(deskStickies)"));
 const normalized = JSON.parse(app.run(`JSON.stringify(${JSON.stringify(stored)}.map(normalizeSticky))`));
 const back = normalized.find((sticky) => sticky.id === "in2");
 test.assert(back.pin.x === 400 && back.pin.y === 120 && back.pin.collapsed === true, "a pin survives the trip through the desk settings");
-test.assertMatches(persistence, /deskStickies\.some\(\(sticky\) => sticky\.pin\)\) (?:window\.AISystem6LazyLoader\.)?ensureTodoDaModule\(\)\.then\(\(\) => window\.AISystem6Stickies\?\.boot\(\)\);/, "and a pinned desk brings the module in at boot to put them back");
+test.assertMatches(persistence, /const bootStickiesModule = \(\) => (?:window\.AISystem6LazyLoader\.)?ensureTodoDaModule\(\)\.then\(\(\) => window\.AISystem6Stickies\?\.boot\(\)\);\n\s*if \(deskStickies\.some\(\(sticky\) => sticky\.pin\) \|\| [^\n]*\) bootStickiesModule\(\);/, "and a pinned desk brings the module in at boot to put them back");
+// The one-time copy of the old piles does not hold boot up: it waits for the
+// ready desk (R1), where boot.js runs it.
+test.assertMatches(persistence, /else if \(!stickiesMigrated\) window\.AISystem6StickiesAfterBoot = bootStickiesModule;/, "an unmigrated desk without pins copies its old piles once the desk is ready, not during boot");
 app.run("findSticky('in2').pin = null");
 test.assert(JSON.parse(app.run(`JSON.stringify(normalizeSticky(${JSON.stringify({ ...back, pin: null })}).pin)`)) === null, "unpinned stays unpinned");
 const parked = JSON.parse(app.run("JSON.stringify(clampStickyPosition(-50, 3, { width: 200, height: 150 }, { width: 1280, height: 800, top: 20 }))"));
@@ -132,11 +135,11 @@ test.assert(parked.x === 0 && parked.y === 20, "a sticky cannot be parked under 
   // On a phone nothing floats: a pinned sticky stays in the window, and on a desk wide enough it floats.
   const host = () => app.document.getElementById("desk-stickies");
   const floating = () => (host()?.querySelectorAll(".desk-sticky") || []).length;
-  app.run("deskStickies = [normalizeSticky({ id: 'fl1', text: 'floats on a desk', kind: 'note', pin: { x: 300, y: 120, collapsed: false } })]; isNarrowViewport = () => false; renderDeskStickies();");
+  app.run("deskStickies = [normalizeSticky({ id: 'fl1', text: 'floats on a desk', kind: 'note', pin: { x: 300, y: 120, collapsed: false } })]; window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }); renderDeskStickies();");
   test.assert(floating() === 1 && host().hidden === false, "on a wide desk a pinned sticky floats over the desk");
-  app.run("isNarrowViewport = () => true; renderDeskStickies();");
+  app.run("window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} }); renderDeskStickies();");
   test.assert(floating() === 0 && host().hidden === true && app.run("deskStickies[0].pin !== null"), "on a phone nothing floats; the sticky keeps its pin and stays in the window");
-  app.run("isNarrowViewport = () => false; renderDeskStickies();");
+  app.run("window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }); renderDeskStickies();");
   test.assert(floating() === 1, "and it floats again when the desk is wide");
 }
 {
@@ -169,7 +172,7 @@ const held = vm.createContext({
   HTMLTextAreaElement,
   deskPersistenceWritable: true,
   Date,
-  window: { AISystem6WindowManager: heldManager },
+  window: { AISystem6WindowManager: heldManager, openStickies: async (view, id) => { calls.push(`open:${view}:${id}`); } },
   AISystem6WindowManager: heldManager,
   localStorage: { getItem: () => null },
   document: {
@@ -191,7 +194,7 @@ installTrBridge(held);;
 held.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof held[key] === "function" ? held[key] : async () => undefined) });
 held.window.AISystem6LazyLoader = held.AISystem6LazyLoader;
 installDeskStateBridge(held);
-vm.runInContext(heldPlace, held);
+vm.runInContext(await compileDesk(["app/core/held-place.ts"]), held, { filename: "held-place.js" });
 await vm.runInContext("holdThatThought()", held);
 const caught = JSON.parse(vm.runInContext("JSON.stringify(deskStickies)", held));
 test.assert(caught.length === 1 && caught[0].kind === "held", "⌥⌘N lands one held sticky");
@@ -206,7 +209,7 @@ test.assert(vm.runInContext("deskStickies.length", held) === 1, "a second press 
 // add(). Reading window.AISystem6Stickies before the load finished found
 // nothing, so the first line sent to the Note Pad in a session was dropped.
 {
-  const fresh = createAppBootVm();
+  const fresh = await createAppBoot();
   await fresh.settleBoot();
   fresh.run("deskPersistenceWritable = true; stickiesMigrated = true; deskStickies = [];");
   test.assert(fresh.run("window.AISystem6Stickies === undefined"), "a fresh desk has not loaded Stickies");

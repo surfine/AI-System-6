@@ -1,5 +1,5 @@
 import vm from "node:vm";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read, exists } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("big-sur-icon-assets");
@@ -10,7 +10,7 @@ test.assert(art.dir === "big-sur" && art.ext === "png" && art.appearances.join()
 // The compact hint now lives in the TypeScript window. Run the window through
 // the desk's real lazy loader and call the installed helper; strip the build
 // cache stamp, which is environment data rather than the era's art decision.
-const labApp = createAppBootVm();
+const labApp = await createAppBoot();
 await labApp.settleBoot();
 await labApp.run("AISystem6LazyLoader.ensureThemeLabModule()");
 const compactHintSource = labApp.run("window.AISystem6ThemeLabInternals.compactHintSource");

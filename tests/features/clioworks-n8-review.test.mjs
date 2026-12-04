@@ -22,12 +22,20 @@
 // the loader's order, the translations, the stylesheet), the way the N14
 // contract treats its windoid.
 import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read, codeOnly } from "../helpers/feature-test-harness.mjs";
-import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
+import { compileDesk, installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
 import { loadScripts, makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { loadDeskScripts } from "../helpers/quire-editor-vm.mjs";
 
 const test = createFeatureTest("clioworks-n8-review");
+
+// The real desk modules, compiled once: their desk imports are the world's own globals.
+const deskModules = {
+  "word-diff": await compileDesk(["app/core/word-diff.ts"]),
+  "markdown-editor": await compileDesk(["app/core/markdown-editor.ts"]),
+  "roundtrip-review": await compileDesk(["app/features/roundtrip-review.ts"]),
+};
 
 // --- context A: the desk — engine, word-diff, editor, the N8 module -----------
 
@@ -86,10 +94,10 @@ function makeDeskContext() {
 installTrBridge(context);;
   installDeskStateBridge(context);
   vm.runInContext(read("app/vendor/clioworks-v3/manuscript-roundtrip.js"), context, { filename: "engine" });
-  vm.runInContext(read("app/core/word-diff.js"), context, { filename: "word-diff" });
+  vm.runInContext(deskModules["word-diff"], context, { filename: "word-diff" });
   // markdown-editor.js has no top-level statements; it contributes mdeApply.
-  vm.runInContext(read("app/core/markdown-editor.js"), context, { filename: "markdown-editor" });
-  vm.runInContext(read("app/features/roundtrip-review.js"), context, { filename: "roundtrip-review" });
+  vm.runInContext(deskModules["markdown-editor"], context, { filename: "markdown-editor" });
+  vm.runInContext(deskModules["roundtrip-review"], context, { filename: "roundtrip-review" });
   return { context, paper, execInserts, statusNotes, saves, project };
 }
 
@@ -401,7 +409,7 @@ markedContext.self = markedContext;
 markedContext.window = markedContext;
 vm.runInContext(read("app/vendor/marked.umd.js"), markedContext);
 const wordCtx = makeContext();
-loadScripts(wordCtx, ["app/features/word-export.js"]);
+await loadDeskScripts(wordCtx, ["app/features/word-export.js"], loadScripts);
 const wordApi = wordCtx.AISystem6WordExport;
 const manuscriptWithReply = "第一段原文，一字未动。\n\n我改过的第二段。\n\n第三段原文，同样未动。";
 const lexed = vm.runInContext(`marked.lexer(${JSON.stringify(manuscriptWithReply)}, { gfm: true, breaks: false })`, markedContext);

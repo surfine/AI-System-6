@@ -16,7 +16,7 @@
 //   5. the window is built by its module, not shipped in index.html, and owns
 //      its buttons' availability.
 //
-// The window is TypeScript now (packages/desk-islands/src/windows/rebuild-flow/
+// The window is TypeScript now (apps/desktop/app/windows/windows/rebuild-flow/
 // window.ts), installed when Writing Flow loads. It is run, not read: the desk
 // boots in the VM, Writing Flow's own lazy loader brings in the Preact runtime
 // and the TypeScript bundle, and the contract drives the names the desk calls
@@ -26,8 +26,8 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("rebuild-flow");
 
-const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-const app = createAppBootVm();
+const { createAppBoot } = await import("../helpers/app-boot.mjs");
+const app = await createAppBoot();
 await app.settleBoot();
 app.run(`
   projects.length = 0;
@@ -233,7 +233,7 @@ test.assert(
 
 const index = read("apps/desktop/index.html");
 const writingFlow = read("apps/desktop/app/features/writing-flow.js");
-const islandsIndex = read("packages/desk-islands/src/index.ts");
+const islandsIndex = read("apps/desktop/app/windows/index.ts");
 const config = read("apps/desktop/app/core/config.js");
 test.assertNotIncludes(index, 'data-window="rebuildFlow"', "the window is not shipped in index.html");
 // Window construction is already asserted above via the booted Writing Flow.
@@ -249,7 +249,7 @@ test.assertMatches(
 );
 test.assertIncludes(
   config,
-  '"app/islands/desk-islands.js",\n  "app/features/writing-flow.js",',
+  '"app/windows/index.js",\n  "app/features/writing-flow.js",',
   "Writing Flow's lazy loader brings the TypeScript bundle in before the route",
 );
 test.assertNotIncludes(config, '"app/features/rebuild-flow.js"', "the classic module is gone from the loader");
@@ -267,15 +267,25 @@ test.assert(
   run('!!document.querySelector(\'[data-window="rebuildFlow"] .select-wrap #rebuild-flow-source-kind\')'),
   "the source is chosen with the System 6 select harness",
 );
+// setStatus is an import inside the Rebuild module; what the writer reads is
+// the desk's status line, so the test records every text written there.
+run(`(() => {
+  const line = document.querySelector("#status");
+  const text = Object.getOwnPropertyDescriptor(line, "textContent");
+  Object.defineProperty(line, "textContent", {
+    configurable: true,
+    get: text.get,
+    set(value) { window.__statusLog?.push(String(value)); text.set.call(this, value); },
+  });
+})()`);
 {
   const statuses = run(`(() => {
     const out = [];
-    const prior = setStatus;
-    setStatus = (msg) => out.push(String(msg));
+    window.__statusLog = out;
     Object.assign(rebuildFlowState(), { text: "short", phase: "idle", drafted: null, selected: -1, sections: [] });
     renderRebuildFlow();
     handInRebuildFlow();
-    setStatus = prior;
+    window.__statusLog = null;
     return out;
   })()`);
   test.assert(
@@ -294,11 +304,10 @@ test.assert(
   })`);
   const saw = run(`(() => {
     const out = [];
-    const priorStatus = setStatus;
-    setStatus = (msg) => out.push(String(msg));
+    window.__statusLog = out;
     const pending = handInRebuildFlow();
     pending?.catch?.(() => {});
-    setStatus = priorStatus;
+    window.__statusLog = null;
     return out;
   })()`);
   test.assert(
@@ -309,11 +318,10 @@ test.assert(
 {
   const statuses = run(`(() => {
     const out = [];
-    const prior = setStatus;
-    setStatus = (msg) => out.push(String(msg));
+    window.__statusLog = out;
     Object.assign(rebuildFlowState(), { phase: "split", selected: -1, sections: [] });
     mergeRebuildSection();
-    setStatus = prior;
+    window.__statusLog = null;
     return out;
   })()`);
   test.assert(
@@ -371,8 +379,8 @@ test.assertIncludes(
 // The window's empty note is one view: its three lines are the shared
 // next-step copy, drawn where the sections will appear.
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run("openRebuildFlow()");
   for (let turn = 0; turn < 220; turn += 1) await Promise.resolve();

@@ -21,7 +21,7 @@ const net = require("node:net");
 const { isPrivateAddress } = require("./reader.js");
 const { isPublicDeployment } = require("./runtime-profile.js");
 const { subscriptionCliBaseUrl, subscriptionCliKind } = require("./subscription-cli.js");
-const { ANTHROPIC_BASE_URL, isAnthropicUrl } = require("./anthropic-messages.js");
+const { ANTHROPIC_BASE_URL, ANTHROPIC_DEFAULT_MODEL, isAnthropicUrl } = require("./anthropic-messages.js");
 const { localProxyRoute } = require("./lib/proxy-route.js");
 
 const DEEPSEEK_API_KEY_DEFAULT = process.env.DEEPSEEK_API_KEY || "";
@@ -60,9 +60,9 @@ function resolveCloudBaseUrl(requestedBaseUrl) {
   if (!requested) return trustedCloudBaseUrl;
   const normalized = normalizeCloudBaseUrl(requested);
   if (normalized === trustedCloudBaseUrl) return normalized;
-  // Anthropic's Messages API is the one other named provider, and only on the
-  // writer's own Mac: the public deployment keeps its single DeepSeek target.
-  if (normalized === ANTHROPIC_BASE_URL && !isPublicDeployment) return normalized;
+  // Anthropic's Messages API is the one other named provider: on the writer's
+  // own Mac, or on the public deployment when the owner made it the shared one.
+  if (normalized === ANTHROPIC_BASE_URL && (!isPublicDeployment || sharedCloudProvider() === "anthropic")) return normalized;
   if (!allowCustomCloudEndpoints) return trustedCloudBaseUrl;
   return normalized;
 }
@@ -88,7 +88,7 @@ async function resolveCloudTarget(requestedBaseUrl) {
   // too: there the name may resolve to a poisoned or fake-ip answer, so the
   // address is not pinned. Without a proxy it is pinned like any endpoint.
   if (isAnthropicUrl(requestedBaseUrl)) {
-    if (isPublicDeployment) throw cloudEndpointError("Anthropic is only available in the local app.");
+    if (isPublicDeployment && sharedCloudProvider() !== "anthropic") throw cloudEndpointError("Anthropic is only available in the local app.");
     if (await localProxyRoute(ANTHROPIC_BASE_URL, isPrivateAddress)) {
       return { baseUrl: ANTHROPIC_BASE_URL, address: "", family: 0 };
     }
@@ -163,14 +163,57 @@ function isTrustedDeepSeekCredentialTarget(provider, targetBaseUrl) {
 }
 
 /**
- * The writer's own Anthropic key may only leave this Mac for Anthropic.
+ * Which provider answers the public site's shared allowance. Two tracks, one
+ * switch: AI_SYSTEM6_SHARED_CLOUD_PROVIDER=anthropic|deepseek picks one, and
+ * when it is unset the owner's ANTHROPIC_API_KEY selects Anthropic, otherwise
+ * DeepSeek (the OpenAI-compatible track). Both keys may stay set; switching
+ * back is a change of this one variable and a restart. Read per call, so the
+ * server's environment is the only state. Empty off the public deployment.
+ *
+ * @returns {"anthropic" | "deepseek" | ""}
+ */
+function sharedCloudProvider() {
+  return isPublicDeployment ? sharedCloudProviderFromEnv() : "";
+}
+
+/**
+ * The same choice without the deployment gate, for the budget module.
+ *
+ * @returns {"anthropic" | "deepseek" | ""}
+ */
+function sharedCloudProviderFromEnv() {
+  const anthropicKey = String(process.env.ANTHROPIC_API_KEY || "").trim();
+  const deepseekKey = String(process.env.DEEPSEEK_API_KEY || "").trim();
+  const chosen = String(process.env.AI_SYSTEM6_SHARED_CLOUD_PROVIDER || "").trim().toLowerCase();
+  if (chosen === "anthropic") return anthropicKey ? "anthropic" : "";
+  if (chosen === "deepseek") return deepseekKey ? "deepseek" : "";
+  if (anthropicKey) return "anthropic";
+  return deepseekKey ? "deepseek" : "";
+}
+
+/**
+ * The Claude model the shared Anthropic track answers with:
+ * AI_SYSTEM6_SHARED_CLOUD_MODEL when it names a claude- id, else the adapter's
+ * default. The browser's model choice does not apply to the shared track.
+ *
+ * @returns {string}
+ */
+function sharedAnthropicModel() {
+  const chosen = String(process.env.AI_SYSTEM6_SHARED_CLOUD_MODEL || "").trim();
+  return /^claude-[a-z0-9-]+$/.test(chosen) ? chosen : ANTHROPIC_DEFAULT_MODEL;
+}
+
+/**
+ * The writer's own Anthropic key may only leave this Mac for Anthropic; on the
+ * public deployment the owner's key leaves only on the shared Anthropic track.
  *
  * @param {string} provider
  * @param {string} targetBaseUrl
  * @returns {boolean}
  */
 function isTrustedAnthropicCredentialTarget(provider, targetBaseUrl) {
-  if (isPublicDeployment || String(provider || "").trim().toLowerCase() !== "anthropic") return false;
+  if (String(provider || "").trim().toLowerCase() !== "anthropic") return false;
+  if (isPublicDeployment && sharedCloudProvider() !== "anthropic") return false;
   try {
     return normalizeCloudBaseUrl(targetBaseUrl) === ANTHROPIC_BASE_URL;
   } catch {
@@ -325,4 +368,7 @@ module.exports = {
   resolveCloudTarget,
   isTrustedDeepSeekCredentialTarget,
   isTrustedAnthropicCredentialTarget,
+  sharedAnthropicModel,
+  sharedCloudProvider,
+  sharedCloudProviderFromEnv,
 };

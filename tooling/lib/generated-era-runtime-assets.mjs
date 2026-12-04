@@ -1,3 +1,4 @@
+import { readSource, sourceExists } from "./desk-source.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -69,11 +70,16 @@ export const THEME_STANDALONE_PNG_PATHS = Object.freeze([
 
 const moduleDirectory = dirname(fileURLToPath(import.meta.url));
 
+function readCompletionEras(repositoryRoot) {
+  return JSON.parse(readFileSync(join(repositoryRoot, "apps/desktop/assets/themes/completion-icon-extension.json"), "utf8")).eras;
+}
+
 export function generatedEraCompatibilityManifestReport(repositoryRoot = resolve(moduleDirectory, "../..")) {
+  const completion = readCompletionEras(repositoryRoot);
   return GENERATED_COMPATIBILITY_MANIFEST_ERAS.map((eraId) => {
     const themeRoot = join(repositoryRoot, "apps/desktop/assets/themes", eraId);
     const manifestPath = join(themeRoot, `${eraId}-icon-manifest.json`);
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    const manifest = JSON.parse(readSource(manifestPath, "utf8"));
     const entries = Object.entries(manifest);
     const tiers = new Set();
     const files = [];
@@ -83,7 +89,7 @@ export function generatedEraCompatibilityManifestReport(repositoryRoot = resolve
       if (!match) throw new Error(`${eraId}/${iconId}: compatibility manifest path is not a same-object PNG tier: ${relativePath}`);
       tiers.add(Number(match[1]));
       const absolutePath = join(themeRoot, relativePath);
-      if (!existsSync(absolutePath)) throw new Error(`${eraId}/${iconId}: compatibility asset is missing: ${relativePath}`);
+      if (!sourceExists(absolutePath)) throw new Error(`${eraId}/${iconId}: compatibility asset is missing: ${relativePath}`);
       files.push({
         iconId,
         relativePath: `assets/themes/${eraId}/${relativePath}`,
@@ -101,11 +107,13 @@ export function generatedEraCompatibilityManifestReport(repositoryRoot = resolve
       .filter((name) => name.endsWith(`-${tier}.png`))
       .sort();
     const manifestNames = files.map((entry) => entry.relativePath.split("/").at(-1)).sort();
-    const extensionNames = EXTENDED_ICON_IDS.map((id) => `${id}-${tier}.png`).sort();
-    const unexpectedNames = matchedNames.filter((name) => !manifestNames.includes(name) && !extensionNames.includes(name));
-    const missingNames = manifestNames.filter((name) => !matchedNames.includes(name));
+    const completionNames = Object.values(completion[eraId]?.icons || {})
+      .map((entry) => entry.sizes?.[tier]?.split("/").at(-1)).filter(Boolean);
+    const extensionNames = new Set([...EXTENDED_ICON_IDS.map((id) => `${id}-${tier}.png`), ...completionNames]);
+    const unexpectedNames = matchedNames.filter((name) => !manifestNames.includes(name) && !extensionNames.has(name));
+    const missingNames = [...manifestNames, ...completionNames].filter((name) => !matchedNames.includes(name));
     if (unexpectedNames.length || missingNames.length) {
-      throw new Error(`${eraId}: ${pattern} does not match the base manifest assets plus the application extensions`);
+      throw new Error(`${eraId}: ${pattern} does not match the base manifest assets and declared extensions`);
     }
 
     return {
@@ -135,19 +143,19 @@ export function generatedEraCompatibilityManifestReport(repositoryRoot = resolve
 const continuityCoverage = new Map();
 function nextstepCoverage(repositoryRoot) {
   if (!continuityCoverage.has(repositoryRoot)) {
-    const ledger = JSON.parse(readFileSync(join(repositoryRoot, "apps/desktop/assets/themes/icon-system-continuity.json"), "utf8"));
+    const ledger = JSON.parse(readSource(join(repositoryRoot, "apps/desktop/assets/themes/icon-system-continuity.json"), "utf8"));
     continuityCoverage.set(repositoryRoot, ledger.runtimeCoverageByEra?.nextstep || {});
   }
   return continuityCoverage.get(repositoryRoot);
 }
 
 export function themeLabPackagedAssetReport(repositoryRoot = resolve(moduleDirectory, "../..")) {
+  const completion = readCompletionEras(repositoryRoot);
   return THEME_LAB_PACKAGED_ERAS.map((eraId) => {
     const themeRoot = join(repositoryRoot, "apps/desktop/assets/themes", eraId);
     const familyPath = join(themeRoot, `${eraId}-icon-family.json`);
     const family = JSON.parse(readFileSync(familyPath, "utf8"));
-    const supplementPath = join(repositoryRoot, "apps/desktop/assets/themes/completion-icon-extension.json");
-    const supplement = JSON.parse(readFileSync(supplementPath, "utf8")).eras[eraId]?.icons || {};
+    const supplement = completion[eraId]?.icons || {};
     family.icons = { ...family.icons, ...supplement };
     // Big Sur's family is complete. NeXTSTEP's is partial by design, and which
     // objects own artwork is stated once, in the continuity ledger's
@@ -182,8 +190,8 @@ export function themeLabPackagedAssetReport(repositoryRoot = resolve(moduleDirec
         if (expectedNames.has(name)) continue;
         expectedNames.add(name);
         const absolutePath = join(themeRoot, relativePath);
-        if (!existsSync(absolutePath)) throw new Error(`${eraId}/${iconId}: Theme Lab asset is missing: ${relativePath}`);
-        const bytes = readFileSync(absolutePath);
+        if (!sourceExists(absolutePath)) throw new Error(`${eraId}/${iconId}: Theme Lab asset is missing: ${relativePath}`);
+        const bytes = readSource(absolutePath);
         files.push({
           iconId,
           relativePath: `assets/themes/${eraId}/${relativePath}`,
@@ -201,7 +209,7 @@ export function themeLabPackagedAssetReport(repositoryRoot = resolve(moduleDirec
       if (independentIds || !extensionId || expectedNames.has(name)) continue;
       expectedNames.add(name);
       const absolutePath = join(themeRoot, "icons", name);
-      const bytes = readFileSync(absolutePath);
+      const bytes = readSource(absolutePath);
       files.push({
         iconId: extensionId,
         relativePath: `assets/themes/${eraId}/icons/${name}`,
@@ -240,8 +248,8 @@ export function themeLabPackagedAssetReport(repositoryRoot = resolve(moduleDirec
 export function themeStandalonePackagedAssets(repositoryRoot = resolve(moduleDirectory, "../..")) {
   return THEME_STANDALONE_PNG_PATHS.map((packagePath) => {
     const absolutePath = join(repositoryRoot, packagePath);
-    if (!existsSync(absolutePath)) throw new Error(`Standalone theme PNG is missing: ${packagePath}`);
-    const bytes = readFileSync(absolutePath);
+    if (!sourceExists(absolutePath)) throw new Error(`Standalone theme PNG is missing: ${packagePath}`);
+    const bytes = readSource(absolutePath);
     return {
       packagePath,
       packagePattern: `${packagePath.slice(0, packagePath.lastIndexOf("/"))}/*.png`,

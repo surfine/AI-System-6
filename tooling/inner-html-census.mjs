@@ -39,11 +39,10 @@ function dirnameFile() {
 }
 
 const APP_ROOTS = ["apps/desktop/app", "apps/desktop/app.js"];
-// app/islands/ holds the generated, minified TypeScript bundles: their tagged
-// templates are compiled away, so every site reads as raw there. The windows
-// are counted at their sources instead (packages/desk-islands/src).
-const SKIP_DIRS = new Set(["vendor", "generated", "islands"]);
-const ISLAND_SOURCES = "packages/desk-islands/src";
+// The windows (apps/desktop/app/windows) are TypeScript and TSX: they are
+// collected on their own below, so the app/ walk skips them.
+const SKIP_DIRS = new Set(["vendor", "generated", "windows"]);
+const ISLAND_SOURCES = "apps/desktop/app/windows";
 
 function collectIslandSources(base, acc = []) {
   let entries;
@@ -77,7 +76,8 @@ function collectFiles(base, acc = []) {
     return acc;
   }
   for (const entry of entries) {
-    if (entry.name.endsWith(".js") && entry.isFile()) acc.push(join(basePath, entry.name));
+    // Desk modules are TypeScript now (.ts, read with types blanked below).
+    if ((entry.name.endsWith(".js") || (entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts"))) && entry.isFile()) acc.push(join(basePath, entry.name));
     else if (entry.isDirectory() && !SKIP_DIRS.has(entry.name)) collectFiles(join(basePath, entry.name), acc);
   }
   return acc;

@@ -6,20 +6,16 @@
 // is an explicit setting with per-request override — never an invisible
 // persona. Cultural premises are honest about their kind. Drives the REAL
 // lazy module.
-import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("reading-layers-r06");
-const source = read("app/features/reading-layers.js");
 
-const context = { console, String, Number, JSON, Math, Array, Object, Set, Error, Boolean, Promise, Date };
-context.globalThis = context; context.window = context;
-context.clioRunHash = (t) => "h";
-vm.createContext(context)
-installTrBridge(context);;
-vm.runInContext(source, context, { filename: "reading-layers.vm.js" });
-const api = context.window.AISystem6ReadingLayers;
+globalThis.window ??= globalThis;
+globalThis.clioRunHash = (t) => "h";
+installTrBridge(globalThis);
+await import("../../apps/desktop/app/features/reading-layers.ts");
+const api = globalThis.window.AISystem6ReadingLayers;
 test.assert(!!api && typeof api.buildLayers === "function" && typeof api.copyLayer === "function",
   "the layers module installs its full surface");
 

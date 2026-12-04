@@ -7,6 +7,7 @@ import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
@@ -83,7 +84,7 @@ const run = async () => {
   vm.runInContext(read("app/vendor/clioworks-v3/lectern-adapter.js"), context, { filename: "lectern-adapter.js" });
   test.assert(!!context.ClioWorksLecternAdapter, "the vendored Lectern adapter installs itself");
 
-  const original = readFileSync(resolveProjectPath(ORIGINAL));
+  const original = readSource(resolveProjectPath(ORIGINAL));
   const originalBytes = new Uint8Array(original.buffer.slice(original.byteOffset, original.byteOffset + original.byteLength));
   context.__originalBytes = originalBytes;
 
@@ -175,7 +176,7 @@ zout.close()
   test.assert(synthetic.status === 1 && synthetic.report?.status === "failed",
     "the kit's synthetic sentinel still guards only its own pre-made candidate layer");
   const kitPair = runGuard("tooling/clioworks-v4/ooxml_guard.py", ORIGINAL,
-    (() => { const p = join(dir, "kit-candidate.pptx"); writeFileSync(p, readFileSync(resolveProjectPath(`${FIXTURE_DIR}/creator-slides-edited.pptx`))); return p; })(),
+    (() => { const p = join(dir, "kit-candidate.pptx"); writeFileSync(p, readSource(resolveProjectPath(`${FIXTURE_DIR}/creator-slides-edited.pptx`))); return p; })(),
     "--contract", SYNTHETIC_CONTRACT);
   test.assert(kitPair.status === 0 && kitPair.report?.status === "passed",
     "the synthetic sentinel still passes on the kit's own pre-made candidate pair");

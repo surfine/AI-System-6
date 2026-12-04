@@ -18,6 +18,7 @@ import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createRequire } from "node:module";
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 import { lazyRuntimePaths } from "../../tooling/runtime-manifest.mjs";
 
 const require = createRequire(import.meta.url);
@@ -28,7 +29,7 @@ const test = createFeatureTest("word-export");
 
 // --- The two ends ------------------------------------------------------------
 
-const wordExportSource = read("app/features/word-export.js");
+const wordExportSource = await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/features/word-export.ts"]);
 
 function loadWordExport({ compression = true } = {}) {
   const context = vm.createContext({

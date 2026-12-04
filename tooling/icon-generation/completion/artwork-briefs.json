@@ -1,0 +1,1100 @@
+{
+  "schemaVersion": 1,
+  "source": "internal/agents/ICON-IMAGEGEN-HANDOFF-2-2026-12-01.zh-CN.md",
+  "masters": {
+    "size": 1254,
+    "alpha": "transparent",
+    "iconOccupancy": 0.86,
+    "memoryCardOccupancy": 0.8
+  },
+  "icons": {
+    "userApp": {
+      "batch": 1,
+      "role": "application",
+      "subject": "a third-party application package: a sturdy cardboard software box seen from three-quarters, lid slightly open, a plain colored floppy disk and a small folded manual peeking out, no printing and no brand marks on the box.",
+      "simplifiedSubject": "a simple software box with its lid slightly open and one floppy disk standing out of it.",
+      "accentHint": "warm gray"
+    },
+    "clipping": {
+      "batch": 1,
+      "role": "finder-file",
+      "subject": "a newspaper clipping: a small rectangle of off-white paper with one torn wavy edge and one cut straight edge, abstract dark text bars (no letters), held by a single red paper clip at the top.",
+      "simplifiedSubject": "one small paper clipping with a torn edge, three text bars and a red paper clip.",
+      "accentHint": "pale amber"
+    },
+    "themeLab": {
+      "batch": 1,
+      "role": "application",
+      "subject": "an appearance laboratory: a painter's palette with four color wells, a round glass beaker standing on it holding a swatch of gradient color, and a thin brush resting across the palette. Clearly about visual style and color, not chemistry.",
+      "simplifiedSubject": "a palette with four color dots and a small beaker in front of it.",
+      "accentHint": "soft violet"
+    },
+    "clioCode": {
+      "batch": 1,
+      "role": "application",
+      "subject": "a coding assistant: a small classic computer terminal screen with a blinking block cursor and two abstract code bars (angle-bracket shapes allowed, no letters), and a fountain pen nib resting against its base, linking it to the Clio writing family.",
+      "simplifiedSubject": "a rounded terminal screen with an angle-bracket shape and a block cursor.",
+      "accentHint": "deep teal"
+    },
+    "aaronBlog": {
+      "batch": 1,
+      "role": "application",
+      "subject": "tidal letters: a sealed letter envelope with a soft blue wave pattern along its lower edge, a small wax seal, and one stylized ocean wave curling over the top left corner. Reads as correspondence carried by the tide.",
+      "simplifiedSubject": "an envelope with a curling wave over one corner.",
+      "accentHint": "sea blue"
+    },
+    "wensiQuanyong": {
+      "batch": 1,
+      "role": "application",
+      "subject": "ideas welling up like a spring: a stone well basin with a gentle fountain of water rising from it, the water turning into three small paper sheets floating upward.",
+      "simplifiedSubject": "a small fountain whose water rises into three paper sheets.",
+      "accentHint": "fresh green"
+    },
+    "deskCalculator": {
+      "batch": 2,
+      "role": "accessory",
+      "subject": "a desk calculator: compact beige pocket calculator with a small dark display (no digits), a grid of rounded keys and one orange key.",
+      "simplifiedSubject": "a calculator with a dark display and a grid of keys, one key orange.",
+      "accentHint": "beige"
+    },
+    "deskAlarmClock": {
+      "batch": 2,
+      "role": "accessory",
+      "subject": "a classic twin-bell mechanical alarm clock with two brass bells on top, round face with simple hands (no numerals), small feet.",
+      "simplifiedSubject": "a twin-bell alarm clock with simple hands.",
+      "accentHint": "coral"
+    },
+    "deskNotePad": {
+      "batch": 2,
+      "role": "accessory",
+      "subject": "a small spiral-bound note pad with lined pale yellow pages, one page slightly lifted, a short pencil beside it.",
+      "simplifiedSubject": "a spiral note pad with a pencil beside it.",
+      "accentHint": "butter yellow"
+    },
+    "deskPuzzle": {
+      "batch": 2,
+      "role": "accessory",
+      "subject": "a sliding tile puzzle: a square tray with a 4 by 4 grid of numbered-looking tiles shown only as blank raised squares, one empty slot, one tile mid-slide.",
+      "simplifiedSubject": "a square tray of sliding tiles with one gap.",
+      "accentHint": "slate blue"
+    },
+    "deskTodo": {
+      "batch": 2,
+      "role": "accessory",
+      "subject": "a to-do checklist: a short paper card with three rows, each a checkbox and an abstract text bar, the first two boxes ticked with a bold check mark.",
+      "simplifiedSubject": "a card with three checkbox rows, two ticked.",
+      "accentHint": "mint"
+    },
+    "deskKeyCaps": {
+      "batch": 2,
+      "role": "accessory",
+      "subject": "Key Caps: a small slice of a vintage keyboard showing five or six sculpted beige keycaps in two rows, one key pressed down, no legends printed on the keys.",
+      "simplifiedSubject": "a few rounded keycaps in two rows, one pressed.",
+      "accentHint": "stone gray"
+    },
+    "deskMemoryCards": {
+      "batch": 2,
+      "role": "accessory",
+      "subject": "a memory matching game: two playing cards face up showing the same simple computer silhouette, and a third card face down with a patterned back, fanned slightly.",
+      "simplifiedSubject": "two face-up cards with matching pictures and one face-down card.",
+      "accentHint": "royal blue"
+    },
+    "deskTranslationPad": {
+      "batch": 2,
+      "role": "accessory",
+      "subject": "a translation pad: two overlapping index cards, the back one with abstract Latin-like bars and the front one with abstract brush-stroke bars, a curved double arrow between them. No real letters or characters.",
+      "simplifiedSubject": "two overlapping cards with a curved two-way arrow.",
+      "accentHint": "sky blue"
+    },
+    "deskStickies": {
+      "batch": 2,
+      "role": "accessory",
+      "subject": "three square sticky notes overlapping, yellow, pink and pale blue, the top one with its corner curling up.",
+      "simplifiedSubject": "three overlapping square sticky notes, top corner curling.",
+      "accentHint": "lemon"
+    },
+    "docMapFile": {
+      "batch": 3,
+      "role": "finder-file",
+      "subject": "a document page whose content is a small mind map: one central node connected by curved lines to four smaller nodes, on a page with a folded top-right corner.",
+      "simplifiedSubject": "a page with a folded corner showing a central node linked to four small nodes.",
+      "accentHint": "indigo"
+    },
+    "slidesFile": {
+      "batch": 3,
+      "role": "finder-file",
+      "subject": "a presentation document: a page with a folded corner showing a landscape slide frame with a title bar and a small bar chart, a second slide peeking behind it.",
+      "simplifiedSubject": "a folded-corner page with a landscape slide on it.",
+      "accentHint": "orange"
+    },
+    "chartFile": {
+      "batch": 3,
+      "role": "finder-file",
+      "subject": "a chart document: a page with a folded corner carrying a clean bar chart of four bars and a thin trend line.",
+      "simplifiedSubject": "a folded-corner page with four bars and a trend line.",
+      "accentHint": "green"
+    },
+    "coverFile": {
+      "batch": 3,
+      "role": "finder-file",
+      "subject": "a cover design document: a book or magazine cover proof with a large abstract image block and a bold title bar (no letters), under a thin sheet of glass with one soft reflection.",
+      "simplifiedSubject": "a cover proof with an image block and a title bar.",
+      "accentHint": "rose"
+    },
+    "diagramFile": {
+      "batch": 3,
+      "role": "finder-file",
+      "subject": "a diagram document: a folded-corner page with three boxes connected by arrows in a simple flow.",
+      "simplifiedSubject": "a folded-corner page with three boxes joined by arrows.",
+      "accentHint": "teal"
+    },
+    "memoryFile": {
+      "batch": 3,
+      "role": "finder-file",
+      "subject": "a project memory file: a small index-card box with tabbed cards standing in it, one card pulled up halfway.",
+      "simplifiedSubject": "a card box with one tabbed card pulled up.",
+      "accentHint": "sand"
+    },
+    "wordFile": {
+      "batch": 3,
+      "role": "finder-file",
+      "subject": "a word-processing file: a folded-corner page with paragraph bars and a bold blue band along its left edge. No letters, no logo.",
+      "simplifiedSubject": "a folded-corner page with paragraph bars and a blue left band.",
+      "accentHint": "blue"
+    },
+    "sheetFile": {
+      "batch": 3,
+      "role": "finder-file",
+      "subject": "a spreadsheet file: a folded-corner page carrying a small grid of cells with a green header row. No letters, no logo.",
+      "simplifiedSubject": "a folded-corner page with a cell grid and a green header row.",
+      "accentHint": "green"
+    },
+    "deckFile": {
+      "batch": 3,
+      "role": "finder-file",
+      "subject": "a slide deck file: a folded-corner page carrying a landscape slide with a round pie chart, an orange band along its left edge. No letters, no logo.",
+      "simplifiedSubject": "a folded-corner page with a landscape slide and a pie chart.",
+      "accentHint": "orange"
+    },
+    "stripBalloonHelp": {
+      "batch": 4,
+      "role": "control",
+      "subject": "Balloon Help: a classic comic speech balloon with a pointed tail, containing a bold question mark shape.",
+      "simplifiedSubject": "a speech balloon with a question mark.",
+      "accentHint": "yellow",
+      "drawBackToFront": [
+        "speech-bubble",
+        "question-mark"
+      ]
+    },
+    "stripAppearance": {
+      "batch": 4,
+      "role": "control",
+      "subject": "appearance switcher: a small monitor whose screen is split diagonally into a light half and a dark half, with a tiny paint swatch in front.",
+      "simplifiedSubject": "a monitor screen split into a light half and a dark half.",
+      "accentHint": "lilac",
+      "drawBackToFront": [
+        "monitor",
+        "diagonal-split"
+      ]
+    },
+    "stripNowPlaying": {
+      "batch": 4,
+      "role": "control",
+      "subject": "now playing: two eighth notes beside a small speaker with sound waves.",
+      "simplifiedSubject": "two music notes beside a small speaker.",
+      "accentHint": "pink",
+      "drawBackToFront": [
+        "speaker",
+        "note"
+      ]
+    },
+    "stripHeldPlace": {
+      "batch": 4,
+      "role": "control",
+      "subject": "hold my place: an open book with a ribbon bookmark and a small pushpin pinning the page.",
+      "simplifiedSubject": "an open book with a ribbon bookmark.",
+      "accentHint": "burgundy",
+      "drawBackToFront": [
+        "open-book",
+        "bookmark"
+      ]
+    },
+    "stripFinderEnvironment": {
+      "batch": 4,
+      "role": "control",
+      "subject": "workspace switcher: two small overlapping desktop windows, the front one with a tiny Finder-style face-free folder icon on it.",
+      "simplifiedSubject": "two overlapping windows, the front one showing a folder.",
+      "accentHint": "steel blue",
+      "drawBackToFront": [
+        "back-window",
+        "front-window"
+      ]
+    },
+    "stripNotifications": {
+      "batch": 4,
+      "role": "control",
+      "subject": "notifications: a small bell with a round badge dot at its upper right.",
+      "simplifiedSubject": "a bell with a round badge dot.",
+      "accentHint": "red",
+      "drawBackToFront": [
+        "bell",
+        "state-dot"
+      ]
+    },
+    "stripClock": {
+      "batch": 4,
+      "role": "control",
+      "subject": "a simple round wall clock with hour and minute hands and tick marks (no numerals).",
+      "simplifiedSubject": "a round clock face with two hands.",
+      "accentHint": "charcoal",
+      "drawBackToFront": [
+        "clock-face",
+        "clock-hands"
+      ]
+    }
+  },
+  "memoryCards": {
+    "reference": "memory-cards/mac-128k.png",
+    "cards": [
+      {
+        "path": "memory-cards/apple-ii.png",
+        "subject": "an Apple II personal computer (1977): beige plastic case with a sloped integrated keyboard, a small monitor sitting on top showing a dark green-tinted screen."
+      },
+      {
+        "path": "memory-cards/lisa.png",
+        "subject": "an Apple Lisa computer (1983): large beige all-in-one case with a built-in screen on the left and two vertical floppy drive slots on the right, a detached beige keyboard in front."
+      },
+      {
+        "path": "memory-cards/mac-128k.png",
+        "subject": "the original Macintosh (1984): compact beige all-in-one with a small grayish screen, a floppy slot below the screen, and its matching beige keyboard and one-button mouse in front."
+      },
+      {
+        "path": "memory-cards/mac-portable.png",
+        "subject": "a Macintosh Portable (1989): heavy beige laptop opened, black-and-white active-matrix screen, full keyboard with a trackball beside it."
+      },
+      {
+        "path": "memory-cards/powerbook-100.png",
+        "subject": "a PowerBook 100 notebook (1991): compact dark charcoal gray laptop opened, grayscale screen, keyboard set back with a central trackball and palm rest in front."
+      },
+      {
+        "path": "memory-cards/newton.png",
+        "subject": "a Newton MessagePad handheld (1993): dark gray slab with a greenish monochrome touch screen, a stylus lying beside it, hinged lid opened back."
+      },
+      {
+        "path": "memory-cards/quicktake.png",
+        "subject": "a QuickTake 100 digital camera (1994): grey binocular-shaped body held horizontally, round lens on the front, small flash window."
+      },
+      {
+        "path": "memory-cards/laserwriter.png",
+        "subject": "a LaserWriter laser printer (1985): boxy beige desktop printer with a paper tray, one printed white sheet (no readable text) emerging on top."
+      },
+      {
+        "path": "memory-cards/applecd-sc.png",
+        "subject": "an AppleCD SC external CD-ROM drive (1987): flat platinum-beige box with a front slot and a CD caddy half inserted."
+      },
+      {
+        "path": "memory-cards/keyboard.png",
+        "subject": "an Apple Extended Keyboard (1987): long beige keyboard with sculpted keys, function-key row and numeric keypad, keys without printed legends."
+      },
+      {
+        "path": "memory-cards/adb-mouse.png",
+        "subject": "an Apple Desktop Bus mouse (1986): rectangular beige one-button mouse with its coiled gray cable."
+      },
+      {
+        "path": "memory-cards/pippin.png",
+        "subject": "a Pippin game console (1996): dark gray console with a top-loading CD lid, and a boomerang-shaped controller with a small trackball in front of it."
+      }
+    ]
+  },
+  "revisedPromptsByMaster": {
+    "masters/big-sur/userApp.png": {
+      "prompt": "Use case: stylized-concept. Generate ONE final production application icon. Subject: a third-party application package: a sturdy cardboard software box seen from three-quarters, lid slightly open, a plain colored floppy disk and a small folded manual peeking out, no printing and no brand marks on the box.\n\nBig Sur, 2020, macOS Dock application icon. Match the existing importUtility icon’s straight-on aligned rounded-square tile and breathing room. Use one quiet blue-gray ground with only a subtle tonal gradient, shallow foreground relief and a soft local shadow. Keep the paper box partly open and reduce material detail. Avoid wallpaper waves, a thick tile sidewall, glitter, and glass highlights.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/importUtility-128.png",
+        "apps/desktop/assets/themes/big-sur/icons/controlPanel-128.png"
+      ]
+    },
+    "masters/big-sur/clipping.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a newspaper clipping: a small rectangle of off-white paper with one torn wavy edge and one cut straight edge, abstract dark text bars (no letters), held by a single red paper clip at the top.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge. Keep the torn paper edge and small clip.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/document-128.png"
+      ]
+    },
+    "masters/nextstep/clipping.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a newspaper clipping: a small rectangle of off-white paper with one torn wavy edge and one cut straight edge, abstract dark text bars (no letters), held by a single red paper clip at the top.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge. Keep the torn paper edge and small clip.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/nextstep/icons/document-128.png"
+      ]
+    },
+    "masters/liquid-glass/clipping.png": {
+      "prompt": "Generate one production Finder item icon. Subject: one small paper clipping with a torn edge, three text bars and a red paper clip.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge. Keep the torn paper edge and small clip.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/liquid-glass/icons/document-128-default.png"
+      ]
+    },
+    "masters/liquid-glass/clipping-dark.png": {
+      "prompt": "Edit the exact referenced Finder object into the dark appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use deep graphite and restrained cool midtones; preserve legibility on dark surfaces. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/clipping.png"
+      ]
+    },
+    "masters/liquid-glass/clipping-clear.png": {
+      "prompt": "Edit the exact referenced Finder object into the clear appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use translucent neutral silver-gray with separated medium-gray shapes and readable edges. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/clipping.png"
+      ]
+    },
+    "masters/big-sur/themeLab.png": {
+      "prompt": "Use case: stylized-concept. Generate ONE final production application icon. Subject: an appearance laboratory: a painter's palette with four color wells, a round glass beaker standing on it holding a swatch of gradient color, and a thin brush resting across the palette. Clearly about visual style and color, not chemistry.\n\nmacOS 11 Big Sur, 2020 Dock application icon. Match the existing App’s straight-on aligned continuous-corner square with natural breathing room. Use a quiet solid or subtly shaded background, compact foreground forms, shallow soft relief and small contact shadows. Avoid thick inset rims, layered wallpaper shapes, gloss and cinematic rendering. Follow the subject rather than copying the reference’s foreground.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/importUtility-128.png"
+      ]
+    },
+    "masters/big-sur/clioCode.png": {
+      "prompt": "Use case: stylized-concept. Generate ONE final production application icon. Subject: a coding assistant: a small classic computer terminal screen with a blinking block cursor and two abstract code bars (angle-bracket shapes allowed, no letters), and a fountain pen nib resting against its base, linking it to the Clio writing family.\n\nmacOS 11 Big Sur, 2020 Dock application icon. Match the existing App’s straight-on aligned continuous-corner square with natural breathing room. Use a quiet solid or subtly shaded background, compact foreground forms, shallow soft relief and small contact shadows. Avoid thick inset rims, layered wallpaper shapes, gloss and cinematic rendering. Follow the subject rather than copying the reference’s foreground.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/importUtility-128.png"
+      ]
+    },
+    "masters/big-sur/aaronBlog.png": {
+      "prompt": "Use case: stylized-concept. Generate ONE final production application icon. Subject: tidal letters: a sealed letter envelope with a soft blue wave pattern along its lower edge, a small wax seal, and one stylized ocean wave curling over the top left corner. Reads as correspondence carried by the tide.\n\nmacOS 11 Big Sur, 2020 Dock application icon. Match the existing App’s straight-on aligned continuous-corner square with natural breathing room. Use a quiet solid or subtly shaded background, compact foreground forms, shallow soft relief and small contact shadows. Avoid thick inset rims, layered wallpaper shapes, gloss and cinematic rendering. Follow the subject rather than copying the reference’s foreground.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/importUtility-128.png"
+      ]
+    },
+    "masters/big-sur/wensiQuanyong.png": {
+      "prompt": "Use case: stylized-concept. Generate ONE final production application icon. Subject: ideas welling up like a spring: a stone well basin with a gentle fountain of water rising from it, the water turning into three small paper sheets floating upward.\n\nmacOS 11 Big Sur, 2020 Dock application icon. Match the existing App’s straight-on aligned continuous-corner square with natural breathing room. Use a quiet solid or subtly shaded background, compact foreground forms, shallow soft relief and small contact shadows. Avoid thick inset rims, layered wallpaper shapes, gloss and cinematic rendering. Follow the subject rather than copying the reference’s foreground.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/importUtility-128.png"
+      ]
+    },
+    "masters/big-sur/deskCalculator.png": {
+      "prompt": "Use case: stylized-concept. Generate ONE final production application icon. Subject: a desk calculator: compact beige pocket calculator with a small dark display (no digits), a grid of rounded keys and one orange key.\n\nmacOS 11 Big Sur, 2020 Dock application icon. Match the existing App’s straight-on aligned continuous-corner square with natural breathing room. Use a quiet solid or subtly shaded background, compact foreground forms, shallow soft relief and small contact shadows. Avoid thick inset rims, layered wallpaper shapes, gloss and cinematic rendering. Follow the subject rather than copying the reference’s foreground.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/controlPanel-128.png"
+      ]
+    },
+    "masters/big-sur/deskAlarmClock.png": {
+      "prompt": "Use case: stylized-concept. Generate ONE final production application icon. Subject: a classic twin-bell mechanical alarm clock with two brass bells on top, round face with simple hands (no numerals), small feet.\n\nmacOS 11 Big Sur, 2020 Dock application icon. Match the existing App’s straight-on aligned continuous-corner square with natural breathing room. Use a quiet solid or subtly shaded background, compact foreground forms, shallow soft relief and small contact shadows. Avoid thick inset rims, layered wallpaper shapes, gloss and cinematic rendering. Follow the subject rather than copying the reference’s foreground.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/controlPanel-128.png"
+      ]
+    },
+    "masters/big-sur/deskNotePad.png": {
+      "prompt": "Use case: stylized-concept. Generate ONE final production application icon. Subject: a small spiral-bound note pad with lined pale yellow pages, one page slightly lifted, a short pencil beside it.\n\nmacOS 11 Big Sur, 2020 Dock application icon. Match the existing App’s straight-on aligned continuous-corner square with natural breathing room. Use a quiet solid or subtly shaded background, compact foreground forms, shallow soft relief and small contact shadows. Avoid thick inset rims, layered wallpaper shapes, gloss and cinematic rendering. Follow the subject rather than copying the reference’s foreground.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/controlPanel-128.png"
+      ]
+    },
+    "masters/big-sur/deskPuzzle.png": {
+      "prompt": "Use case: stylized-concept. Generate ONE final production application icon. Subject: a sliding tile puzzle: a square tray with a 4 by 4 grid of numbered-looking tiles shown only as blank raised squares, one empty slot, one tile mid-slide.\n\nmacOS 11 Big Sur, 2020 Dock application icon. Match the existing App’s straight-on aligned continuous-corner square with natural breathing room. Use a quiet solid or subtly shaded background, compact foreground forms, shallow soft relief and small contact shadows. Avoid thick inset rims, layered wallpaper shapes, gloss and cinematic rendering. Follow the subject rather than copying the reference’s foreground.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/controlPanel-128.png"
+      ]
+    },
+    "masters/big-sur/deskTodo.png": {
+      "prompt": "Use case: stylized-concept. Generate ONE final production application icon. Subject: a to-do checklist: a short paper card with three rows, each a checkbox and an abstract text bar, the first two boxes ticked with a bold check mark.\n\nmacOS 11 Big Sur, 2020 Dock application icon. Match the existing App’s straight-on aligned continuous-corner square with natural breathing room. Use a quiet solid or subtly shaded background, compact foreground forms, shallow soft relief and small contact shadows. Avoid thick inset rims, layered wallpaper shapes, gloss and cinematic rendering. Follow the subject rather than copying the reference’s foreground.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/controlPanel-128.png"
+      ]
+    },
+    "masters/big-sur/deskKeyCaps.png": {
+      "prompt": "Use case: stylized-concept. Generate ONE final production application icon. Subject: Key Caps: a small slice of a vintage keyboard showing five or six sculpted beige keycaps in two rows, one key pressed down, no legends printed on the keys.\n\nmacOS 11 Big Sur, 2020 Dock application icon. Match the existing App’s straight-on aligned continuous-corner square with natural breathing room. Use a quiet solid or subtly shaded background, compact foreground forms, shallow soft relief and small contact shadows. Avoid thick inset rims, layered wallpaper shapes, gloss and cinematic rendering. Follow the subject rather than copying the reference’s foreground.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/controlPanel-128.png"
+      ]
+    },
+    "masters/big-sur/deskMemoryCards.png": {
+      "prompt": "Use case: stylized-concept. Generate ONE final production application icon. Subject: a memory matching game: two playing cards face up showing the same simple computer silhouette, and a third card face down with a patterned back, fanned slightly.\n\nmacOS 11 Big Sur, 2020 Dock application icon. Match the existing App’s straight-on aligned continuous-corner square with natural breathing room. Use a quiet solid or subtly shaded background, compact foreground forms, shallow soft relief and small contact shadows. Avoid thick inset rims, layered wallpaper shapes, gloss and cinematic rendering. Follow the subject rather than copying the reference’s foreground.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/controlPanel-128.png"
+      ]
+    },
+    "masters/big-sur/deskTranslationPad.png": {
+      "prompt": "Use case: stylized-concept. Generate ONE final production application icon. Subject: a translation pad: two overlapping index cards, the back one with abstract Latin-like bars and the front one with abstract brush-stroke bars, a curved double arrow between them. No real letters or characters.\n\nmacOS 11 Big Sur, 2020 Dock application icon. Match the existing App’s straight-on aligned continuous-corner square with natural breathing room. Use a quiet solid or subtly shaded background, compact foreground forms, shallow soft relief and small contact shadows. Avoid thick inset rims, layered wallpaper shapes, gloss and cinematic rendering. Follow the subject rather than copying the reference’s foreground.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/controlPanel-128.png"
+      ]
+    },
+    "masters/big-sur/deskStickies.png": {
+      "prompt": "Use case: stylized-concept. Generate ONE final production application icon. Subject: three square sticky notes overlapping, yellow, pink and pale blue, the top one with its corner curling up.\n\nmacOS 11 Big Sur, 2020 Dock application icon. Match the existing App’s straight-on aligned continuous-corner square with natural breathing room. Use a quiet solid or subtly shaded background, compact foreground forms, shallow soft relief and small contact shadows. Avoid thick inset rims, layered wallpaper shapes, gloss and cinematic rendering. Follow the subject rather than copying the reference’s foreground.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/controlPanel-128.png"
+      ]
+    },
+    "masters/big-sur/docMapFile.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a document page whose content is a small mind map: one central node connected by curved lines to four smaller nodes, on a page with a folded top-right corner.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/document-128.png"
+      ]
+    },
+    "masters/nextstep/docMapFile.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a document page whose content is a small mind map: one central node connected by curved lines to four smaller nodes, on a page with a folded top-right corner.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/nextstep/icons/document-128.png"
+      ]
+    },
+    "masters/liquid-glass/docMapFile.png": {
+      "prompt": "Generate one production Finder item icon. Subject: a page with a folded corner showing a central node linked to four small nodes.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/liquid-glass/icons/document-128-default.png"
+      ]
+    },
+    "masters/liquid-glass/docMapFile-dark.png": {
+      "prompt": "Edit the exact referenced Finder object into the dark appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use deep graphite and restrained cool midtones; preserve legibility on dark surfaces. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/docMapFile.png"
+      ]
+    },
+    "masters/liquid-glass/docMapFile-clear.png": {
+      "prompt": "Edit the exact referenced Finder object into the clear appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use translucent neutral silver-gray with separated medium-gray shapes and readable edges. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/docMapFile.png"
+      ]
+    },
+    "masters/big-sur/slidesFile.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a presentation document: a page with a folded corner showing a landscape slide frame with a title bar and a small bar chart, a second slide peeking behind it.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/document-128.png"
+      ]
+    },
+    "masters/nextstep/slidesFile.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a presentation document: a page with a folded corner showing a landscape slide frame with a title bar and a small bar chart, a second slide peeking behind it.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/nextstep/icons/document-128.png"
+      ]
+    },
+    "masters/liquid-glass/slidesFile.png": {
+      "prompt": "Generate one production Finder item icon. Subject: a folded-corner page with a landscape slide on it.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/liquid-glass/icons/document-128-default.png"
+      ]
+    },
+    "masters/liquid-glass/slidesFile-dark.png": {
+      "prompt": "Edit the exact referenced Finder object into the dark appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use deep graphite and restrained cool midtones; preserve legibility on dark surfaces. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/slidesFile.png"
+      ]
+    },
+    "masters/liquid-glass/slidesFile-clear.png": {
+      "prompt": "Edit the exact referenced Finder object into the clear appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use translucent neutral silver-gray with separated medium-gray shapes and readable edges. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/slidesFile.png"
+      ]
+    },
+    "masters/big-sur/chartFile.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a chart document: a page with a folded corner carrying a clean bar chart of four bars and a thin trend line.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/document-128.png"
+      ]
+    },
+    "masters/nextstep/chartFile.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a chart document: a page with a folded corner carrying a clean bar chart of four bars and a thin trend line.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/nextstep/icons/document-128.png"
+      ]
+    },
+    "masters/liquid-glass/chartFile.png": {
+      "prompt": "Generate one production Finder item icon. Subject: a folded-corner page with four bars and a trend line.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/liquid-glass/icons/document-128-default.png"
+      ]
+    },
+    "masters/liquid-glass/chartFile-dark.png": {
+      "prompt": "Edit the exact referenced Finder object into the dark appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use deep graphite and restrained cool midtones; preserve legibility on dark surfaces. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/chartFile.png"
+      ]
+    },
+    "masters/liquid-glass/chartFile-clear.png": {
+      "prompt": "Edit the exact referenced Finder object into the clear appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use translucent neutral silver-gray with separated medium-gray shapes and readable edges. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/chartFile.png"
+      ]
+    },
+    "masters/big-sur/coverFile.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a cover design document: a book or magazine cover proof with a large abstract image block and a bold title bar (no letters), under a thin sheet of glass with one soft reflection.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/document-128.png"
+      ]
+    },
+    "masters/nextstep/coverFile.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a cover design document: a book or magazine cover proof with a large abstract image block and a bold title bar (no letters), under a thin sheet of glass with one soft reflection.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/nextstep/icons/document-128.png"
+      ]
+    },
+    "masters/liquid-glass/coverFile.png": {
+      "prompt": "Generate one production Finder item icon. Subject: a cover proof with an image block and a title bar.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/liquid-glass/icons/document-128-default.png"
+      ]
+    },
+    "masters/liquid-glass/coverFile-dark.png": {
+      "prompt": "Edit the exact referenced Finder object into the dark appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use deep graphite and restrained cool midtones; preserve legibility on dark surfaces. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/coverFile.png"
+      ]
+    },
+    "masters/liquid-glass/coverFile-clear.png": {
+      "prompt": "Edit the exact referenced Finder object into the clear appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use translucent neutral silver-gray with separated medium-gray shapes and readable edges. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/coverFile.png"
+      ]
+    },
+    "masters/big-sur/diagramFile.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a diagram document: a folded-corner page with three boxes connected by arrows in a simple flow.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/document-128.png"
+      ]
+    },
+    "masters/nextstep/diagramFile.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a diagram document: a folded-corner page with three boxes connected by arrows in a simple flow.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/nextstep/icons/document-128.png"
+      ]
+    },
+    "masters/liquid-glass/diagramFile.png": {
+      "prompt": "Generate one production Finder item icon. Subject: a folded-corner page with three boxes joined by arrows.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/liquid-glass/icons/document-128-default.png"
+      ]
+    },
+    "masters/liquid-glass/diagramFile-dark.png": {
+      "prompt": "Edit the exact referenced Finder object into the dark appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use deep graphite and restrained cool midtones; preserve legibility on dark surfaces. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/diagramFile.png"
+      ]
+    },
+    "masters/liquid-glass/diagramFile-clear.png": {
+      "prompt": "Edit the exact referenced Finder object into the clear appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use translucent neutral silver-gray with separated medium-gray shapes and readable edges. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/diagramFile.png"
+      ]
+    },
+    "masters/big-sur/memoryFile.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a project memory file: a small index-card box with tabbed cards standing in it, one card pulled up halfway.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/document-128.png"
+      ]
+    },
+    "masters/nextstep/memoryFile.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a project memory file: a small index-card box with tabbed cards standing in it, one card pulled up halfway.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/nextstep/icons/document-128.png"
+      ]
+    },
+    "masters/liquid-glass/memoryFile.png": {
+      "prompt": "Generate one production Finder item icon. Subject: a card box with one tabbed card pulled up.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/liquid-glass/icons/document-128-default.png"
+      ]
+    },
+    "masters/liquid-glass/memoryFile-dark.png": {
+      "prompt": "Edit the exact referenced Finder object into the dark appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use deep graphite and restrained cool midtones; preserve legibility on dark surfaces. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/memoryFile.png"
+      ]
+    },
+    "masters/liquid-glass/memoryFile-clear.png": {
+      "prompt": "Edit the exact referenced Finder object into the clear appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use translucent neutral silver-gray with separated medium-gray shapes and readable edges. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/memoryFile.png"
+      ]
+    },
+    "masters/big-sur/wordFile.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a word-processing file: a folded-corner page with paragraph bars and a bold blue band along its left edge. No letters, no logo.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/document-128.png"
+      ]
+    },
+    "masters/nextstep/wordFile.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a word-processing file: a folded-corner page with paragraph bars and a bold blue band along its left edge. No letters, no logo.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/nextstep/icons/document-128.png"
+      ]
+    },
+    "masters/liquid-glass/wordFile.png": {
+      "prompt": "Generate one production Finder item icon. Subject: a folded-corner page with paragraph bars and a blue left band.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/liquid-glass/icons/document-128-default.png"
+      ]
+    },
+    "masters/liquid-glass/wordFile-dark.png": {
+      "prompt": "Edit the exact referenced Finder object into the dark appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use deep graphite and restrained cool midtones; preserve legibility on dark surfaces. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/wordFile.png"
+      ]
+    },
+    "masters/liquid-glass/wordFile-clear.png": {
+      "prompt": "Edit the exact referenced Finder object into the clear appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use translucent neutral silver-gray with separated medium-gray shapes and readable edges. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/wordFile.png"
+      ]
+    },
+    "masters/big-sur/sheetFile.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a spreadsheet file: a folded-corner page carrying a small grid of cells with a green header row. No letters, no logo.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/document-128.png"
+      ]
+    },
+    "masters/nextstep/sheetFile.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a spreadsheet file: a folded-corner page carrying a small grid of cells with a green header row. No letters, no logo.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/nextstep/icons/document-128.png"
+      ]
+    },
+    "masters/liquid-glass/sheetFile.png": {
+      "prompt": "Generate one production Finder item icon. Subject: a folded-corner page with a cell grid and a green header row.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/liquid-glass/icons/document-128-default.png"
+      ]
+    },
+    "masters/liquid-glass/sheetFile-dark.png": {
+      "prompt": "Edit the exact referenced Finder object into the dark appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use deep graphite and restrained cool midtones; preserve legibility on dark surfaces. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/sheetFile.png"
+      ]
+    },
+    "masters/liquid-glass/sheetFile-clear.png": {
+      "prompt": "Edit the exact referenced Finder object into the clear appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use translucent neutral silver-gray with separated medium-gray shapes and readable edges. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/sheetFile.png"
+      ]
+    },
+    "masters/big-sur/deckFile.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a slide deck file: a folded-corner page carrying a landscape slide with a round pie chart, an orange band along its left edge. No letters, no logo.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/document-128.png"
+      ]
+    },
+    "masters/nextstep/deckFile.png": {
+      "prompt": "Use case: stylized-concept. Generate one Finder or Workspace item icon. Subject: a slide deck file: a folded-corner page carrying a landscape slide with a round pie chart, an orange band along its left edge. No letters, no logo.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/nextstep/icons/document-128.png"
+      ]
+    },
+    "masters/liquid-glass/deckFile.png": {
+      "prompt": "Generate one production Finder item icon. Subject: a folded-corner page with a landscape slide and a pie chart.\n\nThis is a Finder or Workspace object. Use the reference paper or object silhouette and draw the function-specific details inside that silhouette. Maintain a nearly frontal presentation and calm highlights. Match the neighboring icon scale and weight at 16 and 32 pixels. Leave the surround transparent without a Dock application tile or decorative badge.\n\nOutput one 1254 × 1254 PNG with true transparent surround. Center the composition at about 86% of the canvas. No words, numerals, logos, watermark, mockup, or checkerboard. The referenced asset defines the era’s finish, scale, shadow and silhouette family. Draw the specified subject.",
+      "references": [
+        "apps/desktop/assets/themes/liquid-glass/icons/document-128-default.png"
+      ]
+    },
+    "masters/liquid-glass/deckFile-dark.png": {
+      "prompt": "Edit the exact referenced Finder object into the dark appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use deep graphite and restrained cool midtones; preserve legibility on dark surfaces. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/deckFile.png"
+      ]
+    },
+    "masters/liquid-glass/deckFile-clear.png": {
+      "prompt": "Edit the exact referenced Finder object into the clear appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use translucent neutral silver-gray with separated medium-gray shapes and readable edges. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/deckFile.png"
+      ]
+    },
+    "masters/aqua/stripBalloonHelp.png": {
+      "prompt": "Generate one 16 px design enlarged to a production master. Subject: one small near-front speech bubble with one bold question mark.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Jaguar Aqua: a dark neutral silhouette, at most one quiet Aqua-blue accent and a very small light from directly above. Avoid glassy domes, saturated metallic glare and external shadows.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/aqua/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/yosemite/stripBalloonHelp.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: Balloon Help: a classic comic speech balloon with a pointed tail, containing a bold question mark shape.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Yosemite: defined filled shapes, simplified internal forms, modest contrast and shallow shading.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/yosemite/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/big-sur/stripBalloonHelp.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: Balloon Help: a classic comic speech balloon with a pointed tail, containing a bold question mark shape.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Big Sur: bold compact outline or filled symbol, with simple geometry and no app tile.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/nextstep/stripBalloonHelp.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: Balloon Help: a classic comic speech balloon with a pointed tail, containing a bold question mark shape.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. NeXTSTEP 3.3: crisp high contrast gray, black and white, with muted color used only where it helps meaning.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/nextstep/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/classic/stripBalloonHelp.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: Balloon Help: a classic comic speech balloon with a pointed tail, containing a bold question mark shape.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. System 6: one-bit black and white on a pixel grid.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": []
+    },
+    "masters/liquid-glass/stripBalloonHelp.png": {
+      "prompt": "Generate one compact Control Strip status icon. Subject: a speech balloon with a question mark.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Liquid Glass web adaptation: simple closely layered fills of one restrained material and color family, without an enclosing app tile, glare, rim, refraction or cast shadow.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/liquid-glass/icons/systemStatus-32-default.png"
+      ]
+    },
+    "masters/liquid-glass/stripBalloonHelp-dark.png": {
+      "prompt": "Edit the exact referenced Control Strip glyph into the dark appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use deep graphite and restrained cool midtones; preserve legibility on dark surfaces. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/stripBalloonHelp.png"
+      ]
+    },
+    "masters/liquid-glass/stripBalloonHelp-clear.png": {
+      "prompt": "Edit the exact referenced Control Strip glyph into the clear appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use translucent neutral silver-gray with separated medium-gray shapes and readable edges. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/stripBalloonHelp.png"
+      ]
+    },
+    "masters/platinum/stripAppearance.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: appearance switcher: a small monitor whose screen is split diagonally into a light half and a dark half, with a tiny paint swatch in front.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Mac OS 9 Platinum: shallow upper-left lighting, compact pixel-aware edges, restrained color.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/platinum/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/aqua/stripAppearance.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: appearance switcher: a small monitor whose screen is split diagonally into a light half and a dark half, with a tiny paint swatch in front.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Jaguar Aqua: a dark neutral silhouette, at most one quiet Aqua-blue accent and a very small light from directly above. Avoid glassy domes, saturated metallic glare and external shadows.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/aqua/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/snow-leopard/stripAppearance.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: appearance switcher: a small monitor whose screen is split diagonally into a light half and a dark half, with a tiny paint swatch in front.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Snow Leopard: restrained straight-on control, overhead light and shallow shading, limited palette.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/snow-leopard/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/yosemite/stripAppearance.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: appearance switcher: a small monitor whose screen is split diagonally into a light half and a dark half, with a tiny paint swatch in front.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Yosemite: defined filled shapes, simplified internal forms, modest contrast and shallow shading.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/yosemite/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/big-sur/stripAppearance.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: appearance switcher: a small monitor whose screen is split diagonally into a light half and a dark half, with a tiny paint swatch in front.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Big Sur: bold compact outline or filled symbol, with simple geometry and no app tile.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/nextstep/stripAppearance.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: appearance switcher: a small monitor whose screen is split diagonally into a light half and a dark half, with a tiny paint swatch in front.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. NeXTSTEP 3.3: crisp high contrast gray, black and white, with muted color used only where it helps meaning.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/nextstep/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/classic/stripAppearance.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: appearance switcher: a small monitor whose screen is split diagonally into a light half and a dark half, with a tiny paint swatch in front.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. System 6: one-bit black and white on a pixel grid.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": []
+    },
+    "masters/liquid-glass/stripAppearance.png": {
+      "prompt": "Generate one compact Control Strip status icon. Subject: a monitor screen split into a light half and a dark half.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Liquid Glass web adaptation: simple closely layered fills of one restrained material and color family, without an enclosing app tile, glare, rim, refraction or cast shadow.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/liquid-glass/icons/systemStatus-32-default.png"
+      ]
+    },
+    "masters/liquid-glass/stripAppearance-dark.png": {
+      "prompt": "Edit the exact referenced Control Strip glyph into the dark appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use deep graphite and restrained cool midtones; preserve legibility on dark surfaces. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/stripAppearance.png"
+      ]
+    },
+    "masters/liquid-glass/stripAppearance-clear.png": {
+      "prompt": "Edit the exact referenced Control Strip glyph into the clear appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use translucent neutral silver-gray with separated medium-gray shapes and readable edges. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/stripAppearance.png"
+      ]
+    },
+    "masters/platinum/stripNowPlaying.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: now playing: two eighth notes beside a small speaker with sound waves.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Mac OS 9 Platinum: shallow upper-left lighting, compact pixel-aware edges, restrained color.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/platinum/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/aqua/stripNowPlaying.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: now playing: two eighth notes beside a small speaker with sound waves.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Jaguar Aqua: a dark neutral silhouette, at most one quiet Aqua-blue accent and a very small light from directly above. Avoid glassy domes, saturated metallic glare and external shadows.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/aqua/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/snow-leopard/stripNowPlaying.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: now playing: two eighth notes beside a small speaker with sound waves.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Snow Leopard: restrained straight-on control, overhead light and shallow shading, limited palette.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/snow-leopard/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/yosemite/stripNowPlaying.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: now playing: two eighth notes beside a small speaker with sound waves.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Yosemite: defined filled shapes, simplified internal forms, modest contrast and shallow shading.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/yosemite/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/big-sur/stripNowPlaying.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: now playing: two eighth notes beside a small speaker with sound waves.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Big Sur: bold compact outline or filled symbol, with simple geometry and no app tile.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/nextstep/stripNowPlaying.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: now playing: two eighth notes beside a small speaker with sound waves.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. NeXTSTEP 3.3: crisp high contrast gray, black and white, with muted color used only where it helps meaning.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/nextstep/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/classic/stripNowPlaying.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: now playing: two eighth notes beside a small speaker with sound waves.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. System 6: one-bit black and white on a pixel grid.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": []
+    },
+    "masters/liquid-glass/stripNowPlaying.png": {
+      "prompt": "Generate one compact Control Strip status icon. Subject: two music notes beside a small speaker.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Liquid Glass web adaptation: simple closely layered fills of one restrained material and color family, without an enclosing app tile, glare, rim, refraction or cast shadow.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/liquid-glass/icons/systemStatus-32-default.png"
+      ]
+    },
+    "masters/liquid-glass/stripNowPlaying-dark.png": {
+      "prompt": "Edit the exact referenced Control Strip glyph into the dark appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use deep graphite and restrained cool midtones; preserve legibility on dark surfaces. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/stripNowPlaying.png"
+      ]
+    },
+    "masters/liquid-glass/stripNowPlaying-clear.png": {
+      "prompt": "Edit the exact referenced Control Strip glyph into the clear appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use translucent neutral silver-gray with separated medium-gray shapes and readable edges. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/stripNowPlaying.png"
+      ]
+    },
+    "masters/platinum/stripHeldPlace.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: hold my place: an open book with a ribbon bookmark and a small pushpin pinning the page.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Mac OS 9 Platinum: shallow upper-left lighting, compact pixel-aware edges, restrained color.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/platinum/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/aqua/stripHeldPlace.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: hold my place: an open book with a ribbon bookmark and a small pushpin pinning the page.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Jaguar Aqua: a dark neutral silhouette, at most one quiet Aqua-blue accent and a very small light from directly above. Avoid glassy domes, saturated metallic glare and external shadows.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/aqua/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/snow-leopard/stripHeldPlace.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: hold my place: an open book with a ribbon bookmark and a small pushpin pinning the page.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Snow Leopard: restrained straight-on control, overhead light and shallow shading, limited palette.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/snow-leopard/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/yosemite/stripHeldPlace.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: hold my place: an open book with a ribbon bookmark and a small pushpin pinning the page.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Yosemite: defined filled shapes, simplified internal forms, modest contrast and shallow shading.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/yosemite/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/big-sur/stripHeldPlace.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: hold my place: an open book with a ribbon bookmark and a small pushpin pinning the page.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Big Sur: bold compact outline or filled symbol, with simple geometry and no app tile.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/nextstep/stripHeldPlace.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: hold my place: an open book with a ribbon bookmark and a small pushpin pinning the page.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. NeXTSTEP 3.3: crisp high contrast gray, black and white, with muted color used only where it helps meaning.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/nextstep/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/classic/stripHeldPlace.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: hold my place: an open book with a ribbon bookmark and a small pushpin pinning the page.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. System 6: one-bit black and white on a pixel grid.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": []
+    },
+    "masters/liquid-glass/stripHeldPlace.png": {
+      "prompt": "Generate one compact Control Strip status icon. Subject: an open book with a ribbon bookmark.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Liquid Glass web adaptation: simple closely layered fills of one restrained material and color family, without an enclosing app tile, glare, rim, refraction or cast shadow.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/liquid-glass/icons/systemStatus-32-default.png"
+      ]
+    },
+    "masters/liquid-glass/stripHeldPlace-dark.png": {
+      "prompt": "Edit the exact referenced Control Strip glyph into the dark appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use deep graphite and restrained cool midtones; preserve legibility on dark surfaces. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/stripHeldPlace.png"
+      ]
+    },
+    "masters/liquid-glass/stripHeldPlace-clear.png": {
+      "prompt": "Edit the exact referenced Control Strip glyph into the clear appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use translucent neutral silver-gray with separated medium-gray shapes and readable edges. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/stripHeldPlace.png"
+      ]
+    },
+    "masters/platinum/stripFinderEnvironment.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: workspace switcher: two small overlapping desktop windows, the front one with a tiny Finder-style face-free folder icon on it.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Mac OS 9 Platinum: shallow upper-left lighting, compact pixel-aware edges, restrained color.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/platinum/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/aqua/stripFinderEnvironment.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: workspace switcher: two small overlapping desktop windows, the front one with a tiny Finder-style face-free folder icon on it.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Jaguar Aqua: a dark neutral silhouette, at most one quiet Aqua-blue accent and a very small light from directly above. Avoid glassy domes, saturated metallic glare and external shadows.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/aqua/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/snow-leopard/stripFinderEnvironment.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: workspace switcher: two small overlapping desktop windows, the front one with a tiny Finder-style face-free folder icon on it.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Snow Leopard: restrained straight-on control, overhead light and shallow shading, limited palette.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/snow-leopard/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/yosemite/stripFinderEnvironment.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: workspace switcher: two small overlapping desktop windows, the front one with a tiny Finder-style face-free folder icon on it.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Yosemite: defined filled shapes, simplified internal forms, modest contrast and shallow shading.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/yosemite/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/big-sur/stripFinderEnvironment.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: workspace switcher: two small overlapping desktop windows, the front one with a tiny Finder-style face-free folder icon on it.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Big Sur: bold compact outline or filled symbol, with simple geometry and no app tile.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/nextstep/stripFinderEnvironment.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: workspace switcher: two small overlapping desktop windows, the front one with a tiny Finder-style face-free folder icon on it.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. NeXTSTEP 3.3: crisp high contrast gray, black and white, with muted color used only where it helps meaning.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/nextstep/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/classic/stripFinderEnvironment.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: workspace switcher: two small overlapping desktop windows, the front one with a tiny Finder-style face-free folder icon on it.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. System 6: one-bit black and white on a pixel grid.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": []
+    },
+    "masters/liquid-glass/stripFinderEnvironment.png": {
+      "prompt": "Generate one compact Control Strip status icon. Subject: two overlapping windows, the front one showing a folder.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Liquid Glass web adaptation: simple closely layered fills of one restrained material and color family, without an enclosing app tile, glare, rim, refraction or cast shadow.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/liquid-glass/icons/systemStatus-32-default.png"
+      ]
+    },
+    "masters/liquid-glass/stripFinderEnvironment-dark.png": {
+      "prompt": "Edit the exact referenced Control Strip glyph into the dark appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use deep graphite and restrained cool midtones; preserve legibility on dark surfaces. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/stripFinderEnvironment.png"
+      ]
+    },
+    "masters/liquid-glass/stripFinderEnvironment-clear.png": {
+      "prompt": "Edit the exact referenced Control Strip glyph into the clear appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use translucent neutral silver-gray with separated medium-gray shapes and readable edges. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/stripFinderEnvironment.png"
+      ]
+    },
+    "masters/platinum/stripNotifications.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: notifications: a small bell with a round badge dot at its upper right.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Mac OS 9 Platinum: shallow upper-left lighting, compact pixel-aware edges, restrained color.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/platinum/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/aqua/stripNotifications.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: notifications: a small bell with a round badge dot at its upper right.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Jaguar Aqua: a dark neutral silhouette, at most one quiet Aqua-blue accent and a very small light from directly above. Avoid glassy domes, saturated metallic glare and external shadows.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/aqua/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/snow-leopard/stripNotifications.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: notifications: a small bell with a round badge dot at its upper right.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Snow Leopard: restrained straight-on control, overhead light and shallow shading, limited palette.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/snow-leopard/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/yosemite/stripNotifications.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: notifications: a small bell with a round badge dot at its upper right.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Yosemite: defined filled shapes, simplified internal forms, modest contrast and shallow shading.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/yosemite/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/big-sur/stripNotifications.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: notifications: a small bell with a round badge dot at its upper right.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Big Sur: bold compact outline or filled symbol, with simple geometry and no app tile.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/nextstep/stripNotifications.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: notifications: a small bell with a round badge dot at its upper right.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. NeXTSTEP 3.3: crisp high contrast gray, black and white, with muted color used only where it helps meaning.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/nextstep/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/classic/stripNotifications.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: notifications: a small bell with a round badge dot at its upper right.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. System 6: one-bit black and white on a pixel grid.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": []
+    },
+    "masters/liquid-glass/stripNotifications.png": {
+      "prompt": "Generate one compact Control Strip status icon. Subject: a bell with a round badge dot.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Liquid Glass web adaptation: simple closely layered fills of one restrained material and color family, without an enclosing app tile, glare, rim, refraction or cast shadow.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/liquid-glass/icons/systemStatus-32-default.png"
+      ]
+    },
+    "masters/liquid-glass/stripNotifications-dark.png": {
+      "prompt": "Edit the exact referenced Control Strip glyph into the dark appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use deep graphite and restrained cool midtones; preserve legibility on dark surfaces. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/stripNotifications.png"
+      ]
+    },
+    "masters/liquid-glass/stripNotifications-clear.png": {
+      "prompt": "Edit the exact referenced Control Strip glyph into the clear appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use translucent neutral silver-gray with separated medium-gray shapes and readable edges. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/stripNotifications.png"
+      ]
+    },
+    "masters/platinum/stripClock.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: a simple round wall clock with hour and minute hands and tick marks (no numerals).\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Mac OS 9 Platinum: shallow upper-left lighting, compact pixel-aware edges, restrained color.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/platinum/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/aqua/stripClock.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: a simple round wall clock with hour and minute hands and tick marks (no numerals).\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Jaguar Aqua: a dark neutral silhouette, at most one quiet Aqua-blue accent and a very small light from directly above. Avoid glassy domes, saturated metallic glare and external shadows.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/aqua/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/snow-leopard/stripClock.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: a simple round wall clock with hour and minute hands and tick marks (no numerals).\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Snow Leopard: restrained straight-on control, overhead light and shallow shading, limited palette.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/snow-leopard/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/yosemite/stripClock.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: a simple round wall clock with hour and minute hands and tick marks (no numerals).\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Yosemite: defined filled shapes, simplified internal forms, modest contrast and shallow shading.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/yosemite/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/big-sur/stripClock.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: a simple round wall clock with hour and minute hands and tick marks (no numerals).\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Big Sur: bold compact outline or filled symbol, with simple geometry and no app tile.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/big-sur/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/nextstep/stripClock.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: a simple round wall clock with hour and minute hands and tick marks (no numerals).\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. NeXTSTEP 3.3: crisp high contrast gray, black and white, with muted color used only where it helps meaning.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/nextstep/icons/systemStatus-32.png"
+      ]
+    },
+    "masters/classic/stripClock.png": {
+      "prompt": "Use case: stylized-concept. Generate one compact Control Strip status icon. Subject: a simple round wall clock with hour and minute hands and tick marks (no numerals).\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. System 6: one-bit black and white on a pixel grid.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": []
+    },
+    "masters/liquid-glass/stripClock.png": {
+      "prompt": "Generate one compact Control Strip status icon. Subject: a round clock face with two hands.\n\nA small Control Strip command/status icon, viewed nearly straight on. Build a single compact mark that survives at 16 px. Use very few dominant forms, weight-matched edges, a constrained palette, a transparent canvas perimeter, and no enclosing app-launcher tile. Liquid Glass web adaptation: simple closely layered fills of one restrained material and color family, without an enclosing app tile, glare, rim, refraction or cast shadow.\n\nReference images are visual style guides. Match their perspective, relative visual weight, finish, edge treatment and background shape where applicable. Depict only the specified subject.\n\nOutput one 1254 × 1254 PNG. Center the icon at about 86% of the square canvas. Genuine transparent margin. No words, numerals, logos, watermark, mockup, or checkerboard.",
+      "references": [
+        "apps/desktop/assets/themes/liquid-glass/icons/systemStatus-32-default.png"
+      ]
+    },
+    "masters/liquid-glass/stripClock-dark.png": {
+      "prompt": "Edit the exact referenced Control Strip glyph into the dark appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use deep graphite and restrained cool midtones; preserve legibility on dark surfaces. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/stripClock.png"
+      ]
+    },
+    "masters/liquid-glass/stripClock-clear.png": {
+      "prompt": "Edit the exact referenced Control Strip glyph into the clear appearance. Preserve the outer silhouette, every foreground shape, placement, camera angle, scale and transparent margin. Use translucent neutral silver-gray with separated medium-gray shapes and readable edges. Retain the original shaped object boundary and add no backdrop. Use gentle tonal differences with no thick rim, glare, cast shadow or extra symbols. Output one 1254 × 1254 PNG with genuine transparent surround.",
+      "references": [
+        "tooling/icon-generation/completion/masters/liquid-glass/stripClock.png"
+      ]
+    }
+  },
+  "resume": {
+    "validatedMasters": 255,
+    "plannedMasters": 322,
+    "calibrationCandidates": [
+      "masters/big-sur/userApp.png",
+      "masters/aqua/stripBalloonHelp.png"
+    ],
+    "nextMissingMaster": "masters/yosemite/stripBalloonHelp.png"
+  }
+}

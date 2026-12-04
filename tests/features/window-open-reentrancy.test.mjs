@@ -15,10 +15,10 @@
 //      the second does not get an early "already opening" return.
 // Acceptance passes through openWindow, not mountApplication alone.
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("window-open-reentrancy");
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 
 // --- 1. The real reentrant cycle: a registered mount that opens its own window.
 const reentrant = await vmw.run(`(async () => {

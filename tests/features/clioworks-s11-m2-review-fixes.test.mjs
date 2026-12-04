@@ -8,12 +8,14 @@
 import vm from "node:vm";
 import AdmZip from "adm-zip";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
-import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { loadDeskScripts, loadVendorScripts } from "../helpers/desk-source.mjs";
 import { stubAdapter } from "../fixtures/clioworks-s11/lectern-stub.mjs";
 
 const test = createFeatureTest("clioworks-s11-m2-review-fixes");
-const bytesOf = (path) => new Uint8Array(readFileSync(resolveProjectPath(path)));
+const bytesOf = (path) => new Uint8Array(readSource(resolveProjectPath(path)));
 const MODERN = "tests/fixtures/clioworks-s11/slides-modern-comment-s11.pptx";
 const LEGACY = "tests/fixtures/clioworks-s11/slides-notes-comment-s11.pptx";
 const DOCX = "tests/fixtures/clioworks-s11/quire-s11.docx";
@@ -21,7 +23,7 @@ const partOf = (bytes, name) => { const e = new AdmZip(Buffer.from(bytes)).getEn
 
 function opener(script, global) {
   const ctx = makeContext();
-  loadScripts(ctx, [script]);
+  loadVendorScripts(ctx, [script]);
   return { ctx, open: (bytes, meta) => { ctx.__b = bytes; ctx.__m = meta; return vm.runInContext(`${global}.open(globalThis.__b, globalThis.__m)`, ctx); } };
 }
 
@@ -93,7 +95,7 @@ const run = async () => {
   {
     const ctx = makeContext();
     ctx.t = (key) => key;
-    loadScripts(ctx, ["app/features/clio-stage-native.js"]);
+    await loadDeskScripts(ctx, ["app/features/clio-stage-native.js"]);
     const adapter = stubAdapter({ report: () => ({ converted: [], lost: [{ slideId: "s1", kind: "transition" }] }) });
     let seen;
     const session = ctx.AISystem6ClioStageNative.createSession(adapter, {
@@ -109,7 +111,7 @@ const run = async () => {
   {
     const ctx = makeContext();
     ctx.t = (key) => key;
-    loadScripts(ctx, ["app/vendor/clioworks-v3/ledger-adapter.js", "app/features/clio-chart-workbook.js"]);
+    await loadDeskScripts(ctx, ["app/vendor/clioworks-v3/ledger-adapter.js", "app/features/clio-chart-workbook.js"]);
     ctx.__bytes = bytesOf("tests/fixtures/clioworks-s11/budget-s11.xlsx");
     const led = await vm.runInContext("ClioWorksLedgerAdapter.open(globalThis.__bytes, { name: 'budget-s11.xlsx' })", ctx);
     const adapter = Object.assign({}, led, { exportReport: LOSS });
@@ -127,7 +129,7 @@ const run = async () => {
   {
     const ctx = makeContext();
     ctx.t = (key) => key;
-    loadScripts(ctx, ["app/vendor/clioworks-v3/quire-adapter.js", "app/features/clio-write.js"]);
+    await loadDeskScripts(ctx, ["app/vendor/clioworks-v3/quire-adapter.js", "app/features/clio-write.js"]);
     ctx.__bytes = bytesOf(DOCX);
     const q = await vm.runInContext("ClioWorksQuireAdapter.open(globalThis.__bytes.slice().buffer, { name: 'x.docx' })", ctx);
     const adapter = Object.assign({}, q, { exportReport: LOSS });

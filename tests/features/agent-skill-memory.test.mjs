@@ -17,12 +17,19 @@ import vm from "node:vm";
 import { createRequire } from "node:module";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
+import { deskModuleScript } from "../helpers/desk-source.mjs";
 
 const require = createRequire(import.meta.url);
 const test = createFeatureTest("agent-skill-memory");
 const proposals = require("../../apps/server/server/agent/proposals.js");
-const registry = require("../../apps/desktop/app/core/agent-tool-registry.js");
-const library = require("../../apps/desktop/app/features/extensions-library.js");
+const registry = require("../../apps/desktop/app/core/agent-tool-registry.ts");
+// extensions-library imports the desk's names (the page's files, language and
+// saving), so Node cannot require it; its own functions come from the
+// module in a vm (its desk imports read from the vm's globals), the way the
+// wiring test below runs it.
+const libraryContext = vm.createContext({ console, crypto });
+vm.runInContext(await deskModuleScript("app/features/extensions-library.js"), libraryContext);
+const library = libraryContext.__deskModule;
 
 // --- The channel: schema, tools, one per run, never in a read-level turn ----------------
 
@@ -207,7 +214,7 @@ const sandbox = vm.createContext({
 })
 installTrBridge(sandbox);
 installDeskStateBridge(sandbox);
-vm.runInContext(read("app/features/extensions-library.js"), sandbox);
+vm.runInContext(await deskModuleScript("app/features/extensions-library.js"), sandbox);
 const live = win.AISystem6ExtensionsLibrary;
 test.assert(live && typeof providers.waiting === "function" && ["skills", "memory"].every((id) => typeof providers[id] === "function" && typeof renderers[id] === "function") && typeof renderers.waiting === "function", "the module fills the count and panel hooks of Skills, Memory and Waiting");
 test.assert(providers.waiting() === 0 && providers.skills() === 1 && providers.memory() === 0, "counts start from the real records: one skill, nothing waiting");
@@ -236,7 +243,7 @@ test.assert(library.STRINGS.zh.accept === "采纳" && Object.keys(library.STRING
 
 // --- M8 foundations: wiring into tasks, memory curation, desktop export ---------------------------
 
-const roles = require("../../apps/desktop/app/core/agent-roles.js");
+const roles = require("../../apps/desktop/app/core/agent-roles.ts");
 const DAY = 86_400_000;
 
 // Wiring: a task's snapshot is the engine's first words (memory, skills, the roles it may hand a

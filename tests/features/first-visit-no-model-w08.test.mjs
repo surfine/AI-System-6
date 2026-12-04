@@ -5,13 +5,14 @@
 // clipping — stay registered and callable. Real registries, not source
 // strings: the command registry, the action-handler map and the admitted
 // window records come from the booted app's own lookups.
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import "../helpers/desk-source.mjs"; // first: it and the harness import each other
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { bootAboutDesk } from "../helpers/about-desk-vm.mjs";
 import { createFeatureTest, read, windowRegistryRecords } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("first-visit-no-model-w08");
 
-const boot = createAppBootVm();
+const boot = await createAppBoot();
 const ctx = boot.context;
 
 // Sanity: the harness loaded the real app, not a husk.

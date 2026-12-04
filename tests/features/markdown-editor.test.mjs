@@ -94,8 +94,8 @@ test.assertIncludes(read("app/core/input-guard.js"), "function watchControlWrite
 // The TeachText window is TypeScript since stack plan P3: the classic file
 // keeps the shared image helpers, Note Pad and Clipboard; the window has the rest.
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     projects.length = 0;
@@ -164,7 +164,7 @@ test.assert(
 // break, or the line above tests as overlapping and lights up with it.
 test.assertMatches(
   editor,
-  /function mdeSentenceRange[\s\S]*?while \(from < end && \/\\s\/\.test\(text\[from\]\)\) from \+= 1;/,
+  /function mdeSentenceRange[\s\S]*?while \(from < end && \/\\s\/\.test\(text(?:\[from\]|\.charAt\(from\))\)\) from \+= 1;/,
   "advancing past a sentence boundary skips newlines, not only spaces",
 );
 test.assertIncludes(editor, "const mdeSentenceEnders = /[。！？!?…；;]/", "Chinese sentences break on full-width marks");
@@ -195,7 +195,7 @@ test.assertIncludes(menus, 'menuItem("cycle-writing-focus", "focus_mode_cycle", 
 test.assertIncludes(menus, 'menuItem("toggle-writing-preview", "preview", "writing-preview")', "the preview command shows its key");
 test.assertMatches(
   actionsSource,
-  /function cycleWritingFocusMode[\s\S]*?classList\?\.contains\("mde-input"\)/,
+  /function cycleWritingFocusMode[\s\S]*?classList\??\.contains\("mde-input"\)/,
   "the command cycles the surface the caret is in",
 );
 

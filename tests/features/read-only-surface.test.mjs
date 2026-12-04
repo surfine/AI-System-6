@@ -14,19 +14,15 @@
 // last one to run wins and the route's single-editable-owner rule silently
 // loses.
 
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest, read, readLightroomFrame } from "../helpers/feature-test-harness.mjs";
 import { createWriteLeaseInstance } from "../helpers/write-lease-vm.mjs";
 
 const test = createFeatureTest("read-only-surface");
 const leaseSource = read("app/core/write-lease.js");
-// 文字亮室 builds its own window, so its markup is a block in draft-desk.js
-// rather than a section in index.html. Take that block only -- pulling in the
+// 文字亮室 builds its own window, so its markup is the frame in
+// windows/lightroom/view.tsx rather than a section in index.html. Take that block only -- pulling in the
 // whole module would let its code satisfy this file's markup assertions.
-const lightroomModuleSource = read("app/features/draft-desk.js");
-const lightroomWindowMarkup = lightroomModuleSource.slice(
-  lightroomModuleSource.indexOf("function installLightroomWindow"),
-  lightroomModuleSource.indexOf("installLightroomWindow();"),
-);
+const lightroomWindowMarkup = readLightroomFrame();
 const html = `${read("index.html")}\n${lightroomWindowMarkup}`;
 
 function controlElement(id, tagName = "TEXTAREA") {
@@ -132,12 +128,12 @@ function isFrozen(control) {
 // it must not take on new ones. Every other window keeps working.
 test.assertMatches(
   leaseSource,
-  /function elementIsReadOnly\(element\) \{[\s\S]{0,600}?if \(leaseState\.mode === "handoff"\) return true;/,
+  /function elementIsReadOnly\(element[^)]*\)[^{]*\{[\s\S]{0,600}?if \(leaseState\.mode === "handoff"\) return true;/,
   "only handoff freezes on the lease's account",
 );
 test.assertNotMatches(
   leaseSource,
-  /function elementIsReadOnly\(element\) \{[\s\S]{0,600}?if \(leaseState\.mode !== "writer"\) return true;/,
+  /function elementIsReadOnly\(element[^)]*\)[^{]*\{[\s\S]{0,600}?if \(leaseState\.mode !== "writer"\) return true;/,
   "not holding the lease is not a reason to freeze a surface",
 );
 
@@ -165,7 +161,7 @@ test.assertMatches(html, /id="send"[^>]*data-requires-write/, "the ClioTalk Send
 // window holds the connection, checked against its base like any other.
 test.assertMatches(
   chatMessages,
-  /async function submitUserTextCore\(userText, options = \{\}\) \{\s*\n\s*if \(!userText\) return;\s*\n\s*await ensureModelUserErrors\(\);/,
+  /async function submitUserTextCore\([^)]*\)[^{]*\{\s*\n\s*if \(!userText\) return;\s*\n\s*await ensureModelUserErrors\(\);/,
   "the submit path no longer gates the first Chat file on holding the lease"
 );
 test.assertNotIncludes(chatMessages, "sendButton.disabled = readOnly ||", "Send does not wait on the write lease");

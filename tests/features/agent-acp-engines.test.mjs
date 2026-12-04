@@ -13,6 +13,7 @@
 //                  mcpServers only from the gateway (none here), and its key
 //                  never reaches run.json or the event log.
 
+import { readSource } from "../helpers/desk-source.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -79,7 +80,7 @@ const codex = host.codexLaunch({
 const codexConfig = JSON.parse(codex.env.CODEX_CONFIG);
 const codexHome = codex.env.CODEX_HOME;
 test.assert(codex.args.length === 4 && !codex.env.CODEX_CONFIG.includes("danger") && !codex.args.join(" ").includes("full-access"), "codex: Node and the adapter only, never full access");
-const runLogin = fs.readFileSync(path.join(codexHome, "auth.json"), "utf8");
+const runLogin = readSource(path.join(codexHome, "auth.json"), "utf8");
 test.assert(codexHome.startsWith(fs.realpathSync(dshHome)) && !fs.lstatSync(path.join(codexHome, "auth.json")).isSymbolicLink() && runLogin.includes("eyJaccess") && !runLogin.includes("rt_must_not_travel") && !runLogin.includes("sk-must-not-travel"), "codex: the run's sign-in is a copy with the access token only, never the refresh token or an API key");
 test.assert(!codex.profile.includes(fs.realpathSync(login)) && !host.ENGINES.codex.egressHosts.includes("auth.openai.com"), "codex: ~/.codex/auth.json is nowhere in the profile and no refresh host is on the allowlist");
 test.assert(host.redact("eyJhbGciOiJSUzI1NiJ9.payload.sig rt_abcdefghijklmnop " + ["sk", "ant", "api03", "abcdefghijk"].join("-")).split(/\s/).every((word) => word.length < 14), "log redaction covers JWTs and rt_ refresh tokens");
@@ -149,7 +150,7 @@ test.assert(egressCalls.length === 1 && egressCalls[0].allowHosts === undefined,
 test.assert(started && started.egressPort === 45999 && started.mcpServers.length === 0 && started.policy.level === "change", "the engine gets the filter, the gateway's servers only, and the run's level");
 test.assert(!started.extraKeys || !Object.keys(started.extraKeys).length, "no other provider's key rides along");
 const stateDir = runs.getRun(run.runId).shadow.stateDir;
-const records = fs.readFileSync(path.join(stateDir, "run.json"), "utf8") + fs.readFileSync(path.join(stateDir, "events.jsonl"), "utf8");
+const records = readSource(path.join(stateDir, "run.json"), "utf8") + readSource(path.join(stateDir, "events.jsonl"), "utf8");
 test.assert(!records.includes("run-secret") && !records.includes(".claude"), "the key and any Claude Code login path stay out of run.json and the events");
 test.assert((await runs.engineKeys())["claude-code"] === true, "the engine is offered once installed with a credential");
 
@@ -177,11 +178,11 @@ test.assert(runs.listProposalsRun(codexRun.runId).proposals.some((p) => p.kind =
 const { parseScutilProxy } = require("../../apps/server/server/agent/egress-proxy.js");
 test.assert(String(parseScutilProxy("  HTTPSEnable : 1\n  HTTPSPort : 7890\n  HTTPSProxy : 127.0.0.1\n")) === "http://127.0.0.1:7890/" && parseScutilProxy("  HTTPSEnable : 0\n") === null, "the macOS system HTTPS proxy is read as the upstream when enabled");
 const vault = require("../../apps/server/server/credential-vault.js");
-const html = fs.readFileSync(new URL("../../apps/desktop/index.html", import.meta.url), "utf8");
-const cloud = fs.readFileSync(new URL("../../apps/desktop/app/features/cloud-model.js", import.meta.url), "utf8");
+const html = readSource(new URL("../../apps/desktop/index.html", import.meta.url), "utf8");
+const cloud = readSource(new URL("../../apps/desktop/app/features/cloud-model.js", import.meta.url), "utf8");
 test.assert(html.includes('id="claude-code-token"') && html.includes('id="claude-code-token-save"') && cloud.includes('provider: "claude-code"') && cloud.includes("PROVIDER_BASE_URLS.anthropic"), "Control Panel has the Claude Code token field, filed under the provider the engine reads");
 for (const lang of ["en", "zh"]) {
-  const table = fs.readFileSync(new URL(`../../apps/desktop/app/data/translations-${lang}.js`, import.meta.url), "utf8");
+  const table = readSource(new URL(`../../apps/desktop/app/data/translations-${lang}.js`, import.meta.url), "utf8");
   test.assert(["claude_code_token_label", "claude_code_token_save", "claude_code_token_saved", "claude_code_token_hint"].every((key) => table.includes(`${key}:`)), `${lang}: the Claude Code token strings exist`);
 }
 test.assert(vault.createCredentialId("claude-code", "https://api.anthropic.com") !== vault.createCredentialId("anthropic", "https://api.anthropic.com"), "the claude-code token has its own Keychain item, apart from the Anthropic key");

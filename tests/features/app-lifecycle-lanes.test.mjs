@@ -6,38 +6,24 @@
 //      blocks another's;
 //   3. a throwing hook does not wedge the app (state still advances);
 //   4. dispose is total — nothing resumes a disposed instance.
-import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("app-lifecycle-lanes");
 
-function makeContext() {
-  // Only host functions are injected; every constructable intrinsic stays the
-  // vm's own (the contracts' prototype checks are realm-sensitive).
-  const context = { console, setTimeout, clearTimeout, queueMicrotask };
-  context.globalThis = context;
-  context.window = context;
-  // A minimal document stub: the registry reads visibilityState at sync time.
-  context.document = { visibilityState: "visible", addEventListener() {}, querySelector: () => null };
-  vm.createContext(context)
-installTrBridge(context);;
-  // The vendored contracts as a classic global (ESM keywords stripped — the
-  // browser loads the untouched file via the lazy installer).
-  const contractsSource = read("app/vendor/unified-spec/contracts.mjs").replace(/^export\s+/gm, "");
-  vm.runInContext(`${contractsSource}\nthis.ClioWorksUnifiedContracts = { createLifecycleLane, makeTicket, resolvePassage };`, context, { filename: "contracts.vm.js" });
-  // The registry module: strip its window wiring tail (it assigns onto window
-  // at load; in the vm that is this, fine) and evaluate.
-  const registrySource = read("app/core/application-registry.js");
-  vm.runInContext(registrySource, context, { filename: "application-registry.vm.js" });
-  return context;
+// The real registry with its real vendored lane contract, booted through the
+// production module chain (the lane contract loads lazily, as it does in the app).
+async function makeContext() {
+  const runtime = await createAppBoot();
+  await runtime.settleBoot();
+  return runtime.context;
 }
 
 const run = async () => {
-  const context = makeContext();
+  const context = await makeContext();
   const registry = context.window.AISystem6ApplicationRegistry;
   test.assert(!!registry && typeof registry.registerApplicationLifecycle === "function",
-    "the real registry installs in the vm with the vendored lane contract");
+    "the real registry installs in the booted desk with the vendored lane contract");
 
   // 1. Slow suspend converges: suspend's hook parks; resume is requested
   //    before the hook settles; the lane must end ACTIVE with resume run.

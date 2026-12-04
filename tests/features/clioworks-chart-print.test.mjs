@@ -2,18 +2,17 @@
 // Page count and page content at a given scale, the repeated header row, the
 // sheet-name header and the page-number footer, in both languages.
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("clioworks-chart-print");
 
-const ctx = makeContext();
-ctx.currentLanguage = "en";
-loadScripts(ctx, ["app/data/translations-en.js", "app/data/translations-zh.js"]);
-ctx.t = (key, ...args) => {
-  const value = ctx.AISystem6TranslationsEn[key];
-  return typeof value === "function" ? value(...args) : value == null ? key : value;
-};
-loadScripts(ctx, ["app/features/clio-chart-workbook-tools.js"]);
+// The real desk, booted in English, with the lazy workbook-tools module loaded
+// the way ensureClioChartWorkbookTools loads it.
+const boot = await createAppBoot();
+await boot.settleBoot();
+const ctx = boot.context;
+await ctx.AISystem6LazyModules["app/features/clio-chart-workbook-tools.js"]();
+await ctx.AISystem6LazyModules["app/data/translations-zh.js"]?.();
 const T = ctx.AISystem6ClioChartWorkbookTools;
 
 // 100 rows x 12 columns; row 0 is the header row.

@@ -4,6 +4,7 @@
 // Scores whether an Aaron-style bullet outline became Luoluo/Mingming-shaped
 // spoken copy while keeping generated ## anchors for AI System 6's draft flow.
 
+import { readSource } from "./lib/desk-source.mjs";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
@@ -11,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const require = createRequire(import.meta.url);
-const iphone17eDemoCorpus = require(join(root, "apps/desktop/app/data/iphone-17e-demo-corpus.js"));
+const iphone17eDemoCorpus = require(join(root, "apps/desktop/app/data/iphone-17e-demo-corpus.ts")).corpus;
 const defaultLmStudioUrl = "http://127.0.0.1:1234/v1/chat/completions";
 
 export const SAMPLE_IPHONE_17E_INPUT = iphone17eDemoCorpus.aaronBulletInput;
@@ -91,7 +92,7 @@ const exactEnding = "好了，这次节目就到这里了，喜欢的话关注�
 // The contract is evaluation baseline, not a runtime prompt, so it is read
 // from the fixture rather than scraped out of a shipping module with a regex.
 function extractMingmingInstructions() {
-  const source = readFileSync(join(root, "tests/fixtures/mingming-style-contract.txt"), "utf8");
+  const source = readSource(join(root, "tests/fixtures/mingming-style-contract.txt"), "utf8");
   return source.replace(/^<!--[\s\S]*?-->\n?/, "").trim();
 }
 
@@ -327,7 +328,7 @@ async function main() {
     const filePath = args[outputIndex + 1];
     if (!filePath) throw new Error("--output requires a file path");
     label = resolve(filePath);
-    output = readFileSync(label, "utf8");
+    output = readSource(label, "utf8");
   } else if (args.includes("--run")) {
     label = "LM Studio output";
     output = await runLmStudio(buildMingmingPracticePrompt(sample));

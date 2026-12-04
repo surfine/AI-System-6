@@ -7,7 +7,7 @@ import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("agent-tool-registry");
 const require = createRequire(import.meta.url);
-const registry = require("../../apps/desktop/app/core/agent-tool-registry.js");
+const registry = require("../../apps/desktop/app/core/agent-tool-registry.ts");
 const desk = require("../../apps/server/server/agent/desk-tools.js");
 const source = read("app/core/agent-tool-registry.js");
 
@@ -17,7 +17,8 @@ test.assert(JSON.stringify(registry.LEVELS) === JSON.stringify(["read", "propose
 test.assert(registry.TOOLS.every((tool) => registry.LEVELS.includes(tool.level)), "every entry is read or propose; none is write");
 test.assert(new Set(ids).size === ids.length, "ids are unique");
 test.assert(registry.TOOLS.every((tool) => tool.label.en && tool.label.zh), "every entry has an English and a Chinese label");
-test.assert(Object.isFrozen(registry) && Object.isFrozen(registry.TOOLS) && Object.isFrozen(registry.LEVELS) && registry.TOOLS.every((tool) => Object.isFrozen(tool) && Object.isFrozen(tool.bridge)),
+// A module namespace is sealed (no member can be added, removed or reassigned); the lists and entries inside it are frozen.
+test.assert(!Object.isExtensible(registry) && Object.isFrozen(registry.TOOLS) && Object.isFrozen(registry.LEVELS) && registry.TOOLS.every((tool) => Object.isFrozen(tool) && Object.isFrozen(tool.bridge)),
   "the list is frozen: closed at run time, a constant in code");
 test.assertNotMatches(source, /indexedDB|localStorage|fetch\(|require\(["'](?:node:)?(?:child_process|net|http|https)/, "the list touches no storage, network or process");
 

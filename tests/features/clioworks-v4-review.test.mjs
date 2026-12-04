@@ -6,6 +6,7 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("clioworks-v4-review");
@@ -41,7 +42,7 @@ const run = async () => {
   test.assert(typeof I.threeWayBlocks === "function", "the vendored three-way policy is available");
 
   // 1. Real paragraphs from the fixture: base = the file as sent.
-  const bytes = readFileSync(resolveProjectPath("tests/fixtures/clioworks-v4/creator-script.docx"));
+  const bytes = readSource(resolveProjectPath("tests/fixtures/clioworks-v4/creator-script.docx"));
   context.__bytes = new Uint8Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
   const sent = await vm.runInContext("ClioWorksQuireAdapter.open(globalThis.__bytes, { name: 'sent.docx' })", context);
   const base = sent.paragraphs().map((p) => ({ id: String(p.id), text: p.text }));

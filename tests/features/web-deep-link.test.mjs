@@ -6,10 +6,10 @@
 // openDeepLink resolves them inside the mounted project only.
 
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("web-deep-link");
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 vmw.run(`
   projects.length = 0; scraps.length = 0; chatFiles.length = 0;
   projects.push({ id: "p1", name: "Disk", createdAt: "", updatedAt: "", documentTabs: [], activeDocumentTabIds: {} });

@@ -634,7 +634,11 @@ body[data-theme="big-sur"][data-color-mode="dark"] {
    and green lamps are offset by 88-desk-dock.css. The 29px bar, 20px pitch and
    first lamp centre 14px in are the macOS 11 calibration above. */
 body[data-theme="big-sur"] .window > .title-bar {
-  grid-template-columns: var(--titlebar-gutter) minmax(0, 1fr) var(--titlebar-gutter);
+  /* The title sits at the bar's centre while two equal fr tracks allow it; in
+     a narrow window only the lamps' column keeps its width and the empty
+     right one gives way, so the title moves right instead of truncating, as
+     macOS keeps a title clear of the buttons. */
+  grid-template-columns: minmax(var(--titlebar-gutter), 1fr) minmax(0, max-content) minmax(0, 1fr);
   --titlebar-close-column: 1;
   --titlebar-zoom-column: 1;
   --titlebar-zoom-justify: start;

@@ -117,10 +117,10 @@ OCR 模型、3D 渲染、演示库与其他大型能力只在被调用时加载�
 
 ## 构建与验证
 
-源码使用原生 JavaScript，并采用确定性的拼接与 vendor 构建。验证分层如下：
+桌面是 TypeScript ES 模块，窗口用 Preact，由 Vite 按 `tooling/runtime-manifest.mjs` 列出的顺序构建；vendor 代码原样加载。验证分层如下：
 
 1. 功能契约固定产品行为与架构边界；
-2. checkJs 与 `apps/server/` 类型检查保护 JavaScript/TypeScript 表面；
+2. 桌面的严格 `tsc` 与 `apps/server/` 类型检查保护 TypeScript 与 JavaScript 表面；
 3. CSS、设计、数据、版本与 bundle 门禁保护跨领域预算；
 4. Chromium 与 WebKit smoke 测试保护启动、持久化与跨窗口 writer 接管；更广泛的浏览器诊断仍为可选；
 5. 公开树门禁证明全新 clone 拥有所有宣传的命令，且不含内部发布机械。
@@ -141,7 +141,7 @@ clone 不会宣传已知不可运行的工作流。
 
 引入以下内容前请开架构 issue：
 
-- 前端框架或转译器；
+- Preact、TypeScript、Vite 以外的前端框架或构建工具；
 - 应用数据库或强制账号服务；
 - 项目数据的第二持久化所有者；
 - 可在没有用户明确操作时保存或发布的后台 agent；

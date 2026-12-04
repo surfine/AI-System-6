@@ -13,6 +13,7 @@
 // assertions that read the real manifest run only where it exists.
 
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
 import { fontCoverageReport, packagedAssetSet } from "../../tooling/lib/font-asset-coverage.mjs";
@@ -21,7 +22,7 @@ import { stampCssAssetUrls } from "../../tooling/lib/css-asset-stamp.mjs";
 
 const test = createFeatureTest("release-asset-font-coverage");
 
-const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+const manifest = JSON.parse(readSource(join(root, "package.json"), "utf8"));
 const patterns = manifest.macPackagedAssets?.assets || [];
 
 // The gate works: with every font kind the sheets need, nothing is refused;

@@ -6,15 +6,14 @@
 // It runs the real production module (app/core/dictation-session.js) with a
 // recognizer, a clock and a callback the test owns — no copy of the algorithm
 // lives here.
-import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("dictation-session");
-const context = vm.createContext({ window: {}, TextEncoder, setTimeout, clearTimeout })
-installTrBridge(context);;
-vm.runInContext(read("app/core/dictation-session.js"), context);
-const Session = context.window.AISystem6DictationSession;
+globalThis.window ??= globalThis;
+installTrBridge(globalThis);
+await import("../../apps/desktop/app/core/dictation-session.ts");
+const Session = globalThis.window.AISystem6DictationSession;
 
 function harness(options = {}) {
   const timers = new Map();

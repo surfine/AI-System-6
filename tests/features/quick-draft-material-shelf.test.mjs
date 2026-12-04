@@ -50,7 +50,7 @@ const test = createFeatureTest("quick-draft-material-shelf");
 // Bilibili sheet is in Vent Mode immediately, after a save, and after a reload.
 {
   const { createDraftDeskVm } = await import("../helpers/draft-desk-vm.mjs");
-  const runtime = createDraftDeskVm();
+  const runtime = await createDraftDeskVm();
   runtime.addProject("vent-probe", "");
   const format = runtime.controls.get("quick-draft-format");
   const quickDraft = runtime.context.window.AISystem6QuickDraft;
@@ -90,7 +90,7 @@ const test = createFeatureTest("quick-draft-material-shelf");
 // Vent Mode never puts back the setup the record had before the writer's edit.
 {
   const { createDraftDeskVm } = await import("../helpers/draft-desk-vm.mjs");
-  const runtime = createDraftDeskVm();
+  const runtime = await createDraftDeskVm();
   runtime.addProject("vent-setup-probe", "");
   const format = runtime.controls.get("quick-draft-format");
   const quickDraft = runtime.context.window.AISystem6QuickDraft;
@@ -110,7 +110,7 @@ const test = createFeatureTest("quick-draft-material-shelf");
 // An explicit SideAsk request saves what is pending first, and only that.
 {
   const { createDraftDeskVm } = await import("../helpers/draft-desk-vm.mjs");
-  const runtime = createDraftDeskVm();
+  const runtime = await createDraftDeskVm();
   runtime.addProject("sideask-probe", "已经写好的正文。");
   const paired = [];
   // The page's window-manager function; it records how many saves had landed when it ran.

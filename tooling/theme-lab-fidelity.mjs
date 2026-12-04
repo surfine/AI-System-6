@@ -6,6 +6,7 @@
 // stay in a local cache; only URLs, hashes, dimensions, and crop coordinates
 // live in the repository.
 
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
@@ -153,7 +154,7 @@ function sha256Buffer(buffer) {
 }
 
 function sha256File(path) {
-  return sha256Buffer(readFileSync(path));
+  return sha256Buffer(readSource(path));
 }
 
 function wait(ms) {
@@ -224,8 +225,8 @@ async function stopProcess(child) {
 
 function readManifest(theme) {
   const path = join(DEFAULT_MANIFEST_DIR, `${theme}.json`);
-  if (!existsSync(path)) throw new Error(`No fidelity manifest for ${theme}: ${path}`);
-  const manifest = JSON.parse(readFileSync(path, "utf8"));
+  if (!sourceExists(path)) throw new Error(`No fidelity manifest for ${theme}: ${path}`);
+  const manifest = JSON.parse(readSource(path, "utf8"));
   validateFidelityManifest(manifest, { expectedTheme: theme, label: path.slice(root.length + 1) });
   return { manifest, path };
 }
@@ -247,7 +248,7 @@ async function prepareSources(manifest, options) {
   const prepared = new Map();
   for (const source of manifest.sources) {
     const path = join(cacheDir, source.file);
-    if (!existsSync(path)) {
+    if (!sourceExists(path)) {
       if (!options.fetch) {
         throw new Error([
           `Missing canonical source: ${path}`,
@@ -602,7 +603,7 @@ async function prepareCurrentPage(browser, serverUrl, manifest, outputDir) {
     throw new Error(`App boot failed: ${JSON.stringify(readiness)}\n${diagnostics.join("\n")}`);
   }
   await page.evaluate(() => window.AISystem6EnsureThemeLabModule?.());
-  const labCss = readFileSync(join(root, "apps/desktop/styles/66-theme-lab.css"), "utf8");
+  const labCss = readSource(join(root, "apps/desktop/styles/66-theme-lab.css"), "utf8");
   await page.evaluate(({ themeId, css }) => {
     // The lab keeps one tab panel in the document at a time. A canonical crop
     // needs every specimen present, so open the whole atlas before the sync
@@ -678,7 +679,7 @@ async function prepareCurrentPage(browser, serverUrl, manifest, outputDir) {
   if (capture.contentSha256 && contentSha256 !== capture.contentSha256) {
     if (options.updateFingerprint) {
       const manifestPath = options.manifestPath || readManifest(manifest.theme).path;
-      const manifestData = JSON.parse(readFileSync(manifestPath, "utf8"));
+      const manifestData = JSON.parse(readSource(manifestPath, "utf8"));
       manifestData.capture.contentSha256 = contentSha256;
       writeFileSync(manifestPath, `${JSON.stringify(manifestData, null, 2)}\n`);
       console.log(`OK  updated ${manifest.theme} content fingerprint to ${contentSha256}`);
@@ -1172,13 +1173,13 @@ function sourceFileHashes() {
     "index.html",
     "app.bundle.js",
     "styles.bundle.css",
-    "app/core/theme-registry.js",
+    "app/core/theme-registry.ts",
     "styles/65-appearance-themes.css",
     "styles/66-theme-lab.css",
   ];
   return Object.fromEntries(candidates.map((relativePath) => {
     const path = resolveProjectPath(relativePath);
-    return [relativePath, existsSync(path) ? sha256File(path) : null];
+    return [relativePath, sourceExists(path) ? sha256File(path) : null];
   }));
 }
 
@@ -1194,7 +1195,7 @@ const MAX_STABILITY_CAPTURES = 3;
 const { manifest, path: manifestPath } = options.manifestPath
   ? (() => {
       const path = resolve(options.manifestPath);
-      const loaded = JSON.parse(readFileSync(path, "utf8"));
+      const loaded = JSON.parse(readSource(path, "utf8"));
       validateFidelityManifest(loaded, { label: path });
       return { manifest: loaded, path };
     })()
@@ -1237,7 +1238,7 @@ try {
   const refrozen = new Map();
   const writeRefrozen = () => {
     const manifestPath = options.manifestPath || readManifest(manifest.theme).path;
-    const manifestData = JSON.parse(readFileSync(manifestPath, "utf8"));
+    const manifestData = JSON.parse(readSource(manifestPath, "utf8"));
     for (const entry of manifestData.sources) {
       const frozen = refrozen.get(entry.id);
       if (!frozen) continue;

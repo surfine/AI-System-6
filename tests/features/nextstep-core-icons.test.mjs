@@ -16,6 +16,7 @@
 //      actually support.
 
 import { readFileSync } from "node:fs";
+import { loadDeskScripts, readSource } from "../helpers/desk-source.mjs";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
 
@@ -34,7 +35,7 @@ const manifest = JSON.parse(read("assets/themes/nextstep/nextstep-icon-manifest.
 // ---- 1. The art is real, at every tier the runtime can ask for -------------
 
 function pngSize(path) {
-  const buffer = readFileSync(resolveProjectPath(path));
+  const buffer = readSource(resolveProjectPath(path));
   const signature = buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
   return signature ? { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) } : null;
 }
@@ -112,7 +113,7 @@ const sandbox = { window: {}, document: { body: null, querySelectorAll: () => []
 vm.createContext(sandbox)
 installTrBridge(sandbox);;
 vm.runInContext(read("app/core/theme-registry.js"), sandbox);
-vm.runInContext(read("app/core/system-icons.js"), sandbox);
+await loadDeskScripts(sandbox, ["app/core/system-icons.js"]);
 const api = sandbox.window.AISystem6Theme;
 const svg = (id, size = 32) => sandbox.systemIconSvg(id, { modernSourceSize: size, platinumSourceSize: size, sourceSize: size });
 const select = (id) => api.applyTheme(id, { announce: false, persist: false, experimental: id === "nextstep" });

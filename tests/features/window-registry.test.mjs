@@ -1,5 +1,5 @@
-import { globSync } from "node:fs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { globSync, readFileSync } from "node:fs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read, windowRegistryRecords } from "../helpers/feature-test-harness.mjs";
 import { windowInterfaceRegistry } from "../../tooling/interface-guidelines-contract.mjs";
 
@@ -64,8 +64,10 @@ Object.entries(records).forEach(([name, record]) => {
 // from source here; a name assembled from a constant is caught by the built-DOM
 // check after the lazy load below, which is why both exist.
 const literalModuleWindows = new Set();
-for (const path of globSync("apps/desktop/app/**/*.js").filter((p) => !p.includes("/vendor/"))) {
-  const source = read(path.replace("apps/desktop/", ""));
+// The sources as written (the windows are TypeScript under app/windows since
+// D7), not the generated bundles, which a fresh tree does not have.
+for (const path of globSync("apps/desktop/app/**/*.{js,ts,tsx}").filter((p) => !/\/(vendor|generated|chunks)\/|\.d\.ts$/.test(p))) {
+  const source = readFileSync(path, "utf8");
   for (const pattern of [
     /setAttribute\(\s*["']data-window["']\s*,\s*["']([A-Za-z0-9_-]+)["']/g,
     /data-window=["']([A-Za-z0-9_-]+)["']/g,
@@ -124,7 +126,7 @@ Object.entries(records).forEach(([name, record]) => {
 // deliberately not flagged: the hooks are real render/attach code written
 // for a real browser, and this harness's DOM shim (see app-boot-vm.mjs) does
 // not attempt to be one.
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 const lazyWindowNames = vmw.run(`
   Object.entries(windowRegistry).filter(([, r]) => r.lazy && typeof r.lazy.ensure === "function").map(([n]) => n)
 `);

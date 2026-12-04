@@ -10,13 +10,13 @@
 // evaluation is exempt from CSP, so `Function()` answers 56 there while the
 // same call inside the page is blocked. It was found by pressing the keys.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("calculator");
 
 // Run the evaluator the desk installs rather than assert its shape.
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 await vmw.settleBoot();
 // The Calculator rides the lazy small-windows bundle: the booted desk has not
 // loaded it, and opening the window is what brings it in and draws the keys.

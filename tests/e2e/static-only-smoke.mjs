@@ -1,3 +1,4 @@
+import { sourceExists } from "../helpers/desk-source.mjs";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -171,7 +172,7 @@ async function verifyFullStaticFlow(browser, baseURL) {
   await page.click("#export-project-disk");
   const download = await backupPromise;
   const backupPath = await download.path();
-  assert(!!backupPath && fs.existsSync(backupPath), "project backup did not download");
+  assert(!!backupPath && sourceExists(backupPath), "project backup did not download");
 
   await runAction(page, "open-reader");
   await openWindow(page, "reader");

@@ -13,6 +13,7 @@
 import vm from "node:vm";
 import AdmZip from "adm-zip";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 import { loadScripts, makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
@@ -21,7 +22,7 @@ import { changedParts, CORPUS } from "../../tooling/clioworks-r1-corpus.mjs";
 const test = createFeatureTest("clioworks-n13a-revisions");
 process.env.TZ = "UTC"; // the codec reads local clock fields (zip stamps)
 
-const docxBytes = (name) => readFileSync(join(CORPUS, "docx", name));
+const docxBytes = (name) => readSource(join(CORPUS, "docx", name));
 const sig = (records) => JSON.stringify(records.map((r) => [r.type, r.author, r.paragraphId, r.from, r.to, r.text]));
 const kinds = (records) => JSON.stringify(records.map((r) => r.type));
 
@@ -103,7 +104,7 @@ const run = async () => {
   // exactly one part may differ.
   const saved18 = await d18b.save();
   test.assert(saved18.mode === "preserving-edit", "the resolved document saves as a preserving edit");
-  const baseline18 = JSON.parse(readFileSync(join(CORPUS, "baseline.json"), "utf8")).files.find((row) => row.id === "D18");
+  const baseline18 = JSON.parse(readSource(join(CORPUS, "baseline.json"), "utf8")).files.find((row) => row.id === "D18");
   const changed = changedParts(docxBytes("D18.docx"), saved18.bytes);
   test.assert(changed.every((name) => baseline18.changed_parts.includes(name)),
     `no part changes beyond the R1 baseline's own edit (got ${changed.join(", ") || "nothing"})`);

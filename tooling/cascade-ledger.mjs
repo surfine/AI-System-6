@@ -73,6 +73,7 @@
 // (one file per viewport, so the desktop and phone gates can run side by side).
 // Exit: 1 on any flip or derived change, 2 on a failed run, else 0.
 
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -110,7 +111,7 @@ const ACCEPT = args.includes("--accept");
 // whitespace.
 const canonical = (text) => String(text).replace(/["'\s]/g, "");
 const CHANGED_RULES = argValue("--changed-rules")
-  ? JSON.parse(readFileSync(join(repositoryRoot, argValue("--changed-rules")), "utf8")).map(([file, selector]) => [file, canonical(selector)])
+  ? JSON.parse(readSource(join(repositoryRoot, argValue("--changed-rules")), "utf8")).map(([file, selector]) => [file, canonical(selector)])
   : [];
 function touchedRule(key) {
   const [file, selector = ""] = String(key).split(" :: ");
@@ -146,7 +147,7 @@ const sheetSources = {
 };
 const sourceTexts = Object.fromEntries(Object.entries(sheetSources).map(([sheet, files]) => [
   sheet,
-  files.map((path) => [path, readFileSync(join(desktopRoot, path), "utf8")]),
+  files.map((path) => [path, readSource(join(desktopRoot, path), "utf8")]),
 ]));
 const commit = spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: repositoryRoot, encoding: "utf8" }).stdout.trim();
 
@@ -261,7 +262,7 @@ let failedRun = false;
 try {
   for (const theme of themes) {
     const baselineFile = ledgerPath(theme);
-    if (MODE === "verify" && !existsSync(baselineFile)) {
+    if (MODE === "verify" && !sourceExists(baselineFile)) {
       console.error(`${theme}: no baseline at ${baselineFile.replace(`${repositoryRoot}/`, "")}; run --update first.`);
       failedRun = true;
       continue;
@@ -300,7 +301,7 @@ try {
         console.log(`${head}: wrote ${baselineFile.replace(`${repositoryRoot}/`, "")} (${(text.length / 1024).toFixed(0)} KiB, ${ledger.shapes.length} shapes, ${ledger.rules.length} rules, ${unstableCount} unstable) in ${seconds}s`);
         perTheme[theme] = { bytes: text.length, shapes: ledger.shapes.length, rules: ledger.rules.length, unstable: unstableCount, coverage: captured.coverage };
       } else {
-        const baseline = JSON.parse(readFileSync(baselineFile, "utf8"));
+        const baseline = JSON.parse(readSource(baselineFile, "utf8"));
         const current = ledgerOf(theme, captured.cells, { coverage: captured.coverage });
         // Targeted: a path belongs to the window that holds it on either side;
         // everything else on the page is a desk with fewer windows than the

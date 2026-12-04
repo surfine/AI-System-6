@@ -1,6 +1,6 @@
 {
   "name": "ai-system-6",
-  "version": "2.0.0-beta.4",
+  "version": "2.0.0-beta.5",
   "description": "A local-first, model-agnostic AI desktop inspired by Macintosh System 6.",
   "private": true,
   "license": "MIT",
@@ -39,8 +39,8 @@
     "test": "npm run verify:features",
     "test:integration": "node tooling/run-node-tests.mjs tests/integration",
     "test:static-smoke": "node tests/e2e/static-only-smoke.mjs",
-    "test:unit": "node tooling/run-node-tests.mjs tests/features/credential-boundary.test.mjs tests/features/shared-cloud-budget.test.mjs tests/features/shared-cloud-settlement.test.mjs tests/features/single-writer-lease.test.mjs tests/features/single-writer-race.test.mjs tests/features/takeover-handshake.test.mjs tests/features/cmf-worker-scheduler.test.mjs tests/features/public-rate-limit-proxy.test.mjs tests/unit/cascade-diff.test.mjs tests/unit/cascade-impact.test.mjs",
-    "verify:checkjs": "node tooling/verify-frontend-jsdoc.mjs",
+    "test:unit": "node tooling/run-node-tests.mjs tests/features/credential-boundary.test.mjs tests/features/shared-cloud-budget.test.mjs tests/features/shared-cloud-settlement.test.mjs tests/features/single-writer-lease.test.mjs tests/features/single-writer-race.test.mjs tests/features/takeover-handshake.test.mjs tests/features/cmf-worker-scheduler.test.mjs tests/features/public-rate-limit-proxy.test.mjs tests/unit/cascade-diff.test.mjs tests/unit/cascade-impact.test.mjs tests/tooling/explicit-any-census.test.mjs",
+    "verify:checkjs": "node tooling/desk-ts/verify-desk-tsc.mjs",
     "verify:contracts": "npm run verify:features",
     "verify:css": "node tooling/verify-css.mjs",
     "verify:data": "node tooling/verify-data-boundary.mjs",
@@ -63,6 +63,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
+    "@biomejs/biome": "2.6.7",
     "@codemirror/commands": "^6.11.1",
     "@codemirror/language": "^6.12.4",
     "@codemirror/state": "^6.7.6",
@@ -71,12 +72,16 @@
     "@lezer/highlight": "^1.2.4",
     "@lezer/markdown": "^1.7.2",
     "@playwright/test": "^1.62.1",
+    "@preact/preset-vite": "2.10.6",
+    "@preact/signals": "2.11.4",
     "@types/node": "^26.2.0",
     "acorn": "^8.18.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.8.1",
+    "preact": "11.2.0",
     "three": "^0.185.1",
     "typescript": "^7.0.2",
+    "vite": "8.3.8",
     "wrangler": "^4.126.0"
   },
   "dependencies": {

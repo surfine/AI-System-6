@@ -13,6 +13,7 @@ import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { webcrypto } from "node:crypto";
 
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("droplet");
 const manifest = read("tooling/runtime-manifest.mjs");
@@ -59,28 +60,28 @@ test.assertIncludes(scripting, "function getDropletItems", "droplets are declare
 test.assertIncludes(scripting, "dropletAction:", "each droplet carries its command id for drops");
 test.assertNotIncludes(app, "getDropletItems()", "Droplets stay drop tools, not top-level applications");
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
-  // Droplets are not top-level Applications rows; seed one specimen so the
-  // Finder view's drop / balloon / section path is exercised live.
+  // Droplets are not top-level Applications rows; seed one specimen into the
+  // Admissions list that the After Hours folder draws, so the Finder view's
+  // drop / balloon / section path is exercised live.
   vmw.run(`
-    const prior = getStaticFinderItems;
-    getStaticFinderItems = (winName) => {
-      const items = prior(winName);
-      if (winName !== "applications") return items;
-      return [
-        ...items,
-        {
-          name: "Specimen Droplet",
-          iconId: "docMap",
-          action: "open-droplet:droplet-docmap",
-          dropletAction: "droplet-docmap",
-          type: "droplet",
-          kind: "Droplet",
-        },
-      ];
+    const admissions = window.AISystem6Admissions;
+    const specimen = {
+      name: "Specimen Droplet",
+      iconId: "docMap",
+      action: "open-droplet:droplet-docmap",
+      dropletAction: "droplet-docmap",
+      type: "droplet",
+      kind: "Droplet",
     };
+    window.AISystem6Admissions = {
+      ...admissions,
+      applicationItems: (group) => (group === "games" ? [...admissions.applicationItems(group), specimen] : admissions.applicationItems(group)),
+      windowRecord: (name) => admissions.windowRecord(name),
+    };
+    assignApplicationsFinderPath("afterHours");
     window.AISystem6WindowManager.openWindow("applications");
     renderStaticFinderWindow("applications");
   `);
@@ -172,7 +173,7 @@ const scrapAlias = {
 
 const context = vm.createContext({
   crypto: webcrypto,
-  window: { AISystem6WindowManager: { openWindow: () => {} } },
+  window: { AISystem6WindowManager: { openWindow: () => {} }, makeDocMapFromCurrentSource: async (payload) => docMapCalls.push(payload) },
   structuredClone,
   chatFiles: [original, alias, brokenAlias, scrapAlias],
   scraps: [scrap],
@@ -209,8 +210,10 @@ const context = vm.createContext({
   createClippingFile: () => null,
 })
 installTrBridge(context);;
-vm.runInContext(finderObjects, context);
-vm.runInContext(scripting, context);
+// The real modules; the desk names they import from other modules are this world's stand-ins above, and the
+// desk's one publisher is a plain copy onto the global.
+context.exposeDeskGlobals = (surface) => Object.defineProperties(context, Object.getOwnPropertyDescriptors(surface));
+vm.runInContext(await compileDeskStubbedIife(["app/features/finder-objects.ts", "app/core/scripting.ts"]), context);
 const scriptingApi = context.window.AISystem6Scripting;
 
 test.assert(

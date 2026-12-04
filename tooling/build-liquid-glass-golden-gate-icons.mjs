@@ -1,6 +1,7 @@
 // Apply the Golden Gate correction contract after the Liquid Glass pixel build.
 // The correction is a runtime mask and an auditable ledger: source masters and
 // runtime PNG bytes stay untouched, so no Apple artwork is copied into product.
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -56,7 +57,7 @@ function sha256(value) {
 }
 
 function loadJson(path) {
-  return JSON.parse(readFileSync(path, "utf8"));
+  return JSON.parse(readSource(path, "utf8"));
 }
 
 function assertFamily(family, manifest) {
@@ -71,7 +72,7 @@ function assertFamily(family, manifest) {
     if (!entry?.appearanceSizes) throw new Error(`${id}: missing appearanceSizes`);
     for (const size of sizes) for (const appearance of appearances) {
       const relative = entry.appearanceSizes[`${size}-${appearance}`];
-      if (!relative || !existsSync(join(themeDir, relative))) throw new Error(`${id}: missing ${size}-${appearance}`);
+      if (!relative || !sourceExists(join(themeDir, relative))) throw new Error(`${id}: missing ${size}-${appearance}`);
     }
   }
 }

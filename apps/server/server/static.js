@@ -97,7 +97,6 @@ const exactPublicFiles = new Set([
   "styles.aqua.css",
   "styles.liquid-glass.css",
   "styles.nextstep.css",
-  "styles.soundscape.css",
   "styles.liquid-cover.css",
   "styles.image-prompt-studio.css",
   "styles.clioworks-native.css",
@@ -146,6 +145,9 @@ const publicDirectoryAliases = [
 // publish apps/server/.
 const desktopPublicPrefixes = [
   "app/",
+  // The desk's Vite chunks (app.bundle.js imports desk-<hash>.js from here;
+  // lazy modules are chunks too). Built, git-ignored, content-hashed.
+  "chunks/",
   "go/",
   "assets/",
   "data/",

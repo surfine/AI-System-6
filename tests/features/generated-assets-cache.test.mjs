@@ -123,9 +123,15 @@ try {
       && !buildInfoSource.includes('writeFileSync(\n    join(outputRoot, generatedJsPath)'),
     "the generated identity files are not rewritten when their bytes did not change"
   );
+  // The esbuild staging-and-rename is gone with the concatenation build; the Vite
+  // build keeps the guarantee: a desk that does not build exits before
+  // app.bundle.js is written, the part is never banked as built, and the next
+  // run (no cache hit) builds again.
   test.assert(
-    bundleSource.includes(".staged.js") && bundleSource.includes("renameSync(stagedBundlePath, appBundlePath)"),
-    "the bundle is staged and renamed, so a build that cannot parse never replaces the served one"
+    bundleSource.includes("if (vite.status !== 0)")
+      && bundleSource.includes("app.bundle.js was not replaced: the desk does not build.")
+      && bundleSource.indexOf("process.exit(vite.status || 1)") < bundleSource.indexOf('markBundleBuilt("app-js", jsDigest)'),
+    "a desk that cannot build exits before the bundle is banked, so a failed build never stands as the served one"
   );
 
   // The continuous development entry: one command, the real builder and the

@@ -1,3 +1,4 @@
+import { readSource } from "./lib/desk-source.mjs";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,17 +13,20 @@ function readAppScripts() {
     readdirSync(dir, { withFileTypes: true }).forEach((entry) => {
       const fullPath = join(dir, entry.name);
       if (entry.isDirectory()) collect(fullPath);
-      else if (entry.name.endsWith(".js")) scripts.push(readFileSync(fullPath, "utf8"));
+      else if (entry.name.endsWith(".js")) scripts.push(readSource(fullPath, "utf8"));
+      // A desk module converted to TypeScript is read as module text,
+      // through the `.js` name the rest of the tooling still uses.
+      else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts")) scripts.push(readSource(fullPath.replace(/\.tsx?$/, ".js"), "utf8"));
     });
   }
 
   collect(appDir);
-  scripts.push(readFileSync(join(root, "apps/desktop/app.js"), "utf8"));
+  scripts.push(readSource(join(root, "apps/desktop/app.js"), "utf8"));
   return scripts.join("\n");
 }
 
 const app = readAppScripts();
-const html = readFileSync(join(root, "apps/desktop/index.html"), "utf8");
+const html = readSource(join(root, "apps/desktop/index.html"), "utf8");
 const failures = [];
 
 function ok(message) {
@@ -50,12 +54,12 @@ function requireSource(name, needle) {
   ["Project Disk export format", "format: \"ai-system-6-project-disk\""],
   ["Project Disk backup preview UI", "id=\"project-backup-preview\""],
   ["Project Disk import-as-new UI", "id=\"import-project-backup\""],
-  ["Project Disk import remaps records", "function remapProjectDiskBackup(bundle)"],
+  ["Project Disk import remaps records", "function remapProjectDiskBackup(bundle"],
   ["Project Disk import creates new project id", "const newProjectId = suppliedUuid ? suppliedUuid() : crypto.randomUUID()"],
   ["Project Disk import stores original provenance", "importedFrom:"],
   ["Project Disk import never overwrites old project", "projects.unshift(imported.project)"],
-  ["Trash data is excluded from context sources", "function isContextSourceLive(contextItem)"],
-  ["Trash purge clears RAG and context caches", "function purgeContextForTrashedItems(items = [])"],
+  ["Trash data is excluded from context sources", "function isContextSourceLive(contextItem"],
+  ["Trash purge clears RAG and context caches", "function purgeContextForTrashedItems(items"],
   ["Batch document trash selection", "function getSelectedDocumentItems()"],
   ["Mounted File trash removes File Floppy chunks", "originalType: \"mountedFile\""],
 ].forEach(([name, needle]) => requireSource(name, needle));

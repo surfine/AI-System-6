@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import vm from "node:vm";
-import { createFeatureTest, parseJsSource, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
+import { deskModuleScript } from "../helpers/desk-source.mjs";
 
 const test = createFeatureTest("writing-call-budget");
 const context = vm.createContext({ window: {}, console, setTimeout, clearTimeout, AbortController })
 installTrBridge(context);;
-vm.runInContext(read("app/shared/writing-agent-runtime.js"), context);
+vm.runInContext(await deskModuleScript("app/shared/writing-agent-runtime.js"), context);
 const runtime = context.window.AISystem6WritingAgentRuntime;
 const registry = runtime.createToolRegistry();
 let toolsRun = 0;
@@ -127,25 +129,26 @@ assert.equal(ordinaryBudget.stopped, false);
 
 // Exercise the real browser entry bridge: retry gets a new allowance while
 // retryOf preserves the prior run's identity; an explicit carrier is reused.
-const browserEntry = parseJsSource(read("app/core/writing-agent-coordinator.js")).body
-  .find((node) => node.type === "FunctionDeclaration" && node.id.name === "runWritingTask");
-const entrySource = read("app/core/writing-agent-coordinator.js");
+const entrySource = await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/core/writing-agent-coordinator.ts"]);
 let invocationId = 0;
 const inputs = [];
 const manifests = [];
 context.activeProjectId = "project-A";
 context.currentLanguage = "en";
 context.createClioTaskInvocation = () => ({ id: `invocation-${++invocationId}`, projectId: "project-A" });
-context.writingAgentSourceScope = () => ({ sourceIds: [] });
 context.updateClioTaskInvocation = (invocation, patch) => { invocation.runManifest = patch; manifests.push(patch); };
-context.browserWritingAgentCoordinator = runtime.createWritingAgentCoordinator({
+// The module builds its coordinator from the shared runtime at load; this world's
+// runtime hands it one whose model call is the fixture below, so the real
+// runWritingTask entry runs against it.
+const fixtureCoordinator = runtime.createWritingAgentCoordinator({
   generate(input) {
     inputs.push(input);
     runtime.reserveWritingModelCall(input.options.invocation.callBudget);
     return { output: "Temporary result" };
   },
 });
-vm.runInContext(entrySource.slice(browserEntry.start, browserEntry.end), context);
+context.window.AISystem6WritingAgentRuntime = { ...runtime, createWritingAgentCoordinator: () => fixtureCoordinator };
+vm.runInContext(entrySource, context);
 await context.runWritingTask({ userText: "First request" });
 await context.runWritingTask({ userText: "Retry request", retryOf: "previous-run-id" });
 assert.notEqual(inputs[0].options.callBudget, inputs[1].options.callBudget);

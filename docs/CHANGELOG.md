@@ -10,6 +10,16 @@ The repository only has two historical tags, `pre-refactor-baseline` and
 `src-pilot`, so entries are grouped by dated product phases rather than
 invented release tags.
 
+## Public Beta 2.0.0-beta.5 - 2026-12-04
+
+- **A phone opens the desk in about 7 seconds instead of 25.** A Classic boot used to download every era's icons, about 2.5 MB of images it never showed; now only the appearance in use loads its icons. Boot no longer waits for Import Utility's status check, and About's files load beside the rest of boot. On a 1.6 Mbps, 150 ms connection with a 4x slower CPU, the live site's p75 Largest Contentful Paint fell from 24.5 s to 6.7 s. The 2.5 s target is not met yet.
+- **The shared allowance can answer with Claude.** The public site's free allowance runs on Claude when the server holds an Anthropic key, and on DeepSeek otherwise; Control Panel names who receives the text. A visitor's own key, web search and captions stay on DeepSeek.
+- **Switching Project Hard Disks closes the old project's windows.** Switching, creating, duplicating, ejecting, trashing the mounted disk and importing a backup as a new disk first ask about modified work: TeachText offers Save, Don't Save and Cancel, and ClioChart, ClioStage and ClioWrite ask through their own close. Cancel keeps the current disk. A shared-disk link or the demo, which switch without asking, leave a modified TeachText open instead of discarding it.
+- **The desk is TypeScript, and its windows are Preact.** Every file the desk runs is a TypeScript module checked in strict mode and built by Vite; all registered windows render through Preact. Behaviour, copy and the 1-bit Classic pixels are unchanged. NeXTSTEP follows clio.css 2.0.3.
+- **Fixes.** ClioTalk answers on an 8K local model, and Control Panel says 16K or more works better. Windows move up instead of shrinking, and narrow titles move clear of the lamps. An app with every window closed reopens from its Dock cell. Window titles, menus, tabs and toolbars do not select as text. Soundscape's floating dancer stands on a transparent stage (1.3.0), and its menu commands no longer fail when the player loads before the window. Restoring a compacted ClioTalk conversation no longer fails when the compaction code has not loaded. Typing in Control Panel's local-model fields with an input method no longer loses focus or the context-length choice.
+- **CMF Studio 1.5.0.** The share card is drawn in the desk's current appearance and can be dressed in any of the twelve; each style gets its own preview card behind the short link. Download USDZ carries the worn case and wallet, and the files pass Apple's ARKit file check. The view strip shows Front, Back and Rear hero, with the other views under More. The share card and Export Views no longer draw the case and wallet black.
+- **Era-matched icons.** The Control Strip has icons for all eight eras, and the Liquid Glass, Big Sur and Aqua icons are redrawn.
+
 ## Public Beta 2.0.0-beta.4 - 2026-11-29
 
 - **Unified storage port and clean break.** Desk code now talks to a single storage port (`storage-port.js`), with `ai-system-6-store` on the web and native file storage as primary on Apple shells. The legacy `ai-system-6-db` store is retired.

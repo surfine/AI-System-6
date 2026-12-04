@@ -71,6 +71,7 @@
 //                interrupted turn is 409 run_active with nothing restored (it
 //                goes ahead once that turn's run is discarded).
 
+import { readSource, sourceExists } from "../helpers/desk-source.mjs";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import fs from "node:fs";
@@ -396,7 +397,7 @@ const deltaDir = path.join(scratch, "Delta");
 fs.mkdirSync(deltaDir, { recursive: true });
 fs.writeFileSync(path.join(deltaDir, "note.md"), "Delta\n");
 const delta = folders.grantFolder(deltaDir, "change");
-const read = (file) => fs.readFileSync(file, "utf8");
+const read = (file) => readSource(file, "utf8");
 const statusesOf = (turn) => turn.result.proposals.map((entry) => `${entry.kind}:${entry.status}`).sort().join();
 const changedPaths = (id) => runs.runChanges(id).changes.map((entry) => entry.path).sort().join();
 const flagDoc = (note) => ({ kind: "flag", title: "A flag", payload: { target: { mount: "Delta", quote: "Delta" }, note } });
@@ -422,7 +423,7 @@ const rid = rewindable.json.task.id;
 const r1 = rewindable.json.task.turns[0];
 await until(() => runDone(r1), "the rewindable turn 1 finished");
 const snap1 = (await turnsOf(rid))[0].snapshot;
-test.assert(typeof snap1 === "string" && read(path.join(snap1, "note.md")) === "Delta\n" && !fs.existsSync(path.join(snap1, "one.md")) && !snap1.startsWith(runs.getRun(r1).shadow.root),
+test.assert(typeof snap1 === "string" && read(path.join(snap1, "note.md")) === "Delta\n" && !sourceExists(path.join(snap1, "one.md")) && !snap1.startsWith(runs.getRun(r1).shadow.root),
   "turn 1 records a snapshot of work/ as the turn found it, kept in the task's folder, outside the shadow");
 runs.acceptProposalRun(r1, "pr-1");
 runs.acceptProposalRun(r1, "pr-3");
@@ -459,7 +460,7 @@ test.assert(third3.json.turn.n === 3 && preamble.includes("--- turn 1: the write
 // Rewind to 1: turns 1 and 3 go back; what the writer accepted or put back stays.
 const back1 = await call("POST", `/api/agent/tasks/${rid}/rewind`, { toTurn: 1 });
 test.assert(back1.status === 200 && back1.json.rewound.map((entry) => entry.turn).join() === "1,3", `rewind to 1 covers the turns not yet rewound (${JSON.stringify(back1.json?.rewound)})`);
-test.assert(changedPaths(r1) === "kept.md" && !fs.existsSync(path.join(runs.getRun(r1).shadow.sealed, "one.md")) && read(path.join(runs.getRun(r1).shadow.sealed, "kept.md")) === "kept\n" && changedPaths(third3.json.turn.id) === "",
+test.assert(changedPaths(r1) === "kept.md" && !sourceExists(path.join(runs.getRun(r1).shadow.sealed, "one.md")) && read(path.join(runs.getRun(r1).shadow.sealed, "kept.md")) === "kept\n" && changedPaths(third3.json.turn.id) === "",
   "undelivered files go back (one.md, three.md); the accepted restore's staged file stays");
 test.assert(read(path.join(deltaDir, "note.md")) === "turn one\n" && read(path.join(runs.getRun(r1).shadow.sealed, "note.md")) === "turn one\n", "the put-back file stays in the real folder and in the turn");
 const afterBack1 = await turnsOf(rid);
@@ -531,7 +532,7 @@ test.assert(tasksOnDisk() === beforeRefusals.dirs && runs.listRuns().length === 
 // projection-after.
 const seenAtStart = [];
 script = (_n, cwd) => {
-  seenAtStart.push(fs.readFileSync(path.join(cwd, ".ais6-documents", "Draft", "正文.md"), "utf8"));
+  seenAtStart.push(readSource(path.join(cwd, ".ais6-documents", "Draft", "正文.md"), "utf8"));
   return { files: { ".ais6-documents/Draft/正文.md": editedText(seenAtStart.length) } };
 };
 const lent = await call("POST", "/api/agent/tasks", lentTask([lend("doc-1", "Draft", projection(), { level: "change" })]));
@@ -544,7 +545,7 @@ test.assert(lentRun.level === "propose" && levels[levels.length - 1] === "write"
   "the run is at propose with no real folder, and the engine found the document's projection under .ais6-documents/Draft/");
 test.assert(prompts[prompts.length - 1].includes('".ais6-documents/Draft/"') && prompts[prompts.length - 1].includes("manifest.json"), "the engine is told where each lent document is and to leave manifest.json alone");
 const objectsFile = path.join(paths.tasksRoot(), lentId, "objects.json");
-test.assert(fs.existsSync(objectsFile) && (fs.statSync(objectsFile).mode & 0o777) === 0o600, "the bundle is kept in the task's own folder, readable by this user only");
+test.assert(sourceExists(objectsFile) && (fs.statSync(objectsFile).mode & 0o777) === 0o600, "the bundle is kept in the task's own folder, readable by this user only");
 const lentGot = await call("GET", `/api/agent/tasks/${lentId}`);
 test.assert(!JSON.stringify(lentGot.json).includes("First line") && lentGot.json.task.mounts.every((mount) => !("files" in mount)), "the task and its turns never carry the document's text");
 
@@ -662,7 +663,7 @@ test.assert(!("costEstimate" in (await call("GET", `/api/agent/tasks/${free.json
   const source = readRepo("apps/desktop/app/core/chat-messages.js");
   const start = source.indexOf("const CLOUD_PRICING_CNY_PER_1M");
   const end = source.indexOf("var latestCloudUsage");
-  const browser = vm.runInNewContext(`${source.slice(start, end)}\n({ table: CLOUD_PRICING_CNY_PER_1M, cloudPricingFor })`);
+  const browser = vm.runInNewContext(`${source.slice(start, end).replace(/^export\s+/gm, "").replace(/\bexport\s*$/, "")}\n({ table: CLOUD_PRICING_CNY_PER_1M, cloudPricingFor })`);
   test.assert(start > 0 && end > start && JSON.stringify(browser.table) === JSON.stringify(pricing.CLOUD_PRICING_CNY_PER_1M), "the server's price table equals the browser's CLOUD_PRICING_CNY_PER_1M");
   const hours = [new Date("2026-03-02T02:00:00Z"), new Date("2026-03-02T05:00:00Z"), new Date("2026-03-02T07:00:00Z"), new Date("2026-03-02T16:30:00Z")];
   const models = ["deepseek-v4-flash", "deepseek-flash", "v4-flash", "deepseek-v4-flash-vision-exp", "v4-pro", "deepseek-v4-pro", "DeepSeek-V4-Pro ", "deepseek-chat", "qwen3.5-4b-mlx", "claude-sonnet-4-5", ""];
@@ -677,7 +678,7 @@ for (const entry of (await call("GET", "/api/agent/tasks")).json.tasks.filter((i
 // A further turn carries the writer's latest version of a lent document.
 const seenText = [];
 script = (_n, cwd) => {
-  seenText.push(fs.readFileSync(path.join(cwd, ".ais6-documents", "Draft", "正文.md"), "utf8"));
+  seenText.push(readSource(path.join(cwd, ".ais6-documents", "Draft", "正文.md"), "utf8"));
   return {};
 };
 const fresh = await call("POST", "/api/agent/tasks", lentTask([lend("doc-r", "Draft")]));
@@ -706,7 +707,7 @@ test.assert(seenText.length === 2 && seenText[1] === refreshedText, "the engine 
 const reused = await call("POST", `/api/agent/tasks/${freshId}/turns`, { prompt: "And again" });
 await until(() => runDone(reused.json.turn.id), "the turn without a bundle finished");
 test.assert(seenText.length === 3 && seenText[2] === refreshedText, "a turn without a bundle reuses the last one, not the first");
-const freshObjects = JSON.parse(fs.readFileSync(path.join(paths.tasksRoot(), freshId, "objects.json"), "utf8"));
+const freshObjects = JSON.parse(readSource(path.join(paths.tasksRoot(), freshId, "objects.json"), "utf8"));
 test.assert(freshObjects.length === 1 && Buffer.from(freshObjects[0].files.find((file) => file.path === "正文.md").content, "base64").toString("utf8") === refreshedText && (fs.statSync(path.join(paths.tasksRoot(), freshId, "objects.json")).mode & 0o777) === 0o600,
   "the refreshed bundle is what the task keeps (0600)");
 // Two documents: one refreshed, the other keeps its bundle; the byte cap is shared.
@@ -744,7 +745,7 @@ await until(() => runDone(settling.json.task.turns[0]), "the first settling turn
 const settlingTurn2 = await call("POST", `/api/agent/tasks/${settlingId}/turns`, { prompt: "Second" });
 await until(() => runDone(settlingTurn2.json.turn.id), "the second settling turn finished");
 const settlingDir = path.join(paths.tasksRoot(), settlingId);
-test.assert(fs.existsSync(path.join(settlingDir, "snapshots", "turn-1")) && fs.existsSync(path.join(settlingDir, "snapshots", "turn-2")) && fs.existsSync(path.join(settlingDir, "objects.json")), "before settle the task keeps its snapshots and bundle");
+test.assert(sourceExists(path.join(settlingDir, "snapshots", "turn-1")) && sourceExists(path.join(settlingDir, "snapshots", "turn-2")) && sourceExists(path.join(settlingDir, "objects.json")), "before settle the task keeps its snapshots and bundle");
 hold = new Promise(() => {});
 script = () => ({});
 const busy1 = await call("POST", "/api/agent/tasks", gated(change(grants[0]), { planGate: false }));
@@ -756,19 +757,19 @@ await call("POST", `/api/agent/tasks/${busy2.json.task.id}/stop`, {});
 hold = null;
 await Promise.all(runs.listRuns().map((run) => runs.stopRun(run.runId).catch(() => {})));
 const settleAnswer = await call("POST", `/api/agent/tasks/${settlingId}/settle`, {});
-test.assert(settleAnswer.status === 200 && settleAnswer.json.task.state === "settled" && !fs.existsSync(path.join(settlingDir, "snapshots")) && !fs.existsSync(path.join(settlingDir, "objects.json")) && fs.existsSync(path.join(settlingDir, "task.json")),
+test.assert(settleAnswer.status === 200 && settleAnswer.json.task.state === "settled" && !sourceExists(path.join(settlingDir, "snapshots")) && !sourceExists(path.join(settlingDir, "objects.json")) && sourceExists(path.join(settlingDir, "task.json")),
   "settle discards the snapshots and objects.json and keeps task.json");
 const settledTurns = await turnsOf(settlingId);
-test.assert(settledTurns.length === 2 && settledTurns.every((turn) => turn.snapshot === null && turn.state === "done") && runs.getRun(settlingTurn2.json.turn.id).state === "done" && fs.existsSync(runs.getRun(settlingTurn2.json.turn.id).shadow.sealed),
+test.assert(settledTurns.length === 2 && settledTurns.every((turn) => turn.snapshot === null && turn.state === "done") && runs.getRun(settlingTurn2.json.turn.id).state === "done" && sourceExists(runs.getRun(settlingTurn2.json.turn.id).shadow.sealed),
   "the run records stay: both turns, their runs and their shadows");
 const settledTurn = await call("POST", `/api/agent/tasks/${settlingId}/turns`, { prompt: "More" });
 const settledRewind = await call("POST", `/api/agent/tasks/${settlingId}/rewind`, { toTurn: 1 });
 test.assert(settledTurn.status === 409 && settledTurn.json.code === "task_not_active" && settledRewind.status === 409 && settledRewind.json.code === "task_not_active", `a settled task refuses turns and rewind with 409 task_not_active (got ${settledTurn.json?.code} ${settledRewind.json?.code})`);
-test.assert((await call("POST", `/api/agent/tasks/${settlingId}/settle`, {})).json.task.state === "settled" && !fs.existsSync(path.join(settlingDir, "snapshots")), "settling twice is a no-op");
+test.assert((await call("POST", `/api/agent/tasks/${settlingId}/settle`, {})).json.task.state === "settled" && !sourceExists(path.join(settlingDir, "snapshots")), "settling twice is a no-op");
 
 // A restart: the store is dropped and reloaded from disk.
 script = (_n, cwd) => {
-  seenText.push(fs.readFileSync(path.join(cwd, ".ais6-documents", "Draft", "正文.md"), "utf8"));
+  seenText.push(readSource(path.join(cwd, ".ais6-documents", "Draft", "正文.md"), "utf8"));
   return { files: { ".ais6-documents/Draft/正文.md": editedText(7), "made.md": "made\n" } };
 };
 const kept = await call("POST", "/api/agent/tasks", lentTask([lend("doc-k", "Draft")]));
@@ -798,7 +799,7 @@ test.assert(reloaded[inFlight.json.task.id]?.state === "stopped" && runs.getRun(
 test.assert(reloaded[keptId]?.state === "delivered" && reloaded[settlingId]?.state === "settled" && reloaded[unread.json.task.id]?.state === "awaiting_plan", "finished and settled tasks come back as they were, and a plan turn nobody had read reads awaiting_plan");
 test.assert(reloaded[keptId].turns.length === 2 && reloaded[keptId].mounts[0].kind === "object" && reloaded[keptId].usage.tokens === 0, "a reloaded task keeps its mounts and turns");
 const afterRestart = (await call("GET", `/api/agent/tasks/${keptId}`)).json;
-test.assert(afterRestart.turns[0].prompt === "Tighten the draft" && afterRestart.turns[1].prompt === "Second" && afterRestart.turns[1].state === "done" && fs.existsSync(afterRestart.turns[1].snapshot) && fs.existsSync(path.join(paths.tasksRoot(), keptId, "objects.json")),
+test.assert(afterRestart.turns[0].prompt === "Tighten the draft" && afterRestart.turns[1].prompt === "Second" && afterRestart.turns[1].state === "done" && sourceExists(afterRestart.turns[1].snapshot) && sourceExists(path.join(paths.tasksRoot(), keptId, "objects.json")),
   "snapshots and the lent bundle survive the restart");
 test.assert(textsOf(await call("GET", afterUrl(keptId, "doc-k")))["正文.md"] === editedText(7), "projection-after reads a reloaded task's run");
 const liveAfter = (await call("GET", "/api/agent/tasks")).json.tasks.filter((entry) => ["planning", "working"].includes(entry.state));
@@ -917,7 +918,7 @@ const racedTurn = await racingTurn;
 const settleRaceDir = path.join(paths.tasksRoot(), settleRaceId);
 test.assert(racedTurn.status === 202 && racingSettle.status === 200 && racingSettle.json.task.state === "settled" && runs.getRun(racedTurn.json.turn.id).state === "stopped",
   `a settle sent while a turn starts ends that turn's run (got ${racedTurn.status} ${racingSettle.status} ${runs.getRun(racedTurn.json.turn.id).state})`);
-test.assert(!fs.existsSync(path.join(settleRaceDir, "snapshots")) && !fs.existsSync(path.join(settleRaceDir, "objects.json")) && JSON.parse(read(path.join(settleRaceDir, "task.json"))).state === "settled",
+test.assert(!sourceExists(path.join(settleRaceDir, "snapshots")) && !sourceExists(path.join(settleRaceDir, "objects.json")) && JSON.parse(read(path.join(settleRaceDir, "task.json"))).state === "settled",
   "and frees what the task kept, the new turn's snapshot and refreshed bundle included");
 hold = null;
 runs.configureRunsForTests({ resolveKey: async () => "k-test" });

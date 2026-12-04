@@ -3,11 +3,11 @@
 // adapter are the stand-ins clioworks-s11-m3-write-desk uses (the real contentEditable layer needs a
 // layout engine and is held by the editor-VM contracts); everything the writer reads (the window, the
 // menu bar, the language) is the page's own.
-import { createAppBootVm } from "./app-boot-vm.mjs";
+import { createAppBoot } from "./app-boot.mjs";
 
 export async function bootClioWriteDesk() {
   const isShimNode = (value) => !!value && typeof value === "object" && (typeof value.tagName === "string" || typeof value.nodeType === "number");
-  const vm = createAppBootVm({ location: { href: "http://localhost/", reload: () => {}, search: "" } });
+  const vm = await createAppBoot({ location: { href: "http://localhost/", reload: () => {}, search: "" } });
   Object.defineProperty(vm.window.Node, Symbol.hasInstance, { value: isShimNode });
   const createElement = vm.document.createElement;
   vm.document.createElement = (tag) => {

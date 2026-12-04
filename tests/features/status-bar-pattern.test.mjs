@@ -2,6 +2,7 @@
 // object context, and trailing low-frequency commands. Browser-like surfaces
 // may project the same roles into their navigation chrome.
 
+import "../helpers/desk-source.mjs"; // first: it and the harness import each other
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 import { appModulePaths, lazyRuntimePaths } from "../../tooling/runtime-manifest.mjs";
 
@@ -125,27 +126,77 @@ test.assertIncludes(surfaceStyles, ".scrapbook-details-bar > .window-status-stri
 
 {
   // Soundscape writes its receipts into a bar of its own, so it hosts no shared status line: an action's
-  // receipt lands in #soundscape-status inside the window and never goes through the shared channel.
+  // receipt travels to the app's status line in the media snapshot and never goes through the shared channel.
   const { audioFile, bootSoundscapeDesk } = await import("../helpers/soundscape-desk.mjs");
   const desk = await bootSoundscapeDesk();
   const win = desk.doc.querySelector('[data-window="soundscape"]');
   test.assert(win.querySelectorAll("[data-status-host]").length === 0, "Soundscape hosts no shared status line");
   desk.vm.run("window.__shared = []; var __realSetStatus = setStatus; setStatus = (...args) => { window.__shared.push(String(args[0])); return __realSetStatus(...args); };");
   await desk.chooseLocal([audioFile("a.mp3")]);
-  await desk.click("soundscape-clear-queue");
-  const own = desk.ui("soundscape-status");
-  test.assert(win.contains(own) && /Queue cleared/.test(own.textContent), `Soundscape prints into its own bar (${own.textContent})`);
+  await desk.cmd("clear-queue");
+  test.assert(/Queue cleared/.test(desk.status()), `Soundscape prints into its own bar, the app's status line (${desk.status()})`);
   test.assert(desk.vm.run("window.__shared").every((line) => !/Queue cleared/.test(line)), "which is why it needs no host: the shared channel never carried the receipt");
 }
 
 // A receipt in a window's strip steps back after a few seconds (owner decision
 // D2, 2026-09-25); ClioTalk's home line and running long tasks keep theirs.
+// Driven on the booted desk with a manual clock for the long timers, so what is
+// asserted is what stays on the strip, not how the timer is written.
 {
-  const persistence = read("app/core/persistence-status.js");
-  test.assertIncludes(persistence, "function scheduleStatusFade(message)", "window receipts are scheduled to step back");
-  test.assertIncludes(persistence, 'statusEl.closest("[data-status-home]")) return;', "ClioTalk's home status line is never cleared by the timer");
-  test.assertIncludes(persistence, "if (activeLongTasks.size) {", "a message stays while a long task is still running");
-  test.assertIncludes(persistence, "isSystemReceiptStatusMessage(message) ? 12000 : 6000", "a failure stays longer than a receipt");
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const timers = [];
+  let now = 0;
+  const realSetTimeout = globalThis.setTimeout;
+  const realClearTimeout = globalThis.clearTimeout;
+  const desk = await createAppBoot({
+    setTimeout: (fn, ms, ...args) => {
+      if ((Number(ms) || 0) < 1000) return realSetTimeout(fn, ms, ...args);
+      const timer = { fn, at: now + Number(ms), args, live: true };
+      timers.push(timer);
+      return timer;
+    },
+    clearTimeout: (handle) => {
+      if (handle && typeof handle === "object" && "live" in handle) handle.live = false;
+      else realClearTimeout(handle);
+    },
+  });
+  await desk.settleBoot();
+  const advance = (ms) => {
+    now += ms;
+    for (const timer of timers.filter((item) => item.live && item.at <= now)) { timer.live = false; timer.fn(...timer.args); }
+  };
+  const shown = () => desk.run("statusEl.textContent");
+  const front = async (name) => {
+    await desk.run(`(async () => { await AISystem6WindowManager.openWindow(${JSON.stringify(name)}); AISystem6WindowManager.focusWindow(AISystem6WindowManager.getWindow(${JSON.stringify(name)})); })()`);
+    await desk.settleBoot();
+  };
+  await front("reader");
+  test.assert(desk.run('!statusEl.closest("[data-status-home]")'), "(setup) the Reader's strip hosts the status line");
+  desk.run('setStatus("Saved the page.")');
+  test.assert(shown() === "Saved the page.", "(setup) a receipt shows on the strip");
+  advance(5900);
+  test.assert(shown() === "Saved the page.", "a receipt is still there just before six seconds");
+  advance(200);
+  test.assert(shown() === "", "window receipts are scheduled to step back");
+
+  desk.run('setStatus("Could not save the page.")');
+  advance(6500);
+  test.assert(shown() === "Could not save the page.", "a failure stays longer than a receipt");
+  advance(6000);
+  test.assert(shown() === "", "and then steps back too");
+
+  desk.run('activeLongTasks.add("probe"); setStatus("Working on it.")');
+  advance(6500);
+  test.assert(shown() === "Working on it.", "a message stays while a long task is still running");
+  desk.run('activeLongTasks.clear()');
+  advance(2500);
+  test.assert(shown() === "", "and steps back once the long task is over");
+
+  await front("assistant");
+  test.assert(desk.run('!!statusEl.closest("[data-status-home]")'), "(setup) ClioTalk's home line hosts the status line");
+  desk.run('setStatus("Home line.")');
+  advance(20000);
+  test.assert(shown() === "Home line.", "ClioTalk's home status line is never cleared by the timer");
 }
 
 test.finish();

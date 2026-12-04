@@ -6,11 +6,11 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("instance-resources");
 
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 const run = (code) => vmw.run(code);
 
 test.assert(

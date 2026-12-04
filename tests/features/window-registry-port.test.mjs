@@ -3,10 +3,10 @@
 // same answers the bare functions give until those names go.
 
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("window-registry-port");
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 await vmw.settleBoot();
 
 const probe = JSON.parse(await vmw.run(`(function () {

@@ -4,6 +4,12 @@
   "generatedBy": "tooling/build-system-7-icons.mjs",
   "sourceBoundary": "Classic mask and line art coloured on the System 7 palette; no native System 7 artwork",
   "icons": {
+    "aaronBlog": {
+      "sizes": {
+        "16": "icons/aaronBlog-16.png",
+        "32": "icons/aaronBlog-32.png"
+      }
+    },
     "alias": {
       "sizes": {
         "16": "icons/alias-16.png",
@@ -34,6 +40,12 @@
         "32": "icons/bureaucracyMeme-32.png"
       }
     },
+    "chartFile": {
+      "sizes": {
+        "16": "icons/chartFile-16.png",
+        "32": "icons/chartFile-32.png"
+      }
+    },
     "chatFile": {
       "sizes": {
         "16": "icons/chatFile-16.png",
@@ -58,6 +70,12 @@
         "32": "icons/clioChart-32.png"
       }
     },
+    "clioCode": {
+      "sizes": {
+        "16": "icons/clioCode-16.png",
+        "32": "icons/clioCode-32.png"
+      }
+    },
     "clioPaint": {
       "sizes": {
         "16": "icons/clioPaint-16.png",
@@ -80,6 +98,12 @@
       "sizes": {
         "16": "icons/clioWrite-16.png",
         "32": "icons/clioWrite-32.png"
+      }
+    },
+    "clipping": {
+      "sizes": {
+        "16": "icons/clipping-16.png",
+        "32": "icons/clipping-32.png"
       }
     },
     "cloudModel": {
@@ -124,10 +148,82 @@
         "32": "icons/controlStrip-32.png"
       }
     },
+    "coverFile": {
+      "sizes": {
+        "16": "icons/coverFile-16.png",
+        "32": "icons/coverFile-32.png"
+      }
+    },
     "daHandler": {
       "sizes": {
         "16": "icons/daHandler-16.png",
         "32": "icons/daHandler-32.png"
+      }
+    },
+    "deckFile": {
+      "sizes": {
+        "16": "icons/deckFile-16.png",
+        "32": "icons/deckFile-32.png"
+      }
+    },
+    "deskAlarmClock": {
+      "sizes": {
+        "16": "icons/deskAlarmClock-16.png",
+        "32": "icons/deskAlarmClock-32.png"
+      }
+    },
+    "deskCalculator": {
+      "sizes": {
+        "16": "icons/deskCalculator-16.png",
+        "32": "icons/deskCalculator-32.png"
+      }
+    },
+    "deskKeyCaps": {
+      "sizes": {
+        "16": "icons/deskKeyCaps-16.png",
+        "32": "icons/deskKeyCaps-32.png"
+      }
+    },
+    "deskMemoryCards": {
+      "sizes": {
+        "16": "icons/deskMemoryCards-16.png",
+        "32": "icons/deskMemoryCards-32.png"
+      }
+    },
+    "deskNotePad": {
+      "sizes": {
+        "16": "icons/deskNotePad-16.png",
+        "32": "icons/deskNotePad-32.png"
+      }
+    },
+    "deskPuzzle": {
+      "sizes": {
+        "16": "icons/deskPuzzle-16.png",
+        "32": "icons/deskPuzzle-32.png"
+      }
+    },
+    "deskStickies": {
+      "sizes": {
+        "16": "icons/deskStickies-16.png",
+        "32": "icons/deskStickies-32.png"
+      }
+    },
+    "deskTodo": {
+      "sizes": {
+        "16": "icons/deskTodo-16.png",
+        "32": "icons/deskTodo-32.png"
+      }
+    },
+    "deskTranslationPad": {
+      "sizes": {
+        "16": "icons/deskTranslationPad-16.png",
+        "32": "icons/deskTranslationPad-32.png"
+      }
+    },
+    "diagramFile": {
+      "sizes": {
+        "16": "icons/diagramFile-16.png",
+        "32": "icons/diagramFile-32.png"
       }
     },
     "dictionary": {
@@ -140,6 +236,12 @@
       "sizes": {
         "16": "icons/docMap-16.png",
         "32": "icons/docMap-32.png"
+      }
+    },
+    "docMapFile": {
+      "sizes": {
+        "16": "icons/docMapFile-16.png",
+        "32": "icons/docMapFile-32.png"
       }
     },
     "document": {
@@ -236,6 +338,12 @@
       "sizes": {
         "16": "icons/manuscript-16.png",
         "32": "icons/manuscript-32.png"
+      }
+    },
+    "memoryFile": {
+      "sizes": {
+        "16": "icons/memoryFile-16.png",
+        "32": "icons/memoryFile-32.png"
       }
     },
     "micropolis": {
@@ -340,6 +448,18 @@
         "32": "icons/sectionDrafts-32.png"
       }
     },
+    "sheetFile": {
+      "sizes": {
+        "16": "icons/sheetFile-16.png",
+        "32": "icons/sheetFile-32.png"
+      }
+    },
+    "slidesFile": {
+      "sizes": {
+        "16": "icons/slidesFile-16.png",
+        "32": "icons/slidesFile-32.png"
+      }
+    },
     "soundscape": {
       "sizes": {
         "16": "icons/soundscape-16.png",
@@ -382,6 +502,12 @@
         "32": "icons/teachText-32.png"
       }
     },
+    "themeLab": {
+      "sizes": {
+        "16": "icons/themeLab-16.png",
+        "32": "icons/themeLab-32.png"
+      }
+    },
     "timeMachine": {
       "sizes": {
         "16": "icons/timeMachine-16.png",
@@ -404,6 +530,24 @@
       "sizes": {
         "16": "icons/typecycle-16.png",
         "32": "icons/typecycle-32.png"
+      }
+    },
+    "userApp": {
+      "sizes": {
+        "16": "icons/userApp-16.png",
+        "32": "icons/userApp-32.png"
+      }
+    },
+    "wensiQuanyong": {
+      "sizes": {
+        "16": "icons/wensiQuanyong-16.png",
+        "32": "icons/wensiQuanyong-32.png"
+      }
+    },
+    "wordFile": {
+      "sizes": {
+        "16": "icons/wordFile-16.png",
+        "32": "icons/wordFile-32.png"
       }
     },
     "writingBell": {

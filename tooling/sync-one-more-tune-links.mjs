@@ -26,6 +26,7 @@
 //
 // Without --write nothing is touched; the run prints the table it would apply.
 
+import { readSource } from "./lib/desk-source.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,7 +44,7 @@ if (!packageDir) {
   process.exit(1);
 }
 
-const deck = JSON.parse(readFileSync(deckPath, "utf8"));
+const deck = JSON.parse(readSource(deckPath, "utf8"));
 const questions = readOneMoreTunePackageQuestions(packageDir);
 const { byCard, unjoined } = joinOneMoreTuneCards(deck.cards, questions);
 

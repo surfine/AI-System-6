@@ -10,6 +10,7 @@
 //   node tooling/checkjs-census.mjs --check    # exit 1 unless zero errors
 //   node tooling/checkjs-census.mjs --json     # print the JSON only
 
+import { readSource } from "./lib/desk-source.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -22,7 +23,7 @@ const evidenceDir = join(root, "internal/evidence/p1c");
 const checkOnly = process.argv.includes("--check");
 const jsonOnly = process.argv.includes("--json");
 
-const base = JSON.parse(readFileSync(join(desk, "tsconfig.json"), "utf8"));
+const base = JSON.parse(readSource(join(desk, "tsconfig.json"), "utf8"));
 const config = {
   ...base,
   compilerOptions: { ...base.compilerOptions, checkJs: true },
@@ -83,7 +84,7 @@ function countOptedIn() {
   let count = 0;
   for (const file of base.files) {
     try {
-      if (/^\s*\/\/\s*@ts-check/m.test(readFileSync(join(desk, file), "utf8").split("\n").slice(0, 3).join("\n"))) count += 1;
+      if (/^\s*\/\/\s*@ts-check/m.test(readSource(join(desk, file), "utf8").split("\n").slice(0, 3).join("\n"))) count += 1;
     } catch {}
   }
   return count;

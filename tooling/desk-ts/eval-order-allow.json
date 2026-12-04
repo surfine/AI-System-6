@@ -1,0 +1,4 @@
+{
+  "LATE-GLOBAL app.ts reads renderCloudModelPopover of app/features/cloud-model.ts (in app/core/chat-messages.ts)": "under `typeof renderCloudModelPopover === \"function\"`; cloud-model.js follows app.js in the boot list and always has",
+  "LATE-GLOBAL app.ts reads syncCloudCredentialUi of app/features/cloud-model.ts (in app.ts)": "under `typeof window.syncCloudCredentialUi === \"function\"`; cloud-model.js follows app.js in the boot list and always has"
+}

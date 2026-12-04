@@ -51,10 +51,11 @@ const KEEP_CACHES = new Set([SHELL_CACHE, RUNTIME_CACHE]);
 const STAMPED_SHELL = [
   "styles.bundle.css",
   "app.bundle.js",
-  "app/generated/build-info.js",
-  "app/core/theme-registry.js",
-  "app/core/theme-body-init.js",
-  "app/core/boot-safety-net.js",
+  // The head scripts, compiled from app/ TypeScript by the build.
+  "chunks/head/build-info.js",
+  "chunks/head/theme-registry.js",
+  "chunks/head/theme-body-init.js",
+  "chunks/head/boot-safety-net.js",
   // Loaded right after `load`, so it belongs to the boot set even though it is
   // a lazy module: without it here, an offline start fetches it, fails, and
   // the failure arrives while the desk is still assembling itself.
@@ -73,6 +74,9 @@ const STAMPED_SHELL = [
 //
 //   clio-provider-resolver  which model provider the desk reports it is using
 //   alarm-clock             wired by the Clock boot step, then initialised
+//   desk-boot-windows       the islands bundle boot asks for first: About,
+//                           Page Setup, the receipt, the Clock and the island
+//                           mounts that paint the desk's labels (R1)
 //   application-shell       the window anatomy every lazily built window uses
 //   project-cd-print        defines restorePageSetupState, which loadDeskState
 //                           calls by bare name -- its absence ABORTED boot
@@ -99,6 +103,7 @@ const STAMPED_SHELL = [
 // way). Only the ones that run ahead of the claim have to be named here.
 const BOOT_LAZY = [
   "app/core/clio-provider-resolver.js",
+  "app/windows/boot-windows.js",
   "app/features/alarm-clock.js",
   "app/core/application-shell.js",
   "app/features/project-cd-print.js",
@@ -126,7 +131,7 @@ const LANGUAGE_TABLES = {
 };
 
 // Only selected appearances with a separate stylesheet need more files: the
-// sheets theme-registry.js derives from the appearance's recipe chain and
+// sheets theme-registry.ts derives from the appearance's recipe chain and
 // capabilities (tests/features/appearance-offline-cache.test.mjs holds the two
 // equal). Messages carry an appearance id; this worker owns the URL allowlist.
 const APPEARANCE_STYLES = Object.freeze({
@@ -176,18 +181,34 @@ function stampedUrl(path) {
   return new URL(`${path}?v=${encodeURIComponent(BUILD)}`, self.location).href;
 }
 
+// The desk is built by Vite (DESK-TS-PREACT-MIGRATION-2026-12-02): app.bundle.js
+// imports the boot chunk, and a lazy desk module is a chunk under chunks/ with
+// the chunks it imports. The build writes which is which; chunk names are
+// content hashes, so they need no stamp. Without the file (a worker running
+// against an unbuilt tree) the lists fall back to the source paths.
+let bootChunks = { boot: [], lazy: {} };
+try {
+  importScripts(stampedUrl("chunks/boot-assets.js"));
+  bootChunks = self.AISystem6BootChunks || bootChunks;
+} catch {}
+const chunkUrl = (file) => new URL(file, self.location).href;
+
 const SHELL_URLS = [
   new URL("./", self.location).href,
   ...STAMPED_SHELL.map(stampedUrl),
+  ...bootChunks.boot.map(chunkUrl),
 ];
 
-const BOOT_LAZY_URLS = BOOT_LAZY.map(stampedUrl);
+const BOOT_LAZY_URLS = [...new Set(BOOT_LAZY.flatMap((path) => (
+  bootChunks.lazy[path] ? bootChunks.lazy[path].map(chunkUrl) : [stampedUrl(path)]
+)))];
 const UNSTAMPED_URLS = UNSTAMPED_SHELL.map((path) => new URL(path, self.location).href);
 
 // Losing one optional icon must not cost the whole install: cache.addAll()
 // rejects as a unit, and a failed install means no offline shell at all.
 // The document and the two bundles are the parts worth failing over.
-const REQUIRED_SHELL = new Set(SHELL_URLS.slice(0, 3));
+// The boot chunks are required too: app.bundle.js is only their entry.
+const REQUIRED_SHELL = new Set([...SHELL_URLS.slice(0, 3), ...bootChunks.boot.map(chunkUrl)]);
 
 function isApiRequest(url) {
   return url.pathname === "/api" || url.pathname.startsWith("/api/");
@@ -481,7 +502,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.searchParams.has("v")) {
+  // Content-hashed desk chunks never change under one name.
+  if (url.searchParams.has("v") || url.pathname.startsWith("/chunks/")) {
     event.respondWith(cacheFirst(request, SHELL_CACHE, url).catch(() => {
       reportMissing(url);
       return unavailableResponse();

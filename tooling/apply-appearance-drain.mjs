@@ -9,6 +9,7 @@
 //
 //   node tooling/apply-appearance-drain.mjs <stylesheet-stem> <batch.json> [--restore <sel|prop,...>]
 
+import { readSource } from "./lib/desk-source.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -81,8 +82,8 @@ function selectorsOf(text) {
 }
 const norm = (s) => s.trim().replace(/\s+/g, " ");
 
-let css = readFileSync(path, "utf8");
-const rows = JSON.parse(readFileSync(join(root, batchPath), "utf8"));
+let css = readSource(path, "utf8");
+const rows = JSON.parse(readSource(join(root, batchPath), "utf8"));
 const restoreSet = restoreArg ? new Set(restoreArg.split(",")) : null;
 const THEME_PREFIX = /^(body(?:\.use-liquid-glass)?(?:\[data-theme(?:-family)?=["'][a-z-]+["']\])?(?::not\([^)]*\))?|html(?:\[data-theme=["'][a-z-]+["']\])?(?::lang\([^)]*\))?(?::not\([^)]*\))?)\s+/;
 

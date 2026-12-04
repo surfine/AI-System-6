@@ -53,7 +53,8 @@ const NATIVE_SHELL_TAG = '<script src="/native-shell-storage.js"></script>';
 function injectNativeShellScript(html, enabled) {
   if (!enabled) return html;
   if (html.includes(NATIVE_SHELL_TAG)) return html;
-  const bundle = /<script\s+src=["']app\.bundle\.js[^"']*["'][^>]*><\/script>/i;
+  // the desk's entry is a module script now: <script type="module" src="app.bundle.js?v=…">
+  const bundle = /<script\s+(?:type=["']module["']\s+)?src=["']app\.bundle\.js[^"']*["'][^>]*><\/script>/i;
   if (bundle.test(html)) return html.replace(bundle, `${NATIVE_SHELL_TAG}\n$&`);
   return html.replace(/<head[^>]*>/i, (head) => `${head}\n${NATIVE_SHELL_TAG}`);
 }

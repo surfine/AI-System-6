@@ -16,7 +16,7 @@ const { resolveCloudCredential } = require("../credential-vault.js");
 const {
   buildImportRepairMessages,
   cleanModelOutput,
-} = require("../../../desktop/app/shared/model-task-runtime.js");
+} = require("../../../desktop/app/shared/model-task-runtime.ts");
 const {
   importedTextQualityScore,
   importExtension,

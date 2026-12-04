@@ -18,9 +18,12 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { coreFiles, lazyRuntimePaths } from "../../tooling/runtime-manifest.mjs";
-import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { loadDeskScripts, loadVendorScripts } from "../helpers/desk-source.mjs";
+import { windowSource } from "../helpers/desk-source.mjs";
 import {
   buildPagesFixture,
   buildNumbersFixture,
@@ -35,7 +38,7 @@ const { convertIworkToOffice } = await import("../../apps/server/server/importer
 
 const test = createFeatureTest("clioworks-n9-iwork");
 const DIR = "tests/fixtures/clioworks-n9";
-const fixture = (name) => readFileSync(resolveProjectPath(`${DIR}/${name}`));
+const fixture = (name) => readSource(resolveProjectPath(`${DIR}/${name}`));
 
 const moduleSource = read("app/features/iwork-reading.js");
 const reader = read("app/features/reader.js");
@@ -66,8 +69,8 @@ test.assert(
   "the Reader Source menu carries the 建副本… row",
 );
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   test.assert(
     vmw.run(`(() => {
@@ -121,7 +124,7 @@ test.assert(iwork.iworkKindForName("x.txt") === "" && iwork.iworkKindForName("a.
 
 async function openWith(adapterScript, globalName, bytes, name) {
   const ctx = makeContext();
-  loadScripts(ctx, [adapterScript]);
+  loadVendorScripts(ctx, [adapterScript]);
   ctx.__bytes = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   ctx.__meta = { name };
   return vm.runInContext(`${globalName}.open(globalThis.__bytes, globalThis.__meta)`, ctx);
@@ -192,7 +195,7 @@ test.assert(
   "conversion failures map to named desk copy, never to server log text",
 );
 test.assert(
-  read("app/islands/desk-reader.js").includes("iwork_copy_failed"),
+  windowSource("app/windows/reader.js").includes("iwork_copy_failed"),
   "a lazy-load failure of the copy module degrades to the plain failure line",
 );
 
@@ -205,7 +208,7 @@ for (const [lang, file] of [["En", "app/data/translations-en.js"], ["Zh", "app/d
   tables[lang] = box.window[`AISystem6Translations${lang}`];
 }
 
-function deskWith(lang) {
+async function deskWith(lang) {
   // The world's translation function; installTrBridge gives the module the
   // page's tr shorthand over it (there is no global t on the desk since P4 pre-B).
   const translate = (key, ...args) => {
@@ -214,14 +217,14 @@ function deskWith(lang) {
   };
   const box = { t: translate, window: {}, console: { warn() {} } };
   box.globalThis = box.window;
-  vm.createContext(box)
-installTrBridge(box);;
-  vm.runInNewContext(moduleSource, box, { filename: "app/features/iwork-reading.js" });
+  vm.createContext(box);
+  installTrBridge(box);
+  await loadDeskScripts(box, ["app/features/iwork-reading.js"]);
   return box.window.AISystem6IworkReading;
 }
 
 {
-  const api = deskWith("Zh");
+  const api = await deskWith("Zh");
   const report = { kind: "pages", paragraphs: 3, mediaObjects: 1, notCarried: ["iwork_loss_layout", "iwork_loss_media"] };
   const message = api.firstSaveMessage(report, "sample.docx");
   test.assert(message.includes("「sample.docx」存进项目硬盘"), `the list names the copy it would write (got ${message.split("\n")[0]})`);

@@ -15,11 +15,12 @@
 //   - the desk glue routes a docx to ClioWrite (one session per file) while read stays Reader's.
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
 
 const test = createFeatureTest("clioworks-s11-m3-write-surface");
-const DOCX = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx")));
+const DOCX = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx")));
 
 async function setup() {
   const ctx = makeContext();
@@ -253,7 +254,10 @@ const run = async () => {
     test.assert(/\["clioWorksQuire", "clioworks_quire_label", "docx", "clioWrite"\]/.test(read("app/core/application-registry.js")), "the registry's Word application names the ClioWrite window");
     const wm = read("app/core/window-manager.js");
     test.assert((wm.match(/clioWrite: window\.AISystem6ClioWrite \}\[(name|appId)\]/g) || []).length === 2, "the close box and Quit ask the open document first");
-    test.assert(/AISystem6ClioWrite\]\) if \(native\?\.current\?\.\(\) && await native\.close\(\) === "cancelled"\) return false;/.test(read("app/core/desktop-runtime.js")), "switching project asks the open document first");
+    // D11c: the switch asks through the window manager's confirmLeavingProject,
+    // which also asks about a modified TeachText.
+    test.assert(/AISystem6ClioWrite\]\) \{\s*if \(native\?\.current\?\.\(\) && await native\.close\(\) === "cancelled"\) return false;/.test(wm)
+      && /if \(!await window\.AISystem6WindowManager\.confirmLeavingProject\(\)\) return false;/.test(read("app/core/desktop-runtime.js")), "switching project asks the open document first");
   }
 
   // 9. Revert re-reads the stored bytes into a new adapter (not undoable).
@@ -270,7 +274,7 @@ const run = async () => {
   // 10. quire sets .flow's inline width and lays tables, tab stops and pictures against it, so no
   // stylesheet may cap the box narrower than that width.
   {
-    const css = readFileSync(resolveProjectPath("apps/desktop/styles/84-clio-write.css"), "utf8");
+    const css = readSource(resolveProjectPath("apps/desktop/styles/84-clio-write.css"), "utf8");
     const flowRule = /\.cw-scroller \.flow\s*\{([^}]*)\}/.exec(css);
     test.assert(flowRule && !/max-(inline-size|width)/.test(flowRule[1]), "the .flow box is not capped in CSS (quire owns its width)");
   }

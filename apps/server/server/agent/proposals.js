@@ -41,7 +41,7 @@ const { PROPOSALS_NAME, UNSAFE_NAME, afterWork, checkShadow, directoryChain, isE
 const KINDS = Object.freeze(["scrap", "review", "restore", "plan", "question", "deliver", "flag", "new-document", "skill", "memory", "handoff"]);
 /**
  * A skill or a memory the engine suggests after a task (M8 S3/S4). The page's
- * gate (features/extensions-library.js) decides whether one is kept at all;
+ * gate (features/extensions-library.ts) decides whether one is kept at all;
  * here the schema is checked and at most one per run is harvested, so a run
  * cannot flood the writer's waiting list. A task's read-level turn never
  * offers them: READ_KINDS holds only plan and question.
@@ -61,12 +61,12 @@ let toolRegistry = null;
 /** The built-in roles; a handoff names one of them (never the main agent). @type {{ byId: (id: string) => ({ main: boolean } | null) } | null} */
 let agentRoles = null;
 try {
-  agentRoles = require("../../../desktop/app/core/agent-roles.js");
+  agentRoles = require("../../../desktop/app/core/agent-roles.ts");
 } catch {
   agentRoles = null;
 }
 try {
-  toolRegistry = require("../../../desktop/app/core/agent-tool-registry.js");
+  toolRegistry = require("../../../desktop/app/core/agent-tool-registry.ts");
 } catch {
   toolRegistry = null;
 }

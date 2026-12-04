@@ -7,20 +7,14 @@
 // M04: four finite templates, deterministic arithmetic with a named formula,
 // model structure only, prose fallback when no template fits. Drives the REAL
 // lazy module.
-import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("media-reading-m0104");
-const source = read("app/features/media-reading.js");
 
-const context = { console, String, Number, JSON, Math, Array, Object, Set, Map, Error, Boolean, Promise, Date, RegExp };
-context.globalThis = context; context.window = context;
-context.clioRunHash = (t) => "h";
-vm.createContext(context)
-installTrBridge(context);;
-vm.runInContext(source, context, { filename: "media-reading.vm.js" });
-const api = context.window.AISystem6MediaReading;
+globalThis.window ??= globalThis;
+globalThis.clioRunHash ??= (t) => "h";
+await import("../../apps/desktop/app/features/media-reading.ts");
+const api = globalThis.window.AISystem6MediaReading;
 test.assert(!!api && typeof api.buildRegionAnchor === "function" && typeof api.compute === "function",
   "the media module installs its full surface");
 

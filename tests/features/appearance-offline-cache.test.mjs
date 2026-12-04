@@ -1,5 +1,6 @@
 import vm from "node:vm";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("appearance-offline-cache");
 const callbacks = new Map();
@@ -65,18 +66,24 @@ for (const { id } of registryHost.AISystem6Theme.themes) {
 }
 
 const source = read("app/core/web-app-shell.js");
-const start = source.indexOf("function keepActiveAppearanceStyles()");
-const end = source.indexOf("function watchLanguageForShell()", start);
 const sent = [];
 let observe;
 let changed;
-const document = { documentElement: { dataset: { theme: "classic" } } };
-const sandbox = { document, navigator: { serviceWorker: { controller: { postMessage: (message) => sent.push(message) } } },
-  MutationObserver: class { constructor(callback) { changed = callback; } observe(element, options) { observe = options; } },
-};
-vm.runInNewContext(`${source.slice(start, end)}\nwatchAppearanceForShell();keepActiveAppearanceStyles();`, sandbox);
+// The real web-app-shell module, booted with the production chain; only the
+// service worker controller and MutationObserver are recorders.
+const boot = await createAppBoot({
+  navigator: { userAgent: "node", platform: "MacIntel", language: "en-US", sendBeacon: () => false, serviceWorker: { controller: { postMessage: (message) => sent.push(message) } } },
+  MutationObserver: class { constructor(callback) { this.callback = callback; } observe(element, options) { if (options?.attributeFilter?.join() === "data-theme") { changed = this.callback; observe = options; } } disconnect() {} takeRecords() { return []; } },
+});
+await boot.settleBoot();
+const shell = await boot.context.AISystem6LazyModules["app/core/web-app-shell.js"]();
+const root = boot.document.documentElement;
+root.dataset.theme = "classic";
+observe = undefined;
+shell.watchAppearanceForShell();
+shell.keepActiveAppearanceStyles();
 test.assert(observe.attributeFilter.join() === "data-theme", "silent boot and restore projections are observed too");
-document.documentElement.dataset.theme = "big-sur";
+root.dataset.theme = "big-sur";
 changed();
 test.assert(sent.at(-1).type === "keep-appearance" && sent.at(-1).appearance === "big-sur", "switching appearances sends only the current appearance id");
 const controllerChange = source.slice(source.indexOf('addEventListener("controllerchange"'), source.indexOf('  watchLanguageForShell();'));

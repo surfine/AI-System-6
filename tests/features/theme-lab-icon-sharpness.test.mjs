@@ -28,8 +28,8 @@ test.assertMatches(css, /\.theme-lab-object-zooms img\.is-raster \{[^}]*image-re
 test.assertMatches(css, /\.theme-lab-object-zooms img \{[^}]*image-rendering: auto;/,
   "Classic keeps its authored SVG smooth at Retina inspection scales");
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   await vmw.run('window.AISystem6WindowManager.openWindow("themeLab")');
   for (let turn = 0; turn < 400; turn += 1) await Promise.resolve();

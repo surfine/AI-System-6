@@ -17,9 +17,9 @@
 // outline or somebody's work, and work is never overwritten.
 
 import { readFileSync } from "node:fs";
+import { bundleDeskModule } from "../helpers/desk-source.mjs";
 import { join } from "node:path";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
-import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("manuscript-sync-keeps-text");
@@ -41,7 +41,7 @@ test.assertNotIncludes(
 
 // --- Executed against the real app --------------------------------------
 {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   const ctx = vmw.context;
   const body = ctx.document.querySelector("#teachtext-body");
   const status = ctx.document.querySelector("#teachtext-status");
@@ -63,12 +63,15 @@ test.assertNotIncludes(
   // half that moved out of markdown.js for the floppy budget. The Preact
   // runtime and the TypeScript bundle follow, in the loader's order: the
   // Outline window lives there, and writing-flow wires it as it loads.
-  vmw.run(readFileSync(join(root, "apps/desktop/app/core/markdown-outline.js"), "utf8"));
-  vmw.run(readFileSync(join(root, "apps/desktop/app/islands/desk-runtime.js"), "utf8"));
-  vmw.run(readFileSync(join(root, "apps/desktop/app/islands/desk-islands.js"), "utf8"));
-  // writing-flow.js keeps its names private behind a wrapper now; the sync under
-  // test is one of them, so the module's own source is evaluated unwrapped.
-  vmw.run(unwrapSeamModule(readFileSync(join(root, "apps/desktop/app/features/writing-flow.js"), "utf8")));
+  // writing-flow keeps the sync private; the module's real code runs in the
+  // booted desk's own scope (its imports are the desk's names there) and
+  // publishes the one name under test.
+  // The desk's own loader brings the window runtime in ahead of the route
+  // module, as it does for a writer; the module's private sync is then
+  // published from a second evaluation of the same real source.
+  await vmw.settleBoot();
+  await vmw.run("AISystem6LazyLoader.ensureWritingFlowModule()");
+  vmw.run(await bundleDeskModule("app/features/writing-flow.ts", { expose: ["syncProjectOutlineToTeachText"] }));
   test.assert(
     typeof ctx.syncProjectOutlineToTeachText === "function",
     "the route module really loaded and the sync under test is reachable",

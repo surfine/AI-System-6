@@ -4,9 +4,10 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("model-recovery");
-const mapperSource = read("app/core/model-user-errors.js");
+const mapperSource = await compileDeskStubbedIife("app/core/model-user-errors.ts");
 const cloudModel = read("app/features/cloud-model.js");
 const chatMessages = read("app/core/chat-messages.js");
 const actions = read("app/core/actions.js");

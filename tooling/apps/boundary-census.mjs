@@ -16,6 +16,7 @@
 //   node tooling/apps/boundary-census.mjs --scan <dir>    app-side scan of a tree
 //   node tooling/apps/boundary-census.mjs --write-baseline
 
+import { readSource } from "../lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
@@ -28,7 +29,7 @@ import { baselinePath, desktopRoot, kitSourceRoot, listFiles, readJson, root } f
 import { APP_SIDE_RULES, OWN_STORAGE, scanAppTree as scanWithRules } from "../../packages/ais6-app/src/boundary.mjs";
 export { APP_SIDE_RULES, OWN_STORAGE };
 
-const kitBridge = () => readFileSync(join(kitSourceRoot, "ais6-bridge.js"));
+const kitBridge = () => readSource(join(kitSourceRoot, "ais6-bridge.js"));
 // Earlier kit-1 clients a pinned app may still carry (bridge-clients.json).
 const acceptedClients = () => new Set(readJson(join(root, "tooling", "apps", "bridge-clients.json")).accepted.map((entry) => entry.sha256));
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
@@ -51,7 +52,11 @@ export function hostCounts(groups = readJson(baselinePath).groups) {
   const appRoot = join(desktopRoot, "app");
   const files = listFiles(appRoot)
     .filter((file) => file.endsWith(".js"))
-    .map((file) => ({ rel: `app/${relative(appRoot, file).split(sep).join("/")}`, text: readFileSync(file, "utf8") }));
+    // A JSDoc block names a global to type it, not to reach it: the any-zero
+    // pass declared the shapes of existing accesses, and counting those
+    // declarations would read typing as new coupling. Only /** … */ blocks are
+    // dropped; code, strings and line comments still count.
+    .map((file) => ({ rel: `app/${relative(appRoot, file).split(sep).join("/")}`, text: readSource(file, "utf8").replace(/\/\*\*[\s\S]*?\*\//g, "") }));
   const counts = {};
   for (const [groupId, group] of Object.entries(groups)) {
     const pattern = new RegExp(`\\b(?:${group.globals.map((name) => name.replace(/[$]/g, "\\$")).join("|")})[A-Za-z0-9_$]*\\b`, "g");

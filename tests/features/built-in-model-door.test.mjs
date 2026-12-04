@@ -7,13 +7,14 @@
 // is lazy: nothing in the eager boot names it except the one loader.
 
 import vm from "node:vm";
-import { installHttpApiOrigin } from "../helpers/api-origin-port.mjs";
+import { loadIsolatedModule } from "../helpers/isolated-desk-module.mjs";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 import { lazyRuntimePaths } from "../../tooling/runtime-manifest.mjs";
+import { windowSource } from "../helpers/desk-source.mjs";
 
 const test = createFeatureTest("built-in-model-door");
-const source = read("app/features/built-in-model-door.js");
+const doorModule = await loadIsolatedModule("app/features/built-in-model-door.ts");
 
 const tables = {};
 for (const [lang, file, name] of [["en", "app/data/translations-en.js", "AISystem6TranslationsEn"], ["zh", "app/data/translations-zh.js", "AISystem6TranslationsZh"]]) {
@@ -80,17 +81,17 @@ function setup({ catalog, status = { builtIn: { reason: "noModelDownloaded" } },
   const panel = rootElement;
   rootElement.children = [heading];
   rootElement.id = "control-panel-local";
-  const context = vm.createContext({
+  const fetchStub = async (url, init) => routes(url, init);
+  // The desk page always has the desktop api-origin port: its fetch is window.fetch at call time.
+  window.AISystem6ApiOrigin = Object.freeze({ kind: "http", fetch: (input, init) => fetchStub(input, init) });
+  doorModule.run({
+    tr: (key, ...args) => { const value = tables[language][key]; return typeof value === "function" ? value(...args) : value ?? key; },
+  }, {
     window,
     document: { createElement: (tag) => new El(tag), querySelector: (selector) => (selector === "#control-panel-local" ? panel : null), documentElement: {} },
     MutationObserver: class { observe() {} },
-    fetch: async (url, init) => routes(url, init),
-    t: (key, ...args) => { const value = tables[language][key]; return typeof value === "function" ? value(...args) : value ?? key; },
-    TextDecoder, Response, JSON, Number, Math, String, Object, Promise,
-  })
-installTrBridge(context);;
-  installHttpApiOrigin(context);
-  vm.runInContext(source, context);
+    fetch: fetchStub,
+  });
   return { window, requests, script, stream, invalidated: () => invalidated };
 }
 const pack = (extra = {}) => ({
@@ -191,8 +192,8 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 // Lazy: only the Local Model tab's loader names the module, and it asks the deployment first.
 const config = read("app/core/config.js");
-const persistence = read("app/core/persistence-status.js");
+const controlPanel = windowSource("app/windows/control-panel.js");
 test.assert(lazyRuntimePaths.includes("app/features/built-in-model-door.js"), "the door is a lazy runtime module");
 test.assert(config.includes('createLazyModuleLoader("AISystem6BuiltInModelDoorLoaded", ["app/features/built-in-model-door.js"])'), "a lazy loader names the door");
-test.assert(/target === "local" && window\.AISystem6Capabilities\?\.capabilityAvailable\("device\.status"\)/.test(persistence), "opening the Local Model tab loads it, and only where the deployment offers the on-device service");
+test.assert(/target === "local" && window\.AISystem6Capabilities\?\.capabilityAvailable\("device\.status"\)/.test(controlPanel), "opening the Local Model tab loads it, and only where the deployment offers the on-device service");
 test.finish();

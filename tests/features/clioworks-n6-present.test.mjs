@@ -29,11 +29,13 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readFileSync } from "node:fs";
+import { readSource, loadDeskScripts, bundleDeskModule } from "../helpers/desk-source.mjs"; // first: it and the harness import each other
 import { join } from "node:path";
 import { createFeatureTest, read, root } from "../helpers/feature-test-harness.mjs";
-import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
-import { bootClioStageDesk, DESK_DECK } from "../helpers/clio-stage-desk.mjs";
+import { makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { bootClioStageDesk, DESK_DECK, loadClioStageWorld } from "../helpers/clio-stage-desk.mjs";
 
+const pristineGlobals = new Set(Object.getOwnPropertyNames(globalThis));
 const test = createFeatureTest("clioworks-n6-present");
 const showSource = read("app/features/clio-stage-show.js");
 const nativeSource = read("app/features/clio-stage-native.js");
@@ -55,27 +57,6 @@ test.assert(/submenu\("menu_view", \[[\s\S]*?menuItem\("clio-stage-cue", "cue_vi
   "显示 ▸ 页面总览 sits at the end of the view submenu, outside the show");
 test.assert(/\{ id: "clio-stage-present", key: "p", shift: true, action: "clio-stage-present", display: "⇧⌘P",[^}]*scope: \["clioStage"\] \},/.test(actions),
   "⇧⌘P starts the show and is scoped to ClioStage (⌘P stays the browser's print)");
-
-// 放映 / 页面总览 availability, asked of the real ClioStage window on the booted desk.
-{
-  const desk = await bootClioStageDesk();
-  const { w: dw, vm: dvm } = desk;
-  const available = (name) => {
-    dvm.run('window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("clioStage"))');
-    return dw.AISystem6Runtime.getCommand(name).isAvailable();
-  };
-  test.assert(!available("clio-stage-present") && !available("clio-stage-overview"), "放映 and 页面总览 are grey with no deck open");
-  await desk.openDeck();
-  test.assert(available("clio-stage-present") && available("clio-stage-overview"), "both are live on a finished deck");
-  test.assert(await dw.AISystem6ClioStage.startShow() === true && dw.AISystem6ClioStage.showState().active === true, "(setup) the show is up");
-  test.assert(!available("clio-stage-present"), "放映 greys while already showing");
-  test.assert(!available("clio-stage-overview"), "页面总览 greys while the show is up (the overview lives outside it)");
-  dw.AISystem6ClioStage.endShow();
-  test.assert(available("clio-stage-present") && available("clio-stage-overview"), "both come back when the show ends");
-  dw.AISystem6ClioStage.showStreaming(`${DESK_DECK}\n---\n\n## Three, half written`, { label: "Arriving deck" });
-  test.assert(!available("clio-stage-present"), "放映 greys while the deck is still arriving");
-  test.assert(available("clio-stage-overview"), "页面总览 stays live on the pages that have arrived");
-}
 
 // The sheet rides the ClioWorks editors' lazy bundle; the boot never pays.
 test.assertIncludes(manifestSource, '"styles/84-clio-write.css", "styles/84-clio-stage-show.css"]', "the show sheet rides the clio-chart lazy bundle");
@@ -195,9 +176,24 @@ const markup = `<html><body><section class="window clio-stage-window is-active" 
       <form id="clio-stage-ask-form" class="ask-bar"><div class="ask-bar-row"><button id="clio-stage-docmap"></button><input id="clio-stage-question"></input><button id="clio-stage-ask-button"></button></div></form>
     </div></section></body></html>`;
 
+// linkedom's <select> answers .value but cannot be set; a browser's can, and the window
+// (strict module code) assigns it, so the stand-in takes the assignment.
+function allowSelectValue(win) {
+  const proto = win.HTMLSelectElement?.prototype;
+  const desc = proto && Object.getOwnPropertyDescriptor(proto, "value");
+  if (desc?.get && !desc.set) {
+    Object.defineProperty(proto, "value", {
+      get() { return this._ais6Value ?? desc.get.call(this); },
+      set(value) { this._ais6Value = String(value); },
+      configurable: true,
+    });
+  }
+}
+
 async function makeWorld() {
   const linkedom = await import("linkedom");
   const { window: win, document: doc } = linkedom.parseHTML(markup);
+  allowSelectValue(win);
   const themeContext = {
     window: {},
     console,
@@ -205,7 +201,8 @@ async function makeWorld() {
     escapeHtml: escapeForTest,
     markdownToSystemHtml: (markdown) => `<p>${String(markdown).trim()}</p>`,
   };
-  vm.runInNewContext(read("app/features/slide-themes.js"), themeContext);
+  vm.createContext(themeContext);
+  await loadDeskScripts(themeContext, ["app/features/slide-themes.js"]);
   const status = [];
   const registered = {};
   const intervals = [];
@@ -271,7 +268,7 @@ async function makeWorld() {
   context.AISystem6WindowManager = layerWindowManager;
   win.AISystem6Runtime = { registerApplication: (app) => { registered[app.id] = app; } };
   context.__part = "vm-part2";
-  vm.runInContext(read("app/core/edit-history.js"), vm.createContext({ window: win, console }));
+  await loadDeskScripts(vm.createContext({ window: win, console }), ["app/core/edit-history.js"]);
   vm.createContext(context)
 installTrBridge(context);;
   // The show layer is shared machinery beneath clio-stage.js (must-fix 2); it
@@ -279,17 +276,9 @@ installTrBridge(context);;
   win.t = context.t;
   // strings.js ships ahead of the stage module: clioStageMountPage assembles
   // its page shell through the html`` helper.
-  vm.runInContext(read("app/core/strings.js"), context);
-  vm.runInContext(showSource, context);
-  // The window is TypeScript now: its loader line is the Preact runtime, the
-  // islands bundle that holds it, then the module that installs it.
-  vm.runInContext(read("app/islands/desk-runtime.js"), context, { filename: "app/islands/desk-runtime.js" });
-  // This world's `window` is its own object, so the bundle's externals need the
-  // same object under the global name a page gives them.
-  context.AISystem6Preact = win.AISystem6Preact;
-  for (const file of ["app/islands/desk-clio-stage.js", "app/features/clio-stage.js"]) {
-    vm.runInContext(read(file), context, { filename: file });
-  }
+  await loadDeskScripts(context, ["app/core/strings.js", "app/features/clio-stage-show.js"]);
+  // The window is TypeScript: its bundle, then the module that installs it.
+  await loadClioStageWorld(context);
   const stage = win.AISystem6ClioStage;
   const opened = await stage.load({ markdown: DECK, title: "季度汇报.md", temporary: true });
   if (opened !== true) throw new Error("the deck did not open in the layer world");
@@ -523,11 +512,11 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 // path the R1 gate uses); the native surface mounts on a real DOM with that
 // adapter as its one model, and the show, the presenter notes and the
 // overview's reorder all read the adapter.
-const P01_BYTES = new Uint8Array(readFileSync(join(root, "tests/fixtures/real-corpus/pptx/P01.pptx")));
+const P01_BYTES = new Uint8Array(readSource(join(root, "tests/fixtures/real-corpus/pptx/P01.pptx")));
 
 async function openP01Adapter(bytes = P01_BYTES, name = "P01.pptx") {
   const ctx = makeContext();
-  loadScripts(ctx, ["app/vendor/clioworks-v3/lectern-adapter.js"]);
+  await loadDeskScripts(ctx, ["app/vendor/clioworks-v3/lectern-adapter.js"]);
   ctx.__bytes = bytes;
   ctx.__name = name;
   return vm.runInContext("ClioWorksLecternAdapter.open(globalThis.__bytes, { name: globalThis.__name })", ctx);
@@ -539,6 +528,7 @@ async function makeNativeWorld(adapter, name = "P01.pptx") {
     <div class="title-bar"><h2 id="clio-stage-title">ClioStage</h2></div>
     <div class="window-pane clio-stage-pane"></div>
   </section></body></html>`);
+  allowSelectValue(win);
   win.document = doc;
   win.openWindow = async () => {};
   win.t = (key, ...args) => {
@@ -559,10 +549,12 @@ async function makeNativeWorld(adapter, name = "P01.pptx") {
     delete globalThis.AISystem6ClioStageNative;
     delete win.AISystem6ClioWorksRail;
     delete globalThis.AISystem6ClioWorksRail;
-    (0, eval)(read("app/features/clio-stage-show.js"));
+    // Each module is bundled alone, its desk imports left as globals, and run as the page runs it.
+    const runModule = async (path) => (0, eval)(`${await bundleDeskModule(path)}\nObject.assign(globalThis, __deskModule);`);
+    await runModule("app/features/clio-stage-show.ts");
     // D2: the shared 旁注栏 rides the native loader ahead of the surface (config.js).
-    (0, eval)(read("app/features/clioworks-rail.js"));
-    (0, eval)(read("app/features/clio-stage-native.js"));
+    await runModule("app/features/clioworks-rail.ts");
+    await runModule("app/features/clio-stage-native.ts");
     const native = win.AISystem6ClioStageNative;
     const opened = await native.open({ liveAdapter: adapter, mountedName: name, fileName: name }, {});
     if (!opened.ok) throw new Error(`the native surface did not mount on ${name} (${opened.reason})`);
@@ -712,7 +704,7 @@ const pressOn = (world, target, key, { metaKey = false, altKey = false } = {}) =
 // The lock marker: P01 holds only text, so a deck with a group or a table (P02)
 // proves that a part the surface cannot edit is drawn framed, named and locked.
 {
-  const adapter = await openP01Adapter(new Uint8Array(readFileSync(join(root, "tests/fixtures/real-corpus/pptx/P02.pptx"))), "P02.pptx");
+  const adapter = await openP01Adapter(new Uint8Array(readSource(join(root, "tests/fixtures/real-corpus/pptx/P02.pptx"))), "P02.pptx");
   const world = await makeNativeWorld(adapter, "P02.pptx");
   const { doc, native } = world;
   try {
@@ -731,5 +723,33 @@ const pressOn = (world, target, key, { metaKey = false, altKey = false } = {}) =
   }
 }
 
+
+// 放映 / 页面总览 availability, asked of the real ClioStage window on the booted desk.
+async function deskAvailability() {
+  const desk = await bootClioStageDesk();
+  const { w: dw, vm: dvm } = desk;
+  const available = (name) => {
+    dvm.run('window.AISystem6WindowManager.focusWindow(window.AISystem6WindowManager.getWindow("clioStage"))');
+    return dw.AISystem6Runtime.getCommand(name).isAvailable();
+  };
+  test.assert(!available("clio-stage-present") && !available("clio-stage-overview"), "放映 and 页面总览 are grey with no deck open");
+  await desk.openDeck();
+  test.assert(available("clio-stage-present") && available("clio-stage-overview"), "both are live on a finished deck");
+  test.assert(await dw.AISystem6ClioStage.startShow() === true && dw.AISystem6ClioStage.showState().active === true, "(setup) the show is up");
+  test.assert(!available("clio-stage-present"), "放映 greys while already showing");
+  test.assert(!available("clio-stage-overview"), "页面总览 greys while the show is up (the overview lives outside it)");
+  dw.AISystem6ClioStage.endShow();
+  test.assert(available("clio-stage-present") && available("clio-stage-overview"), "both come back when the show ends");
+  dw.AISystem6ClioStage.showStreaming(`${DESK_DECK}\n---\n\n## Three, half written`, { label: "Arriving deck" });
+  test.assert(!available("clio-stage-present"), "放映 greys while the deck is still arriving");
+  test.assert(available("clio-stage-overview"), "页面总览 stays live on the pages that have arrived");
+}
+// The booted desk publishes its modules on the process's global scope and takes it over, so it
+// runs last, over a scope the bare worlds above (which share linkedom's window with it) have
+// been cleared from.
+for (const key of Object.getOwnPropertyNames(globalThis)) {
+  if (!pristineGlobals.has(key)) { try { delete globalThis[key]; } catch {} }
+}
+await deskAvailability();
 
 test.finish();

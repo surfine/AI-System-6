@@ -78,8 +78,8 @@ const icons = read("styles/40-icons.css");
 
 {
   // The label class is applied to the real rows of the two disk windows.
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     const now = "2026-11-20T00:00:00.000Z";

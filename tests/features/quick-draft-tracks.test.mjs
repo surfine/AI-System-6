@@ -1,16 +1,17 @@
 // 兴趣｜内容｜并排. The switch sits beside 痕迹｜阅读｜听稿, and the rewrite
 // reads only the draft it is looking at.
+import { loadDeskScripts } from "../helpers/desk-source.mjs"; // first: it and the harness import each other
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createFeatureTest, read, readLightroomFrame } from "../helpers/feature-test-harness.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { FakeElement, FakeText } from "../helpers/wensi-fake-dom.mjs";
 
 const test = createFeatureTest("quick-draft-tracks");
 const desk = read("app/features/draft-desk.js");
 const manifest = read("tooling/runtime-manifest.mjs");
 const config = read("app/core/config.js");
-const lightroom = desk.slice(desk.indexOf("function installLightroomWindow"), desk.indexOf("installLightroomWindow();"));
+const lightroom = readLightroomFrame();
 const footer = lightroom.slice(lightroom.indexOf('<footer class="lightroom-actions">'));
 const tablist = footer.slice(footer.indexOf('role="tablist"'), footer.indexOf("</span>", footer.indexOf('role="tablist"')));
 
@@ -24,7 +25,7 @@ test.assert(!tablist.includes("data-quick-draft-track"), "the track switch is no
 {
   // The footer's click and change controls live in the lightroom window, not
   // inside the Quick Draft form; the delegation has to reach that window too.
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   const result = JSON.parse(await vmw.run(`(async () => {
     await AISystem6LazyLoader.ensureQuickDraftModule();
@@ -40,14 +41,19 @@ test.assert(!tablist.includes("data-quick-draft-track"), "the track switch is no
     const row = win.querySelector('[data-quick-draft-layer-disclosure="mingming"]');
     win.dispatchEvent({ type: "click", target: row, preventDefault: function () {}, stopPropagation: function () {} });
     await Promise.resolve(); await Promise.resolve();
-    const realUpdate = updateAdjustmentLayer;
-    updateAdjustmentLayer = async (kind, patch) => { calls.push(["change", kind, patch]); return true; };
+    // updateAdjustmentLayer is imported by the desk, not read off window, so the layer list it
+    // builds is what is watched (the harness cannot persist the commit that follows)
+    const realNormalize = window.normalizeAdjustmentLayers;
+    window.normalizeAdjustmentLayers = (layers) => {
+      for (const layer of layers || []) if (layer.strength !== 50) calls.push(["change", layer.kind, { strength: layer.strength }]);
+      return realNormalize(layers);
+    };
     const select = win.querySelector('[data-quick-draft-adjustment-strength="mingming"]');
     select.value = "75";
     win.dispatchEvent({ type: "change", target: select });
-    await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     toggleQuickDraftLayerDisclosure = realDisclosure;
-    updateAdjustmentLayer = realUpdate;
+    window.normalizeAdjustmentLayers = realNormalize;
     return JSON.stringify(calls);
   })()`));
   test.assert(result.some((call) => call[0] === "click" && call[1] === "mingming"),
@@ -64,7 +70,7 @@ test.assertIncludes(read("app/features/lightroom-develop.js"), "trackOwns", "Pre
 // rows the layers.
 {
   const develop = read("app/features/lightroom-develop.js");
-  test.assertMatches(develop, /function lightroomPreview\(\) \{\s*if \(typeof quickDraftTrackOwnsPaper === "function" && quickDraftTrackOwnsPaper\(\)\) \{\s*return generateQuickDraftTraffic\(\{ force: true \}\);/, "Preview under the content track is the track's rewrite");
+  test.assertMatches(develop, /function lightroomPreview\(\) \{\s*if \(typeof (?:window\.)?quickDraftTrackOwnsPaper === "function" && (?:window\.)?quickDraftTrackOwnsPaper\(\)\) \{\s*return generateQuickDraftTraffic\(\{ force: true \}\);/, "Preview under the content track is the track's rewrite");
   test.assertMatches(develop, /function lightroomDevelop\(\) \{\s*if \(typeof quickDraftTrackShouldDevelop === "function" && quickDraftTrackShouldDevelop\(\)\) \{\s*return developQuickDraftTraffic\(\);/, "Develop under the content track is the track's develop");
   test.assertNotIncludes(desk, "await applyAdjustmentLayers();", "no click handler still bypasses the one Preview");
   test.assertNotIncludes(desk, "await developQuickDraftTraffic();", "no click handler still bypasses the one Develop");
@@ -105,10 +111,7 @@ context.AISystem6DraftDesk = Object.fromEntries([
   "activeProjectQuickDraft", "lightroomBodyText", "darkroomOf", "renderQuickDraft", "flushPendingQuickDraftCommit",
   "commitQuickDraft", "createQuickDraftAsyncTask", "lightroomSubjectDocumentId", "lightroomWriteDecision",
 ].map((name) => [name, (...args) => context[name]?.(...args)]));
-vm.runInContext(read("app/islands/desk-runtime.js"), context, { filename: "app/islands/desk-runtime.js" });
-vm.runInContext(read("app/islands/desk-quick-draft.js"), context, { filename: "app/islands/desk-quick-draft.js" });
-vm.runInContext(read("app/core/strings.js"), context, { filename: "app/core/strings.js" });
-vm.runInContext(read("app/features/quick-draft-tracks.js"), context, { filename: "app/features/quick-draft-tracks.js" });
+await loadDeskScripts(context, ["app/windows/apps/quick-draft.js", "app/core/strings.js", "app/features/quick-draft-tracks.js"]);
 
 // The lightroom paper: an element the tracks view draws into.
 const paper = () => new FakeElement("div", "http://www.w3.org/1999/xhtml");

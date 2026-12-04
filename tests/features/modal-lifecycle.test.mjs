@@ -5,11 +5,11 @@
 // are shimmed here; everything being tested is the module's own behaviour.
 
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 
 const test = createFeatureTest("modal-lifecycle");
 
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 const run = (code) => vmw.run(code);
 
 run(`

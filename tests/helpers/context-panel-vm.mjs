@@ -1,10 +1,10 @@
 // One booted desk for the Context Panel's contracts. The window installs from
 // the eager accessories bundle, so a boot is enough; tests seed the classic
 // loadout/budget/registry globals and call the window's own render.
-import { createAppBootVm } from "./app-boot-vm.mjs";
+import { createAppBoot } from "./app-boot.mjs";
 
 export async function createContextPanelVm() {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   await vmw.waitFor(() => vmw.run("typeof renderContextPanel === 'function'"));
   return vmw;

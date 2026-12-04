@@ -9,6 +9,7 @@
 // harness below skips window.* and uses the fallback markdownToSystemHtml
 // path when the vendored parser is absent, so BOTH paths are measured.
 
+import { readSource } from "./lib/desk-source.mjs";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,14 +36,14 @@ const ctx = vm.createContext({
   btoa: (s) => Buffer.from(String(s), "binary").toString("base64"),
 });
 // Load the shared markdown module, then the streaming module on top.
-vm.runInContext(readFileSync(join(root, "apps/desktop/app/core/strings.js"), "utf8"), ctx);
-vm.runInContext(readFileSync(join(root, "apps/desktop/app/core/markdown.js"), "utf8"), ctx);
+vm.runInContext(readSource(join(root, "apps/desktop/app/core/strings.js"), "utf8"), ctx);
+vm.runInContext(readSource(join(root, "apps/desktop/app/core/markdown.js"), "utf8"), ctx);
 try {
-  vm.runInContext(readFileSync(join(root, "apps/desktop/app/vendor/stream-markdown-parser.global.js"), "utf8"), ctx);
+  vm.runInContext(readSource(join(root, "apps/desktop/app/vendor/stream-markdown-parser.global.js"), "utf8"), ctx);
 } catch (error) {
   console.log(`(vendored parser unavailable: ${error.message}; measuring the fallback path only)`);
 }
-vm.runInContext(readFileSync(join(root, "apps/desktop/app/core/streaming-markdown.js"), "utf8"), ctx);
+vm.runInContext(readSource(join(root, "apps/desktop/app/core/streaming-markdown.js"), "utf8"), ctx);
 const render = vm.runInContext("renderStreamingMarkdownHtml", ctx);
 
 const marks = [4, 16, 64, 120].map((n) => paragraphs.slice(0, n).join("\n").length);

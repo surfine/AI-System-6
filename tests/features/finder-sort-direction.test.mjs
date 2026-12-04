@@ -13,7 +13,9 @@ const test = createFeatureTest("finder-sort-direction");
 const projectDisk = read("app/features/project-disk.js");
 
 function readFunction(source, name) {
-  const start = source.indexOf(`function ${name}(`);
+  // Type stripping leaves padding between the name and its parameter list.
+  const found = new RegExp(`function ${name}\\s*\\(`).exec(source);
+  const start = found ? found.index : -1;
   if (start < 0) return null;
   // Walk the parameter list's own parentheses, then take the first brace after
   // it as the body: a default parameter such as `reversed = false` or a return
@@ -138,8 +140,8 @@ test.assert(
 );
 
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     const now = "2026-11-20T00:00:00.000Z";
@@ -171,8 +173,8 @@ test.assert(
   );
 }
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   vmw.run(`
     projects.length = 0;
@@ -215,8 +217,8 @@ test.assert(
   // The printed directory carries each window's reversal: print a window, flip its sort direction,
   // print again, and the rows come out in exactly the reverse order. Driven on the booted desk
   // through Print Directory's own entry point, for the three kinds of window it prints from.
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   await vmw.run("AISystem6LazyLoader.ensurePrintDirectoryModule()");
   vmw.run(`

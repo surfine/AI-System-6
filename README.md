@@ -57,14 +57,17 @@ TWELVE APPEARANCES IN ALL. NO MODEL REQUIRED TO LOOK AROUND.</sub>
 - [Contributing](#contributing)
 - [License](#license)
 
-## What's new in 2.0.0-beta.4
+## What's new in 2.0.0-beta.5
 
-- **Unified storage port.** The desk now runs on `storage-port.js` (`ai-system-6-store` on the web, native file storage primary on Apple shells).
-- **Standalone TypeScript + Vite apps.** CMF Studio (`v1.4.0`), Typecycle, and Beijing Fusheng run as isolated packages over the app-kit bridge.
-- **TypeScript + Preact desk islands and IME safety.** 44 window views moved to Preact with strict `checkJs` across 314 desk files, plus composition-safe repaints across the writing route, ClioWrite, ClioTalk, Dictionary, and Rebuild Flow.
-- **Lighter boot and mobile fixes.** Seven utility windows lazy-load with idle preload (~20 KB System Floppy headroom restored), embedding downloads wait until idle, and mobile CLS and ClioChart overflow are resolved.
+- **A phone opens the desk in about 7 seconds instead of 25.** On a slow mobile connection, the desk now downloads only the icons of the appearance you are using, and boot no longer waits for Import Utility's status check.
+- **The shared allowance can answer with Claude.** On the public site, the free shared allowance runs on Claude or on DeepSeek, and Control Panel names which one receives your text. A key you enter yourself still goes to DeepSeek.
+- **Switching Project Hard Disks closes the old project's windows.** Before the switch, TeachText asks whether to save unsaved text, and ClioChart, ClioStage and ClioWrite ask through their own close. Cancel keeps the current disk mounted.
+- **The desk is rebuilt in TypeScript, and its windows in Preact.** Windows look and behave as before. NeXTSTEP follows clio.css 2.0.3.
+- **Smaller fixes.** ClioTalk now answers on an 8K local model, and Control Panel says 16K or more works better. Windows move up instead of shrinking, and narrow titles stay clear of the lamps. An app whose windows are all closed reopens from its Dock cell. Window titles, menus, tabs and toolbars no longer select as text. Soundscape's floating dancer stands on a transparent stage (1.3.0), and its menu commands no longer fail when the player loads first. Restoring a compacted ClioTalk conversation no longer fails.
+- **CMF Studio 1.5.0.** The share card can wear any of the twelve appearances, Download USDZ includes the case and wallet you put on, the view strip keeps three views with the rest under More, and Export Views no longer draws the case and wallet black.
+- **Era-matched icons.** The Control Strip has icons for all eight eras, and the Liquid Glass, Big Sur and Aqua icons are redrawn.
 
-The 2.0.0-beta.3 notes are in [docs/CHANGELOG.md](docs/CHANGELOG.md); every beta is also on [GitHub Releases](https://github.com/surfine/AI-System-6/releases).
+The 2.0.0-beta.4 notes are in [docs/CHANGELOG.md](docs/CHANGELOG.md); every beta is also on [GitHub Releases](https://github.com/surfine/AI-System-6/releases).
 
 ## Run it in 60 seconds
 

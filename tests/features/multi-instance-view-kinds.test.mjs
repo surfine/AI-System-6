@@ -26,7 +26,7 @@
 
 import assert from "node:assert/strict";
 import nodeTest from "node:test";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { codeOnly, createFeatureTest, exists, read, windowRegistryRecords } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("multi-instance-view-kinds");
@@ -44,7 +44,7 @@ const translationsZh = read("app/data/translations-zh.js");
 const KIND_MODULES = Object.freeze({
   docMap: "app/features/docmap.js",
   reader: "app/features/reader.js",
-  timeMachine: "packages/desk-islands/src/windows/time-machine/window.ts",
+  timeMachine: "apps/desktop/app/windows/windows/time-machine/window.ts",
 });
 const WHITELIST = Object.keys(KIND_MODULES).sort();
 
@@ -145,7 +145,7 @@ assert.deepEqual(whitelistNow, [...WHITELIST].sort(), "the population this asser
 // liquid-cover.js declares `mount: open` and open() calls openWindow. A check
 // that cannot fail proves nothing, so this one is proven to fire first.
 test.assert(
-  opensItsOwnWindow(read("packages/desk-islands/src/windows/liquid-cover/window.ts")),
+  opensItsOwnWindow(read("apps/desktop/app/windows/windows/liquid-cover/window.ts")),
   "the self-mount detector fires on the module that really self-mounts",
 );
 
@@ -168,7 +168,7 @@ for (const kind of WHITELIST) {
 
 test.assertMatches(
   windowRegistry,
-  /onOpen: \(\{ win \} = \{\}\) => \{\s*if \(win\?\.dataset\?\.windowInstance\) return;/,
+  /onOpen: \(\{ win \}\s*=\s*\{\}\) => \{\s*if \(win\?\.dataset\?\.windowInstance\) return;/,
   "the docMap hook returns early for an instance",
 );
 test.assertIncludes(
@@ -180,7 +180,7 @@ test.assertIncludes(translationsEn, "time_machine_history:", "the visit trail ha
 test.assertIncludes(translationsZh, "time_machine_history:", "the visit trail has Chinese copy");
 
 nodeTest("the second DocMap window is a read-only view of the same map", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   // The desk's DocMap has a map; the view must show that map. currentDocMap is a
   // top-level `let` in app.js — a lexical binding, not a window property — so it
@@ -214,7 +214,7 @@ nodeTest("the second DocMap window is a read-only view of the same map", async (
 });
 
 nodeTest("a DocMap view with no map on the desk offers no way to make one", async () => {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   h.run(`currentDocMap = null`);
   const { win } = await openSecondWindow("docMap", h);
@@ -259,7 +259,7 @@ nodeTest("the second Time Machine window is a read-only view of the same history
 
 for (const view of VIEW_KINDS) {
   nodeTest(`openWindowInstance('${view.kind}') opens a real second window`, async () => {
-    const h = createAppBootVm();
+    const h = await createAppBoot();
     await h.settleBoot();
     await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
     const api = h.context.window.AISystem6WindowInstances;
@@ -282,7 +282,7 @@ for (const view of VIEW_KINDS) {
   });
 
   nodeTest(`a session restores both ${view.kind} windows, each rebuilt and stamped`, async () => {
-    const h = createAppBootVm();
+    const h = await createAppBoot();
     await h.settleBoot();
     await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
     const api = h.context.window.AISystem6WindowInstances;
@@ -320,7 +320,7 @@ for (const view of VIEW_KINDS) {
   });
 
   nodeTest(`put-away keeps one cell per ${view.kind} instance, and ⌘\` walks both`, async () => {
-    const h = createAppBootVm();
+    const h = await createAppBoot();
     await h.settleBoot();
     await h.run(`ensureLazySystemModule("app/core/window-instances.js", "AISystem6WinInst")`);
     await h.run(`ensureLazySystemModule("app/core/window-minimize.js", "AISystem6WindowMinimizeLoaded")`);
@@ -405,7 +405,7 @@ function functionBody(source, name) {
 
 // A desk with the second window of a kind opened through the identity layer.
 async function openSecondWindow(kind, booted = null) {
-  const h = booted || createAppBootVm();
+  const h = booted || await createAppBoot();
   if (!booted) await h.settleBoot();
   const win = await openInstanceOn(h, kind);
   return { h, win };
@@ -423,7 +423,7 @@ async function openInstanceOn(h, kind) {
 // on screen, with the page the archive returned. The tab lives in the project
 // record, which is where the browser keeps it.
 async function seedTimeMachineDesk() {
-  const h = createAppBootVm();
+  const h = await createAppBoot();
   await h.settleBoot();
   h.run(`(function () {
     const project = getActiveProject();

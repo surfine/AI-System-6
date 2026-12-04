@@ -55,9 +55,9 @@ const documentsChat = read("app/features/documents-chat.js");
 const hkrr = read("app/features/hkrr-review.js");
 const writingDemo = read("app/features/writing-demo.js");
 
-test.assertIncludes(
+test.assertMatches(
   exportImport,
-  "async function addProjectCdItem(markdown, name, options = {})",
+  /(?:export\s+)?async function addProjectCdItem\(markdown\s*,\s*name\s*,\s*options\s*=\s*\{\}\)/,
   "addProjectCdItem is async and takes explicit options"
 );
 test.assertIncludes(
@@ -79,9 +79,9 @@ test.assert(
   !exportImport.includes("const projectCdItem = options.addToProjectCd"),
   "downloadMarkdown no longer burns to the Project CD implicitly"
 );
-test.assertIncludes(
+test.assertMatches(
   exportImport,
-  "function downloadMarkdown(markdown, name) {",
+  /(?:export\s+)?function downloadMarkdown\(markdown\s*,\s*name\s*\)\s*\{/,
   "downloadMarkdown is a pure download"
 );
 

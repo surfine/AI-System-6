@@ -1,10 +1,10 @@
 // One booted desk for Find File's contracts: the window arrives through its own
 // lazy loader, and a search runs over the records the test seeds — the window's
 // own ranking and grouping, not a hand-built result list.
-import { createAppBootVm } from "./app-boot-vm.mjs";
+import { createAppBoot } from "./app-boot.mjs";
 
 export async function createFindFileVm() {
-  const vmw = createAppBootVm();
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   await vmw.run("AISystem6LazyLoader.ensureDeskFindModule()");
   await vmw.waitFor(() => vmw.run("typeof runFindFileSearch === 'function'"));

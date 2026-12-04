@@ -1,8 +1,8 @@
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("writing-studio-usability");
-const vmw = createAppBootVm();
+const vmw = await createAppBoot({ stubbableExports: true });
 // Boot now survives a missing IndexedDB and keeps running its later steps;
 // let it park before the test seeds the desk it will assert on.
 await vmw.settleBoot();

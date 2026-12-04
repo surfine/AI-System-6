@@ -1,4 +1,4 @@
-// The shipped ClioWrite window (app/islands/desk-clio-write.js + the classic installer), mounted on the
+// The shipped ClioWrite window (app/windows/apps/clio-write.js + the classic installer), mounted on the
 // real Quire editor in the linkedom editor VM (tests/helpers/quire-editor-vm.mjs), with the menu bar in
 // miniature: the menus the window registered, and each row run the way the bar runs it.
 // Contracts read what the writer reaches (the menu rows, what a row does, the status line, the rail)

@@ -1,66 +1,78 @@
 // Compatibility uses synthetic legacy projects and actual read/write,
 // export, remap, import-transaction and citation/record mapping functions.
 import assert from "node:assert/strict";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { webcrypto } from "node:crypto";
-import vm from "node:vm";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
-import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("writing-project-compatibility");
 const modernFields = ["genre", "snapshot", "plan", "editorialTask", "editorialPlan"];
 const initialText = "# 旧项目\n\n## 保留节 {#a1b2c3}\n\n旧正文引用 [S2:1]。";
 
+const vmw = await createAppBoot();
+await vmw.settleBoot();
+await globalThis.AISystem6LazyLoader.ensureWritingFlowModule();
+await globalThis.AISystem6LazyLoader.ensureProjectDiskBackupModule();
+// markdown.ts is a boot module, so the booted desk already holds it; a second
+// copy imported beside the desk would register the desk's applications twice.
+const markdownMod = { replaceMarkdownDocumentSectionBody: globalThis.replaceMarkdownDocumentSectionBody };
+
+const origWm = globalThis.AISystem6WindowManager;
+globalThis.AISystem6WindowManager = Object.freeze({
+  ...origWm,
+  confirmLeavingProject: async () => true,
+  openWindow: async () => true,
+});
+
+function replaceArray(target, items) {
+  target.splice(0, target.length, ...structuredClone(items));
+}
+
+// One durable disk for the whole file: the desk remembers the revision it last
+// wrote to each record, so swapping in an empty disk under a running desk
+// would read as another window having changed it.
+const durable = new Map();
+for (const collection of ["projects", "scraps", "trashItems", "chatFolders", "chatFiles", "projectReferences", "imageAttachments", "nativeDocuments", "keyval"]) durable.set(collection, new Map());
+
 function runtime(seed) {
-  const durable = new Map();
-  for (const collection of ["projects", "scraps", "trashItems", "chatFolders", "chatFiles", "projectReferences", "imageAttachments", "keyval"]) durable.set(collection, new Map());
-  const db = {
-    close() {},
-    transaction() {
-      return { objectStore: (name) => ({
-        getAllKeys: () => Promise.resolve([...durable.get(name).keys()]),
-        get: (key) => Promise.resolve(durable.get(name).get(key)),
-      }) };
-    },
-  };
-  const context = {
-    console, crypto: webcrypto, TextEncoder, structuredClone,
-    projects: structuredClone(seed.projects), chatFiles: structuredClone(seed.files),
-    chatFolders: [], scraps: structuredClone(seed.scraps), projectReferences: [],
-    projectCdItems: [], trashItems: [], imageAttachments: [], ragChunks: [], lastRetrievedContextItems: [],
-    activeProjectId: seed.projects[0].id, isProjectMounted: true,
-    t: (key) => key, saveDeskState: async () => true, markDeskDirty() {},
-    renderPipeline() {}, scheduleRenderTasks() {}, updateMenuState() {},
-    getActiveProject: () => context.projects.find((project) => project.id === context.activeProjectId),
-    currentOutlineMarkdown: (project) => project.outline || "",
-    getProjectScraps: () => context.scraps.filter((scrap) => scrap.projectId === context.activeProjectId),
-    getProjectFiles: () => context.chatFiles.filter((file) => file.projectId === context.activeProjectId),
-    getMountedTextDiskChunks: () => [],
-    openAppDb: async () => db, idbRequest: (request) => Promise.resolve(request),
-    indexedDbVersion: 3, storageVersion: 2,
-    projectsStoreName: "projects", scrapsStoreName: "scraps", trashStoreName: "trashItems",
-    chatFoldersStoreName: "chatFolders", chatFilesStoreName: "chatFiles", referenceStoreName: "projectReferences",
-    imageAttachmentsStoreName: "imageAttachments", keyvalStoreName: "keyval",
-    readWorkingSessionForBackup: async () => null,
-    settingsSnapshotPayload: () => ({ startupProjectId: context.activeProjectId }),
-    normalizeProjectReferenceForStorage: (reference) => reference,
-    uniqueProjectName: (name) => name,
-    getProjectNameConflict: () => null,
-  };
-  context.window = context;
-  context.AISystem6WriteLease = { assertCanWrite: () => ({ ownerId: "compat-test", epoch: 1 }) };
-  context.AISystem6StoragePort = {
+
+  replaceArray(globalThis.projects, seed.projects);
+  replaceArray(globalThis.chatFiles, seed.files);
+  replaceArray(globalThis.chatFolders, []);
+  replaceArray(globalThis.scraps, seed.scraps);
+  replaceArray(globalThis.projectReferences, []);
+  replaceArray(globalThis.projectCdItems, []);
+  replaceArray(globalThis.trashItems, []);
+  replaceArray(globalThis.imageAttachments, []);
+  replaceArray(globalThis.ragChunks, []);
+  replaceArray(globalThis.lastRetrievedContextItems, []);
+  globalThis.activeProjectId = seed.projects[0].id;
+  globalThis.selectedProjectId = seed.projects[0].id;
+  globalThis.startupProjectId = seed.projects[0].id;
+  globalThis.isProjectMounted = true;
+  globalThis.deskPersistenceWritable = true;
+  globalThis.saveDeskState = async () => true;
+  const origLease = globalThis.AISystem6WriteLease;
+  globalThis.AISystem6WriteLease = Object.freeze({
+    ...origLease,
+    canMutate: () => true,
+    assertCanWrite: () => ({ ownerId: "compat-test", epoch: 1 }),
+  });
+  globalThis.AISystem6StoragePort = Object.freeze({
     schemaVersion: 1,
     get: async (storeName, key) => durable.get(storeName)?.get(key),
     keys: async (storeName) => [...(durable.get(storeName)?.keys() || [])],
-    putKeyed: async (storeName, value, key) => { durable.get(storeName).set(key, structuredClone(value)); },
+    putKeyed: async (storeName, value, key) => { durable.get(storeName)?.set(key, structuredClone(value)); },
     delete: async (storeName, key) => { durable.get(storeName)?.delete(key); },
     readBatch: async (ops) => ops.map((op) => ({ op, ok: true, value: durable.get(op.store)?.get(op.key) })),
     readAllBatch: async (names) => Object.fromEntries(names.map((name) => [name, [...(durable.get(name)?.values() || [])]])),
+    readSnapshot: async (names) => Object.fromEntries(names.map((name) => {
+      const store = durable.get(name);
+      const keys = [...(store?.keys() || [])];
+      return [name, { keys, values: keys.map((k) => store.get(k)) }];
+    })),
     writeBatch: async (ops) => {
       for (const op of ops) {
-        if (op.op === "put") durable.get(op.store).set(op.key ?? op.value?.id, op.value);
+        if (op.op === "put") durable.get(op.store)?.set(op.key ?? op.value?.id, structuredClone(op.value));
         else if (op.op === "delete") durable.get(op.store)?.delete(op.key);
       }
     },
@@ -71,29 +83,14 @@ function runtime(seed) {
       ops.forEach((op, index) => {
         const decision = decisions[index];
         if (!decision) return;
-        if ("put" in decision) durable.get(op.store).set(op.key ?? decision.put?.id, decision.put);
+        if ("put" in decision) durable.get(op.store)?.set(op.key ?? decision.put?.id, structuredClone(decision.put));
         else durable.get(op.store)?.delete(op.key);
       });
       return decisions;
     },
-  };
-  vm.createContext(context)
-installTrBridge(context);;
-installDeskStateBridge(context);
-// writing-flow is lazy (P4 pre-B): state-stores reaches it through the
-// namespace, so resolve that namespace to this world's own stubs at call time
-// (missing members stay undefined, never a no-op).
-context.AISystem6WritingFlow = new Proxy({}, {
-  get: (_, key) => (typeof context[key] === "function" ? (...args) => context[key](...args) : undefined),
-});
-context.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof context[key] === "function" ? context[key] : async () => undefined) });
-context.window.AISystem6LazyLoader = context.AISystem6LazyLoader;
-  for (const source of ["core/state-stores", "core/run-receipts", "core/markdown", "core/context-retrieval", "core/project-disk-backup", "core/project-backup-assembler", "features/export-import", "features/project-backup-export-data"]) {
-    // Several of these keep their names private now; the contract drives their
-    // own functions (remap, atomic import), so each body runs at the top level.
-    vm.runInContext(unwrapSeamModule(read(`app/${source}.js`)), context, { filename: `${source}.js` });
-  }
-  return { context, durable, backup: context.AISystem6ProjectDiskBackup };
+  });
+  globalThis.AISystem6WritingFlow?.renderPipeline?.();
+  return { context: globalThis, durable, backup: globalThis.AISystem6ProjectDiskBackup };
 }
 
 const legacy = {
@@ -111,7 +108,7 @@ const project = c.getActiveProject();
 for (const field of modernFields) assert.ok(!Object.hasOwn(project, field));
 assert.equal(c.AISystem6StateStores.writing.outline(), initialText);
 assert.equal(c.markdownDocumentSectionBlocks(initialText)[0].id, "a1b2c3");
-const edited = c.replaceMarkdownDocumentSectionBody(initialText, 2, 0, "作者继续编辑，仍依据 [S2:1]。");
+const edited = markdownMod.replaceMarkdownDocumentSectionBody(initialText, 2, 0, "作者继续编辑，仍依据 [S2:1]。");
 await c.AISystem6StateStores.writing.commit((draft) => { draft.projects[0].outline = edited; });
 await c.AISystem6StateStores.projects.commit((draft) => { draft.chatFiles.find((file) => file.id === "manuscript-old").body = edited; });
 assert.equal(c.AISystem6StateStores.writing.outline(), edited);
@@ -152,29 +149,41 @@ test.assert(true, "normal export serializes the legacy project, receipt and sour
 const v1 = structuredClone(parsed); v1.formatVersion = 1;
 for (const field of ["integrity", "counts", "documentRevisions", "darkroomRecords", "imageAttachments"]) delete v1[field];
 assert.equal(r.backup.validateBackup(v1).valid, true);
-const importedV1 = await c.remapProjectDiskBackup(v1);
+const importedV1 = r.backup.remapBackup(v1);
 assert.equal(importedV1.documentRevisions.length, 0);
 for (const field of modernFields) assert.ok(!Object.hasOwn(importedV1.project, field));
 test.assert(true, "legacy v1 Project Disks without new writing metadata remain importable");
 
-const imported = await c.remapProjectDiskBackup(parsed);
-const settings = await c.commitImportedProjectAtomically(imported);
-assert.equal(settings.activeProjectId, imported.project.id);
-assert.equal(settings.startupProjectId, imported.project.id);
-assert.equal(r.durable.get("projects").get(imported.project.id).outline, edited);
-const importedManuscript = imported.files.find((file) => file.name === "旧项目");
-const importedReceipt = imported.files.find((file) => file.artifactKind === "clio-run-record");
+await c.importProjectBackupAsNewProject(parsed);
+const settings = r.durable.get("keyval").get("settings");
+const importedProject = c.getActiveProject();
+const importedFiles = c.chatFiles.filter((file) => file.projectId === importedProject.id);
+const importedScraps = c.scraps.filter((scrap) => scrap.projectId === importedProject.id);
+const importedTrash = c.trashItems.filter((item) => item.projectId === importedProject.id);
+const importedReferences = c.projectReferences.filter((ref) => ref.projectId === importedProject.id);
+assert.equal(settings.activeProjectId, importedProject.id);
+assert.equal(settings.startupProjectId, importedProject.id);
+assert.equal(r.durable.get("projects").get(importedProject.id).outline, edited);
+const importedManuscript = importedFiles.find((file) => file.name === "旧项目");
+const importedReceipt = importedFiles.find((file) => file.artifactKind === "clio-run-record");
 assert.ok(importedManuscript.id !== "manuscript-old");
 assert.equal(importedReceipt.runReceipt.inputObjectIds[0], importedManuscript.id);
 assert.equal(importedReceipt.runReceipt.outputObjectIds[0], importedManuscript.id);
 assert.equal(importedReceipt.sectionRecordId, "a1b2c3");
 assert.equal(c.markdownDocumentSectionBlocks(importedManuscript.body)[0].id, "a1b2c3");
-assert.equal(imported.project.drafts[0].recordId, "a1b2c3");
+// The live desk links section drafts to the outline by the Markdown record
+// id (sectionId); the legacy draft row rides along untouched.
+assert.equal(importedProject.drafts.find((draft) => draft.sourceType === "outline-section")?.sectionId, "a1b2c3");
+assert.ok(importedProject.drafts.some((draft) => draft.recordId === "a1b2c3" && draft.body === "段落依据 [S2:1]。"));
 test.assert(true, "atomic import lands the legacy content and remaps receipt file pointers while keeping Markdown section records");
 
-c.projects = [imported.project]; c.chatFiles = imported.files; c.scraps = imported.scraps;
-c.trashItems = imported.trash; c.projectReferences = imported.references; c.activeProjectId = imported.project.id;
-const second = imported.scraps.find((scrap) => scrap.title === "02 第二源");
+replaceArray(c.projects, [importedProject]);
+replaceArray(c.chatFiles, importedFiles);
+replaceArray(c.scraps, importedScraps);
+replaceArray(c.trashItems, importedTrash);
+replaceArray(c.projectReferences, importedReferences);
+c.activeProjectId = importedProject.id;
+const second = importedScraps.find((scrap) => scrap.title === "02 第二源");
 const importedSources = c.buildProjectSourceRegistry();
 assert.equal(importedSources.find((source) => source.key === `scrap:${second.id}`).sourceId, "S2", "S2 survives record ID remapping; the old key cannot allocate a new citation number");
 const importedBibliography = c.buildSourceBibliography(importedManuscript.body + "\n旧引用 [S1]");
@@ -183,7 +192,7 @@ assert.equal(importedBibliography.find((entry) => entry.sourceId === "S2").url, 
 assert.equal(importedBibliography.find((entry) => entry.sourceId === "S1").missing, true);
 assert.equal(c.sourceCitationForContextItem({ kind: "scrap", id: second.id }, 0), "[S2:1]");
 assert.ok(c.getCitingDraftsForSource(`scrap:${second.id}`).some((hit) => hit.surface === "draft" && hit.index === 0 && hit.sourceId === "S2"));
-await c.AISystem6StateStores.projects.commit((draft) => { draft.scraps.push({ id: "brand-new-source", projectId: imported.project.id, title: "00 新源", body: "新来源" }); });
+await c.AISystem6StateStores.projects.commit((draft) => { draft.scraps.push({ id: "brand-new-source", projectId: importedProject.id, title: "00 新源", body: "新来源" }); });
 const newSource = c.buildProjectSourceRegistry().find((source) => source.key === "scrap:brand-new-source");
 assert.ok(!["S1", "S2"].includes(newSource.sourceId), "a deleted citation allocation remains reserved after import");
 assert.equal(c.AISystem6StateStores.writing.outline(), edited);
@@ -192,7 +201,7 @@ test.assert(true, "after import S2 still resolves to the same source and section
 
 // Recovery of the deleted source uses its imported Trash identity, so the
 // old S1 slot must point at that remapped identity rather than a foreign id.
-const trashSource = imported.trash.find((item) => item.originalType === "scrap");
+const trashSource = importedTrash.find((item) => item.originalType === "scrap");
 await c.AISystem6StateStores.projects.commit((draft) => {
   draft.scraps.push(trashSource.originalData);
   draft.trashItems = draft.trashItems.filter((item) => item.id !== trashSource.id);
@@ -211,8 +220,10 @@ test.assert(true, "restoring a deleted source from imported Trash restores S1 wi
   sc.buildProjectSourceRegistry();
   await sc.AISystem6StateStores.projects.commit((draft) => { draft.scraps = draft.scraps.filter((scrap) => scrap.id !== "first"); });
   const disk = await sc.buildProjectDiskExport(sc.getActiveProject());
-  const importedSimple = await sc.remapProjectDiskBackup(JSON.parse(JSON.stringify(disk)));
-  sc.projects = [importedSimple.project]; sc.scraps = importedSimple.scraps; sc.activeProjectId = importedSimple.project.id;
+  const importedSimple = slim.backup.remapBackup(JSON.parse(JSON.stringify(disk)));
+  replaceArray(sc.projects, [importedSimple.project]);
+  replaceArray(sc.scraps, importedSimple.scraps);
+  sc.activeProjectId = importedSimple.project.id;
   assert.equal(sc.buildProjectSourceRegistry()[0].sourceId, "S2");
   await sc.AISystem6StateStores.projects.commit((draft) => { draft.scraps.push({ id: "third", projectId: importedSimple.project.id, title: "00", body: "丙" }); });
   assert.equal(sc.buildProjectSourceRegistry().find((source) => source.key === "scrap:third").sourceId, "S3");

@@ -21,11 +21,11 @@
 // The assertion that the pixels are really the window's -- not a schematic --
 // lives in the real-browser probe, because no headless canvas here draws.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("window-minimize-dom-miniature");
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 
 // The boot shim has neither SVG serialization nor an <img> that decodes. Both
 // are declared here, next to the contract that needs them, following the same

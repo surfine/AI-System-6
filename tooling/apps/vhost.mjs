@@ -7,6 +7,7 @@
 //   node tooling/apps/vhost.mjs            write the snippet
 //   node tooling/apps/vhost.mjs --check    exit 1 if the snippet is stale
 
+import { readSource, sourceExists } from "../lib/desk-source.mjs";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -49,7 +50,7 @@ export function vhostSnippet(lock = readLock()) {
 }
 
 export function vhostIsCurrent() {
-  return existsSync(vhostSnippetPath) && readFileSync(vhostSnippetPath, "utf8") === vhostSnippet();
+  return sourceExists(vhostSnippetPath) && readSource(vhostSnippetPath, "utf8") === vhostSnippet();
 }
 
 if (fileURLToPath(import.meta.url) === resolve(process.argv[1] || "")) {

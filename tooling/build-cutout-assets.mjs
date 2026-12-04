@@ -12,6 +12,7 @@
 //
 // Idempotent: existing files are kept unless --force is passed.
 
+import { sourceExists } from "./lib/desk-source.mjs";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -25,7 +26,7 @@ const force = process.argv.includes("--force");
 await mkdir(join(modelDir, "onnx"), { recursive: true });
 for (const file of MODEL_FILES) {
   const target = join(modelDir, file);
-  if (existsSync(target) && !force) {
+  if (sourceExists(target) && !force) {
     console.log(`  keep ${file}`);
     continue;
   }

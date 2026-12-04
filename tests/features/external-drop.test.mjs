@@ -121,9 +121,9 @@ test.assertIncludes(
   "if (!isExternalDrop(event)) {",
   "a registered surface lets internal object drags bubble to the Finder router"
 );
-test.assertIncludes(
+test.assertMatches(
   dragDrop,
-  'const externalDropTargets = new Set(["desktop", "editor-insert", "clio-attachment", "scrap", "file-floppy"]);',
+  /(?:export\s+)?const externalDropTargets\s*=\s*new Set\(\["desktop", "editor-insert", "clio-attachment", "scrap", "file-floppy"\]\);/,
   "desktop, editable surfaces, Scrapbook, and File Floppy take outside material"
 );
 test.assertIncludes(
@@ -195,11 +195,11 @@ test.assertIncludes(zh, "project_disk_share_canceled:", "a cancelled project-dis
 // No window may keep a private download or a permanent hidden file input.
 for (const [name, source] of [
   ["export-import", exportImport],
-  ["quick-draft-editor", `${read("packages/desk-islands/src/windows/quick-draft-editor/model.ts")}\n${read("packages/desk-islands/src/windows/quick-draft-editor/window.ts")}`],
+  ["quick-draft-editor", `${read("apps/desktop/app/windows/windows/quick-draft-editor/model.ts")}\n${read("apps/desktop/app/windows/windows/quick-draft-editor/window.ts")}`],
   // CMF Studio is an extracted app: it saves only through the bridge's
   // files.export (packages/cmf-studio/src/bridge/bridge.ts), never a link of its own.
   ["cmf-studio", read("packages/cmf-studio/src/bridge/bridge.ts")],
-  ["liquid-cover", `${read("packages/desk-islands/src/windows/liquid-cover/model.ts")}\n${read("packages/desk-islands/src/windows/liquid-cover/window.ts")}`],
+  ["liquid-cover", `${read("apps/desktop/app/windows/windows/liquid-cover/model.ts")}\n${read("apps/desktop/app/windows/windows/liquid-cover/window.ts")}`],
 ]) {
   test.assertNotMatches(source, /\.download = /, `${name} has no private download of its own`);
 }

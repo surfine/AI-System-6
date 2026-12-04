@@ -1,17 +1,20 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
-const peekSource = readFileSync(new URL("../../apps/desktop/app/core/window-peek.js", import.meta.url), "utf8");
-const entrySource = readFileSync(new URL("../../apps/desktop/app/core/windowshade-entry.js", import.meta.url), "utf8");
-const managerSource = readFileSync(new URL("../../apps/desktop/app/core/window-manager.js", import.meta.url), "utf8");
-const registrySource = readFileSync(new URL("../../apps/desktop/app/core/window-registry.js", import.meta.url), "utf8");
-const manifestSource = readFileSync(new URL("../../tooling/runtime-manifest.mjs", import.meta.url), "utf8");
-const vectors = JSON.parse(readFileSync(new URL("../fixtures/glance-vectors.json", import.meta.url), "utf8"));
+const peekSource = readSource(new URL("../../apps/desktop/app/core/window-peek.js", import.meta.url), "utf8");
+const entrySource = readSource(new URL("../../apps/desktop/app/core/windowshade-entry.js", import.meta.url), "utf8");
+const managerSource = readSource(new URL("../../apps/desktop/app/core/window-manager.js", import.meta.url), "utf8");
+const registrySource = readSource(new URL("../../apps/desktop/app/core/window-registry.js", import.meta.url), "utf8");
+const manifestSource = readSource(new URL("../../tooling/runtime-manifest.mjs", import.meta.url), "utf8");
+const vectors = JSON.parse(readSource(new URL("../fixtures/glance-vectors.json", import.meta.url), "utf8"));
 
 const scope = { window: {}, performance: { now: () => 0 } };
-runInNewContext(peekSource, scope);
+// The real module, compiled with the wider desk left to the context's globals.
+runInNewContext(await compileDeskStubbedIife("app/core/window-peek.ts"), scope);
 const api = scope.AISystem6WindowPeek;
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const KINDS = new Set(["prewarm", "open", "close", "discard"]);
@@ -82,7 +85,7 @@ test("window-manager owns geometry; window-peek owns the read-only presentation"
   // (it moved out of window-manager as a byte-for-byte relocation: the same
   // functions, one owner). The manager keeps geometry and reaches the machine
   // through the module's own API.
-  const peekSource = readFileSync(new URL("../../apps/desktop/app/core/window-peek.js", import.meta.url), "utf8");
+  const peekSource = readSource(new URL("../../apps/desktop/app/core/window-peek.js", import.meta.url), "utf8");
   assert.match(peekSource, /function beginPeek\(/);
   assert.match(peekSource, /function endPeek\(/);
   // commitPeek stays with the shade it toggles: it is the user verb (the
@@ -113,6 +116,8 @@ test("window-peek is a lazy module, never on the boot disk", () => {
   assert.match(peekSource, /window\.AISystem6WindowPeekLoaded/);
 });
 
+const entryCode = await compileDeskStubbedIife("app/core/windowshade-entry.ts");
+
 function coldEntryHarness(collapsed = true) {
   const listeners = new Map();
   const windowListeners = new Map();
@@ -129,7 +134,7 @@ function coldEntryHarness(collapsed = true) {
     isNarrowViewport: () => false, writerMode: false, cancelAllWindowPeeks() {}, console,
     ensureLazySystemModule: (path) => path.endsWith("window-peek.js") ? peekLoaded : Promise.resolve(),
   };
-  runInNewContext(entrySource, context);
+  runInNewContext(entryCode, context);
   const send = (name, extra = {}) => {
     const event = { target: bar, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {}, ...extra };
     (listeners.get(name) || []).forEach((fn) => fn(event));

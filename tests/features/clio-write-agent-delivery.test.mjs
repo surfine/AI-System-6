@@ -9,16 +9,17 @@
 // 编辑器 VM 跑（quire-editor-vm）。
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { inflateRawSync } from "node:zlib";
 import { createFeatureTest, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
 import { loadScripts, makeContext } from "../fixtures/clioworks-s11/vm-context.mjs";
-import { createQuireEditorVm } from "../helpers/quire-editor-vm.mjs";
+import { createQuireEditorVm, loadDeskScripts } from "../helpers/quire-editor-vm.mjs";
 
 const test = createFeatureTest("clio-write-agent-delivery");
 process.env.TZ = "UTC";
 
-const D01 = () => new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/real-corpus/docx/D01.docx")));
-const D18 = () => new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/real-corpus/docx/D18.docx")));
+const D01 = () => new Uint8Array(readSource(resolveProjectPath("tests/fixtures/real-corpus/docx/D01.docx")));
+const D18 = () => new Uint8Array(readSource(resolveProjectPath("tests/fixtures/real-corpus/docx/D18.docx")));
 
 // 借出的卷宗（ruling D2 的「新值能在卷宗裡逐字找到出處」）：数字、人名在其中。
 const SOURCES = [
@@ -38,10 +39,10 @@ const PLANNER_SOURCES = [
 ];
 
 /** 分类、送达与台账的裸 vm：与真实浏览器同一批脚本，无 DOM。 */
-function planner() {
+async function planner() {
   const ctx = makeContext();
   ctx.t = (key, ...args) => (args.length ? `${key}:${args.join("|")}` : key);
-  loadScripts(ctx, PLANNER_SOURCES);
+  await loadDeskScripts(ctx, PLANNER_SOURCES, loadScripts);
   const run = (code) => vm.runInContext(code, ctx);
   const call = (expr, args) => {
     ctx.__args = args;
@@ -149,7 +150,7 @@ async function reopen(bytes, aiText) {
 const run = async () => {
   /* 1. 分类：每一类都有确定的案子，规则不带模型。 */
   {
-    const p = planner();
+    const p = await planner();
     const synth = await buildQuoteDoc(p);
     const projection = await p.project(synth, "docx", { name: "三联访谈.docx" });
     const after = editLines(projection, {
@@ -246,7 +247,7 @@ const run = async () => {
      删掉的字已经不在文稿里，不是 AI 字（M2.6 发现的台账错记）。走旁注栏与
      ClioTalk 文档面板共用的那条路（AISystem6ClioWriteReview.take）。 */
   {
-    const p = planner();
+    const p = await planner();
     const synth = await buildQuoteDoc(p);
     const projection = await p.project(synth, "docx", { name: "三联访谈.docx" });
     const candidates = await p.diff(projection, editLines(projection, { "他们说得最多的不是房价。": "夜里的县城比白天热闹。" }), projection.map);
@@ -258,7 +259,7 @@ const run = async () => {
     const deleted = records.filter((r) => r.type === "del").map((r) => r.text);
     test.assert(inserted.length > 0 && deleted.length > 0 && records.every((r) => (p.agent().metaForRecord(adapter, r) || {}).class === "voice"),
       `整句改写是动字件，带删词也带加词 (ins ${inserted.length}, del ${deleted.length})`);
-    loadScripts(p.ctx, ["app/features/clio-write-review.js"]);
+    await loadDeskScripts(p.ctx, ["app/features/clio-write-review.js"], loadScripts);
     const failure = vm.runInContext("AISystem6ClioWriteReview", p.ctx).take(adapter, records, true, "Accept Revision");
     test.assert(failure === "", `收下整条动字件 (${failure})`);
     const ranges = p.agent().aiTextRanges("ledger-doc");
@@ -271,7 +272,7 @@ const run = async () => {
 
   /* 4. lost 与 ambiguous 不写：原文已经改过 / 分不清是哪一处。 */
   {
-    const p = planner();
+    const p = await planner();
     const synth = await buildQuoteDoc(p);
     const projection = await p.project(synth, "docx", { name: "三联访谈.docx" });
     const candidates = await p.diff(projection, editLines(projection, { "县城的租克涨得快。": "县城的租客涨得快。" }), projection.map);
@@ -299,7 +300,7 @@ const run = async () => {
 
   /* 5. 排队 → 挂载才送达；旁注栏的跑腿批收、动字件标签、留话…与 AI 字。 */
   {
-    const p = planner();
+    const p = await planner();
     const synth = await buildQuoteDoc(p);
     const projection = await p.project(synth, "docx", { name: "三联访谈.docx" });
     const after = editLines(projection, {
@@ -499,7 +500,7 @@ const run = async () => {
 
   /* 6. 台账按字加上下文挂回：短语重复时挂对那一处，分不清就丢，宁可少标不标错。 */
   {
-    const p = planner();
+    const p = await planner();
     const agent = p.agent();
     const paragraphsOf = (...texts) => ({ paragraphs: () => texts.map((text, i) => ({ id: `n${i}`, text })) });
     let seq = 0;
@@ -548,7 +549,7 @@ const run = async () => {
 
   /* 7. ClioTalk 云端写入换掉了字节（台账没动）：字对不上的范围，下次打开就丢。 */
   {
-    const p = planner();
+    const p = await planner();
     const synth = await buildQuoteDoc(p);
     const stale = [
       { paragraphId: "gone-1", from: 0, to: 12, text: "他们说得最多的不是房价。", index: 5, prefix: "", suffix: "", nth: 0 },

@@ -6,10 +6,12 @@
 
 import vm from "node:vm";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("slide-themes");
 
 const source = read("app/features/slide-themes.js");
+const themesRuntime = await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/features/slide-themes.ts"]);
 const manifest = read("tooling/runtime-manifest.mjs");
 const config = read("app/core/config.js");
 const indexHtml = read("index.html");
@@ -25,7 +27,7 @@ function loadModule() {
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"),
     markdownToSystemHtml: (markdown) => `<p>${String(markdown).trim()}</p>`,
   };
-  vm.runInNewContext(source, context);
+  vm.runInNewContext(themesRuntime, context);
   return context.window.AISystem6SlideThemes;
 }
 
@@ -270,8 +272,8 @@ test.assert(!indexHtml.includes("clio-deck-setup-modal"), "and it is not parked 
   // module: the button is in the chrome, and each restyle command rewrites the
   // deck in that era through the theme module. The page host uses shadow roots,
   // which the boot DOM does not model; the shim is that browser API.
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   const result = JSON.parse(await vmw.run(`(async () => {
     const probe = document.createElement("div");

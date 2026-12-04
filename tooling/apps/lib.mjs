@@ -2,6 +2,7 @@
 // the vendored trees and the kit live, how a tree is hashed, and how a kit
 // range is read. Everything here is offline.
 
+import { readSource, sourceExists } from "../lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
@@ -31,7 +32,7 @@ export { ID_PATTERN } from "../../packages/ais6-app/src/manifest.mjs";
 export { FRAME_PERMISSIONS, allowProblems, kitRangeAllows } from "../../packages/ais6-app/src/manifest.mjs";
 
 export function readJson(path) {
-  return JSON.parse(readFileSync(path, "utf8"));
+  return JSON.parse(readSource(path, "utf8"));
 }
 
 export function readLock() {
@@ -59,7 +60,7 @@ export function listFiles(dir) {
       else if (stat.isFile()) out.push(full);
     }
   };
-  if (existsSync(dir)) walk(dir);
+  if (sourceExists(dir)) walk(dir);
   return out;
 }
 
@@ -70,7 +71,7 @@ export function treeHash(dir) {
   const lines = [];
   let bytes = 0;
   for (const file of files) {
-    const data = readFileSync(file);
+    const data = readSource(file);
     bytes += data.length;
     const rel = relative(dir, file).split(sep).join("/");
     lines.push(`${rel}\t${createHash("sha256").update(data).digest("hex")}\n`);

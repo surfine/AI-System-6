@@ -1,22 +1,24 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { replaceDeskModule } from "../helpers/desk-source.mjs";
 import test from "node:test";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
-const source = readFileSync(new URL("../../apps/desktop/app/core/windowshade-preferences.js", import.meta.url), "utf8");
-function setup(stored) {
+import { createAppBoot } from "../helpers/app-boot.mjs";
+async function setup(stored, { fresh = true } = {}) {
   const storage = new Map(stored ? [["ai-system-6-windowshade-preferences", stored]] : []);
-  const h = createAppBootVm({ localStorage: {
+  const h = await createAppBoot({ localStorage: {
     getItem: key => storage.get(key) ?? null,
     setItem: (key, value) => storage.set(key, String(value)),
     removeItem: key => storage.delete(key),
   } });
   const timers = new Map(); let serial = 0;
+  // The module is the real one, re-run in the booted desk so the lazy loader
+  // and the timers it reads are the ones the test sets on the context.
+  if (fresh) await replaceDeskModule(h, "app/core/windowshade-preferences.ts", { clear: ["AISystem6WindowShadePreferences"] });
   h.context.setTimeout = (fn, delay) => { const id = ++serial; timers.set(id, { fn, delay }); return id; };
   h.context.clearTimeout = (id) => timers.delete(id);
   return { h, api: h.context.AISystem6WindowShadePreferences, timers };
 }
-test("defaults, corruption, persistence and actual control-panel changes", () => {
-  const { h, api } = setup('{broken');
+test("defaults, corruption, persistence and actual control-panel changes", async () => {
+  const { h, api } = await setup('{broken', { fresh: false });
   assert.equal(api.get('dockHoverPreview'), true);
   assert.equal(api.get('edgeSlideOver'), true);
   api.set('dockHoverPreview', false);
@@ -27,13 +29,13 @@ test("defaults, corruption, persistence and actual control-panel changes", () =>
   assert.equal(input.checked, true);
   input.checked = false; input.dispatchEvent(new h.context.Event('change'));
   assert.equal(api.get('edgeSlideOver'), false);
-  h.run(source);
+  await replaceDeskModule(h, "app/core/windowshade-preferences.ts");
   assert.equal(h.context.AISystem6WindowShadePreferences, api, "repeat script evaluation retains the original control bindings and API");
-  const restarted = setup(h.context.localStorage.getItem("ai-system-6-windowshade-preferences"));
+  const restarted = await setup(h.context.localStorage.getItem("ai-system-6-windowshade-preferences"));
   assert.equal(restarted.api.get('edgeSlideOver'), false, "a fresh boot reads the durable control choice");
 });
 test("hover waits 250 ms, cancels stale loading, and yields until leave", async () => {
-  const { h, api, timers } = setup();
+  const { h, api, timers } = await setup();
   const calls = []; let resolveLoad;
   h.context.AISystem6WindowBrowse = { open: options => calls.push(options), closeHover: owner => calls.push(['close', owner]), hoverLeave: owner => calls.push(['leave', owner]) };
   h.context.ensureLazySystemModule = () => new Promise(resolve => { resolveLoad = resolve; });
@@ -57,7 +59,7 @@ test("hover waits 250 ms, cancels stale loading, and yields until leave", async 
   fire('pointerenter'); assert.equal(timers.size, before);
 });
 test("menu key, detached icons, and preference changes invalidate pending previews", async () => {
-  const { h, api, timers } = setup();
+  const { h, api, timers } = await setup();
   let opened = 0; let resolveLoad;
   h.context.AISystem6WindowBrowse = { open: () => opened++, closeHover: () => {} };
   h.context.ensureLazySystemModule = () => new Promise(resolve => { resolveLoad = resolve; });
@@ -79,28 +81,20 @@ test("menu key, detached icons, and preference changes invalidate pending previe
   assert.equal(opened, 0);
 });
 test("existing Dock switches receive the late bilingual language sweep", async () => {
-  const { h } = setup();
+  const { h } = await setup(undefined, { fresh: false });
   await h.settleBoot();
-  h.context.t = key => key;
-  h.run(readFileSync(new URL('../../apps/desktop/app/core/window-minimize.js', import.meta.url), 'utf8'));
-  const labels = ['dock-visible', 'minimize-enabled'].map(id => h.document.getElementById(id)?.nextElementSibling);
+  // The Dock switches belong to the minimize module, which arrives after boot.
+  await h.context.AISystem6LazyModules["app/core/window-minimize.js"]();
+  const labels = ["dock-visible", "minimize-enabled"].map(id => h.document.getElementById(id)?.nextElementSibling);
   assert.ok(labels.every(Boolean));
-  assert.deepEqual(labels.map(label => label.textContent), ['show_dock', 'minimize_windows_setting']);
-  for (const [language, expected] of [['en', ['Show Dock', 'Allow minimizing windows']], ['zh', ['显示 Dock', '允许最小化窗口']]]) {
-    h.run(readFileSync(new URL(`../../apps/desktop/app/data/translations-${language}.js`, import.meta.url), 'utf8'));
-    const table = h.context[language === 'en' ? 'AISystem6TranslationsEn' : 'AISystem6TranslationsZh'];
-    // A stand-in for the real t(): some entries are parametrized functions
-    // (`find_sources: (provider) => ...`), and the real t() calls them. A stub
-    // that hands the function straight back to its caller breaks applyLanguage's
-    // own sweep the moment a menu label carrying such a key is on the page —
-    // which it is, now that fragment insertion is real in the VM.
-    h.context.t = key => { const value = table[key]; return typeof value === 'function' ? value() : (value || key); };
-    h.context.applyLanguage();
+  for (const [language, expected] of [["en", ["Show Dock", "Allow minimizing windows"]], ["zh", ["显示 Dock", "允许最小化窗口"]]]) {
+    // A real language switch: the table loads, then the page is swept.
+    await h.run(`(async () => { currentLanguage = ${JSON.stringify(language)}; await ensureLanguageFor(${JSON.stringify(language)}); applyLanguage(); })()`);
     assert.deepEqual(labels.map(label => label.textContent), expected);
   }
 });
 test("36 Dock bindings capture only the selected hover and reject old lazy and picture results", async () => {
-  const { h, api, timers } = setup();
+  const { h, api, timers } = await setup();
   await h.settleBoot();
   timers.clear();
   const captures = []; const pictureResolvers = new Map();
@@ -113,7 +107,7 @@ test("36 Dock bindings capture only the selected hover and reject old lazy and p
     const name = win.dataset.window; captures.push(name);
     return new Promise(resolve => pictureResolvers.set(name, resolve));
   } };
-  h.run(readFileSync(new URL('../../apps/desktop/app/features/window-browse.js', import.meta.url), 'utf8'));
+  await replaceDeskModule(h, 'app/features/window-browse.ts', { clear: ['AISystem6WindowBrowse', 'AISystem6WindowBrowseLoaded'] });
   const pendingLoads = [];
   h.context.ensureLazySystemModule = () => new Promise(resolve => pendingLoads.push(resolve));
   const icons = Array.from({ length: 36 }, (_, index) => {

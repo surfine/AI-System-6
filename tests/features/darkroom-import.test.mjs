@@ -21,15 +21,13 @@
 
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
+import { installDeskStateBridge, runDeskModules } from "../helpers/desk-state-bridge.mjs";
 import { webcrypto } from "node:crypto";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
-import { unwrapSeamModule } from "../helpers/seam-unwrap.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("darkroom-import");
-const exportImportSource = unwrapSeamModule(read("app/features/export-import.js")) + "\n" + read("app/features/project-backup-export-data.js");
 
-function makeImportContext() {
+async function makeImportContext() {
   const keyval = new Map();
   const stores = { keyval };
   const storeFor = (name) => {
@@ -109,11 +107,11 @@ function makeImportContext() {
   })
 installTrBridge(context);;
   installDeskStateBridge(context);
-  vm.runInContext(exportImportSource, context);
+  await runDeskModules(context, ["app/features/export-import.ts", "app/features/project-backup-export-data.ts"], { "app/features/export-import.ts": ["commitImportedProjectAtomically"] });
   return { context, stores, keyval };
 }
 
-const { context, keyval } = makeImportContext();
+const { context, keyval } = await makeImportContext();
 test.assert(
   typeof context.commitImportedProjectAtomically === "function",
   "the import commit can be executed rather than only read",

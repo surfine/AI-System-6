@@ -1,6 +1,7 @@
 // Runs the iOS route bundle in a Node vm context that has no require/process/Buffer (like a WKWebView page),
 // with a fake native bridge that has the same ops as the Swift side. Fast loop + parity check before the simulator.
 // Usage: node tooling/ios-spike/node-harness.mjs [bundle.js]
+import { readSource } from "../lib/desk-source.mjs";
 import vm from "node:vm";
 import fs from "node:fs";
 import os from "node:os";
@@ -11,7 +12,7 @@ import { Agent } from "undici";
 import dns from "node:dns/promises";
 const root = path.resolve(import.meta.dirname, "../..");
 const bundle = process.argv[2] || path.join(root, "platform/ios/AISystem6Shell/Generated/ios-routes.js");
-const apiOriginSrc = fs.readFileSync(path.join(root, "apps/desktop/app/core/api-origin.js"), "utf8");
+const apiOriginSrc = readSource(path.join(root, "apps/desktop/app/core/api-origin.js"), "utf8");
 const store = fs.mkdtempSync(path.join(os.tmpdir(), "ais6-ios-store-"));
 const keychain = new Map();
 const log = [];
@@ -21,7 +22,7 @@ const native = {
     const abs = (p) => path.join(store, p);
     try {
       switch (op) {
-        case "fs.readFile": return { data: fs.readFileSync(abs(a.path)).toString("base64") };
+        case "fs.readFile": return { data: readSource(abs(a.path)).toString("base64") };
         case "fs.writeFile": fs.mkdirSync(path.dirname(abs(a.path)), { recursive: true }); fs.writeFileSync(abs(a.path), Buffer.from(a.data, "base64")); return {};
         case "fs.mkdir": fs.mkdirSync(abs(a.path), { recursive: true }); return {};
         case "fs.readdir": return { names: fs.readdirSync(abs(a.path)) };
@@ -47,7 +48,7 @@ const seen = [];
 const certDir = fs.mkdtempSync(path.join(os.tmpdir(), "ais6-cert-"));
 execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", `${certDir}/k.pem`, "-out", `${certDir}/c.pem`, "-days", "1", "-subj", "/CN=127.0.0.1"], { stdio: "ignore" });
 const insecure = new Agent({ connect: { rejectUnauthorized: false } });
-const mock = https.createServer({ key: fs.readFileSync(`${certDir}/k.pem`), cert: fs.readFileSync(`${certDir}/c.pem`) }, (req, res) => {
+const mock = https.createServer({ key: readSource(`${certDir}/k.pem`), cert: readSource(`${certDir}/c.pem`) }, (req, res) => {
   let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => {
     seen.push({ url: req.url, auth: req.headers.authorization, body: b });
     res.writeHead(200, { "content-type": "application/json" });
@@ -68,7 +69,7 @@ win.__ais6RouteEnv = { AI_SYSTEM6_ALLOW_CUSTOM_CLOUD_ENDPOINTS: "1", AI_SYSTEM6_
 win.AISystem6Shell = { platform: "ios", apiOriginKind: "in-process" };
 vm.runInContext(apiOriginSrc, ctx);
 const t0 = performance.now();
-vm.runInContext(fs.readFileSync(bundle, "utf8"), ctx, { filename: "ios-routes.js" });
+vm.runInContext(readSource(bundle, "utf8"), ctx, { filename: "ios-routes.js" });
 const loadMs = performance.now() - t0;
 const origin = vm.runInContext("window.AISystem6ApiOrigin", ctx);
 const results = [];

@@ -13,6 +13,7 @@
 // the real generated payload is clean by ASKING THE POLICY (without printing
 // the names) and by resealing one bundle through the app's own verifier.
 import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { readSource, sourceExists } from "../helpers/desk-source.mjs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -182,17 +183,17 @@ test.assert(
 // read here and only its NAMES are used as needles; the needles are never
 // printed, and a match reports only WHERE it was found.
 const policyPath = fileURLToPath(new URL("../../internal/agents/pii-patterns.json", import.meta.url));
-const policyNames = existsSync(policyPath)
+const policyNames = sourceExists(policyPath)
   ? loadIdentityReplacements(policyPath).map((entry) => entry.value)
   : []; // A public clone omits the private policy; the synthetic tests still run.
 
 if (policyNames.length) {
-  const diskSourceFor = (route) => readFileSync(
+  const diskSourceFor = (route) => readSource(
     fileURLToPath(new URL(`../../apps/desktop/app/content/shared-disks/${route}.js`, import.meta.url)),
     "utf8",
   );
   const payloadSources = SHARED_DISKS.map(({ route }) => diskSourceFor(route));
-  const indexSource = readFileSync(
+  const indexSource = readSource(
     fileURLToPath(new URL("../../apps/desktop/app/content/shared-project-disks-index.js", import.meta.url)),
     "utf8",
   );

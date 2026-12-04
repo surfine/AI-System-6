@@ -18,6 +18,7 @@
 //
 // Exit 1 when a date disagrees, so a maintainer sees it before shipping.
 
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
@@ -30,12 +31,12 @@ const flag = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 
 const write = args.includes("--write");
 const extractPath = flag("--extract") || process.env.ONE_MORE_TAKE_EXTRACT || join(homedir(), "Documents/mactracker-extract/CoreCollection_full.json");
 
-if (!existsSync(extractPath)) {
+if (!sourceExists(extractPath)) {
   console.log(`SKIP  no extract at ${extractPath}; pass --extract <file> or set ONE_MORE_TAKE_EXTRACT.`);
   process.exit(0);
 }
 
-const extract = JSON.parse(readFileSync(extractPath, "utf8"));
+const extract = JSON.parse(readSource(extractPath, "utf8"));
 const skip = new Set(["MactrackerData", "DatabaseEdition", "DatabaseVersion", "DatabaseCheck", "AUX"]);
 const models = new Map();
 for (const [section, rows] of Object.entries(extract)) {
@@ -47,7 +48,7 @@ const present = (value) => value !== undefined && value !== null && value !== ""
 const month = (sortDate) => (present(sortDate) ? `${String(sortDate).slice(0, 4)}-${String(sortDate).slice(4, 6)}` : null);
 const firstPrice = (value) => (present(value) ? String(value).match(/\$[\d,]+/)?.[0] || null : null);
 
-const deck = JSON.parse(readFileSync(deckPath, "utf8"));
+const deck = JSON.parse(readSource(deckPath, "utf8"));
 let dateConflicts = 0, updates = 0, checked = 0;
 for (const [id, look] of Object.entries(deck.looks)) {
   const model = models.get(look.source);

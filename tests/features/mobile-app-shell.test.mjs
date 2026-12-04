@@ -23,7 +23,7 @@ const zh = read("app/data/translations-zh.js");
 const dictionary = read("app/data/system-dictionary.js");
 
 function declaredStringSet(source, setName) {
-  const body = source.match(new RegExp(`const ${setName} = new Set\\(\\[([\\s\\S]*?)\\]\\);`))?.[1] || "";
+  const body = source.match(new RegExp(`const ${setName}\\s*=\\s*new Set\\(\\[([\\s\\S]*?)\\]\\);`))?.[1] || "";
   return new Set(Array.from(body.matchAll(/"([^"]+)"/g), (match) => match[1]));
 }
 
@@ -66,7 +66,7 @@ test.assert(
 // that read as a regression.
 test.assertMatches(
   windowManager,
-  /if \(next\) \{[\s\S]{0,120}?windowManagerFocusWindow\(next\);[\s\S]{0,80}?focusIntoWindow\(next\);[\s\S]{0,60}?\} else \{[\s\S]{0,40}?activeAppId = "finder";/,
+  /if \(next\) \{[\s\S]{0,120}?windowManagerFocusWindow\(next\);[\s\S]{0,80}?focusIntoWindow\(next\);[\s\S]{0,60}?\} else \{[\s\S]{0,40}?(?:activeAppId = "finder"|assignActiveAppId\(\s*"finder"\));/,
   "closing a mobile overlay reactivates the full-screen app so its title controls and menus keep working"
 );
 // The flow rules must be scoped away so the shell wins without a forced override.
@@ -193,7 +193,6 @@ for (const appId of [
   "clioChart",
   "clioWrite",
   "liquidCover",
-  "soundscape",
   "scrapbook",
 ]) {
   test.assertIncludes(windowManager, `"${appId}",`, `the shell covers the ${appId} app`);
@@ -204,11 +203,15 @@ test.assert(
   Object.values(admissionRows()).some((row) => row.app === "bureaucracyMeme" && row.phone >= 1 && row.extracted === "bureaucracy-meme"),
   "the shell covers the bureaucracyMeme app"
 );
+test.assert(
+  Object.values(admissionRows()).some((row) => row.app === "soundscape" && row.phone >= 1 && row.extracted === "soundscape"),
+  "the shell covers the soundscape app"
+);
 // CMF Studio is an extracted app: its admission row names its phone role.
 test.assertIncludes(read("app/core/app-admissions.js"), 'appDesc: "app_desc_cmf_studio", phone: 1,', "the shell covers the cmfStudio app");
 test.assertMatches(
   windowManager,
-  /mobileFullScreenAppIds = new Set\(\[(?:(?!\]\))[\s\S])*\]\)/,
+  /mobileFullScreenAppIds\s*=\s*new Set\(\[(?:(?!\]\))[\s\S])*\]\)/,
   "the rolled-out app list is a single declared set"
 );
 test.assertIncludes(
@@ -222,12 +225,12 @@ test.assertIncludes(
   "working-session restore reconciles the portrait shell after restoring the actual foreground app"
 );
 test.assert(
-  !/mobileFullScreenAppIds = new Set\(\[(?:(?!\]\))[\s\S])*"(accessories|system|finder)"/.test(windowManager),
+  !/mobileFullScreenAppIds\s*=\s*new Set\(\[(?:(?!\]\))[\s\S])*"(accessories|system|finder)"/.test(windowManager),
   "accessories, system windows, and Finder do not masquerade as application ids"
 );
-test.assertIncludes(windowManager, "const mobileFinderPageWindowNames = new Set([", "Finder pages have a declared mobile navigation role");
-test.assertIncludes(windowManager, "const mobileDialogWindowNames = new Set([", "dialogs have a declared mobile overlay role");
-test.assertIncludes(windowManager, "const mobileSystemPageWindowNames = new Set([", "system pages have a declared mobile overlay role");
+test.assertMatches(windowManager, /\bconst mobileFinderPageWindowNames\s*=\s*new Set\(\[/, "Finder pages have a declared mobile navigation role");
+test.assertMatches(windowManager, /\bconst mobileDialogWindowNames\s*=\s*new Set\(\[/, "dialogs have a declared mobile overlay role");
+test.assertMatches(windowManager, /\bconst mobileSystemPageWindowNames\s*=\s*new Set\(\[/, "system pages have a declared mobile overlay role");
 test.assertIncludes(windowManager, 'role === "finder-page"', "Finder pages can own the phone work area");
 test.assertIncludes(windowManager, "mobileFinderDesktopPreferred = true;", "the Finder switcher entry returns to the desktop launcher");
 test.assertIncludes(responsive, "body.mobile-finder-desktop:not(.is-writer-mode) .window.is-mobile-finder-page", "the desktop launcher backgrounds Finder's single current location");

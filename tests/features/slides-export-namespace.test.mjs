@@ -14,6 +14,7 @@
 // do: <dialog>.showModal/close (the setup sheet is a real dialog; the writer's
 // OK/Cancel is the close value), modalScrim.getClientRects (layout), and the
 // model call itself (sendToLmStudio), as in clio-stage.test.mjs.
+import "../helpers/desk-source.mjs"; // first: it and the harness import each other
 import { bootClioStageDesk } from "../helpers/clio-stage-desk.mjs";
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
@@ -79,19 +80,28 @@ test.assert(slidesFiles().length === 1, "Cancel in the sheet makes nothing");
 // checks, so the run ends in ClioStage's own failure state; what matters here
 // is that the handoff reached the generator, which asked the model and opened
 // ClioStage for the job.
-vm.run(`globalThis.__slidePrompts = [];
-  sendToLmStudio = async (prompt) => { __slidePrompts.push(String(prompt)); return "---\\nmarp: true\\n---\\n\\n# Harbour talk\\n\\nThe tide sets the timetable.\\n"; };`);
-vm.run('globalThis.__slideStatus = []; { const plain = setStatus; setStatus = (...args) => { __slideStatus.push(String(args[0])); return plain(...args); }; }');
+// The model is the built-in local route of the desk's own model call: it receives the final
+// payload, so the request is read as sent, and answers like a provider's JSON reply.
+const slidePrompts = [];
+const deckReply = "---\nmarp: true\n---\n\n# Harbour talk\n\nThe tide sets the timetable.\n";
+w.AISystem6BuiltInLocal = {
+  active: true,
+  canServe: () => true,
+  chat: async (body) => {
+    slidePrompts.push(JSON.stringify(body.messages));
+    return { ok: true, status: 200, headers: { get: () => "application/json" }, json: async () => ({ choices: [{ message: { content: deckReply } }] }) };
+  },
+};
 await vm.run('window.AISystem6Actions.handleAction("generate-marp-open-clio-stage")');
 await turns(60);
-const prompts = JSON.parse(vm.run("JSON.stringify(__slidePrompts)"));
+const prompts = slidePrompts;
 test.assert(prompts.length >= 1 && prompts[0].includes("The tide sets the timetable."),
   `the slide handoff asks the model for a deck built from the manuscript (${prompts.length} request(s))`);
 test.assert(w.AISystem6ClioStageLoaded === true && !doc.querySelector('[data-window="clioStage"]').classList.contains("is-hidden"),
   "and ClioStage opens to receive it");
-const statuses = JSON.parse(vm.run("JSON.stringify(__slideStatus)"));
+const statuses = JSON.parse(vm.run("JSON.stringify([statusEl.textContent, ...systemNotifications.map((entry) => entry.message)])"));
 test.assert(statuses.some((line) => /Original document was not changed|原稿未被改动/.test(line)),
-  `a deck the local checks refuse is reported without touching the source (${JSON.stringify(statuses.slice(-1))})`);
+  `a deck the local checks refuse is reported without touching the source (${JSON.stringify(statuses.slice(0, 2))})`);
 test.assert(vm.run("teachTextBodyInput.value") === manuscript, "the manuscript itself is unchanged");
 
 test.finish();

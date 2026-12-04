@@ -175,8 +175,8 @@ test.assert(chooserReversal.showsReverse, "the active chooser tab paints the rev
 //    open; the classic art must invert with them or it disappears.
 // ---------------------------------------------------------------------------
 {
-  const { createAppBootVm } = await import("../helpers/app-boot-vm.mjs");
-  const vmw = createAppBootVm();
+  const { createAppBoot } = await import("../helpers/app-boot.mjs");
+  const vmw = await createAppBoot();
   await vmw.settleBoot();
   await vmw.run("AISystem6LazyLoader.ensureControlStripModule()");
   await vmw.waitFor(() => vmw.run("!!window.AISystem6ControlStrip"));
@@ -230,7 +230,7 @@ for (const iconId of stripIconIds) {
   if (classicVocabulary.has(iconId)) {
     test.assert(classicAssetsExist(iconId, 16), `strip module icon "${iconId}" owns 16px classic art and mask files`);
   } else {
-    test.assertMatches(systemIcons, new RegExp(`(transportIconPaths = \\{[\\s\\S]*?|systemIconPaths = \\{[\\s\\S]*?)\\b${iconId}:`),
+    test.assertMatches(systemIcons, new RegExp(`(transportIconPaths\\s*=\\s*\\{[\\s\\S]*?|systemIconPaths\\s*=\\s*\\{[\\s\\S]*?)\\b${iconId}:`),
       `strip module icon "${iconId}" is a shared inline glyph that rides currentColor through the inverted tile`);
   }
 }

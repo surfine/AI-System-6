@@ -10,8 +10,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = process.env.AIS6_TEST_REPO_ROOT || join(dirname(fileURLToPath(import.meta.url)), "../..");
 const { createFeatureTest, read } = await import(pathToFileURL(join(repoRoot, "tests/helpers/feature-test-harness.mjs")));
+const { compileDeskStubbedIife } = await import(pathToFileURL(join(repoRoot, "tests/helpers/esm-desk-host.mjs")));
 const test = createFeatureTest("writing-capability-snapshots");
-const source = read("apps/desktop/app/features/guest-tools.js");
+const deskGlobalsRuntime = await compileDeskStubbedIife("app/core/desk-globals.ts");
+const { deskModuleScript } = await import(pathToFileURL(join(repoRoot, "tests/helpers/desk-source.mjs")));
+const mcpSurfaceRuntime = await deskModuleScript("app/core/mcp-surface.js");
+const guestToolsRuntime = await compileDeskStubbedIife("app/features/guest-tools.ts");
 const FIRST = "a1b2c3";
 const LAST = "d4e5f6";
 const firstSection = `## 起点 {#${FIRST}}\n\n作者原文。`;
@@ -72,8 +76,9 @@ function fixture() {
   vm.createContext(ctx)
 installTrBridge(ctx);;
   ctx.AISystem6LazyLoader = new Proxy({}, { get: (_, key) => (typeof ctx[key] === "function" ? ctx[key] : async () => undefined) });
-  vm.runInContext(read("apps/desktop/app/core/mcp-surface.js"), ctx, { filename: "mcp-surface.js" });
-  vm.runInContext(source, ctx, { filename: "guest-tools.js" });
+  vm.runInContext(deskGlobalsRuntime, ctx, { filename: "desk-globals.js" });
+  vm.runInContext(mcpSurfaceRuntime, ctx, { filename: "mcp-surface.js" });
+  vm.runInContext(guestToolsRuntime, ctx, { filename: "guest-tools.js" });
   const tools = ctx.AISystem6GuestTools;
   const call = (tool, args = {}, privilege = "read") => tools.handleExecutorCall("tool.call", { tool: `ais6_${tool}`, arguments: args, guest: { name: "Tester", requestedPrivilege: privilege, privilege } });
   const resource = (uri) => tools.handleExecutorCall("resources.read", { arguments: { uri }, guest: { name: "Tester", privilege: "read" } });

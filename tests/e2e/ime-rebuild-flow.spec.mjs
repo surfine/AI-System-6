@@ -3,7 +3,7 @@
 //   node tests/e2e/ime-rebuild-flow.spec.mjs   (npm run test:ime runs it with the others)
 //
 // The Rebuild Flow window is TypeScript now, in the lazy islands bundle
-// (app/islands/desk-islands.js), installed when Writing Flow loads. Its
+// (app/windows/index.js), installed when Writing Flow loads. Its
 // #rebuild-flow-paste is a typing surface: it is built once as part of the
 // window's string markup, and the window only reads it and moves focus. In a
 // real browser with a real input method:

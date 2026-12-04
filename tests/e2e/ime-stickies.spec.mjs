@@ -3,7 +3,7 @@
 //   node tests/e2e/ime-stickies.spec.mjs   (npm run test:ime runs it with the others)
 //
 // The Stickies window is TypeScript now, in the lazy islands bundle
-// (app/islands/desk-islands.js); features/stickies.js installs it when the lazy
+// (app/windows/index.js); features/stickies.js installs it when the lazy
 // module loads. #stickies-text and the pinned desk sticky's .desk-sticky-text
 // are typing surfaces the window may read and write but never renders, re-keys
 // or replaces. In a real browser with a real input method:

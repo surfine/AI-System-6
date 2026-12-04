@@ -6,16 +6,13 @@
 // every id space. A receiver's annotations land under fresh owner/layer ids
 // pointing at — never replacing — the sender's layer. And the package makes
 // no Office-fidelity promise. Drives the REAL lazy module.
-import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
-import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("reading-package-s06");
-const source = read("app/features/reading-package.js");
 
-const context = { console, String, Number, JSON, Math, Array, Object, Set, Map, Error, Boolean, Promise, Date, RegExp };
-context.globalThis = context; context.window = context;
-context.clioRunHash = (text) => {
+globalThis.window ??= globalThis;
+globalThis.clioRunHash = (text) => {
   let hash = 0x811c9dc5;
   const text2 = String(text || "");
   for (let index = 0; index < text2.length; index += 1) {
@@ -24,10 +21,9 @@ context.clioRunHash = (text) => {
   }
   return hash.toString(36);
 };
-vm.createContext(context)
-installTrBridge(context);;
-vm.runInContext(source, context, { filename: "reading-package.vm.js" });
-const api = context.window.AISystem6ReadingPackage;
+installTrBridge(globalThis);
+await import("../../apps/desktop/app/features/reading-package.ts");
+const api = globalThis.window.AISystem6ReadingPackage;
 test.assert(!!api && typeof api.buildManifest === "function" && typeof api.validateImport === "function",
   "the package module installs its full surface");
 

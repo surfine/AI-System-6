@@ -10,6 +10,7 @@
 // background it covers, displaced and scaled about its own centre, so the glass
 // changes what passes through it. Transparency alone would only be
 // glassmorphism.
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -24,8 +25,8 @@ const themeDir = join(root, "apps/desktop/assets/themes/liquid-glass");
 const assetDir = join(themeDir, "icons");
 const sourceFile = join(assetDir, "src/liquid-glass-core-icons.json");
 const draftDir = join(root, "internal/evidence/drafts/era-icons");
-if (!existsSync(sourceFile)) throw new Error(`Missing Liquid Glass core-icon source ledger: ${sourceFile}`);
-const source = JSON.parse(readFileSync(sourceFile, "utf8"));
+if (!sourceExists(sourceFile)) throw new Error(`Missing Liquid Glass core-icon source ledger: ${sourceFile}`);
+const source = JSON.parse(readSource(sourceFile, "utf8"));
 const ids = Object.keys(source.icons);
 const sizes = [128, 64, 32, 16];
 const appearances = ["default", "dark", "clear"];
@@ -942,7 +943,7 @@ writeFileSync(join(assetDir, "liquid-glass-core-icon-family.json"), `${JSON.stri
 writeFileSync(join(assetDir, "liquid-glass-core-icon-manifest.json"), `${JSON.stringify(runtimeCore, null, 2)}\n`);
 
 const familyFile = join(themeDir, "liquid-glass-icon-family.json");
-const eraFamily = JSON.parse(readFileSync(familyFile, "utf8"));
+const eraFamily = JSON.parse(readSource(familyFile, "utf8"));
 eraFamily.reviewedCore = ids;
 eraFamily.coreBuilder = "tooling/build-liquid-glass-core-icons.mjs";
 for (const id of ids) {
@@ -965,7 +966,7 @@ for (const id of ids) {
 writeFileSync(familyFile, `${JSON.stringify(eraFamily, null, 2)}\n`);
 
 const manifestFile = join(themeDir, "liquid-glass-icon-manifest.json");
-const eraManifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+const eraManifest = JSON.parse(readSource(manifestFile, "utf8"));
 for (const id of ids) eraManifest[id] = runtimeCore[id];
 writeFileSync(manifestFile, `${JSON.stringify(eraManifest, null, 2)}\n`);
 
@@ -977,7 +978,7 @@ function label(ctx, text, x, y, { font = "12px sans-serif", color = "#e8eef5", a
 // Liquid Glass icon that is only checked on a flat page is not checked.
 async function wallpaper(name) {
   const file = join(root, "internal/evidence/drafts/liquid-glass-reference/captures/wallpapers", name);
-  return existsSync(file) ? loadImage(file) : null;
+  return sourceExists(file) ? loadImage(file) : null;
 }
 
 async function contactSheet() {
@@ -1095,5 +1096,5 @@ await contactSheet();
 await appearanceBoard();
 await referenceBoard();
 
-if (!existsSync(join(assetDir, "finderApp-128-default.png"))) throw new Error("Liquid Glass core build produced no artwork");
+if (!sourceExists(join(assetDir, "finderApp-128-default.png"))) throw new Error("Liquid Glass core build produced no artwork");
 console.log(`OK  Liquid Glass core: ${ids.length} objects × ${sizes.join("/")} px × ${appearances.join("/")}, boards rebuilt`);

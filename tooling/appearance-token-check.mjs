@@ -39,6 +39,7 @@
 // npm run snapshot:appearance refreshes both; npm run audit:appearance-tokens
 // runs only this fast path.
 
+import { readSource, sourceExists } from "./lib/desk-source.mjs";
 import { createHash } from "node:crypto";
 import vm from "node:vm";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -58,7 +59,7 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 // from ([data-lineage~="snow-leopard"] reaches Snow Leopard and its children),
 // or by its family. The registry owns those relations; read them from it.
 const registryWindow = {};
-vm.runInNewContext(readFileSync(join(root, "apps/desktop/app/core/theme-registry.js"), "utf8"), { window: registryWindow });
+vm.runInNewContext(readSource(join(root, "apps/desktop/app/core/theme-registry.js"), "utf8"), { window: registryWindow });
 const themeRegistry = registryWindow.AISystem6Theme;
 function themeScopeAttributes(themeId) {
   const theme = themeRegistry.getTheme(themeId);
@@ -186,7 +187,7 @@ function extractProbes() {
   let geometryCount = 0;
   let tokenCount = 0;
   for (const sheetPath of SHEET_PATHS) {
-    for (const rule of collectLeafRules(readFileSync(join(root, sheetPath), "utf8"))) {
+    for (const rule of collectLeafRules(readSource(join(root, sheetPath), "utf8"))) {
       const declarations = [];
       for (const declaration of rule.body.split(";")) {
         const colon = declaration.indexOf(":");
@@ -441,8 +442,8 @@ try {
     // key that has been seen to wander is safe to keep skipping). An
     // unscoped capture is the reset, and rewrites the file whole.
     const scoped = requestedThemes.length > 0;
-    const existing = scoped && existsSync(BASELINE_PATH)
-      ? JSON.parse(readFileSync(BASELINE_PATH, "utf8"))
+    const existing = scoped && sourceExists(BASELINE_PATH)
+      ? JSON.parse(readSource(BASELINE_PATH, "utf8"))
       : null;
     if (scoped && !existing) {
       console.error("--only needs an existing baseline to merge into; run a full capture first.");
@@ -468,7 +469,7 @@ try {
         + `in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`
     );
   } else {
-    if (!existsSync(BASELINE_PATH)) {
+    if (!sourceExists(BASELINE_PATH)) {
       console.error(
         "Appearance token check: no baseline on this machine.\n"
           + "  Capture one from a tree you trust, then re-run:\n"
@@ -476,7 +477,7 @@ try {
       );
       process.exit(1);
     }
-    const baseline = JSON.parse(readFileSync(BASELINE_PATH, "utf8"));
+    const baseline = JSON.parse(readSource(BASELINE_PATH, "utf8"));
     const baselineUnstable = new Set(baseline.unstable || []);
     const currentUnstable = new Set(result.unstable);
     const probeKeys = new Set(probes.map((probe) => `${probe.selector}|${probe.property}`));

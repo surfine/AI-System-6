@@ -1,0 +1,29 @@
+{
+  "note": "Explicit `any` ceilings, per scope; only falls. desk-jsdoc and server-jsdoc count every `any` inside a JSDoc type brace (2026-12-01 metric), not only `{any}`; suppressions counts the ignore directives that hide them.",
+  "scopes": {
+    "desk-jsdoc": {
+      "total": 0,
+      "files": {}
+    },
+    "desk-ts": {
+      "total": 0,
+      "files": {}
+    },
+    "server-jsdoc": {
+      "total": 982,
+      "files": {}
+    },
+    "packages-ts": {
+      "total": 0,
+      "files": {}
+    },
+    "desk-types": {
+      "total": 0,
+      "files": {}
+    },
+    "suppressions": {
+      "total": 12,
+      "files": {}
+    }
+  }
+}

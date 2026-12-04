@@ -17,6 +17,7 @@
 //
 // Rationale and full skill: .claude/skills/css-no-pingpong/SKILL.md
 
+import { deskScriptPath, readSource } from "./lib/desk-source.mjs";
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -30,7 +31,7 @@ import {
 } from "./interface-guidelines-contract.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const budget = JSON.parse(readFileSync(join(root, "tooling/css-budget.json"), "utf8"));
+const budget = JSON.parse(readSource(join(root, "tooling/css-budget.json"), "utf8"));
 const failures = [];
 const cliArgs = process.argv.slice(2);
 const requestedCssFiles = [];
@@ -89,7 +90,7 @@ function countMatches(text, pattern) {
 }
 
 function checkCssFile(relPath, budgets) {
-  const text = readFileSync(resolveProjectPath(relPath), "utf8");
+  const text = readSource(resolveProjectPath(relPath), "utf8");
   const importantCount = countMatches(text, /!important/g);
   const zIndexCount = countMatches(text, /\bz-index\s*:/g);
 
@@ -121,7 +122,7 @@ function checkCssFile(relPath, budgets) {
 }
 
 function checkCssBraceBalance(relPath) {
-  const text = readFileSync(resolveProjectPath(relPath), "utf8");
+  const text = readSource(resolveProjectPath(relPath), "utf8");
   let depth = 0;
   let line = 1;
   let column = 0;
@@ -219,7 +220,7 @@ cssFiles.forEach((relPath) => checkCssBraceBalance(relPath));
 // part of the next selector, so the browser drops that whole rule in silence
 // (2026-11-05: "(min-*/flex/padding)" took every checkbox back to native).
 cssFiles.forEach((relPath) => {
-  const stray = readFileSync(resolveProjectPath(relPath), "utf8")
+  const stray = readSource(resolveProjectPath(relPath), "utf8")
     .replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ""))
     .split("\n")
     .map((line, index) => (line.includes("*/") ? index + 1 : 0))
@@ -239,7 +240,7 @@ cssFiles.forEach((relPath) => {
 const LAYER_USE_PATTERN = /@layer\b([^;{]*)([;{])/g;
 cssFiles.forEach((relPath) => {
   const assigned = styleLayerByPath[relPath];
-  const text = stripComments(readFileSync(resolveProjectPath(relPath), "utf8"));
+  const text = stripComments(readSource(resolveProjectPath(relPath), "utf8"));
   const problems = [];
   for (const match of text.matchAll(LAYER_USE_PATTERN)) {
     const names = match[1].split(",").map((name) => name.trim()).filter(Boolean);
@@ -281,7 +282,7 @@ const BROAD_SCROLLBAR_PATTERNS = [
 cssFiles
   .filter((path) => !BROAD_SCROLLBAR_ALLOWLIST.has(path))
   .forEach((path) => {
-    const text = stripComments(readFileSync(resolveProjectPath(path), "utf8"));
+    const text = stripComments(readSource(resolveProjectPath(path), "utf8"));
     const offenders = BROAD_SCROLLBAR_PATTERNS
       .filter((pattern) => pattern.test(text))
       .map((pattern) => pattern.source);
@@ -313,8 +314,8 @@ function walk(dir, acc = []) {
     if (entry.isDirectory()) {
       if (entry.name === "vendor") continue;
       walk(full, acc);
-    } else if (entry.name.endsWith(".js")) {
-      acc.push(full);
+    } else if (deskScriptPath(full)) {
+      acc.push(deskScriptPath(full));
     }
   }
   return acc;
@@ -323,7 +324,7 @@ function walk(dir, acc = []) {
 if (!scopedCssCheck) {
   let inlineTotal = 0;
   walk(join(root, "apps", "desktop", "app")).forEach((path) => {
-    const text = readFileSync(path, "utf8");
+    const text = readSource(path, "utf8");
     inlineTotal += countMatches(text, INLINE_PATTERN);
   });
 
@@ -351,7 +352,7 @@ const TOKEN_ROOT_BLOCK_PATTERN = /^(html|:root)\s*\{/m;
 cssFiles
   .filter((path) => path !== TOKEN_SOURCE_FILE)
   .forEach((path) => {
-    const text = stripComments(readFileSync(resolveProjectPath(path), "utf8"));
+    const text = stripComments(readSource(resolveProjectPath(path), "utf8"));
     // Strip the body of every "<selectors> { ... }" pair, then look for top-level
     // html{}/:root{} declarations. We accept selectors like html:lang(...) {} or
     // html .x {} — these are scoped, not root-token redefinitions.
@@ -504,7 +505,7 @@ function exactScopeOf(selector) {
 
 function materialTokenGuard() {
   const perFile = new Map(
-    allCssFiles.map((relPath) => [relPath, scanCssDeclarations(readFileSync(resolveProjectPath(relPath), "utf8"))]),
+    allCssFiles.map((relPath) => [relPath, scanCssDeclarations(readSource(resolveProjectPath(relPath), "utf8"))]),
   );
   // token -> [{ scope, file, line }] for every appearance that declares it material
   const materialSites = new Map();
@@ -676,7 +677,7 @@ function classifyLiquidSelector(selector) {
   return { kind: "twin", base };
 }
 
-const liquidText = readFileSync(resolveProjectPath(LIQUID_FILE), "utf8");
+const liquidText = readSource(resolveProjectPath(LIQUID_FILE), "utf8");
 const liquidSelectors = extractSelectorLists(liquidText);
 const twinBaseSelectors = [];
 for (const sel of liquidSelectors) {
@@ -689,7 +690,7 @@ const baseClassIds = new Set();
 allCssFiles
   .filter((path) => !THEME_FILES.has(path))
   .forEach((path) => {
-    const text = readFileSync(resolveProjectPath(path), "utf8");
+    const text = readSource(resolveProjectPath(path), "utf8");
     extractSelectorLists(text).forEach((sel) => {
       extractClassIdTokens(sel).forEach((tok) => baseClassIds.add(tok));
     });
@@ -745,7 +746,7 @@ if (typeof twinBudget !== "number") {
 // (2026-09-26). The body class the registry still projects is for scripts that
 // read it; a stylesheet selecting it would be a second spelling of one scope.
 const retiredLiquidClass = allCssFiles.filter((path) =>
-  /\.use-liquid-glass\b/.test(stripComments(readFileSync(resolveProjectPath(path), "utf8"))));
+  /\.use-liquid-glass\b/.test(stripComments(readSource(resolveProjectPath(path), "utf8"))));
 if (retiredLiquidClass.length) {
   fail(`.use-liquid-glass is selected in ${retiredLiquidClass.join(", ")}; write body[data-theme="liquid-glass"] instead.`);
 } else {
@@ -767,16 +768,16 @@ if (retiredLiquidClass.length) {
 // Every registered appearance, read from the registry so a new one is counted
 // the day it is declared.
 const APPEARANCE_THEME_IDS = Object.freeze([
-  ...readFileSync(resolveProjectPath("apps/desktop/app/core/theme-registry.js"), "utf8").matchAll(/\bid:\s*"([a-z0-9-]+)"/g),
+  ...readFileSync(resolveProjectPath("apps/desktop/app/core/theme-registry.ts"), "utf8").matchAll(/\bid:\s*"([a-z0-9-]+)"/g),
 ].map((match) => match[1]));
 const appearanceSelectors = APPEARANCE_FILES.flatMap((relPath) =>
-  extractSelectorLists(readFileSync(resolveProjectPath(relPath), "utf8"))
+  extractSelectorLists(readSource(resolveProjectPath(relPath), "utf8"))
 );
 // Structural recipe checks (orphans, duplicates) stay scoped to the main
 // Appearance file: 67's aqua/snow-leopard era recipes intentionally pair the
 // same shared primitives, and pruning them is a separate selector-wall task.
 const appearanceSelectors65 = extractSelectorLists(
-  readFileSync(resolveProjectPath(APPEARANCE_FILE), "utf8")
+  readSource(resolveProjectPath(APPEARANCE_FILE), "utf8")
 );
 const appearanceThemeSelectorLimit = budget.appearanceThemeSelectorLimit;
 const appearanceThemeSelectorLimits = budget.appearanceThemeSelectorLimits
@@ -886,7 +887,7 @@ if (appearanceOrphans.length) {
 // Every appearance with a recipeBase is a child, read from the registry so a
 // new child is held to the rule the day it is declared.
 const CHILD_THEME_IDS = (() => {
-  const registry = readFileSync(resolveProjectPath("apps/desktop/app/core/theme-registry.js"), "utf8");
+  const registry = readSource(resolveProjectPath("apps/desktop/app/core/theme-registry.js"), "utf8");
   const ids = [...registry.matchAll(/\bid:\s*"([a-z0-9-]+)"/g)].map((match) => match[1]);
   const bases = [...registry.matchAll(/\brecipeBase:\s*(?:"([a-z0-9-]+)"|null)/g)].map((match) => match[1] || null);
   return ids.filter((id, index) => bases[index]);
@@ -936,7 +937,7 @@ const outsideThemeBudgets = budget.themeSelectorsOutsideLiquid ?? {};
 cssFiles
   .filter((path) => path !== LIQUID_FILE && path !== APPEARANCE_FILE)
   .forEach((path) => {
-    const text = readFileSync(resolveProjectPath(path), "utf8");
+    const text = readSource(resolveProjectPath(path), "utf8");
     const count = extractSelectorLists(text).filter((sel) =>
       OUTSIDE_THEME_SELECTOR_PATTERN.test(sel)
     ).length;
@@ -997,7 +998,7 @@ cssFiles
  * recolors it, so those are reported separately as the drainable pile.
  */
 function countAppearanceGeometry(relPath) {
-  const css = stripComments(readFileSync(resolveProjectPath(relPath), "utf8"));
+  const css = stripComments(readSource(resolveProjectPath(relPath), "utf8"));
   let geometry = 0;
   let hairline = 0;
   const tally = new Map();
@@ -1040,7 +1041,7 @@ function countAppearanceGeometry(relPath) {
  * without a prefix is the shape this looks for.
  */
 function countUnprefixedRules(relPath) {
-  const css = stripComments(readFileSync(resolveProjectPath(relPath), "utf8"));
+  const css = stripComments(readSource(resolveProjectPath(relPath), "utf8"));
   const offenders = [];
   let index = 0;
   let depth = 0;
@@ -1108,12 +1109,12 @@ const APPEARANCE_GEOMETRY_FILES = [
 // same ratchet shape the replica budget uses. A gate that is red on the day it
 // lands teaches people to ignore it.
 function eraTokenCoverage() {
-  const registry = readFileSync(resolveProjectPath("apps/desktop/app/core/theme-registry.js"), "utf8");
+  const registry = readSource(resolveProjectPath("apps/desktop/app/core/theme-registry.js"), "utf8");
   const ids = [...registry.matchAll(/\bid:\s*"([a-z0-9-]+)"/g)].map((match) => match[1]);
   const bases = [...registry.matchAll(/\brecipeBase:\s*(?:"([a-z0-9-]+)"|null)/g)].map((match) => match[1] || null);
   const parent = new Map(ids.map((id, index) => [id, bases[index] ?? null]));
   const sources = APPEARANCE_GEOMETRY_FILES
-    .map((relPath) => readFileSync(resolveProjectPath(relPath), "utf8"))
+    .map((relPath) => readSource(resolveProjectPath(relPath), "utf8"))
     .join("\n");
   const own = new Map();
   for (const id of ids) {
@@ -1198,7 +1199,7 @@ if (!replicaBudgets || typeof replicaBudgets !== "object") {
       fail(`${relPath} has no themeLabReplicaMentions budget entry; add one in tooling/css-budget.json`);
       continue;
     }
-    const found = (readFileSync(resolveProjectPath(relPath), "utf8").match(/theme-lab/g) || []).length;
+    const found = (readSource(resolveProjectPath(relPath), "utf8").match(/theme-lab/g) || []).length;
     if (found > allowed) {
       fail(
         `${relPath}: theme-lab mentions = ${found}, budget = ${allowed}. `

@@ -12,15 +12,15 @@
 //     menu and find/replace); a table cell's words change only through the upstream
 //     editor's own path, which reports in via syncExternal (N10);
 //   - an unedited document saves as the original bytes and reports no loss.
-import vm from "node:vm";
 import AdmZip from "adm-zip";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readSource } from "../helpers/desk-source.mjs";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
-import { makeContext, loadScripts } from "../fixtures/clioworks-s11/vm-context.mjs";
+import { installDeskStateBridge } from "../helpers/desk-state-bridge.mjs";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 
 const test = createFeatureTest("clioworks-s11-m3-quire-adapter");
-const DOCX = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx")));
+const DOCX = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/quire-s11.docx")));
 const sha = (buf) => createHash("sha256").update(buf).digest("hex");
 
 // Vendored byte-for-byte from VibeOffice pin 32ff53a5da0e75ebac11acdb0251cd3d8c7bf408.
@@ -31,15 +31,39 @@ const VENDORED = {
   "drawing.js": "4e73fec0368ba92f08e610b76b6dc409fba4244ea4e654bc7df89e012f325401",
 };
 
-function session() {
-  const ctx = makeContext();
-  loadScripts(ctx, ["app/vendor/clioworks-v3/quire-adapter.js"]);
-  const open = async (bytes = DOCX, meta = { name: "搬家清单.docx" }) => {
-    ctx.__bytes = bytes;
-    ctx.__meta = meta;
-    return vm.runInContext("ClioWorksQuireAdapter.open(globalThis.__bytes, globalThis.__meta)", ctx);
+async function session() {
+  globalThis.window ??= globalThis;
+  globalThis.navigator ??= { platform: "MacIntel", userAgent: "clioworks-s11-fixture" };
+  globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+  globalThis.location ??= { href: "http://localhost/" };
+  globalThis.Node ??= function Node() {};
+  const stub = (tag) => ({ tagName: tag, style: {}, setAttribute() {}, appendChild() {}, addEventListener() {}, children: [], dataset: {} });
+  globalThis.document ??= {
+    createElement: stub,
+    createElementNS: (ns, tag) => ({ ...stub(tag), namespaceURI: ns }),
+    createTextNode: (text) => ({ text }),
+    addEventListener() {},
+    body: { appendChild() {}, removeChild() {} },
+    documentElement: { style: { setProperty() {} } },
+    head: {
+      appendChild(el) {
+        queueMicrotask(async () => {
+          try {
+            await import(`../../apps/desktop/${el.src}`);
+            el.onload();
+          } catch (error) {
+            el.onerror(new Error(String((error && error.message) || error)));
+          }
+        });
+      },
+    },
   };
-  return { ctx, open };
+  installDeskStateBridge(globalThis);
+  installTrBridge(globalThis);
+  await import("../../apps/desktop/app/vendor/clioworks-v3/quire-adapter.js");
+  const open = async (bytes = DOCX, meta = { name: "搬家清单.docx" }) =>
+    globalThis.ClioWorksQuireAdapter.open(bytes, meta);
+  return { ctx: globalThis, open };
 }
 const bytesOf = (out) => new Uint8Array(out.bytes);
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
@@ -49,22 +73,23 @@ const part = (bytes, name) => { const e = new AdmZip(Buffer.from(bytes)).getEntr
 const run = async () => {
   // 1. The vendored edit layer is the upstream bytes, and the lazy split is as declared.
   for (const [name, digest] of Object.entries(VENDORED)) {
-    test.assert(sha(readFileSync(resolveProjectPath(`app/vendor/vibeoffice/quire/${name}`))) === digest, `${name} is byte-identical to the pinned upstream file`);
+    test.assert(sha(readSource(resolveProjectPath(`app/vendor/vibeoffice/quire/${name}`))) === digest, `${name} is byte-identical to the pinned upstream file`);
   }
   {
-    const { ctx } = session();
-    const mods = vm.runInContext("ClioWorksQuireAdapter.MODULES", ctx);
-    const editor = vm.runInContext("ClioWorksQuireAdapter.EDITOR_MODULES", ctx);
+    const { ctx } = await session();
+    const mods = ctx.ClioWorksQuireAdapter.MODULES;
+    const editor = ctx.ClioWorksQuireAdapter.EDITOR_MODULES;
     test.assert(mods.some((m) => m.endsWith("quire/ops.js")), "ops.js loads with the codec (the write surface needs it)");
     test.assert(editor.map((m) => m.split("/").pop()).join() === "layout.js,drawing.js,editor.js,fields.js", "layout.js, drawing.js, editor.js and fields.js are the second lazy point, in dependency order");
     test.assert(!mods.some((m) => editor.includes(m)), "the contentEditable layer is not in the codec list");
   }
 
-  const { ctx, open } = session();
+  const { ctx, open } = await session();
+  const beforeLoad = typeof ctx.L;
   const doc = await open();
 
   // 2. D.doc is bound by open(), before any save.
-  test.assert(vm.runInContext("L.D.doc", ctx) === doc.document(), "open() binds the model's global document");
+  test.assert(ctx.L.D.doc === doc.document(), "open() binds the model's global document");
 
   // 3. Unedited: one dirty source, original bytes, no loss report.
   test.assert(doc.isDirty() === false && doc.getEditRevision() === 0, "a fresh document is clean at revision 0");
@@ -110,13 +135,11 @@ const run = async () => {
   // which reports through syncExternal — the same accounting a keystroke takes.
   {
     const cellParagraph = doc.tables()[0].rows[0][0].paragraphIds[0];
-    const D = await vm.runInContext("(async () => (await ClioWorksQuireAdapter.loadCodec()).D)()", ctx);
+    const D = (await ctx.ClioWorksQuireAdapter.loadCodec()).D;
     const cell = D.byId(doc.document(), Number(cellParagraph));
     const before = doc.tables()[0].rows[0][0].text;
     const rev = doc.getEditRevision();
-    vm.runInContext("globalThis.__cellEdit = () => { L.D.touch(globalThis.__cell); globalThis.__cell.runs[0].text = '好' + globalThis.__cell.runs[0].text; }", ctx);
-    ctx.__cell = cell;
-    vm.runInContext("L.D.tx('Typing', globalThis.__cellEdit)", ctx);   // what E.edit runs on a keystroke
+    ctx.L.D.tx("Typing", () => { ctx.L.D.touch(cell); cell.runs[0].text = "好" + cell.runs[0].text; });   // what E.edit runs on a keystroke
     test.assert(doc.syncExternal() === true && doc.isDirty() && doc.getEditRevision() === rev + 1,
       "an upstream-path edit inside a cell is counted exactly once through syncExternal()");
     test.assert(doc.undoLabel() === "Typing" && doc.tables()[0].rows[0][0].text === "好" + before,
@@ -271,7 +294,7 @@ const run = async () => {
   // 8. A second document in the same page keeps its own undo history and document binding.
   {
     const other = await open();
-    test.assert(other.canUndo() === false && vm.runInContext("L.D.doc", ctx) === other.document(), "a second open starts with empty history and rebinds the model");
+    test.assert(other.canUndo() === false && ctx.L.D.doc === other.document(), "a second open starts with empty history and rebinds the model");
     other.setRunText(byText(other, "最后一段").id, 0, "另一份");
     test.assert(other.undoLabel() === "Typing" && doc.canUndo() && byText(doc, "最后一段").text !== "另一份", "edits on one document do not touch the other's text or history");
     doc.undo();
@@ -280,12 +303,10 @@ const run = async () => {
 
   // 9. The upstream editor layer loads behind its own lazy point.
   {
-    const { ctx: c2 } = session();
-    const before = vm.runInContext("typeof L", c2);
-    test.assert(before === "undefined", "nothing is loaded before the adapter is asked");
+    test.assert(beforeLoad === "undefined", "nothing is loaded before the adapter is asked");
     try {
-      await vm.runInContext("ClioWorksQuireAdapter.loadEditor()", c2);
-      test.assert(vm.runInContext("!!(L.layout && L.ed && L.drawing)", c2), "loadEditor() brings up layout, drawing and the contentEditable editor");
+      await ctx.ClioWorksQuireAdapter.loadEditor();
+      test.assert(!!(ctx.L.layout && ctx.L.ed && ctx.L.drawing), "loadEditor() brings up layout, drawing and the contentEditable editor");
     } catch (error) {
       test.assert(false, `loadEditor() rejected: ${error && error.message}`);
     }
@@ -294,13 +315,13 @@ const run = async () => {
   // 9b. F9: a frozen docx whose ordinary edits DO fill the first-save list (quire-convert-s11.docx:
   // an emptied table grid and an unmatched bookmark; generate-quire-convert.mjs builds it).
   {
-    const CONVERT = new Uint8Array(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/quire-convert-s11.docx")));
+    const CONVERT = new Uint8Array(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/quire-convert-s11.docx")));
     const plain = (i) => /\s/.test(i.detail) && /^[A-Z][^<>{}]*[.)]$/.test(i.detail) && i.where === "word/document.xml" && !!i.id && !!i.kind;
     for (const [label, change] of [
       ["Express typing", (d) => d.setRunText(byText(d, "最后一段").id, 0, "最后一段，改过。")],
       ["a full-mode bold", (d) => d.toggleRunStyle(byText(d, "普通的一句").id, "b", { from: 0, to: 2 })],
     ]) {
-      const { open: openConvert } = session();
+      const { open: openConvert } = await session();
       const d = await openConvert(CONVERT, { name: "quire-convert-s11.docx" });
       const quiet = await d.exportReport();
       test.assert(quiet.converted.length === 0 && quiet.lost.length === 0, `quire-convert-s11.docx reports nothing before ${label}`);
@@ -326,9 +347,9 @@ const run = async () => {
     test.assertIncludes(fixture, "adapterKind === 'docx'", "the lab has an adapter=docx branch");
     test.assertIncludes(fixture, "NOT the real editor", "the lab keeps the house disclaimer");
     test.assertIncludes(fixture, "fixture-files/quire-s11.docx", "the docx branch reads the lab-served frozen copy");
-    const manifest = JSON.parse(readFileSync(resolveProjectPath("tests/fixtures/clioworks-s11/MANIFEST.json"), "utf8"));
+    const manifest = JSON.parse(readSource(resolveProjectPath("tests/fixtures/clioworks-s11/MANIFEST.json"), "utf8"));
     const entry = manifest.files.find((f) => f.name === "quire-s11.docx");
-    test.assert(entry && entry.sha256 === sha(Buffer.from(DOCX)) && sha(readFileSync(resolveProjectPath("app/vendor/clioworks-v3/fixture-files/quire-s11.docx"))) === entry.sha256, "MANIFEST names the docx and the served copy is the same bytes");
+    test.assert(entry && entry.sha256 === sha(Buffer.from(DOCX)) && sha(readSource(resolveProjectPath("app/vendor/clioworks-v3/fixture-files/quire-s11.docx"))) === entry.sha256, "MANIFEST names the docx and the served copy is the same bytes");
   }
 
   test.finish();

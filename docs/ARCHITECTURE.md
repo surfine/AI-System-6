@@ -128,11 +128,12 @@ become default chrome or a new mandatory step.
 
 ## Build and verification
 
-The source is plain JavaScript with a deterministic concatenation and vendor
-build. Verification is layered:
+The desk is TypeScript ES modules with Preact windows, built by Vite in the
+order `tooling/runtime-manifest.mjs` lists; vendor code is loaded as it is.
+Verification is layered:
 
 1. feature contracts pin product behavior and architectural boundaries;
-2. checkJs and the `apps/server/` typecheck guard the JavaScript/TypeScript surfaces;
+2. strict `tsc` over the desk and the `apps/server/` typecheck guard the TypeScript and JavaScript surfaces;
 3. CSS, design, data, version, and bundle gates guard cross-cutting budgets;
 4. Chromium and WebKit smoke tests guard startup, persistence, and the
    cross-window writer handoff; broader browser diagnostics remain optional;
@@ -159,7 +160,7 @@ workflow.
 
 Open an architecture issue before introducing:
 
-- a frontend framework or transpiler;
+- a frontend framework or build tool other than Preact, TypeScript and Vite;
 - an application database or mandatory account service;
 - a second persistence owner for project data;
 - a background agent that can save or publish without explicit user action;

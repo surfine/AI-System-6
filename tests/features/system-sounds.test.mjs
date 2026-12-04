@@ -13,9 +13,11 @@ import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { createFeatureTest, read, resolveProjectPath } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("system-sounds");
 const source = read("app/core/system-sounds.js");
+const soundsRuntime = await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/core/system-sounds.ts"]);
 const manifest = read("tooling/runtime-manifest.mjs");
 
 test.assertIncludes(manifest, '"app/core/system-sounds.js"', "the system-sounds module is eager in the runtime manifest");
@@ -33,7 +35,7 @@ function walkFiles(dir) {
     const full = join(dir, entry);
     const stat = statSync(resolveProjectPath(full));
     if (stat.isDirectory()) out.push(...walkFiles(full));
-    else if (entry.endsWith(".js")) out.push(full);
+    else if (entry.endsWith(".js") || (/\.tsx?$/.test(entry) && !entry.endsWith(".d.ts"))) out.push(full);
   }
   return out;
 }
@@ -41,7 +43,8 @@ function walkFiles(dir) {
 const appSources = [
   ...walkFiles("app/core"),
   ...walkFiles("app/features"),
-  "app.js",
+  ...walkFiles("app/windows"),
+  "apps/desktop/app.ts",
 ].map((path) => read(path)).join("\n");
 const requestedTypes = new Set();
 for (const match of appSources.matchAll(/playSystemSound\.?\(\s*["']([A-Za-z0-9_-]+)["']/g)) {
@@ -49,7 +52,7 @@ for (const match of appSources.matchAll(/playSystemSound\.?\(\s*["']([A-Za-z0-9_
 }
 const context = vm.createContext({ window: {} })
 installTrBridge(context);;
-vm.runInContext(source, context);
+vm.runInContext(soundsRuntime, context);
 const registryTypes = Object.keys(context.window.AISystem6SystemSounds.SYSTEM_SOUND_TONES);
 const missing = [...requestedTypes].filter((type) => !registryTypes.includes(type));
 test.assert(missing.length === 0, `every requested sound type is defined (missing: ${missing.join(", ") || "none"})`);
@@ -133,7 +136,7 @@ const engineContext = vm.createContext({
   Promise,
 })
 installTrBridge(engineContext);;
-vm.runInContext(source, engineContext);
+vm.runInContext(soundsRuntime, engineContext);
 let enabled = true;
 const engine = engineContext.window.AISystem6SystemSounds.createSystemSoundEngine({
   getEnabled: () => enabled,

@@ -3373,7 +3373,6 @@ html:lang(zh-Hans) .spine-title-row h2 {
       .about-window,
       .info-window,
       .time-machine-window,
-      .soundscape-window,
       .dictionary-window
     ) .button-row {
       flex-direction: column;
@@ -3414,7 +3413,6 @@ html:lang(zh-Hans) .spine-title-row h2 {
       .about-window,
       .info-window,
       .time-machine-window,
-      .soundscape-window,
       .dictionary-window
     ) .button-row > .btn.default {
       width: 100%;
@@ -3664,37 +3662,6 @@ html:lang(zh-Hans) .spine-title-row h2 {
     .time-machine-window .time-machine-frame {
       width: 100%;
       min-height: 120px;
-    }
-
-    .soundscape-window .soundscape-transport,
-    .soundscape-window .soundscape-now,
-    .soundscape-window .soundscape-artwork {
-      width: 100%;
-    }
-
-    .soundscape-window .soundscape-artwork {
-      min-height: 120px;
-    }
-
-    .soundscape-window #soundscape-save-moment,
-    .soundscape-window .soundscape-save-moment {
-      width: 100%;
-      min-height: var(--touch-primary-min-height);
-      justify-content: center;
-    }
-
-    .soundscape-window .button-row,
-    .soundscape-window .soundscape-source-actions {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 8px;
-      display: flex;
-    }
-
-    .soundscape-window #soundscape-connect-apple {
-      width: 100%;
-      min-height: var(--touch-primary-min-height);
-      justify-content: center;
     }
 
     /* Goal #2 narrow: empty writing-route / locked Review / idle DocMap keep

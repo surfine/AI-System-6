@@ -5,7 +5,7 @@
 // and the per-boot token's state — every one of them read only, the token a
 // fact about itself and never a value, and the whole window riding no boot
 // byte beyond one admission row.
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("about-this-mac");
@@ -31,7 +31,7 @@ test.assertMatches(
   /aboutThisMac: \{\s*\n\s*builtByModule: true,[\s\S]*?onOpen: \(\) => window\.AISystem6AboutThisMac\?\.render\?\.\(\),[\s\S]*?lazy: \{ ensure: \(\) => (?:window\.AISystem6LazyLoader\.)?ensureAboutThisMacModule\(\) \}/,
   "the registry builds About This Mac on demand and repaints it on open",
 );
-test.assertIncludes(config, 'createLazyModuleLoader("AISystem6AboutThisMacLoaded", ["app/islands/desk-islands.js", "app/core/application-shell.js", "app/features/about-this-mac.js"], false, ["styles.about-this-mac.css"])', "the loader brings the window and its sheet together");
+test.assertIncludes(config, 'createLazyModuleLoader("AISystem6AboutThisMacLoaded", ["app/windows/index.js", "app/core/application-shell.js", "app/features/about-this-mac.js"], false, ["styles.about-this-mac.css"])', "the loader brings the window and its sheet together");
 test.assertMatches(runtimeManifest, /"app\/features\/about-this-mac\.js"/, "the module is a declared lazy runtime file");
 test.assertMatches(styleManifest, /id: "about-this-mac"/, "the sheet is a declared lazy style bundle");
 test.assertNotIncludes(read("tooling/style-manifest.mjs").match(/styleRuntimePaths = \[[\s\S]*?\]/)?.[0] || "", "styles/99-about-this-mac.css", "the sheet is out of the boot style bundle");
@@ -86,7 +86,7 @@ test.assertMatches(sheet, /\.about-this-mac-window \{/, "the sheet dresses its o
 // harness holds none of it — so every row answers its honest unknown, and the
 // one thing that must never be true is a token value on the page.
 
-const boot = createAppBootVm();
+const boot = await createAppBoot();
 await boot.run("windowRegistry.aboutThisMac.lazy.ensure()");
 await boot.run("window.AISystem6WindowManager.openWindow('aboutThisMac')");
 await boot.waitFor(() => {

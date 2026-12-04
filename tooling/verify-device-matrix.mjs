@@ -994,9 +994,11 @@ async function sweepCell({ server, browser, viewport, baseline }) {
     await page.waitForFunction(() => document.body.dataset.appReady === "ready", undefined, { timeout: 120_000 });
     await page.waitForTimeout(1200);
 
-    const names = (await page.evaluate(() => Object.keys(windowRegistry)))
+    const names = (await page.evaluate(() => window.AISystem6WindowRegistry.names()))
       .filter((name) => !ROUTED_WINDOW_NAMES.has(name))
       .filter((name) => !onlyWindows || onlyWindows.includes(name));
+    if (!names.length) throw new Error("device-matrix: the window registry gave no window to walk");
+    console.log(`[device-matrix] ${viewport.name || "cell"}: walking ${names.length} windows`);
 
     for (const name of names) {
       const probeArgs = {

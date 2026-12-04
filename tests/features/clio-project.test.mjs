@@ -6,16 +6,15 @@
 // build drifted from the 08-21 spec: sections without a stamped id vanished,
 // there were no own tasks, and nothing the record already knew was shown.
 
-import vm from "node:vm";
-import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { loadIsolatedModule } from "../helpers/isolated-desk-module.mjs";
 
 const test = createFeatureTest("clio-project");
 
-const context = vm.createContext({ window: {}, structuredClone })
-installTrBridge(context);;
-vm.runInContext(read("app/core/clio-project.js"), context);
-const plan = context.window.AISystem6ClioProject;
+// The real model module (it publishes itself on window, as the desk loads it).
+const window = {};
+(await loadIsolatedModule("app/core/clio-project.ts")).run({}, { window });
+const plan = window.AISystem6ClioProject;
 test.assert(!!plan, "the model installs itself");
 
 const {

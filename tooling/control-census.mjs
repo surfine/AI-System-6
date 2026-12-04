@@ -592,7 +592,7 @@ async function main() {
 
     // Window registry — the authoritative list of every window the app
     // knows about (tooling/agents/... window-registry lane).
-    const windowNames = await page.evaluate(() => Object.keys(windowRegistry));
+    const windowNames = await page.evaluate(() => window.AISystem6WindowRegistry.names());
     const walkNames = quick
       ? windowNames.filter((n) => ["control", "teachText", "questionSheet", "finder", "notePad", "micropolis"].includes(n))
       : windowNames;
@@ -676,7 +676,7 @@ async function main() {
     // (or, for a menu-only action, any window of its owning app) to the
     // front immediately before probing it.
     const windowAppMap = await page.evaluate(() =>
-      Object.fromEntries(Object.entries(windowRegistry).map(([name, record]) => [name, record.app]))
+      Object.fromEntries(window.AISystem6WindowRegistry.names().map((name) => [name, window.AISystem6WindowRegistry.getWindowRecord(name)?.app]))
     );
     function firstWindowForApp(appId) {
       return Object.entries(windowAppMap).find(([, app]) => app === appId)?.[0] || null;

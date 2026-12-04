@@ -8,7 +8,10 @@ const test = createFeatureTest("invocation-context");
 const chat = read("app/core/chat-messages.js");
 const retrieval = read("app/core/context-retrieval.js");
 function functions(source, names) {
-  const nodes = parseJsSource(source).body.filter((node) => node.type === "FunctionDeclaration");
+  // The functions are exported from their module now: the slice is the declaration itself.
+  const nodes = parseJsSource(source).body
+    .map((node) => (node.type === "ExportNamedDeclaration" ? node.declaration : node))
+    .filter((node) => node?.type === "FunctionDeclaration");
   return names.map((name) => {
     const node = nodes.find((node) => node.id.name === name);
     assert.ok(node, name);
@@ -81,6 +84,10 @@ const sandbox = vm.createContext({
   clioTalkReadingTrace: () => [], clioTalkProposedManuscriptPatch: () => null,
   clioProductHelpActions: () => [], cloneClioRunManifest: (manifest) => JSON.parse(JSON.stringify(manifest)),
   getClioTalkPromptFileDescriptors: () => [],
+  // The shared variables moved behind setters (app.ts); here they set the same names on the world.
+  assignLastContextBudget: (value) => { sandbox.lastContextBudget = value; },
+  assignLastRetrievedContextItems: (value) => { sandbox.lastRetrievedContextItems = value; },
+  assignCompressedConversationMemory: (value) => { sandbox.compressedConversationMemory = value; },
 })
 installTrBridge(sandbox);;
 vm.runInContext(functions(chat, [

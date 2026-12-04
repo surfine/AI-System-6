@@ -22,11 +22,14 @@
 // <template> in index.html has no close box in this VM, so the document window
 // used for the controls below is Note Pad, whose control is static markup.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("window-minimize-lamp");
-const vmw = createAppBootVm();
+const vmw = await createAppBoot({ stubbableExports: true });
+// Let boot finish first: its first-run About window is an open of its own, and
+// one that lands mid-case takes the presentation from the window under test.
+await vmw.settleBoot();
 
 // The boot VM boots the eager module set. The miniaturize state machine and the
 // NeXTSTEP shell are lazy modules, and two browser primitives they reach for

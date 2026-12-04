@@ -19,6 +19,7 @@
 import vm from "node:vm";
 import { installTrBridge } from "../helpers/i18n-bridge.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
+import { compileDeskStubbedIife } from "../helpers/esm-desk-host.mjs";
 
 const test = createFeatureTest("question-sheet-as-spec");
 
@@ -27,8 +28,7 @@ const translation = read("app/features/translation.js");
 
 const context = vm.createContext({ window: {}, Math, currentLanguage: "zh" })
 installTrBridge(context);;
-vm.runInContext(read("app/core/markdown.js"), context);
-vm.runInContext(questionSheet, context);
+vm.runInContext(await compileDeskStubbedIife(["app/core/desk-globals.ts", "app/core/strings.ts", "app/core/markdown.ts", "app/core/question-sheet.ts"]), context);
 
 const sheet = [
   "## 接收者 / 受众", "- 收件人", "",

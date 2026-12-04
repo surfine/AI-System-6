@@ -10,7 +10,8 @@ const html = read("index.html");
 const foundation = read("styles/00-foundation.css");
 const windows = read("styles/10-windows.css");
 const responsive = read("styles/60-responsive.css");
-const persistence = read("app/core/persistence-status.js");
+// The tab switch and the strip moved with the window (M4): the Control Panel's own source.
+const persistence = read("app/windows/windows/control-panel/window.ts");
 // The local model connection (phase switch, diagnostics) lives in its own
 // module since the persistence split; the assertions below are about that code.
 const modelConnection = read("app/core/local-model-connection.js");
@@ -71,7 +72,7 @@ test.assertIncludes(
 // it defaults to the more likely dead end less often.
 test.assertIncludes(html, 'data-control-panel="cloud">', "Cloud starts as the visible panel");
 test.assertIncludes(html, 'data-control-panel="local" hidden', "Local starts hidden");
-test.assertIncludes(persistence, "localInUse ? \"local\" : \"cloud\"", "the default prefers whichever model is actually in use");
+test.assertIncludes(read("app/windows/windows/control-panel/model.ts"), "localInUse ? \"local\" : \"cloud\"", "the default prefers whichever model is actually in use");
 
 // A window-level accessory cascade must never stamp desktop left/top/width
 // frames in portrait. The shared phone arranger now owns every Desk Accessory,

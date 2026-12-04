@@ -2,13 +2,14 @@
 // It does not judge prose: it resolves every path, command, file:line reference
 // and relative link a document names, and re-checks the numeric claims that
 // duplicate a repository constant. Run it after editing docs/**.
+import { readSource, sourceExists } from "../lib/desk-source.mjs";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
-const pkg = JSON.parse(readFileSync(`${root}/package.json`, "utf8"));
+const pkg = JSON.parse(readSource(`${root}/package.json`, "utf8"));
 const scripts = pkg.scripts ?? {};
 
 const docs = execFileSync("git", ["ls-files", "docs"], { cwd: root, encoding: "utf8" })
@@ -18,11 +19,11 @@ const docs = execFileSync("git", ["ls-files", "docs"], { cwd: root, encoding: "u
 const findings = { unresolvedPath: [], missingScript: [], missingCommand: [], badLineRef: [], brokenLink: [], number: [] };
 
 function existsAny(candidates) {
-  return candidates.some((candidate) => existsSync(`${root}/${candidate}`));
+  return candidates.some((candidate) => sourceExists(`${root}/${candidate}`));
 }
 
 function lineCount(path) {
-  return readFileSync(`${root}/${path}`, "utf8").split("\n").length;
+  return readSource(`${root}/${path}`, "utf8").split("\n").length;
 }
 
 // Anchors let a document say `vite.config.js` when it means `apps/desktop/vite.config.js`.
@@ -37,7 +38,7 @@ function resolvePath(doc, token) {
 }
 
 for (const doc of docs) {
-  const text = readFileSync(`${root}/${doc}`, "utf8");
+  const text = readSource(`${root}/${doc}`, "utf8");
 
   // Backticked path-like tokens
   const tokens = [...text.matchAll(/`([^`\n]+)`/g)].map((match) => match[1].trim());
@@ -65,7 +66,7 @@ for (const doc of docs) {
       continue;
     }
     const target = [`${dirname(doc)}/${path}`, path, ...anchors.map((anchor) => `${anchor}${path}`)]
-      .find((candidate) => candidate && existsSync(`${root}/${candidate}`) && statSync(`${root}/${candidate}`).isFile());
+      .find((candidate) => candidate && sourceExists(`${root}/${candidate}`) && statSync(`${root}/${candidate}`).isFile());
     if (target && lineCount(target) < Number(line)) {
       findings.badLineRef.push(`${doc}: ${path}:${line} (file has ${lineCount(target)} lines)`);
     }
@@ -89,7 +90,7 @@ function numberCheck(id, ok, detail) {
 
 const runnerList = spawnSync(process.execPath, ["tooling/verify-features.mjs", "--list"], { cwd: root, encoding: "utf8" });
 const contractCount = (runnerList.stdout || "").split("\n").filter(Boolean).length;
-const development = readFileSync(`${root}/docs/DEVELOPMENT.md`, "utf8");
+const development = readSource(`${root}/docs/DEVELOPMENT.md`, "utf8");
 // The document stamps the count with the audit date ("N at the YYYY-MM-DD
 // audit"), not the literal words "last audit"; accept the dated form.
 const documentedCount = (development.match(/(\d+) at the [\d-]+ audit/) || [])[1];
@@ -100,7 +101,7 @@ numberCheck(
 );
 
 const bundleSizes = ["apps/desktop/app.bundle.js", "apps/desktop/styles.bundle.css"]
-  .filter((path) => existsSync(`${root}/${path}`))
+  .filter((path) => sourceExists(`${root}/${path}`))
   .map((path) => `${path} ${statSync(`${root}/${path}`).size}`);
 numberCheck(
   "DEVELOPMENT:pinned bundle bytes",
@@ -114,7 +115,7 @@ numberCheck(
   "the scan-shadow instrument is retired; DEVELOPMENT.md should not point at its spec"
 );
 
-const budget = Number((readFileSync(`${root}/tooling/runtime-manifest.mjs`, "utf8").match(/floppyBudgetBytes = ([\d_]+)/) || [])[1]?.replaceAll("_", ""));
+const budget = Number((readSource(`${root}/tooling/runtime-manifest.mjs`, "utf8").match(/floppyBudgetBytes = ([\d_]+)/) || [])[1]?.replaceAll("_", ""));
 numberCheck(
   "DEVELOPMENT:floppy budget literal",
   new RegExp(String(budget).replace(/(\d)(?=(\d{3})+$)/g, "$1,")).test(development) || !/\d,\d{3},\d{3} B for the whole core/.test(development),

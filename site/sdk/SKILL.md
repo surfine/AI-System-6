@@ -38,7 +38,7 @@ Break one and the desk refuses the app or the call. Do not work around them.
 2. **Declare every capability.** A method whose capability is not in the
    window's `capabilities` answers `not-permitted`. The set is closed:
    `state`, `files`, `receipts`, `intents`, `snapshot`, `model`, `windows`,
-   `appearance`, `access`, `wake`, `services`, `context`.
+   `appearance`, `access`, `wake`, `services`, `context`, `media`.
 3. **No model settings, ever.** The app asks for a named service
    (`service.request`); the desk makes the call with the writer's settings.
    An app can use only service names the desk already serves (see

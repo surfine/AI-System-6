@@ -1,5 +1,5 @@
 {
-  "_note": "Lane 1 ratchet for packages/desk-islands window source-reading pins. verify:lane1 re-measures tests/features, subtracts the allowlist (loader / manifest / static-specimen only), and fails a gated window when its remaining debt exceeds budget. Budget is 0 for every gated window: behaviour pins must become behaviour tests; only allowlisted structural pins may remain. Seeded 2026-11-25 against P4-REMAINING-CURSOR-HANDOFF §2a — those eight windows start red so the denominator is visible. Add an allowlist entry only when the pin is a loader, a manifest/bundle declaration, or a static specimen; never for class strings, navigation, sort, placement, geometry, or gestures.",
+  "_note": "Lane 1 ratchet for apps/desktop/app/windows window source-reading pins. verify:lane1 re-measures tests/features, subtracts the allowlist (loader / manifest / static-specimen only), and fails a gated window when its remaining debt exceeds budget. Budget is 0 for every gated window: behaviour pins must become behaviour tests; only allowlisted structural pins may remain. Seeded 2026-11-25 against P4-REMAINING-CURSOR-HANDOFF §2a — those eight windows start red so the denominator is visible. Add an allowlist entry only when the pin is a loader, a manifest/bundle declaration, or a static specimen; never for class strings, navigation, sort, placement, geometry, or gestures.",
   "allowedKinds": [
     "loader",
     "manifest",
@@ -69,13 +69,6 @@
     {
       "window": "clio-stage",
       "file": "tests/features/ask-sidecar.test.mjs",
-      "line": 123,
-      "kind": "static-specimen",
-      "reason": "Banned-wording scan: the product rule forbids this phrase anywhere in the window copy and the three classic windows' sources; the prompt as actually sent is covered by behaviour checks in the same file."
-    },
-    {
-      "window": "clio-stage",
-      "file": "tests/features/ask-sidecar.test.mjs",
       "line": 124,
       "kind": "static-specimen",
       "reason": "Banned-wording scan: the product rule forbids this phrase anywhere in the window copy and the three classic windows' sources; the prompt as actually sent is covered by behaviour checks in the same file."
@@ -84,6 +77,13 @@
       "window": "clio-stage",
       "file": "tests/features/ask-sidecar.test.mjs",
       "line": 125,
+      "kind": "static-specimen",
+      "reason": "Banned-wording scan: the product rule forbids this phrase anywhere in the window copy and the three classic windows' sources; the prompt as actually sent is covered by behaviour checks in the same file."
+    },
+    {
+      "window": "clio-stage",
+      "file": "tests/features/ask-sidecar.test.mjs",
+      "line": 126,
       "kind": "static-specimen",
       "reason": "Banned-wording scan: the product rule forbids this phrase anywhere in the window copy and the three classic windows' sources; the prompt as actually sent is covered by behaviour checks in the same file."
     }

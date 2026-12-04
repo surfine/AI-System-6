@@ -13,9 +13,26 @@ const token = String(process.env.AI_SYSTEM6_SHELL_TOKEN || "");
 const parentPid = Number(process.env.AI_SYSTEM6_SHELL_PARENT_PID || 0);
 const owned = !require("./runtime-profile.js").isPublicDeployment && /^[a-f0-9]{64}$/.test(token) && Number.isSafeInteger(parentPid) && parentPid > 1;
 
+// The source is the desk's TypeScript (a classic script with type
+// annotations); Node's own type stripping turns it back into the script the
+// bootstrap page runs. Node marks stripTypeScriptTypes experimental and warns
+// once; that one notice is dropped here, every other warning passes.
 let fingerprintScript = null;
 function fingerprintSource() {
-  fingerprintScript ??= readFileSync(path.join(desktopRoot, "app/core/storage-fingerprint.js"), "utf8");
+  if (fingerprintScript === null) {
+    const source = readFileSync(path.join(desktopRoot, "app/core/storage-fingerprint.ts"), "utf8");
+    const emitWarning = process.emitWarning;
+    process.emitWarning = /** @type {typeof process.emitWarning} */ ((warning, ...rest) => {
+      if (String(warning).includes("stripTypeScriptTypes")) return undefined;
+      return /** @type {(...args: unknown[]) => void} */ (emitWarning).call(process, warning, ...rest);
+    });
+    try {
+      // required here, not at load: only an owned shell's bootstrap needs it
+      fingerprintScript = require("node:module").stripTypeScriptTypes(source);
+    } finally {
+      process.emitWarning = emitWarning;
+    }
+  }
   return fingerprintScript;
 }
 

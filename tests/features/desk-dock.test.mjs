@@ -21,11 +21,11 @@
 //     the reserve released, so nothing is stranded and no window is placed as
 //     if a Dock were still there.
 
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { createFeatureTest, read } from "../helpers/feature-test-harness.mjs";
 
 const test = createFeatureTest("desk-dock");
-const vmw = createAppBootVm();
+const vmw = await createAppBoot();
 
 // The boot VM boots the eager module set; the miniaturize state machine and the
 // Dock are lazy modules, and two browser primitives they reach for are missing
@@ -209,6 +209,27 @@ test.assert(
   vmw.run(`visibleWindowsForApp(${JSON.stringify(notePadApp)}).length > 0`),
   "clicking an application cell whose windows are all put away brings one back rather than opening nothing",
 );
+
+// 5b. An application that keeps running with every window closed -- Soundscape
+//     keeps playing after its window shuts -- has only a running cell, with no
+//     desk cell behind it. Clicking it opens the window again, as a Mac app's
+//     Dock icon does, rather than doing nothing.
+await vmw.context.AISystem6WindowManager.openWindow("soundscape");
+await vmw.context.AISystem6WindowManager.closeWindow("soundscape");
+await vmw.waitFor(() => vmw.run('!window.AISystem6WindowManager.isOpen("soundscape")'), { tries: 400 });
+test.assert(
+  vmw.run('getRunningApps().some((app) => app.id === "soundscape") && !window.AISystem6WindowManager.isOpen("soundscape")'),
+  "the fixture really leaves Soundscape running with its window closed",
+);
+vmw.run("window.AISystem6DeskDock.sync()");
+await vmw.waitFor(() => vmw.run('!!document.querySelector(\'.desk-dock-items [data-dock-key="app:soundscape"]\')'), { tries: 400 });
+vmw.run(`document.querySelector('.desk-dock-items [data-dock-key="app:soundscape"]').dispatchEvent(new Event("click"))`);
+await vmw.waitFor(() => vmw.run('window.AISystem6WindowManager.isOpen("soundscape")'), { tries: 400 });
+test.assert(
+  vmw.run('window.AISystem6WindowManager.isOpen("soundscape")'),
+  "clicking a running application's cell with no window left opens its window again",
+);
+await vmw.context.AISystem6WindowManager.closeWindow("soundscape");
 
 // 6. The one Writing Studio cell whose action would quit opens the studio's
 //    default surface instead: a Dock click never quits.

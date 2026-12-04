@@ -4,19 +4,19 @@
 // - forget the hatch and markup double-escapes (visible, not dangerous);
 // forget nothing and an injected string stays inert.
 
-import { createFeatureTest, desktopRoot, forEachAstChild, parseJsSource, read } from "../helpers/feature-test-harness.mjs";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { createFeatureTest, desktopRoot, forEachAstChild, parseJsSource } from "../helpers/feature-test-harness.mjs";
+import { installTrBridge } from "../helpers/i18n-bridge.mjs";
+import { readdirSync, statSync } from "node:fs";
 import vm from "node:vm";
+import { deskScriptPath, loadDeskScripts, readSource } from "../helpers/desk-source.mjs";
+import { join, relative } from "node:path";
 
 const test = createFeatureTest("html-template");
-// The whole file, not slices: html.raw is wired by a top-level statement, and
-// the contract must fail if the helpers and their wiring drift apart. It runs
-// in its own VM context — real execution of the shipped source, not a reading.
-const { escapeHtml, html } = vm.runInContext(
-  `${read("app/core/strings.js")}\n;({ escapeHtml, html })`,
-  vm.createContext({}),
-);
+const world = vm.createContext({ console });
+world.window = world;
+installTrBridge(world);
+await loadDeskScripts(world, ["app/core/strings.js"]);
+const { escapeHtml, html } = world;
 
 test.assert(typeof html === "function" && typeof html.raw === "function", "strings.js ships the html`` helper and its raw hatch");
 
@@ -49,11 +49,11 @@ const appFiles = [];
     const path = join(dir, name);
     if (name === "generated" || name === "vendor") continue;
     if (statSync(path).isDirectory()) walk(path);
-    else if (name.endsWith(".js")) appFiles.push(path);
+    else if (deskScriptPath(path)) appFiles.push(deskScriptPath(path));
   }
 })(join(desktopRoot, "app"));
 const parsed = appFiles.map((path) => {
-  const source = readFileSync(path, "utf8");
+  const source = readSource(path, "utf8");
   return { path: relative(desktopRoot, path), source, ast: parseJsSource(source) };
 });
 const visitAll = (node, visit) => { visit(node); forEachAstChild(node, (child) => visitAll(child, visit)); };
@@ -72,13 +72,13 @@ const returnsMarkup = (fn) => {
 };
 // Functions that return markup, resolved by name. The classic scripts share one
 // global scope, so a helper defined in one file is callable from another. A
-// generated bundle (app/islands/*.js) is its own module with minified local
-// names: `function r()` in one bundle is not the `r` of another, and treating
+// window's bundle (an app/windows entry, read as its entry and window modules
+// in one IIFE) is its own module with local names: `function r()` in one bundle is not the `r` of another, and treating
 // them as one name flagged `mountedFileMeta` in desk-text-disk.js because
 // desk-finder.js happened to minify its markup builder to `r` (ticket 2,
 // batch 5). Bundle definitions are therefore collected per file; classic ones
 // stay global.
-const isGeneratedBundle = (path) => path.startsWith("app/islands/");
+const isGeneratedBundle = (path) => path.startsWith("app/windows/");
 // A name that a file declares more than once, or uses as a parameter, may mean
 // two different things at two places (minified bundles reuse short names, and a
 // callback parameter shadows a top-level helper). Such a name is not trusted as

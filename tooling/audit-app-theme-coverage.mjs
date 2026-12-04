@@ -20,6 +20,7 @@
 //   node tooling/audit-app-theme-coverage.mjs
 //   node tooling/audit-app-theme-coverage.mjs --json internal/evidence/drafts/theme-coverage/coverage.json
 
+import { readSource } from "./lib/desk-source.mjs";
 import { readdirSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -124,7 +125,7 @@ function windowPrefix(className) {
   return stem.endsWith("-") ? stem : `${stem}-`;
 }
 
-const html = readFileSync(join(root, "apps/desktop/index.html"), "utf8");
+const html = readSource(join(root, "apps/desktop/index.html"), "utf8");
 const staticWindows = new Map();
 for (const match of html.matchAll(/class="([^"]+)"[^>]*data-window="([^"]+)"[^>]*aria-labelledby="([^"]+)"/g)) {
   const classes = match[1].split(/\s+/).filter(Boolean);
@@ -158,13 +159,13 @@ const cssFiles = readdirSync(STYLES_DIR)
 
 const allRules = [];
 for (const fileName of cssFiles) {
-  const fileRules = extractRules(readFileSync(join(STYLES_DIR, fileName), "utf8"));
+  const fileRules = extractRules(readSource(join(STYLES_DIR, fileName), "utf8"));
   allRules.push({ fileName, rules: fileRules });
 }
 
 const THEME_SELECTOR = /(?:html|body)\[data-theme(?:-family)?=["']|body\.use-liquid-glass/;
 const CHILD_THEME_SELECTOR = /\[data-(?:theme|lineage~)="(?:system-7|platinum|drawing-board|tiger|snow-leopard|lion|yosemite|big-sur)"\]/;
-const budget = JSON.parse(readFileSync(join(root, "tooling/css-budget.json"), "utf8"));
+const budget = JSON.parse(readSource(join(root, "tooling/css-budget.json"), "utf8"));
 const childAppPrefixes = applicationCssPrefixes;
 const childAppAllowlist = new Set(budget.childAppSpecificAllowlist || []);
 const sharedPrimitives = new Set([".window", ".window-pane"]);

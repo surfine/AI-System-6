@@ -1,6 +1,6 @@
 // Ratchet: each gated desk-islands window may keep only allowlisted
 // source-reading pins (loader / manifest / static-specimen). Any other pin
-// against packages/desk-islands/src/windows/<dir> is lane-1 debt and fails
+// against apps/desktop/app/windows/windows/<dir> is lane-1 debt and fails
 // the gate. See tooling/lane1-budget.json and
 // internal/plans/P4-REMAINING-CURSOR-HANDOFF.md §2a / §3.
 //

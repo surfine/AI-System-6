@@ -13,13 +13,13 @@
 //   - the close box, Quit and switching project ask about unsaved edits, Cancel aborts;
 //     a clean presentation unmounts without a question.
 import { createFeatureTest } from "../helpers/feature-test-harness.mjs";
-import { createAppBootVm } from "../helpers/app-boot-vm.mjs";
+import { createAppBoot } from "../helpers/app-boot.mjs";
 import { stubAdapter } from "../fixtures/clioworks-s11/lectern-stub.mjs";
 
 const test = createFeatureTest("clioworks-s11-m2-stage-desk");
 const isShimNode = (value) => !!value && typeof value === "object" && (typeof value.tagName === "string" || typeof value.nodeType === "number");
 
-const vm = createAppBootVm({ location: { href: "http://localhost/", reload: () => {}, search: "" } });
+const vm = await createAppBoot({ location: { href: "http://localhost/", reload: () => {}, search: "" } });
 Object.defineProperty(vm.window.Node, Symbol.hasInstance, { value: isShimNode });
 const createElement = vm.document.createElement;
 vm.document.createElement = (tag) => {
